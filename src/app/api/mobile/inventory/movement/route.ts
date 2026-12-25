@@ -3,7 +3,7 @@ import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { checkoutAs, returnAs } from "@/modules/inventory";
 import { t } from "@/shared/copy";
-import { mobileActor, mobileJson, mobileWriteAllowed } from "../../_lib/access";
+import { mobileJson, mobileWriter } from "../../_lib/access";
 import { deliveryPath, mayDeliver, refreshDeliveries } from "../../_lib/field-operations";
 
 const id = z.string().min(1).max(160);
@@ -34,8 +34,7 @@ const input = z.discriminatedUnion("kind", [
   }),
 ]);
 export async function POST(request: Request) {
-  if (!mobileWriteAllowed(request)) return mobileJson({ error: t("T-412") }, 403);
-  const actor = await mobileActor(deliveryPath);
+  const actor = await mobileWriter(request, deliveryPath);
   if (actor instanceof Response) return actor;
   if (!(await mayDeliver(actor))) return mobileJson({ error: t("T-412") }, 403);
   const data = input.safeParse(await request.json().catch(() => null));

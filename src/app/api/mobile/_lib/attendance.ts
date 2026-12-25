@@ -9,6 +9,7 @@ import { formatDate, formatDateRange, formatDateTime } from "@/shared/lib/dates"
 import {
   dots,
   field,
+  filledSection,
   link,
   type MobileField,
   type MobileRow,
@@ -55,7 +56,7 @@ function walletRows(
       action: {
         id: "wallet.rotate",
         label: t("T-1193"),
-        fields: [{ name: "confirm", label: t("T-1194"), type: "checkbox", required: true }],
+        fields: [field("confirm", t("T-1194"), "checkbox")],
       },
     });
   return rows;
@@ -101,7 +102,7 @@ export async function cardScreen(actor: Actor, url: URL): Promise<MobileScreen> 
           },
         ],
       },
-      ...(wallet.length ? [{ id: "wallet", title: t("T-1189"), rows: wallet }] : []),
+      ...filledSection("wallet", t("T-1189"), wallet),
     ],
   };
 }

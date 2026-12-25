@@ -9,7 +9,7 @@ import {
 import { nativePushConfigured } from "@/shared/adapters/native-push";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { mobileActor, mobileJson, mobileWriteAllowed } from "../_lib/access";
+import { mobileActor, mobileJson, mobileWriter } from "../_lib/access";
 
 const settings = "/app/ajustes/notificaciones";
 export async function GET() {
@@ -21,8 +21,7 @@ export async function GET() {
   });
 }
 async function mutate(request: Request, remove: boolean) {
-  if (!mobileWriteAllowed(request)) return mobileJson({ error: t("T-412") }, 403);
-  const actor = await mobileActor(settings);
+  const actor = await mobileWriter(request, settings);
   if (actor instanceof Response) return actor;
   const parsed = nativeDeviceSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return mobileJson({ error: t("T-4357") }, 400);

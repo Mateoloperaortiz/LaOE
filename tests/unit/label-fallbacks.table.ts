@@ -89,7 +89,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/api/mobile/_lib/calls.ts": [0, 0, 0, 1],
   "src/app/api/mobile/_lib/community.ts": [0, 0, 0, 1],
   "src/app/api/mobile/_lib/coordination.ts": [0, 0, 0, 5],
-  "src/app/api/mobile/_lib/field-judge.ts": [0, 0, 0, 4],
+  "src/app/api/mobile/_lib/field-judge.ts": [0, 0, 0, 1],
   "src/app/api/mobile/_lib/games.ts": [0, 0, 0, 1],
   "src/app/api/mobile/_lib/library.ts": [0, 0, 0, 1],
   "src/app/api/mobile/_lib/logistics-inventory.ts": [0, 0, 0, 1],

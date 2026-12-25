@@ -1,3 +1,4 @@
+import { canRegisterByHand } from "@/app/admin/ocasiones/[id]/manual-check-in";
 import { listExcuseStates } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import {
@@ -28,7 +29,7 @@ import {
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateRange, formatDateTime } from "@/shared/lib/dates";
 import { groupBy } from "@/shared/lib/group-by";
-import { canRegister, fieldOccasion } from "./field";
+import { fieldOccasion } from "./field";
 import {
   dots,
   field,
@@ -130,7 +131,8 @@ function managementSection(
         ? [command(id, "rotate", rotate), command(id, "disable", disable)]
         : [command(id, "enable", enable)]),
     );
-  if (canRegister(actor, occasion)) rows.push(link(`${consolePath(id)}/anfitrion`, t("T-607")));
+  if (canRegisterByHand(actor, occasion))
+    rows.push(link(`${consolePath(id)}/anfitrion`, t("T-607")));
   if (actor.isAdmin && status !== "CANCELLED") rows.push(cancelRow(actor, occasion, cancelling));
   return rows.length ? [{ id: "manage", rows }] : [];
 }
@@ -228,7 +230,7 @@ function filtersSection(id: string): MobileSection {
 /** La fila del registro y, para ADMIN, la decisión que admite su estado. */
 function registrationRows(
   actor: Actor,
-  { check, name, cells }: { check: Check; name: string; cells: string[] },
+  { check, name, cells }: Registration,
   annulling: string | null,
 ): MobileRow[] {
   const record = {
@@ -319,6 +321,32 @@ function committeesByPerson(
   );
 }
 
+type Registration = { check: Check; name: string; cells: string[] };
+
+/** Cada registro con las celdas que van en la lista y en la hoja impresa. */
+function registrations(
+  checks: Check[],
+  people: People,
+  committeesOf: ReadonlyMap<string, string[]>,
+  excuses: Awaited<ReturnType<typeof listExcuseStates>>,
+): Registration[] {
+  const statuses = tLabels("T-597", CHECK_IN_STATUSES),
+    sources = tLabels("T-596", CHECK_IN_SOURCES),
+    excusesById = new Map(excuses.map((e) => [e.personId, e.status]));
+  return checks.map((check) => ({
+    check,
+    name: people.get(check.personId)?.fullName.trim() ?? "",
+    cells: [
+      committeesOf.get(check.personId)?.join(", ") ?? "",
+      formatDateTime(check.at),
+      sources[check.source],
+      statuses[check.status],
+      attendanceCell(check),
+      excuseCell(check, excusesById.get(check.personId)),
+    ],
+  }));
+}
+
 export async function occasionConsole(
   actor: Actor,
   id: string,
@@ -329,7 +357,7 @@ export async function occasionConsole(
   const operation = url.searchParams.get("accion"),
     q = url.searchParams.get("q")?.trim().slice(0, 160) ?? "",
     filter = CHECK_IN_STATUSES.find((s) => s === url.searchParams.get("estado")),
-    registers = canRegister(actor, occasion);
+    registers = canRegisterByHand(actor, occasion);
   const [live, checks, roster, committees, scores, found, excuses, survey] = await Promise.all([
     occasionLive(occasion),
     listCheckIns(id, filter ? [filter] : undefined),
@@ -342,22 +370,8 @@ export async function occasionConsole(
   ]);
   const people = await getPeopleByIds(checks.map((c) => c.personId));
   const committeeNames = new Map(committees.map((c) => [c.id, c.name])),
-    excusesById = new Map(excuses.map((e) => [e.personId, e.status])),
-    committeesOf = committeesByPerson(roster, committeeNames);
-  const statuses = tLabels("T-597", CHECK_IN_STATUSES),
-    sources = tLabels("T-596", CHECK_IN_SOURCES);
-  const records = checks.map((check) => ({
-    check,
-    name: people.get(check.personId)?.fullName.trim() ?? "",
-    cells: [
-      committeesOf.get(check.personId)?.join(", ") ?? "",
-      formatDateTime(check.at),
-      sources[check.source],
-      statuses[check.status],
-      attendanceCell(check),
-      excuseCell(check, excusesById.get(check.personId)),
-    ],
-  }));
+    committeesOf = committeesByPerson(roster, committeeNames),
+    records = registrations(checks, people, committeesOf, excuses);
   const title = t("T-584", { título: occasion.title }),
     subtitle = summary(occasion),
     columns = [...tList("T-595"), t("T-3577"), t("T-3581")],

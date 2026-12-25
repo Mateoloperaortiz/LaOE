@@ -1,5 +1,5 @@
 import { adminAreaRoles } from "@/app/_authz/admin-area";
-import { noticeText } from "@/app/app/_ui/avisos";
+import { asksForEvaluation, isUrgentNotice, noticeText } from "@/app/app/_ui/avisos";
 import { loadMemberHome } from "@/app/app/_ui/home-data";
 import { agendaItems } from "@/app/app/_ui/MemberAgenda";
 import { cargoEnComite } from "@/app/app/_ui/PersonaTarjeta";
@@ -27,8 +27,10 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateRange, formatDateTime, formatTime } from "@/shared/lib/dates";
 import {
+  actionRow,
   dots,
   emblem,
+  filledSection,
   link,
   type MobileRow,
   type MobileScreen,
@@ -220,15 +222,13 @@ function nextSection(item: Agenda, allowed: boolean): MobileSection {
 function tasksSection({ mine, pendingSteps, todo }: Home): MobileSection[] {
   const labels = tLabels("T-4891", TODO_KINDS);
   const rows: MobileRow[] = [
-    ...pendingSteps.map((s) => ({
-      id: s.key,
-      title: s.label,
-      action: {
+    ...pendingSteps.map((s) =>
+      actionRow(s.key, s.label, {
         id: "onboarding",
         label: t("T-377"),
         values: { termId: mine.term?.id ?? "", stepKey: s.key },
-      },
-    })),
+      }),
+    ),
     ...todo.map((s) => ({
       id: s.id,
       title: labels[s.kind].replace("{asunto}", s.subject),
@@ -252,8 +252,6 @@ function permanenceSection(personId: string, home: Home): MobileSection[] {
   if (!showPermanence || !permanence) return [];
   const { result, notices } = permanence;
   const evaluations = tLabels("T-750", ["PENDING", "GOOD", "INSUFFICIENT"] as const);
-  const warnings = ["NO_ALCANZA", "MANDATORY_ASSEMBLY"],
-    toEvaluate = ["EVALUATIONS_PENDING", "EVALUATION_WINDOW_OPENED"];
   const rows: MobileRow[] = [
     ...(teams?.get(personId) ?? []).map((group) =>
       textRow(`${group.groupId}-${group.label}`, group.label, evaluations[group.evaluation]),
@@ -261,8 +259,8 @@ function permanenceSection(personId: string, home: Home): MobileSection[] {
     ...notices.map((notice) => ({
       id: [notice.kind, notice.committeeId, notice.occasionId].join("-"),
       title: noticeText(notice, committeeNames),
-      noticeTone: warnings.includes(notice.kind) ? ("warning" as const) : ("info" as const),
-      href: toEvaluate.includes(notice.kind) ? "/admin/permanencia/evaluaciones" : undefined,
+      noticeTone: isUrgentNotice(notice) ? ("warning" as const) : ("info" as const),
+      href: asksForEvaluation(notice) ? "/admin/permanencia/evaluaciones" : undefined,
     })),
     ...result.results.map((item) => {
       const committeeName = committeeNames.get(item.committeeId) ?? "",
@@ -331,45 +329,33 @@ export async function homeScreen(actor: Actor): Promise<MobileScreen> {
     sections: [
       ...(data.siguiente ? [nextSection(data.siguiente, allowed)] : []),
       ...tasksSection(data),
-      ...(doneSteps.length
-        ? [
-            {
-              id: "done",
-              title: data.allDone ? t("T-1682") : t("T-1677", { n: doneSteps.length }),
-              rows: doneSteps.map((step) => textRow(step.key, step.label)),
-            },
-          ]
-        : []),
+      ...filledSection(
+        "done",
+        data.allDone ? t("T-1682") : t("T-1677", { n: doneSteps.length }),
+        doneSteps.map((step) => textRow(step.key, step.label)),
+      ),
       ...permanenceSection(actor.personId, data),
-      ...(announcements.length
-        ? [
-            {
-              id: "board",
-              title: t("T-301"),
-              rows: announcements.map((a) => ({
-                ...link(`/app/cartelera/${a.id}`, a.title, excerpt(a.body, 160)),
-                meta: formatDate(a.publishedAt),
-              })),
-            },
-          ]
-        : []),
+      ...filledSection(
+        "board",
+        t("T-301"),
+        announcements.map((a) => ({
+          ...link(`/app/cartelera/${a.id}`, a.title, excerpt(a.body, 160)),
+          meta: formatDate(a.publishedAt),
+        })),
+      ),
       ...(goal ? [goalSection(goal)] : []),
       ...(allowed ? [gamesSection(data.nextChallenge)] : []),
-      ...(committees.length
-        ? [
-            {
-              id: "committees",
-              title: t("T-375"),
-              rows: committees.map((c) =>
-                link(
-                  `/app/comites/${c.committeeSlug}`,
-                  c.committeeName,
-                  cargoEnComite(c, c.committeeName),
-                ),
-              ),
-            },
-          ]
-        : []),
+      ...filledSection(
+        "committees",
+        t("T-375"),
+        committees.map((c) =>
+          link(
+            `/app/comites/${c.committeeSlug}`,
+            c.committeeName,
+            cargoEnComite(c, c.committeeName),
+          ),
+        ),
+      ),
     ],
   };
 }
@@ -384,20 +370,20 @@ export async function profileScreen(actor: Actor): Promise<MobileScreen> {
   const [
     ,
     ,
-    comites,
-    personas,
-    egresados,
-    gh,
-    permanencia,
-    solicitudes,
-    convocatorias,
-    normativa,
-    carnet,
-    ajustes,
+    committees,
+    people,
+    alumni,
+    points,
+    permanence,
+    requests,
+    calls,
+    regulations,
+    card,
+    settings,
     ,
-    fotos,
+    photos,
   ] = tList("T-061");
-  const [trayectoria, empalme, semestre] = tList("T-4953");
+  const [trajectory, handover, semester] = tList("T-4953");
   const [badgeTitle, collection] = tList("T-4946");
   const [applauseTitle, empty] = tList("T-4974");
   const balance = mine.term ? await balanceFor(actor.personId, mine.term.id) : null;
@@ -431,40 +417,40 @@ export async function profileScreen(actor: Actor): Promise<MobileScreen> {
     id: "participation",
     title: t("T-1665"),
     rows: [
-      link("/app/gh-points", gh, balance !== null ? t("T-5057", { n: balance }) : undefined),
-      link("/app/permanencia", permanencia),
-      link("/app/yo/trayectoria", trayectoria),
-      link("/app/yo/empalme", empalme),
-      link("/app/semestre", semestre),
-      link("/app/solicitudes", solicitudes),
-      link("/app/convocatorias", convocatorias),
-      link("/app/carnet", carnet),
+      link("/app/gh-points", points, balance !== null ? t("T-5057", { n: balance }) : undefined),
+      link("/app/permanencia", permanence),
+      link("/app/yo/trayectoria", trajectory),
+      link("/app/yo/empalme", handover),
+      link("/app/semestre", semester),
+      link("/app/solicitudes", requests),
+      link("/app/convocatorias", calls),
+      link("/app/carnet", card),
       link("/app/pronosticos", tList("T-5150")[0]),
       link("/app/mercadeo", tList("T-5186")[0]),
       link("/app/coordinacion", tList("T-5195")[0]),
       link("/app/inventario", t("T-4300")),
-      link("/app/normativa", normativa),
+      link("/app/normativa", regulations),
     ],
   });
   sections.push({
     id: "community",
     title: t("T-1664"),
     rows: [
-      link("/app/comites", comites),
-      link("/app/personas", personas),
+      link("/app/comites", committees),
+      link("/app/personas", people),
       link("/app/disponibilidad", t("T-4600")),
-      link("/app/egresados", egresados),
+      link("/app/egresados", alumni),
       link("/app/padrinos", tList("T-5008")[2]),
       link("/app/oportunidades", tList("T-5008")[1]),
       link("/app/directorio-institucional", tList("T-5141")[0]),
-      link("/app/fotos", fotos),
+      link("/app/fotos", photos),
     ],
   });
   sections.push({
     id: "account",
     title: t("T-1666"),
     rows: [
-      link("/app/ajustes", ajustes),
+      link("/app/ajustes", settings),
       ...(roles.any ? [link("/admin/campo", tList("T-4909")[0]), link("/admin", t("T-236"))] : []),
     ],
   });
@@ -495,7 +481,7 @@ export async function inboxScreen(actor: Actor, url: URL): Promise<MobileScreen>
         ? [
             {
               id: "mark",
-              rows: [{ id: "all", title: mark, action: { id: "inbox.read", label: mark } }],
+              rows: [actionRow("all", mark, { id: "inbox.read", label: mark })],
             },
           ]
         : []),

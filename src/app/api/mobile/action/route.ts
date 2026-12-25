@@ -10,8 +10,10 @@ import { getPrivacyPolicyState } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { mobileActor, mobileJson, mobileWriteAllowed } from "../_lib/access";
+import { accountActions } from "../_lib/account-commands";
 import { voteCommand } from "../_lib/assembly";
 import { applyCommand } from "../_lib/calls";
+import { commandAt, invalid } from "../_lib/commands";
 import { coordinationActions } from "../_lib/coordination";
 import { directoryActions } from "../_lib/directory";
 import { fieldOperationActions } from "../_lib/field-operations";
@@ -22,7 +24,6 @@ import type { MobileCommand } from "../_lib/model";
 import { placePredictionCommand } from "../_lib/predictions";
 import { requestCommands } from "../_lib/requests";
 import { rewardsActions } from "../_lib/rewards";
-import { accountActions } from "../_lib/settings";
 import { wallCommands } from "../_lib/wall";
 
 const commands: Record<string, MobileCommand> = {
@@ -66,19 +67,15 @@ const commands: Record<string, MobileCommand> = {
         code: values.code,
         boosterId: values.boosterId,
       });
-      if (!path) throw new DomainError(t("T-4357"));
+      if (!path) throw invalid();
       return path;
     },
   },
-  contact: {
-    path: "/app/ajustes",
-    async run(actor, values) {
-      const contact = ownContactSchema.safeParse(values);
-      if (!contact.success) throw new DomainError(t("T-1632"));
-      await updateOwnContactAs(await actorContext(actor), contact.data);
-      return "/app/ajustes";
-    },
-  },
+  contact: commandAt("/app/ajustes", async (who, values) => {
+    const contact = ownContactSchema.safeParse(values);
+    if (!contact.success) throw new DomainError(t("T-1632"));
+    await updateOwnContactAs(who, contact.data);
+  }),
   "inbox.read": {
     path: "/app/avisos",
     async run(actor) {
@@ -89,19 +86,14 @@ const commands: Record<string, MobileCommand> = {
   "inbox.open": {
     path: "/app/avisos",
     async run(actor, values) {
-      if (!values.id) throw new DomainError(t("T-4357"));
+      if (!values.id) throw invalid();
       return (await openInboxItem(actor.personId, values.id))?.href ?? "/app/avisos";
     },
   },
-  onboarding: {
-    path: "/app",
-    async run(actor, values) {
-      if (!values.termId || !values.stepKey || values.stepKey.length > 40)
-        throw new DomainError(t("T-4357"));
-      await markOnboardingStepAs(await actorContext(actor), values.termId, values.stepKey);
-      return "/app";
-    },
-  },
+  onboarding: commandAt("/app", async (who, values) => {
+    if (!values.termId || !values.stepKey || values.stepKey.length > 40) throw invalid();
+    await markOnboardingStepAs(who, values.termId, values.stepKey);
+  }),
 };
 const input = z.object({
   id: z.string().max(128),

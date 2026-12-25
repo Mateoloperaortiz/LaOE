@@ -20,13 +20,10 @@ import {
   setRotatingCodeAs,
 } from "@/modules/participation";
 import { getPeopleByIds } from "@/modules/people";
-import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
+import { denied, invalid } from "./commands";
 import { fieldOccasion } from "./field";
 import type { MobileCommand } from "./model";
 export const consolePath = (id: string) => `/admin/ocasiones/${id}`;
-const invalid = () => new DomainError(t("T-4357"));
-const denied = () => new DomainError(t("T-412"));
 
 /** A dónde va ADMIN antes de cancelar una actividad con puntos ya entregados; null si puede seguir. */
 export function cancelStepPath(actor: Actor, occasion: OccasionListRow): string | null {

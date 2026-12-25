@@ -1,4 +1,4 @@
-import { actorContext } from "@/app/_lib/actor";
+import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { listCommitteeRecognitions } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import {
@@ -12,8 +12,17 @@ import {
 import { listCommitteeMates, listInternalRoster } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
-import { dots, type MobileCommand, type MobileScreen, type MobileSection, rowsOr } from "./model";
+import { denied } from "./commands";
+import {
+  actionRow,
+  dots,
+  filledSection,
+  type MobileCommand,
+  type MobileScreen,
+  type MobileSection,
+  rowsOr,
+  textRow,
+} from "./model";
 
 const path = "/app/comites";
 const slugPattern = /^[a-z0-9-]{1,80}$/;
@@ -51,32 +60,25 @@ export async function wallScreen(actor: Actor, slug: string): Promise<MobileScre
     sections.push({
       id: "give",
       rows: [
-        {
-          id: "applaud",
-          title: give,
-          action: {
-            id: "wall.give",
-            label: give,
-            values: { slug },
-            fields: [
-              { name: "toPersonId", type: "select", label: who, required: true, options },
-              { name: "message", type: "multiline", label: message, required: true },
-            ],
-          },
-        },
+        actionRow("applaud", give, {
+          id: "wall.give",
+          label: give,
+          values: { slug },
+          fields: [
+            { name: "toPersonId", type: "select", label: who, required: true, options },
+            { name: "message", type: "multiline", label: message, required: true },
+          ],
+        }),
       ],
     });
   const ownGoals = goals.filter((goal) => goal.committeeId === committee.id);
-  if (ownGoals.length)
-    sections.push({
-      id: "goals",
-      title: targets,
-      rows: ownGoals.map((goal) => ({
-        id: goal.id,
-        title: goal.title,
-        detail: goalDetail(goal),
-      })),
-    });
+  sections.push(
+    ...filledSection(
+      "goals",
+      targets,
+      ownGoals.map((goal) => textRow(goal.id, goal.title, goalDetail(goal))),
+    ),
+  );
   sections.push({
     id: "applause",
     title: received,
@@ -95,41 +97,39 @@ export async function wallScreen(actor: Actor, slug: string): Promise<MobileScre
     ),
   });
   const published = recognitions.filter((item) => item.announcementId !== null);
-  if (published.length)
-    sections.push({
-      id: "awards",
-      title: awards,
-      rows: published.map((item) => ({
-        id: item.id,
-        title: item.title,
-        detail: item.award ?? undefined,
-      })),
-    });
+  sections.push(
+    ...filledSection(
+      "awards",
+      awards,
+      published.map((item) => textRow(item.id, item.title, item.award ?? undefined)),
+    ),
+  );
   return { title: t("T-4967", { comité: committee.name }), sections };
 }
 
-export const wallCommands: Record<string, MobileCommand> = {
-  "wall.give": {
+/** Un comando sobre el muro de un comité propio: vuelve a ese muro. */
+function wallCommand(
+  run: (who: CommandActor, committeeId: string, values: Record<string, string>) => Promise<unknown>,
+): MobileCommand {
+  return {
     path,
-    async run(actor, v) {
-      const slug = v.slug ?? "";
+    async run(actor, values) {
+      const slug = values.slug ?? "";
       const roster = await committeeFor(actor, slug);
-      if (!roster) throw new DomainError(t("T-412"));
-      await giveApplauseAs(await actorContext(actor), {
-        committeeId: roster.committee.id,
-        toPersonId: v.toPersonId ?? "",
-        message: v.message ?? "",
-      });
+      if (!roster) throw denied();
+      await run(await actorContext(actor), roster.committee.id, values);
       return `${path}/${slug}/muro`;
     },
-  },
-  "wall.remove": {
-    path,
-    async run(actor, v) {
-      const slug = v.slug ?? "";
-      if (!(await committeeFor(actor, slug))) throw new DomainError(t("T-412"));
-      await deleteApplauseAs(await actorContext(actor), v.id ?? "");
-      return `${path}/${slug}/muro`;
-    },
-  },
+  };
+}
+
+export const wallCommands: Record<string, MobileCommand> = {
+  "wall.give": wallCommand((who, committeeId, v) =>
+    giveApplauseAs(who, {
+      committeeId,
+      toPersonId: v.toPersonId ?? "",
+      message: v.message ?? "",
+    }),
+  ),
+  "wall.remove": wallCommand((who, _committeeId, v) => deleteApplauseAs(who, v.id ?? "")),
 };

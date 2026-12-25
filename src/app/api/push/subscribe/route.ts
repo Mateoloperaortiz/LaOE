@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
+import { NO_STORE, readBody, signedInActor } from "@/app/api/_lib/json-route";
 import {
   removeSubscriptionAs,
   SubscriptionTakenError,
@@ -8,7 +9,6 @@ import {
   subscriptionInputSchema,
 } from "@/modules/comms";
 import { recordOnboardingEvidence } from "@/modules/crm";
-import { getActor } from "@/modules/identity";
 import { DomainError } from "@/shared/lib/errors";
 import { userAgent } from "@/shared/lib/request";
 import { logger } from "@/shared/log";
@@ -20,10 +20,8 @@ import { logger } from "@/shared/log";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const actor = await getActor();
-  if (!actor) {
-    return Response.json({ error: "Sin sesión" }, { status: 401 });
-  }
+  const actor = await signedInActor();
+  if (actor instanceof Response) return actor;
   const parsed = subscriptionInputSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     // Solo campo y código de cada problema: el endpoint y las claves nunca van al registro
@@ -54,22 +52,18 @@ export async function POST(request: Request) {
     throw error;
   }
   after(() => recordOnboardingEvidence(who.personId, "PUSH_ENABLED", who.ip));
-  return Response.json(result, { headers: { "cache-control": "no-store" } });
+  return Response.json(result, { headers: NO_STORE });
 }
 
 const removeSchema = z.object({ endpoint: z.url().max(2000) });
 
 export async function DELETE(request: Request) {
-  const actor = await getActor();
-  if (!actor) {
-    return Response.json({ error: "Sin sesión" }, { status: 401 });
-  }
-  const parsed = removeSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return Response.json({ error: "Petición inválida" }, { status: 400 });
-  }
+  const actor = await signedInActor();
+  if (actor instanceof Response) return actor;
+  const input = await readBody(request, removeSchema);
+  if (input instanceof Response) return input;
   const removed = await removeSubscriptionAs(await actorContext(actor), {
-    endpoint: parsed.data.endpoint,
+    endpoint: input.endpoint,
   });
-  return Response.json({ removed }, { headers: { "cache-control": "no-store" } });
+  return Response.json({ removed }, { headers: NO_STORE });
 }

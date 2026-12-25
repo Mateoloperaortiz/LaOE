@@ -14,7 +14,15 @@ import {
 } from "@/modules/participation";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
-import { dots, link, type MobileRow, type MobileScreen, rowsOr, textRow } from "./model";
+import {
+  dots,
+  link,
+  type MobileRow,
+  type MobileScreen,
+  rowsOr,
+  termsSection,
+  textRow,
+} from "./model";
 
 type Profile = NonNullable<Awaited<ReturnType<typeof getGamerProfile>>>;
 type Leaders = Awaited<ReturnType<typeof getGamerLeaderboard>>;
@@ -119,15 +127,7 @@ export async function gamesScreen(actor: Actor, url: URL): Promise<MobileScreen>
           gameRow("panal", t("T-2722"), t("T-2723"), panal.availability, !!panal.game?.points),
         ],
       },
-      ...(terms.length > 1
-        ? [
-            {
-              id: "terms",
-              title: t("T-550"),
-              rows: terms.map((term) => link(`/app/juegos?semestre=${term.id}`, term.code)),
-            },
-          ]
-        : []),
+      ...termsSection("terms", terms, ({ id }) => `/app/juegos?semestre=${id}`),
       ...(profile && term
         ? [
             {

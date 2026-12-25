@@ -1,4 +1,6 @@
 import { namedScreen, redirectFromDownload } from "@/app/_lib/download";
+import { NO_STORE } from "@/app/api/_lib/json-route";
+import { FILE_ID, signedFileResponse } from "@/app/api/_lib/signed-file";
 import { getActor } from "@/modules/identity";
 import { resolveEvidenceRedirect } from "@/modules/participation";
 
@@ -7,8 +9,6 @@ import { resolveEvidenceRedirect } from "@/modules/participation";
 
 export const dynamic = "force-dynamic";
 
-const ID = /^[a-z0-9]{10,40}$/;
-
 // Las dos pantallas que enlazan una evidencia: la bandeja de revisión, con su búsqueda, y el detalle
 // de un reto. Sin `..`, sin `%` en la ruta, sin fragmento y sin otro origen.
 const REVIEW_SCREEN =
@@ -16,7 +16,7 @@ const REVIEW_SCREEN =
 
 export async function GET(request: Request, { params }: RouteContext<"/api/retos/evidencia/[id]">) {
   const { id } = await params;
-  if (!ID.test(id)) {
+  if (!FILE_ID.test(id)) {
     return new Response("No existe", { status: 404 });
   }
   const actor = await getActor();
@@ -27,23 +27,11 @@ export async function GET(request: Request, { params }: RouteContext<"/api/retos
     );
   }
   if (actor.access !== "MEMBER") {
-    return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
+    return new Response(null, { status: 403, headers: NO_STORE });
   }
   const result = await resolveEvidenceRedirect(id, {
     personId: actor.personId,
     isAdmin: actor.isAdmin,
   });
-  if (result.status === 404) {
-    return new Response("No existe", { status: 404, headers: { "cache-control": "no-store" } });
-  }
-  if (result.status === 403) {
-    return new Response("Solo el autor", {
-      status: 403,
-      headers: { "cache-control": "no-store" },
-    });
-  }
-  return new Response(null, {
-    status: 302,
-    headers: { location: result.url, "cache-control": result.cacheControl },
-  });
+  return signedFileResponse(result, "Solo el autor");
 }

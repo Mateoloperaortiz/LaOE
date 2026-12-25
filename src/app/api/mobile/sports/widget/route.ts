@@ -2,11 +2,10 @@ import { resolveSportWidgetMember, sportWidgetToken } from "@/modules/identity";
 import { listSportWidgetFixtures } from "@/modules/participation";
 import { hasLiveConsent } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { mobileActor, mobileJson, mobileWriteAllowed } from "../../_lib/access";
+import { mobileJson, mobileWriter } from "../../_lib/access";
 
 export async function POST(request: Request) {
-  if (!mobileWriteAllowed(request)) return mobileJson({ error: t("T-412") }, 403);
-  const actor = await mobileActor("/app/deportes");
+  const actor = await mobileWriter(request, "/app/deportes");
   if (actor instanceof Response) return actor;
   return mobileJson({ token: sportWidgetToken(actor.sessionId) });
 }

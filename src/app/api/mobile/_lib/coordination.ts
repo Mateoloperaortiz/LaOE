@@ -29,10 +29,13 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, todayKey } from "@/shared/lib/dates";
 import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
+import { commandAt } from "./commands";
 import {
+  actionRow,
   dots,
   emptySection,
   field,
+  filledSection,
   lines,
   link,
   type MobileCommand,
@@ -53,11 +56,12 @@ function action(
   values: Record<string, string>,
   fields?: MobileField[],
 ): MobileRow {
-  return {
-    id: `${id}-${values.id ?? values.pairKey ?? label}`,
-    title: label,
-    action: { id: `coordination.${id}`, label, values, ...(fields ? { fields } : {}) },
-  };
+  return actionRow(`${id}-${values.id ?? values.pairKey ?? label}`, label, {
+    id: `coordination.${id}`,
+    label,
+    values,
+    ...(fields ? { fields } : {}),
+  });
 }
 export async function marketingScreen(actor: Actor): Promise<MobileScreen> {
   const { pieces, canComment } = await creativeMentoringFor(actor.personId);
@@ -85,16 +89,12 @@ export async function marketingScreen(actor: Actor): Promise<MobileScreen> {
             })),
             ...(canComment
               ? [
-                  {
-                    id: "feedback",
-                    title: notes,
-                    action: {
-                      id: "marketing.feedback",
-                      label: submit,
-                      values: { id: createId(), piece: p.id },
-                      fields: [field("body", prompt, "multiline")],
-                    },
-                  },
+                  actionRow("feedback", notes, {
+                    id: "marketing.feedback",
+                    label: submit,
+                    values: { id: createId(), piece: p.id },
+                    fields: [field("body", prompt, "multiline")],
+                  }),
                 ]
               : []),
           ],
@@ -222,15 +222,11 @@ function spaceSections(
     ...(spaces.length
       ? []
       : [{ id: "empty-catalog", rows: [textRow("empty", tList("T-5196")[7])] }]),
-    ...(booked.length
-      ? [
-          {
-            id: "occupied",
-            title: tList("T-5202")[0],
-            rows: booked.map((s) => textRow(s.id, s.name, period(s))),
-          },
-        ]
-      : []),
+    ...filledSection(
+      "occupied",
+      tList("T-5202")[0],
+      booked.map((s) => textRow(s.id, s.name, period(s))),
+    ),
     ...requestSection(day, catalog),
     {
       id: "bookings",
@@ -345,18 +341,14 @@ function command(
   };
 }
 export const coordinationActions: Record<string, MobileCommand> = {
-  "marketing.feedback": {
-    path: marketing,
-    async run(actor, v) {
-      await leaveCreativeFeedbackAs(await actorContext(actor), {
-        id: v.id ?? "",
-        pieceId: v.piece ?? "",
-        body: v.body ?? "",
-      });
-      revalidatePath(marketing);
-      return marketing;
-    },
-  },
+  "marketing.feedback": commandAt(marketing, async (who, v) => {
+    await leaveCreativeFeedbackAs(who, {
+      id: v.id ?? "",
+      pieceId: v.piece ?? "",
+      body: v.body ?? "",
+    });
+    revalidatePath(marketing);
+  }),
   "coordination.week": {
     path,
     async run(_, v) {

@@ -1,8 +1,8 @@
 import type { Actor } from "@/modules/identity";
 import { FAMILY_ELEMENT } from "@/modules/participation/components/badge-element";
-import { tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { mediaUrl } from "@/shared/lib/media";
-import type { MobileField, MobileRow, MobileSection } from "@/shared/mobile-screen";
+import type { MobileAction, MobileField, MobileRow, MobileSection } from "@/shared/mobile-screen";
 
 export type {
   MobileAction,
@@ -25,12 +25,36 @@ export function textRow(id: string, title: string, detail?: string): MobileRow {
   return { id, title, detail };
 }
 
+export function actionRow(
+  id: string,
+  title: string,
+  action: MobileAction,
+  detail?: string,
+): MobileRow {
+  return { id, title, action, detail };
+}
+
 export function rowsOr(rows: MobileRow[], empty: string): MobileRow[] {
   return rows.length ? rows : [textRow("empty", empty)];
 }
 
 export function emptySection(text: string): MobileSection {
   return { id: "empty", rows: [textRow("empty", text)] };
+}
+
+/** La sección, solo si tiene filas. */
+export function filledSection(id: string, title: string, rows: MobileRow[]): MobileSection[] {
+  return rows.length ? [{ id, title, rows }] : [];
+}
+
+/** Los semestres para elegir, si hay más de uno. */
+export function termsSection<Term extends { code: string }>(
+  id: string,
+  terms: Term[],
+  href: (term: Term) => string,
+): MobileSection[] {
+  const rows = terms.map((term) => link(href(term), term.code));
+  return rows.length > 1 ? [{ id, title: t("T-550"), rows }] : [];
 }
 
 export function field(

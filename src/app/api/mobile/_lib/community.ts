@@ -12,9 +12,11 @@ import { getPrivacyPolicyState } from "@/modules/system";
 import { t, tLabels, tList } from "@/shared/copy";
 import { bogotaHourToUtc, formatDate } from "@/shared/lib/dates";
 import {
+  actionRow,
   avatar,
   dots,
   emptySection,
+  filledSection,
   lines,
   link,
   type MobileScreen,
@@ -72,9 +74,7 @@ export async function mentorshipScreen(actor: Actor): Promise<MobileScreen> {
     subtitle,
     sections: [
       ...(mentor ? [{ id: "mentor", title: mentorTitle, rows: [person(mentor)] }] : []),
-      ...(mentees.length
-        ? [{ id: "mentees", title: menteesTitle, rows: mentees.map(person) }]
-        : []),
+      ...filledSection("mentees", menteesTitle, mentees.map(person)),
       ...(!mentor && !mentees.length ? [emptySection(empty)] : []),
     ],
   };
@@ -145,15 +145,11 @@ export async function consentScreen(): Promise<MobileScreen> {
               title: page.title,
               rows: [
                 { id: "body", title: "", markdown: page.body },
-                {
+                actionRow("consent", t("T-150", { v: policy.version ?? "—" }), {
                   id: "consent",
-                  title: t("T-150", { v: policy.version ?? "—" }),
-                  action: {
-                    id: "consent",
-                    label: t("T-2087"),
-                    values: { version: policy.version ?? "" },
-                  },
-                },
+                  label: t("T-2087"),
+                  values: { version: policy.version ?? "" },
+                }),
               ],
             },
           ]

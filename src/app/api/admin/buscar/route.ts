@@ -1,4 +1,5 @@
 import { adminAreaRoles } from "@/app/_authz/admin-area";
+import { NO_STORE } from "@/app/api/_lib/json-route";
 import { ORGANIZATION_KINDS, searchOrganizations } from "@/modules/crm";
 import { getActor } from "@/modules/identity";
 import { searchOccasions } from "@/modules/participation";
@@ -15,8 +16,6 @@ import { formatDateTime } from "@/shared/lib/dates";
 
 export const dynamic = "force-dynamic";
 
-const NO_STORE = { headers: { "cache-control": "no-store" } };
-
 function folded(value: string): string {
   return stripAccents(value).toLowerCase();
 }
@@ -32,10 +31,10 @@ export async function GET(request: Request) {
   }
   const q = new URL(request.url).searchParams.get("q")?.trim() ?? "";
   if (q.length < 2) {
-    return Response.json({ results: [] }, NO_STORE);
+    return Response.json({ results: [] }, { headers: NO_STORE });
   }
   if (!roles.isAdmin) {
-    return Response.json({ results: await scopedResults(roles, q) }, NO_STORE);
+    return Response.json({ results: await scopedResults(roles, q) }, { headers: NO_STORE });
   }
   const [people, committees, occasions, organizations] = await Promise.all([
     searchPeople(q),
@@ -74,7 +73,7 @@ export async function GET(request: Request) {
       href: `/admin/organizaciones/${item.id}`,
     })),
   ];
-  return Response.json({ results }, NO_STORE);
+  return Response.json({ results }, { headers: NO_STORE });
 }
 
 /** Lo que busca quien no es ADMIN: la gente y los comités de su alcance. */

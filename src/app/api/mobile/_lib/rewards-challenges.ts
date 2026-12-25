@@ -23,7 +23,9 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { commandAt } from "./commands";
 import {
+  actionRow,
   dots,
   emptySection,
   link,
@@ -164,10 +166,10 @@ function takeSection(c: MemberChallengeDetail): MobileSection[] {
       {
         id: "questions",
         rows: [
-          {
-            id: "answers",
-            title: t("T-2418", { n: c.questions.length, porcentaje: c.passPercent ?? 100 }),
-            action: {
+          actionRow(
+            "answers",
+            t("T-2418", { n: c.questions.length, porcentaje: c.passPercent ?? 100 }),
+            {
               id: "rewards.trivia",
               label: submitTrivia,
               values,
@@ -179,7 +181,7 @@ function takeSection(c: MemberChallengeDetail): MobileSection[] {
                 ),
               ),
             },
-          },
+          ),
         ],
       },
     ];
@@ -215,11 +217,12 @@ function boosterRow(
 ): MobileRow {
   const [, , , , change, remove] = tList("T-2420");
   const label = id === "set" ? change : remove;
-  return {
-    id,
-    title,
-    action: { id: "rewards.booster", label, values, ...(fields ? { fields } : {}) },
-  };
+  return actionRow(id, title, {
+    id: "rewards.booster",
+    label,
+    values,
+    ...(fields ? { fields } : {}),
+  });
 }
 
 async function challengeBoosters(actor: Actor, challengeId: string): Promise<MobileSection[]> {
@@ -415,14 +418,10 @@ export const challengeActions: Record<string, MobileCommand> = {
       return submitted(result, v.challengeId);
     },
   },
-  "rewards.discard": {
-    path: challengesPath,
-    async run(actor, v) {
-      if (!EVIDENCE_KEY_PATTERN.test(v.key ?? "")) throw new DomainError(t("T-2441"));
-      await discardEvidenceUploadAs(await actorContext(actor), { key: v.key ?? "" });
-      return challengesPath;
-    },
-  },
+  "rewards.discard": commandAt(challengesPath, async (who, v) => {
+    if (!EVIDENCE_KEY_PATTERN.test(v.key ?? "")) throw new DomainError(t("T-2441"));
+    await discardEvidenceUploadAs(who, { key: v.key ?? "" });
+  }),
   "rewards.booster": {
     path: boostersPath,
     async run(actor, v) {

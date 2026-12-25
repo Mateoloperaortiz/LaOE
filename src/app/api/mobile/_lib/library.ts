@@ -15,6 +15,7 @@ import type { Actor } from "@/modules/identity";
 import { t, tLabels, tList } from "@/shared/copy";
 import { mediaUrl } from "@/shared/lib/media";
 import {
+  actionRow,
   dots,
   emptySection,
   link,
@@ -45,16 +46,12 @@ export async function libraryScreen(url: URL): Promise<MobileScreen> {
     {
       id: "search",
       rows: [
-        {
-          id: "search",
-          title: label,
-          action: {
-            id: "library.search",
-            label: t("T-250"),
-            values: { q },
-            fields: [{ name: "q", label, type: "text" }],
-          },
-        },
+        actionRow("search", label, {
+          id: "library.search",
+          label: t("T-250"),
+          values: { q },
+          fields: [{ name: "q", label, type: "text" }],
+        }),
       ],
     },
   ];

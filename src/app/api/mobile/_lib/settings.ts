@@ -1,8 +1,8 @@
+import { deviceName } from "@/app/app/ajustes/_ui/device-name";
 import { getEnv } from "@/env";
 import { getPreferences, listSubscriptionsFor } from "@/modules/comms";
 import {
   type Actor,
-  describeUserAgent,
   getOrCreateCalendarToken,
   hasPassword,
   hasRecentStepUp,
@@ -24,9 +24,9 @@ import { mediaUrl } from "@/shared/lib/media";
 import { preferenceNames } from "./account-commands";
 import { handoverScreen, trajectoryScreen } from "./account-history";
 import {
+  actionRow,
   field,
   link,
-  type MobileAction,
   type MobileField,
   type MobileRow,
   type MobileScreen,
@@ -35,8 +35,6 @@ import {
   textRow,
 } from "./model";
 import { stepReturnKey } from "./step-return";
-
-export { accountActions } from "./account-commands";
 
 const base = "/app/ajustes";
 const sections = [
@@ -48,9 +46,6 @@ const sections = [
   "privacidad",
 ] as const;
 const labels = () => tLabels("T-133", sections);
-function row(id: string, title: string, action: MobileAction, detail?: string): MobileRow {
-  return { id, title, action, detail };
-}
 function yesNoField(name: string, label: string): MobileField {
   const [yes, no] = tList("T-1058");
   return selectField(name, label, [
@@ -59,11 +54,6 @@ function yesNoField(name: string, label: string): MobileField {
   ]);
 }
 const passField = (name: string, label: string) => field(name, label, "password");
-/** «Chrome en macOS», o vacío si el navegador no se reconoce. */
-function deviceName(agent: Parameters<typeof describeUserAgent>[0]): string {
-  const { browser, os } = describeUserAgent(agent);
-  return [browser, os].filter(Boolean).join(" en ");
-}
 
 async function settingsScreen(actor: Actor): Promise<MobileScreen> {
   const names = labels();
@@ -84,7 +74,7 @@ async function settingsScreen(actor: Actor): Promise<MobileScreen> {
 async function dataScreen(actor: Actor): Promise<MobileScreen> {
   const who = await getPersonRecord(actor.personId);
   const save = t("T-253");
-  const upload = row(
+  const upload = actionRow(
     "photo",
     t("T-403"),
     {
@@ -98,7 +88,7 @@ async function dataScreen(actor: Actor): Promise<MobileScreen> {
   if (who?.photoAssetId) {
     upload.image = mediaUrl(who.photoAssetId, 480);
     upload.avatar = true;
-    photo.push(row("remove", t("T-409"), { id: "settings.photo.remove", label: t("T-409") }));
+    photo.push(actionRow("remove", t("T-409"), { id: "settings.photo.remove", label: t("T-409") }));
   }
   return {
     title: labels()["mis-datos"],
@@ -109,7 +99,7 @@ async function dataScreen(actor: Actor): Promise<MobileScreen> {
         title: t("T-1630"),
         rows: [
           textRow("email", t("T-406"), actor.email),
-          row("contact", t("T-134"), {
+          actionRow("contact", t("T-134"), {
             id: "contact",
             label: save,
             values: {
@@ -174,9 +164,9 @@ async function notificationScreen(actor: Actor): Promise<MobileScreen> {
         title: t("T-1074"),
         rows: rowsOr(
           devices.map((device) =>
-            row(
+            actionRow(
               device.id,
-              deviceName(device.userAgent) || dev,
+              deviceName(device.userAgent, dev),
               { id: "settings.device.remove", label: t("T-1077"), values: { id: device.id } },
               `${since} · ${formatDate(device.createdAt)}\n${last} · ${formatDateTime(device.lastSeenAt)}`,
             ),
@@ -191,7 +181,7 @@ async function notificationScreen(actor: Actor): Promise<MobileScreen> {
           ...preferenceNames.map((name) =>
             textRow(name, names[name], choices[prefs[name] ? 0 : 1]),
           ),
-          row("edit", t("T-253"), {
+          actionRow("edit", t("T-253"), {
             id: "settings.preferences",
             label: t("T-253"),
             fields,
@@ -203,7 +193,7 @@ async function notificationScreen(actor: Actor): Promise<MobileScreen> {
         id: "community",
         title: community,
         rows: [
-          row(
+          actionRow(
             "visible",
             visible,
             {
@@ -233,16 +223,23 @@ async function sessionsScreen(actor: Actor): Promise<MobileScreen> {
   const title = t(has ? "T-2113" : "T-2112");
   const pwd =
     has || hasRecentStepUp(actor)
-      ? row("password", title, { id: "settings.password", label: t("T-253"), fields }, t("T-2105"))
+      ? actionRow(
+          "password",
+          title,
+          { id: "settings.password", label: t("T-253"), fields },
+          t("T-2105"),
+        )
       : link(`${base}/verificar?volver=sesiones`, title, t("T-2117"));
   const rows: MobileRow[] = list.map((s) => ({
     id: s.id,
-    title: deviceName(s.userAgent) || t("T-234"),
+    title: deviceName(s.userAgent, t("T-234")),
     detail: formatDateTime(s.lastSeenAt),
     meta: s.id === actor.sessionId ? t("T-232") : undefined,
   }));
   if (list.length > 1)
-    rows.push(row("closeOthers", t("T-137"), { id: "settings.sessions.close", label: t("T-137") }));
+    rows.push(
+      actionRow("closeOthers", t("T-137"), { id: "settings.sessions.close", label: t("T-137") }),
+    );
   return {
     title: labels().sesiones,
     sections: [
@@ -253,7 +250,7 @@ async function sessionsScreen(actor: Actor): Promise<MobileScreen> {
 }
 
 function stepScreen(url: URL): MobileScreen {
-  const volver = stepReturnKey(url.searchParams.get("volver"));
+  const returnKey = stepReturnKey(url.searchParams.get("volver"));
   const code = url.searchParams.get("codigo") === "1";
   return {
     title: t("T-2141"),
@@ -263,25 +260,25 @@ function stepScreen(url: URL): MobileScreen {
         id: "verify",
         rows: code
           ? [
-              row("code", t("T-238"), {
+              actionRow("code", t("T-238"), {
                 id: "settings.step.code",
                 label: t("T-046"),
-                values: { volver },
+                values: { volver: returnKey },
                 fields: [field("code", t("T-238"))],
               }),
-              link(`${base}/verificar?volver=${volver}`, t("T-2133")),
+              link(`${base}/verificar?volver=${returnKey}`, t("T-2133")),
             ]
           : [
-              row("password", t("T-2094"), {
+              actionRow("password", t("T-2094"), {
                 id: "settings.step.password",
                 label: t("T-2095"),
-                values: { volver },
+                values: { volver: returnKey },
                 fields: [passField("stepUpPassword", t("T-2094"))],
               }),
-              row("send", t("T-2099"), {
+              actionRow("send", t("T-2099"), {
                 id: "settings.step.request",
                 label: t("T-043"),
-                values: { volver },
+                values: { volver: returnKey },
               }),
             ],
       },
@@ -300,7 +297,7 @@ async function privacyScreen(actor: Actor, url: URL): Promise<MobileScreen> {
     ? [textRow("requested", t("T-416", { fecha: formatDate(who.deletionRequestedAt), n: days }))]
     : confirm
       ? [
-          row("confirm", t("T-415"), {
+          actionRow("confirm", t("T-415"), {
             id: "settings.deletion",
             label: t("T-417"),
             values: { confirmed: "1" },
@@ -378,7 +375,7 @@ async function calendarScreen(actor: Actor): Promise<MobileScreen | null> {
         rows: [
           textRow("url", t("T-1085"), url.href),
           link(path, t("T-1088")),
-          row(
+          actionRow(
             "rotate",
             t("T-1089"),
             { id: "settings.calendar.rotate", label: t("T-1089") },

@@ -25,6 +25,7 @@ import { getPrivacyPolicyState, PrivacyPolicyPendingError } from "@/modules/syst
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { historyActions } from "./account-history";
+import { commandAt, denied, invalid } from "./commands";
 import type { MobileCommand } from "./model";
 import { stepDestination, stepReturnKey } from "./step-return";
 
@@ -45,7 +46,6 @@ export const preferenceNames = [
   "pushWordle",
   "pushGamerStreak",
 ] as const;
-const invalid = () => new DomainError(t("T-4357"));
 function checked(value: string | undefined) {
   if (value !== "true" && value !== "false") throw invalid();
   return value === "true";
@@ -135,83 +135,48 @@ export const accountActions: Record<string, MobileCommand> = {
       return stepDestination(v.volver);
     },
   },
-  "settings.photo": {
-    path: data,
-    async run(actor, v) {
-      if (!v.assetId || !/^[a-z0-9]+$/.test(v.assetId)) throw invalid();
-      await setOwnPhotoAs(await actorContext(actor), v.assetId);
-      return data;
-    },
-  },
-  "settings.photo.remove": {
-    path: data,
-    async run(actor) {
-      await setOwnPhotoAs(await actorContext(actor), null);
-      return data;
-    },
-  },
-  "settings.device.remove": {
-    path: notifications,
-    async run(actor, v) {
-      if (!v.id || !/^[a-z0-9]+$/.test(v.id)) throw invalid();
-      await removeSubscriptionAs(await actorContext(actor), { id: v.id });
-      return notifications;
-    },
-  },
-  "settings.preferences": {
-    path: notifications,
-    async run(actor, v) {
-      await updatePreferencesAs(await actorContext(actor), {
-        pushAnnouncements: checked(v.pushAnnouncements),
-        pushPoints: checked(v.pushPoints),
-        pushReminders: checked(v.pushReminders),
-        emailCampaigns: checked(v.emailCampaigns),
-        pushWordle: checked(v.pushWordle),
-        pushGamerStreak: checked(v.pushGamerStreak),
-      });
-      return notifications;
-    },
-  },
-  "settings.social": {
-    path: notifications,
-    async run(actor, v) {
-      await setSocialVisibleAs(await actorContext(actor), checked(v.visible));
-      return notifications;
-    },
-  },
-  "settings.calendar.rotate": {
-    path: calendar,
-    async run(actor) {
-      if (!canParticipate(actor.membershipStatus)) throw new DomainError(t("T-412"));
-      await rotateCalendarTokenAs(await actorContext(actor));
-      return calendar;
-    },
-  },
-  "settings.consent": {
-    path: consent,
-    async run(actor, v) {
-      const parsed = optionalPurpose.safeParse(v.purpose);
-      if (!parsed.success || (v.intent !== "grant" && v.intent !== "revoke")) throw invalid();
-      const ctx = await actorContext(actor);
-      if (v.intent === "grant") {
-        const policy = await getPrivacyPolicyState();
-        if (!policy.ready || policy.version !== v.version) throw new DomainError(t("T-1178"));
-        try {
-          await recordConsentAs(ctx, actor.personId, parsed.data, "SELF");
-        } catch (e) {
-          if (e instanceof PrivacyPolicyPendingError) throw new DomainError(t("T-1178"));
-          throw e;
-        }
-      } else await revokeConsentAs(ctx, actor.personId, parsed.data);
-      return consent;
-    },
-  },
-  "settings.deletion": {
-    path: privacy,
-    async run(actor, v) {
-      if (v.confirmed !== "1") throw invalid();
-      await requestDeletionAs(await actorContext(actor));
-      return privacy;
-    },
-  },
+  "settings.photo": commandAt(data, async (who, v) => {
+    if (!v.assetId || !/^[a-z0-9]+$/.test(v.assetId)) throw invalid();
+    await setOwnPhotoAs(who, v.assetId);
+  }),
+  "settings.photo.remove": commandAt(data, (who) => setOwnPhotoAs(who, null)),
+  "settings.device.remove": commandAt(notifications, async (who, v) => {
+    if (!v.id || !/^[a-z0-9]+$/.test(v.id)) throw invalid();
+    await removeSubscriptionAs(who, { id: v.id });
+  }),
+  "settings.preferences": commandAt(notifications, (who, v) =>
+    updatePreferencesAs(who, {
+      pushAnnouncements: checked(v.pushAnnouncements),
+      pushPoints: checked(v.pushPoints),
+      pushReminders: checked(v.pushReminders),
+      emailCampaigns: checked(v.emailCampaigns),
+      pushWordle: checked(v.pushWordle),
+      pushGamerStreak: checked(v.pushGamerStreak),
+    }),
+  ),
+  "settings.social": commandAt(notifications, (who, v) =>
+    setSocialVisibleAs(who, checked(v.visible)),
+  ),
+  "settings.calendar.rotate": commandAt(calendar, async (who, _, actor) => {
+    if (!canParticipate(actor.membershipStatus)) throw denied();
+    await rotateCalendarTokenAs(who);
+  }),
+  "settings.consent": commandAt(consent, async (who, v, actor) => {
+    const parsed = optionalPurpose.safeParse(v.purpose);
+    if (!parsed.success || (v.intent !== "grant" && v.intent !== "revoke")) throw invalid();
+    if (v.intent === "grant") {
+      const policy = await getPrivacyPolicyState();
+      if (!policy.ready || policy.version !== v.version) throw new DomainError(t("T-1178"));
+      try {
+        await recordConsentAs(who, actor.personId, parsed.data, "SELF");
+      } catch (e) {
+        if (e instanceof PrivacyPolicyPendingError) throw new DomainError(t("T-1178"));
+        throw e;
+      }
+    } else await revokeConsentAs(who, actor.personId, parsed.data);
+  }),
+  "settings.deletion": commandAt(privacy, async (who, v) => {
+    if (v.confirmed !== "1") throw invalid();
+    await requestDeletionAs(who);
+  }),
 };
