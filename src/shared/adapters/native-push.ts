@@ -1,16 +1,12 @@
-import { sign } from "node:crypto";
 import { type ClientHttp2Session, connect } from "node:http2";
 import { getEnv } from "@/env";
+import { googleToken, signJwt, withDeadline } from "./google-auth";
 import type { PushOutcome, PushPayload } from "./pusher";
 
 export type NativePlatform = "ios" | "android";
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
-const TIMEOUT_MS = 10_000;
-const tokenCache: {
-  apple?: { token: string; until: number };
-  google?: { token: string; until: number };
-} = {};
-let refreshing: Promise<string> | undefined;
+
+const APNS_TIMEOUT_MS = 10_000;
+let appleAuth: { token: string; until: number } | undefined;
 let appleSession: ClientHttp2Session | undefined;
 
 export function nativePushConfigured(): Record<NativePlatform, boolean> {
@@ -26,13 +22,9 @@ export function nativePushConfigured(): Record<NativePlatform, boolean> {
     android: Boolean(env.FCM_PROJECT_ID && env.FCM_CLIENT_EMAIL && env.FCM_KEY_BASE64),
   };
 }
-function signJwt(alg: "ES256" | "RS256", key: string, claims: object, kid?: string) {
-  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const body = `${encode({ alg, typ: "JWT", ...(kid ? { kid } : {}) })}.${encode(claims)}`;
-  return `${body}.${sign("sha256", Buffer.from(body), { key: Buffer.from(key, "base64"), dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
-}
+
 function appleToken() {
-  if (tokenCache.apple && tokenCache.apple.until > Date.now()) return tokenCache.apple.token;
+  if (appleAuth && appleAuth.until > Date.now()) return appleAuth.token;
   const env = getEnv();
   if (!env.APNS_KEY_BASE64 || !env.APNS_KEY_ID || !env.APNS_TEAM_ID)
     throw new Error("APNs sin configurar");
@@ -42,51 +34,21 @@ function appleToken() {
     { iss: env.APNS_TEAM_ID, iat: Math.floor(Date.now() / 1000) },
     env.APNS_KEY_ID,
   );
-  tokenCache.apple = { token, until: Date.now() + 45 * 60_000 };
+  appleAuth = { token, until: Date.now() + 45 * 60_000 };
   return token;
 }
-async function newGoogleToken(): Promise<string> {
-  const env = getEnv();
-  const iat = Math.floor(Date.now() / 1000);
-  if (!env.FCM_KEY_BASE64 || !env.FCM_CLIENT_EMAIL) throw new Error("FCM sin configurar");
-  const assertion = signJwt("RS256", env.FCM_KEY_BASE64, {
-    iss: env.FCM_CLIENT_EMAIL,
-    scope: "https://www.googleapis.com/auth/firebase.messaging",
-    aud: TOKEN_URL,
-    iat,
-    exp: iat + 3600,
-  });
-  const reply = await fetch(TOKEN_URL, {
-    method: "POST",
-    redirect: "error",
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion,
-    }),
-  });
-  if (!reply.ok) throw new Error("FCM rechazó la autorización");
-  const data = await reply.json();
-  if (
-    typeof data.access_token !== "string" ||
-    !data.access_token ||
-    !Number.isFinite(data.expires_in) ||
-    data.expires_in <= 0
-  )
-    throw new Error("Autorización FCM inválida");
-  tokenCache.google = {
-    token: data.access_token,
-    until: Date.now() + (data.expires_in - 60) * 1000,
-  };
-  return data.access_token;
-}
-async function googleToken() {
-  if (tokenCache.google && tokenCache.google.until > Date.now()) return tokenCache.google.token;
-  refreshing ??= newGoogleToken().finally(() => {
-    refreshing = undefined;
-  });
-  return refreshing;
-}
+
+const fcmToken = googleToken({
+  scope: "https://www.googleapis.com/auth/firebase.messaging",
+  signClaims: (claims) => {
+    const { FCM_KEY_BASE64: key, FCM_CLIENT_EMAIL: iss } = getEnv();
+    if (!key || !iss) throw new Error("FCM sin configurar");
+    return signJwt("RS256", key, { iss, ...claims });
+  },
+  send: (url, init) => fetch(url, withDeadline(init)),
+  rejection: () => new Error("FCM no entregó el token"),
+});
+
 function outcome(provider: string, statusCode: number, reason: string): PushOutcome {
   if (statusCode >= 200 && statusCode < 300) return { ok: true, statusCode };
   // Un fallo de credenciales o de formato general no prueba que el token dejó de existir.
@@ -96,6 +58,7 @@ function outcome(provider: string, statusCode: number, reason: string): PushOutc
       : reason === "UNREGISTERED";
   return { ok: false, gone, statusCode, error: `${provider} rechazó el envío` };
 }
+
 async function sendToApple(
   token: string,
   body: object,
@@ -131,7 +94,10 @@ async function sendToApple(
       "apns-expiration": String(Math.floor(Date.now() / 1000) + (live ? 300 : 3600)),
       authorization: `bearer ${auth}`,
     });
-    const timer = setTimeout(() => stream.destroy(new Error("Tiempo de espera APNs")), TIMEOUT_MS);
+    const timer = setTimeout(
+      () => stream.destroy(new Error("Tiempo de espera APNs")),
+      APNS_TIMEOUT_MS,
+    );
     stream.once("close", () => {
       clearTimeout(timer);
       reject(new Error("APNs cerró la conexión antes de completar la respuesta"));
@@ -155,25 +121,24 @@ async function sendToApple(
       try {
         reason = JSON.parse(reply).reason ?? "";
       } catch {}
-      if (reason === "ExpiredProviderToken") delete tokenCache.apple;
+      if (reason === "ExpiredProviderToken") appleAuth = undefined;
       resolve(outcome("APNs", status, reason));
     });
     stream.end(JSON.stringify(body));
   });
 }
+
 async function sendToGoogle(message: object): Promise<PushOutcome> {
-  const auth = await googleToken();
+  const auth = await fcmToken.get();
   const reply = await fetch(
     `https://fcm.googleapis.com/v1/projects/${getEnv().FCM_PROJECT_ID}/messages:send`,
-    {
+    withDeadline({
       method: "POST",
-      redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { Authorization: `Bearer ${auth}`, "Content-Type": "application/json" },
       body: JSON.stringify({ message }),
-    },
+    }),
   );
-  if (reply.status === 401) delete tokenCache.google;
+  if (reply.status === 401) fcmToken.forget();
   if (reply.ok) {
     await reply.body?.cancel();
     return outcome("FCM", reply.status, "");
@@ -186,6 +151,7 @@ async function sendToGoogle(message: object): Promise<PushOutcome> {
     : "";
   return outcome("FCM", reply.status, reason);
 }
+
 export async function sendNativePush(
   platform: NativePlatform,
   token: string,
