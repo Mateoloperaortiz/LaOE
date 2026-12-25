@@ -11,14 +11,14 @@ export function CommitteeRepresentation({
   rows: Awaited<ReturnType<typeof listCommitteeRepresentation>>;
 }) {
   const ladderLabels = tList("T-2250");
-  const [sinRepresentante, sinAsambleas] = tList("T-2257");
+  const [noDelegate, noAssemblies] = tList("T-2257");
   return (
     <section aria-labelledby="representacion" className="flex flex-col gap-3">
       <h2 id="representacion" className="text-display-md">
         {t("T-2253")}
       </h2>
       {rows.length === 0 ? (
-        <p className="text-sm text-tinta-suave">{sinAsambleas}</p>
+        <p className="text-sm text-tinta-suave">{noAssemblies}</p>
       ) : (
         <AdminTableRegion
           label={t("T-2253")}
@@ -45,8 +45,8 @@ export function CommitteeRepresentation({
                       {row.committeeName}
                     </Link>
                   </td>
-                  <td className="px-3 py-2">{row.titular?.fullName ?? sinRepresentante}</td>
-                  <td className="px-3 py-2">{row.suplente?.fullName ?? sinRepresentante}</td>
+                  <td className="px-3 py-2">{row.titular?.fullName ?? noDelegate}</td>
+                  <td className="px-3 py-2">{row.suplente?.fullName ?? noDelegate}</td>
                   <td className="px-3 py-2">
                     {row.represented}/{row.assemblies}
                   </td>

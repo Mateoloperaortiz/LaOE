@@ -1,11 +1,12 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import type { SearchParams } from "@/app/_lib/search";
-import { type Actor, hasRecentStepUp } from "@/modules/identity";
-import { type AnyResource, buildHref, ResourceForm, ResourcePanel } from "@/shared/admin-kit";
+import type { Actor } from "@/modules/identity";
+import { buildHref, ResourceForm, ResourcePanel } from "@/shared/admin-kit";
 import type { RowAction } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { batchRowAction, saveResourceAction } from "./actions";
+import { requireStepUp } from "./admin-action";
 import { BATCH_LIMIT, type ListView, rowName } from "./list-view";
 import { resourceFields } from "./resource-fields";
 
@@ -79,12 +80,9 @@ export async function formPanel(
 ) {
   const row = editId ? await resource.get(editId) : null;
   if (editId && !row) notFound();
-  if (resource.stepUp && !hasRecentStepUp(actor)) {
-    const returnTo = buildHref(basePath, {
-      ...params,
-      ...(editId ? { editar: editId } : { nuevo: "1" }),
-    });
-    redirect(`/ingresar/paso?next=${encodeURIComponent(returnTo)}`);
+  if (resource.stepUp) {
+    const open = editId ? { editar: editId } : { nuevo: "1" };
+    requireStepUp(actor, buildHref(basePath, { ...params, ...open }));
   }
   const fields = await resourceFields(resource);
   return (

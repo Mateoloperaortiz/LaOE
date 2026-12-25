@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { requireOperator } from "@/app/_authz/occasion";
 import { single } from "@/app/_lib/search";
+import { requireStepUp } from "@/app/admin/_kit/admin-action";
 import { getEnv } from "@/env";
 import { listExcuseStates } from "@/modules/crm";
-import { hasRecentStepUp } from "@/modules/identity";
 import {
   buildLiveSnapshot,
   CHECK_IN_STATUSES,
@@ -33,11 +33,12 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { AssemblyPolls } from "./_ui/AssemblyPolls";
 import { CancelCheckInPanel, CancelOccasionPanel } from "./_ui/CancelPanels";
 import { CheckInsTable } from "./_ui/CheckInsTable";
-import { canRegisterByHand, ManualCheckIn } from "./_ui/ManualCheckIn";
+import { ManualCheckIn } from "./_ui/ManualCheckIn";
 import { OccasionActions } from "./_ui/OccasionActions";
 import { OccasionScores } from "./_ui/OccasionScores";
 import { PendingCheckIns } from "./_ui/PendingCheckIns";
 import { SurveyResults } from "./_ui/SurveyResults";
+import { canRegisterByHand } from "./manual-check-in";
 
 // Consola de la ocasión (ADR-035): QR con el código rotativo, contador en vivo, pendientes, alta
 // manual, ciclo de vida y score por comité.
@@ -123,9 +124,7 @@ export default async function ConsolaPage({
   const { actor, occasion } = found;
   const survey = occasion.status === "CLOSED" ? await surveySummary(id) : null;
   const liveCredits = occasion.points > 0 && occasion.approvedCount > 0;
-  if (accion === "cancelar" && liveCredits && !hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(`${base}?accion=cancelar`)}`);
-  }
+  if (accion === "cancelar" && liveCredits) requireStepUp(actor, `${base}?accion=cancelar`);
 
   const status = CHECK_IN_STATUSES.find((item) => item === single(search.estado));
   const [snapshot, checkIns, roster, committees, scores, results, excuses] = await Promise.all([

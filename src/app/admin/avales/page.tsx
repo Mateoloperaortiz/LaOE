@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 import { type AdminAreaRoles, requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { type SearchParams, single } from "@/app/_lib/search";
 import { listCreativeApprovals } from "@/modules/comms";
@@ -15,7 +16,6 @@ import {
 import {
   type BoardSeat,
   getGhReviewRubric,
-  getPeopleByIds,
   listPendingSanctions,
   pendingCandidacies,
 } from "@/modules/people";
@@ -25,6 +25,7 @@ import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { SplitView } from "@/shared/ui/SplitView";
 import { ContractDetails } from "../_kit/ContractDetails";
 import { CreativeDetails } from "../_kit/CreativeDetails";
+import { personNames } from "../_kit/person-names";
 import { SavedBanner } from "../_kit/SavedBanner";
 import { decidesAs } from "../_kit/seats";
 import { AvalList } from "./_ui/AvalList";
@@ -128,16 +129,11 @@ async function loadSelection(avales: Avales, query: SearchParams, roles: AdminAr
     decidesAs(roles, "VP_GH") && (candidacy || sanction)
       ? await getGhReviewRubric(roles.actor.personId, candidacy ? "CANDIDACY" : "SANCTION")
       : null;
-  const people = await getPeopleByIds([
-    ...new Set(
-      [
-        financial?.requestedById,
-        event?.requestedById,
-        ...(event?.entries ?? []).map((entry) => entry.authorId),
-      ].filter((id) => typeof id === "string"),
-    ),
+  const names = await personNames([
+    financial?.requestedById,
+    event?.requestedById,
+    ...(event?.entries ?? []).map((entry) => entry.authorId),
   ]);
-  const names = new Map([...people].map(([id, item]) => [id, item.fullName]));
   return {
     event,
     protocol,
@@ -151,32 +147,27 @@ async function loadSelection(avales: Avales, query: SearchParams, roles: AdminAr
   };
 }
 
-export default async function Page({ searchParams }: PageProps<"/admin/avales">) {
-  const roles = await requireAdminAreaRoles("/admin/avales");
-  if (!roles.isAdmin && roles.boardSeats.length === 0) redirect("/admin");
-  const query = await searchParams;
-  const decidesEvents = decidesAs(roles, "PRESIDENT");
-  const decidesGh = decidesAs(roles, "VP_GH");
-  const decidesFinance = decidesAs(roles, "VP_FINANCE");
-  const signsContracts = decidesFinance || decidesEvents;
-  const avales = await loadAvales(roles);
-
+/** La ficha del aval elegido, si hay; quien no lo decide la ve sin botones. */
+function avalDetail(
+  selection: Awaited<ReturnType<typeof loadSelection>>,
+  roles: AdminAreaRoles,
+  notice: ReactNode,
+) {
   const { event, protocol, sanction, candidacy, financial, contract, creative, rubric, names } =
-    await loadSelection(avales, query, roles);
-  const { open, openEvents, recent } = splitRows(avales);
-  const isSelected = (row: AvalRow) => single(query[avalParam(row.kind)]) === row.id;
-  const notice = <SavedBanner error={single(query.error)} saved={query.guardado === "1"} />;
-  const detail =
-    (event && (
+    selection;
+  if (event) {
+    return (
       <EventDetail
         aval={event}
         protocol={protocol}
         names={names}
-        canDecide={decidesEvents}
+        canDecide={decidesAs(roles, "PRESIDENT")}
         notice={notice}
       />
-    )) ||
-    (creative && (
+    );
+  }
+  if (creative) {
+    return (
       <AvalPanel kind="CREATIVE" title={creative.title} notice={notice}>
         <CreativeDetails piece={creative} />
         {isPending(creative) && (
@@ -188,37 +179,52 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
           />
         )}
       </AvalPanel>
-    )) ||
-    (contract && (
+    );
+  }
+  if (contract) {
+    return (
       <AvalPanel kind="CONTRACT" title={contract.title} notice={notice}>
         <ContractDetails row={contract} />
         {isPending(contract) &&
-          (signsContracts ? (
+          (decidesAs(roles, "VP_FINANCE", "PRESIDENT") ? (
             <Decision kind="CONTRACT" id={contract.id} canDecide seat="PRESIDENT" />
           ) : (
             <p>{t("T-5176")}</p>
           ))}
       </AvalPanel>
-    )) ||
-    (financial && (
+    );
+  }
+  if (financial) {
+    return (
       <FinancialDetail
         aval={financial}
         requestedBy={names.get(financial.requestedById ?? "")}
-        canDecide={decidesFinance}
+        canDecide={decidesAs(roles, "VP_FINANCE")}
         notice={notice}
       />
-    )) ||
-    (candidacy && (
-      <CandidacyDetail aval={candidacy} rubric={rubric} canDecide={decidesGh} notice={notice} />
-    )) ||
-    (sanction && (
-      <SanctionDetail aval={sanction} rubric={rubric} canDecide={decidesGh} notice={notice} />
-    ));
+    );
+  }
+  const gh = { rubric, canDecide: decidesAs(roles, "VP_GH"), notice };
+  if (candidacy) return <CandidacyDetail aval={candidacy} {...gh} />;
+  if (sanction) return <SanctionDetail aval={sanction} {...gh} />;
+  return null;
+}
+
+export default async function Page({ searchParams }: PageProps<"/admin/avales">) {
+  const roles = await requireAdminAreaRoles("/admin/avales");
+  if (!roles.isAdmin && roles.boardSeats.length === 0) redirect("/admin");
+  const query = await searchParams;
+  const avales = await loadAvales(roles);
+  const selection = await loadSelection(avales, query, roles);
+  const { open, openEvents, recent } = splitRows(avales);
+  const isSelected = (row: AvalRow) => single(query[avalParam(row.kind)]) === row.id;
+  const notice = <SavedBanner error={single(query.error)} saved={query.guardado === "1"} />;
+  const detail = avalDetail(selection, roles, notice);
 
   return (
     <div className="flex flex-col gap-6">
       <ScreenHeader title={titulo} description={openEvents > 0 ? t("T-5505") : undefined} />
-      {(decidesFinance || roles.isAdmin) && (
+      {(roles.isAdmin || decidesAs(roles, "VP_FINANCE")) && (
         <Link href="/app/macroeventos?revision=1" className="text-enlace underline self-start">
           {t("T-6042")}
         </Link>

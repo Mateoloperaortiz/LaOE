@@ -1,30 +1,31 @@
 import type { ReactNode } from "react";
-import { taskHref } from "@/app/admin/_kit/desk-items";
 import { listActiveCampaigns } from "@/modules/comms";
 import { campaignStatusLabel } from "@/modules/comms/admin";
 import { dashboardForAdmin, type TaskRow } from "@/modules/crm";
 import { recentSubmissionCounts } from "@/modules/forms";
-import { listCommitteeViability, listOccasions, VIABILITY_ALERTS } from "@/modules/participation";
+import { listCommitteeViability, listOccasions } from "@/modules/participation";
 import { listCommitteesMissingRequiredRoles } from "@/modules/people";
 import { listGroupRefs } from "@/modules/permanence";
 import { countDeadLetters, getBackupStatus } from "@/modules/system";
 import { Insignia } from "@/shared/brand";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { missingRoleAlerts, viabilityAlerts } from "../_kit/committee-alerts";
+import { taskHref } from "../_kit/desk-items";
 
 // El tablero de pendientes de ADMIN (ADR-037), debajo del Panorama.
 
 const OCCASION_ROWS = 6;
 
-function Bloque({
+function Block({
   id,
-  titulo,
+  title,
   href,
   children,
 }: {
   id: string;
-  titulo: string;
+  title: string;
   href: string;
   children: ReactNode;
 }) {
@@ -35,7 +36,7 @@ function Bloque({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 id={id} className="text-titulo-md">
-          {titulo}
+          {title}
         </h2>
         <Link href={href} className="text-sm underline">
           {t("T-1041")}
@@ -88,7 +89,9 @@ function TaskRows({
   );
 }
 
-function Pipelines({ boards }: { boards: Dashboard["boards"] }) {
+type Pipeline = Awaited<ReturnType<typeof dashboardForAdmin>>["boards"][number];
+
+function Pipelines({ boards }: { boards: Pipeline[] }) {
   if (boards.length === 0) return <p className="text-tinta-suave">{t("T-1037")}</p>;
   return (
     <ul className="flex list-none flex-col gap-3 p-0">
@@ -112,14 +115,18 @@ function Pipelines({ boards }: { boards: Dashboard["boards"] }) {
   );
 }
 
-/** Lo que le falta a un comité, con el enlace a su ficha. */
-function CommitteeAlert({ slug, children }: { slug: string; children: ReactNode }) {
+/** Lo que les falta a los comités, cada cosa con el enlace a su ficha. */
+function AlertList({ alerts }: { alerts: ReturnType<typeof viabilityAlerts> }) {
   return (
-    <li>
-      <Link href={`/admin/comites/${slug}`}>
-        <Insignia fondo="naranja">{children}</Insignia>
-      </Link>
-    </li>
+    <ul className="flex list-none flex-col gap-2 p-0">
+      {alerts.map(({ id, slug, text }) => (
+        <li key={id}>
+          <Link href={`/admin/comites/${slug}`}>
+            <Insignia fondo="naranja">{text}</Insignia>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -130,42 +137,17 @@ function CommitteeAlerts({
   viability: Awaited<ReturnType<typeof listCommitteeViability>>;
   missing: Awaited<ReturnType<typeof listCommitteesMissingRequiredRoles>>;
 }) {
-  const viabilityLabels = tLabels("T-2264", VIABILITY_ALERTS);
   return (
     <>
       {viability.length > 0 ? (
-        <Bloque id="viabilidad" titulo={t("T-2263")} href="/admin/comites">
-          <ul className="flex list-none flex-col gap-2 p-0">
-            {viability.flatMap((row) =>
-              row.alerts
-                .filter((alert) => alert !== "MISSING_REQUIRED")
-                .map((alert) => (
-                  <CommitteeAlert key={`${row.committeeId}-${alert}`} slug={row.committeeSlug}>
-                    {t("T-2261", {
-                      comité: row.committeeName,
-                      alerta: viabilityLabels[alert] ?? alert,
-                    })}
-                  </CommitteeAlert>
-                )),
-            )}
-          </ul>
-        </Bloque>
+        <Block id="viabilidad" title={t("T-2263")} href="/admin/comites">
+          <AlertList alerts={viabilityAlerts(viability)} />
+        </Block>
       ) : null}
       {missing.length > 0 ? (
-        <Bloque id="cargos" titulo={t("T-2176")} href="/admin/comites">
-          <ul className="flex list-none flex-col gap-2 p-0">
-            {missing.flatMap((row) =>
-              row.missing.map((role) => (
-                <CommitteeAlert
-                  key={`${row.committee.id}-${role.roleCode}`}
-                  slug={row.committee.slug}
-                >
-                  {t("T-2175", { comité: row.committee.name, cargo: role.roleLabel })}
-                </CommitteeAlert>
-              )),
-            )}
-          </ul>
-        </Bloque>
+        <Block id="cargos" title={t("T-2176")} href="/admin/comites">
+          <AlertList alerts={missingRoleAlerts(missing)} />
+        </Block>
       ) : null}
     </>
   );
@@ -178,7 +160,7 @@ function SystemStatus({
   deadLetters: number;
   backup: Awaited<ReturnType<typeof getBackupStatus>>;
 }) {
-  const [conCopia, sinCopias] = tList("T-1040");
+  const [lastBackup, noBackup] = tList("T-1040");
   return (
     <ul className="flex list-none flex-col gap-2 p-0">
       <li>
@@ -189,18 +171,16 @@ function SystemStatus({
       <li>
         <Insignia fondo={backup.ok ? "sky" : "naranja"}>
           {backup.lastRunAt
-            ? conCopia.replace("{fecha}", formatDate(new Date(backup.lastRunAt)))
-            : sinCopias}
+            ? lastBackup.replace("{fecha}", formatDate(new Date(backup.lastRunAt)))
+            : noBackup}
         </Insignia>
       </li>
     </ul>
   );
 }
 
-type Dashboard = Awaited<ReturnType<typeof dashboardForAdmin>>;
-
 async function loadDashboard(personId: string, termId: string | null) {
-  const [tablero, respuestas, ocasiones, deadLetters, backup, campanas, missing, viability] =
+  const [crm, submissions, occasions, deadLetters, backup, campaigns, missing, viability] =
     await Promise.all([
       dashboardForAdmin(personId, termId),
       recentSubmissionCounts(7),
@@ -220,52 +200,59 @@ async function loadDashboard(personId: string, termId: string | null) {
       termId ? listCommitteesMissingRequiredRoles(termId) : [],
       termId ? listCommitteeViability(termId) : [],
     ]);
-  const grupos = await listGroupRefs(tablero.openCalls.map((call) => call.groupId));
+  const groups = await listGroupRefs(crm.openCalls.map((call) => call.groupId));
   return {
-    tablero,
-    respuestas,
-    ocasiones: ocasiones?.rows ?? [],
+    crm,
+    submissions,
+    occasions: occasions?.rows ?? [],
     deadLetters,
     backup,
-    campanas,
+    campaigns,
     missing,
     viability,
-    grupos,
+    groups,
   };
 }
 
 export async function Dashboard({ personId, termId }: { personId: string; termId: string | null }) {
-  const { tablero, respuestas, ocasiones, campanas, grupos, ...alerts } = await loadDashboard(
+  const { crm, submissions, occasions, campaigns, groups, ...alerts } = await loadDashboard(
     personId,
     termId,
   );
-  const [bPendientes, bVencidas, bSolicitudes, bRespuestas, bPipelines, bConvocatorias, bSistema] =
-    tList("T-1033");
+  const [
+    mineTitle,
+    overdueTitle,
+    requestsTitle,
+    submissionsTitle,
+    pipelinesTitle,
+    callsTitle,
+    systemTitle,
+  ] = tList("T-1033");
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <Bloque id="pendientes" titulo={bPendientes} href="/admin/tareas?status=OPEN&assignee=mine">
+      <Block id="pendientes" title={mineTitle} href="/admin/tareas?status=OPEN&assignee=mine">
         <TaskRows
           empty={t("T-1034")}
-          rows={tablero.myTasks.rows}
+          rows={crm.myTasks.rows}
           detail={(row) => row.personName ?? row.organizationName}
         />
-      </Bloque>
+      </Block>
 
-      <Bloque id="vencidas" titulo={bVencidas} href="/admin/tareas?status=OPEN">
+      <Block id="vencidas" title={overdueTitle} href="/admin/tareas?status=OPEN">
         <TaskRows
           empty={t("T-1035")}
-          rows={tablero.overdueTasks.rows}
+          rows={crm.overdueTasks.rows}
           detail={(row) => row.assigneeName}
         />
-      </Bloque>
+      </Block>
 
-      <Bloque id="solicitudes" titulo={bSolicitudes} href="/admin/solicitudes">
-        <p className="text-display-md">{t("T-1043", { n: tablero.pendingRequests })}</p>
-      </Bloque>
+      <Block id="solicitudes" title={requestsTitle} href="/admin/solicitudes">
+        <p className="text-display-md">{t("T-1043", { n: crm.pendingRequests })}</p>
+      </Block>
 
-      <Bloque id="respuestas" titulo={bRespuestas} href="/admin/formularios">
+      <Block id="respuestas" title={submissionsTitle} href="/admin/formularios">
         <Rows empty={t("T-1036")}>
-          {respuestas.map((row) => (
+          {submissions.map((row) => (
             <Row
               key={row.formId}
               href={`/admin/formularios/${row.formId}/respuestas`}
@@ -275,18 +262,18 @@ export async function Dashboard({ personId, termId }: { personId: string; termId
             </Row>
           ))}
         </Rows>
-      </Bloque>
+      </Block>
 
-      <Bloque id="pipelines" titulo={bPipelines} href="/admin/pipelines">
-        <Pipelines boards={tablero.boards} />
-      </Bloque>
+      <Block id="pipelines" title={pipelinesTitle} href="/admin/pipelines">
+        <Pipelines boards={crm.boards} />
+      </Block>
 
-      <Bloque id="convocatorias" titulo={bConvocatorias} href="/admin/convocatorias">
+      <Block id="convocatorias" title={callsTitle} href="/admin/convocatorias">
         <Rows empty={t("T-1038")}>
-          {tablero.openCalls.map((call) => (
+          {crm.openCalls.map((call) => (
             <Row key={call.id} href={`/admin/convocatorias/${call.id}`} title={call.title}>
               {joined(
-                grupos.get(call.groupId)?.name,
+                groups.get(call.groupId)?.name,
                 call.capacity
                   ? t("T-1027", { aceptados: call.accepted, cupo: call.capacity })
                   : null,
@@ -295,21 +282,21 @@ export async function Dashboard({ personId, termId }: { personId: string; termId
             </Row>
           ))}
         </Rows>
-      </Bloque>
+      </Block>
 
-      <Bloque id="ocasiones" titulo={t("T-672")} href="/admin/ocasiones?status=OPEN">
+      <Block id="ocasiones" title={t("T-672")} href="/admin/ocasiones?status=OPEN">
         <Rows empty={t("T-1044")}>
-          {ocasiones.map((row) => (
+          {occasions.map((row) => (
             <Row key={row.id} href={`/admin/ocasiones/${row.id}`} title={row.title}>
               {formatDateTime(row.startsAt)}
             </Row>
           ))}
         </Rows>
-      </Bloque>
+      </Block>
 
-      <Bloque id="campanas" titulo={t("T-1156")} href="/admin/campanas">
+      <Block id="campanas" title={t("T-1156")} href="/admin/campanas">
         <Rows empty={t("T-1157")}>
-          {campanas.map((row) => (
+          {campaigns.map((row) => (
             <Row key={row.id} href={`/admin/campanas/${row.id}`} title={row.name}>
               {joined(
                 campaignStatusLabel(row.status),
@@ -319,13 +306,13 @@ export async function Dashboard({ personId, termId }: { personId: string; termId
             </Row>
           ))}
         </Rows>
-      </Bloque>
+      </Block>
 
       <CommitteeAlerts viability={alerts.viability} missing={alerts.missing} />
 
-      <Bloque id="sistema" titulo={bSistema} href="/admin/sistema/jobs">
+      <Block id="sistema" title={systemTitle} href="/admin/sistema/jobs">
         <SystemStatus deadLetters={alerts.deadLetters} backup={alerts.backup} />
-      </Bloque>
+      </Block>
     </div>
   );
 }

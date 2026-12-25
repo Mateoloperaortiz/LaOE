@@ -20,7 +20,6 @@ import {
   listCommitteeViability,
   listPendingReviews,
   reportedConflictsFor,
-  VIABILITY_ALERTS,
 } from "@/modules/participation";
 import {
   listCommitteesMissingRequiredRoles,
@@ -30,8 +29,9 @@ import {
 import { countPendingFor, editionsPendingClosure } from "@/modules/permanence";
 import { countDeadLetters } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { formatCount } from "@/shared/ui/list-navigation";
+import { missingRoleAlerts, viabilityAlerts } from "./committee-alerts";
 import {
   composeDesk,
   DESK_ROWS,
@@ -55,6 +55,13 @@ type Viewer = {
 };
 
 const arrived = (at: Date) => ({ kind: "arrived" as const, at });
+
+const avalItem = (
+  row: { id: string; requestedAt: Date },
+  title: string,
+  detail: string | null,
+  href: string,
+): DeskItem => ({ id: row.id, title, detail, href, date: arrived(row.requestedAt) });
 
 async function tasksSection({ roles, now }: Viewer): Promise<DeskSection[]> {
   if (!roles.isAdmin) return [];
@@ -108,96 +115,91 @@ async function avalesSection({ roles, now }: Viewer): Promise<DeskSection[]> {
   const president = decidesAs(roles, "PRESIDENT");
   const gh = decidesAs(roles, "VP_GH");
   const finance = decidesAs(roles, "VP_FINANCE");
-  const [
-    events,
-    editions,
-    budgets,
-    contracts,
-    spaces,
-    conflicts,
-    materials,
-    creatives,
-    candidacies,
-    sanctions,
-  ] = await Promise.all([
-    president ? listEventApprovals({ status: "PENDING" }) : [],
+  const sources: (DeskItem[] | Promise<DeskItem[]>)[] = [
+    president
+      ? listEventApprovals({ status: "PENDING" }).then((rows) =>
+          rows.toSorted(byRisk).map((row) => ({
+            ...avalItem(row, row.title, row.committeeName, `/admin/avales?aval=${row.id}`),
+            risk: row.riskLevel,
+          })),
+        )
+      : [],
     finance ? pendingEditionReviews(personId, now) : [],
-    finance ? pendingFinancialApprovals() : [],
-    finance || president ? listContracts({ pendingOnly: true }) : [],
-    roles.managesInventory ? spaceBookingsFor(personId, true) : [],
-    decidesAs(roles, "VP_GH", "VP_ADMIN") ? reportedConflictsFor(personId, true) : [],
-    roles.managesInventory ? listLoanApprovals({ pendingOnly: true }) : [],
-    decidesAs(roles, "VP_COMMUNICATIONS") ? listCreativeApprovals({ pendingOnly: true }) : [],
-    gh ? pendingCandidacies(now) : [],
-    gh ? listPendingSanctions() : [],
-  ]);
-  const items: DeskItem[] = [
-    ...events.toSorted(byRisk).map((row) => ({
-      risk: row.riskLevel,
-      id: row.id,
-      title: row.title,
-      detail: row.committeeName,
-      href: `/admin/avales?aval=${row.id}`,
-      date: arrived(row.requestedAt),
-    })),
-    ...editions,
-    ...budgets.map((row) => ({
-      id: row.id,
-      title: proposalTitle(row.proposal),
-      detail: row.committeeName,
-      href: `/admin/avales?finanzas=${row.id}`,
-      date: arrived(row.requestedAt),
-    })),
-    ...contracts.map((row) => ({
-      id: row.id,
-      title: row.title,
-      detail: row.scopeName,
-      href: `/admin/avales?contrato=${row.id}`,
-      date: arrived(row.requestedAt),
-    })),
-    ...spaces.map((row) => ({
-      id: row.id,
-      title: row.name,
-      detail: row.scopeLabel,
-      href: `/app/coordinacion#${row.id}`,
-      date: arrived(row.requestedAt),
-    })),
-    ...conflicts.map((row) => ({
-      id: row.id,
-      title: `${row.firstTitle} · ${row.secondTitle}`,
-      detail: row.attempts,
-      href: `/app/coordinacion#${row.id}`,
-      date: arrived(row.requestedAt),
-    })),
-    ...materials.map((row) => ({
-      id: row.id,
-      title: row.title,
-      detail: row.scopeLabel,
-      href: `/admin/inventario/prestamos#${row.id}`,
-      date: arrived(row.requestedAt),
-    })),
-    ...creatives.map((row) => ({
-      id: row.id,
-      title: row.title,
-      detail: row.committeeName,
-      href: `/admin/avales?pieza=${row.id}`,
-      date: arrived(row.requestedAt),
-    })),
-    ...candidacies.map((row) => ({
-      id: row.id,
-      title: row.personName,
-      detail: [row.roleLabel, row.committeeName].join(" · "),
-      href: `/admin/avales?postulacion=${row.id}`,
-      date: arrived(row.requestedAt),
-    })),
-    ...sanctions.map((row) => ({
-      id: row.id,
-      title: row.personName,
-      detail: [row.kindLabel, row.committeeName].filter(Boolean).join(" · "),
-      href: `/admin/avales?falta=${row.id}`,
-      date: arrived(row.createdAt),
-    })),
+    finance
+      ? pendingFinancialApprovals().then((rows) =>
+          rows.map((row) =>
+            avalItem(
+              row,
+              proposalTitle(row.proposal),
+              row.committeeName,
+              `/admin/avales?finanzas=${row.id}`,
+            ),
+          ),
+        )
+      : [],
+    finance || president
+      ? listContracts({ pendingOnly: true }).then((rows) =>
+          rows.map((row) =>
+            avalItem(row, row.title, row.scopeName, `/admin/avales?contrato=${row.id}`),
+          ),
+        )
+      : [],
+    roles.managesInventory
+      ? spaceBookingsFor(personId, true).then((rows) =>
+          rows.map((row) => avalItem(row, row.name, row.scopeLabel, `/app/coordinacion#${row.id}`)),
+        )
+      : [],
+    decidesAs(roles, "VP_GH", "VP_ADMIN")
+      ? reportedConflictsFor(personId, true).then((rows) =>
+          rows.map((row) =>
+            avalItem(
+              row,
+              `${row.firstTitle} · ${row.secondTitle}`,
+              row.attempts,
+              `/app/coordinacion#${row.id}`,
+            ),
+          ),
+        )
+      : [],
+    roles.managesInventory
+      ? listLoanApprovals({ pendingOnly: true }).then((rows) =>
+          rows.map((row) =>
+            avalItem(row, row.title, row.scopeLabel, `/admin/inventario/prestamos#${row.id}`),
+          ),
+        )
+      : [],
+    decidesAs(roles, "VP_COMMUNICATIONS")
+      ? listCreativeApprovals({ pendingOnly: true }).then((rows) =>
+          rows.map((row) =>
+            avalItem(row, row.title, row.committeeName, `/admin/avales?pieza=${row.id}`),
+          ),
+        )
+      : [],
+    gh
+      ? pendingCandidacies(now).then((rows) =>
+          rows.map((row) =>
+            avalItem(
+              row,
+              row.personName,
+              `${row.roleLabel} · ${row.committeeName}`,
+              `/admin/avales?postulacion=${row.id}`,
+            ),
+          ),
+        )
+      : [],
+    gh
+      ? listPendingSanctions().then((rows) =>
+          rows.map((row) => ({
+            id: row.id,
+            title: row.personName,
+            detail: [row.kindLabel, row.committeeName].filter(Boolean).join(" · "),
+            href: `/admin/avales?falta=${row.id}`,
+            date: arrived(row.createdAt),
+          })),
+        )
+      : [],
   ];
+  const items = (await Promise.all(sources)).flat();
   return deskSection("avales", items.length, items, "/admin/avales");
 }
 
@@ -314,34 +316,10 @@ async function committeeAlerts({ roles, term, now }: Viewer): Promise<DeskItem[]
   ]);
   const own = new Set(roles.committees.map((row) => row.committee.id));
   const inScope = (committeeId: string) => roles.isAdmin || own.has(committeeId);
-  const labels = tLabels("T-2264", VIABILITY_ALERTS);
   return [
-    ...missing
-      .filter((row) => inScope(row.committee.id))
-      .flatMap((row) =>
-        row.missing.map((role) =>
-          alertItem(
-            `cargo-${row.committee.id}-${role.roleCode}`,
-            t("T-2175", { comité: row.committee.name, cargo: role.roleLabel }),
-            `/admin/comites/${row.committee.slug}`,
-          ),
-        ),
-      ),
-    ...viability
-      .filter((row) => inScope(row.committeeId))
-      .flatMap((row) =>
-        row.alerts
-          // El cargo obligatorio vacío ya salió arriba, con el nombre del cargo.
-          .filter((alert) => alert !== "MISSING_REQUIRED")
-          .map((alert) =>
-            alertItem(
-              `viabilidad-${row.committeeId}-${alert}`,
-              t("T-2261", { comité: row.committeeName, alerta: labels[alert] ?? alert }),
-              `/admin/comites/${row.committeeSlug}`,
-            ),
-          ),
-      ),
-  ];
+    ...missingRoleAlerts(missing.filter((row) => inScope(row.committee.id))),
+    ...viabilityAlerts(viability.filter((row) => inScope(row.committeeId))),
+  ].map(({ id, slug, text }) => alertItem(id, text, `/admin/comites/${slug}`));
 }
 
 /** Los seguimientos de macroeventos que ya terminaron y no se cierran (ADR-197). */

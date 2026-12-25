@@ -22,7 +22,7 @@ export async function requireAdminForAction(returnTo: string): Promise<Actor> {
 }
 
 /** El paso de seguridad reciente; sin él va a confirmarlo y vuelve a `returnTo`. */
-export function requireStepUpForAction(actor: Actor, returnTo: string): void {
+export function requireStepUp(actor: Actor, returnTo: string): void {
   if (!hasRecentStepUp(actor)) {
     redirect(`/ingresar/paso?next=${encodeURIComponent(returnTo)}`);
   }

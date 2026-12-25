@@ -3,16 +3,11 @@ import { type CalendarLayer, daysCovered } from "@/app/admin/_kit/calendar-grid"
 import { listEditionsBetween } from "@/modules/events";
 import { listReservations } from "@/modules/inventory";
 import { dayKeyFor, listOccasionsBetween } from "@/modules/participation";
-import {
-  APPOINTMENT_KINDS,
-  type BoardCalendarArea,
-  listBoardEventsBetween,
-} from "@/modules/people";
-import { tLabels, tList } from "@/shared/copy";
+import { type BoardCalendarArea, listBoardEventsBetween } from "@/modules/people";
 import { formatTime } from "@/shared/lib/dates";
-import { addDays, atHourIn } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
+import { areaLabel } from "../junta/_ui/area";
 
-const APP_TZ = "America/Bogota";
 const OCCASION_LAYERS: CalendarLayer[] = ["ACTIVITY", "ASSEMBLY", "EDITION_SESSION"];
 
 export type CalendarItem = {
@@ -94,12 +89,10 @@ async function reservationItems(roles: AdminAreaRoles, { from, to, days }: Range
 }
 
 async function boardItems({ from, to, days }: Range) {
-  const seats = tLabels("T-444", APPOINTMENT_KINDS);
-  const [wholeBoard] = tList("T-5121");
   return (await listBoardEventsBetween(from, to)).map((row) => ({
     id: row.id,
     layer: "BOARD" as const,
-    title: `${row.title} · ${(row.area === "BOARD" ? wholeBoard : seats[row.area]) ?? ""}`,
+    title: `${row.title} · ${areaLabel(row.area)}`,
     time: row.allDay ? null : formatTime(row.startsAt),
     // Lo que nació en la casa se edita en la casa; lo de Google, allá.
     href:
@@ -120,8 +113,8 @@ export async function loadItems(
   { first, last }: { first: string; last: string },
 ): Promise<CalendarItem[]> {
   const range = {
-    from: atHourIn(APP_TZ, first, 0),
-    to: atHourIn(APP_TZ, addDays(last, 1), 0),
+    from: atHourIn(APP_TIME_ZONE, first, 0),
+    to: atHourIn(APP_TIME_ZONE, addDays(last, 1), 0),
     days,
   };
   const items = await Promise.all([

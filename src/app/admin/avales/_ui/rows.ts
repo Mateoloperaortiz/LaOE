@@ -16,12 +16,11 @@ import {
 import { todayKey } from "@/shared/lib/dates";
 import type { AvalKind } from "./kinds";
 
-type RowsOf<Read extends (...args: never[]) => Promise<unknown[]>> = Awaited<ReturnType<Read>>;
-export type FinancialAval = RowsOf<typeof pendingFinancialApprovals>[number];
-export type SanctionAval = RowsOf<typeof listPendingSanctions>[number];
-export type CandidacyAval = RowsOf<typeof pendingCandidacies>[number];
-type ContractAval = RowsOf<typeof listContracts>[number];
-type CreativeAval = RowsOf<typeof listCreativeApprovals>[number];
+export type FinancialAval = Awaited<ReturnType<typeof pendingFinancialApprovals>>[number];
+export type SanctionAval = Awaited<ReturnType<typeof listPendingSanctions>>[number];
+export type CandidacyAval = Awaited<ReturnType<typeof pendingCandidacies>>[number];
+type ContractAval = Awaited<ReturnType<typeof listContracts>>[number];
+type CreativeAval = Awaited<ReturnType<typeof listCreativeApprovals>>[number];
 
 /** Una fila de la lista, venga del aval que venga; solo los de evento llevan semáforo. */
 export type AvalRow = {

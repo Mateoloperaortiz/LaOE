@@ -15,8 +15,8 @@ function committeeValue(item: Standing["topCommittees"][number]): string {
 function gamerValue(item: Standing["topGamer"][number], metric: string | null | undefined): string {
   const activity = { participaciones: item.participations, dias: item.activeDays };
   if (metric !== "POINTS" || item.points === null) return t("T-3455", activity);
-  const premio = t(item.points === 1 ? "T-3478" : "T-3479", { n: item.points });
-  return t("T-3482", { premio, ...activity });
+  const prize = t(item.points === 1 ? "T-3478" : "T-3479", { n: item.points });
+  return t("T-3482", { premio: prize, ...activity });
 }
 
 function Board({

@@ -9,20 +9,20 @@ import { createPollAction, pollStatusAction } from "../actions";
 /** Las consultas de una asamblea (ADR-180): crear, abrir y cerrar, con los resultados en vivo. */
 export async function AssemblyPolls({ occasionId }: { occasionId: string }) {
   const polls = await listPolls(occasionId, { includeDrafts: true });
-  const [titulo, pregunta, opciones, secreta, crear, abrir, cerrar, presentacion] = tList("T-4992");
+  const [title, question, options, secret, create, open, close, present] = tList("T-4992");
   const statuses = tLabels("T-4999", ASSEMBLY_POLL_STATUSES);
   return (
     <section aria-labelledby="consultas-titulo" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="consultas-titulo" className="text-display-md">
-          {titulo}
+          {title}
         </h2>
         <Link
           href={`/presentar/asamblea/${occasionId}`}
           target="_blank"
           className="boton-secundario min-h-11 px-4 py-2 text-sm"
         >
-          {presentacion}
+          {present}
         </Link>
       </div>
       <ConsultasEnVivo
@@ -35,7 +35,7 @@ export async function AssemblyPolls({ occasionId }: { occasionId: string }) {
           empty: "",
         }}
         occasionId={occasionId}
-        operator={{ action: pollStatusAction, open: abrir, close: cerrar }}
+        operator={{ action: pollStatusAction, open, close }}
       />
       <ActionForm
         action={createPollAction}
@@ -43,7 +43,7 @@ export async function AssemblyPolls({ occasionId }: { occasionId: string }) {
       >
         <input type="hidden" name="occasionId" value={occasionId} />
         <label className="flex flex-col gap-1 text-sm font-semibold">
-          {pregunta}
+          {question}
           <input
             name="question"
             required
@@ -52,7 +52,7 @@ export async function AssemblyPolls({ occasionId }: { occasionId: string }) {
           />
         </label>
         <label className="flex flex-col gap-1 text-sm font-semibold">
-          {opciones}
+          {options}
           <textarea
             name="options"
             required
@@ -62,10 +62,10 @@ export async function AssemblyPolls({ occasionId }: { occasionId: string }) {
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="secret" />
-          {secreta}
+          {secret}
         </label>
         <AdminSubmitButton type="submit" className="boton-secundario self-start">
-          {crear}
+          {create}
         </AdminSubmitButton>
       </ActionForm>
     </section>

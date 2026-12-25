@@ -13,8 +13,8 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { DecideCheckIn } from "../_ui/DecideCheckIn";
-import { canRegisterByHand } from "../_ui/ManualCheckIn";
 import { registerAction, scanAction } from "../actions";
+import { canRegisterByHand } from "../manual-check-in";
 
 // Modo anfitrión (ADR-035): móvil primero, buscar por nombre o escanear el carnet, que valida el
 // servidor.

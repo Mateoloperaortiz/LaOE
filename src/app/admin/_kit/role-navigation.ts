@@ -5,67 +5,68 @@ import { decidesAs, holdsPresidency } from "./seats";
 
 /** Los destinos propios de quien no es ADMIN: sus comités, sus grupos y lo que le abre su cargo. */
 function ownLinksFor(roles: AdminAreaRoles) {
-  const [, misGrupos, misEvaluaciones] = tList("T-709");
-  return [
-    ...roles.committees.flatMap((item) => [
-      { href: `/admin/comites/${item.committee.slug}`, label: item.committee.name },
-      ...(item.capabilities.includes("PERMANENCE")
-        ? [
-            {
-              href: `/admin/comites/${item.committee.slug}/permanencia`,
-              label: tList("T-709")[0].replace("{comité}", item.committee.name),
-            },
-          ]
-        : []),
-    ]),
-    ...roles.ledGroups.map((item) => ({
-      href: `/admin/permanencia/grupos/${item.id}`,
-      label: `${misGrupos}: ${item.name}`,
-    })),
-    ...(roles.evaluatedGroups.length > 0
-      ? [{ href: "/admin/permanencia/evaluaciones", label: misEvaluaciones }]
-      : []),
-    ...(roles.isBoard
-      ? [
-          { href: "/admin/junta", label: tList("T-708")[5] },
-          { href: "/admin/personas/activacion", label: t("T-2128") },
-        ]
-      : []),
-    ...(roles.boardSeats.length > 0
-      ? [
-          { href: "/admin/avales", label: tList("T-5092")[0] },
-          { href: "/admin/calendario/junta", label: tList("T-5115")[0] },
-        ]
-      : []),
-    ...(roles.isCafMember ||
+  const [, myGroups, myEvaluations] = tList("T-709");
+  const links: { href: string; label: string }[] = [];
+  for (const { committee, capabilities } of roles.committees) {
+    const href = `/admin/comites/${committee.slug}`;
+    links.push({ href, label: committee.name });
+    if (capabilities.includes("PERMANENCE")) {
+      const [label = ""] = t("T-709", { comité: committee.name }).split(" · ");
+      links.push({ href: `${href}/permanencia`, label });
+    }
+  }
+  for (const group of roles.ledGroups) {
+    links.push({
+      href: `/admin/permanencia/grupos/${group.id}`,
+      label: `${myGroups}: ${group.name}`,
+    });
+  }
+  if (roles.evaluatedGroups.length > 0) {
+    links.push({ href: "/admin/permanencia/evaluaciones", label: myEvaluations });
+  }
+  if (roles.isBoard) {
+    links.push(
+      { href: "/admin/junta", label: tList("T-708")[5] },
+      { href: "/admin/personas/activacion", label: t("T-2128") },
+    );
+  }
+  if (roles.boardSeats.length > 0) {
+    links.push(
+      { href: "/admin/avales", label: tList("T-5092")[0] },
+      { href: "/admin/calendario/junta", label: tList("T-5115")[0] },
+    );
+  }
+  if (
+    roles.isCafMember ||
     decidesAs(roles, "VP_FINANCE") ||
     roles.committees.some((item) => item.capabilities.includes("FINANCE"))
-      ? [{ href: "/admin/cotizaciones", label: t("T-5660") }]
-      : []),
-    // Las sanciones de Gestión Humana (ADR-196): quien decide por la VP de GH.
-    ...(decidesAs(roles, "VP_GH") ? [{ href: "/admin/faltas", label: tList("T-5099")[0] }] : []),
-    // El directorio institucional lo edita la Presidencia.
-    ...(holdsPresidency(roles)
-      ? [{ href: "/admin/directorio-institucional", label: tList("T-5142")[0] }]
-      : []),
-    // Los pronósticos del Athletic: quien lidera el Athletic y quien fija el tope.
-    ...(roles.leadsAthletic || decidesAs(roles, "VP_GH")
-      ? [{ href: "/admin/pronosticos", label: tList("T-5146")[0] }]
-      : []),
-    // La bitácora del CAP: la Presidencia y el CAP.
-    ...(roles.readsCapLog ? [{ href: "/admin/cap", label: tList("T-5130")[0] }] : []),
-    ...(roles.managesInventory ? [{ href: "/admin/inventario", label: t("T-4300") }] : []),
-    ...(roles.operatesInventory
-      ? [{ href: "/admin/inventario/entregas", label: t("T-4301") }]
-      : []),
-    // The Games (ADR-089): el operador entra a su panel y el juez, a su base.
-    ...roles.competitions.map((item) => ({
-      href: item.operator
-        ? `/admin/the-games/${item.competitionId}`
-        : `/admin/the-games/${item.competitionId}/juez`,
-      label: item.name,
-    })),
-  ];
+  ) {
+    links.push({ href: "/admin/cotizaciones", label: t("T-5660") });
+  }
+  // Las sanciones de Gestión Humana (ADR-196): quien decide por la VP de GH.
+  if (decidesAs(roles, "VP_GH")) {
+    links.push({ href: "/admin/faltas", label: tList("T-5099")[0] });
+  }
+  // El directorio institucional lo edita la Presidencia.
+  if (holdsPresidency(roles)) {
+    links.push({ href: "/admin/directorio-institucional", label: tList("T-5142")[0] });
+  }
+  // Los pronósticos del Athletic: quien lidera el Athletic y quien fija el tope.
+  if (roles.leadsAthletic || decidesAs(roles, "VP_GH")) {
+    links.push({ href: "/admin/pronosticos", label: tList("T-5146")[0] });
+  }
+  // La bitácora del CAP: la Presidencia y el CAP.
+  if (roles.readsCapLog) links.push({ href: "/admin/cap", label: tList("T-5130")[0] });
+  if (roles.managesInventory) links.push({ href: "/admin/inventario", label: t("T-4300") });
+  if (roles.operatesInventory) {
+    links.push({ href: "/admin/inventario/entregas", label: t("T-4301") });
+  }
+  // The Games (ADR-089): el operador entra a su panel y el juez, a su base.
+  for (const { competitionId, operator, name } of roles.competitions) {
+    const href = `/admin/the-games/${competitionId}`;
+    links.push({ href: operator ? href : `${href}/juez`, label: name });
+  }
+  return links;
 }
 
 export function operationNavigation(roles: AdminAreaRoles) {

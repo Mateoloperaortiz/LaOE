@@ -8,7 +8,7 @@ import { requireOperator } from "@/app/_authz/occasion";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
-import { hasRecentStepUp } from "@/modules/identity";
+import { requireStepUp } from "@/app/admin/_kit/admin-action";
 import {
   CHECK_IN_STATUSES,
   cancelOccasionAs,
@@ -96,9 +96,7 @@ export async function cancelAction(formData: FormData): Promise<void> {
     redirect("/app");
   }
   const returnTo = pageUrl(id, "consola", { accion: "cancelar" });
-  if (occasion.points > 0 && occasion.approvedCount > 0 && !hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(returnTo)}`);
-  }
+  if (occasion.points > 0 && occasion.approvedCount > 0) requireStepUp(actor, returnTo);
   const reason = formText(formData, "reason");
   await run(
     id,

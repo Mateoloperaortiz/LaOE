@@ -37,7 +37,7 @@ function FilterNav({ base, filter }: { base: string; filter: Filter }) {
 }
 
 function ComplianceRow({ row, base }: { row: AssemblyRequirement; base: string }) {
-  const [si, no, cumple, noCumple, ajustado] = tList("T-642");
+  const [yes, no, meets, failing, adjusted] = tList("T-642");
   const { requirement, compliance } = row;
   return (
     <tr className="border-borde border-t">
@@ -48,13 +48,13 @@ function ComplianceRow({ row, base }: { row: AssemblyRequirement; base: string }
           <Link href={`/admin/personas/${row.personId}?pestana=participacion`}>{row.name}</Link>
         )}
         {requirement.adjusted ? (
-          <span className="ml-2 text-xs text-tinta-suave">{ajustado}</span>
+          <span className="ml-2 text-xs text-tinta-suave">{adjusted}</span>
         ) : null}
       </td>
       <td className="py-2 pr-4 tabular-nums">{requirement.requiredOrdinary}</td>
       <td className="py-2 pr-4 tabular-nums">{compliance.ordinaryAttended}</td>
       <td className="py-2 pr-4">
-        {requirement.requiresBoardElection ? (compliance.boardElectionAttended ? si : no) : "—"}
+        {requirement.requiresBoardElection ? (compliance.boardElectionAttended ? yes : no) : "—"}
       </td>
       <td className="py-2 pr-4 tabular-nums">
         {requirement.requiresRunoff
@@ -63,7 +63,7 @@ function ComplianceRow({ row, base }: { row: AssemblyRequirement; base: string }
       </td>
       <td className="py-2 pr-4">
         <Insignia fondo={compliance.compliant ? "amarillo" : "naranja"}>
-          {compliance.compliant ? cumple : noCumple}
+          {compliance.compliant ? meets : failing}
         </Insignia>
       </td>
       <td className="py-2">
