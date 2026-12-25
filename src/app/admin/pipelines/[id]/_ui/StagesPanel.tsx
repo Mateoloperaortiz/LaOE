@@ -1,13 +1,11 @@
 import { TextField } from "@/app/admin/_kit/fields";
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
-import type { getBoard } from "@/modules/crm";
+import type { BoardColumn } from "@/modules/crm";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { deleteStageAction, moveStageAction, saveStageAction } from "../actions";
-
-type Stage = Awaited<ReturnType<typeof getBoard>>[number];
 
 export function StagesPanel({
   pipelineId,
@@ -15,7 +13,7 @@ export function StagesPanel({
   error,
 }: {
   pipelineId: string;
-  stages: readonly Stage[];
+  stages: readonly BoardColumn[];
   error: string;
 }) {
   const [up, down, remove] = tList("T-929");
@@ -63,7 +61,7 @@ export function StagesPanel({
   );
 }
 
-function StageFields({ stage }: { stage?: Stage }) {
+function StageFields({ stage }: { stage?: BoardColumn }) {
   const [name, won, lost] = tList("T-978");
   return (
     <>

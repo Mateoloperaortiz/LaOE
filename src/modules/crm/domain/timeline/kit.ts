@@ -11,9 +11,9 @@ export interface TimelineLabels {
   texts: string[];
   /** Los textos de participación de T-667, en orden. */
   participationTexts: string[];
-  partialAttendanceText?: string;
+  partialAttendanceText: string;
   /** El nombre de cada tipo de booster de T-2451, por valor (ADR-067); los usa booster.granted. */
-  boosterNames?: Readonly<Record<string, string>>;
+  boosterNames: Readonly<Record<string, string>>;
   /** Los textos de permanencia de T-832, en orden. */
   permanenceTexts: string[];
   /** Los textos de admisión, aliados y contactos de T-1046, en orden. */
@@ -21,8 +21,8 @@ export interface TimelineLabels {
   /** El pedido de retiro de un comité por su dirección, T-2171 (ADR-058). */
   directionTexts: string[];
   /** Sanción registrada y revocada, T-2234, y los tipos de T-2229 (ADR-060). */
-  sanctionTexts?: string[];
-  sanctionKinds?: Record<string, string>;
+  sanctionTexts: string[];
+  sanctionKinds: Record<string, string>;
   /** Las etapas de la persona de T-1047, en el orden del modelo. */
   stages: Record<string, string>;
   /** Los estados de una solicitud de T-876, en el orden del modelo. */
@@ -88,12 +88,8 @@ export function label(map: Record<string, string>, key: string): string {
 }
 
 /** El texto `index` de una lista del inventario, con sus variables puestas. */
-export function textAt(
-  texts: readonly string[] | undefined,
-  index: number,
-  values: CopyValues = {},
-): string {
-  return fillCopy(texts?.[index] ?? "", values);
+export function textAt(texts: readonly string[], index: number, values: CopyValues = {}): string {
+  return fillCopy(texts[index] ?? "", values);
 }
 
 /** El sujeto y el actor se leen igual en todos los eventos; no todos traen los tres campos. */

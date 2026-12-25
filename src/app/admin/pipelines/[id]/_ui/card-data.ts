@@ -1,5 +1,5 @@
 import {
-  type getCard,
+  type CardView,
   listInteractions,
   listOrganizationInteractions,
   listOrganizationOptions,
@@ -15,17 +15,16 @@ import {
 } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 
-export type Card = NonNullable<Awaited<ReturnType<typeof getCard>>>;
 export type CardDetail = Awaited<ReturnType<typeof loadCardDetail>>;
 export type AdmissionChoices = Awaited<ReturnType<typeof loadAdmissionChoices>>;
 export type NewCardChoices = Awaited<ReturnType<typeof loadNewCardChoices>>;
 
-function subjectTimeline(card: Card) {
+function subjectTimeline(card: CardView) {
   if (card.personId) return listInteractions(card.personId, "ALL", 20);
   return card.organizationId ? listOrganizationInteractions(card.organizationId, 20) : [];
 }
 
-export async function loadCardDetail(card: Card) {
+export async function loadCardDetail(card: CardView) {
   const [submission, timeline, tasks, person, membership] = await Promise.all([
     card.submissionId ? getSubmission(card.submissionId) : null,
     subjectTimeline(card),

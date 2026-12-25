@@ -13,8 +13,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { decideRequestAction } from "../actions";
 
-// Panel de una solicitud: detalle, texto de lo que pasa al aprobar y los dos botones; rechazar pide
-// el motivo que la persona va a leer.
+// Panel de una solicitud: rechazar pide el motivo que la persona va a leer.
 
 function RequestFacts({ request }: { request: RequestView }) {
   const [person, , detail, requestedAt, status, decidedBy] = tList("T-998");

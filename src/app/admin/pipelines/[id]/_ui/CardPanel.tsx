@@ -3,6 +3,7 @@ import { answerText } from "@/app/admin/_kit/answers";
 import { SelectField, TaskFields, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
+import type { CardView } from "@/modules/crm";
 import { AdminFact, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import type { FilterOption } from "@/shared/admin-kit/types";
@@ -11,7 +12,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDate, formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { addCardNoteAction, createCardTaskAction, updateCardAction } from "../actions";
-import type { Card, CardDetail } from "./card-data";
+import type { CardDetail } from "./card-data";
 
 export function CardPanel({
   pipelineId,
@@ -22,7 +23,7 @@ export function CardPanel({
   admission,
 }: {
   pipelineId: string;
-  card: Card;
+  card: CardView;
   detail: CardDetail;
   assignees: readonly FilterOption[];
   error: string;
@@ -64,7 +65,7 @@ function PanelSection({ title, children }: { title: string; children: ReactNode 
   );
 }
 
-function CardSummary({ card }: { card: Card }) {
+function CardSummary({ card }: { card: CardView }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -134,7 +135,7 @@ function CardForm({
   assignees,
 }: {
   ids: CardIds;
-  card: Card;
+  card: CardView;
   assignees: readonly FilterOption[];
 }) {
   const [, , , title, owner, due] = tList("T-973");

@@ -127,7 +127,7 @@ export async function listOpenCalls(termId: string, now = new Date()): Promise<C
   return withFormTitles(rows.filter((item) => isCallOpen(item, now)));
 }
 
-interface CallEntryView extends CallEntryRecord {
+export interface CallEntryView extends CallEntryRecord {
   fullName: string;
   email: string;
   answers: Record<string, unknown> | null;

@@ -152,7 +152,7 @@ export async function getOrganization(id: string): Promise<OrganizationListRow |
   return { ...row, tagNames: tags.get(id) ?? [] };
 }
 
-interface ContactView {
+export interface ContactView {
   id: string;
   personId: string;
   fullName: string;

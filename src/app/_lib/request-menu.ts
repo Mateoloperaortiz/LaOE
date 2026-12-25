@@ -1,7 +1,7 @@
 import { requestKindLabel } from "@/modules/crm";
 import { t, tList } from "@/shared/copy";
 
-/** Los trámites que se pueden pedir, en el orden del menú. */
+/** Los trámites que se pueden pedir, en el orden del menú; `type` es el que lleva la URL en `?tipo=`. */
 export function requestMenu() {
   const [leave, resignation, transfer, excuse] = tList("T-139");
   return (

@@ -3,11 +3,11 @@ import { actorContext } from "@/app/_lib/actor";
 import { approvalEffect } from "@/app/_lib/approval-effect";
 import {
   decideRequestAs,
-  getRequest,
-  getRequestByTask,
+  findRequest,
   listRequests,
   REQUEST_KINDS,
-  type REQUEST_STATUSES,
+  REQUEST_STATUSES,
+  type RequestView,
 } from "@/modules/crm";
 import { type Actor, canOperate } from "@/modules/identity";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
@@ -35,15 +35,9 @@ const path = "/admin/solicitudes";
 const size = 25;
 const href = (values: Record<string, string>) => filteredPath(path, values);
 const allowed = (actor: Actor) => canOperate(actor) && actor.isAdmin;
-type AdminRequest = NonNullable<Awaited<ReturnType<typeof getRequest>>>;
-
-async function selectedRequest(id: string | null, taskId: string | null) {
-  if (id && isRecordId(id)) return getRequest(id);
-  return taskId && isRecordId(taskId) ? getRequestByTask(taskId) : null;
-}
 
 function decisionRows(
-  request: AdminRequest,
+  request: RequestView,
   nextTerm: string | null,
   filters: Record<string, string>,
 ): MobileRow[] {
@@ -78,7 +72,7 @@ function decisionRows(
 }
 
 function selectedSection(
-  request: AdminRequest,
+  request: RequestView,
   nextTerm: string | null,
   filters: Record<string, string>,
 ): MobileSection {
@@ -114,13 +108,7 @@ function selectedSection(
 
 function filterSections(filters: Record<string, string>): MobileSection[] {
   const [, kindTitle, , , statusTitle] = tList("T-998");
-  const statuses = [
-    "PENDING",
-    "APPROVED",
-    "REJECTED",
-    "WITHDRAWN",
-    "ALL",
-  ] as const satisfies readonly [...typeof REQUEST_STATUSES, "ALL"];
+  const statuses = [...REQUEST_STATUSES, "ALL"] as const;
   const labels = tLabels("T-999", statuses);
   const kinds = tLabels("T-1057", REQUEST_KINDS);
   return [
@@ -145,8 +133,8 @@ export async function adminRequests(actor: Actor, url: URL): Promise<MobileScree
   const params = url.searchParams;
   const status = params.get("estado") || "PENDING";
   const kind = params.get("tipo") ?? "";
-  const selectedId = params.get("solicitud");
-  const taskId = params.get("tarea");
+  const selectedId = params.get("solicitud") ?? "";
+  const taskId = params.get("tarea") ?? "";
   const page = Math.max(1, Math.min(100000, Math.trunc(Number(params.get("pagina"))) || 1));
   const [requests, selected, term] = await Promise.all([
     listRequests({
@@ -155,7 +143,7 @@ export async function adminRequests(actor: Actor, url: URL): Promise<MobileScree
       page,
       pageSize: size,
     }),
-    selectedRequest(selectedId, taskId),
+    findRequest(selectedId, taskId),
     getCurrentTerm(),
   ]);
   if ((selectedId || taskId) && !selected) return null;

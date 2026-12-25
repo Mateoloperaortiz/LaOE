@@ -128,6 +128,7 @@ export {
   listCommitteesForSelection,
   listLiveCommitteeIds,
   listPublishedCommittees,
+  type PublicCommittee,
   searchCommittees,
 } from "./domain/committees";
 export {

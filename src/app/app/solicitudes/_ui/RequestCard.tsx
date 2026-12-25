@@ -1,16 +1,14 @@
 import { RequestBadge } from "@/app/_ui/status-badges";
-import type { listRequestsByPerson } from "@/modules/crm";
+import type { RequestView } from "@/modules/crm";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { WithdrawRequest } from "./WithdrawRequest";
-
-type MemberRequest = Awaited<ReturnType<typeof listRequestsByPerson>>[number];
 
 export function RequestCard({
   request,
   withdrawnHref,
 }: {
-  request: MemberRequest;
+  request: RequestView;
   withdrawnHref: string;
 }) {
   return (

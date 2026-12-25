@@ -2,14 +2,12 @@ import { CallEntryBadge } from "@/app/_ui/status-badges";
 import { answerText } from "@/app/admin/_kit/answers";
 import { TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import type { listCallEntries } from "@/modules/crm";
+import type { CallEntryView } from "@/modules/crm";
 import type { FormView } from "@/modules/forms";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { decideEntryAction } from "../actions";
-
-type Entry = Awaited<ReturnType<typeof listCallEntries>>[number];
 
 /** Los inscritos por estado, primero los que esperan decisión. */
 export function Entries({
@@ -18,7 +16,7 @@ export function Entries({
   hasRoom,
   isAdmin,
 }: {
-  entries: readonly Entry[];
+  entries: readonly CallEntryView[];
   /** El formulario de la convocatoria, si pide respuestas. */
   form: FormView | null;
   hasRoom: boolean;
@@ -87,7 +85,7 @@ export function Entries({
   );
 }
 
-function EntrySummary({ entry, isAdmin }: { entry: Entry; isAdmin: boolean }) {
+function EntrySummary({ entry, isAdmin }: { entry: CallEntryView; isAdmin: boolean }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-col">
@@ -103,13 +101,7 @@ function EntrySummary({ entry, isAdmin }: { entry: Entry; isAdmin: boolean }) {
   );
 }
 
-function EntryAnswers({
-  form,
-  answers,
-}: {
-  form: FormView;
-  answers: NonNullable<Entry["answers"]>;
-}) {
+function EntryAnswers({ form, answers }: { form: FormView; answers: Record<string, unknown> }) {
   return (
     <dl className="grid gap-1 text-sm">
       {form.parsedFields.map((field) => (
@@ -122,7 +114,7 @@ function EntryAnswers({
   );
 }
 
-function EntryDecision({ entry, hasRoom }: { entry: Entry; hasRoom: boolean }) {
+function EntryDecision({ entry, hasRoom }: { entry: CallEntryView; hasRoom: boolean }) {
   const [accept, reject, promote] = tList("T-1023");
   return (
     <RecordForm

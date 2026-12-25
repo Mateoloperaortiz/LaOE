@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import type { BRAND_STATUSES, BRAND_UPDATES } from "../schema";
+import { type BRAND_STATUSES, BRAND_UPDATES } from "../schema";
 
 type Status = (typeof BRAND_STATUSES)[number];
 type Kind = (typeof BRAND_UPDATES)[number];
@@ -39,7 +39,7 @@ export function checkBrief(
 export const progressSchema = z.object({
   id,
   revision: z.coerce.number().int().nonnegative(),
-  kind: z.enum(["NOTE", "START", "DELIVER", "CONFIRM", "REQUEST_CHANGES"]),
+  kind: z.enum(BRAND_UPDATES),
   body: z.string().trim().max(2000).default(""),
   evidenceUrl: z.string().trim().max(2048).optional(),
   creativeId: id.optional(),
@@ -64,11 +64,15 @@ export function checkProgress(input: z.output<typeof progressSchema>) {
   }
 }
 
-export function allowedBrandUpdates(status: Status, marketing: boolean, liaison: boolean) {
+/** Lo que puede registrar una persona según el estado y sus cargos en el comité de la marca. */
+export function allowedBrandUpdates(
+  status: Status,
+  roles: { marketing: boolean; liaison: boolean } | undefined,
+) {
   const actions: Partial<Record<Kind, Status>> = { NOTE: status };
-  if (marketing && status === "PENDING") actions.START = "IN_PROGRESS";
-  if (marketing && status === "IN_PROGRESS") actions.DELIVER = "DELIVERED";
-  if (liaison && status === "DELIVERED") {
+  if (roles?.marketing && status === "PENDING") actions.START = "IN_PROGRESS";
+  if (roles?.marketing && status === "IN_PROGRESS") actions.DELIVER = "DELIVERED";
+  if (roles?.liaison && status === "DELIVERED") {
     actions.CONFIRM = "CONFIRMED";
     actions.REQUEST_CHANGES = "IN_PROGRESS";
   }

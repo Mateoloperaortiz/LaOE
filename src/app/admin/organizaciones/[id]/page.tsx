@@ -10,6 +10,7 @@ import {
   listOrganizationTagIds,
   listTasks,
   ORGANIZATION_KINDS,
+  type OrganizationListRow,
 } from "@/modules/crm";
 import { assigneeOptions } from "@/modules/crm/admin";
 import { requireAdminActor } from "@/modules/identity";
@@ -25,8 +26,6 @@ import { LinkContact, NewContactForm, NoteForm, TagsForm, TaskForm } from "./_ui
 import { CardsSection, ContactsSection, TasksSection, TimelineSection } from "./_ui/Sections";
 
 // Detalle de una organización (ADR-037); el panel abierto va en la URL, en `?accion=`.
-
-type Organization = NonNullable<Awaited<ReturnType<typeof getOrganization>>>;
 
 export async function generateMetadata({
   params,
@@ -113,7 +112,7 @@ function panelTitle(action: string): string {
   }
 }
 
-function OrganizationHeading({ organization }: { organization: Organization }) {
+function OrganizationHeading({ organization }: { organization: OrganizationListRow }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">

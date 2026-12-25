@@ -36,6 +36,6 @@ export function closedAtForStage(
 }
 
 /** Días completos que la tarjeta lleva en su etapa (T-982). */
-export function daysInStage(enteredStageAt: Date, now = new Date()): number {
+export function daysInStage(enteredStageAt: Date, now: Date): number {
   return Math.max(0, Math.floor((now.getTime() - enteredStageAt.getTime()) / 86_400_000));
 }

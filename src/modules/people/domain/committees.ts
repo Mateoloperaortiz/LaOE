@@ -150,7 +150,7 @@ export async function searchCommittees(
 }
 
 /** Ficha editorial pública: logo, presentación y contacto; el roster nunca sale (ADR-014). */
-interface PublicCommittee {
+export interface PublicCommittee {
   id: string;
   slug: string;
   name: string;

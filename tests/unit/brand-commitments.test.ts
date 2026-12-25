@@ -26,19 +26,25 @@ const brief = briefSchema.parse({
 
 describe("compromisos posteriores a la firma", () => {
   it("distingue el encargo, los ajustes y la confirmación de RP", () => {
-    expect(allowedBrandUpdates("PENDING", true, false)).toEqual({
+    expect(allowedBrandUpdates("PENDING", { marketing: true, liaison: false })).toEqual({
       START: "IN_PROGRESS",
       NOTE: "PENDING",
     });
-    expect(allowedBrandUpdates("DELIVERED", true, false)).toEqual({ NOTE: "DELIVERED" });
-    expect(allowedBrandUpdates("DELIVERED", false, true)).toEqual({
+    expect(allowedBrandUpdates("DELIVERED", { marketing: true, liaison: false })).toEqual({
+      NOTE: "DELIVERED",
+    });
+    expect(allowedBrandUpdates("DELIVERED", { marketing: false, liaison: true })).toEqual({
       NOTE: "DELIVERED",
       CONFIRM: "CONFIRMED",
       REQUEST_CHANGES: "IN_PROGRESS",
     });
-    expect(allowedBrandUpdates("CONFIRMED", true, true)).toEqual({ NOTE: "CONFIRMED" });
+    expect(allowedBrandUpdates("CONFIRMED", { marketing: true, liaison: true })).toEqual({
+      NOTE: "CONFIRMED",
+    });
     for (const status of BRAND_STATUSES)
-      expect(allowedBrandUpdates(status, false, false)).toEqual({ NOTE: status });
+      expect(allowedBrandUpdates(status, { marketing: false, liaison: false })).toEqual({
+        NOTE: status,
+      });
     expect(tLabels("T-5563", BRAND_STATUSES)).toHaveProperty("CONFIRMED");
     expect(tLabels("T-5564", BRAND_UPDATES)).toHaveProperty("REQUEST_CHANGES");
   });

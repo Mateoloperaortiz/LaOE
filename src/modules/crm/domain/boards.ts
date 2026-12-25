@@ -12,7 +12,7 @@ import type { PipelineKind } from "./pipelines-pure";
 
 export type CardRecord = typeof card.$inferSelect;
 
-interface CardView extends CardRecord {
+export interface CardView extends CardRecord {
   subjectName: string;
   subjectHref: string;
   editionName: string | null;
@@ -24,7 +24,7 @@ interface CardView extends CardRecord {
   stageIsLost: boolean;
 }
 
-interface BoardColumn {
+export interface BoardColumn {
   id: string;
   name: string;
   sortOrder: number;

@@ -144,10 +144,10 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
 
   rule(membershipTermChanged, ({ termId, committeeId, probation, reason }, { labels, lookup }) => {
     // Con comité usa los textos décimo y undécimo de T-832 (ADR-060).
-    const index = committeeId ? (probation ? 9 : 10) : probation ? 7 : 8;
+    const [onProbation, fulfilled] = committeeId ? [9, 10] : [7, 8];
     return {
       kind: "PERMANENCE",
-      summary: textAt(labels.permanenceTexts, index, {
+      summary: textAt(labels.permanenceTexts, probation ? onProbation : fulfilled, {
         término: lookup.termCode(termId),
         comité: committeeId ? lookup.committeeName(committeeId) : "",
         motivo: reason || "—",
@@ -159,7 +159,7 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
   rule(sanctionRecorded, ({ sanctionId, kind, cause }, { labels }) => ({
     kind: "MEMBERSHIP",
     summary: textAt(labels.sanctionTexts, 0, {
-      tipo: label(labels.sanctionKinds ?? {}, kind),
+      tipo: label(labels.sanctionKinds, kind),
       causal: cause,
     }),
     metadata: { sanctionId, kind },
@@ -167,7 +167,7 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
   rule(sanctionRevoked, ({ sanctionId, kind, reason }, { labels }) => ({
     kind: "MEMBERSHIP",
     summary: textAt(labels.sanctionTexts, 1, {
-      tipo: label(labels.sanctionKinds ?? {}, kind),
+      tipo: label(labels.sanctionKinds, kind),
       motivo: reason || "—",
     }),
     metadata: { sanctionId, kind },

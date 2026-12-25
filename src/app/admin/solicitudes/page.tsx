@@ -3,17 +3,16 @@ import { notFound, redirect } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
 import { pageOf } from "@/app/admin/_kit/list-view";
 import {
-  getRequest,
-  getRequestByTask,
+  findRequest,
   listRequests,
   REQUEST_KINDS,
   REQUEST_STATUSES,
+  requestStatusLabel,
 } from "@/modules/crm";
 import { requireAdminActor } from "@/modules/identity";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
 import { buildHref, Pagination } from "@/shared/admin-kit";
 import { t, tLabels, tList } from "@/shared/copy";
-import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { RequestPanel } from "./_ui/RequestPanel";
@@ -30,12 +29,6 @@ const PAGE_SIZE = 25;
 /** La primera página va sin parámetro. */
 function pageParam(page: number): string {
   return page > 1 ? String(page) : "";
-}
-
-/** La solicitud que abre la URL: por su id o por el de su tarea. */
-function openRequest(requestId: string, taskId: string) {
-  if (isRecordId(requestId)) return getRequest(requestId);
-  return isRecordId(taskId) ? getRequestByTask(taskId) : null;
 }
 
 export default async function Page({ searchParams }: PageProps<"/admin/solicitudes">) {
@@ -55,7 +48,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
       page,
       pageSize: PAGE_SIZE,
     }),
-    openRequest(requestId, taskId),
+    findRequest(requestId, taskId),
     getCurrentTerm(),
   ]);
   const totalPages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
@@ -73,7 +66,9 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
   }
   const listParams = { estado: status, tipo: kind, pagina: pageParam(page) };
   const decidedLabel = decision
-    ? t("T-1008", { estado: tList("T-876")[decision === "APPROVED" ? 1 : 2].toLowerCase() })
+    ? t("T-1008", {
+        estado: requestStatusLabel(decision === "APPROVED" ? "APPROVED" : "REJECTED").toLowerCase(),
+      })
     : null;
 
   return (

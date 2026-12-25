@@ -8,6 +8,7 @@ import {
   listCommitteeRecognitions,
   listPendingExcusesForCommittee,
   monthName,
+  requestStatusLabel,
 } from "@/modules/crm";
 import { listInternalRoster, type RosterMember } from "@/modules/people";
 import {
@@ -186,10 +187,8 @@ function doneMessage(search: SearchParams, person: RosterMember | undefined): st
 
 function excuseMessage(decision: string): string | null {
   if (!decision) return null;
-  const [, approved, rejected] = tList("T-876");
-  return t("T-2228", {
-    estado: (decision === "APPROVED" ? approved : rejected).toLowerCase(),
-  });
+  const status = decision === "APPROVED" ? "APPROVED" : "REJECTED";
+  return t("T-2228", { estado: requestStatusLabel(status).toLowerCase() });
 }
 
 function TableActions({ slug, base, empty }: { slug: string; base: string; empty: boolean }) {
