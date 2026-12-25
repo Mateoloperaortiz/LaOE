@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { waitForHydration } from "./hydration";
 
 // La barra de Mi OE (ADR-160): Hoy · Agenda · Asistencia · Juegos · Yo, y una bienvenida en «Hoy» que
 // sale una sola vez y no la tapa.
@@ -29,7 +30,9 @@ test.describe("la primera vez", () => {
     await welcome.getByRole("button", { name: welcomeButton, exact: true }).click();
     await expect(welcome).toBeHidden();
     await page.reload();
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // La muestra un efecto: antes de que corra, tampoco se vería una que sí vuelve a salir.
+    await waitForHydration(page, "main h1");
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
     await expect(welcome).toBeHidden();
   });
 });

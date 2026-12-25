@@ -289,6 +289,8 @@ test.describe("poderes", () => {
       await expect(waiting).toBeVisible();
       const clock = page.getByText(/^0:\d\d$/);
       const seconds = async () => Number((await clock.textContent())?.split(":")[1] ?? "99");
+      // Una cuenta reiniciada volvería a 0:59: se deja correr para poder distinguirla.
+      await expect(clock).toHaveText(/^0:(5[0-5]|[0-4]\d)$/, { timeout: 10_000 });
       const before = await seconds();
       await page.reload();
       await expect(waiting).toBeVisible();
