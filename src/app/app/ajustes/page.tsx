@@ -13,7 +13,7 @@ import { canParticipate, getPersonRecord, getSocialVisible, listConsents } from 
 import { getPrivacyPolicyState, requireConfig } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { BarraTitulo } from "@/shared/brand";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tLabels } from "@/shared/copy";
 import { DoneNotice } from "@/shared/ui/Notice";
 import { AccountDeletion } from "./_ui/AccountDeletion";
 import { Calendar } from "./_ui/Calendar";
@@ -66,7 +66,6 @@ export default async function AjustesPage({ searchParams }: PageProps<"/app/ajus
   const calendarUrl = canParticipate(actor.membershipStatus)
     ? `${getEnv().APP_URL.replace(/\/$/, "")}/api/ics/mi-agenda.ics?t=${await getOrCreateCalendarToken(actor.personId)}`
     : null;
-  const titles = tList("T-133");
   const sectionLabels = tLabels("T-133", SECCIONES);
   const sections = SECCIONES.filter((id) => id !== "calendario" || calendarUrl !== null).map(
     (id) => ({ id, label: sectionLabels[id] ?? id }),
@@ -77,9 +76,6 @@ export default async function AjustesPage({ searchParams }: PageProps<"/app/ajus
     if (saved === "dispositivo") return "notificaciones";
     return sections.some((section) => section.id === saved) ? saved : "mis-datos";
   };
-  const savedNotice = (section: string) => (
-    <DoneNotice look="small">{saved === section ? t("T-259") : null}</DoneNotice>
-  );
   return (
     <div className="member-settings flex flex-col gap-6">
       <header className="flex flex-col gap-4">
@@ -88,10 +84,10 @@ export default async function AjustesPage({ searchParams }: PageProps<"/app/ajus
       </header>
       {/* Cada hijo directo lleva su id: con él `SettingsSections` muestra la sección activa. */}
       <SettingsSections label={t("T-418")} sections={sections} initialSection={initialSection()}>
-        <Section id="mis-datos" color="azul" title={titles[0]}>
+        <Section id="mis-datos" color="azul" title={sectionLabels["mis-datos"]}>
           <PersonalData actor={actor} who={who} />
         </Section>
-        <Section id="notificaciones" color="amarillo" title={titles[1]}>
+        <Section id="notificaciones" color="amarillo" title={sectionLabels.notificaciones}>
           <Notifications
             devices={devices}
             preferences={preferences}
@@ -100,24 +96,24 @@ export default async function AjustesPage({ searchParams }: PageProps<"/app/ajus
           />
         </Section>
         {calendarUrl ? (
-          <Section id="calendario" color="sky" title={titles[2]}>
+          <Section id="calendario" color="sky" title={sectionLabels.calendario}>
             <Calendar url={calendarUrl} rotated={saved === "calendario"} />
           </Section>
         ) : null}
-        <Section id="sesiones" color="naranja" title={titles[3]}>
+        <Section id="sesiones" color="naranja" title={sectionLabels.sesiones}>
           <Sessions
-            title={titles[3]}
+            title={sectionLabels.sesiones}
             sessions={sessions}
             currentId={actor.sessionId}
             hasPassword={withPassword}
           />
         </Section>
-        <Section id="consentimientos" color="azul" title={titles[4]}>
+        <Section id="consentimientos" color="azul" title={sectionLabels.consentimientos}>
           {!policy.ready || policyPending ? <PrivacyPolicyNotice /> : null}
           <Consents consents={consents} policy={policy} />
-          {savedNotice("consentimientos")}
+          <DoneNotice look="small">{saved === "consentimientos" ? t("T-259") : null}</DoneNotice>
         </Section>
-        <Section id="privacidad" color="sky" title={titles[5]}>
+        <Section id="privacidad" color="sky" title={sectionLabels.privacidad}>
           <a href="/api/mis-datos" className="boton-secundario self-start">
             {t("T-135")}
           </a>
@@ -127,7 +123,7 @@ export default async function AjustesPage({ searchParams }: PageProps<"/app/ajus
             days={deletionDays}
             confirming={confirming}
           />
-          {savedNotice("privacidad")}
+          <DoneNotice look="small">{saved === "privacidad" ? t("T-259") : null}</DoneNotice>
         </Section>
       </SettingsSections>
     </div>

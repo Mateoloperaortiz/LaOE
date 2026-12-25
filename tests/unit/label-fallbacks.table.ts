@@ -92,7 +92,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/app/_ui/PersonaTarjeta.tsx": [1, 0, 0, 0],
   "src/app/app/_ui/home/Todo.tsx": [0, 0, 0, 1],
   "src/app/app/ajustes/_ui/Consents.tsx": [1, 0, 0, 0],
-  "src/app/app/ajustes/page.tsx": [1, 0, 0, 0],
+  "src/app/app/ajustes/page.tsx": [1, 0, 0, 1],
   "src/app/app/macroeventos/[editionId]/contratos/page.tsx": [0, 0, 0, 1],
   "src/app/app/marcas/CommitmentDetail.tsx": [0, 0, 0, 1],
   "src/app/app/marcas/page.tsx": [0, 0, 0, 3],
