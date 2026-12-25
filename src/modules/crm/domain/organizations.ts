@@ -4,6 +4,7 @@ import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
 import { containsText, filterBy, resembles } from "@/db/filters";
 import {
+  countOf,
   type Page,
   type PageRequest,
   readPage,
@@ -11,7 +12,7 @@ import {
   requireRow,
   writtenRow,
 } from "@/db/rows";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { type Actor, asCommand, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import {
   createPerson,
   getPeopleByIds,
@@ -72,11 +73,10 @@ interface OrganizationListParams extends PageRequest {
   tagId?: string | undefined;
 }
 
-// La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
-const contactCount =
-  sql<number>`(select count(*) from organization_contact oc where oc.organization_id = organization.id)`.mapWith(
-    Number,
-  );
+const contactCount = countOf(
+  organizationContact,
+  eq(organizationContact.organizationId, organization.id),
+);
 const listColumns = { ...getTableColumns(organization), contactCount };
 
 export async function organizationNames(
@@ -254,12 +254,7 @@ export async function createOrganization(
   return row;
 }
 
-export function createOrganizationAs(
-  actor: Actor,
-  input: OrganizationInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => createOrganization(ctx, input));
-}
+export const createOrganizationAs = asCommand(createOrganization);
 
 export function updateOrganizationAs(
   actor: Actor,
@@ -342,6 +337,7 @@ async function addContact(
   return row;
 }
 
+/** A mano y no con `asCommand`: `knownExternal` salta una validación y no sale del módulo. */
 export function addContactAs(
   actor: Actor,
   organizationId: string,
@@ -372,13 +368,7 @@ export async function createExternalContact(
   return { id: contact.id, personId: created.id };
 }
 
-export function createExternalContactAs(
-  actor: Actor,
-  organizationId: string,
-  input: ExternalContactInput,
-): Promise<{ id: string; personId: string }> {
-  return runCommand(actor, (ctx) => createExternalContact(ctx, organizationId, input));
-}
+export const createExternalContactAs = asCommand(createExternalContact);
 
 export function removeContactAs(
   actor: Actor,

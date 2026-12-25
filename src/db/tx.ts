@@ -20,6 +20,9 @@ export interface Actor {
   ip: string | null;
 }
 
+/** Un actor que es una persona: el sistema no puede correr ese comando. */
+export type PersonActor = Actor & { personId: string };
+
 export const SYSTEM_ACTOR: Actor = { personId: null, ip: null };
 
 /** El id de quien ejecuta un comando que el sistema no puede correr. */
@@ -108,4 +111,12 @@ export async function runCommand<T>(
     };
     return command(ctx);
   }, options);
+}
+
+/** El comando en su propia transacción, con quién lo ejecuta en vez del contexto. */
+export function asCommand<Args extends unknown[], Result>(
+  command: (ctx: CommandContext, ...args: Args) => Promise<Result>,
+) {
+  return (actor: Actor, ...args: Args): Promise<Result> =>
+    runCommand(actor, (ctx) => command(ctx, ...args));
 }

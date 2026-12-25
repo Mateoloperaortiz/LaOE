@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, getTableColumns, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
 import { containsText, filterBy } from "@/db/filters";
 import {
+  countOf,
   type Page,
   type PageRequest,
   readPage,
@@ -11,7 +12,7 @@ import {
   requireRow,
   writtenRow,
 } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, type PersonActor, runCommand } from "@/db/tx";
 import { callEntryChanged, callOpened } from "@/domain-events/crm";
 import { eventOf } from "@/domain-events/define";
 import {
@@ -73,17 +74,15 @@ interface CallListParams extends PageRequest {
   status?: string | undefined;
 }
 
-// La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
-const entries =
-  sql<number>`(select count(*) from internal_call_entry e where e.call_id = internal_call.id)`.mapWith(
-    Number,
-  );
-const accepted =
-  sql<number>`(select count(*) from internal_call_entry e where e.call_id = internal_call.id and e.status = 'ACCEPTED')`.mapWith(
-    Number,
-  );
-
-const listColumns = { ...getTableColumns(internalCall), entries, accepted };
+const entriesOfCall = eq(internalCallEntry.callId, internalCall.id);
+const listColumns = {
+  ...getTableColumns(internalCall),
+  entries: countOf(internalCallEntry, entriesOfCall),
+  accepted: countOf(
+    internalCallEntry,
+    and(entriesOfCall, eq(internalCallEntry.status, "ACCEPTED")),
+  ),
+};
 
 async function withFormTitles(rows: Omit<CallListRow, "formTitle">[]): Promise<CallListRow[]> {
   const forms = await getFormsByIds(uniqueIds(rows.map((row) => row.formId)));
@@ -327,7 +326,7 @@ type ApplyResult = { status: CallEntryStatus; entryId: string };
  * manual queda pendiente.
  */
 export async function applyToCallAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   callId: string,
   rawAnswers: Record<string, unknown>,
   now = new Date(),

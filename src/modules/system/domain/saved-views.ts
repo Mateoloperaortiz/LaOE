@@ -2,7 +2,7 @@ import { and, asc, eq, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
 import { requireRow, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { asCommand, type CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { savedView } from "../schema";
@@ -126,10 +126,5 @@ export async function deleteSavedViewsOf(personId: string): Promise<number> {
   return rows.length;
 }
 
-export function saveViewAs(actor: Actor, input: SavedViewInput): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => saveView(ctx, input));
-}
-
-export function deleteSavedViewAs(actor: Actor, id: string): Promise<void> {
-  return runCommand(actor, (ctx) => deleteSavedView(ctx, id));
-}
+export const saveViewAs = asCommand(saveView);
+export const deleteSavedViewAs = asCommand(deleteSavedView);

@@ -1,7 +1,7 @@
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { advisoryLock } from "@/db/locks";
-import { type Actor, type CommandContext, type Executor, readSnapshot } from "@/db/tx";
+import { type CommandContext, type Executor, readSnapshot } from "@/db/tx";
 import { isOperative } from "@/modules/people";
 import { findTermContaining, type TermRow } from "@/modules/terms";
 import type { DailyGameRefusal, DailyGameToday } from "../daily-game-types";
@@ -12,8 +12,6 @@ import { lockTermIfOpen } from "./locks";
 // La guardia de la partida diaria (ADR-119): el día, el término, los candados, la elegibilidad y el
 // vencimiento, en un solo lugar para los juegos. Cada juego conserva su tabla, sus reglas y su
 // vista. Es un módulo interno: no sale por `index.ts`.
-
-export type MemberActor = Actor & { personId: string };
 
 /** El identificador de reintento que manda la pantalla. */
 export const gameRequestId = z.string().regex(/^[A-Za-z0-9_-]{8,80}$/);

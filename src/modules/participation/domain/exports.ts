@@ -1,5 +1,6 @@
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage } from "@/db/rows";
 import { getPeopleByIds, personContactOf, personNameOf } from "@/modules/people";
 import { termCodesById } from "@/modules/terms";
@@ -29,7 +30,7 @@ export async function listCheckInsForExport(
 ): Promise<Page<CheckInExportRow>> {
   const db = getDb();
   const scope = and(
-    params.occasionId ? eq(checkIn.occasionId, params.occasionId) : undefined,
+    filterBy(checkIn.occasionId, params.occasionId),
     params.termId
       ? inArray(
           checkIn.occasionId,
@@ -98,8 +99,8 @@ export async function listParticipationsForExport(
   params: PageRequest & { termId?: string | undefined; challengeId?: string | undefined },
 ): Promise<Page<ChallengeParticipationExportRow>> {
   const where = and(
-    params.termId ? eq(challenge.termId, params.termId) : undefined,
-    params.challengeId ? eq(challengeParticipation.challengeId, params.challengeId) : undefined,
+    filterBy(challenge.termId, params.termId),
+    filterBy(challengeParticipation.challengeId, params.challengeId),
   );
   const db = getDb();
   const [rows, termCode, [total]] = await Promise.all([
@@ -165,7 +166,7 @@ export interface AchievementExportRow {
 export async function listAchievementsForExport(
   params: PageRequest & { termId?: string | undefined },
 ): Promise<Page<AchievementExportRow>> {
-  const where = params.termId ? eq(achievement.termId, params.termId) : undefined;
+  const where = filterBy(achievement.termId, params.termId);
   const db = getDb();
   const { rows, total } = await readPage(
     params,

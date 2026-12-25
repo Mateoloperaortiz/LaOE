@@ -2,7 +2,7 @@ import { and, asc, count, countDistinct, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireRow, writtenRow } from "@/db/rows";
-import { type CommandContext, runCommand } from "@/db/tx";
+import { type CommandContext, type PersonActor, runCommand } from "@/db/tx";
 import { headObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -18,9 +18,7 @@ import {
 import { GALLERY_HASH, GALLERY_SLUG, validGalleryVariants } from "./gallery-pure";
 
 /** El CLI resuelve identidad y permisos; content conserva el guard sin crear un ciclo entre módulos. */
-interface GalleryAdminActor {
-  personId: string;
-  ip: string | null;
+interface GalleryAdminActor extends PersonActor {
   isAdmin: boolean;
   membershipStatus: string;
 }

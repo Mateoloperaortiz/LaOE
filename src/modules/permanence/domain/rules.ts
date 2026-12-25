@@ -2,7 +2,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
 import { requireFound, requireRow, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, asCommand, type CommandContext, runCommand } from "@/db/tx";
 import { requireConfig } from "@/modules/system";
 import { findTermByCode, getTerm, previousTermCode } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -465,14 +465,6 @@ export async function applyTemplateAs(actor: Actor, ref: TableRef, editor: Edito
   return runCommand(actor, (ctx) => applyTemplate(ctx, ref, { ...context, assembliesForCredit }));
 }
 
-export function setTableLockAs(actor: Actor, ref: TableRef, lock: { locked: boolean }) {
-  return runCommand(actor, (ctx) => setTableLock(ctx, ref, lock));
-}
-
-export function commentTableAs(actor: Actor, ref: TableRef, comment: string) {
-  return runCommand(actor, (ctx) => commentTable(ctx, ref, comment));
-}
-
-export function lockAllCommitteeTablesAs(actor: Actor, termId: string, committeeIds: string[]) {
-  return runCommand(actor, (ctx) => lockAllCommitteeTables(ctx, termId, committeeIds));
-}
+export const setTableLockAs = asCommand(setTableLock);
+export const commentTableAs = asCommand(commentTable);
+export const lockAllCommitteeTablesAs = asCommand(lockAllCommitteeTables);

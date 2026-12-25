@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { asCommand, type CommandContext, type Executor } from "@/db/tx";
 import {
   editionLabel,
   listEditionRefs,
@@ -267,17 +267,6 @@ async function handoverOf(
   return row ?? null;
 }
 
-export function saveEditionEntryAs(
-  actor: Actor,
-  input: EditionEntryInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => saveEditionEntry(ctx, input));
-}
-
-export function saveEditionHandoverAs(actor: Actor, input: HandoverInput): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => saveEditionHandover(ctx, input));
-}
-
-export function closeEditionFollowUpAs(actor: Actor, editionId: string): Promise<void> {
-  return runCommand(actor, (ctx) => closeEditionFollowUp(ctx, editionId));
-}
+export const saveEditionEntryAs = asCommand(saveEditionEntry);
+export const saveEditionHandoverAs = asCommand(saveEditionHandover);
+export const closeEditionFollowUpAs = asCommand(closeEditionFollowUp);

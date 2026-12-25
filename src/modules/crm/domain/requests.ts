@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { isUniqueViolation } from "@/db/errors";
 import { requireFound, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, type PersonActor, runCommand } from "@/db/tx";
 import { requestCreated, requestDecided, requestWithdrawn } from "@/domain-events/crm";
 import { eventOf } from "@/domain-events/define";
 import {
@@ -153,7 +153,7 @@ function rethrowPendingDuplicate(error: unknown, kindLabel: string): never {
  * conjunto resultante; abre la tarea para GH en la misma transacción y emite `request.created`.
  */
 export async function createRequestAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   kind: RequestKind,
   raw: unknown,
 ): Promise<{ id: string }> {
@@ -220,10 +220,7 @@ export async function createRequestAs(
 }
 
 /** La persona retira su solicitud mientras esté pendiente; la tarea se cierra. */
-export async function withdrawRequestAs(
-  actor: Actor & { personId: string },
-  requestId: string,
-): Promise<void> {
+export async function withdrawRequestAs(actor: PersonActor, requestId: string): Promise<void> {
   return runCommand(actor, async (ctx) => {
     const [row] = await ctx.tx
       .select()

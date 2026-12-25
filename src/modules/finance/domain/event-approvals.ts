@@ -1,6 +1,7 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { filterBy } from "@/db/filters";
 import { requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import {
@@ -446,14 +447,13 @@ export async function listEventApprovals(params: {
   committeeId?: string | undefined;
   status?: string | undefined;
 }): Promise<EventApprovalListRow[]> {
-  const status = EVENT_APPROVAL_STATUSES.find((value) => value === params.status);
   const rows = await getDb()
     .select()
     .from(eventApproval)
     .where(
       and(
-        params.committeeId ? eq(eventApproval.committeeId, params.committeeId) : undefined,
-        status && eq(eventApproval.status, status),
+        filterBy(eventApproval.committeeId, params.committeeId),
+        filterBy(eventApproval.status, params.status),
       ),
     )
     .orderBy(desc(eventApproval.requestedAt));

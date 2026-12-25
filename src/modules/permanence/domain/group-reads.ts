@@ -1,11 +1,11 @@
 import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { containsText } from "@/db/filters";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage } from "@/db/rows";
 import { listTermRoster } from "@/modules/people";
 import { permanenceRule, workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { loadCommitteeNames, loadPersonNames } from "./names";
-import { groupParamsSchema, WORK_GROUP_KINDS, type WorkGroupKind } from "./params";
+import { groupParamsSchema, type WorkGroupKind } from "./params";
 import type { Evaluation } from "./permanence-types";
 
 // Los grupos de trabajo (ADR-036): sus lecturas y los roles que se derivan de sus datos.
@@ -106,10 +106,9 @@ interface GroupListParams extends PageRequest {
 
 export async function listGroups(params: GroupListParams): Promise<Page<GroupListRow>> {
   const db = getDb();
-  const kind = WORK_GROUP_KINDS.find((item) => item === params.kind);
   const where = and(
-    params.termId ? eq(workGroup.termId, params.termId) : undefined,
-    kind ? eq(workGroup.kind, kind) : undefined,
+    filterBy(workGroup.termId, params.termId),
+    filterBy(workGroup.kind, params.kind),
     containsText(params.q, workGroup.name),
   );
   const { rows, total } = await readPage(

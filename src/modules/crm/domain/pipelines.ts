@@ -2,8 +2,8 @@ import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, sql } from "dri
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { containsText, filterBy } from "@/db/filters";
-import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { countOf, type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
+import { type Actor, asCommand, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { card, pipeline, pipelineStage } from "../schema";
@@ -46,11 +46,7 @@ interface PipelineListParams extends PageRequest {
   archived?: string | undefined;
 }
 
-// La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
-const openCards =
-  sql<number>`(select count(*) from card c where c.pipeline_id = pipeline.id and c.closed_at is null)`.mapWith(
-    Number,
-  );
+const openCards = countOf(card, and(eq(card.pipelineId, pipeline.id), isNull(card.closedAt)));
 const listColumns = { ...getTableColumns(pipeline), openCards };
 
 /** Ids de los pipelines de admisión activos: `/unirse` busca con ellos la convocatoria abierta. */
@@ -277,14 +273,7 @@ export async function saveStage(
     : createStage(ctx, pipelineId, input);
 }
 
-export function saveStageAs(
-  actor: Actor,
-  pipelineId: string,
-  stageId: string | null,
-  input: StageInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => saveStage(ctx, pipelineId, stageId, input));
-}
+export const saveStageAs = asCommand(saveStage);
 
 /** Sube o baja una etapa intercambiando su orden con la vecina. */
 export function moveStageAs(
@@ -357,6 +346,4 @@ export async function deleteStage(
   });
 }
 
-export function deleteStageAs(actor: Actor, stageId: string, scope: PipelineScope): Promise<void> {
-  return runCommand(actor, (ctx) => deleteStage(ctx, stageId, scope));
-}
+export const deleteStageAs = asCommand(deleteStage);

@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { containsText } from "@/db/filters";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage } from "@/db/rows";
 import { tLabels } from "@/shared/copy";
 import {
@@ -50,13 +50,11 @@ const listColumns = {
 };
 
 export async function listBudgets(params: BudgetListParams): Promise<Page<BudgetListRow>> {
-  const status = BUDGET_STATUSES.find((value) => value === params.status);
-  const kind = BUDGET_KINDS.find((value) => value === params.kind);
   const where = and(
     containsText(params.q, committeeBudget.title, committeeBudget.notes),
-    params.committeeId ? eq(committeeBudget.committeeId, params.committeeId) : undefined,
-    status && eq(committeeBudget.status, status),
-    kind && eq(committeeBudget.kind, kind),
+    filterBy(committeeBudget.committeeId, params.committeeId),
+    filterBy(committeeBudget.status, params.status),
+    filterBy(committeeBudget.kind, params.kind),
   );
   const db = getDb();
   const { rows, total } = await readPage(

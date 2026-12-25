@@ -5,7 +5,7 @@ import { isUniqueViolation } from "@/db/errors";
 import { filterBy } from "@/db/filters";
 import { advisoryLock } from "@/db/locks";
 import { type Page, type PageRequest, readPage, requireFound, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
+import { asCommand, type CommandContext, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { permissionGranted, permissionRevoked } from "@/domain-events/identity";
 import {
@@ -159,9 +159,7 @@ export async function grantPermission(
 }
 
 /** Para las acciones de página (src/app) que otorgan un permiso fuera del kit: abre su transacción. */
-export function grantPermissionAs(actor: Actor, input: PermissionInput): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => grantPermission(ctx, input));
-}
+export const grantPermissionAs = asCommand(grantPermission);
 
 /**
  * Cuántos ADMIN hay, con las revocaciones de ADMIN de a una (ADR-122): sin un candado común, dos

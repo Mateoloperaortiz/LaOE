@@ -2,7 +2,7 @@ import { and, eq, gt, inArray, isNull, lte } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { advisoryLock } from "@/db/locks";
 import { writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, type Executor, runCommand, type Tx } from "@/db/tx";
+import { asCommand, type CommandContext, type Executor, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { accessGrantIssued } from "@/domain-events/identity";
 import {
@@ -118,12 +118,7 @@ export async function issueAccessGrant(
   return { token, expiresAt };
 }
 
-export function issueAccessGrantAs(
-  actor: Actor,
-  input: IssueAccessGrantInput,
-): Promise<IssuedAccessGrant> {
-  return runCommand(actor, (ctx) => issueAccessGrant(ctx, input));
-}
+export const issueAccessGrantAs = asCommand(issueAccessGrant);
 
 /**
  * Quien emite ve el enlace y puede entrar como su destinatario: si este tiene algún permiso que

@@ -1,7 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import {
+  type CommandContext,
+  type Executor,
+  type PersonActor,
+  runCommand,
+  SYSTEM_ACTOR,
+} from "@/db/tx";
 import { NOTIFICATION_MAX_RECIPIENTS, notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import {
@@ -232,7 +238,7 @@ async function answerSurvey(
 
 /** La persona responde su invitación: valida contra los campos y guarda sin persona. */
 export async function answerSurveyAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   key: SurveyKey,
   raw: Record<string, unknown>,
 ): Promise<AnswerSurveyResult> {

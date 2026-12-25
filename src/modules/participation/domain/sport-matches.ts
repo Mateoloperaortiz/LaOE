@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type Executor, runCommand, type Tx } from "@/db/tx";
+import { type Executor, type PersonActor, runCommand, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { sportsMatchUpdated } from "@/domain-events/participation";
 import {
@@ -342,10 +342,7 @@ async function nextBoard(
   };
 }
 
-export async function changeSportMatchAs(
-  actor: Actor & { personId: string },
-  input: Command,
-): Promise<SportMatch> {
+export async function changeSportMatchAs(actor: PersonActor, input: Command): Promise<SportMatch> {
   // La barrera es la fila de la ocasión, que siempre existe, incluso antes de la primera candidatura.
   return runCommand(actor, async (ctx) => {
     const tx = ctx.tx;

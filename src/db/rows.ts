@@ -1,3 +1,5 @@
+import { type SQL, sql } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 
@@ -26,6 +28,14 @@ export async function writtenRow<Row>(write: PromiseLike<Row[]>): Promise<Row> {
   const [row] = await write;
   if (!row) throw new Error("La escritura no devolvió su fila");
   return row;
+}
+
+/**
+ * Cuántas filas de `table` cumplen `where`, como columna de un select. La condición va con `eq()` o
+ * `and()`: en un select sin joins, una columna suelta en la plantilla sale sin su tabla.
+ */
+export function countOf(table: PgTable, where: SQL | undefined): SQL<number> {
+  return sql<number>`(select count(*) from ${table} where ${where})`.mapWith(Number);
 }
 
 /** La página que se pide; la primera es la 1. */

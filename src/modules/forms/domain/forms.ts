@@ -4,8 +4,8 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
 import { containsText, filterBy } from "@/db/filters";
-import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { countOf, type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
+import { asCommand, type CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { bogotaDateTime } from "@/shared/lib/date-input";
 import { DAY_MS } from "@/shared/lib/dates-pure";
@@ -83,9 +83,7 @@ function toView<Row extends FormRecord>(row: Row): Row & FormView {
   };
 }
 
-// La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
-const submissionCount =
-  sql<number>`(select count(*) from form_submission fs where fs.form_id = form.id)`.mapWith(Number);
+const submissionCount = countOf(formSubmission, eq(formSubmission.formId, form.id));
 
 const listColumns = { ...getTableColumns(form), submissionCount };
 
@@ -353,10 +351,5 @@ export async function getFormsByIds(
   return new Map(rows.map(({ id, title, slug }) => [id, { title, slug }]));
 }
 
-export function setFormFieldsAs(actor: Actor, id: string, raw: unknown): Promise<FormField[]> {
-  return runCommand(actor, (ctx) => setFormFields(ctx, id, raw));
-}
-
-export function setFormActionsAs(actor: Actor, id: string, raw: unknown): Promise<FormActions> {
-  return runCommand(actor, (ctx) => setFormActions(ctx, id, raw));
-}
+export const setFormFieldsAs = asCommand(setFormFields);
+export const setFormActionsAs = asCommand(setFormActions);

@@ -1,5 +1,6 @@
 import { and, desc, eq, getTableColumns, inArray, type SQL, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { filterBy } from "@/db/filters";
 import {
   type Page,
   type PageRequest,
@@ -17,7 +18,6 @@ import { DomainError } from "@/shared/lib/errors";
 import type { PanalCheckpointId } from "../panal-types";
 import { pointEntry } from "../schema";
 import { ghPointCondition } from "./ledger-classification";
-import { POINT_ENTRY_KINDS } from "./ledger-pure";
 
 // Ledger append-only (ADR-007): el crédito de un check-in nace en su misma transacción; corregir es
 // revertir con motivo, nunca editar. El saldo es la suma.
@@ -428,11 +428,10 @@ const ledgerColumns = {
 };
 
 export async function listLedger(params: LedgerListParams): Promise<Page<LedgerListRow>> {
-  const kind = POINT_ENTRY_KINDS.find((value) => value === params.kind);
   const where = and(
-    params.personId ? eq(pointEntry.personId, params.personId) : undefined,
-    params.termId ? eq(pointEntry.termId, params.termId) : undefined,
-    kind ? eq(pointEntry.kind, kind) : undefined,
+    filterBy(pointEntry.personId, params.personId),
+    filterBy(pointEntry.termId, params.termId),
+    filterBy(pointEntry.kind, params.kind),
   );
   const db = getDb();
   return readPage(

@@ -1,9 +1,10 @@
 import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { containsText, resembles } from "@/db/filters";
-import { type Page, type PageRequest, readPage } from "@/db/rows";
+import { containsText, filterBy, resembles } from "@/db/filters";
+import { countOf, type Page, type PageRequest, readPage } from "@/db/rows";
 import type { Executor } from "@/db/tx";
-import { occasion, occasionKind } from "../schema";
+import { checkIn, occasion } from "../schema";
+import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import { OCCASION_STATUSES, type OccasionStatus } from "./occasion-pure";
 
 // Las lecturas cruzadas (término, comités, ediciones) se resuelven fuera de la transacción: aquí solo
@@ -25,21 +26,18 @@ export interface OccasionListRow extends OccasionRow {
   approvedCount: number;
 }
 
-// La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
-const approvedCount = sql<number>`(
-  select count(*)::int from check_in ci
-  where ci.occasion_id = occasion.id and ci.status = 'APPROVED' and ci.attendance_extent = 'FULL'
-)`;
+const approvedCount = countOf(
+  checkIn,
+  and(eq(checkIn.occasionId, occasion.id), approvedCompleteAttendanceCondition()),
+);
 
 function listConditions(params: OccasionListParams) {
-  const kind = occasionKind.enumValues.find((value) => value === params.kind);
-  const status = OCCASION_STATUSES.find((value) => value === params.status);
   return and(
     containsText(params.q, occasion.title),
-    params.termId ? eq(occasion.termId, params.termId) : undefined,
-    kind ? eq(occasion.kind, kind) : undefined,
-    status ? eq(occasion.status, status) : undefined,
-    params.committeeId ? eq(occasion.committeeId, params.committeeId) : undefined,
+    filterBy(occasion.termId, params.termId),
+    filterBy(occasion.kind, params.kind),
+    filterBy(occasion.status, params.status),
+    filterBy(occasion.committeeId, params.committeeId),
   );
 }
 

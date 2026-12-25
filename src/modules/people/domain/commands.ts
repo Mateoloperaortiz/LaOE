@@ -1,38 +1,21 @@
-import { type Actor, runCommand } from "@/db/tx";
-import { type AdmitInput, admitPerson } from "./admission";
-import {
-  type AppointmentInput,
-  type AppointmentOwner,
-  addAppointment,
-  removeAppointment,
-} from "./appointments";
-import type { BoardDecision } from "./board-approval";
-import {
-  addCommitteeMember,
-  type RemovalRequestInput,
-  type RosterActorContext,
-  type RosterChangeInput,
-  type RosterScope,
-  requestCommitteeRemoval,
-  setMemberRoles,
-} from "./committee-direction";
+import { type Actor, asCommand, type PersonActor, runCommand } from "@/db/tx";
+import { admitPerson } from "./admission";
+import { addAppointment, removeAppointment } from "./appointments";
+import { addCommitteeMember, requestCommitteeRemoval, setMemberRoles } from "./committee-direction";
 import { type CommitteeMembershipInput, setCommitteeMemberships } from "./committee-memberships";
-import { type CommitteeProfileInput, updateCommitteeProfile } from "./committees";
+import { updateCommitteeProfile } from "./committees";
 import { type ConsentPurpose, type ConsentSource, recordConsent, revokeConsent } from "./consents";
 import type { Override } from "./inhabilities";
-import { addMacroeventDirector, type MacroeventDirectorInput } from "./macroevent-seats";
+import { addMacroeventDirector } from "./macroevent-seats";
 import {
   anonymizePerson,
-  type ChangeStatusInput,
   changeMembershipStatus,
-  type EndMembershipInput,
   endMembership,
-  type ReactivateInput,
   reactivateMembership,
 } from "./membership";
 import { type OwnContactInput, requestDeletion, setOwnPhoto, updateOwnContact } from "./own-data";
-import { createPerson, type PersonInput, updatePerson } from "./persons";
-import { type RepresentativeInput, setRepresentative } from "./representatives";
+import { createPerson, updatePerson } from "./persons";
+import { setRepresentative } from "./representatives";
 import type { SanctionScope } from "./sanction-pure";
 import { decideSanction, recordSanction, revokeSanction, type SanctionInput } from "./sanctions";
 import { setPersonTags } from "./tags";
@@ -42,49 +25,13 @@ import { lockMembershipCycle } from "./wallet-member";
 // Los comandos abren su transacción aquí, para que las acciones de página (src/app) los usen sin
 // tocar src/db: cada uno es `runCommand` con auditoría y eventos en la misma transacción (ADR-012).
 
-export function createPersonAs(actor: Actor, input: PersonInput): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => createPerson(ctx, input));
-}
-
-export function updatePersonAs(actor: Actor, id: string, input: PersonInput): Promise<void> {
-  return runCommand(actor, (ctx) => updatePerson(ctx, id, input));
-}
-
-export function admitPersonAs(
-  actor: Actor,
-  personId: string,
-  input: AdmitInput,
-): Promise<{ membershipId: string }> {
-  return runCommand(actor, (ctx) => admitPerson(ctx, personId, input));
-}
-
-export function changeMembershipStatusAs(
-  actor: Actor,
-  personId: string,
-  input: ChangeStatusInput,
-): Promise<void> {
-  return runCommand(actor, (ctx) => changeMembershipStatus(ctx, personId, input));
-}
-
-export function endMembershipAs(
-  actor: Actor,
-  personId: string,
-  input: EndMembershipInput,
-): Promise<boolean> {
-  return runCommand(actor, (ctx) => endMembership(ctx, personId, input));
-}
-
-export function reactivateMembershipAs(
-  actor: Actor,
-  personId: string,
-  input: ReactivateInput,
-): Promise<void> {
-  return runCommand(actor, (ctx) => reactivateMembership(ctx, personId, input));
-}
-
-export function anonymizePersonAs(actor: Actor, personId: string): Promise<void> {
-  return runCommand(actor, (ctx) => anonymizePerson(ctx, personId));
-}
+export const createPersonAs = asCommand(createPerson);
+export const updatePersonAs = asCommand(updatePerson);
+export const admitPersonAs = asCommand(admitPerson);
+export const changeMembershipStatusAs = asCommand(changeMembershipStatus);
+export const endMembershipAs = asCommand(endMembership);
+export const reactivateMembershipAs = asCommand(reactivateMembership);
+export const anonymizePersonAs = asCommand(anonymizePerson);
 
 export function setCommitteeMembershipsAs(
   actor: Actor,
@@ -100,31 +47,11 @@ export function setCommitteeMembershipsAs(
   });
 }
 
-export function addAppointmentAs(
-  actor: Actor,
-  personId: string,
-  input: AppointmentInput,
-  override?: Override,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => addAppointment(ctx, personId, input, override));
-}
+export const addAppointmentAs = asCommand(addAppointment);
 
 /** `owner` es la ficha o la mesa desde la que se quita el cargo (ADR-122). */
-export function removeAppointmentAs(
-  actor: Actor,
-  id: string,
-  owner: AppointmentOwner,
-): Promise<void> {
-  return runCommand(actor, (ctx) => removeAppointment(ctx, id, owner));
-}
-
-export function addMacroeventDirectorAs(
-  actor: Actor,
-  input: MacroeventDirectorInput,
-  override?: Override,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => addMacroeventDirector(ctx, input, override));
-}
+export const removeAppointmentAs = asCommand(removeAppointment);
+export const addMacroeventDirectorAs = asCommand(addMacroeventDirector);
 
 export function recordConsentAs(
   actor: Actor,
@@ -135,37 +62,23 @@ export function recordConsentAs(
   return runCommand(actor, (ctx) => recordConsent(ctx, personId, { purpose, source }));
 }
 
-export function revokeConsentAs(
-  actor: Actor,
-  personId: string,
-  purpose: ConsentPurpose,
-): Promise<boolean> {
-  return runCommand(actor, (ctx) => revokeConsent(ctx, personId, purpose));
-}
+export const revokeConsentAs = asCommand(revokeConsent);
 
-export function updateOwnContactAs(
-  actor: Actor & { personId: string },
-  input: OwnContactInput,
-): Promise<void> {
+export function updateOwnContactAs(actor: PersonActor, input: OwnContactInput): Promise<void> {
   return runCommand(actor, (ctx) => updateOwnContact(ctx, actor.personId, input));
 }
 
-export function setOwnPhotoAs(
-  actor: Actor & { personId: string },
-  assetId: string | null,
-): Promise<void> {
+export function setOwnPhotoAs(actor: PersonActor, assetId: string | null): Promise<void> {
   return runCommand(actor, (ctx) => setOwnPhoto(ctx, actor.personId, assetId));
 }
 
 export function requestDeletionAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
 ): Promise<{ created: boolean; requestedAt: Date }> {
   return runCommand(actor, (ctx) => requestDeletion(ctx, actor.personId));
 }
 
-export function setPersonTagsAs(actor: Actor, personId: string, tagIds: string[]): Promise<void> {
-  return runCommand(actor, (ctx) => setPersonTags(ctx, personId, tagIds));
-}
+export const setPersonTagsAs = asCommand(setPersonTags);
 
 export function setProbationAs(
   actor: Actor,
@@ -181,52 +94,14 @@ export function setProbationAs(
   });
 }
 
-export function leaveCommitteeAs(
-  actor: Actor,
-  personId: string,
-  committeeId: string,
-  termId: string,
-  reason: string,
-): Promise<void> {
-  return runCommand(actor, (ctx) => leaveCommittee(ctx, personId, committeeId, termId, reason));
-}
+export const leaveCommitteeAs = asCommand(leaveCommittee);
 
-// La dirección del comité (ADR-058): `rosterActor` dice si el actor es ADMIN o líder técnico.
+// La dirección del comité (ADR-058): `RosterActorContext` dice si el actor es ADMIN o líder técnico.
 
-export function addCommitteeMemberAs(
-  actor: Actor,
-  scope: RosterScope,
-  rosterActor: RosterActorContext,
-  input: RosterChangeInput,
-): Promise<{ membershipId: string; revived: boolean }> {
-  return runCommand(actor, (ctx) => addCommitteeMember(ctx, scope, rosterActor, input));
-}
-
-export function setMemberRolesAs(
-  actor: Actor,
-  scope: RosterScope,
-  rosterActor: RosterActorContext,
-  input: RosterChangeInput,
-): Promise<{ changed: boolean }> {
-  return runCommand(actor, (ctx) => setMemberRoles(ctx, scope, rosterActor, input));
-}
-
-export function updateCommitteeProfileAs(
-  actor: Actor,
-  committeeId: string,
-  input: CommitteeProfileInput,
-): Promise<void> {
-  return runCommand(actor, (ctx) => updateCommitteeProfile(ctx, committeeId, input));
-}
-
-export function requestCommitteeRemovalAs(
-  actor: Actor,
-  scope: RosterScope,
-  rosterActor: RosterActorContext,
-  input: RemovalRequestInput,
-): Promise<void> {
-  return runCommand(actor, (ctx) => requestCommitteeRemoval(ctx, scope, rosterActor, input));
-}
+export const addCommitteeMemberAs = asCommand(addCommitteeMember);
+export const setMemberRolesAs = asCommand(setMemberRoles);
+export const updateCommitteeProfileAs = asCommand(updateCommitteeProfile);
+export const requestCommitteeRemovalAs = asCommand(requestCommitteeRemoval);
 
 // Faltas y sanciones (ADR-196). `scope` dice desde dónde se registra o se anula y es obligatorio
 // (ADR-112, ADR-116). Registrar toma el consultivo del ciclo de membresía antes de cualquier fila: una
@@ -245,26 +120,9 @@ export function recordSanctionAs(
 }
 
 /** El aval de la VP de Gestión Humana a una falta por avalar (ADR-196). */
-export function decideSanctionAs(
-  actor: Actor,
-  sanctionId: string,
-  input: BoardDecision,
-): Promise<void> {
-  return runCommand(actor, (ctx) => decideSanction(ctx, sanctionId, input));
-}
-
-export function revokeSanctionAs(
-  actor: Actor,
-  personId: string,
-  sanctionId: string,
-  reason: string,
-  scope: SanctionScope,
-): Promise<void> {
-  return runCommand(actor, (ctx) => revokeSanction(ctx, personId, sanctionId, reason, scope));
-}
+export const decideSanctionAs = asCommand(decideSanction);
+export const revokeSanctionAs = asCommand(revokeSanction);
 
 // Representación ante la Asamblea Directiva.
 
-export function setRepresentativeAs(actor: Actor, input: RepresentativeInput): Promise<void> {
-  return runCommand(actor, (ctx) => setRepresentative(ctx, input));
-}
+export const setRepresentativeAs = asCommand(setRepresentative);

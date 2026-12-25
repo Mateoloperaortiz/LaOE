@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { writtenRow } from "@/db/rows";
-import { type CommandContext, runCommand } from "@/db/tx";
+import { type CommandContext, type PersonActor, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
 import {
   COLOR_ROUNDS,
@@ -20,7 +20,6 @@ import {
   hasCreditedRun,
   lockDailyGame,
   lockOpenRun,
-  type MemberActor,
   readToday,
   refusalToContinue,
   runsOf,
@@ -94,7 +93,7 @@ export async function getTodayColor(personId: string): Promise<TodayColor> {
   });
 }
 
-export async function startColorAs(actor: MemberActor, input: unknown): Promise<ColorResult> {
+export async function startColorAs(actor: PersonActor, input: unknown): Promise<ColorResult> {
   const parsed = startSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "INVALID_INPUT" };
   return runCommand(actor, async (ctx): Promise<ColorResult> => {
@@ -150,7 +149,7 @@ export async function startColorAs(actor: MemberActor, input: unknown): Promise<
 
 /** Término→persona→partida. El reloj de esta partida se lee después de los candados. */
 async function mutateRun(
-  actor: MemberActor,
+  actor: PersonActor,
   runId: string,
   action: (ctx: CommandContext, row: RunRow, open: boolean, now: Date) => Promise<ColorResult>,
 ): Promise<ColorResult> {
@@ -194,7 +193,7 @@ async function expireIfRefused(
   return reason;
 }
 
-export async function nextColorRoundAs(actor: MemberActor, input: unknown): Promise<ColorResult> {
+export async function nextColorRoundAs(actor: PersonActor, input: unknown): Promise<ColorResult> {
   const parsed = nextSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "INVALID_INPUT" };
   return mutateRun(actor, parsed.data.runId, async (ctx, row, open, now) => {
@@ -224,7 +223,7 @@ export async function nextColorRoundAs(actor: MemberActor, input: unknown): Prom
   });
 }
 
-export async function submitColorRoundAs(actor: MemberActor, input: unknown): Promise<ColorResult> {
+export async function submitColorRoundAs(actor: PersonActor, input: unknown): Promise<ColorResult> {
   const parsed = submitSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "INVALID_INPUT" };
   const { runId, round, answer, requestId } = parsed.data;

@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { shortAdvisoryLock } from "@/db/locks";
 import { requireFound, requireRow, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { asCommand, type CommandContext } from "@/db/tx";
 import { balanceFor, getOccasion, recordPredictionEntry } from "@/modules/participation";
 import { currentSeatAuthority } from "@/modules/people";
 import { leadsWorkCommittee } from "@/modules/permanence";
@@ -400,26 +400,9 @@ export function ticketStatusLabel(status: TicketRow["status"]): string {
   return tLabels("T-5151", PREDICTION_TICKET_STATUSES)[status] ?? status;
 }
 
-export function setMatchCapAs(actor: Actor, cap: number): Promise<void> {
-  return runCommand(actor, (ctx) => setMatchCap(ctx, cap));
-}
-
-export function createMarketAs(actor: Actor, input: MarketInput): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => createMarket(ctx, input));
-}
-
-export function openMarketAs(actor: Actor, id: string): Promise<void> {
-  return runCommand(actor, (ctx) => openMarket(ctx, id));
-}
-
-export function resolveMarketAs(actor: Actor, id: string, optionId: string): Promise<void> {
-  return runCommand(actor, (ctx) => resolveMarket(ctx, id, optionId));
-}
-
-export function cancelMarketAs(actor: Actor, id: string): Promise<void> {
-  return runCommand(actor, (ctx) => cancelMarket(ctx, id));
-}
-
-export function placePredictionAs(actor: Actor, input: TicketInput): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => placePrediction(ctx, input));
-}
+export const setMatchCapAs = asCommand(setMatchCap);
+export const createMarketAs = asCommand(createMarket);
+export const openMarketAs = asCommand(openMarket);
+export const resolveMarketAs = asCommand(resolveMarket);
+export const cancelMarketAs = asCommand(cancelMarket);
+export const placePredictionAs = asCommand(placePrediction);

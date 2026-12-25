@@ -3,8 +3,8 @@ import { and, asc, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { containsText } from "@/db/filters";
-import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { countOf, type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
+import { asCommand, type CommandContext } from "@/db/tx";
 import { deleteObject, getObject, headObject, presignRead } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -122,25 +122,19 @@ export async function confirmDocument(
   return row;
 }
 
-export function confirmDocumentAs(
-  actor: Actor,
-  input: ConfirmDocumentInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => confirmDocument(ctx, input));
-}
+export const confirmDocumentAs = asCommand(confirmDocument);
 
 export interface DocumentListRow extends DocumentRow {
   articleCount: number;
   unitCount: number;
 }
 
-// Con alias explícitos: dentro de un `sql` Drizzle no califica las columnas y `"id"` sería el del artículo.
-const articleCount = sql<number>`(
-  select count(*)::int from document_article da where da.document_id = document.id and da.unit_type = 'ARTICLE'
-)`;
-const unitCount = sql<number>`(
-  select count(*)::int from document_article da where da.document_id = document.id
-)`;
+const unitsOfDocument = eq(documentArticle.documentId, document.id);
+const articleCount = countOf(
+  documentArticle,
+  and(unitsOfDocument, eq(documentArticle.unitType, "ARTICLE")),
+);
+const unitCount = countOf(documentArticle, unitsOfDocument);
 const listColumns = { ...getTableColumns(document), articleCount, unitCount };
 
 export async function listDocuments(
@@ -297,21 +291,9 @@ export async function replaceArticles(
   return data.articles.length;
 }
 
-export function publishDocumentAs(
-  actor: Actor,
-  id: string,
-  expectedContentSha256?: string | null,
-): Promise<void> {
-  return runCommand(actor, (ctx) => publishDocument(ctx, id, expectedContentSha256));
-}
-
-export function unpublishDocumentAs(actor: Actor, id: string): Promise<void> {
-  return runCommand(actor, (ctx) => unpublishDocument(ctx, id));
-}
-
-export function replaceArticlesAs(actor: Actor, id: string, json: ArticlesJson): Promise<number> {
-  return runCommand(actor, (ctx) => replaceArticles(ctx, id, json));
-}
+export const publishDocumentAs = asCommand(publishDocument);
+export const unpublishDocumentAs = asCommand(unpublishDocument);
+export const replaceArticlesAs = asCommand(replaceArticles);
 
 interface PublishedDocument {
   id: string;

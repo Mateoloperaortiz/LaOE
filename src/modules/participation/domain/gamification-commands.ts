@@ -1,5 +1,5 @@
 import { requireFound } from "@/db/rows";
-import { type Actor, runCommand } from "@/db/tx";
+import { type PersonActor, runCommand } from "@/db/tx";
 import { findTermContaining, getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
@@ -44,7 +44,7 @@ import { createSpecialBadge, type SpecialBadgeInput } from "./special-badges";
 // dentro de la tx para que la reserva del premio sea atómica con su consumo.
 
 export async function createChallengeAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: ChallengeInput,
 ): Promise<{ id: string }> {
   const settings = await loadGamificationSettings();
@@ -62,7 +62,7 @@ export async function createChallengeAs(
 }
 
 export async function updateChallengeAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   id: string,
   input: ChallengeInput,
 ): Promise<void> {
@@ -73,22 +73,19 @@ export async function updateChallengeAs(
   );
 }
 
-export function publishChallengeAs(actor: Actor & { personId: string }, id: string): Promise<void> {
+export function publishChallengeAs(actor: PersonActor, id: string): Promise<void> {
   return runCommand(actor, (ctx) => publishChallenge(ctx, id));
 }
 
 export function cancelChallengeAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   id: string,
   reason: string,
 ): Promise<{ released: number; granted: number }> {
   return runCommand(actor, (ctx) => cancelChallenge(ctx, id, reason));
 }
 
-export function duplicateChallengeAs(
-  actor: Actor & { personId: string },
-  id: string,
-): Promise<{ id: string }> {
+export function duplicateChallengeAs(actor: PersonActor, id: string): Promise<{ id: string }> {
   return runCommand(actor, (ctx) => duplicateChallenge(ctx, id));
 }
 
@@ -100,7 +97,7 @@ interface TriviaSubmitInput {
 }
 
 export async function submitTriviaAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: TriviaSubmitInput,
 ): Promise<SubmitResult> {
   const settings = await loadGamificationSettings();
@@ -126,7 +123,7 @@ interface EvidenceSubmitInput {
 }
 
 export async function submitEvidenceAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: EvidenceSubmitInput,
 ): Promise<SubmitResult> {
   const settings = await loadGamificationSettings();
@@ -164,7 +161,7 @@ export async function submitEvidenceAs(
 
 /** La imagen que la persona subió y quitó de la lista antes de entregar. */
 export function discardEvidenceUploadAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: { key: string },
 ): Promise<EvidenceDiscardOutcome> {
   return runCommand(actor, (ctx) =>
@@ -179,15 +176,12 @@ interface ReviewInput {
   now?: Date | undefined;
 }
 
-export function reviewParticipationAs(
-  actor: Actor & { personId: string },
-  input: ReviewInput,
-): Promise<void> {
+export function reviewParticipationAs(actor: PersonActor, input: ReviewInput): Promise<void> {
   return runCommand(actor, (ctx) => reviewParticipation(ctx, input));
 }
 
 export function annulParticipationAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   participationId: string,
   reason: string,
 ): Promise<void> {
@@ -208,7 +202,7 @@ async function targetTermId(target: BoosterTarget | null): Promise<string | unde
 // público del reto compara `firstTermId` y los comités vigentes son por término.
 
 export async function setBoosterTargetAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: { boosterId: string; target: BoosterTarget | null; now?: Date },
 ): Promise<BoosterRow> {
   const settings = await loadGamificationSettings();
@@ -220,14 +214,14 @@ export async function setBoosterTargetAs(
 }
 
 export function grantBoosterAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: { personId: string; termId: string; kind: BoosterKind; reason: string },
 ): Promise<BoosterRow> {
   return runCommand(actor, (ctx) => grantBoosterManually(ctx, input));
 }
 
 export function revokeBoosterAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: { boosterId: string; reason: string },
 ): Promise<void> {
   return runCommand(actor, (ctx) => revokeBooster(ctx, input));
@@ -235,7 +229,7 @@ export function revokeBoosterAs(
 
 /** Una campaña por objetivo; el término sale de la fecha de inicio en día civil de Colombia. */
 export async function createBoostCampaignsAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: BoostCampaignInput,
 ): Promise<{ ids: string[] }> {
   const term = requireFound(
@@ -246,10 +240,7 @@ export async function createBoostCampaignsAs(
   return runCommand(actor, (ctx) => createBoostCampaigns(ctx, input, { termId: term.id }));
 }
 
-export function cancelBoostCampaignAs(
-  actor: Actor & { personId: string },
-  id: string,
-): Promise<void> {
+export function cancelBoostCampaignAs(actor: PersonActor, id: string): Promise<void> {
   return runCommand(actor, (ctx) => cancelBoostCampaign(ctx, id));
 }
 
@@ -257,7 +248,7 @@ export function cancelBoostCampaignAs(
 
 /** Edición especial vinculada a una ocasión o a un reto: el término es el del objetivo. */
 export async function createSpecialBadgeAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: SpecialBadgeInput,
 ): Promise<{ id: string }> {
   const { specialOccasionId: occasionId, specialChallengeId: challengeId } = input;
@@ -267,16 +258,13 @@ export async function createSpecialBadgeAs(
 }
 
 export function setFeaturedAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: { achievementId: string; featured: boolean },
 ): Promise<void> {
   return runCommand(actor, (ctx) => setFeatured(ctx, { personId: actor.personId, ...input }));
 }
 
-export function markSeenAs(
-  actor: Actor & { personId: string },
-  achievementIds: string[],
-): Promise<void> {
+export function markSeenAs(actor: PersonActor, achievementIds: string[]): Promise<void> {
   return runCommand(actor, (ctx) => markSeen(ctx, actor.personId, achievementIds));
 }
 
@@ -284,15 +272,12 @@ export function markSeenAs(
 // la acción del panel. Los lotes corren por el outbox.
 
 export function startReconciliationAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   mode: "DRY_RUN" | "APPLY",
 ): Promise<{ id: string }> {
   return runCommand(actor, (ctx) => startReconciliation(ctx, { mode }));
 }
 
-export function resumeReconciliationAs(
-  actor: Actor & { personId: string },
-  runId: string,
-): Promise<void> {
+export function resumeReconciliationAs(actor: PersonActor, runId: string): Promise<void> {
   return runCommand(actor, (ctx) => resumeReconciliation(ctx, runId));
 }

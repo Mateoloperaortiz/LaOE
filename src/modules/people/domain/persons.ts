@@ -2,7 +2,7 @@ import { and, asc, count, eq, exists, inArray, or, type SQL, sql } from "drizzle
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import { containsText, resembles } from "@/db/filters";
+import { containsText, filterBy, resembles } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor, Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -13,7 +13,7 @@ import { emailSchema } from "@/shared/lib/email";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
 import { committeeMembership, membership, person, personKind, personStage } from "../schema";
-import { MEMBERSHIP_STATUSES, type MembershipStatus } from "./access-pure";
+import type { MembershipStatus } from "./access-pure";
 import { committeeRolesLabel } from "./committee-direction-pure";
 import { listLiveCommitteesOf } from "./committee-memberships";
 import { liveCommitteeMembershipIn } from "./committees";
@@ -270,13 +270,10 @@ export function inCommittee(committeeId: string, termId: string): SQL {
 
 function peopleWhere(params: PersonListParams, termId: string | undefined): SQL | undefined {
   const { q, committeeId, personIds } = params;
-  // Un filtro que no es del catálogo no filtra.
-  const stage = PERSON_STAGES.find((value) => value === params.stage);
-  const status = MEMBERSHIP_STATUSES.find((value) => value === params.status);
   return and(
     q ? or(resembles(person.fullName, q), containsText(q, person.email)) : undefined,
-    stage && eq(person.stage, stage),
-    status && eq(membership.status, status),
+    filterBy(person.stage, params.stage),
+    filterBy(membership.status, params.status),
     committeeId && termId ? inCommittee(committeeId, termId) : undefined,
     personIds ? inArray(person.id, personIds) : undefined,
   );

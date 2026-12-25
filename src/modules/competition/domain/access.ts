@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import type { Actor, Executor } from "@/db/tx";
+import type { Executor, PersonActor } from "@/db/tx";
 import { isMacroeventDirector, isOperative, listDirectedEditionIds } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -13,8 +13,7 @@ import { competition, competitionStaff } from "../schema";
 export const THE_GAMES_ROLE_CODE = "THE_GAMES";
 
 /** Quién ejecuta un comando de la competencia: `isAdmin` lo decide la sesión en src/app. */
-export interface CompetitionActor extends Actor {
-  personId: string;
+export interface CompetitionActor extends PersonActor {
   isAdmin: boolean;
 }
 

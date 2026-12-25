@@ -1,5 +1,5 @@
 import { requireFound } from "@/db/rows";
-import { type Actor, runCommand } from "@/db/tx";
+import { type Actor, asCommand, type PersonActor, runCommand } from "@/db/tx";
 import { getMembershipRef, listActiveMemberRefs, listAllCommittees } from "@/modules/people";
 import { getConfig, requireConfig } from "@/modules/system";
 import { closeTermPoints, findTermContaining, getTerm, lockOpenTermPoints } from "@/modules/terms";
@@ -32,7 +32,6 @@ import {
   createOccasion,
   type OccasionContext,
   type OccasionInput,
-  type OccasionOpener,
   openOccasion,
   rotateSecret,
   setRotatingCode,
@@ -75,13 +74,8 @@ export async function updateOccasionAs(
 }
 
 /** `opener` dice si quien abre es ADMIN: un líder abre solo la ocasión sin puntos (ADR-122). */
-export function openOccasionAs(actor: Actor, id: string, opener: OccasionOpener): Promise<void> {
-  return runCommand(actor, (ctx) => openOccasion(ctx, id, opener));
-}
-
-export function closeOccasionAs(actor: Actor, id: string): Promise<void> {
-  return runCommand(actor, (ctx) => closeOccasion(ctx, id));
-}
+export const openOccasionAs = asCommand(openOccasion);
+export const closeOccasionAs = asCommand(closeOccasion);
 
 /** Cancela la ocasión y, en la misma transacción, anula sus check-ins y revierte los créditos vivos. */
 export async function cancelOccasionAs(
@@ -102,7 +96,7 @@ export async function cancelOccasionAs(
 
 /** Check-in propio: resuelve ocasión y membresía afuera; el cierre se valida dentro. */
 export async function checkInSelfAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: { publicId: string; code?: string | null; boosterId?: string | null },
 ): Promise<SelfCheckInResult> {
   const row = await getOccasionByPublicId(input.publicId);
@@ -143,7 +137,7 @@ export async function checkInSelfAs(
 
 /** Alta por el organizador (anfitrión o admin): la autorización la decide la acción de la página. */
 export async function hostCheckInAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: HostCheckInInput,
 ): Promise<{ checkInId: string; points: number }> {
   const membership = await getMembershipRef(input.personId);
@@ -163,17 +157,14 @@ export async function hostCheckInAs(
   }
 }
 
-export async function decideCheckInAs(
-  actor: Actor & { personId: string },
-  input: DecideInput,
-): Promise<void> {
+export async function decideCheckInAs(actor: PersonActor, input: DecideInput): Promise<void> {
   const settings = await loadGamificationSettings();
   return runCommand(actor, (ctx) => decideCheckIn(ctx, input, { settings }));
 }
 
 /** `occasionId` es la ocasión desde cuya consola se decide el lote. */
 export async function decideManyAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   occasionId: string,
   checkInIds: string[],
   decision: BatchDecision,
@@ -185,27 +176,18 @@ export async function decideManyAs(
   );
 }
 
-export function setRotatingCodeAs(
-  actor: Actor,
-  id: string,
-  code: { enabled: boolean },
-): Promise<void> {
-  return runCommand(actor, (ctx) => setRotatingCode(ctx, id, code));
-}
-
-export function rotateSecretAs(actor: Actor, id: string): Promise<void> {
-  return runCommand(actor, (ctx) => rotateSecret(ctx, id));
-}
+export const setRotatingCodeAs = asCommand(setRotatingCode);
+export const rotateSecretAs = asCommand(rotateSecret);
 
 export function adjustPointsAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: { personId: string; termId: string; points: number; reason: string },
 ): Promise<{ id: string }> {
   return runCommand(actor, (ctx) => adjustPoints(ctx, input));
 }
 
 export function reverseEntryAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   entryId: string,
   reason: string,
 ): Promise<{ id: string }> {
@@ -213,7 +195,7 @@ export function reverseEntryAs(
 }
 
 export function adjustRequirementAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: AdjustRequirementInput,
 ): Promise<{ id: string }> {
   return runCommand(actor, (ctx) => adjustRequirement(ctx, input));
@@ -224,7 +206,7 @@ export function adjustRequirementAs(
  * de esperar la barrera y conserva juntos el sello, los componentes, el standing y su evento.
  */
 export async function closeTermPointsAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   termId: string,
 ): Promise<{ id: string }> {
   const [members, gamerMembers] = await Promise.all([
@@ -264,7 +246,7 @@ export async function closeTermPointsAs(
 
 /** Serie semanal de reuniones: el término sale de la primera fecha; cada reunión nace abierta y sin puntos. */
 export async function createOccasionSeriesAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: SeriesInput,
 ): Promise<{ created: number; skipped: number; lastStartsAt: Date | null }> {
   const context = await resolveOccasionContext(input.firstStartsAt);
