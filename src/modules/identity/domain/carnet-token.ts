@@ -51,15 +51,13 @@ export async function getCarnetCredential(
 }
 
 /** Metadata vigente para avisos y exportación, sin leer ni devolver la capacidad secreta. */
-export async function getCarnetMetadata(
-  personId: string,
-  exec: Executor = getDb(),
-): Promise<CarnetMetadata | null> {
-  const state = await getWalletMemberState(exec, personId);
+export async function getCarnetMetadata(personId: string): Promise<CarnetMetadata | null> {
+  const db = getDb();
+  const state = await getWalletMemberState(db, personId);
   if (!state || state.anonymizedAt || state.status === "INACTIVE") {
     return null;
   }
-  const [row] = await exec
+  const [row] = await db
     .select(metadataColumns)
     .from(carnetToken)
     .where(eq(carnetToken.personId, personId))

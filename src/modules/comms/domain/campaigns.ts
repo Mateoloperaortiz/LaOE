@@ -315,10 +315,7 @@ type RecipientView = typeof campaignRecipient.$inferSelect & {
   email: string;
 };
 
-export async function listRecipients(
-  campaignId: string,
-  limit = 200,
-): Promise<Page<RecipientView>> {
+export async function listRecipients(campaignId: string): Promise<Page<RecipientView>> {
   const db = getDb();
   const [rows, total] = await Promise.all([
     db
@@ -326,7 +323,7 @@ export async function listRecipients(
       .from(campaignRecipient)
       .where(eq(campaignRecipient.campaignId, campaignId))
       .orderBy(asc(campaignRecipient.createdAt))
-      .limit(limit),
+      .limit(200),
     db.$count(campaignRecipient, eq(campaignRecipient.campaignId, campaignId)),
   ]);
   const people = await getPeopleByIds(rows.map((row) => row.personId));
