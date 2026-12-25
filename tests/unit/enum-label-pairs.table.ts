@@ -1479,7 +1479,7 @@ export const UNDONE_UNEVEN_PAIRS: readonly {
       SOCIAL: 5,
       OTHER: 6,
     },
-    read: 'categories: labeled(CATEGORIES, tLabels("T-566", OCCASION_CATEGORIES))',
+    read: 'categories: optionsOf(CATEGORIES, tLabels("T-566", OCCASION_CATEGORIES))',
     gone: ["function options(", "labels[index]"],
     seen: false,
   },

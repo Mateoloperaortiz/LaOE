@@ -2,7 +2,8 @@ import type { CompetitionRow, Standings } from "@/modules/competition";
 import { TablaEnVivo } from "@/modules/competition/components/TablaEnVivo";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { ColumnHeads, type PanelContext, Section, TeamChip, VisibilityForm } from "./shared";
+import { HeadCells } from "../../../_kit/table";
+import { type PanelContext, Section, TeamChip, VisibilityForm } from "./shared";
 
 const STANDING_SCOPES = ["overall", "day1", "day2"] as const;
 
@@ -54,7 +55,7 @@ export function Posiciones({
         <caption className="sr-only">{scopes[selected]}</caption>
         <thead>
           <tr>
-            <ColumnHeads columns={tList("T-2852")} />
+            <HeadCells columns={tList("T-2852")} look="bare" />
           </tr>
         </thead>
         <tbody>

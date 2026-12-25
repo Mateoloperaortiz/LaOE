@@ -123,7 +123,8 @@ export default async function CierrePage({ searchParams }: PageProps<"/admin/cie
           title={t("T-647")}
           closeHref={base}
           action={closeTermAction}
-          submit={{ label: t("T-647"), look: "calido" }}
+          submit={t("T-647")}
+          warm
         >
           <input type="hidden" name="termId" value={term.id} />
           <p>{t("T-163", { término: term.code })}</p>

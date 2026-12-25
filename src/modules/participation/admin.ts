@@ -11,6 +11,7 @@ import {
 } from "@/modules/people";
 import { createAlias, getAlias, type LegacyAliasRow, listAliases } from "@/modules/system";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
+import { optionsOf } from "@/shared/admin-kit/options";
 import type {
   Badge,
   FieldDefinition,
@@ -101,26 +102,11 @@ const columnLabels = tList("T-571");
 const shortCategoryLabels = tLabels("T-521", OCCASION_CATEGORIES);
 const shortKindLabels = tList("T-522");
 
-const kindOptions = OCCASION_KINDS.map((value) => ({
-  value,
-  label: kindLabels[value] ?? value,
-}));
-const assemblyOptions = ASSEMBLY_KINDS.map((value) => ({
-  value,
-  label: assemblyLabels[value] ?? value,
-}));
-const categoryOptions = OCCASION_CATEGORIES.map((value) => ({
-  value,
-  label: categoryLabels[value] ?? value,
-}));
-const approvalOptions = occasionApproval.enumValues.map((value) => ({
-  value,
-  label: approvalLabels[value] ?? value,
-}));
-const statusOptions = OCCASION_STATUSES.map((value) => ({
-  value,
-  label: statusLabels[value] ?? value,
-}));
+const kindOptions = optionsOf(OCCASION_KINDS, kindLabels);
+const assemblyOptions = optionsOf(ASSEMBLY_KINDS, assemblyLabels);
+const categoryOptions = optionsOf(OCCASION_CATEGORIES, categoryLabels);
+const approvalOptions = optionsOf(occasionApproval.enumValues, approvalLabels);
+const statusOptions = optionsOf(OCCASION_STATUSES, statusLabels);
 
 const STATUS_BADGE: Record<OccasionStatus, Badge> = {
   DRAFT: "sky",
@@ -222,10 +208,7 @@ async function filters(): Promise<FilterDefinition[]> {
 }
 
 const scoreModeLabels = tLabels("T-5251", sportScoreMode.enumValues);
-export const sportScoreModeOptions = sportScoreMode.enumValues.map((value) => ({
-  value,
-  label: scoreModeLabels[value],
-}));
+export const sportScoreModeOptions = optionsOf(sportScoreMode.enumValues, scoreModeLabels);
 
 async function fields(): Promise<FieldDefinition[]> {
   const [committees, editions, surveys] = await Promise.all([
@@ -491,10 +474,7 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
     {
       key: "kind",
       label: tList("T-624")[2],
-      options: POINT_ENTRY_KINDS.map((value) => ({
-        value,
-        label: kindLabelsForLedger[value] ?? value,
-      })),
+      options: optionsOf(POINT_ENTRY_KINDS, kindLabelsForLedger),
     },
   ],
   list: async (params) => {
@@ -887,10 +867,7 @@ export const collectiveGoalsResource: ResourceDefinition<CollectiveGoalRow, Goal
         label: metaCampos[1],
         type: "select",
         required: true,
-        options: COLLECTIVE_GOAL_METRICS.map((metric) => ({
-          value: metric,
-          label: goalMetricLabels[metric] ?? metric,
-        })),
+        options: optionsOf(COLLECTIVE_GOAL_METRICS, goalMetricLabels),
       },
       { name: "target", label: metaCampos[2], type: "number", required: true },
       {

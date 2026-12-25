@@ -4,7 +4,7 @@ import { ElectionGuidance } from "@/modules/people/components/ElectionGuidance";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { TableHead } from "../../../personas/_ui/fields";
+import { TableHead } from "../../../_kit/table";
 import type { AreaProps } from "./area-props";
 import type { PanelFrame } from "./CommitteePanel";
 import { areaHref } from "./href";
@@ -95,7 +95,7 @@ function RosterTable({
       className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
     >
       <table className="admin-data-table w-full text-left text-sm">
-        <TableHead labels={columnas} />
+        <TableHead columns={columnas} />
         <tbody>
           {members.map((member) => (
             <tr

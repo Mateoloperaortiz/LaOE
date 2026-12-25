@@ -1,10 +1,10 @@
-import { ActionButton } from "@/app/admin/permanencia/_ui/forms";
 import type { listCommitteesForSelection } from "@/modules/people";
 import type { TableView } from "@/modules/permanence";
 import type { TermRow } from "@/modules/terms";
 import { Insignia } from "@/shared/brand";
 import { tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { RecordButton } from "../../../_kit/RecordForm";
 import { lockAllAction } from "../actions";
 
 type Committee = Awaited<ReturnType<typeof listCommitteesForSelection>>[number];
@@ -33,9 +33,9 @@ export function CommitteeTables({
               {generalTitle}
             </Link>
           ) : null}
-          <ActionButton action={lockAllAction} fields={{ termId: term.id }}>
+          <RecordButton action={lockAllAction} hidden={{ termId: term.id }}>
             {tList("T-715")[7]}
-          </ActionButton>
+          </RecordButton>
         </div>
       </div>
       <ul className="grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">

@@ -8,7 +8,7 @@ import { Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { formatScore, formatShare } from "../_kit/figures";
-import { PlainTable } from "../_kit/PlainTable";
+import { PlainTable } from "../_kit/table";
 
 // Rankings del término para GH (ADR-008, ADR-024): tableros completos de nuevos, veteranos y comités.
 

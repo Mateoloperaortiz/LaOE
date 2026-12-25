@@ -22,7 +22,7 @@ import { Bloque } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { PlainTableHead } from "../../_ui/fields";
+import { PlainTableHead } from "../../../_kit/table";
 
 type TermCodes = ReadonlyMap<string, string>;
 
@@ -88,7 +88,7 @@ function CheckIns({
       ) : (
         <div className="overflow-x-auto">
           <table className="admin-data-table w-full text-sm">
-            <PlainTableHead labels={[ocasion, hora, fuente, estado, asistencia, excusa]} />
+            <PlainTableHead columns={[ocasion, hora, fuente, estado, asistencia, excusa]} />
             <tbody>
               {checkIns.map((item) => {
                 const occasion = occasions.get(item.occasionId);
@@ -143,7 +143,7 @@ function Ledger({ entries, termCodes }: { entries: LedgerListRow[]; termCodes: T
       ) : (
         <div className="overflow-x-auto">
           <table className="admin-data-table w-full text-sm">
-            <PlainTableHead labels={[fecha, semestre, movimiento, puntos, motivo]} />
+            <PlainTableHead columns={[fecha, semestre, movimiento, puntos, motivo]} />
             <tbody>
               {entries.map((entry) => (
                 <tr key={entry.id} className="border-borde border-t">

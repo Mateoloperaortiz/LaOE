@@ -1,7 +1,7 @@
-import { ActionButton } from "@/app/admin/permanencia/_ui/forms";
 import type { TableView } from "@/modules/permanence";
 import { tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { RecordButton } from "../../../_kit/RecordForm";
 import { applyTemplateAction, copyPreviousAction, lockTableAction } from "../actions";
 
 /** Lo que GH puede hacerle a la tabla que muestra la página; `fields` la identifica. */
@@ -22,12 +22,12 @@ export function TableActions({
       </Link>
       {view.rules.length === 0 ? (
         <>
-          <ActionButton action={copyPreviousAction} fields={fields}>
+          <RecordButton action={copyPreviousAction} hidden={fields}>
             {copy}
-          </ActionButton>
-          <ActionButton action={applyTemplateAction} fields={fields}>
+          </RecordButton>
+          <RecordButton action={applyTemplateAction} hidden={fields}>
             {reference}
-          </ActionButton>
+          </RecordButton>
         </>
       ) : (
         <Link
@@ -39,12 +39,12 @@ export function TableActions({
       )}
       {view.committeeId ? (
         <>
-          <ActionButton
+          <RecordButton
             action={lockTableAction}
-            fields={{ ...fields, locked: view.lockedAt ? "0" : "1" }}
+            hidden={{ ...fields, locked: view.lockedAt ? "0" : "1" }}
           >
             {view.lockedAt ? unlock : lock}
-          </ActionButton>
+          </RecordButton>
           <Link
             href={`${base}&accion=comentar`}
             className="boton-secundario min-h-9 px-3 py-1 text-sm"

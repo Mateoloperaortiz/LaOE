@@ -13,6 +13,7 @@ import {
   WORK_GROUP_KINDS,
 } from "@/modules/permanence";
 import type { ReglaFormLabels, ReglaFormValues } from "@/modules/permanence/components/ReglaForm";
+import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 
 // Ayudas del editor de reglas compartidas por GH (/admin/permanencia/reglas) y el líder
@@ -31,34 +32,26 @@ const CATEGORIES = [
 ] as const;
 const KINDS = ["ACTIVITY", "ASSEMBLY", "EDITION_SESSION"] as const;
 
-/** Las opciones de un select, con la etiqueta de cada valor leída por valor. */
-function labeled<Value extends string>(
-  values: readonly Value[],
-  labels: Readonly<Record<Value, string>>,
-) {
-  return values.map((value) => ({ value, label: labels[value] ?? value }));
-}
-
 export function reglaFormLabels(): ReglaFormLabels {
   const names = tLabels("T-718", COMPUTATIONS);
   const helps = tLabels("T-719", COMPUTATIONS);
   return {
     fields: tList("T-716"),
-    appliesTo: labeled(APPLIES_TO, tLabels("T-717", APPLIES_TO)),
+    appliesTo: optionsOf(APPLIES_TO, tLabels("T-717", APPLIES_TO)),
     computations: COMPUTATIONS.map((value) => ({
       value,
       label: names[value] ?? value,
       help: helps[value] ?? "",
     })),
     occasionParams: tList("T-720"),
-    newMembersFilters: labeled(NEW_MEMBERS_FILTERS, tLabels("T-721", NEW_MEMBERS_FILTERS)),
-    committeeFilters: labeled(COMMITTEE_FILTERS, tLabels("T-722", COMMITTEE_FILTERS)),
-    categories: labeled(CATEGORIES, tLabels("T-566", OCCASION_CATEGORIES)),
-    kinds: labeled(KINDS, tLabels("T-564", KINDS)),
+    newMembersFilters: optionsOf(NEW_MEMBERS_FILTERS, tLabels("T-721", NEW_MEMBERS_FILTERS)),
+    committeeFilters: optionsOf(COMMITTEE_FILTERS, tLabels("T-722", COMMITTEE_FILTERS)),
+    categories: optionsOf(CATEGORIES, tLabels("T-566", OCCASION_CATEGORIES)),
+    kinds: optionsOf(KINDS, tLabels("T-564", KINDS)),
     any: t("T-740"),
     groupParams: tList("T-723"),
-    groupModes: labeled(GROUP_MODES, tLabels("T-724", GROUP_MODES)),
-    groupKinds: labeled(WORK_GROUP_KINDS, tLabels("T-725", WORK_GROUP_KINDS)),
+    groupModes: optionsOf(GROUP_MODES, tLabels("T-724", GROUP_MODES)),
+    groupKinds: optionsOf(WORK_GROUP_KINDS, tLabels("T-725", WORK_GROUP_KINDS)),
     eitherEvidence: t("T-4858"),
     alsoCounts: t("T-2615"),
     alsoCountsHelp: t("T-2616"),

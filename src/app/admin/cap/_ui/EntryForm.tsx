@@ -2,6 +2,7 @@ import type { listCommitteeLog } from "@/modules/permanence";
 import { todayKey } from "@/shared/lib/dates";
 import { Button } from "@/shared/ui/Button";
 import { Field, TextArea, TextInput } from "@/shared/ui/Field";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 
 type Answers = Awaited<ReturnType<typeof listCommitteeLog>>[number]["answers"];
 
@@ -28,9 +29,7 @@ export function EntryForm({
   return (
     <form action={action} className="flex flex-col gap-3">
       <h2 className="text-display-md">{title}</h2>
-      {Object.entries(target).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
+      <HiddenFields values={target} />
       {dateLabel ? (
         <Field id={`${id}-fecha`} label={dateLabel}>
           <TextInput

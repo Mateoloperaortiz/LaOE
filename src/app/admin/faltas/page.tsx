@@ -12,7 +12,7 @@ import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
-import { SavedBanner } from "../_kit/SavedBanner";
+import { ResultBanner } from "../_kit/ResultBanner";
 import { decidesAs } from "../_kit/seats";
 import { listCandidates, RecordSanction } from "./_ui/RecordSanction";
 import { SanctionDetail, StateBadge } from "./_ui/SanctionDetail";
@@ -56,7 +56,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
           ) : null
         }
       />
-      <SavedBanner error={single(query.error)} saved={query.guardado === "1"} />
+      <ResultBanner query={query} />
       <SplitView
         list={
           <WorkTable

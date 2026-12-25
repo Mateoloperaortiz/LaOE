@@ -13,12 +13,13 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { LabeledField } from "../../../_kit/fields";
 import {
   createCommitteeAnnouncementAction,
   publishCreativeAction,
   updateProfileAction,
 } from "../actions";
-import { CommitteePanel, Labeled } from "./CommitteePanel";
+import { CommitteePanel } from "./CommitteePanel";
 import { CreativeForm } from "./CreativeForm";
 
 type Piece = Awaited<ReturnType<typeof listCreativeApprovals>>[number];
@@ -171,22 +172,22 @@ function Profile({
       <ActionForm action={updateProfileAction} className="flex max-w-prose flex-col gap-4">
         <input type="hidden" name="slug" value={slug} />
         <ErrorNotice>{error}</ErrorNotice>
-        <Labeled label={t("T-277")}>
+        <LabeledField label={t("T-277")}>
           <textarea
             name="presentation"
             rows={8}
             defaultValue={committee.presentation ?? ""}
             className={`${inputClass} font-mono text-sm`}
           />
-        </Labeled>
-        <Labeled label={t("T-278")}>
+        </LabeledField>
+        <LabeledField label={t("T-278")}>
           <input
             name="contactUrl"
             type="url"
             defaultValue={committee.contactUrl ?? ""}
             className={inputClass}
           />
-        </Labeled>
+        </LabeledField>
         <div>
           <AdminSubmitButton type="submit" className="boton-primario">
             {t("T-253")}
@@ -206,13 +207,13 @@ function AnnouncementPanel({ slug, name, error }: { slug: string; name: string; 
       submit={t("T-342")}
     >
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2183", { comité: name })}</p>
-      <Labeled label={t("T-335")}>
+      <LabeledField label={t("T-335")}>
         <input name="title" required minLength={2} maxLength={140} className={inputClass} />
-      </Labeled>
-      <Labeled label={t("T-336")}>
+      </LabeledField>
+      <LabeledField label={t("T-336")}>
         <textarea name="body" rows={10} className={`${inputClass} font-mono text-sm`} />
         <span className="text-xs text-tinta-suave">{t("T-337")}</span>
-      </Labeled>
+      </LabeledField>
       <Casilla id="anuncio-push" name="push" label={t("T-1111")} />
     </CommitteePanel>
   );

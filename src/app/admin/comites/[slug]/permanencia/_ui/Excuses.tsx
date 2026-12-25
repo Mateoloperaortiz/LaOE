@@ -1,10 +1,11 @@
-import { ActionButton, HiddenFields } from "@/app/admin/permanencia/_ui/forms";
 import type { RequestView } from "@/modules/crm";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { RecordButton } from "../../../../_kit/RecordForm";
 import { decideExcuseAction } from "../actions";
 
 /** Las excusas por decidir de las ocasiones del comité. */
@@ -45,16 +46,16 @@ function Excuse({ slug, excuse }: { slug: string; excuse: RequestView }) {
         <p className="break-words text-sm text-tinta-suave">{evidence}</p>
       ) : null}
       <div className="flex flex-wrap items-end gap-3">
-        <ActionButton
+        <RecordButton
           action={decideExcuseAction}
-          fields={{ ...fields, decision: "APPROVED" }}
+          hidden={{ ...fields, decision: "APPROVED" }}
           className="boton-calido"
         >
           {approve}
-        </ActionButton>
+        </RecordButton>
         <ActionForm action={decideExcuseAction} className="flex flex-wrap items-end gap-2">
           <AdminFormBody>
-            <HiddenFields fields={{ ...fields, decision: "REJECTED" }} />
+            <HiddenFields values={{ ...fields, decision: "REJECTED" }} />
             <label className="flex flex-col gap-1 text-sm" htmlFor={reasonId}>
               {t("T-1002")}
               <input id={reasonId} name="reason" type="text" className={inputClass} />

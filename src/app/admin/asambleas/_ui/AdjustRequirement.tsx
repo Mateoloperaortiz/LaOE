@@ -1,7 +1,8 @@
 import { t, tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
 import { ErrorNotice } from "@/shared/ui/Notice";
-import { LabeledField, PanelForm, ReasonField } from "../../_kit/PanelForm";
+import { LabeledField, ReasonField } from "../../_kit/fields";
+import { PanelForm } from "../../_kit/PanelForm";
 import { adjustRequirementAction } from "../actions";
 import type { AssemblyRequirement } from "./Compliance";
 
@@ -34,12 +35,7 @@ export function AdjustRequirement({
   const [title, ordinary, election, runoff, reason] = tList("T-640");
   const { requirement } = target;
   return (
-    <PanelForm
-      title={title}
-      closeHref={base}
-      action={adjustRequirementAction}
-      submit={{ label: t("T-253"), look: "primario" }}
-    >
+    <PanelForm title={title} closeHref={base} action={adjustRequirementAction}>
       <input type="hidden" name="termId" value={termId} />
       <input type="hidden" name="personId" value={target.personId} />
       <p className="font-semibold">{target.name}</p>

@@ -5,7 +5,7 @@ import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { TableHead } from "../../_ui/fields";
+import { TableHead } from "../../../_kit/table";
 import { completeTaskAction } from "../actions";
 import { PanelLink } from "./PanelLink";
 import { personHref } from "./person";
@@ -25,7 +25,7 @@ export async function TabTareas({ personId }: { personId: string }) {
       ) : (
         <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
           <table className="admin-data-table w-full text-left text-sm">
-            <TableHead labels={[titulo, responsable, vence, estado]}>
+            <TableHead columns={[titulo, responsable, vence, estado]}>
               <th scope="col" className="px-3 py-2">
                 <span className="sr-only">{t("T-462")}</span>
               </th>

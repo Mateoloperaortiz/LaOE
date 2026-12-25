@@ -4,7 +4,7 @@ import { DOCUMENT_TYPE_CODES, listAllTags } from "@/modules/people";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
 import { t, tList } from "@/shared/copy";
 import { formatDate, todayKey } from "@/shared/lib/dates";
-import { namedOptions, SelectField, TextAreaField, TextField } from "../../_ui/fields";
+import { namedOptions, SelectField, TextAreaField, TextField } from "../../../_kit/fields";
 import {
   addNoteAction,
   anonymizeAction,

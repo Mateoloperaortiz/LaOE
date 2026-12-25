@@ -14,8 +14,10 @@ import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNo
 import type { TermRow } from "@/modules/terms";
 import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
+import { optionsOf } from "@/shared/admin-kit/options";
+import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
-import { namedOptions, type Option, SelectField, TextAreaField, TextField } from "../../_ui/fields";
+import { namedOptions, SelectField, TextAreaField, TextField } from "../../../_kit/fields";
 import {
   addAppointmentAction,
   admitAction,
@@ -34,7 +36,7 @@ import { fullName, MAX_COMMITTEES, type Person } from "./person";
 
 type Membership = NonNullable<Person360["membership"]>;
 
-function termOptions(terms: readonly TermRow[]): Option[] {
+function termOptions(terms: readonly TermRow[]): FilterOption[] {
   return terms.map((term) => ({ value: term.id, label: term.code }));
 }
 
@@ -109,7 +111,7 @@ export function EndPanel({
         required
         defaultValue=""
         blank="—"
-        options={END_REASONS.map((code) => ({ value: code, label: motivos[code] ?? code }))}
+        options={optionsOf(END_REASONS, motivos)}
       />
       <Casilla
         id="campo-memorialConsent"
@@ -239,7 +241,7 @@ function CommitteeFields({
 }: {
   n: number;
   row: MyMembershipView["committees"][number] | null;
-  committees: Option[];
+  committees: FilterOption[];
   roles: CommitteeRoleRow[];
 }) {
   const [comite, cargo, transferencia] = tList("T-450");
@@ -390,10 +392,7 @@ export async function AppointmentPanel({
         required
         defaultValue=""
         blank="—"
-        options={BOARD_APPOINTMENT_KINDS.map((kind) => ({
-          value: kind,
-          label: kinds[kind] ?? kind,
-        }))}
+        options={optionsOf(BOARD_APPOINTMENT_KINDS, kinds)}
       />
       <SelectField
         id="campo-termId-cargo"
@@ -440,7 +439,7 @@ export function AwardPanel({
         required
         defaultValue=""
         blank="—"
-        options={OE_AWARDS.map((code) => ({ value: code, label: categorias[code] ?? code }))}
+        options={optionsOf(OE_AWARDS, categorias)}
       />
       <SelectField
         id="campo-termId-premio"

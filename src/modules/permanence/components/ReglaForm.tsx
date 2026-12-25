@@ -7,6 +7,7 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { ErrorNotice } from "@/shared/ui/Notice";
 
 // Formulario de un criterio (ADR-036): los campos de parámetros cambian con el cálculo. Recibe
@@ -336,9 +337,7 @@ export function ReglaForm({
   return (
     <ActionForm action={action} className="flex flex-col gap-4">
       <AdminFormBody>
-        {Object.entries(hidden).map(([name, value]) => (
-          <input key={name} type="hidden" name={name} value={value} />
-        ))}
+        <HiddenFields values={hidden} />
         <ErrorNotice>{error}</ErrorNotice>
         <InputField
           name="key"

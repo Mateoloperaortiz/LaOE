@@ -15,8 +15,9 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { judgePowerAction, judgeResultAction } from "../actions";
-import { HiddenFields, OUTCOME_BUTTON_ORDER, outcomeInline, outcomeLabel } from "./shared";
+import { OUTCOME_BUTTON_ORDER, outcomeInline, outcomeLabel } from "./shared";
 
 // Un enfrentamiento en la pantalla del líder de base (ADR-089, ADR-098, ADR-106). La base empieza
 // con la rotación: mientras los poderes sigan abiertos, el líder registra las tarjetas que recibe y

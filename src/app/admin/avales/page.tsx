@@ -26,7 +26,7 @@ import { SplitView } from "@/shared/ui/SplitView";
 import { ContractDetails } from "../_kit/ContractDetails";
 import { CreativeDetails } from "../_kit/CreativeDetails";
 import { personNames } from "../_kit/person-names";
-import { SavedBanner } from "../_kit/SavedBanner";
+import { ResultBanner } from "../_kit/ResultBanner";
 import { decidesAs } from "../_kit/seats";
 import { AvalList } from "./_ui/AvalList";
 import { AvalPanel } from "./_ui/AvalPanel";
@@ -218,7 +218,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
   const selection = await loadSelection(avales, query, roles);
   const { open, openEvents, recent } = splitRows(avales);
   const isSelected = (row: AvalRow) => single(query[avalParam(row.kind)]) === row.id;
-  const notice = <SavedBanner error={single(query.error)} saved={query.guardado === "1"} />;
+  const notice = <ResultBanner query={query} />;
   const detail = avalDetail(selection, roles, notice);
 
   return (

@@ -9,9 +9,9 @@ import { TarjetasCodigo } from "@/modules/competition/components/TarjetasCodigo"
 import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { HeadCells } from "../../../_kit/table";
 import { importCaptainsAction, issueCodesAction } from "../actions";
 import {
-  ColumnHeads,
   OperationForm,
   type PanelContext,
   Section,
@@ -74,7 +74,7 @@ function TeamTable({
     <table className="admin-data-table w-full text-left text-sm">
       <thead>
         <tr>
-          <ColumnHeads columns={tList("T-2811")} />
+          <HeadCells columns={tList("T-2811")} look="bare" />
           <th scope="col" className="py-2">
             {t("T-3015")}
           </th>

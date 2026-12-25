@@ -1,7 +1,8 @@
-import { FormPanel, LabeledControl } from "@/app/admin/permanencia/_ui/forms";
 import type { ClosingPersonRow } from "@/modules/permanence";
 import type { TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
+import { LabeledControl } from "../../../_kit/fields";
+import { PanelForm } from "../../../_kit/PanelForm";
 import { applyAction, confirmAction, confirmAllAction } from "../actions";
 import { type Decision, decisionLabel } from "./decisions";
 import type { ClosingSummary } from "./Summary";
@@ -57,12 +58,13 @@ export function ChangePanel({
 }) {
   const [confirm, change] = tList("T-803");
   return (
-    <FormPanel
+    <PanelForm
       title={`${change} · ${row.name}`}
       action={confirmAction}
-      fields={{ ...fields, personId: row.personId, cambiar: "1" }}
+      hidden={{ ...fields, personId: row.personId, cambiar: "1" }}
       closeHref={closeHref}
-      save={confirm}
+      submit={confirm}
+      warm
     >
       {row.committees.map((committee) => (
         <DecisionSelect
@@ -91,7 +93,7 @@ export function ChangePanel({
         />
         <p className="text-xs text-tinta-suave">{t("T-805")}</p>
       </LabeledControl>
-    </FormPanel>
+    </PanelForm>
   );
 }
 
@@ -100,28 +102,30 @@ type TermPanelProps = { term: TermRow; summary: ClosingSummary; closeHref: strin
 export function ConfirmAllPanel({ term, summary, closeHref }: TermPanelProps) {
   const label = tList("T-803")[2];
   return (
-    <FormPanel
+    <PanelForm
       title={label}
       action={confirmAllAction}
-      fields={{ termId: term.id }}
+      hidden={{ termId: term.id }}
       closeHref={closeHref}
-      save={label}
+      submit={label}
+      warm
     >
       <p>{t("T-807", { n: summary.undecided })}</p>
-    </FormPanel>
+    </PanelForm>
   );
 }
 
 export function ApplyPanel({ term, summary, closeHref }: TermPanelProps) {
   const label = tList("T-803")[3];
   return (
-    <FormPanel
+    <PanelForm
       title={label}
       action={applyAction}
-      fields={{ termId: term.id }}
+      hidden={{ termId: term.id }}
       closeHref={closeHref}
-      save={label}
+      submit={label}
       disabled={summary.undecided > 0}
+      warm
     >
       <p>
         {t("T-809", {
@@ -137,6 +141,6 @@ export function ApplyPanel({ term, summary, closeHref }: TermPanelProps) {
       {summary.pendingEvaluations > 0 ? (
         <p>{t("T-813", { n: summary.pendingEvaluations })}</p>
       ) : null}
-    </FormPanel>
+    </PanelForm>
   );
 }

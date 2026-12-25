@@ -17,8 +17,8 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { HeadCells } from "../../../_kit/table";
 import { deliveryStatusLabel, evidenceUnavailableReason } from "../../_ui/delivery-labels";
-import { HeaderCells } from "../../_ui/HeaderCells";
 import {
   ActionPanel,
   ChallengeActions,
@@ -103,7 +103,7 @@ export default async function RetoPage({
             <table className="admin-data-table w-full text-sm">
               <thead>
                 <tr className="text-left">
-                  <HeaderCells columns={columns} />
+                  <HeadCells columns={columns} />
                   <th scope="col" className="py-2" />
                 </tr>
               </thead>

@@ -7,6 +7,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 
 // Una tabla de permanencia (general o de un comité) con sus sumas frente al nominal, su estado y sus
 // criterios; los enlaces de edición los arma la página según el rol.
@@ -47,9 +48,7 @@ function DeleteRuleForm({
   return (
     <ActionForm action={action} className="ml-3 inline">
       <AdminFormBody>
-        {Object.entries(hidden).map(([name, value]) => (
-          <input key={name} type="hidden" name={name} value={value} />
-        ))}
+        <HiddenFields values={hidden} />
         <AdminSubmitButton type="submit" className="underline">
           {t("T-843")}
         </AdminSubmitButton>

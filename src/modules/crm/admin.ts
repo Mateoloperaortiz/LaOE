@@ -2,6 +2,7 @@ import { runCommand } from "@/db/tx";
 import { listFormOptions } from "@/modules/forms";
 import { listPermissions } from "@/modules/identity";
 import { listAllTerms } from "@/modules/terms";
+import { optionsOf } from "@/shared/admin-kit/options";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
@@ -58,14 +59,6 @@ import {
   type TaskRow,
   taskInputSchema,
 } from "./domain/tasks";
-
-/** Las opciones de un selector con la etiqueta de cada valor. */
-function optionsOf<Value extends string>(
-  values: readonly Value[],
-  labels: Readonly<Record<Value, string>>,
-) {
-  return values.map((value) => ({ value, label: labels[value] ?? value }));
-}
 
 // Recurso "Tareas" del admin kit (ADR-017): las de la persona se crean desde la Persona 360.
 

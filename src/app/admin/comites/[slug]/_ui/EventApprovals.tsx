@@ -17,7 +17,7 @@ import { formatDay } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { RiesgoBadge } from "../../../_kit/aval";
-import { SelectField, TextAreaField, TextField } from "../../../personas/_ui/fields";
+import { SelectField, TextAreaField, TextField } from "../../../_kit/fields";
 import { requestApprovalAction, resubmitApprovalAction } from "../actions";
 
 /**

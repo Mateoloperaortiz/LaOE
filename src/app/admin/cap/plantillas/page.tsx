@@ -8,6 +8,7 @@ import { tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Button } from "@/shared/ui/Button";
 import { Field, TextArea } from "@/shared/ui/Field";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { saveTemplateAction } from "../actions";
 
@@ -34,9 +35,7 @@ function TemplateForm({
   return (
     <form action={saveTemplateAction} className="flex flex-col gap-3">
       <h2 className="text-display-md">{title}</h2>
-      {Object.entries(target).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
+      <HiddenFields values={target} />
       <Field id={id} label={`${title}: ${unaPorLinea}`}>
         <TextArea
           id={id}

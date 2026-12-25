@@ -13,9 +13,10 @@ import { ImportarPoderes } from "@/modules/competition/components/ImportarPodere
 import { Campo, Casilla, inputClass } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatTime } from "@/shared/lib/dates";
+import { HeadCells } from "../../../_kit/table";
 import { importPowersAction } from "../actions";
 import { PowerMedal } from "./Judge";
-import { ColumnHeads, OperationForm, type PanelContext, Section, Submit, TeamChip } from "./shared";
+import { OperationForm, type PanelContext, Section, Submit, TeamChip } from "./shared";
 
 // El panel de Poderes (ADR-098): el reparto de cada equipo con sus entregas, los poderes registrados
 // en las bases con su efecto, y las reglas vigentes. Cada cambio pasa por un comando auditado; anular y
@@ -123,7 +124,7 @@ function Distribution({ context, teams }: { context: PanelContext; teams: PowerB
       <table className="admin-data-table w-full text-left text-sm">
         <thead>
           <tr>
-            <ColumnHeads columns={tList("T-3078")} />
+            <HeadCells columns={tList("T-3078")} look="bare" />
           </tr>
         </thead>
         <tbody>
@@ -273,7 +274,7 @@ export function Poderes({ context, board }: { context: PanelContext; board: Powe
           <table className="admin-data-table w-full text-left text-sm">
             <thead>
               <tr>
-                <ColumnHeads columns={tList("T-3088")} />
+                <HeadCells columns={tList("T-3088")} look="bare" />
                 <th scope="col" className="py-2">
                   <span className="sr-only">{t("T-3089")}</span>
                 </th>

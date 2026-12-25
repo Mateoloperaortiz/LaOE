@@ -1,10 +1,11 @@
-import { FormPanel, LabeledControl } from "@/app/admin/permanencia/_ui/forms";
 import type { RosterMember } from "@/modules/people";
 import type { listLeaderScores, Rule } from "@/modules/permanence";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
+import { LabeledControl } from "../../../../_kit/fields";
+import { PanelForm } from "../../../../_kit/PanelForm";
 import { scoreAction } from "../actions";
 
 type LeaderScore = Awaited<ReturnType<typeof listLeaderScores>>[number];
@@ -100,12 +101,12 @@ export function ScorePanel({
   const [valueField, noteField] = tList("T-773");
   const score = scoreOf(scores, rule, person);
   return (
-    <FormPanel
+    <PanelForm
       title={rule.label}
       action={scoreAction}
-      fields={{ slug, personId: person.personId, ruleId: rule.id }}
+      hidden={{ slug, personId: person.personId, ruleId: rule.id }}
       closeHref={closeHref}
-      save={t("T-253")}
+      warm
     >
       <p className="font-semibold">{person.fullName}</p>
       <LabeledControl
@@ -137,6 +138,6 @@ export function ScorePanel({
           className={inputClass}
         />
       </LabeledControl>
-    </FormPanel>
+    </PanelForm>
   );
 }

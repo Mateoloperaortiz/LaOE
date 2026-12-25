@@ -1,11 +1,11 @@
-import { ActionButton } from "@/app/admin/permanencia/_ui/forms";
 import { EvaluationBadge, evaluatedBy } from "@/app/admin/permanencia/_ui/groups";
-import { HeadCells } from "@/app/admin/permanencia/_ui/HeadCells";
 import type { searchMembersByName } from "@/modules/people";
 import type { getGroupDetail } from "@/modules/permanence";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
+import { RecordButton } from "../../../../_kit/RecordForm";
+import { HeadCells } from "../../../../_kit/table";
 import { addMemberAction, removeMemberAction } from "../actions";
 
 type Member = NonNullable<Awaited<ReturnType<typeof getGroupDetail>>>["members"][number];
@@ -18,7 +18,7 @@ export function MembersTable({ groupId, members }: { groupId: string; members: M
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left">
-            <HeadCells columns={tList("T-749")} />
+            <HeadCells look="tight" columns={tList("T-749")} />
             <th scope="col" className="py-2" />
           </tr>
         </thead>
@@ -36,13 +36,13 @@ export function MembersTable({ groupId, members }: { groupId: string; members: M
               </td>
               <td className="py-2 pr-3 text-tinta-suave">{member.note ?? ""}</td>
               <td className="py-2 text-right">
-                <ActionButton
+                <RecordButton
                   action={removeMemberAction}
-                  fields={{ groupId, personId: member.personId }}
+                  hidden={{ groupId, personId: member.personId }}
                   className="underline"
                 >
                   {tList("T-748")[1]}
-                </ActionButton>
+                </RecordButton>
               </td>
             </tr>
           ))}
@@ -77,13 +77,13 @@ export function Candidates({
               {t("T-751", { nombre: candidate.fullName })}
             </span>
           ) : (
-            <ActionButton
+            <RecordButton
               action={addMemberAction}
-              fields={{ groupId, personId: candidate.id }}
+              hidden={{ groupId, personId: candidate.id }}
               className="boton-calido min-h-9 px-3 py-1 text-sm"
             >
               {tList("T-748")[0]}
-            </ActionButton>
+            </RecordButton>
           )}
         </li>
       ))}
