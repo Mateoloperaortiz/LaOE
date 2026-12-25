@@ -24,10 +24,7 @@ export const POWER_SLUGS: Record<Power, string> = {
   ONE_PLAYER_DOWN: "un-jugador-menos",
 };
 
-/**
- * Las reglas de ADR-098, confirmadas el 2026-09-28. Cambiar una sube la versión, y cada
- *  resultado con poderes guarda la versión con la que se resolvió.
- */
+/** Las reglas de ADR-098. Cambiar una sube la versión, que cada resultado con poderes guarda. */
 export const POWER_RULES = { version: 1, confirmedOn: "2026-09-28" } as const;
 
 /** Cinco tarjetas por equipo, como mucho tres por jornada: el reparto completo es 2/3 o 3/2. */
@@ -67,22 +64,6 @@ interface PowerResolution {
 
 const rivalOf = (side: PowerSide): PowerSide => (side === "A" ? "B" : "A");
 
-/** Solo cuenta un poder por equipo en cada base; en una inflable no cuenta ninguno. */
-function countedUses(baseKind: BaseKind, uses: readonly PowerUseInput[]) {
-  const effects = new Map<string, PowerEffect>();
-  const counted: PowerUseInput[] = [];
-  const seen = new Set<PowerSide>();
-  for (const use of uses) {
-    if (baseKind === "MACRO" || seen.has(use.side)) {
-      effects.set(use.id, "NO_EFFECT");
-      continue;
-    }
-    seen.add(use.side);
-    counted.push(use);
-  }
-  return { effects, counted };
-}
-
 /** Cancelar poder, antes que todo: anula el poder del rival y queda usado; sin poder del rival se gasta
  *  sin efecto, y dos Cancelar se anulan entre sí. Devuelve el efecto de los usos que resuelve. */
 function cancelStage(uses: readonly PowerUseInput[]): Map<string, PowerEffect> {
@@ -103,6 +84,18 @@ function cancelStage(uses: readonly PowerUseInput[]): Map<string, PowerEffect> {
   return effects;
 }
 
+/** Los usos que cuentan y los efectos que ya se saben antes del resultado. Cuenta un poder por equipo en
+ *  cada base; en una inflable, ninguno. */
+function countedUses(baseKind: BaseKind, uses: readonly PowerUseInput[]) {
+  const counted =
+    baseKind === "MACRO"
+      ? []
+      : uses.filter((use, index) => uses.findIndex((other) => other.side === use.side) === index);
+  const effects = cancelStage(counted);
+  for (const use of uses) if (!counted.includes(use)) effects.set(use.id, "NO_EFFECT");
+  return { effects, counted };
+}
+
 /** Cambio de resultados invierte todo el enfrentamiento; un empate lo gana quien lo usó. */
 function swapOutcome(outcome: Outcome, user: PowerSide): Outcome {
   if (outcome === "A_WIN") return "B_WIN";
@@ -118,7 +111,6 @@ export function resolvePowers(input: {
   uses: readonly PowerUseInput[];
 }): PowerResolution {
   const { effects, counted } = countedUses(input.baseKind, input.uses);
-  for (const [id, effect] of cancelStage(counted)) effects.set(id, effect);
   const alive = counted.filter((use) => !effects.has(use.id));
   const swaps = alive.filter((use) => use.power === "RESULT_SWAP");
   let official = input.outcome;
@@ -176,8 +168,7 @@ export function powerNotices(
   baseKind: BaseKind,
   uses: readonly PowerUseInput[],
 ): Array<PowerUseInput & { state: PowerNoticeState }> {
-  const { effects, counted } = countedUses(baseKind, uses);
-  for (const [id, effect] of cancelStage(counted)) effects.set(id, effect);
+  const { effects } = countedUses(baseKind, uses);
   return uses.map((use) => {
     const effect = effects.get(use.id);
     return { ...use, state: effect === undefined || effect === "APPLIED" ? "ACTIVE" : effect };
@@ -224,9 +215,8 @@ export function isCompleteSplit(dayOne: number, dayTwo: number): boolean {
   return dayOne + dayTwo === POWERS_PER_TEAM && dayOne >= 2 && dayTwo >= 2;
 }
 
-/** Las jornadas que ya terminaron. Con la competencia cerrada, las dos. Si no, la jornada 1 termina
- *  cuando empieza la 2 o cuando cerraron todas sus rotaciones, y la 2 cuando cerraron todas las suyas.
- *  Sale de las rotaciones, no del reloj: las fechas no se deducen de hoy. */
+/** Las jornadas que ya terminaron: por el cierre de todas sus rotaciones o, la 1, también porque empezó
+ *  la 2. Sale de las rotaciones, no del reloj. */
 export function finishedDays(
   competitionStatus: string,
   rotations: ReadonlyArray<{ day: number; status: "PENDING" | "ACTIVE" | "CLOSED" }>,

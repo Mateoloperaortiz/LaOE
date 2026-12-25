@@ -1,7 +1,6 @@
-// El seguimiento del registro de resultados, sin I/O (ADR-105): qué bases ya registraron la rotación en
-// curso, cuál registró de última en cada rotación cerrada, quién se demora más en una jornada y el
-// aviso al líder. Cuenta el primer registro de cada enfrentamiento, en minutos desde el inicio de la
-// rotación: la duración planeada puede ser provisional y no sirve para decir quién llegó tarde.
+// El seguimiento del registro de resultados, sin I/O (ADR-105). Cuenta el primer registro de cada
+// enfrentamiento desde el inicio de la rotación: la duración planeada puede ser provisional y no sirve
+// para decir quién llegó tarde.
 
 import type { Day } from "./schedule-pure";
 
@@ -208,10 +207,7 @@ export interface JudgeNudge {
   total: number;
 }
 
-/**
- * El aviso al líder: por cada enfrentamiento suyo sin resultado en la rotación en
- *  curso, cuántas bases ya registraron, solo si al menos una lo hizo.
- */
+/** El aviso al líder por cada enfrentamiento suyo sin resultado, solo si otra base ya registró. */
 export function judgeNudges(
   matchups: ReadonlyArray<{ id: string; baseId: string; recorded: boolean }>,
   ownBaseIds: readonly string[],

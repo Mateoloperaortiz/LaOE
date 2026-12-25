@@ -31,12 +31,9 @@ interface Settlement {
   amount: number;
 }
 
-/**
- * Reparto por bolsa. Cada acertante recibe su apuesta más
- *  ⌊apuesta × perdedora / ganadora⌋, y el sobrante del redondeo va por mayor resto, después por
- *  orden de llegada y después por id: la suma de los pagos es la bolsa entera. Si nadie acertó o
- *  la apuesta se cancela (`winnerTeamId` nulo), se devuelve todo. Los perdedores no reciben filas.
- */
+/** Reparto por bolsa. Cada acertante recibe su apuesta más ⌊apuesta × perdedora / ganadora⌋, y el
+ *  sobrante va por mayor resto, orden de llegada e id: la suma de los pagos es la bolsa entera. Si nadie
+ *  acertó o se cancela (`winnerTeamId` nulo), se devuelve todo. Los perdedores no reciben filas. */
 export function settleParimutuel(
   bets: readonly BetLike[],
   winnerTeamId: string | null,
@@ -65,24 +62,19 @@ export function settleParimutuel(
       remainder: Number(product % BigInt(winning)),
     };
   });
-  let leftover = losing - shares.reduce((sum, share) => sum + share.whole, 0);
+  const leftover = losing - shares.reduce((sum, share) => sum + share.whole, 0);
   const byRemainder = [...shares].sort(
     (x, y) =>
       y.remainder - x.remainder ||
       x.bet.createdAt.getTime() - y.bet.createdAt.getTime() ||
       (x.bet.id < y.bet.id ? -1 : x.bet.id > y.bet.id ? 1 : 0),
   );
-  const extra = new Map<string, number>();
-  for (const share of byRemainder) {
-    if (leftover <= 0) break;
-    extra.set(share.bet.id, 1);
-    leftover -= 1;
-  }
+  const rounded = new Set(byRemainder.slice(0, leftover).map(({ bet }) => bet.id));
   return shares.map(({ bet, whole }) => ({
     betId: bet.id,
     teamId: bet.teamId,
     kind: "PAYOUT",
-    amount: bet.stake + whole + (extra.get(bet.id) ?? 0),
+    amount: bet.stake + whole + (rounded.has(bet.id) ? 1 : 0),
   }));
 }
 

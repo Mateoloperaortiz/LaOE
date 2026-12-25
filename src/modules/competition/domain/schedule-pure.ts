@@ -1,16 +1,13 @@
 // Calendario de The Games sin I/O (ADR-089): quién juega contra quién, en qué base y en qué
 // rotación, más el validador de un calendario ya cargado y los mapas de calor.
 //
-// Con 2n equipos y n bases por jornada, cada rotación ocupa las n bases y hace jugar a todos. Los
-// equipos se nombran por su número de siembra (1..2n) y se parten en dos mitades: A_i = i+1 y
-// B_k = 2n−k, con i, k ∈ Z_n.
-// - Jornada 1: A_i contra B_(i+r) en la base (2i+r) mod n. La rotación 1 queda 1–2n, 2–(2n−1)…
+// Con 2n equipos y n bases, cada rotación ocupa todas las bases y hace jugar a todos. Los equipos van por
+// siembra (1..2n) en dos mitades: A_i = i+1 y B_k = 2n−k, con i, k ∈ Z_n.
+// - Jornada 1: A_i contra B_(i+r) en la base (2i+r) mod n.
 // - Jornada 2: todos contra todos dentro de cada mitad, desde un starter de Z_n con dos adders
-//   complementarios (un par de cuadrados de Room que se reparten las celdas). Los dos equipos que
-//   quedan libres en cada rotación, uno por mitad, se enfrentan entre sí en la base r.
-// Así cada equipo pasa una vez por cada base de cada jornada, y entre las dos se repite a lo sumo un
-// rival por equipo: con n rotaciones el jueves la revancha es inevitable (2n partidos, 2n−1 rivales);
-// con menos, la mitad B se desplaza R1 posiciones y no hay ninguna.
+//   complementarios; los dos equipos libres, uno por mitad, se cruzan en la base r. La mitad B se
+//   desplaza las rotaciones de la jornada 1 para no repetir rival (con n rotaciones es inevitable).
+// Así cada equipo pasa una vez por cada base de cada jornada.
 
 export type Day = 1 | 2;
 

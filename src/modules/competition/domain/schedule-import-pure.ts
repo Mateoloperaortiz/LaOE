@@ -155,11 +155,8 @@ function placeRow(
   return null;
 }
 
-/** Lee la hoja pegada. Devuelve el calendario o, si algo no cuadra, todos los problemas con su línea. */
-export function parseScheduleSheet(text: string): {
-  sheet: ScheduleSheet | null;
-  problems: SheetProblem[];
-} {
+/** Las filas de la hoja y los problemas de cada una por separado. */
+function readRows(text: string): { rows: Row[]; problems: SheetProblem[] } {
   const problems: SheetProblem[] = [];
   const rows: Row[] = [];
   for (const [index, { line, cells }] of sheetRows(text).entries()) {
@@ -170,7 +167,15 @@ export function parseScheduleSheet(text: string): {
     else rows.push(row);
   }
   if (rows.length === 0 && problems.length === 0) problems.push({ kind: "EMPTY" });
+  return { rows, problems };
+}
 
+/** Lee la hoja pegada. Devuelve el calendario o, si algo no cuadra, todos los problemas con su línea. */
+export function parseScheduleSheet(text: string): {
+  sheet: ScheduleSheet | null;
+  problems: SheetProblem[];
+} {
+  const { rows, problems } = readRows(text);
   const names = new Map<string, string>();
   for (const name of [...rows.map((row) => row.team), ...rows.map((row) => row.rival)]) {
     if (!names.has(teamKey(name))) names.set(teamKey(name), name);

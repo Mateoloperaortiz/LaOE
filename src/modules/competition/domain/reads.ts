@@ -931,11 +931,8 @@ export async function creditBalances(competitionId: string): Promise<Map<string,
   return new Map(rows.map((row) => [row.teamId, row.total]));
 }
 
-/**
- * Los puntos de apuestas que cada equipo suma a la general: el saldo, sin descontar lo
- *  apostado en apuestas que todavía no se resuelven ni se cancelan. Va en una sola consulta para que
- *  una apuesta que entra durante la lectura no se cuente a medias.
- */
+/** Lo que cada equipo suma a la general: el saldo, sin descontar lo apostado que sigue sin resolver. En
+ *  una sola consulta, para no contar a medias una apuesta que entra durante la lectura. */
 async function standingCredits(competitionId: string): Promise<Map<string, number>> {
   const rows = await getDb()
     .select({

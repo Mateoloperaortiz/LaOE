@@ -344,6 +344,39 @@ interface TeamPower {
   } | null;
 }
 
+/** El rival de un equipo en cada una de esas rotaciones. */
+async function rivalsOf(teamId: string, rotationIds: string[]) {
+  if (rotationIds.length === 0) return [];
+  const db = getDb();
+  const matchups = await db
+    .select({
+      rotationId: competitionMatchup.rotationId,
+      teamAId: competitionMatchup.teamAId,
+      teamBId: competitionMatchup.teamBId,
+    })
+    .from(competitionMatchup)
+    .where(
+      and(
+        inArray(competitionMatchup.rotationId, rotationIds),
+        or(eq(competitionMatchup.teamAId, teamId), eq(competitionMatchup.teamBId, teamId)),
+      ),
+    );
+  if (matchups.length === 0) return [];
+  const rivals = matchups.map(({ rotationId, teamAId, teamBId }) => ({
+    rotationId,
+    id: teamAId === teamId ? teamBId : teamAId,
+  }));
+  const rivalIds = rivals.map((rival) => rival.id);
+  const teams = await db
+    .select({ id: competitionTeam.id, number: competitionTeam.number, name: competitionTeam.name })
+    .from(competitionTeam)
+    .where(inArray(competitionTeam.id, rivalIds));
+  return rivals.map(({ rotationId, id }) => {
+    const team = teams.find((item) => item.id === id);
+    return { rotationId, number: team?.number ?? 0, name: team?.name ?? "" };
+  });
+}
+
 /** Las tarjetas de un equipo para su hub (ADR-096): sin ids ni las anuladas. */
 export async function listTeamPowers(competitionId: string, teamId: string): Promise<TeamPower[]> {
   const db = getDb();
@@ -385,49 +418,15 @@ export async function listTeamPowers(competitionId: string, teamId: string): Pro
         eq(competitionPowerUse.status, "ACTIVE"),
       ),
     );
-  const matchups = uses.length
-    ? await db
-        .select({
-          rotationId: competitionMatchup.rotationId,
-          teamAId: competitionMatchup.teamAId,
-          teamBId: competitionMatchup.teamBId,
-        })
-        .from(competitionMatchup)
-        .where(
-          and(
-            inArray(
-              competitionMatchup.rotationId,
-              uses.map((use) => use.rotationId),
-            ),
-            or(eq(competitionMatchup.teamAId, teamId), eq(competitionMatchup.teamBId, teamId)),
-          ),
-        )
-    : [];
-  const rivals = matchups.map(({ rotationId, teamAId, teamBId }) => ({
-    rotationId,
-    teamId: teamAId === teamId ? teamBId : teamAId,
-  }));
-  const rivalTeams = rivals.length
-    ? await db
-        .select({
-          id: competitionTeam.id,
-          number: competitionTeam.number,
-          name: competitionTeam.name,
-        })
-        .from(competitionTeam)
-        .where(
-          inArray(
-            competitionTeam.id,
-            rivals.map((rival) => rival.teamId),
-          ),
-        )
-    : [];
+  const rivals = await rivalsOf(
+    teamId,
+    uses.map((use) => use.rotationId),
+  );
   const finished = await rotationsOf(competitionId);
   const effects = await effectsOf(uses);
   return grants.map((grant): TeamPower => {
     const use = uses.find((item) => item.grantId === grant.id);
-    const rivalId = rivals.find((item) => item.rotationId === use?.rotationId)?.teamId;
-    const rival = rivalTeams.find((team) => team.id === rivalId);
+    const rival = rivals.find((item) => item.rotationId === use?.rotationId);
     const state = grantState(grant, use !== undefined, finished);
     return {
       power: grant.power,

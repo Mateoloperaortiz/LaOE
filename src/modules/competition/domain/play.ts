@@ -25,6 +25,7 @@ import {
   nextPendingRotation,
   type ScheduleIssue,
   type ScheduleReport,
+  type SeedPairing,
   toSchedule,
   validateSchedule,
 } from "./schedule-pure";
@@ -57,6 +58,23 @@ export async function dayRotations(ctx: CommandContext, competitionId: string, d
       ),
     )
     .orderBy(asc(competitionRotation.number));
+}
+
+/** Los cruces por siembra de una jornada. Cada una se construye sola: la 2 existe para menos tamaños que
+ *  la 1 (con 9 bases no hay construcción) y eso no debe impedir generar la 1. */
+async function buildRounds(
+  ctx: CommandContext,
+  competitionId: string,
+  { day, rotations }: { day: Day; rotations: number },
+  n: number,
+): Promise<SeedPairing[][]> {
+  try {
+    if (day === 1) return dayOneRounds(n, rotations);
+    const dayOne = (await dayRotations(ctx, competitionId, 1)).length;
+    return dayTwoRounds(n, Math.min(Math.max(dayOne, 1), n), rotations);
+  } catch {
+    throw new DomainError(t("T-2893", { bases: n, dia: day }));
+  }
 }
 
 /** Genera las rotaciones de una jornada (ADR-089). La siembra k es el k-ésimo equipo activo por número;
@@ -100,19 +118,7 @@ export async function generateDaySchedule(
       }),
     );
   }
-  // Cada jornada se construye sola: la 2 existe para menos tamaños que la 1 (con 9 bases, por
-  // ejemplo, no hay construcción) y eso no debe impedir generar la 1.
-  let seeds: ReturnType<typeof dayOneRounds>;
-  try {
-    if (input.day === 1) {
-      seeds = dayOneRounds(n, input.rotations);
-    } else {
-      const dayOne = (await dayRotations(ctx, competitionId, 1)).length;
-      seeds = dayTwoRounds(n, Math.min(Math.max(dayOne, 1), n), input.rotations);
-    }
-  } catch {
-    throw new DomainError(t("T-2893", { bases: n, dia: input.day }));
-  }
+  const seeds = await buildRounds(ctx, competitionId, input, n);
   let matchups = 0;
   for (const [index, round] of seeds.entries()) {
     const [rotation] = await ctx.tx

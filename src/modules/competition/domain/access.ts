@@ -6,12 +6,9 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { competition, competitionStaff } from "../schema";
 
-// Quién opera The Games (ADR-089). No es un permiso técnico: sale de los datos.
-// - Operador: ADMIN; la titular o codirección del cargo THE_GAMES de la mesa de la edición; o alguien
-//   asignado como OPERATOR en competition_staff.
-// - Juez: una fila JUDGE en competition_staff, ligada a una base.
-// En los dos casos, con una membresía que pueda operar (ACTIVE u HONORARY). Los comandos releen todo
-// esto dentro de su transacción aunque la página ya lo haya comprobado (ADR-072).
+// Quién opera The Games (ADR-089) sale de los datos, no de un permiso técnico. Operador: ADMIN, quien
+// dirige el macroevento o un OPERATOR de competition_staff. Juez: una fila JUDGE ligada a una base. En
+// los dos casos con una membresía que pueda operar, que los comandos releen en su transacción (ADR-072).
 
 export const THE_GAMES_ROLE_CODE = "THE_GAMES";
 

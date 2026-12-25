@@ -150,18 +150,14 @@ function matchBases(
 }
 
 /** Un problema del validador con los nombres de los equipos y las bases. */
-function describeIssue(
-  issue: ScheduleIssue,
-  teamLabel: ReadonlyMap<string, string>,
-  baseLabel: ReadonlyMap<string, string>,
-): string {
+function describeIssue(issue: ScheduleIssue, names: ReadonlyMap<string, string>): string {
   const label = tLabels("T-2841", SCHEDULE_ISSUE_KINDS)[issue.kind] ?? issue.kind;
-  const team = (id: string) => teamLabel.get(id) ?? id;
-  if ("teamAId" in issue) return `${label}: ${team(issue.teamAId)} · ${team(issue.teamBId)}`;
+  const nameOf = (id: string) => names.get(id) ?? id;
+  if ("teamAId" in issue) return `${label}: ${nameOf(issue.teamAId)} · ${nameOf(issue.teamBId)}`;
   const parts = [
     "rotation" in issue ? t("T-2837", { n: issue.rotation, dia: issue.day }) : null,
-    "teamId" in issue ? team(issue.teamId) : null,
-    "baseId" in issue ? (baseLabel.get(issue.baseId) ?? issue.baseId) : null,
+    "teamId" in issue ? nameOf(issue.teamId) : null,
+    "baseId" in issue ? nameOf(issue.baseId) : null,
   ].filter(Boolean);
   return `${label}: ${parts.join(" · ")}`;
 }
@@ -310,15 +306,13 @@ export async function importDaySchedule(
     validateSchedule([...current.schedule, ...proposed], allTeams, allBases),
   );
 
-  const teamLabel = new Map([
+  const names = new Map([
     ...teams.map((team) => [team.id, `${team.number} ${team.name}`] as const),
     ...teamMatch.created.map((team) => [team.tempId, `${team.number} ${team.name}`] as const),
-  ]);
-  const baseLabel = new Map([
     ...dayBases.map((base) => [base.id, base.name] as const),
     ...baseMatch.created.map((base) => [base.tempId, base.name] as const),
   ]);
-  const describe = (issue: ScheduleIssue) => describeIssue(issue, teamLabel, baseLabel);
+  const describe = (issue: ScheduleIssue) => describeIssue(issue, names);
   if (errors.length > 0) return blocked(errors.map(describe));
   if (warnings.length > 0 && !input.confirmWarnings) return blocked([], warnings.map(describe));
 

@@ -181,11 +181,9 @@ function baseNumber(cell: string): number | undefined {
 
 type DayBaseMatch = { kind: "OK"; base: StaffBase } | { kind: "OTHER_DAY" } | { kind: "MISSING" };
 
-/**
- * La base número `n` de la jornada: primero la que se llama «Base N» y si no, la del puesto N. El
- * viernes también vale la numeración de las fichas, del 16 al 30 (el puesto N − 15). Un número que
- * solo existe en la otra jornada se reporta aparte, para que pegar el jueves en el viernes no pase.
- */
+/** La base número `n` de la jornada: la que se llama «Base N» y si no, la del puesto N. El viernes también
+ *  vale la numeración de las fichas, del 16 al 30. Un número que solo existe en la otra jornada se
+ *  reporta aparte, para que pegar el jueves en el viernes no pase. */
 export function resolveDayBase(bases: readonly StaffBase[], day: Day, n: number): DayBaseMatch {
   const inDay = (which: number) => bases.filter((base) => base.day === which);
   const byPosition = (which: number, position: number) =>
