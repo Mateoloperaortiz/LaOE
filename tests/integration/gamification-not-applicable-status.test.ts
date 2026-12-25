@@ -126,6 +126,7 @@ async function rewardIn(status: RewardStatus, personId: string, termId: string) 
     termId,
     source: "CHALLENGE" as const,
     participationId: await seedParticipation(challengeId, personId),
+    expectedTarget: { challengeId },
     base: 5,
     personalPercent: 0 as const,
     campaignPercent: 0 as const,

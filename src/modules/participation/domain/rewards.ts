@@ -44,7 +44,7 @@ export interface ReserveRewardInput {
   /** Booster propio validado por el llamador; el lock revalida estado, vigencia y objetivo. */
   boosterItemId?: string | null;
   /** Objetivo que el llamador espera del booster: si se re-apuntó a otra cosa, no se consume. */
-  expectedTarget?: BoosterTarget | undefined;
+  expectedTarget: BoosterTarget;
   /** 0 si no hay booster personal. */
   personalPercent: PersonalPercent;
   campaignId?: string | null;
@@ -231,7 +231,7 @@ export async function rereserveReward(
 async function lockConsumableBooster(
   ctx: CommandContext,
   boosterId: string,
-  expected: BoosterTarget | undefined,
+  expected: BoosterTarget,
   now: Date,
 ): Promise<typeof boosterItem.$inferSelect | null> {
   const [row] = await ctx.tx
@@ -242,7 +242,6 @@ async function lockConsumableBooster(
   if (!row || row.status !== "AVAILABLE" || row.expiresAt <= now) {
     return null;
   }
-  if (!expected) return row;
   const matches =
     "challengeId" in expected
       ? row.targetChallengeId === expected.challengeId
