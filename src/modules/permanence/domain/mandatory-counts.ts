@@ -3,10 +3,7 @@ import type { MandatoryView } from "./permanence-types";
 
 /**
  * Cuántas asambleas obligatorias lleva firmadas la persona y de cuántas, sobre lo que `permanence`
- * calculó o guardó de ella: el «{n} de {total}» del Desglose (T-124), de la mesa de cumplimiento y
- * de su CSV. No hace la cuenta: le pasa a `attendedRequired` y a `requiredTotal`, de
- * `participation`, lo exigido y lo firmado con los nombres que ellas leen (ADR-129). La fuente
- * sigue siendo la de `permanence`: el resultado en vivo o el snapshot, congelado o sin recalcular.
+ * calculó o guardó de ella. La cuenta es la de `participation` (ADR-129).
  */
 export function mandatoryCounts(mandatory: MandatoryView): { attended: number; total: number } {
   const requirement = {
