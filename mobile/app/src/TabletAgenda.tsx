@@ -18,41 +18,59 @@ import { desktopPageWidth } from "./tabletLayout";
 import { rowsOf } from "./tabletPageLayout";
 import { Button, brand, Card, ErrorText, Label, Pill, useColors } from "./theme";
 
-function TabletAgendaHeader({ screen, open }: { screen: Screen; open: (href: string) => void }) {
+function TabletAgendaHeader({
+  screen,
+  missing,
+  loaded: { error, refresh },
+  actions,
+}: {
+  screen: Screen;
+  /** La actividad del enlace ya no está en la agenda. */
+  missing: boolean;
+  loaded: LoadedScreen;
+  actions: ScreenActions;
+}) {
   const c = useColors();
+  const open = actions.activate;
   const links = rowsOf(screen, "availability");
   const calendar = links.find((row) => row.href === "/app/ajustes/calendario");
   return (
-    <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
-        <View style={{ flex: 1, minWidth: 260, gap: 6 }}>
-          <Label kind="title">{screen.title}</Label>
-          {screen.subtitle && <Label color={c.muted}>{screen.subtitle}</Label>}
+    <View style={{ gap: 10, marginBottom: 16 }}>
+      <View style={{ gap: 12 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
+          <View style={{ flex: 1, minWidth: 260, gap: 6 }}>
+            <Label kind="title">{screen.title}</Label>
+            {screen.subtitle && <Label color={c.muted}>{screen.subtitle}</Label>}
+          </View>
+          {calendar?.href && (
+            <Button
+              label={calendar.title}
+              secondary
+              onPress={() => calendar.href && open(calendar.href)}
+            />
+          )}
         </View>
-        {calendar?.href && (
-          <Button
-            label={calendar.title}
-            secondary
-            onPress={() => calendar.href && open(calendar.href)}
-          />
-        )}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 24 }}>
+          {links
+            .filter((row) => row !== calendar && row.href)
+            .map((row) => (
+              <Pressable
+                key={row.id}
+                accessibilityRole="link"
+                onPress={() => row.href && open(row.href)}
+                style={{ minHeight: 44, justifyContent: "center" }}
+              >
+                <Label kind="card" style={{ fontSize: 14, textDecorationLine: "underline" }}>
+                  {row.title}
+                </Label>
+              </Pressable>
+            ))}
+        </View>
       </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 24 }}>
-        {links
-          .filter((row) => row !== calendar && row.href)
-          .map((row) => (
-            <Pressable
-              key={row.id}
-              accessibilityRole="link"
-              onPress={() => row.href && open(row.href)}
-              style={{ minHeight: 44, justifyContent: "center" }}
-            >
-              <Label kind="card" style={{ fontSize: 14, textDecorationLine: "underline" }}>
-                {row.title}
-              </Label>
-            </Pressable>
-          ))}
-      </View>
+      {missing && <Label kind="secondary">{t("T-1687")}</Label>}
+      <ErrorText text={actions.form ? null : actions.error} />
+      <ErrorText text={error} />
+      {error && <SmallRetry onPress={refresh} />}
     </View>
   );
 }
@@ -205,6 +223,19 @@ function useAgendaScroll(rows: Row[], selectedId: string | null, wide: boolean) 
   };
 }
 
+function DayHeading({ day, first }: { day: string; first: boolean }) {
+  return (
+    <Label
+      kind="card"
+      accessibilityRole="header"
+      color={useColors().muted}
+      style={{ marginBottom: 8, marginTop: first ? 0 : 18, fontSize: 14, lineHeight: 20 }}
+    >
+      {day[0].toLocaleUpperCase("es") + day.slice(1)}
+    </Label>
+  );
+}
+
 function AgendaRow({
   row,
   day,
@@ -235,21 +266,7 @@ function AgendaRow({
     );
   return (
     <View>
-      {day && (
-        <Label
-          kind="card"
-          accessibilityRole="header"
-          color={c.muted}
-          style={{
-            marginBottom: 8,
-            marginTop: first ? 0 : 18,
-            fontSize: 14,
-            lineHeight: 20,
-          }}
-        >
-          {day[0].toLocaleUpperCase("es") + day.slice(1)}
-        </Label>
-      )}
+      {day && <DayHeading day={day} first={first} />}
       <Pressable
         testID={`agenda-event-${row.id}`}
         accessibilityRole="button"
@@ -307,7 +324,7 @@ export function TabletAgenda({
   screen,
   initialActivity,
   focused,
-  loaded: { loading, error, refresh },
+  loaded,
   actions,
 }: {
   screen: Screen;
@@ -317,6 +334,7 @@ export function TabletAgenda({
   actions: ScreenActions;
 }) {
   const c = useColors();
+  const { loading, refresh } = loaded;
   const { width, height, fontScale } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState(width);
   const pad = measuredWidth >= 720 ? 24 : 16;
@@ -329,15 +347,12 @@ export function TabletAgenda({
   const activity = useActivityDetail(selected, focused);
   const detail = selected && <AgendaDetail row={selected} actions={actions} {...activity} />;
   const header = (
-    <View style={{ gap: 10, marginBottom: 16 }}>
-      <TabletAgendaHeader screen={screen} open={actions.activate} />
-      {initialActivity && !rows.some((row) => row.id === initialActivity) && (
-        <Label kind="secondary">{t("T-1687")}</Label>
-      )}
-      <ErrorText text={actions.form ? null : actions.error} />
-      <ErrorText text={error} />
-      {error && <SmallRetry onPress={refresh} />}
-    </View>
+    <TabletAgendaHeader
+      screen={screen}
+      missing={!!initialActivity && !rows.some((row) => row.id === initialActivity)}
+      loaded={loaded}
+      actions={actions}
+    />
   );
   return (
     <View

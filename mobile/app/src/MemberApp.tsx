@@ -11,6 +11,7 @@ import {
 import {
   createContext,
   lazy,
+  type Ref,
   Suspense,
   useCallback,
   useContext,
@@ -175,25 +176,7 @@ export function MemberApp({
                   flexDirection: "row",
                 }}
               >
-                {split && (
-                  <View
-                    style={{
-                      width: Math.min(364, width * 0.32),
-                      borderRightWidth: 1,
-                      borderColor: c.line,
-                    }}
-                  >
-                    <ScreenView
-                      key={root}
-                      sidePane
-                      refreshRef={sidePane}
-                      path={root}
-                      open={open}
-                      afterConsent={refreshMember}
-                      signOut={logout}
-                    />
-                  </View>
-                )}
+                {split && <SidePane path={root} refreshRef={sidePane} />}
                 <View style={{ flex: 1 }}>
                   <MemberStack start={start} tablet={tablet} />
                 </View>
@@ -206,6 +189,26 @@ export function MemberApp({
         </SafeAreaView>
       </View>
     </Actions.Provider>
+  );
+}
+
+/** El panel de la pestaña, al lado de lo que se abrió desde ella. */
+function SidePane({ path, refreshRef }: { path: string; refreshRef: Ref<() => void> }) {
+  const c = useColors();
+  const { width } = useWindowDimensions();
+  const { open, refreshMember, logout } = useContext(Actions)!;
+  return (
+    <View style={{ width: Math.min(364, width * 0.32), borderRightWidth: 1, borderColor: c.line }}>
+      <ScreenView
+        key={path}
+        sidePane
+        refreshRef={refreshRef}
+        path={path}
+        open={open}
+        afterConsent={refreshMember}
+        signOut={logout}
+      />
+    </View>
   );
 }
 

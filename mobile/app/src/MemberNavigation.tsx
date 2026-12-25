@@ -272,20 +272,7 @@ export function MemberHeader({
             gap: tablet ? 12 : 8,
           }}
         >
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={t("T-1660")}
-            disabled={!canNavigate}
-            onPress={() => choose(home)}
-            style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}
-          >
-            <Image
-              source={require("../assets/logo.png")}
-              resizeMode="contain"
-              style={{ width: tablet ? 32 : 35, height: tablet ? 40 : 42, tintColor: c.ink }}
-            />
-            <Label kind={tablet ? "card" : "section"}>{t("T-1660")}</Label>
-          </Pressable>
+          <HomeLink tablet={tablet} disabled={!canNavigate} onPress={() => choose(home)} />
           {!secondRow && nav}
           <View style={{ flex: 1 }} />
           {goBack && <HeaderButton label={t("T-5278")} icon="ArrowLeft" onPress={goBack} />}
@@ -317,6 +304,28 @@ export function MemberHeader({
         {secondRow && nav}
       </View>
     </View>
+  );
+}
+
+function HomeLink({
+  tablet,
+  ...props
+}: Pick<PressableProps, "disabled" | "onPress"> & { tablet: boolean }) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={t("T-1660")}
+      style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}
+      {...props}
+    >
+      <Image
+        source={require("../assets/logo.png")}
+        resizeMode="contain"
+        style={{ width: tablet ? 32 : 35, height: tablet ? 40 : 42, tintColor: c.ink }}
+      />
+      <Label kind={tablet ? "card" : "section"}>{t("T-1660")}</Label>
+    </Pressable>
   );
 }
 

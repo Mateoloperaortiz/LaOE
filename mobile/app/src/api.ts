@@ -311,10 +311,8 @@ export function acceptsImage(type: string | undefined, bytes: number | undefined
     (bytes === undefined || (bytes >= 5120 && bytes <= 5 * 1024 * 1024))
   );
 }
-async function uploadImage(
-  asset: import("expo-image-picker").ImagePickerAsset,
-  purpose: "photo" | "evidence",
-) {
+type Asset = import("expo-image-picker").ImagePickerAsset;
+async function uploadImage(asset: Asset, purpose: "photo" | "evidence") {
   const { File } = await import("expo-file-system");
   const file = new File(asset.uri);
   const size = file.size;
@@ -350,7 +348,5 @@ async function uploadImage(
     })
   ).id;
 }
-export const uploadPhoto = (asset: import("expo-image-picker").ImagePickerAsset) =>
-  uploadImage(asset, "photo");
-export const uploadEvidence = (asset: import("expo-image-picker").ImagePickerAsset) =>
-  uploadImage(asset, "evidence");
+export const uploadPhoto = (asset: Asset) => uploadImage(asset, "photo");
+export const uploadEvidence = (asset: Asset) => uploadImage(asset, "evidence");
