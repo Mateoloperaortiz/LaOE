@@ -15,11 +15,13 @@ import type { Actor } from "@/modules/identity";
 import { t, tLabels, tList } from "@/shared/copy";
 import { mediaUrl } from "@/shared/lib/media";
 import {
+  dots,
   link,
   type MobileCommand,
   type MobileRow,
   type MobileScreen,
   type MobileSection,
+  rowsOr,
   textRow,
 } from "./model";
 
@@ -59,31 +61,53 @@ export async function libraryScreen(url: URL): Promise<MobileScreen> {
     sections.push({
       id: "results",
       title: t("T-391", { q }),
-      rows: hits.length
-        ? hits.map((h) =>
-            link(
-              `${documents}/${h.documentId}?articulo=${encodeURIComponent(h.articleKey)}`,
-              [
-                h.documentTitle,
-                h.unitType === "SECTION" ? h.title : t("T-397", { n: h.number ?? "" }),
-              ].join(" · "),
-              h.headline.replaceAll(HIGHLIGHT.start, "").replaceAll(HIGHLIGHT.end, ""),
-            ),
-          )
-        : [textRow("empty", t("T-392"))],
+      rows: rowsOr(
+        hits.map((h) =>
+          link(
+            `${documents}/${h.documentId}?articulo=${encodeURIComponent(h.articleKey)}`,
+            `${h.documentTitle} · ${h.unitType === "SECTION" ? h.title : t("T-397", { n: h.number ?? "" })}`,
+            h.headline.replaceAll(HIGHLIGHT.start, "").replaceAll(HIGHLIGHT.end, ""),
+          ),
+        ),
+        t("T-392"),
+      ),
     });
   const kinds = tLabels("T-394", DOCUMENT_KINDS);
   sections.push({
     id: "documents",
-    rows: docs.length
-      ? docs.map((d) => ({
-          ...link(`${documents}/${d.id}`, d.title, t("T-395", { v: d.version })),
-          meta: kinds[d.kind],
-        }))
-      : [textRow("empty", t("T-393"))],
+    rows: rowsOr(
+      docs.map((d) => ({
+        ...link(`${documents}/${d.id}`, d.title, t("T-395", { v: d.version })),
+        meta: kinds[d.kind],
+      })),
+      t("T-393"),
+    ),
   });
   return { title: t("T-389"), subtitle: t("T-130"), sections };
 }
+type Article = NonNullable<
+  Awaited<ReturnType<typeof getPublishedDocumentWithArticles>>
+>["articles"][number];
+
+function articleTitle(a: Article): string {
+  return a.unitType === "SECTION" ? a.title : dots(t("T-397", { n: a.number ?? "" }), a.title);
+}
+
+function articleRows(item: Article): MobileRow[] {
+  const rows = item.blocks.flatMap((block, i): MobileRow[] => {
+    if (block.type === "text") return [textRow(String(i), block.text)];
+    if (block.type === "image")
+      return [{ id: String(i), title: block.alt, image: mediaUrl(block.assetId, 960) }];
+    return block.rows.map((cells, j) =>
+      textRow(
+        `table-${i}-${j}`,
+        cells.map((cell, k) => `${block.headers[k] ?? ""}: ${cell}`).join("\n"),
+      ),
+    );
+  });
+  return rows.length ? rows : [textRow("body", item.body)];
+}
+
 export async function documentScreen(
   actor: Actor,
   id: string,
@@ -96,66 +120,36 @@ export async function documentScreen(
   const { document, articles } = data,
     base = `${documents}/${id}`,
     selected = url.searchParams.get("articulo") ?? url.hash.slice(1);
-  const title = (a: (typeof articles)[number]) =>
-    a.unitType === "SECTION"
-      ? a.title
-      : [t("T-397", { n: a.number ?? "" }), a.title].filter(Boolean).join(" · ");
+  const hrefOf = (a: Article) => `${base}?articulo=${encodeURIComponent(a.articleKey)}`;
   const index = articles.findIndex((a) => a.articleKey === selected),
-    item = articles[index];
-  if (item) {
-    const rows: MobileRow[] = [];
-    for (const [i, block] of item.blocks.entries()) {
-      if (block.type === "text") rows.push(textRow(String(i), block.text));
-      if (block.type === "image")
-        rows.push({ id: String(i), title: block.alt, image: mediaUrl(block.assetId, 960) });
-      if (block.type === "table")
-        rows.push(
-          ...block.rows.map((r, j) =>
-            textRow(
-              `table-${i}-${j}`,
-              r.map((c, k) => `${block.headers[k] ?? ""}: ${c}`).join("\n"),
-            ),
-          ),
-        );
-    }
-    if (!rows.length) rows.push(textRow("body", item.body));
-    const next = articles[index + 1],
-      prev = articles[index - 1],
-      [back, forward] = tList("T-258");
+    item = articles[index],
+    prev = articles[index - 1],
+    next = articles[index + 1],
+    [back, forward] = tList("T-258");
+  if (item)
     return {
-      title: title(item),
+      title: articleTitle(item),
       subtitle: document.title,
       sections: [
-        { id: item.articleKey, rows },
-        {
-          id: "navigate",
-          ...(url.searchParams.get("indice") === "lateral"
-            ? {
-                link: { href: base, title: t("T-398") },
-                rows: articles
-                  .slice(Math.max(0, index - 3), index + 4)
-                  .map((article) =>
-                    link(
-                      `${base}?articulo=${encodeURIComponent(article.articleKey)}`,
-                      title(article),
-                    ),
-                  ),
-              }
-            : {
-                rows: [
-                  ...(prev
-                    ? [link(`${base}?articulo=${encodeURIComponent(prev.articleKey)}`, back)]
-                    : []),
-                  link(base, t("T-398")),
-                  ...(next
-                    ? [link(`${base}?articulo=${encodeURIComponent(next.articleKey)}`, forward)]
-                    : []),
-                ],
-              }),
-        },
+        { id: item.articleKey, rows: articleRows(item) },
+        url.searchParams.get("indice") === "lateral"
+          ? {
+              id: "navigate",
+              link: { href: base, title: t("T-398") },
+              rows: articles
+                .slice(Math.max(0, index - 3), index + 4)
+                .map((a) => link(hrefOf(a), articleTitle(a))),
+            }
+          : {
+              id: "navigate",
+              rows: [
+                ...(prev ? [link(hrefOf(prev), back)] : []),
+                link(base, t("T-398")),
+                ...(next ? [link(hrefOf(next), forward)] : []),
+              ],
+            },
       ],
     };
-  }
   return {
     title: document.title,
     subtitle: t("T-395", { v: document.version }),
@@ -164,15 +158,16 @@ export async function documentScreen(
       {
         id: "index",
         title: t("T-398"),
-        rows: articles.length
-          ? articles.map((a) =>
-              link(
-                `${base}?articulo=${encodeURIComponent(a.articleKey)}`,
-                title(a),
-                a.pages.length ? t("T-1280", { paginas: a.pages.join(", ") }) : undefined,
-              ),
-            )
-          : [textRow("empty", t("T-1286"))],
+        rows: rowsOr(
+          articles.map((a) =>
+            link(
+              hrefOf(a),
+              articleTitle(a),
+              a.pages.length ? t("T-1280", { paginas: a.pages.join(", ") }) : undefined,
+            ),
+          ),
+          t("T-1286"),
+        ),
       },
     ],
   };
@@ -214,9 +209,7 @@ export async function galleryScreen(): Promise<MobileScreen> {
       {
         id: "featured",
         title: t("T-3276"),
-        rows: collection.featured.length
-          ? collection.featured.map(photoRow)
-          : [textRow("empty", t("T-3294"))],
+        rows: rowsOr(collection.featured.map(photoRow), t("T-3294")),
       },
       {
         id: "albums",
@@ -248,11 +241,11 @@ export async function albumScreen(
       page: album.page,
       pageSize: 48,
     },
-    subtitle: [album.caption, t("T-3282", { n: album.photoCount })].filter(Boolean).join(" · "),
+    subtitle: dots(album.caption, t("T-3282", { n: album.photoCount })),
     sections: [
       {
         id: "photos",
-        rows: album.photos.length ? album.photos.map(photoRow) : [textRow("empty", t("T-3295"))],
+        rows: rowsOr(album.photos.map(photoRow), t("T-3295")),
       },
       {
         id: "navigation",

@@ -38,7 +38,7 @@ export async function operationScreen(actor: Actor, url: URL): Promise<MobileScr
     return null;
   const candidates = [...shared, ...groups.flatMap((group) => group.items)];
   const target = candidates
-    .filter((item) => url.pathname === item.href || url.pathname.startsWith(item.href + "/"))
+    .filter((item) => url.pathname === item.href || url.pathname.startsWith(`${item.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0];
   if (!target) return null;
   return {

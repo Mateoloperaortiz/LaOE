@@ -11,6 +11,7 @@ import {
   type MobileRow,
   type MobileScreen,
   type MobileSection,
+  rowsOr,
   textRow,
 } from "./model";
 
@@ -47,8 +48,8 @@ export async function predictionsScreen(actor: Actor, url: URL): Promise<MobileS
     const markets = match.markets.filter((market) => market.status === "OPEN");
     const options = markets.flatMap((market) =>
       market.options.map((option) => ({
-        value: market.id + ":" + option.id,
-        label: market.title + " · " + option.label,
+        value: `${market.id}:${option.id}`,
+        label: `${market.title} · ${option.label}`,
       })),
     );
     const cap = Math.max((mine.cap ?? 0) - match.spent, 0);
@@ -78,7 +79,7 @@ export async function predictionsScreen(actor: Actor, url: URL): Promise<MobileS
             fields: [
               ...markets.map(
                 (market): MobileField => ({
-                  name: "market." + market.id,
+                  name: `market.${market.id}`,
                   type: "select",
                   label: market.title,
                   options: [
@@ -97,19 +98,18 @@ export async function predictionsScreen(actor: Actor, url: URL): Promise<MobileS
   sections.push({
     id: "tickets",
     title: history,
-    rows: mine.tickets.length
-      ? mine.tickets.map((ticket) => ({
-          id: ticket.id,
-          title:
-            ticketStatusLabel(ticket.status) +
-            " · " +
-            ticket.stake +
-            (ticket.payout ? " → " + ticket.payout : ""),
-          detail: ticket.picks
-            .map((pick) => pick.marketTitle + ": " + pick.optionLabel)
-            .join(" · "),
-        }))
-      : [textRow("empty", empty)],
+    rows: rowsOr(
+      mine.tickets.map((ticket) => ({
+        id: ticket.id,
+        title:
+          ticketStatusLabel(ticket.status) +
+          " · " +
+          ticket.stake +
+          (ticket.payout ? ` → ${ticket.payout}` : ""),
+        detail: ticket.picks.map((pick) => `${pick.marketTitle}: ${pick.optionLabel}`).join(" · "),
+      })),
+      empty,
+    ),
   });
   return { title, subtitle: intro, sections };
 }
@@ -130,12 +130,12 @@ export const placePredictionCommand: MobileCommand = {
       await placePredictionAs(await actorContext(actor), {
         occasionId: values.occasionId ?? "",
         stake,
-        picks: pieces.map(([marketId, optionId]) => ({ marketId: marketId!, optionId: optionId! })),
+        picks: pieces.map(([marketId = "", optionId = ""]) => ({ marketId, optionId })),
       });
     } catch (error) {
       if (error instanceof z.ZodError) throw new DomainError(t("T-260"));
       throw error;
     }
-    return base + "?listo=1";
+    return `${base}?listo=1`;
   },
 };

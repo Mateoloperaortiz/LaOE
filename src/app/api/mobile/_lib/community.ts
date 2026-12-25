@@ -11,8 +11,16 @@ import {
 import { getPrivacyPolicyState } from "@/modules/system";
 import { t, tLabels, tList } from "@/shared/copy";
 import { bogotaHourToUtc, formatDate } from "@/shared/lib/dates";
-import { mediaUrl } from "@/shared/lib/media";
-import { link, type MobileScreen, type MobileSection, textRow } from "./model";
+import {
+  avatar,
+  dots,
+  lines,
+  link,
+  type MobileScreen,
+  type MobileSection,
+  rowsOr,
+  textRow,
+} from "./model";
 
 export async function alumniScreen(actor: Actor): Promise<MobileScreen> {
   const years = await listAlumniByYear(),
@@ -23,27 +31,22 @@ export async function alumniScreen(actor: Actor): Promise<MobileScreen> {
     rows: g.entries.map((e) => ({
       id: e.personId,
       title: e.fullName,
-      detail: [
+      detail: lines(
         e.committees.join(" · "),
         ...groupRoleHistory(e.roleHistory).flatMap((term) =>
           term.scopes.flatMap((group) =>
             group.items.map((role) =>
-              [
+              dots(
                 term.termCode,
                 group.scope,
                 role.label,
-                role.endedAt ? formatDate(role.endedAt) : null,
-              ]
-                .filter(Boolean)
-                .join(" · "),
+                role.endedAt && formatDate(role.endedAt),
+              ),
             ),
           ),
         ),
-      ]
-        .filter(Boolean)
-        .join("\n"),
-      avatar: true,
-      image: e.photoAssetId ? mediaUrl(e.photoAssetId, 480) : undefined,
+      ),
+      ...avatar(e.photoAssetId),
       meta:
         e.fromTermCode && e.toTermCode
           ? t("T-387", { desde: e.fromTermCode, hasta: e.toTermCode })
@@ -53,7 +56,7 @@ export async function alumniScreen(actor: Actor): Promise<MobileScreen> {
   if (!sections.length) sections.push({ id: "empty", rows: [textRow("empty", t("T-386"))] });
   return {
     title: t("T-074"),
-    subtitle: [t("T-075"), actor.access === "ALUMNI" && t("T-5009")].filter(Boolean).join("\n"),
+    subtitle: lines(t("T-075"), actor.access === "ALUMNI" && t("T-5009")),
     sections,
   };
 }
@@ -61,11 +64,7 @@ export async function mentorshipScreen(actor: Actor): Promise<MobileScreen> {
   const { mentor, mentees } = await mentorshipsFor(actor.personId);
   const [title, subtitle, mentorTitle, menteesTitle, alumni, empty] = tList("T-5016");
   function person(p: MentorshipPerson) {
-    return textRow(
-      p.personId,
-      p.name,
-      [p.alumni ? alumni : null, ...p.committees].filter(Boolean).join(" · "),
-    );
+    return textRow(p.personId, p.name, dots(p.alumni && alumni, ...p.committees));
   }
   return {
     title,
@@ -89,23 +88,20 @@ export async function opportunitiesScreen(actor: Actor): Promise<MobileScreen> {
     sections: [
       {
         id: "opportunities",
-        rows: rows.length
-          ? rows.map((r) => ({
-              id: r.id,
-              title: r.title,
-              markdown: r.description || undefined,
-              href: r.url || undefined,
-              meta: [
-                kinds[r.kind],
-                r.organizationName,
-                r.closesOn
-                  ? t("T-5021", { fecha: formatDate(bogotaHourToUtc(r.closesOn, 12)) })
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · "),
-            }))
-          : [textRow("empty", empty)],
+        rows: rowsOr(
+          rows.map((r) => ({
+            id: r.id,
+            title: r.title,
+            markdown: r.description || undefined,
+            href: r.url || undefined,
+            meta: dots(
+              kinds[r.kind],
+              r.organizationName,
+              r.closesOn && t("T-5021", { fecha: formatDate(bogotaHourToUtc(r.closesOn, 12)) }),
+            ),
+          })),
+          empty,
+        ),
       },
     ],
   };
@@ -124,14 +120,12 @@ export async function announcementScreen(actor: Actor, id: string): Promise<Mobi
     sections: [
       {
         id: "body",
-        rows: [
-          item.creativeApprovalId
-            ? textRow("announcement", item.body)
-            : { id: "announcement", title: "", markdown: item.body },
-          ...(item.creativeApprovalId
-            ? [link(`/api/piezas/${item.creativeApprovalId}`, tList("T-5182")[3])]
-            : []),
-        ],
+        rows: item.creativeApprovalId
+          ? [
+              textRow("announcement", item.body),
+              link(`/api/piezas/${item.creativeApprovalId}`, tList("T-5182")[3]),
+            ]
+          : [{ id: "announcement", title: "", markdown: item.body }],
       },
     ],
   };

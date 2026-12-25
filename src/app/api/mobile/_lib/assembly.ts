@@ -24,7 +24,7 @@ export async function assemblyScreen(actor: Actor, id: string): Promise<MobileSc
   if (!polls.length) rows.push(textRow("empty", empty));
   for (const poll of polls) {
     const results =
-      poll.results?.map((item) => item.option + " · " + t("T-5000", { n: item.votes })) ?? [];
+      poll.results?.map((item) => `${item.option} · ${t("T-5000", { n: item.votes })}`) ?? [];
     if (!poll.results && poll.secret) results.push(t("T-5001"));
     if (poll.voted) results.push(voted);
     rows.push({
@@ -63,6 +63,6 @@ export const voteCommand: MobileCommand = {
     const { present, polls } = await listPollsForMember(actor.personId, occasionId);
     if (!present || !polls.some((poll) => poll.id === pollId)) throw new DomainError(t("T-412"));
     await votePollAs(await actorContext(actor), pollId, Number(optionIndex));
-    return base + "/" + occasionId;
+    return `${base}/${occasionId}`;
   },
 };

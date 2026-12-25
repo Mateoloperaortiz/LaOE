@@ -8,9 +8,9 @@ import { DomainError } from "@/shared/lib/errors";
 import { clientIp, userAgent } from "@/shared/lib/request";
 import { nativeAnswers, nativeFields } from "./form-fields";
 import {
+  field,
   link,
   type MobileCommand,
-  type MobileField,
   type MobileRow,
   type MobileScreen,
   textRow,
@@ -71,6 +71,57 @@ export async function surveyScreen(
   };
 }
 
+type PublicForm = NonNullable<Awaited<ReturnType<typeof getPublicForm>>>;
+
+async function thanksRows(form: PublicForm, params: URLSearchParams): Promise<MobileRow[]> {
+  const rows: MobileRow[] = [
+    { id: "thanks", title: form.thanks ? "" : t("T-859"), markdown: form.thanks || undefined },
+  ];
+  const { editionId } = form.parsedActions;
+  const edition = params.get("inscrito") === "1" && editionId ? await getEdition(editionId) : null;
+  if (!edition) return rows;
+  rows.push(
+    textRow("registered", t("T-867", { edición: `${edition.eventName} · ${edition.name}` })),
+  );
+  const ticket = params.get("entrada") ?? "";
+  if (/^[A-Za-z0-9_-]{24}$/.test(ticket)) {
+    const [open, save] = tList("T-5032");
+    rows.push(link(`/entrada/${ticket}`, open, save));
+  }
+  return rows;
+}
+
+function answerRows(actor: Actor, slug: string, form: PublicForm): MobileRow[] {
+  const visitor = form.audience === "PUBLIC",
+    consent = visitor && form.consentRequired;
+  const [first, last, email] = tList("T-851");
+  return [
+    ...(consent ? [link("/privacidad", t("T-865"))] : []),
+    {
+      id: "submit",
+      title: t("T-852"),
+      detail:
+        form.audience === "MEMBERS"
+          ? t("T-872", { nombre: actor.name, correo: actor.email })
+          : undefined,
+      action: {
+        id: "form.submit",
+        label: t("T-852"),
+        values: { slug },
+        fields: [
+          ...(visitor
+            ? [field("firstName", first), field("lastName", last), field("email", email, "email")]
+            : []),
+          ...nativeFields(form.parsedFields),
+          ...(consent
+            ? [{ name: "consent", type: "checkbox" as const, required: true, label: t("T-154") }]
+            : []),
+        ],
+      },
+    },
+  ];
+}
+
 export async function publicFormScreen(
   actor: Actor,
   slug: string,
@@ -78,57 +129,14 @@ export async function publicFormScreen(
 ): Promise<MobileScreen | null> {
   const [form, policy] = await Promise.all([getPublicForm(slug), getPrivacyPolicyState()]);
   if (!form) return null;
-  const rows: MobileRow[] = [];
-  if (form.description?.trim())
-    rows.push({ id: "description", title: "", markdown: form.description });
-  if (actor.membershipStatus === "ON_LEAVE") rows.push(textRow("leave", t("T-2041")));
-  else if (url.searchParams.get("ok") === "1") {
-    rows.push({
-      id: "thanks",
-      title: form.thanks ? "" : t("T-859"),
-      markdown: form.thanks || undefined,
-    });
-    const edition =
-      url.searchParams.get("inscrito") === "1" && form.parsedActions.editionId
-        ? await getEdition(form.parsedActions.editionId)
-        : null;
-    if (edition) {
-      rows.push(
-        textRow("registered", t("T-867", { edición: edition.eventName + " · " + edition.name })),
-      );
-      const ticket = url.searchParams.get("entrada") ?? "";
-      if (/^[A-Za-z0-9_-]{24}$/.test(ticket)) {
-        const [open, save] = tList("T-5032");
-        rows.push(link("/entrada/" + ticket, open, save));
-      }
-    }
-  } else if (form.state !== "OPEN") rows.push(textRow("closed", t(statuses[form.state])));
-  else if (form.consentRequired && !policy.ready) rows.push(textRow("policy", t("T-1178")));
-  else {
-    const fields: MobileField[] = [];
-    if (form.audience === "PUBLIC") {
-      const [first, last, email] = tList("T-851");
-      fields.push(
-        { name: "firstName", label: first, type: "text", required: true },
-        { name: "lastName", label: last, type: "text", required: true },
-        { name: "email", label: email, type: "email", required: true },
-      );
-    }
-    fields.push(...nativeFields(form.parsedFields));
-    if (form.audience === "PUBLIC" && form.consentRequired) {
-      fields.push({ name: "consent", type: "checkbox", required: true, label: t("T-154") });
-      rows.push(link("/privacidad", t("T-865")));
-    }
-    rows.push({
-      id: "submit",
-      title: t("T-852"),
-      detail:
-        form.audience === "MEMBERS"
-          ? t("T-872", { nombre: actor.name, correo: actor.email })
-          : undefined,
-      action: { id: "form.submit", label: t("T-852"), values: { slug }, fields },
-    });
-  }
+  let rows: MobileRow[];
+  if (actor.membershipStatus === "ON_LEAVE") rows = [textRow("leave", t("T-2041"))];
+  else if (url.searchParams.get("ok") === "1") rows = await thanksRows(form, url.searchParams);
+  else if (form.state !== "OPEN") rows = [textRow("closed", t(statuses[form.state]))];
+  else if (form.consentRequired && !policy.ready) rows = [textRow("policy", t("T-1178"))];
+  else rows = answerRows(actor, slug, form);
+  if (form.description.trim())
+    rows.unshift({ id: "description", title: "", markdown: form.description });
   return { title: form.title, sections: [{ id: "form", rows }] };
 }
 
@@ -156,7 +164,7 @@ export const formCommands: Record<string, MobileCommand> = {
           throw new DomainError(t((Object.values(result.errors)[0] ?? "T-866") as CopyCode));
         throw new DomainError(t(surveyState[result.state]));
       }
-      return typeof key === "string" ? "/app/encuesta/" + key : "/app/encuestas/" + key.inviteId;
+      return typeof key === "string" ? `/app/encuesta/${key}` : `/app/encuestas/${key.inviteId}`;
     },
   },
   "form.submit": {
@@ -187,7 +195,7 @@ export const formCommands: Record<string, MobileCommand> = {
       const query = new URLSearchParams({ ok: "1" });
       if (result.registered) query.set("inscrito", "1");
       if (result.ticket) query.set("entrada", result.ticket);
-      return "/f/" + slug + "?" + query;
+      return `/f/${slug}?${query}`;
     },
   },
 };

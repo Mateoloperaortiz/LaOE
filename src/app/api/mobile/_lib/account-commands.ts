@@ -84,7 +84,7 @@ export const accountActions: Record<string, MobileCommand> = {
         current: v.current ?? "",
         password: v.password,
         keepSessionId: actor.sessionId,
-        ip: ip ?? null,
+        ip,
       });
       if (!result.ok) {
         if (result.reason === "LOCKED") throw new DomainError(t("T-2097"));
@@ -103,7 +103,7 @@ export const accountActions: Record<string, MobileCommand> = {
         password: v.stepUpPassword,
         personId: actor.personId,
         sessionId: actor.sessionId,
-        ip: ip ?? null,
+        ip,
       });
       if (!result.ok) throw new DomainError(t(result.reason === "LOCKED" ? "T-2097" : "T-2118"));
       return stepDestination(v.volver);
@@ -113,7 +113,7 @@ export const accountActions: Record<string, MobileCommand> = {
     path: verify,
     async run(actor, v) {
       const { ip } = await actorContext(actor);
-      await requestOtp({ email: actor.email, ip: ip ?? null, purpose: "STEP_UP" });
+      await requestOtp({ email: actor.email, ip, purpose: "STEP_UP" });
       return `${verify}?codigo=1&volver=${stepReturnKey(v.volver)}`;
     },
   },

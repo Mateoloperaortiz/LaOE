@@ -26,8 +26,8 @@ const handover = "/app/yo/empalme";
 
 export async function trajectoryScreen(actor: Actor): Promise<MobileScreen> {
   const items = await listTrajectory(actor.personId);
-  const [title = "", subtitle, empty = ""] = tList("T-4947");
-  const [publish = "", revoke = "", view = "", linkedIn = "", published = ""] = tList("T-4948");
+  const [title, subtitle, empty] = tList("T-4947");
+  const [publish, revoke, view, linkedIn, published] = tList("T-4948");
   const sections = new Map<string, MobileSection>();
   for (const item of items) {
     let section = sections.get(item.termCode);
@@ -77,70 +77,73 @@ export async function trajectoryScreen(actor: Actor): Promise<MobileScreen> {
   };
 }
 
+type HandoverDoc = Awaited<ReturnType<typeof listHandoverDocsFor>>[number];
+type EditionHandover = Awaited<ReturnType<typeof myEditionHandovers>>[number];
+
+function docSection(doc: HandoverDoc): MobileSection {
+  const [save, verify, unverified, missing, writer] = tList("T-4955");
+  const { committeeId, roleCode, body } = doc;
+  const name = `${doc.roleLabel} · ${doc.committeeName}`;
+  const state = doc.verifiedAt
+    ? t("T-4959", { fecha: formatDate(doc.verifiedAt), nombre: doc.verifiedByName ?? "" })
+    : unverified;
+  const rows: MobileRow[] = [textRow("document", state, body || `${missing} ${writer}`)];
+  if (doc.canEdit)
+    rows.push({
+      id: "edit",
+      title: save,
+      action: {
+        id: "handover.save",
+        label: save,
+        values: { committeeId, roleCode, body },
+        fields: [{ name: "body", label: name, type: "multiline" }],
+      },
+    });
+  if (doc.canEdit && body && !doc.verifiedAt)
+    rows.push({
+      id: "verify",
+      title: verify,
+      action: { id: "handover.verify", label: verify, values: { committeeId, roleCode } },
+    });
+  return { id: `${committeeId}-${roleCode}`, title: name, rows };
+}
+
+function editionSection(item: EditionHandover): MobileSection {
+  const [, give, receive, submit] = tList("T-5139");
+  const { editionId, roleCode, received, receivedLabel, editionLabel } = item;
+  const rows: MobileRow[] = [];
+  if (received && receivedLabel) {
+    rows.push(textRow("received", receive.replace("{edición}", receivedLabel)));
+    for (const [index, { question, answer }] of received.answers.entries())
+      if (answer) rows.push(textRow(`answer-${index}`, question, answer));
+  }
+  if (!item.closed) {
+    const values: Record<string, string> = { editionId, roleCode };
+    const fields = item.questions.map((label, index) => {
+      const name = `answer${index}`;
+      values[name] = item.entry?.answers.find((a) => a.question === label)?.answer ?? "";
+      return { name, label, type: "multiline" as const };
+    });
+    rows.push({
+      id: "give",
+      title: give.replace("{edición}", editionLabel),
+      action: { id: "handover.edition", label: submit, values, fields },
+    });
+  }
+  return { id: `${editionId}-${roleCode}`, title: `${item.roleLabel} · ${editionLabel}`, rows };
+}
+
 export async function handoverScreen(actor: Actor): Promise<MobileScreen> {
   const [docs, editions] = await Promise.all([
     listHandoverDocsFor(actor.personId),
     myEditionHandovers(actor.personId),
   ]);
-  const [title = "", subtitle, empty = ""] = tList("T-4954");
-  const [save = "", verify = "", unverified = "", missing = "", writer = ""] = tList("T-4955");
-  const [macro = "", give = "", receive = "", submit = ""] = tList("T-5139");
-  const sections: MobileSection[] = [];
-  for (const doc of docs) {
-    const { committeeId, roleCode, body } = doc;
-    const name = `${doc.roleLabel} · ${doc.committeeName}`;
-    const state = doc.verifiedAt
-      ? t("T-4959", { fecha: formatDate(doc.verifiedAt), nombre: doc.verifiedByName ?? "" })
-      : unverified;
-    const rows: MobileRow[] = [textRow("document", state, body || [missing, writer].join(" "))];
-    if (doc.canEdit) {
-      rows.push({
-        id: "edit",
-        title: save,
-        action: {
-          id: "handover.save",
-          label: save,
-          values: { committeeId, roleCode, body },
-          fields: [{ name: "body", label: name, type: "multiline" }],
-        },
-      });
-      if (body && !doc.verifiedAt)
-        rows.push({
-          id: "verify",
-          title: verify,
-          action: { id: "handover.verify", label: verify, values: { committeeId, roleCode } },
-        });
-    }
-    sections.push({ id: `${committeeId}-${roleCode}`, title: name, rows });
-  }
-  if (editions.length) sections.push({ id: "editions", title: macro, rows: [] });
-  for (const item of editions) {
-    const rows: MobileRow[] = [];
-    if (item.received && item.receivedLabel) {
-      rows.push(textRow("received", receive.replace("{edición}", item.receivedLabel)));
-      item.received.answers.forEach((answer, index) => {
-        if (answer.answer) rows.push(textRow(`answer-${index}`, answer.question, answer.answer));
-      });
-    }
-    if (!item.closed) {
-      const values: Record<string, string> = { editionId: item.editionId, roleCode: item.roleCode };
-      const fields = item.questions.map((label, index) => {
-        const name = `answer${index}`;
-        values[name] = item.entry?.answers.find((a) => a.question === label)?.answer ?? "";
-        return { name, label, type: "multiline" as const };
-      });
-      rows.push({
-        id: "give",
-        title: give.replace("{edición}", item.editionLabel),
-        action: { id: "handover.edition", label: submit, values, fields },
-      });
-    }
-    sections.push({
-      id: `${item.editionId}-${item.roleCode}`,
-      title: `${item.roleLabel} · ${item.editionLabel}`,
-      rows,
-    });
-  }
+  const [title, subtitle, empty] = tList("T-4954");
+  const sections = [
+    ...docs.map(docSection),
+    ...(editions.length ? [{ id: "editions", title: tList("T-5139")[0], rows: [] }] : []),
+    ...editions.map(editionSection),
+  ];
   return {
     title,
     subtitle,
