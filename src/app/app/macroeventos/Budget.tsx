@@ -31,6 +31,152 @@ function Decision({ id, kind }: { id: string; kind: "budget" | "purchase" }) {
     </form>
   );
 }
+
+type Purchase = Budget["purchases"][number];
+
+function BudgetLine({ line }: { line: Budget["lines"][number] }) {
+  const [assigned, held, spent, available] = tList("T-6044");
+  return (
+    <section className="grid gap-2 rounded-control bg-relleno p-3">
+      <h3 className="font-semibold">{line.name}</h3>
+      <dl className="grid grid-cols-2 gap-3 tabular-nums md:grid-cols-4">
+        {[
+          [assigned, line.assigned],
+          [held, line.committed],
+          [spent, line.paid],
+          [available, line.available],
+        ].map(([label, amount]) => (
+          <div key={label}>
+            <dt className="text-secundario text-tinta-secundaria">{label}</dt>
+            <dd className="text-titulo font-semibold">{formatExactMoney(Number(amount) / 100)}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function AuthorizationForm({ budgetId }: { budgetId: string }) {
+  const [, date, record] = tList("T-6047");
+  return (
+    <form action={editionFinanceAction} className="grid gap-2">
+      <input type="hidden" name="operation" value="authorize" />
+      <input type="hidden" name="id" value={budgetId} />
+      <label className="grid gap-1">
+        {date}
+        <input type="date" name="day" className="campo w-full" required max={todayKey()} />
+      </label>
+      <button type="submit" className="boton-secundario justify-self-start">
+        {record}
+      </button>
+    </form>
+  );
+}
+
+function PaymentForm({ item, editionId }: { item: Purchase; editionId: string }) {
+  const [day, pay] = tList("T-6046");
+  return (
+    <form action={editionFinanceAction} className="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="operation" value="pay" />
+      <input type="hidden" name="id" value={item.id} />
+      <input type="hidden" name="edition" value={editionId} />
+      <label className="grid min-w-0 gap-1">
+        {day}
+        <input
+          className="campo w-full"
+          type="date"
+          required
+          name="day"
+          min={item.decidedAt ? todayKey(item.decidedAt) : undefined}
+          max={todayKey()}
+        />
+      </label>
+      <button type="submit" className="boton-primario">
+        {pay}
+      </button>
+    </form>
+  );
+}
+
+function PurchaseOrder({
+  item,
+  editionId,
+  owner,
+  decides,
+}: {
+  item: Purchase;
+  editionId: string;
+  owner: boolean;
+  decides: boolean;
+}) {
+  return (
+    <section id={item.id} className="grid gap-2 border-t border-linea-tenue pt-4">
+      <h4 className="font-semibold">
+        {item.title} · {formatExactMoney(Number(item.amount))}
+      </h4>
+      <p>
+        {item.line} · {item.prerequest}
+      </p>
+      <strong>
+        {item.paidOn
+          ? `${tList("T-6046")[2]} · ${fmt(item.paidOn)}`
+          : boardApprovalLabel(item.status)}
+      </strong>
+      {item.note && <p>{item.note}</p>}
+      {decides && item.status === "PENDING" && <Decision id={item.id} kind="purchase" />}
+      {owner && item.status === "APPROVED" && !item.paidOn && (
+        <PaymentForm item={item} editionId={editionId} />
+      )}
+    </section>
+  );
+}
+
+function PurchaseForm({ row }: { row: Budget }) {
+  const [order, concept, price, reference, submit] = tList("T-6045");
+  return (
+    <details>
+      <summary className="cursor-pointer py-3 font-semibold text-enlace">{order}</summary>
+      <form action={editionFinanceAction} className="grid gap-3">
+        <input type="hidden" name="operation" value="buy" />
+        <input type="hidden" name="edition" value={row.editionId} />
+        <input type="hidden" name="budget" value={row.id} />
+        <input type="hidden" name="id" value={createId()} />
+        <label className="grid gap-1">
+          {tList("T-6043")[1]}
+          <select name="line" className="campo w-full" required>
+            {row.lines.map((l) => (
+              <option key={l.name} value={l.name} disabled={!l.available}>
+                {l.name} · {formatExactMoney(l.available / 100)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1">
+          {concept}
+          <input name="title" className="campo w-full" required minLength={2} maxLength={160} />
+        </label>
+        <label className="grid gap-1">
+          {price}
+          <input name="amount" inputMode="decimal" className="campo w-full" required />
+        </label>
+        <label className="grid gap-1">
+          {reference}
+          <input
+            name="prerequest"
+            className="campo w-full"
+            required
+            minLength={2}
+            maxLength={140}
+          />
+        </label>
+        <button type="submit" className="boton-primario justify-self-start">
+          {submit}
+        </button>
+      </form>
+    </details>
+  );
+}
+
 export function BudgetPanel({
   row,
   owner = false,
@@ -42,10 +188,8 @@ export function BudgetPanel({
   admin?: boolean;
   decides?: boolean;
 }) {
-  const [authorize, date, record, missing, open] = tList("T-6047");
-  const [order, concept, price, reference, submit, orders, empty] = tList("T-6045");
-  const [day, pay, paid] = tList("T-6046");
-  const [assigned, held, spent, available] = tList("T-6044");
+  const [authorize, , , missing, open] = tList("T-6047");
+  const [, , , , , orders, empty] = tList("T-6045");
   const active = row.authorizedOn !== null && row.status === "APPROVED";
   return (
     <article
@@ -58,24 +202,7 @@ export function BudgetPanel({
       </header>
       {row.note && <p>{row.note}</p>}
       {row.lines.map((line) => (
-        <section key={line.name} className="grid gap-2 rounded-control bg-relleno p-3">
-          <h3 className="font-semibold">{line.name}</h3>
-          <dl className="grid grid-cols-2 gap-3 tabular-nums md:grid-cols-4">
-            {[
-              [assigned, line.assigned],
-              [held, line.committed],
-              [spent, line.paid],
-              [available, line.available],
-            ].map(([label, amount]) => (
-              <div key={label}>
-                <dt className="text-secundario text-tinta-secundaria">{label}</dt>
-                <dd className="text-titulo font-semibold">
-                  {formatExactMoney(Number(amount) / 100)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        <BudgetLine key={line.name} line={line} />
       ))}
       {decides && row.status === "PENDING" && <Decision id={row.id} kind="budget" />}
       {row.authorizedOn ? (
@@ -86,17 +213,7 @@ export function BudgetPanel({
         row.status !== "REJECTED" && <p>{missing}</p>
       )}
       {admin && !row.authorizedOn && row.status !== "REJECTED" && (
-        <form action={editionFinanceAction} className="grid gap-2">
-          <input type="hidden" name="operation" value="authorize" />
-          <input type="hidden" name="id" value={row.id} />
-          <label className="grid gap-1">
-            {date}
-            <input type="date" name="day" className="campo w-full" required max={todayKey()} />
-          </label>
-          <button type="submit" className="boton-secundario justify-self-start">
-            {record}
-          </button>
-        </form>
+        <AuthorizationForm budgetId={row.id} />
       )}
       {active && (
         <>
@@ -104,93 +221,15 @@ export function BudgetPanel({
           <p>{t("T-6056")}</p>
           {!row.purchases.length && <p>{empty}</p>}
           {row.purchases.map((item) => (
-            <section
-              id={item.id}
+            <PurchaseOrder
               key={item.id}
-              className="grid gap-2 border-t border-linea-tenue pt-4"
-            >
-              <h4 className="font-semibold">
-                {item.title} · {formatExactMoney(Number(item.amount))}
-              </h4>
-              <p>
-                {item.line} · {item.prerequest}
-              </p>
-              <strong>
-                {item.paidOn ? `${paid} · ${fmt(item.paidOn)}` : boardApprovalLabel(item.status)}
-              </strong>
-              {item.note && <p>{item.note}</p>}
-              {decides && item.status === "PENDING" && <Decision id={item.id} kind="purchase" />}
-              {owner && item.status === "APPROVED" && !item.paidOn && (
-                <form action={editionFinanceAction} className="flex flex-wrap items-end gap-2">
-                  <input type="hidden" name="operation" value="pay" />
-                  <input type="hidden" name="id" value={item.id} />
-                  <input type="hidden" name="edition" value={row.editionId} />
-                  <label className="grid min-w-0 gap-1">
-                    {day}
-                    <input
-                      className="campo w-full"
-                      type="date"
-                      required
-                      name="day"
-                      min={item.decidedAt ? todayKey(item.decidedAt) : undefined}
-                      max={todayKey()}
-                    />
-                  </label>
-                  <button type="submit" className="boton-primario">
-                    {pay}
-                  </button>
-                </form>
-              )}
-            </section>
+              item={item}
+              editionId={row.editionId}
+              owner={owner}
+              decides={decides}
+            />
           ))}
-          {owner && (
-            <details>
-              <summary className="cursor-pointer py-3 font-semibold text-enlace">{order}</summary>
-              <form action={editionFinanceAction} className="grid gap-3">
-                <input type="hidden" name="operation" value="buy" />
-                <input type="hidden" name="edition" value={row.editionId} />
-                <input type="hidden" name="budget" value={row.id} />
-                <input type="hidden" name="id" value={createId()} />
-                <label className="grid gap-1">
-                  {tList("T-6043")[1]}
-                  <select name="line" className="campo w-full" required>
-                    {row.lines.map((l) => (
-                      <option key={l.name} value={l.name} disabled={!l.available}>
-                        {l.name} · {formatExactMoney(l.available / 100)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="grid gap-1">
-                  {concept}
-                  <input
-                    name="title"
-                    className="campo w-full"
-                    required
-                    minLength={2}
-                    maxLength={160}
-                  />
-                </label>
-                <label className="grid gap-1">
-                  {price}
-                  <input name="amount" inputMode="decimal" className="campo w-full" required />
-                </label>
-                <label className="grid gap-1">
-                  {reference}
-                  <input
-                    name="prerequest"
-                    className="campo w-full"
-                    required
-                    minLength={2}
-                    maxLength={140}
-                  />
-                </label>
-                <button type="submit" className="boton-primario justify-self-start">
-                  {submit}
-                </button>
-              </form>
-            </details>
-          )}
+          {owner && <PurchaseForm row={row} />}
         </>
       )}
     </article>
