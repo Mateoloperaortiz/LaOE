@@ -4,8 +4,6 @@ import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { grantPermissionAs } from "@/modules/identity/domain/permissions";
 import { createSession, resolveActor } from "@/modules/identity/domain/session";
-import { drainOutbox } from "../helpers/outbox";
-import "@/modules/identity/jobs";
 import { permission, session } from "@/modules/identity/schema";
 import {
   anonymizePersonAs,
@@ -38,6 +36,7 @@ import {
   seedVeteran,
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
+import { drainOutbox } from "../helpers/outbox";
 import { db, truncateAll } from "./db";
 
 async function openSession(personId: string): Promise<string> {
