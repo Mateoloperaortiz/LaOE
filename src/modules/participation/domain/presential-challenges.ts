@@ -6,16 +6,17 @@ import type { ParticipationStatus } from "../gamification-types";
 import { challenge, challengeParticipation } from "../schema";
 import { challengeBoosts } from "./challenge-boosts";
 import {
+  type ChallengeRow,
   decideParticipation,
   emitCompleted,
   emitRejected,
   existingParticipation,
   grantReserved,
+  type ParticipationRow,
   rewardInput,
   rewardReasons,
   updateParticipation,
 } from "./challenge-participation";
-import type { ChallengeRow, ParticipationRow } from "./challenges";
 import type { CheckInHookOutcome } from "./check-in-pure";
 import type { CheckInRow } from "./check-in-reads";
 import { audienceIncludes, challengeState } from "./gamification-pure";

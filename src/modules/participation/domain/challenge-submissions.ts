@@ -9,16 +9,17 @@ import { t } from "@/shared/copy";
 import type { RewardBreakdown, SubmitDenial } from "../gamification-types";
 import { challengeEvidenceFile, challengeParticipation, challengeQuestion } from "../schema";
 import {
+  type ChallengeRow,
   challengeForShare,
   emitCompleted,
   emitRejected,
   existingParticipation,
+  type ParticipationRow,
   rewardInput,
   rewardOf,
   rewardReasons,
   updateParticipation,
 } from "./challenge-participation";
-import type { ChallengeRow, ParticipationRow } from "./challenges";
 import { EVIDENCE_MAX_FILES } from "./evidence";
 import { audienceIncludes, challengeState, gradeTrivia } from "./gamification-pure";
 import { lockTermIfOpen } from "./locks";

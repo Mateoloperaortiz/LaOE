@@ -8,13 +8,14 @@ import type { ParticipationStatus } from "../gamification-types";
 import { challenge, challengeParticipation, challengeParticipationStatus } from "../schema";
 import { type AdminParticipantRow, listParticipantRows } from "./challenge-admin-reads";
 import {
+  type ChallengeRow,
   challengeForShare,
   decideParticipation,
   emitCompleted,
   emitRejected,
   grantReserved,
+  type ParticipationRow,
 } from "./challenge-participation";
-import type { ChallengeRow, ParticipationRow } from "./challenges";
 import { releaseReward, reverseReward } from "./rewards";
 
 /** Bloquea la participación que se va a decidir; T-676 nombra el estado en que ya está. */

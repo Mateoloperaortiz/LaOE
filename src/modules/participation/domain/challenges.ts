@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
-import { challengePublished, challengeRejected } from "@/domain-events/participation";
+import { challengePublished } from "@/domain-events/participation";
 import { lockOpenTermPoints } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -16,15 +16,14 @@ import {
   TRIVIA_MAX_QUESTIONS,
 } from "../gamification-types";
 import { challenge, challengeParticipation, challengeQuestion, occasion } from "../schema";
+import { type ChallengeRow, decideParticipation, emitRejected } from "./challenge-participation";
 import { releaseReward } from "./rewards";
 
 // Retos relámpago (ADR-067): el editor del admin escribe borradores; publicar congela formato,
 // público, premio, umbral, preguntas y ocasión. Las lecturas del miembro son proyecciones
 // explícitas: `correctIndex` nunca sale antes del cierre.
 
-export type ChallengeRow = typeof challenge.$inferSelect;
 export type ChallengeQuestionRow = typeof challengeQuestion.$inferSelect;
-export type ParticipationRow = typeof challengeParticipation.$inferSelect;
 
 const editorErrors = tList("T-2520");
 
@@ -336,26 +335,13 @@ export async function cancelChallenge(
     if (participation.rewardId) {
       await releaseReward(ctx, participation.rewardId, autoReason);
     }
-    await ctx.tx
-      .update(challengeParticipation)
-      .set({
-        status: "REJECTED",
-        reason: autoReason,
-        decidedAt: now,
-        decidedById: ctx.actor.personId,
-        updatedAt: now,
-      })
-      .where(eq(challengeParticipation.id, participation.id));
-    await ctx.emit(
-      eventOf(challengeRejected, {
-        participationId: participation.id,
-        challengeId: row.id,
-        challengeTitle: row.title,
-        personId: participation.personId,
-        termId: row.termId,
-        reason: autoReason,
-      }),
+    await decideParticipation(
+      ctx,
+      participation.id,
+      { status: "REJECTED", reason: autoReason },
+      now,
     );
+    await emitRejected(ctx, row, participation, autoReason);
   }
   const granted = await countCompleted(ctx.tx, id);
   await ctx.tx

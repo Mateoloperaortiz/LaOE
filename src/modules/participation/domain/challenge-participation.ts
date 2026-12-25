@@ -7,7 +7,6 @@ import { challengeCompleted, challengeRejected } from "@/domain-events/participa
 import { t } from "@/shared/copy";
 import type { ParticipationStatus } from "../gamification-types";
 import { challenge, challengeParticipation, reward } from "../schema";
-import type { ChallengeRow, ParticipationRow } from "./challenges";
 import {
   boostValues,
   type ExtraPercents,
@@ -21,6 +20,9 @@ import {
 // Participaciones en retos (ADR-067): la trivia se califica y premia en el momento; la evidencia
 // queda pendiente con el premio reservado hasta la revisión de GH; el reto presencial sigue el
 // ciclo del check-in de su ocasión. `requestId` absorbe los reintentos.
+
+export type ChallengeRow = typeof challenge.$inferSelect;
+export type ParticipationRow = typeof challengeParticipation.$inferSelect;
 
 // FOR SHARE en el camino del miembro (ADR-035): las entregas no se serializan entre sí; una
 // mutación admin (FOR UPDATE en challenges.ts) sí espera a las lecturas en curso.

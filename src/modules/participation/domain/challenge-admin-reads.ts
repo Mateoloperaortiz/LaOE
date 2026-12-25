@@ -13,12 +13,8 @@ import {
   occasion,
   reward,
 } from "../schema";
-import {
-  type ChallengeQuestionRow,
-  type ChallengeRow,
-  type ParticipationRow,
-  questionsOf,
-} from "./challenges";
+import type { ChallengeRow, ParticipationRow } from "./challenge-participation";
+import { type ChallengeQuestionRow, questionsOf } from "./challenges";
 import { challengeState } from "./gamification-pure";
 import type { RewardRow } from "./rewards";
 
