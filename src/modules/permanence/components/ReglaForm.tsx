@@ -382,7 +382,6 @@ export function ReglaForm({
   const [computation, setComputation] = useState<Computation>(values.computation);
   const [mode, setMode] = useState(params.mode ?? "FIXED");
   const [groupKind, setGroupKind] = useState(params.groupKind ?? "GAP");
-  const [, , , , , calculo] = labels.fields;
   const [tipoGrupo, codigo] = labels.groupParams;
   const option = (value: Computation) => labels.computations.find((item) => item.value === value);
   return (
@@ -393,7 +392,7 @@ export function ReglaForm({
         <BasicFields values={values} labels={labels} />
         <SelectField
           name="computation"
-          label={calculo}
+          label={labels.fields[5]}
           help={option(computation)?.help}
           value={computation}
           onChange={(event) => setComputation(event.target.value as Computation)}
