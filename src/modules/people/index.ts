@@ -123,14 +123,12 @@ export {
 } from "./domain/committee-direction-pure";
 export {
   type CommitteeMembershipInput,
-  type CommitteeRoleRow,
   type CurrentCommittees,
   committeeMembershipInputSchema,
   committeeMembershipTitle,
   getCurrentCommittees,
   getCurrentCommitteesForUpdate,
   listCommitteeMembershipsByTerm,
-  listCommitteeRoles,
   setCommitteeMemberships,
 } from "./domain/committee-memberships";
 export {
@@ -285,6 +283,7 @@ export {
   partitionRoleHistory,
   type RoleHistoryEntry,
 } from "./domain/role-history";
+export { type CommitteeRoleRow, listCommitteeRoles } from "./domain/roles";
 export {
   applyRosterImportAs,
   discardRosterImportAs,

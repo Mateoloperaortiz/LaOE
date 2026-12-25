@@ -19,7 +19,6 @@ import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { committee, committeeMembership, membership, membershipTerm, person } from "../schema";
 import { MEMBERSHIP_STATUSES } from "./access-pure";
-import { type CommitteeRoleRow, listCommitteeRoles } from "./committee-memberships";
 import { listLiveRolesByMembership } from "./committee-role-assignments";
 import { listAllCommittees, liveCommitteeMembershipIn } from "./committees";
 import { isNewAfterReturn, lacksCandidacyApproval, leadershipContext } from "./inhabilities";
@@ -31,6 +30,7 @@ import {
   inhabilityLabels,
 } from "./inhabilities-pure";
 import { honoraryBlockedAmong } from "./membership";
+import { type CommitteeRoleRow, listCommitteeRoles } from "./roles";
 import { committeesToWrite, DIFF_GROUPS, type DiffGroup, diffRoster } from "./roster-diff-pure";
 import {
   ROSTER_FORMATS,
