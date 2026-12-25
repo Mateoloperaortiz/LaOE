@@ -15,7 +15,7 @@ import {
   requestDeletionAs,
   setProbationAs,
 } from "@/modules/people";
-import { membership, membershipTerm, person } from "@/modules/people/schema";
+import { membership, membershipTerm } from "@/modules/people/schema";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
@@ -33,7 +33,9 @@ import {
   firstThenSecond,
   heldThenSettled,
   holdCommand,
+  holdPerson,
   holdTransaction,
+  launch,
   outcome,
   waitingForLock,
   waitingOn,
@@ -181,12 +183,6 @@ const BEHIND = [
   },
 ];
 
-/** Retiene la fila de la persona: quien le escribe algo que la referencia se detiene ahí. */
-const holdPersonRow = (personId: string) =>
-  holdTransaction((tx) =>
-    tx.select({ id: person.id }).from(person).where(eq(person.id, personId)).for("update"),
-  );
-
 /**
  * Detiene al beneficio a media lectura sin tocar `src`: de las tres lecturas de `blockedBenefits`, la
  * segunda es la de las sanciones, y con la tabla tomada en exclusiva se queda esperándola con la
@@ -194,12 +190,6 @@ const holdPersonRow = (personId: string) =>
  */
 const betweenFirstAndSecondRead = () =>
   holdTransaction((tx) => tx.execute(sql`lock table sanction in access exclusive mode`));
-
-/** Lanza sin esperar: si la prueba cae antes de recoger el resultado, el rechazo no queda suelto. */
-function launch<T>(running: Promise<T>): Promise<T> {
-  void running.catch(() => undefined);
-  return running;
-}
 
 describe("un beneficio pedido mientras cambia la condición de la persona", () => {
   beforeEach(truncateAll);
@@ -226,7 +216,7 @@ describe("un beneficio pedido mientras cambia la condición de la persona", () =
       const f = await activeMember();
 
       const results = await firstThenSecond(
-        await holdPersonRow(f.personId),
+        await holdPerson(f.personId),
         () => run(f),
         () => request(f),
       );
@@ -322,7 +312,7 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
     const f = await activeMember();
 
     const results = await firstThenSecond(
-      await holdPersonRow(f.personId),
+      await holdPerson(f.personId),
       () => suspension(f),
       () => requestAval(f),
     );
@@ -335,7 +325,7 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
     const f = await activeMember();
 
     const results = await firstThenSecond(
-      await holdPersonRow(f.personId),
+      await holdPerson(f.personId),
       () =>
         setProbationAs(f.admin, f.personId, f.termId, {
           probation: true,

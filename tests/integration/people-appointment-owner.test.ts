@@ -3,9 +3,9 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { removeAppointmentAs } from "@/modules/people";
 import { appointment } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedAppointment, seedMember, seedTerm } from "../factories";
+import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // DT-146 inciso (b), ADR-122: un cargo se quita desde la ficha de su persona o desde la mesa de su
@@ -31,40 +31,32 @@ async function stillThere(id: string): Promise<boolean> {
   return rows.length === 1;
 }
 
-async function written(): Promise<{ audits: number; events: number }> {
-  const db = getDb();
-  return {
-    audits: (await db.select({ id: auditLog.id }).from(auditLog)).length,
-    events: (await db.select({ id: outbox.id }).from(outbox)).length,
-  };
-}
-
 describe("quitar un cargo desde la página de su dueño", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("desde la ficha de una persona, el cargo de otra responde como si no existiera y no se borra", async () => {
     const f = await setup();
-    const before = await written();
+    const before = await writtenRows();
 
     await expect(
       removeAppointmentAs(admin, f.appointmentId, { personId: f.pageId }),
     ).rejects.toThrow(t("T-032"));
 
     expect(await stillThere(f.appointmentId)).toBe(true);
-    expect(await written()).toEqual(before);
+    expect(await writtenRows()).toEqual(before);
   });
 
   it("desde la mesa de una edición, un cargo que no es de esa mesa tampoco se borra", async () => {
     const f = await setup();
-    const before = await written();
+    const before = await writtenRows();
 
     await expect(
       removeAppointmentAs(admin, f.appointmentId, { editionId: "edicion-de-otra-mesa" }),
     ).rejects.toThrow(t("T-032"));
 
     expect(await stillThere(f.appointmentId)).toBe(true);
-    expect(await written()).toEqual(before);
+    expect(await writtenRows()).toEqual(before);
   });
 
   it("sin dueño, o con uno que no se reconoce, no se quita", async () => {

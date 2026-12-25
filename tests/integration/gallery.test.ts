@@ -23,6 +23,7 @@ import { deleteObject, putObject } from "@/shared/adapters/storage";
 import { DomainError } from "@/shared/lib/errors";
 import { seedMember, seedPermission } from "../factories";
 import { seedSyntheticGallery } from "../factories/gallery";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const keys: string[] = [];
@@ -145,12 +146,7 @@ describe("colección privada de fotos", () => {
     ).metadata();
     expect(metadata).toMatchObject({ format: "webp", width: 300, height: 200 });
     expect(metadata.exif).toBeUndefined();
-    expect(
-      await getDb()
-        .select()
-        .from(auditLog)
-        .where(eq(auditLog.action, "gallery.collection-published")),
-    ).toHaveLength(1);
+    expect(await auditRows("gallery.collection-published")).toHaveLength(1);
   });
 
   it("rechaza no ADMIN, portadas ajenas y variantes no preparadas sin publicar", async () => {

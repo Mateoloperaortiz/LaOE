@@ -1,7 +1,6 @@
-import { and, eq, getTableColumns } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { listResources } from "@/app/admin/_kit/registry";
-import { GET as exportCsv } from "@/app/api/export/[tipo]/route";
 import { GET as exportOwnData } from "@/app/api/mis-datos/route";
 import { closeDb, getDb } from "@/db/client";
 import { callsResource } from "@/modules/crm/admin";
@@ -10,6 +9,8 @@ import { person } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
 import type { AnyResource } from "@/shared/admin-kit/types";
 import { seedMember } from "../factories";
+import { adminActor } from "../factories/actor";
+import { exportAudits, requestExport } from "../helpers/admin-export";
 import { truncateAll } from "./db";
 
 // Un exporte con datos personales pide paso de seguridad reciente y deja su fila de auditoría
@@ -24,15 +25,11 @@ vi.mock("next/headers", () => ({
   headers: async () =>
     new Headers({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.9, 10.0.0.1" }),
 }));
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next: de él la
-// ruta y los recursos solo usan lo que va nombrado acá, de los contratos y del CSV.
-vi.mock("@/shared/admin-kit", async () => {
-  const { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters } = await import(
-    "@/shared/admin-kit/types"
-  );
-  const { toCsv } = await import("@/shared/admin-kit/csv");
-  return { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters, toCsv };
-});
+// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next.
+vi.mock("@/shared/admin-kit", async () => ({
+  ...(await import("@/shared/admin-kit/types")),
+  ...(await import("@/shared/admin-kit/csv")),
+}));
 vi.mock("@/modules/identity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/identity")>()),
   getActor: session.getActor,
@@ -42,27 +39,7 @@ const MINUTE = 60_000;
 
 /** Una sesión de ADMIN cuyo último paso de seguridad fue hace `minutes` minutos. */
 function adminSession(personId: string, minutes: number) {
-  return {
-    personId,
-    email: "admin.exportes@eafit.edu.co",
-    membershipStatus: "ACTIVE",
-    isAdmin: true,
-    permissions: [{ code: "ADMIN", committeeId: null }],
-    otpVerifiedAt: new Date(Date.now() - minutes * MINUTE),
-  };
-}
-
-function requestExport(key: string): Promise<Response> {
-  return exportCsv(new Request(`http://localhost/api/export/${key}`), {
-    params: Promise.resolve({ tipo: key }),
-  });
-}
-
-function exportAudits(key: string) {
-  return getDb()
-    .select({ actorId: auditLog.actorId, after: auditLog.after })
-    .from(auditLog)
-    .where(and(eq(auditLog.action, "export.csv"), eq(auditLog.entityId, key)));
+  return adminActor(personId, { otpVerifiedAt: new Date(Date.now() - minutes * MINUTE) });
 }
 
 describe("exportes del admin con nombres de personas", () => {

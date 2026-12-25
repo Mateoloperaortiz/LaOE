@@ -1,13 +1,11 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   assignStaffAs,
   type CompetitionActor,
   clearRouteMemo,
   clearShowcaseMemo,
-  createCompetitionAs,
   createTeamAs,
   declarePowerAs,
   deliverPowerGrantsAs,
@@ -41,11 +39,10 @@ import {
   competitionResult,
   competitionRotation,
 } from "@/modules/competition/schema";
-import { createEdition } from "@/modules/events/domain/editions";
-import { createEvent } from "@/modules/events/domain/events";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
+import { gamesAdmin, gamesMember, seedTheGames } from "../factories/competition";
 import { heldThenSettled, holdTransaction, outcome } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -54,50 +51,12 @@ import { truncateAll } from "./db";
 // empezar la base, resultado oficial en el mismo libro sin crédito doble, reversión con recálculo,
 // guardas, concurrencia y datos públicos sin ids.
 
-const admin = (personId: string): CompetitionActor => ({ personId, isAdmin: true, ip: "10.0.0.1" });
-const member = (personId: string): CompetitionActor => ({
-  personId,
-  isAdmin: false,
-  ip: "10.0.0.2",
-});
-
-async function seedEdition(): Promise<string> {
-  const evento = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEvent(ctx, {
-      slug: "dias-eafit",
-      name: "Días EAFIT",
-      summary: "",
-      description: "",
-      audience: "PUBLIC",
-      publicationStatus: "PUBLISHED",
-      sortOrder: 1,
-    }),
-  );
-  const edicion = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEdition(ctx, {
-      eventId: evento.id,
-      slug: "2026",
-      name: "2026",
-      description: "",
-      startsAt: new Date("2026-09-28T13:00:00Z"),
-      location: "",
-      publicationStatus: "DRAFT",
-      committeeIds: [],
-    }),
-  );
-  return edicion.id;
-}
-
 /** Seis equipos, tres bases el jueves (la tercera inflable) y la jornada 1 generada. En la rotación 1:
  *  1 contra 6 en la base 1, 3 contra 4 en la base 2 y 2 contra 5 en la inflable. */
 async function seedPowers() {
   const adminId = await seedMember("admin-poderes@example.com");
-  const actor = admin(adminId);
-  const { id } = await createCompetitionAs(actor, {
-    editionId: await seedEdition(),
-    slug: "the-games-2026",
-    name: "The Games 2026",
-  });
+  const actor = gamesAdmin(adminId);
+  const { id } = await seedTheGames(actor);
   const teams: string[] = [];
   for (let n = 1; n <= 6; n++) {
     teams.push((await createTeamAs(actor, id, { number: n, name: `Equipo ${n}` })).id);
@@ -172,7 +131,7 @@ describe("poderes de The Games (ADR-098)", () => {
     const judgeId = await seedMember("juez-poderes@example.com");
     await assignStaffAs(actor, id, { personId: judgeId, role: "JUDGE", baseId: bases[0] });
     await expect(
-      importPowerGrantsAs(member(judgeId), id, { text: "1\tx2\tjueves" }),
+      importPowerGrantsAs(gamesMember(judgeId), id, { text: "1\tx2\tjueves" }),
     ).rejects.toThrow(t("T-2764"));
 
     const bad = await importPowerGrantsAs(actor, id, { text: "1\tx2\tjueves\n7\tx2\tjueves" });
@@ -226,7 +185,7 @@ describe("poderes de The Games (ADR-098)", () => {
     }
     const judgeId = await seedMember("juez-base-1@example.com");
     await assignStaffAs(actor, id, { personId: judgeId, role: "JUDGE", baseId: bases[0] });
-    const judge = member(judgeId);
+    const judge = gamesMember(judgeId);
     const m = await matchupAt(first.id, bases[0] ?? "");
     const inflatable = await matchupAt(first.id, bases[2] ?? "");
     const declare = (who: CompetitionActor, matchupId: string, teamId: string, power: string) =>
@@ -364,7 +323,7 @@ describe("poderes de The Games (ADR-098)", () => {
     await deliverPowerGrantsAs(actor, id, { day: 1 });
     const judgeId = await seedMember("juez-revertir@example.com");
     await assignStaffAs(actor, id, { personId: judgeId, role: "JUDGE", baseId: bases[0] });
-    const judge = member(judgeId);
+    const judge = gamesMember(judgeId);
     await startRotationAs(actor, id, first.id);
     const m = await matchupAt(first.id, bases[0] ?? "");
 
@@ -471,7 +430,7 @@ describe("poderes de The Games (ADR-098)", () => {
     await deliverPowerGrantsAs(actor, id, { day: 1 });
     const judgeId = await seedMember("juez-concurrencia@example.com");
     await assignStaffAs(actor, id, { personId: judgeId, role: "JUDGE", baseId: bases[0] });
-    const judge = member(judgeId);
+    const judge = gamesMember(judgeId);
     await startRotationAs(actor, id, first.id);
     const m = await matchupAt(first.id, bases[0] ?? "");
 

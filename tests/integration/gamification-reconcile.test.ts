@@ -13,11 +13,12 @@ import {
   startReconciliation,
 } from "@/modules/participation/domain/reconciliation";
 import { achievement, boosterItem, checkIn } from "@/modules/participation/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm, seedWordleGame } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Conciliación histórica (ADR-067): el barrido por lotes reconoce insignias por hechos de cualquier
@@ -196,10 +197,7 @@ describe("conciliación histórica", () => {
     expect(run?.status).toBe("FAILED");
     // El SQL se queda, con sus marcadores: es lo que sirve para saber qué falló.
     expect(run?.error).toContain(query);
-    const [audited] = await db()
-      .select()
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "reconciliation.failed"), eq(auditLog.entityId, runId)));
+    const [audited] = await auditRows("reconciliation.failed", runId);
     const auditedError = JSON.stringify(audited?.after);
     expect(auditedError).toContain("Failed query");
     for (const value of values) {

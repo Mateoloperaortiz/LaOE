@@ -6,17 +6,13 @@ import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import { checkinApproved } from "@/domain-events/participation";
 import { permanenceDecided } from "@/domain-events/permanence";
-import {
-  listMessagesFor,
-  saveSubscriptionAs,
-  setMailTransportsForTests,
-  setPushSenderForTests,
-} from "@/modules/comms";
+import { listMessagesFor, setMailTransportsForTests, setPushSenderForTests } from "@/modules/comms";
 import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import type { MailMessage } from "@/shared/adapters/mail";
 import { seedMember, seedTerm } from "../factories";
-import { deferred, waitingForLock } from "../helpers/locks";
+import { fcmEndpoint, mailInto, subscribeDevice } from "../helpers/comms";
+import { deferred, queuedForLock } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -29,7 +25,6 @@ import { truncateAll } from "./db";
 // drena.
 
 const admin = { personId: null, ip: null };
-const endpointOf = (name: string) => `https://fcm.googleapis.com/fcm/send/${name}`;
 
 const mails: MailMessage[] = [];
 const pushes: string[] = [];
@@ -48,11 +43,7 @@ async function throughProvider(endpoint: string | null): Promise<void> {
 
 async function memberWithDevice(name: string): Promise<string> {
   const personId = await seedMember(`${name}@eafit.edu.co`, { firstName: "Nora" });
-  await saveSubscriptionAs(
-    { personId, ip: null },
-    { endpoint: endpointOf(name), keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) } },
-    null,
-  );
+  await subscribeDevice(personId, fcmEndpoint(name));
   return personId;
 }
 
@@ -65,16 +56,11 @@ async function anonymizeWhileSending(personId: string): Promise<void> {
   const hold = deferred<void>();
   providerHold = hold.promise;
   const sending = drainOutbox();
-  let cleaned = false;
   let cleaning: Promise<unknown> = Promise.resolve();
   try {
     await expect.poll(() => providerBusy).toBe(true);
-    cleaning = anonymizePersonAs(admin, personId)
-      .then(() => drainOutbox())
-      .then(() => {
-        cleaned = true;
-      });
-    await expect.poll(async () => cleaned || (await waitingForLock()) > 0).toBe(true);
+    cleaning = anonymizePersonAs(admin, personId).then(() => drainOutbox());
+    await queuedForLock(1, cleaning);
   } finally {
     hold.resolve();
   }
@@ -104,14 +90,10 @@ describe("avisos mientras la persona se anonimiza", () => {
     heldEndpoint = null;
     providerBusy = false;
     setMailTransportsForTests({
-      primary: {
-        name: "resend",
-        send: async (mail) => {
-          await throughProvider(null);
-          mails.push(mail);
-          return { id: `re_${mails.length}` };
-        },
-      },
+      primary: mailInto(mails, async (_mail, call) => {
+        await throughProvider(null);
+        return `re_${call}`;
+      }),
       overflow: null,
     });
     setPushSenderForTests(async (subscription) => {
@@ -159,7 +141,7 @@ describe("avisos mientras la persona se anonimiza", () => {
 
     await anonymizeWhileSending(personId);
 
-    expect(pushes).toEqual([endpointOf("puntos.en.vuelo")]);
+    expect(pushes).toEqual([fcmEndpoint("puntos.en.vuelo")]);
     expect(await listMessagesFor(personId)).toEqual([]);
   });
 
@@ -198,7 +180,7 @@ describe("avisos mientras la persona se anonimiza", () => {
     await warmPool(6);
     const hold = deferred<void>();
     providerHold = hold.promise;
-    heldEndpoint = endpointOf("segunda");
+    heldEndpoint = fcmEndpoint("segunda");
     const sending = drainOutbox();
     let free: string[] = [];
     try {
@@ -218,6 +200,6 @@ describe("avisos mientras la persona se anonimiza", () => {
     await sending;
 
     expect(free.sort()).toEqual([first, third].sort());
-    expect(pushes).toEqual(["primera", "segunda", "tercera"].map(endpointOf));
+    expect(pushes).toEqual(["primera", "segunda", "tercera"].map(fcmEndpoint));
   });
 });

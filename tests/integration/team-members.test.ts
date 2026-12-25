@@ -21,6 +21,7 @@ import {
   seedRule,
   seedTerm,
 } from "../factories";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 async function setup() {
@@ -92,15 +93,9 @@ describe("áreas y acreditación de GT/GAP", () => {
     const after = (await getGroupDetail(s.gap))?.members[0];
     expect(after?.evaluatedAt).toEqual(before?.evaluatedAt);
     expect(after?.evaluation).toBe("GOOD");
-    expect(
-      await getDb().select().from(auditLog).where(eq(auditLog.action, "work-group.evaluated")),
-    ).toHaveLength(1);
-    expect(
-      await getDb().select().from(outbox).where(eq(outbox.eventType, "evaluation.recorded")),
-    ).toHaveLength(1);
-    expect(
-      await getDb().select().from(outbox).where(eq(outbox.eventType, "permanence.recompute")),
-    ).toHaveLength(1);
+    expect(await auditRows("work-group.evaluated")).toHaveLength(1);
+    expect(await outboxRows("evaluation.recorded")).toHaveLength(1);
+    expect(await outboxRows("permanence.recompute")).toHaveLength(1);
   });
   it("rechaza áreas de otro macroevento, permisos insuficientes y término cerrado sin dejar altas parciales", async () => {
     const s = await setup();

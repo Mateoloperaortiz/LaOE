@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { deleteObject, headObject, presignRead, presignUpload } from "@/shared/adapters/storage";
+import { uploadAsBrowser } from "../helpers/media";
 
 // Contra Garage en local (compose): la subida directa del navegador se simula con fetch y FormData.
 
@@ -16,13 +17,11 @@ describe("storage (bucket S3)", () => {
       minBytes: 1,
       maxBytes: 1024,
     });
-    const form = new FormData();
-    for (const [name, value] of Object.entries(upload.fields)) {
-      form.append(name, value);
-    }
-    form.append("file", new Blob(["hola OE"], { type: "text/plain" }), "hola.txt");
-    const response = await fetch(upload.url, { method: "POST", body: form });
-    expect([200, 201, 204]).toContain(response.status);
+    await uploadAsBrowser(upload, {
+      bytes: "hola OE",
+      contentType: "text/plain",
+      filename: "hola.txt",
+    });
 
     const info = await headObject(key);
     expect(info).toMatchObject({ byteSize: 7 });

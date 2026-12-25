@@ -33,6 +33,7 @@ import { itemPattern } from "../helpers/copy";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const db = () => getDb();
@@ -640,10 +641,7 @@ describe("Sudoku con la solución en el servidor", () => {
     if (!result.ok) throw new Error(result.reason);
     await drainOutbox();
 
-    const [event] = await db()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "sudoku.completed"));
+    const [event] = await outboxRows("sudoku.completed");
     if (!event) throw new Error("Evento de prueba ausente");
     await db()
       .update(outbox)

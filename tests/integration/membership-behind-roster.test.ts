@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import {
   applyRosterImportAs,
@@ -7,11 +7,11 @@ import {
   createRosterPreviewAs,
   reactivateMembershipAs,
 } from "@/modules/people";
-import { membership, person } from "@/modules/people/schema";
+import { membership } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedMember, seedTerm } from "../factories";
-import { holdTransaction, outcome, waitingForLock, waitingOn } from "../helpers/locks";
+import { firstThenSecond, holdPerson, outcome } from "../helpers/locks";
 import { truncateAll } from "./db";
 
 // ADR-120, los otros dos caminos del ciclo de membresía: cambiar el estado y reactivar hacen cola
@@ -49,21 +49,11 @@ async function detrasDeLaImportacion(
   });
   // La importación es una sola transacción: da de baja a la primera persona y se queda esperando la
   // fila de la segunda, que alguien retiene, con el candado del ciclo de la primera todavía tomado.
-  const held = await holdTransaction((tx) =>
-    tx.select({ id: person.id }).from(person).where(eq(person.id, sigue)).for("update"),
+  const results = await firstThenSecond(
+    await holdPerson(sigue),
+    () => applyRosterImportAs(admin, jobId),
+    () => command(admin, sale),
   );
-  let results: PromiseSettledResult<unknown>[];
-  try {
-    const importing = applyRosterImportAs(admin, jobId);
-    await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), { timeout: 5_000 });
-    const acting = command(admin, sale);
-    await vi.waitFor(async () => expect(await waitingForLock()).toBe(2), { timeout: 5_000 });
-    held.release();
-    results = await Promise.allSettled([importing, acting]);
-  } finally {
-    held.release();
-    await held.done;
-  }
   return { results, sale };
 }
 

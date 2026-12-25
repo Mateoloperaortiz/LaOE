@@ -33,7 +33,6 @@ import {
 } from "@/modules/people/schema";
 import { conventionalTermDates, findTermByCode, nextTermCode } from "@/modules/terms";
 import { term } from "@/modules/terms/schema";
-import type { MailTransport } from "@/shared/adapters/mail";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import {
@@ -46,6 +45,7 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
+import { mailInto } from "../helpers/comms";
 import { copyPattern, itemPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
@@ -58,12 +58,6 @@ const _admin = { personId: null, ip: null };
 // Regreso previsto dentro de la ventana (ADR-060): en dos meses.
 const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
 const tipoLicencia = tList("T-894")[0];
-
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
-
-function fakeTransport(): MailTransport {
-  return { name: "resend", send: async () => ({ id: "re_ok" }) };
-}
 
 async function activeMember(email: string, slug = "a3") {
   const termId = await seedTerm();
@@ -81,7 +75,7 @@ describe("solicitudes", () => {
   });
 
   it("una decisión con un estado que comms no conoce no se comunica como «no aprobada»", async () => {
-    setMailTransportsForTests({ primary: fakeTransport(), overflow: null });
+    setMailTransportsForTests({ primary: mailInto([]), overflow: null });
     const { personId } = await activeMember("estado.futuro@eafit.edu.co");
     const evento = (status: string, requestId: string) =>
       eventOf(requestDecided, {
@@ -157,7 +151,7 @@ describe("solicitudes", () => {
   });
 
   it("rechazar exige motivo y aprobar una licencia mantiene acceso de consulta y avisa por correo", async () => {
-    setMailTransportsForTests({ primary: fakeTransport(), overflow: null });
+    setMailTransportsForTests({ primary: mailInto([]), overflow: null });
     const { personId, actor } = await activeMember("licencia@eafit.edu.co");
     const gh = await seedMember("gh@eafit.edu.co");
     const created = await createRequestAs(actor, "LEAVE", { reason: "Intercambio", until });
@@ -207,7 +201,7 @@ describe("solicitudes", () => {
   });
 
   it("aprobar un retiro da de baja con los consentimientos de la persona; rechazar guarda el motivo", async () => {
-    setMailTransportsForTests({ primary: fakeTransport(), overflow: null });
+    setMailTransportsForTests({ primary: mailInto([]), overflow: null });
     const { personId, actor } = await activeMember("retiro@eafit.edu.co");
     const gh = await seedMember("gh@eafit.edu.co");
     const created = await createRequestAs(actor, "RESIGNATION", {

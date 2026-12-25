@@ -18,12 +18,12 @@ import {
 import { panalWordScore } from "@/modules/participation/panal-engine";
 import { panalGame, panalWord, pointEntry } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { seedMember, seedPerson } from "../factories";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const db = () => getDb();
@@ -65,9 +65,7 @@ describe("Panal diario persistido", () => {
     const games = await Promise.all(Array.from({ length: 12 }, () => start(id)));
     expect(new Set(games.map((game) => game.id)).size).toBe(1);
     expect(await db().select().from(panalGame)).toHaveLength(1);
-    expect(
-      await db().select().from(auditLog).where(eq(auditLog.action, "panal.started")),
-    ).toHaveLength(1);
+    expect(await auditRows("panal.started")).toHaveLength(1);
   });
 
   it("normaliza y deduplica reintentos concurrentes, sin perder palabras de otras pestañas", async () => {
@@ -109,9 +107,7 @@ describe("Panal diario persistido", () => {
     expect(during).toBe("hizo cola");
     expect(after).toMatchObject({ status: "fulfilled", value: { ok: true, added: false } });
     expect(await db().select().from(panalWord)).toHaveLength(1);
-    expect(
-      await db().select().from(auditLog).where(eq(auditLog.action, "panal.word-found")),
-    ).toHaveLength(0);
+    expect(await auditRows("panal.word-found")).toHaveLength(0);
   });
 
   it("rechaza reglas inválidas, palabras desconocidas y partidas ajenas", async () => {
@@ -160,9 +156,7 @@ describe("Panal diario persistido", () => {
     expect(last).toMatchObject({ game: { complete: true } });
     expect(await credits()).toHaveLength(3);
     expect((await credits()).map((entry) => entry.points).sort()).toEqual([1, 2, 3]);
-    expect(
-      await db().select().from(outbox).where(eq(outbox.eventType, "panal.completed")),
-    ).toHaveLength(1);
+    expect(await outboxRows("panal.completed")).toHaveLength(1);
     await drainOutbox();
     const timeline = await db().select().from(interaction).where(eq(interaction.personId, id));
     expect(timeline.some((row) => JSON.stringify(row.metadata).includes(game.id))).toBe(true);

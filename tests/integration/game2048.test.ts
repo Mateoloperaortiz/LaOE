@@ -27,6 +27,7 @@ import { term } from "@/modules/terms/schema";
 import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const db = () => getDb();
@@ -423,10 +424,7 @@ describe("2048 con replay verificado", () => {
     if (!result.ok) throw new Error(result.reason);
     await drainOutbox();
 
-    const [event] = await db()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "game2048.completed"));
+    const [event] = await outboxRows("game2048.completed");
     if (!event) throw new Error("Evento de prueba ausente");
     await db()
       .update(outbox)

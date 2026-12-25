@@ -23,6 +23,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { fcmEndpoint, pushInto } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -33,12 +34,11 @@ import { truncateAll } from "./db";
 const db = () => getDb();
 const system = { personId: null, ip: null };
 const actor = (personId: string) => ({ personId, ip: null });
-const endpoint = (name: string) => `https://fcm.googleapis.com/fcm/send/${name}`;
 
 async function withDevice(personId: string, name: string): Promise<void> {
   await saveSubscriptionAs(
     actor(personId),
-    { endpoint: endpoint(name), keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) } },
+    { endpoint: fcmEndpoint(name), keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) } },
     null,
   );
 }
@@ -153,10 +153,7 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
   const delivered: string[] = [];
   beforeEach(async () => {
     await truncateAll();
-    setPushSenderForTests(async (subscription) => {
-      delivered.push(subscription.endpoint);
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(pushInto(delivered));
     delivered.length = 0;
   });
   afterAll(async () => {
@@ -278,7 +275,7 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
 
     // Activos y honorarios del comité con dispositivo, también quien lo publicó.
     expect([...delivered].sort()).toEqual(
-      [endpoint("autora"), endpoint("dentro"), endpoint("honoraria")].sort(),
+      [fcmEndpoint("autora"), fcmEndpoint("dentro"), fcmEndpoint("honoraria")].sort(),
     );
     const push = {
       channel: "PUSH",
@@ -329,7 +326,7 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
     await drainOutbox();
 
     expect([...delivered].sort()).toEqual(
-      [endpoint("autora"), endpoint("de-otro"), endpoint("honoraria")].sort(),
+      [fcmEndpoint("autora"), fcmEndpoint("de-otro"), fcmEndpoint("honoraria")].sort(),
     );
     expect(await pushesOf(f.dentro)).toEqual([]);
     expect((await getAnnouncement(id))?.pushCount).toBe(3);

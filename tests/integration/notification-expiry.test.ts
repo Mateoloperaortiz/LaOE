@@ -1,13 +1,11 @@
-import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
-import { deliverNotification, saveSubscriptionAs, setPushSenderForTests } from "@/modules/comms";
+import { deliverNotification, setPushSenderForTests } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
 import { runReminders } from "@/modules/participation";
-import { outbox } from "@/modules/system/schema";
 import {
   seedCommittee,
   seedCommitteeMembership,
@@ -15,8 +13,10 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
+import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { captureLogs, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Un aviso puede traer su vencimiento y, vencido, no se entrega (ADR-122; DT-216, inciso c). El
@@ -43,14 +43,7 @@ const DELIVERED = "notificación entregada";
 
 async function subscribed(email: string): Promise<string> {
   const personId = await seedMember(email);
-  await saveSubscriptionAs(
-    { personId, ip: null },
-    {
-      endpoint: `https://fcm.googleapis.com/fcm/send/${personId}`,
-      keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) },
-    },
-    null,
-  );
+  await subscribeDevice(personId, fcmEndpoint(personId));
   return personId;
 }
 
@@ -81,7 +74,7 @@ function notice(personId: string, dedupeKey: string, expiresAt?: string) {
 }
 
 function notificationRows() {
-  return db().select().from(outbox).where(eq(outbox.eventType, notificationRequested.type));
+  return outboxRows(notificationRequested.type);
 }
 
 describe("el vencimiento de un aviso", () => {
@@ -91,10 +84,7 @@ describe("el vencimiento de un aviso", () => {
     vi.setSystemTime(MORNING_TICK);
     await truncateAll();
     delivered.length = 0;
-    setPushSenderForTests(async (subscription) => {
-      delivered.push(subscription.endpoint);
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(pushInto(delivered));
   });
   afterEach(() => vi.useRealTimers());
   afterAll(async () => {
@@ -138,7 +128,7 @@ describe("el vencimiento de un aviso", () => {
 
     const { lines } = await captureLogs(() => drainOutbox({ now: before }));
 
-    expect(delivered).toEqual([`https://fcm.googleapis.com/fcm/send/${personId}`]);
+    expect(delivered).toEqual([fcmEndpoint(personId)]);
     expect(
       (await db().select().from(message)).map((row) => ({
         personId: row.personId,
@@ -277,7 +267,7 @@ describe("el vencimiento de un aviso", () => {
 
     await drainOutbox({ now: MORNING_TICK });
 
-    expect(delivered).toEqual([`https://fcm.googleapis.com/fcm/send/${personId}`]);
+    expect(delivered).toEqual([fcmEndpoint(personId)]);
     expect((await db().select().from(message)).map((row) => row.dedupeKey)).toEqual([
       `reminder:TODAY:${occasion.id}`,
     ]);

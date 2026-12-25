@@ -3,7 +3,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { closeDb, getDb } from "@/db/client";
 import { interaction, task } from "@/modules/crm/schema";
-import type { Actor } from "@/modules/identity";
 import {
   addCommitteeMemberAs,
   anonymizePersonAs,
@@ -33,6 +32,7 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
+import { memberActor } from "../factories/actor";
 import { copyPattern } from "../helpers/copy";
 import {
   firstThenSecond,
@@ -42,6 +42,7 @@ import {
   waitingOn,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // La dirección del comité por áreas (ADR-058): capacidades derivadas de los cargos, alerta de cargos
@@ -215,10 +216,7 @@ describe("agregar, cargos y pedido de retiro", () => {
     ).rejects.toMatchObject({
       message: expect.stringMatching(copyPattern("T-2212", { nuevo: "Mercadeo" })),
     });
-    const [audit] = await db()
-      .select()
-      .from(auditLog)
-      .where(eq(auditLog.action, "committee-membership.added"))
+    const [audit] = await auditRows("committee-membership.added")
       .orderBy(desc(auditLog.at))
       .limit(1);
     expect(audit?.entityId).toBe(co);
@@ -499,29 +497,14 @@ describe("roles del área de administración", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
 
-  const actorFor = (personId: string): Actor => ({
-    personId,
-    sessionId: "s",
-    email: "x@eafit.edu.co",
-    name: "X",
-    firstName: "X",
-    membershipStatus: "ACTIVE",
-    permissions: [],
-    otpVerifiedAt: new Date(),
-    sessionLastSeenAt: new Date(),
-    sessionRemembered: false,
-    access: "MEMBER",
-    isAdmin: false,
-  });
-
   it("la dirección entra al admin con su comité y sus capacidades; un miembro no", async () => {
     const f = await fixture();
-    const gh = await adminAreaRoles(actorFor(f.gh));
+    const gh = await adminAreaRoles(memberActor(f.gh));
     expect(gh.any).toBe(true);
     expect(
       gh.committees.map((item) => [item.committee.slug, item.capabilities, item.isLeader]),
     ).toEqual([["a3", ["ROSTER", "PERMANENCE"], false]]);
-    const member = await adminAreaRoles(actorFor(f.member));
+    const member = await adminAreaRoles(memberActor(f.member));
     expect(member).toMatchObject({ any: false, committees: [] });
   });
 });

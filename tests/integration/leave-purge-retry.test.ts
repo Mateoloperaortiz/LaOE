@@ -2,9 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { membershipChanged } from "@/domain-events/people";
-import { registerHandler } from "@/jobs/registry";
 import {
-  saveSubscriptionAs,
   setMailTransportsForTests,
   setPushSenderForTests,
   updatePreferencesAs,
@@ -41,8 +39,9 @@ import {
   seedSubmission,
   seedTerm,
 } from "../factories";
+import { fcmEndpoint, flakyNeighbour, subscribeDevice } from "../helpers/comms";
 import { holdCommand, waitingOn } from "../helpers/locks";
-import { drainOutbox } from "../helpers/outbox";
+import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
@@ -53,16 +52,11 @@ import { truncateAll } from "./db";
 // recibir. El poller es el real: corre en serie los handlers de un evento y, si uno falla, lo
 // reintenta completo.
 
-const MINUTE = 60_000;
 const db = () => getDb();
-/** El instante en que el poller ya reintenta un primer fallo: un minuto después (ADR-012). */
-const afterBackoff = () => new Date(Date.now() + 2 * MINUTE);
 const SALIDA = { endReason: "RESIGNATION" as const, memorialConsent: false, contactConsent: false };
 const EMAIL = "vuelve@eafit.edu.co";
 
-/** Cuántas veces más falla el vecino, y cuántas ha corrido. */
-let neighbourFailures = 0;
-let neighbourRuns = 0;
+const neighbour = flakyNeighbour();
 let sequence = 0;
 
 interface Scene {
@@ -98,14 +92,7 @@ async function equip({ board, personId, termId, committeeId }: Scene): Promise<v
   );
   const formId = await seedForm(`inscripcion-${sequence}`);
   await seedSubmission(formId, EMAIL, { personId });
-  await saveSubscriptionAs(
-    { personId, ip: null },
-    {
-      endpoint: `https://fcm.googleapis.com/fcm/send/nora-${sequence}`,
-      keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) },
-    },
-    null,
-  );
+  await subscribeDevice(personId, fcmEndpoint(`nora-${sequence}`));
   await updatePreferencesAs(
     { personId, ip: null },
     {
@@ -185,18 +172,11 @@ describe("los borrados de la baja toleran el reintento", () => {
     // Un vecino de los cinco módulos en el evento de membresía. Importar el drenado ya registró sus
     // handlers, así que este queda al final de la cadena: falla después de que todos borraron, como
     // podría fallar permanence o wallet, que escuchan el mismo evento.
-    registerHandler(membershipChanged.type, async () => {
-      neighbourRuns += 1;
-      if (neighbourFailures > 0) {
-        neighbourFailures -= 1;
-        throw new Error("vecino caído");
-      }
-    });
+    neighbour.listen(membershipChanged);
   });
   beforeEach(async () => {
     await truncateAll();
-    neighbourFailures = 0;
-    neighbourRuns = 0;
+    neighbour.reset();
     setMailTransportsForTests({
       primary: { name: "resend", send: async () => ({ id: "re_baja" }) },
       overflow: null,
@@ -213,7 +193,7 @@ describe("los borrados de la baja toleran el reintento", () => {
     const who = await scene();
     await equip(who);
     await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
-    neighbourFailures = 1;
+    neighbour.failures = 1;
     await drainOutbox({ expectFailures: [membershipChanged] });
     // La baja corrió en los cinco módulos antes de que fallara el vecino: el evento queda en reintento.
     expect(await holdings(who.personId)).toEqual(NOTHING);
@@ -226,12 +206,12 @@ describe("los borrados de la baja toleran el reintento", () => {
     await equip(who);
     await drainOutbox({ expectFailures: [membershipChanged] });
     expect(await holdings(who.personId)).toEqual(EVERYTHING);
-    const runsBeforeRetry = neighbourRuns;
+    const runsBeforeRetry = neighbour.runs;
 
     await drainOutbox({ now: afterBackoff() });
 
     // El evento de la baja volvió a correr entero, y encontró a la persona adentro.
-    expect(neighbourRuns).toBe(runsBeforeRetry + 1);
+    expect(neighbour.runs).toBe(runsBeforeRetry + 1);
     expect(await holdings(who.personId)).toEqual(EVERYTHING);
   });
 
@@ -242,7 +222,7 @@ describe("los borrados de la baja toleran el reintento", () => {
     const who = await scene();
     await equip(who);
     await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
-    neighbourFailures = 1;
+    neighbour.failures = 1;
     await drainOutbox({ expectFailures: [membershipChanged] });
     expect(await holdings(who.personId)).toEqual(NOTHING);
 
@@ -259,11 +239,11 @@ describe("los borrados de la baja toleran el reintento", () => {
     await drainOutbox({ expectFailures: [membershipChanged] });
     const before = await holdings(who.personId);
     expect(before).toEqual(EVERYTHING);
-    const runsBeforeRetry = neighbourRuns;
+    const runsBeforeRetry = neighbour.runs;
 
     await drainOutbox({ now: afterBackoff() });
 
-    expect(neighbourRuns).toBe(runsBeforeRetry + 1);
+    expect(neighbour.runs).toBe(runsBeforeRetry + 1);
     expect(await holdings(who.personId)).toEqual(before);
   });
 
@@ -271,7 +251,7 @@ describe("los borrados de la baja toleran el reintento", () => {
     const who = await scene();
     await equip(who);
     await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
-    neighbourFailures = 1;
+    neighbour.failures = 1;
     await drainOutbox({ expectFailures: [membershipChanged] });
     expect(await holdings(who.personId)).toEqual(NOTHING);
 
@@ -290,7 +270,7 @@ describe("los borrados de la baja toleran el reintento", () => {
   it("una baja nueva después del alta trae su propio evento: lo que el evento atrasado no borró se lo lleva ese", async () => {
     const who = await scene();
     await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
-    neighbourFailures = 1;
+    neighbour.failures = 1;
     await drainOutbox({ expectFailures: [membershipChanged] });
     await reactivateMembershipAs({ personId: who.board, ip: null }, who.personId, {
       reason: "Fue un error",
@@ -320,7 +300,7 @@ describe("los borrados de la baja toleran el reintento", () => {
     const who = await scene();
     await openSession(who.personId);
     await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
-    neighbourFailures = 1;
+    neighbour.failures = 1;
     await drainOutbox({ expectFailures: [membershipChanged] });
     // Con la baja vigente, el primer intento cerró la sesión de antes.
     expect(await sessionIdsOf(who.personId)).toEqual([]);
@@ -339,7 +319,7 @@ describe("los borrados de la baja toleran el reintento", () => {
   it("mientras la baja siga vigente su reintento sigue cerrando sesiones, también la que apareció entre los dos intentos", async () => {
     const who = await scene();
     await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
-    neighbourFailures = 1;
+    neighbour.failures = 1;
     await drainOutbox({ expectFailures: [membershipChanged] });
     await openSession(who.personId);
 

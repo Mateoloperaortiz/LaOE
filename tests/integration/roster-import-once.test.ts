@@ -24,6 +24,7 @@ import { auditLog, importJob, outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { currentTermCode, seedCommittee, seedMember, seedTerm } from "../factories";
+import { holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
@@ -54,8 +55,6 @@ const SWAPPED: Array<RosterColumn | null> = [
 ];
 
 const db = () => getDb();
-
-type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
 function row(firstName: string, email: string): string {
   return `${firstName};Sintética;${email};;Derecho;A3;${currentTermCode()};Activo;`;
@@ -138,46 +137,19 @@ function settled<T>(promise: Promise<T>): Promise<PromiseSettledResult<T>> {
   return Promise.allSettled([promise]).then(([result]) => result);
 }
 
-/** Otra transacción retiene la fila que bloquea `lock` hasta que se suelte. */
-async function hold(
-  lock: (tx: Tx) => Promise<unknown>,
-): Promise<{ pid: number; release: () => Promise<void> }> {
-  let ready: (pid: number) => void = () => {};
-  let release: () => void = () => {};
-  const taken = new Promise<number>((resolve) => {
-    ready = resolve;
-  });
-  const freed = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const done = db().transaction(async (tx) => {
-    await lock(tx);
-    const result = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
-    ready(result.rows[0]?.pid ?? 0);
-    await freed;
-  });
-  return {
-    pid: await taken,
-    release: async () => {
-      release();
-      await done;
-    },
-  };
-}
-
 /**
  * Retiene la fila de una persona: la aplicación que llegue a esa fila se queda ahí, a medias y con el
  * trabajo ya tomado, hasta que se suelte.
  */
 function holdPerson(email: string) {
-  return hold((tx) =>
+  return holdTransaction((tx) =>
     tx.select({ id: person.id }).from(person).where(eq(person.email, email)).for("update"),
   );
 }
 
 /** Retiene el trabajo: quien lo quiera tomar hace fila detrás, en el orden en que llegó. */
 function holdJob(jobId: string) {
-  return hold((tx) =>
+  return holdTransaction((tx) =>
     tx.select({ id: importJob.id }).from(importJob).where(eq(importJob.id, jobId)).for("update"),
   );
 }
@@ -284,7 +256,8 @@ describe("una importación del roster se aplica o se descarta una sola vez", () 
         .poll(async () => over || (await blockedBy(applyingPid)).length > 0, { timeout: 10_000 })
         .toBe(true);
     } finally {
-      await held.release();
+      held.release();
+      await held.done;
     }
 
     expect(await outcomeOf(jobId, [await applying, await discarding])).toEqual({
@@ -365,7 +338,8 @@ describe("una importación del roster se aplica o se descarta una sola vez", () 
         .poll(async () => over || (await blockedBy(applyingPid)).length > 0, { timeout: 10_000 })
         .toBe(true);
     } finally {
-      await held.release();
+      held.release();
+      await held.done;
     }
 
     const applied = await applying;
@@ -392,7 +366,8 @@ describe("una importación del roster se aplica o se descarta una sola vez", () 
       applying = settled(applyRosterImportAs(admin, jobId));
       await expect.poll(async () => blockedBy(remappingPid), { timeout: 10_000 }).toHaveLength(1);
     } finally {
-      await held.release();
+      held.release();
+      await held.done;
     }
 
     expect(rejections([await remapping, await applying])).toEqual([]);
@@ -452,7 +427,8 @@ describe("los permisos de líder se registran sobre la importación ya aplicada"
         .poll(async () => over || (await blockedBy(applyingPid)).length > 0, { timeout: 10_000 })
         .toBe(true);
     } finally {
-      await held.release();
+      held.release();
+      await held.done;
     }
 
     const applied = await applying;

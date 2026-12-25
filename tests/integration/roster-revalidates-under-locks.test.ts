@@ -31,7 +31,9 @@ import {
 import { copyPattern } from "../helpers/copy";
 import {
   firstThenSecond,
+  holdPerson,
   holdTransaction,
+  launch,
   outcome,
   waitingOn,
   waitingWithWritesTo,
@@ -126,12 +128,6 @@ const putOnProbation = (admin: Admin, personId: string, termId: string): Promise
     reason: "Bajo desempeño el semestre pasado",
   });
 
-/** Lanza sin esperar: si la prueba cae antes de recoger el resultado, el rechazo no queda suelto. */
-function launch<T>(running: Promise<T>): Promise<T> {
-  void running.catch(() => undefined);
-  return running;
-}
-
 /** La fila de quien pasaba a honoraria quedó saltada con T-3265 y a ella no se le escribió nada. */
 async function expectRowSkipped(scene: Scenario, imported: PromiseSettledResult<unknown>) {
   const { first, honorary, jobId } = scene;
@@ -201,9 +197,7 @@ async function applyWithRowHeld(
   personId: string,
   meanwhile: () => Promise<unknown>,
 ): Promise<PromiseSettledResult<Awaited<ReturnType<typeof applyRosterImportAs>>>> {
-  const held = await holdTransaction((tx) =>
-    tx.select({ id: person.id }).from(person).where(eq(person.id, personId)).for("update"),
-  );
+  const held = await holdPerson(personId);
   try {
     const importing = launch(applyRosterImportAs(admin, jobId));
     await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), { timeout: 5_000 });

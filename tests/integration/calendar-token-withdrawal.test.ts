@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import {
@@ -18,6 +18,7 @@ import {
 } from "@/modules/people";
 import { membership } from "@/modules/people/schema";
 import { leaveUntilSoon, seedMember } from "../factories";
+import { deferred, type Held, holdTransaction, queuedForLock } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -38,64 +39,18 @@ function tokensOf(personId: string) {
     .where(eq(calendarToken.personId, personId));
 }
 
-function barrier() {
-  let release: () => void = () => {};
-  const promise = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  return { promise, release };
-}
-
-/**
- * Espera a que `count` conexiones hagan cola por un candado; `false` si `settled` termina antes.
- * Cuenta toda sesión de la base que esté esperando, no solo las de esta prueba: vale porque la
- * integración corre en serie, nunca dos corridas a la vez sobre la misma base.
- */
-async function queuedForLock(count: number, settled: Promise<unknown>): Promise<boolean> {
-  let over = false;
-  const finish = () => {
-    over = true;
-  };
-  void settled.then(finish, finish);
-  for (let attempt = 0; attempt < 1000 && !over; attempt += 1) {
-    const result = await db().execute<{ waiting: number }>(
-      sql`select count(*)::int as waiting from pg_stat_activity
-          where datname = current_database() and wait_event_type = 'Lock'`,
-    );
-    if ((result.rows[0]?.waiting ?? 0) >= count) {
-      return true;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  if (!over) {
-    throw new Error(`Ninguna espera llegó a ${count} sesiones en cola por un candado`);
-  }
-  return false;
-}
-
 /**
  * Retiene la fila de la membresía sin cambiarla hasta `release`: quien la quiera escribir espera, y
  * quien lee sin candado sigue viendo el estado de antes.
  */
-async function holdMembership(personId: string): Promise<{ release: () => Promise<void> }> {
-  const held = barrier();
-  const done = barrier();
-  const holding = db().transaction(async (tx) => {
-    await tx
+function holdMembership(personId: string): Promise<Held> {
+  return holdTransaction((tx) =>
+    tx
       .select({ personId: membership.personId })
       .from(membership)
       .where(eq(membership.personId, personId))
-      .for("update");
-    held.release();
-    await done.promise;
-  });
-  await Promise.race([held.promise, holding]);
-  return {
-    release: async () => {
-      done.release();
-      await holding;
-    },
-  };
+      .for("update"),
+  );
 }
 
 /** Con lo que la prueba deshace la transacción que retiene el índice. */
@@ -181,14 +136,14 @@ describe("el token del calendario se retira con la persona", () => {
 
     // Otra transacción ocupa el lugar de la persona en el índice único y no confirma: la escritura
     // del enlace ya leyó la membresía activa y queda esperando justo antes de escribir.
-    const held = barrier();
-    const release = barrier();
+    const held = deferred<void>();
+    const release = deferred<void>();
     const holding = db()
       .transaction(async (tx) => {
         await tx
           .insert(calendarToken)
           .values({ personId, token: "retenido-por-la-prueba-00000000" });
-        held.release();
+        held.resolve();
         await release.promise;
         throw new Release();
       })
@@ -213,7 +168,7 @@ describe("el token del calendario se retira con la persona", () => {
       void leaving.catch(() => {});
       await queuedForLock(2, leaving);
     } finally {
-      release.release();
+      release.resolve();
     }
     await holding;
     await writing;
@@ -249,7 +204,8 @@ describe("el token del calendario se retira con la persona", () => {
       // estaría armando el orden que dice.
       expect(await queuedForLock(2, writing)).toBe(true);
     } finally {
-      await row.release();
+      row.release();
+      await row.done;
     }
     await leaving;
 
@@ -332,7 +288,8 @@ describe("el token del calendario se retira con la persona", () => {
       void pruning.catch(() => {});
       expect(await queuedForLock(2, pruning)).toBe(true);
     } finally {
-      await row.release();
+      row.release();
+      await row.done;
     }
     await returning;
 

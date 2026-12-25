@@ -42,6 +42,7 @@ import {
   seedTerm,
 } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { uploadAsBrowser } from "../helpers/media";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -349,13 +350,8 @@ it("revisión: una evidencia READY no puede sobrescribirse usando el POST origin
     { contentType: "image/webp", byteSize: bytes.byteLength },
     { personId },
   );
-  const post = async () => {
-    const form = new FormData();
-    for (const [key, value] of Object.entries(upload.fields)) form.append(key, value);
-    form.append("file", new Blob([new Uint8Array(bytes)], { type: "image/webp" }), "prueba.webp");
-    const response = await fetch(upload.url, { method: "POST", body: form });
-    expect(response.ok, await response.text()).toBe(true);
-  };
+  const post = () =>
+    uploadAsBrowser(upload, { bytes, contentType: "image/webp", filename: "prueba.webp" });
   let protectedKey = "";
   try {
     await post();

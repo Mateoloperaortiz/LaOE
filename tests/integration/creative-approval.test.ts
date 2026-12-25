@@ -23,10 +23,11 @@ import {
 import { unpublishAnnouncement, updateAnnouncement } from "@/modules/content/domain/announcements";
 import { announcement } from "@/modules/content/schema";
 import { APPOINTMENT_KINDS } from "@/modules/people";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { auditLog } from "@/modules/system/schema";
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t, tLabels } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 beforeEach(truncateAll);
@@ -102,10 +103,7 @@ it("la titular decide una sola vez y el comité recibe el motivo del rechazo", a
   });
   const decisions = await getDb().select().from(auditLog).where(eq(auditLog.entityId, piece.id));
   expect(decisions.filter((row) => row.action === "creative.decided")).toHaveLength(1);
-  const notices = await getDb()
-    .select()
-    .from(outbox)
-    .where(eq(outbox.eventType, "notification.requested"));
+  const notices = await outboxRows("notification.requested");
   expect(notices.map((row) => row.payload)).toContainEqual(
     expect.objectContaining({
       recipients: [{ personId: vp }],

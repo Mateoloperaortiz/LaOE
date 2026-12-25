@@ -17,10 +17,10 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
-import { mobileActorFixture } from "../factories/mobile-actor";
+import { memberActor } from "../factories/actor";
 import { truncateAll } from "./db";
 
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
+vi.mock("next/font/local", () => import("../helpers/next"));
 
 // Calendario personal (ADR-038): el token se crea al primer uso, resuelve a la persona, regenerarlo
 // invalida el anterior; la agenda trae lo general, las asambleas y sus comités.
@@ -76,7 +76,7 @@ describe("agenda de una persona", () => {
     });
     vi.setSystemTime(new Date("2026-11-22T02:00:00Z"));
     const termId = await seedTerm();
-    const actor = mobileActorFixture(await seedMember("agenda-movil@example.org"));
+    const actor = memberActor(await seedMember("agenda-movil@example.org"));
     const activity = await seedOccasion(termId, {
       startsAt: new Date(),
       endsAt: new Date("2026-11-22T03:00:00Z"),

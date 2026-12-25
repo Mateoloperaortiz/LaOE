@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
@@ -34,6 +34,7 @@ import {
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { warmPool } from "../helpers/pool";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Presupuesto del comité (ADR-059, ADR-060): ordinario y extraordinario, aprobaciones antes de
@@ -595,10 +596,7 @@ describe("presupuesto del comité", () => {
     const winner = decisions[outcomes.findIndex((outcome) => outcome.status === "fulfilled")];
     const [row] = await listEventApprovals({ committeeId: a3 });
     expect(row).toMatchObject({ status: winner, decisionNote: winner });
-    const decided = await getDb()
-      .select()
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "event-approval.decided"), eq(auditLog.entityId, aval)));
+    const decided = await auditRows("event-approval.decided", aval);
     expect(decided).toHaveLength(1);
     expect(decided[0]?.after).toMatchObject({ status: winner, note: winner });
   });
