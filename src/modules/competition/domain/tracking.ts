@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { getPeopleByIds } from "@/modules/people";
 import { groupBy } from "@/shared/lib/group-by";
@@ -24,7 +24,7 @@ import {
 
 // Lecturas del seguimiento del registro de resultados (ADR-105). Solo leen: el panel de la operación
 // ve qué bases ya registraron, qué se debe y quién se demora más, con el líder y el calificador de cada
-// base solo por nombre; el líder ve qué rotación cerrada quedó sin su resultado.
+// base solo por nombre.
 
 export interface TrackerBase {
   id: string;
@@ -281,36 +281,4 @@ export async function getRecordingTracker(
       base: baseOf(row.baseId),
     })),
   };
-}
-
-/** Las rotaciones cerradas que quedaron sin el resultado de unas bases, para el aviso del líder. */
-export async function listJudgeDebts(
-  baseIds: string[],
-): Promise<Array<{ matchupId: string; day: Day; number: number; baseName: string }>> {
-  if (baseIds.length === 0) return [];
-  return getDb()
-    .select({
-      matchupId: competitionMatchup.id,
-      day: competitionRotation.day,
-      number: competitionRotation.number,
-      baseName: competitionBase.name,
-    })
-    .from(competitionMatchup)
-    .innerJoin(competitionRotation, eq(competitionRotation.id, competitionMatchup.rotationId))
-    .innerJoin(competitionBase, eq(competitionBase.id, competitionMatchup.baseId))
-    .leftJoin(
-      competitionResult,
-      and(
-        eq(competitionResult.matchupId, competitionMatchup.id),
-        isNull(competitionResult.supersededAt),
-      ),
-    )
-    .where(
-      and(
-        inArray(competitionMatchup.baseId, baseIds),
-        eq(competitionRotation.status, "CLOSED"),
-        isNull(competitionResult.id),
-      ),
-    )
-    .orderBy(asc(competitionRotation.day), asc(competitionRotation.number));
 }

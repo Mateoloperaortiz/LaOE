@@ -47,6 +47,7 @@ export {
   hubStateSchema,
 } from "./domain/hub-pure";
 export { matchupStage, rivalOf, rivalStartsAt, teamOn } from "./domain/judge-pure";
+export { judgeView } from "./domain/judge-reads";
 export { type JuryTeamResult, PODIUM_POINTS, podiumTie } from "./domain/jury-pure";
 export {
   crewByRole,
@@ -121,7 +122,6 @@ export {
   getLiveRotations,
   getRotation,
   getScheduleForValidation,
-  judgeView,
   listPendingMatchups,
   listRotations,
   type MatchupView,
