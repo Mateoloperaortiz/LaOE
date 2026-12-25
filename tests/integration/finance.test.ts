@@ -33,6 +33,7 @@ import {
   seedTerm,
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
+import { rejectionsOf } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -109,7 +110,7 @@ async function approveAtOnce(presi: { personId: string; ip: null }, requests: { 
   const outcomes = await Promise.allSettled(
     requests.map(({ id }) => decideFinancialApprovalAs(presi, id, { decision: "APPROVED" })),
   );
-  const rejections = outcomes.flatMap((item) => (item.status === "rejected" ? [item.reason] : []));
+  const rejections = rejectionsOf(outcomes);
   return { accepted: outcomes.length - rejections.length, rejections };
 }
 
@@ -449,13 +450,11 @@ describe("presupuesto del comité", () => {
     );
 
     expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
-    const rejections = outcomes.filter(
-      (outcome): outcome is PromiseRejectedResult => outcome.status === "rejected",
-    );
+    const rejections = rejectionsOf(outcomes);
     expect(rejections).toHaveLength(1);
     // La que esperó el candado del aval ya lo encontró decidido.
-    expect(rejections[0]?.reason).toBeInstanceOf(DomainError);
-    expect(rejections[0]?.reason).toMatchObject({ message: t("T-2296") });
+    expect(rejections[0]).toBeInstanceOf(DomainError);
+    expect(rejections[0]).toMatchObject({ message: t("T-2296") });
     // Cuál de las dos entra primero no está fijado: el estado, la nota y la auditoría son de esa.
     const winner = decisions[outcomes.findIndex((outcome) => outcome.status === "fulfilled")];
     const [row] = await listEventApprovals({ committeeId: a3 });

@@ -45,7 +45,7 @@ import {
   seedTerm,
   seedWordleGame,
 } from "../factories";
-import { decideInOwnOccasion } from "../helpers/check-ins";
+import { decideInOwnOccasion, seedImportedCheckIn } from "../helpers/check-ins";
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { itemPattern } from "../helpers/copy";
 import { enableGamification, seedTrivia } from "../helpers/gamification";
@@ -80,14 +80,6 @@ async function badgeOf(code: string) {
 
 async function interactionsOf(personId: string) {
   return db().select().from(interaction).where(eq(interaction.personId, personId));
-}
-
-/** Check-in aprobado importado de GHPOINTS (ADR-067: las importadas cuentan como hechos). */
-async function seedImportedCheckIn(occasionId: string, personId: string, at: Date) {
-  const id = await seedCheckIn(occasionId, personId, "APPROVED", { source: "IMPORT", at });
-  const [row] = await db().select().from(checkIn).where(eq(checkIn.id, id));
-  if (!row) throw new Error("seed import");
-  return row;
 }
 
 describe("insignias: hechos", () => {

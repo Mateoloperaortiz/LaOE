@@ -6,7 +6,7 @@ import { committeeMembership, membership, membershipEvent } from "@/modules/peop
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedCommittee, seedMember, seedPerson, seedTerm } from "../factories";
-import { heldThenSettled, holdTransaction } from "../helpers/locks";
+import { heldThenSettled, holdTransaction, rejectionsOf } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
@@ -50,13 +50,11 @@ describe("dar de alta y dar de baja a la misma persona a la vez", () => {
     const outcomes = await Promise.allSettled([admit(), admit()]);
 
     expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-    const rejections = outcomes.filter(
-      (result): result is PromiseRejectedResult => result.status === "rejected",
-    );
+    const rejections = rejectionsOf(outcomes);
     expect(rejections).toHaveLength(1);
     // La que esperó la fila de la persona ya vio la membresía: responde el dominio, no el índice único.
-    expect(rejections[0]?.reason).toBeInstanceOf(DomainError);
-    expect(rejections[0]?.reason).toMatchObject({ message: t("T-986", { nombre: "Ana Doble" }) });
+    expect(rejections[0]).toBeInstanceOf(DomainError);
+    expect(rejections[0]).toMatchObject({ message: t("T-986", { nombre: "Ana Doble" }) });
     const memberships = await membershipsOf(personId);
     expect(memberships).toHaveLength(1);
     const membershipId = memberships[0]?.id ?? "";

@@ -6,31 +6,8 @@ import {
   legacyKey,
   planGhImport,
 } from "../../scripts/lib/ghpoints-plan";
+import { first, ghManifest } from "../helpers/ghpoints";
 
-const manifest = () =>
-  ghManifestSchema.parse({
-    format: "oe-ghpoints/2",
-    batchId: "synthetic-batch",
-    termCode: "2025-2",
-    targetTermId: "term-test",
-    allowOnLeavePoints: true,
-    sources: [{ key: "SOURCE", path: "source.txt", sha256: "0".repeat(64) }],
-    activities: [
-      {
-        key: "ACTIVITY",
-        title: "Actividad sintética",
-        type: "DECORACION",
-        date: "2025-09-08",
-        endDate: "2025-09-10",
-        datePrecision: "DAY",
-        newMembersOnly: true,
-        existingOccasionId: null,
-        sourceKey: "SOURCE",
-        evidenceEvaluation: "GOOD",
-        participants: [{ recordId: "RECORD", email: "person@example.test", sourceRow: 1 }],
-      },
-    ],
-  });
 const snapshot = (): GhSnapshot => ({
   queriedAt: "2025-09-14T18:00:00Z",
   environment: "test",
@@ -63,11 +40,11 @@ const snapshot = (): GhSnapshot => ({
   rules: [],
   generalTableLocked: false,
 });
-const row = (s: GhSnapshot, m = manifest()) => planGhImport(m, s).activities[0]?.rows[0];
+const row = (s: GhSnapshot, m = ghManifest()) => planGhImport(m, s).activities[0]?.rows[0];
 
 describe("preparación de GH Points", () => {
   it("admite la asistencia parcial de una asamblea con su lista y la fila de origen", () => {
-    const m = manifest();
+    const m = ghManifest();
     const a = first(m.activities);
     const parsed = ghManifestSchema.parse({
       ...m,
@@ -98,7 +75,7 @@ describe("preparación de GH Points", () => {
     });
   });
   it("retiene una clasificación que no coincide con las listas o sus fuentes", () => {
-    const m = manifest();
+    const m = ghManifest();
     const a = first(m.activities);
     const p = first(a.participants);
     const firstEvidence = { list: "FIRST", sourceKey: "SOURCE", sourceRow: 7 };
@@ -176,7 +153,7 @@ describe("preparación de GH Points", () => {
     ).toBe(true);
   });
   it("la vista previa separa completas y parciales y conserva la lista acreditada", () => {
-    const m = manifest();
+    const m = ghManifest();
     const a = first(m.activities);
     const p = first(a.participants);
     Object.assign(a, {
@@ -215,7 +192,7 @@ describe("preparación de GH Points", () => {
     });
   });
   it("reconoce una parcial ya excusada sin perder su lista ni cambiar la decisión", () => {
-    const m = manifest();
+    const m = ghManifest();
     const a = first(m.activities);
     Object.assign(a, {
       type: "ASAMBLEA",
@@ -269,7 +246,7 @@ describe("preparación de GH Points", () => {
     expect(row(s, m)?.reason).toBe("EXISTING_ATTENDANCE_CONFLICT");
   });
   it("exige clasificar las asambleas y no admite tipo de asamblea en actividades", () => {
-    const m = manifest(),
+    const m = ghManifest(),
       a = first(m.activities);
     for (const invalid of [
       { ...a, type: "ASAMBLEA", newMembersOnly: false },
@@ -301,7 +278,7 @@ describe("preparación de GH Points", () => {
     ).toThrow("mismo día");
   });
   it("reconoce la asamblea aprobada sin crédito y retiene ledger o tipo incompatibles", () => {
-    const m = manifest(),
+    const m = ghManifest(),
       a = first(m.activities),
       s = snapshot();
     Object.assign(a, {
@@ -353,7 +330,7 @@ describe("preparación de GH Points", () => {
     expect(row(s, m)?.reason).toBe("OCCASION_METADATA_CONFLICT");
   });
   it("retiene asambleas del mismo día sin conciliar y la permanencia cerrada", () => {
-    const m = manifest(),
+    const m = ghManifest(),
       a = first(m.activities),
       s = snapshot();
     Object.assign(a, {
@@ -383,7 +360,7 @@ describe("preparación de GH Points", () => {
     expect(row(s, m)?.reason).toBe("PERMANENCE_CLOSED");
   });
   it("admite varias vueltas adicionales en el lote aunque ya exista otra en el término", () => {
-    const m = manifest(),
+    const m = ghManifest(),
       a = first(m.activities),
       s = snapshot();
     Object.assign(a, {
@@ -421,7 +398,7 @@ describe("preparación de GH Points", () => {
     expect(plan.summary).toMatchObject({ activitiesToCreate: 2, rowsToAdd: 2, pointsToAdd: 0 });
   });
   it("concilia cada vuelta adicional por su referencia y reintenta sin mezclar sus asistencias", () => {
-    const m = manifest();
+    const m = ghManifest();
     const a = first(m.activities);
     Object.assign(a, {
       type: "ASAMBLEA",
@@ -484,7 +461,7 @@ describe("preparación de GH Points", () => {
     expect(first(planGhImport(parsed, s).activities).reason).toBe("OCCASION_CONFLICT");
   });
   it("mantiene una sola elección de junta y exige conciliar la ya existente", () => {
-    const m = manifest();
+    const m = ghManifest();
     const a = first(m.activities);
     Object.assign(a, {
       type: "ASAMBLEA",
@@ -524,14 +501,14 @@ describe("preparación de GH Points", () => {
     const s = snapshot();
     first(s.people).status = "ON_LEAVE";
     expect(row(s)).toMatchObject({ action: "ADD", points: 30, decoration: "ADD_GOOD" });
-    expect(row(s, { ...manifest(), allowOnLeavePoints: false })?.reason).toBe(
+    expect(row(s, { ...ghManifest(), allowOnLeavePoints: false })?.reason).toBe(
       "MEMBER_NOT_ELIGIBLE",
     );
     first(s.people).first_term_id = "older";
     expect(row(s)?.reason).toBe("NEW_MEMBERS_ONLY");
   });
   it("rechaza filas repetidas, fechas invertidas y decoración abierta a veteranos", () => {
-    const m = manifest();
+    const m = ghManifest();
     const a = first(m.activities);
     for (const invalid of [
       { ...a, newMembersOnly: false },
@@ -542,11 +519,13 @@ describe("preparación de GH Points", () => {
   });
   it("retiene desconocidos y rechaza otra base de destino", () => {
     expect(row({ ...snapshot(), people: [] })?.reason).toBe("PERSON_MISSING");
-    expect(() => planGhImport({ ...manifest(), targetTermId: "different" }, snapshot())).toThrow();
+    expect(() =>
+      planGhImport({ ...ghManifest(), targetTermId: "different" }, snapshot()),
+    ).toThrow();
   });
   it("reconoce el crédito existente y no reactiva uno revertido", () => {
     const s = snapshot(),
-      m = manifest(),
+      m = ghManifest(),
       a = first(m.activities);
     s.occasions = [
       {
@@ -626,7 +605,7 @@ describe("preparación de GH Points", () => {
       },
     ];
     expect(row(s)?.reason).toBe("EVIDENCE_MEMBERSHIP_CONFLICT");
-    const m = { ...manifest(), permanenceRules: referenceGeneralRules(3) };
+    const m = { ...ghManifest(), permanenceRules: referenceGeneralRules(3) };
     s.rules = [
       {
         id: "rule-test",
@@ -641,15 +620,9 @@ describe("preparación de GH Points", () => {
   });
   it("el hash ignora la hora de consulta y el orden de claves JSON", () => {
     const s = snapshot(),
-      m = manifest();
+      m = ghManifest();
     expect(planGhImport(m, s).planHash).toBe(
       planGhImport(m, { ...s, queriedAt: "2025-09-14T19:00:00Z" }).planHash,
     );
   });
 });
-
-function first<T>(items: T[]): T {
-  const item = items[0];
-  if (item === undefined) throw new Error("Falta dato sintético");
-  return item;
-}

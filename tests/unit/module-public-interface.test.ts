@@ -599,6 +599,10 @@ const production = PRODUCTION_DIRS.flatMap((dir) => sourceFiles(dir));
 const tests = sourceFiles("tests");
 const today = moduleInterfaces(production, tests);
 
+const indexOf = (module: string) => `src/modules/${module}/index.ts`;
+const unlisted = (key: string) =>
+  `\`${key}\`: knip.ts trae una opción que no está en la lista; entra con su razón, que dice por qué no le quita a knip el \`index.ts\` de un módulo`;
+
 describe("la interfaz pública de los módulos, sobre el código de hoy", () => {
   it("un index.ts exporta lo que producción importa de afuera, más la lista de excepciones: ni un nombre más ni uno menos", () => {
     expect(mismatches(today.modules, EXCEPTIONS)).toEqual([]);
@@ -629,8 +633,6 @@ describe("la interfaz pública de los módulos, sobre el código de hoy", () => 
 
   it("knip.ts trae solo las opciones de la lista, cada una con su razón: una nueva, como exclude, rules, ignore o un plugin, no entra sin decir por qué no le quita a knip el index.ts de un módulo", () => {
     expect(optionMismatches(knipConfig, KNIP_OPTIONS)).toEqual([]);
-    const unlisted = (key: string) =>
-      `\`${key}\`: knip.ts trae una opción que no está en la lista; entra con su razón, que dice por qué no le quita a knip el \`index.ts\` de un módulo`;
     for (const [key, value] of Object.entries({
       exclude: ["exports"],
       ignore: ["tests/fixtures/**"],
@@ -861,7 +863,6 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
       alpha: { "solo-pruebas": "onlyTests" },
       competition: { competition: "quiet" },
     };
-    const index = (module: string) => `src/modules/${module}/index.ts`;
     const elsewhere = ["scripts/bench.ts", "tests/e2e/auth.setup.ts", ".railway/**/*.ts"];
     const stays = (module: string) =>
       `${module}: no tiene nada en «competition» y su \`index.ts\` sigue en \`entry\` de knip, que así no analiza sus exports`;
@@ -870,9 +871,9 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
     const pattern = (entry: string) =>
       `\`${entry}\`: una entrada de knip que alcanza \`src\` nombra el \`index.ts\` de un módulo, no un patrón ni otro archivo`;
     const knip = (...entry: string[]) => ({ entry });
-    expect(entryMismatches(knip(...elsewhere, index("competition")), modules, exceptions)).toEqual(
-      [],
-    );
+    expect(
+      entryMismatches(knip(...elsewhere, indexOf("competition")), modules, exceptions),
+    ).toEqual([]);
     expect(entryMismatches(knip(), ["alpha", "beta", "gamma"], exceptions)).toEqual([]);
 
     expect(entryMismatches(knip("src/modules/*/index.ts"), modules, exceptions)).toEqual([
@@ -900,19 +901,25 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
       "tests/{..,e2e}/src/modules/alpha/index.ts",
       ".",
     ]) {
-      expect(entryMismatches(knip(entry, index("competition")), modules, exceptions)).toEqual([
+      expect(entryMismatches(knip(entry, indexOf("competition")), modules, exceptions)).toEqual([
         pattern(entry),
       ]);
     }
     // Lo que solo importan las pruebas no deja a un módulo de entrada, y escribirle «nadie» tampoco.
-    const both = knip(index("alpha"), index("competition"));
+    const both = knip(indexOf("alpha"), indexOf("competition"));
     expect(entryMismatches(both, modules, exceptions)).toEqual([stays("alpha")]);
     expect(entryMismatches(both, modules, { ...exceptions, alpha: { nadie: "nobody" } })).toEqual([
       stays("alpha"),
     ]);
     expect(
       entryMismatches(
-        knip(index("alpha"), index("beta"), index("gamma"), index("alpha"), index("delta")),
+        knip(
+          indexOf("alpha"),
+          indexOf("beta"),
+          indexOf("gamma"),
+          indexOf("alpha"),
+          indexOf("delta"),
+        ),
         modules,
         exceptions,
       ),
@@ -929,8 +936,7 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
   it("fuera de entry, ninguna opción de knip.ts alcanza el index.ts de un módulo: la entrada de un plugin o de un workspace, también con el sufijo «!» de knip o como ruta absoluta, ignore, la clave de ignoreIssues y un project que lo niega la ponen en rojo; el project que lo incluye y lo que no alcanza ninguno, no", () => {
     const modules = ["alpha", "beta", "competition", "gamma"];
     const exceptions: Exceptions = { competition: { competition: "quiet" } };
-    const index = (module: string) => `src/modules/${module}/index.ts`;
-    const knip = (rest: Record<string, unknown>) => ({ entry: [index("competition")], ...rest });
+    const knip = (rest: Record<string, unknown>) => ({ entry: [indexOf("competition")], ...rest });
     const outside = (pattern: string, where: string, reached: string) =>
       `\`${pattern}\`, en \`${where}\`: fuera de \`entry\`, nada en knip.ts alcanza el \`index.ts\` de un módulo (${reached}), o knip deja de analizar sus exports`;
     const check = (rest: Record<string, unknown>) =>
@@ -944,9 +950,9 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
     ]);
     // El patrón se lee como lo lee knip antes de expandirlo: el `!` del final es su sufijo de
     // producción, que fuera de ese modo no cuenta, y una ruta absoluta nombra el mismo archivo.
-    const absolute = `${process.cwd()}/${index("alpha")}`;
+    const absolute = `${process.cwd()}/${indexOf("alpha")}`;
     for (const [pattern, reached] of [
-      [`${index("alpha")}!`, "alpha"],
+      [`${indexOf("alpha")}!`, "alpha"],
       ["src/modules/*/index.ts!", "alpha, beta, competition, gamma"],
       [absolute, "alpha"],
       [`${absolute}!`, "alpha"],
@@ -959,9 +965,9 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
       ]);
     }
     // Una ruta absoluta de otra raíz no es de esta casa.
-    expect(check({ next: { entry: [`/otra-casa/${index("alpha")}`] } })).toEqual([]);
-    expect(check({ ignore: [index("alpha")] })).toEqual([
-      outside(index("alpha"), "ignore", "alpha"),
+    expect(check({ next: { entry: [`/otra-casa/${indexOf("alpha")}`] } })).toEqual([]);
+    expect(check({ ignore: [indexOf("alpha")] })).toEqual([
+      outside(indexOf("alpha"), "ignore", "alpha"),
     ]);
     // Tampoco el del módulo quieto: fuera de `entry` no hay excepción.
     expect(check({ ignore: "src/modules/c*/**" })).toEqual([
@@ -1002,8 +1008,6 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
       "compilers › css": "Solo recibe archivos `.css`.",
     };
     const config = { entry: ["scripts/bench.ts"], compilers: { css: (text: string) => text } };
-    const unlisted = (key: string) =>
-      `\`${key}\`: knip.ts trae una opción que no está en la lista; entra con su razón, que dice por qué no le quita a knip el \`index.ts\` de un módulo`;
     const stale = (key: string) => `\`${key}\`: sobra en la lista: knip.ts ya no trae esa opción`;
     expect(optionMismatches(config, admitted)).toEqual([]);
 

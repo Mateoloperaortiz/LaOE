@@ -15,7 +15,8 @@ import {
 import { achievement, boosterItem, checkIn } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { seedCheckIn, seedMember, seedOccasion, seedTerm, seedWordleGame } from "../factories";
+import { seedMember, seedOccasion, seedTerm, seedWordleGame } from "../factories";
+import { seedImportedCheckIn } from "../helpers/check-ins";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows, outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
@@ -27,13 +28,6 @@ import { db, truncateAll } from "./db";
 async function startRun(mode: "DRY_RUN" | "APPLY"): Promise<string> {
   const { id } = await runCommand(SYSTEM_ACTOR, (ctx) => startReconciliation(ctx, { mode }));
   return id;
-}
-
-async function seedImportedCheckIn(occasionId: string, personId: string, at: Date) {
-  const id = await seedCheckIn(occasionId, personId, "APPROVED", { source: "IMPORT", at });
-  const [row] = await db().select().from(checkIn).where(eq(checkIn.id, id));
-  if (!row) throw new Error("seed import");
-  return row;
 }
 
 async function seedWordleWin(personId: string, termId: string, at: Date) {

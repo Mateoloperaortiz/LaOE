@@ -16,7 +16,7 @@ import { computePerson, loadPeopleFacts, loadTermFacts } from "@/modules/permane
 import { referenceGeneralRules } from "@/modules/permanence/domain/templates";
 import { permanenceRule, workGroupMembership } from "@/modules/permanence/schema";
 import { applyGhImport, previewGhImport } from "../../scripts/lib/ghpoints-db";
-import { GhImportError, type GhManifest, ghManifestSchema } from "../../scripts/lib/ghpoints-plan";
+import { GhImportError, type GhManifest } from "../../scripts/lib/ghpoints-plan";
 import {
   seedCommittee,
   seedCommitteeMembership,
@@ -25,6 +25,8 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { first, ghManifest } from "../helpers/ghpoints";
+import { rejectionsOf } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -38,30 +40,7 @@ beforeEach(async () => {
   await seedPermission(actorId, "ADMIN");
   personId = await seedPerson("person@example.test");
   await seedMembership(personId, termId, "ON_LEAVE");
-  m = ghManifestSchema.parse({
-    format: "oe-ghpoints/2",
-    batchId: "synthetic-batch",
-    termCode: "2025-2",
-    targetTermId: termId,
-    allowOnLeavePoints: true,
-    sources: [{ key: "SOURCE", path: "source.txt", sha256: "0".repeat(64) }],
-    activities: [
-      {
-        key: "ACTIVITY",
-        title: "Actividad sintética",
-        type: "DECORACION",
-        date: "2025-09-08",
-        endDate: "2025-09-10",
-        datePrecision: "DAY",
-        newMembersOnly: true,
-        existingOccasionId: null,
-        sourceKey: "SOURCE",
-        evidenceEvaluation: "GOOD",
-        participants: [{ recordId: "RECORD", email: "person@example.test", sourceRow: 1 }],
-      },
-    ],
-    permanenceRules: referenceGeneralRules(3),
-  });
+  m = ghManifest({ targetTermId: termId, permanenceRules: referenceGeneralRules(3) });
 });
 afterEach(() => vi.restoreAllMocks());
 afterAll(closeDb);
@@ -370,8 +349,8 @@ describe("importación administrativa de GH Points", () => {
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     // La que esperó el candado de las tablas ya ve la carga de la otra: la rechaza el plan, no un índice.
-    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
-    expect(rejected[0]?.reason).toBeInstanceOf(GhImportError);
+    const rejected = rejectionsOf(results);
+    expect(rejected[0]).toBeInstanceOf(GhImportError);
     expect(await getDb().select().from(pointEntry)).toHaveLength(1);
   });
   it("revierte todo el lote si falla un crédito después de otra asistencia", async () => {
@@ -411,9 +390,3 @@ describe("importación administrativa de GH Points", () => {
     ).resolves.toBeNull();
   });
 });
-
-function first<T>(items: T[]): T {
-  const item = items[0];
-  if (item === undefined) throw new Error("Falta dato sintético");
-  return item;
-}

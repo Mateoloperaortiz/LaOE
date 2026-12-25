@@ -24,7 +24,8 @@ import { membership, person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { seedCommittee, seedCredential, seedMembership, seedPerson, seedTerm } from "../factories";
+import { seedCommittee, seedCredential } from "../factories";
+import { seedAccount } from "../helpers/accounts";
 import {
   backendPid,
   deferred,
@@ -44,18 +45,28 @@ import { db, truncateAll } from "./db";
 
 const CLAVE = "trapecio verde 41";
 
-async function seedMember(
-  email: string,
-  status: "ACTIVE" | "INACTIVE" = "ACTIVE",
-): Promise<string> {
-  const termId = await seedTerm("2026-2", { startsOn: "2026-07-13", endsOn: "2026-12-05" });
-  // Quien salió queda exalumno, como lo deja la baja.
-  const personId = await seedPerson(email, {
-    firstName: "Camila",
-    ...(status === "INACTIVE" ? { stage: "ALUMNI" as const } : {}),
-  });
-  await seedMembership(personId, termId, status);
-  return personId;
+/** El nombre sale en el enlace y en su auditoría. */
+const seedMember = (email: string, status?: "ACTIVE" | "INACTIVE") =>
+  seedAccount(email, status, "Camila");
+
+const DEPARTURE = {
+  endReason: "RESIGNATION",
+  memorialConsent: false,
+  contactConsent: false,
+} as const;
+
+async function linksOf(personId: string): Promise<number> {
+  const rows = await db().select().from(accessGrant).where(eq(accessGrant.personId, personId));
+  return rows.length;
+}
+
+async function permissionOf(personId: string): Promise<string> {
+  const [row] = await db()
+    .select({ id: permission.id })
+    .from(permission)
+    .where(eq(permission.personId, personId));
+  if (!row) throw new Error("permiso");
+  return row.id;
 }
 
 /** Un comité sin publicar, que es como nace una fila de `committee`. */
@@ -486,11 +497,6 @@ describe("enlace de acceso", () => {
   describe("conceder un permiso deja sin enlace a quien lo recibe", () => {
     const DESTINO = "destino@eafit.edu.co";
 
-    async function linksOf(personId: string): Promise<number> {
-      const rows = await db().select().from(accessGrant).where(eq(accessGrant.personId, personId));
-      return rows.length;
-    }
-
     it("el enlace que la junta emitió antes de la concesión ya no abre ni fija contraseña", async () => {
       const junta = await seedMemberWith("junta@eafit.edu.co", "BOARD");
       const destino = await seedMember(DESTINO);
@@ -583,33 +589,12 @@ describe("enlace de acceso", () => {
   // dos comandos escrito y sin confirmar.
   describe("mientras dan de baja al destinatario o le revocan un permiso a quien emite", () => {
     const DESTINO = "destino.carrera@eafit.edu.co";
-    const BAJA = {
-      endReason: "RESIGNATION",
-      memorialConsent: false,
-      contactConsent: false,
-    } as const;
-    const system = SYSTEM_ACTOR;
-
-    async function linksOf(personId: string): Promise<number> {
-      const rows = await db().select().from(accessGrant).where(eq(accessGrant.personId, personId));
-      return rows.length;
-    }
-
     async function statusOf(personId: string) {
       const [row] = await db()
         .select({ status: membership.status })
         .from(membership)
         .where(eq(membership.personId, personId));
       return row?.status;
-    }
-
-    async function boardPermissionOf(personId: string): Promise<string> {
-      const [row] = await db()
-        .select({ id: permission.id })
-        .from(permission)
-        .where(eq(permission.personId, personId));
-      if (!row) throw new Error("permiso");
-      return row.id;
     }
 
     /** La emisión de la junta para esa persona: «emitió» o el error con que se rechazó. */
@@ -630,7 +615,7 @@ describe("enlace de acceso", () => {
     it("la emisión que llega mientras dan de baja al destinatario espera, y se rechaza con la baja ya puesta", async () => {
       const junta = await seedMemberWith("junta@eafit.edu.co", "BOARD");
       const destino = await seedMember(DESTINO);
-      const held = await holdCommand(system, (ctx) => endMembership(ctx, destino, BAJA));
+      const held = await holdCommand(SYSTEM_ACTOR, (ctx) => endMembership(ctx, destino, DEPARTURE));
       const emision = issuing(junta, destino);
 
       const how = await whileHeld(held, emision.run);
@@ -648,7 +633,7 @@ describe("enlace de acceso", () => {
       );
 
       const how = await whileHeld(held, async () => {
-        await endMembershipAs(system, destino, BAJA);
+        await endMembershipAs(SYSTEM_ACTOR, destino, DEPARTURE);
         await drainOutbox();
       });
 
@@ -660,8 +645,8 @@ describe("enlace de acceso", () => {
     it("la emisión que llega mientras le revocan el permiso a quien emite espera, y se rechaza sin ese permiso", async () => {
       const junta = await seedMemberWith("junta@eafit.edu.co", "BOARD");
       const colega = await seedMemberWith("colega@eafit.edu.co", "BOARD");
-      const permissionId = await boardPermissionOf(junta);
-      const held = await holdCommand(system, (ctx) => revokePermission(ctx, permissionId));
+      const permissionId = await permissionOf(junta);
+      const held = await holdCommand(SYSTEM_ACTOR, (ctx) => revokePermission(ctx, permissionId));
       const emision = issuing(junta, colega);
 
       const how = await whileHeld(held, emision.run);
@@ -674,13 +659,13 @@ describe("enlace de acceso", () => {
     it("la revocación que llega mientras quien pierde el permiso emite espera, y el enlace que ya había emitido sigue (decisión abierta 68)", async () => {
       const junta = await seedMemberWith("junta@eafit.edu.co", "BOARD");
       const colega = await seedMemberWith("colega@eafit.edu.co", "BOARD");
-      const permissionId = await boardPermissionOf(junta);
+      const permissionId = await permissionOf(junta);
       const held = await holdCommand({ personId: junta, ip: null }, (ctx) =>
         issueAccessGrant(ctx, { personId: colega, kind: "RECOVERY" }),
       );
 
       const how = await whileHeld(held, () =>
-        runCommand(system, (ctx) => revokePermission(ctx, permissionId)),
+        runCommand(SYSTEM_ACTOR, (ctx) => revokePermission(ctx, permissionId)),
       );
 
       expect(how).toBe("hizo cola");
@@ -740,22 +725,6 @@ describe("enlace de acceso", () => {
   // ADR-122, «Revocar un permiso»: la fila se vuelve a leer con el candado tomado, y el último
   // ADMIN se cuenta con las revocaciones de ADMIN de a una (05-acceso.md, T-266).
   describe("revocar un permiso a la vez que otra revocación o que la baja", () => {
-    const BAJA = {
-      endReason: "RESIGNATION",
-      memorialConsent: false,
-      contactConsent: false,
-    } as const;
-    const system = SYSTEM_ACTOR;
-
-    async function permissionOf(personId: string): Promise<string> {
-      const [row] = await db()
-        .select({ id: permission.id })
-        .from(permission)
-        .where(eq(permission.personId, personId));
-      if (!row) throw new Error("permiso");
-      return row.id;
-    }
-
     /** Cuántas veces quedó dicho que ese permiso se revocó: en la auditoría y en los eventos. */
     async function revocations(permissionId: string) {
       const audits = await auditRows("permission.revoked", permissionId);
@@ -769,10 +738,10 @@ describe("enlace de acceso", () => {
     it("la segunda revocación del mismo permiso espera a la primera y termina sin auditar ni emitir otra vez", async () => {
       const junta = await seedMemberWith("junta@eafit.edu.co", "BOARD");
       const permissionId = await permissionOf(junta);
-      const held = await holdCommand(system, (ctx) => revokePermission(ctx, permissionId));
+      const held = await holdCommand(SYSTEM_ACTOR, (ctx) => revokePermission(ctx, permissionId));
 
       const how = await whileHeld(held, () =>
-        runCommand(system, (ctx) => revokePermission(ctx, permissionId)),
+        runCommand(SYSTEM_ACTOR, (ctx) => revokePermission(ctx, permissionId)),
       );
 
       expect(how).toBe("hizo cola");
@@ -782,10 +751,10 @@ describe("enlace de acceso", () => {
     it("la revocación que llega mientras dan de baja a quien lo pierde espera, y el permiso queda revocado una sola vez", async () => {
       const junta = await seedMemberWith("junta@eafit.edu.co", "BOARD");
       const permissionId = await permissionOf(junta);
-      const held = await holdCommand(system, (ctx) => endMembership(ctx, junta, BAJA));
+      const held = await holdCommand(SYSTEM_ACTOR, (ctx) => endMembership(ctx, junta, DEPARTURE));
 
       const how = await whileHeld(held, () =>
-        runCommand(system, (ctx) => revokePermission(ctx, permissionId)),
+        runCommand(SYSTEM_ACTOR, (ctx) => revokePermission(ctx, permissionId)),
       );
       await drainOutbox();
 
@@ -801,11 +770,11 @@ describe("enlace de acceso", () => {
       const dos = await seedMemberWith("admin.dos@eafit.edu.co", "ADMIN");
       const first = await permissionOf(uno);
       const second = await permissionOf(dos);
-      const held = await holdCommand(system, (ctx) => revokePermission(ctx, first));
+      const held = await holdCommand(SYSTEM_ACTOR, (ctx) => revokePermission(ctx, first));
       const answer: { error: unknown } = { error: null };
 
       const how = await whileHeld(held, () =>
-        runCommand(system, (ctx) => revokePermission(ctx, second)).catch((error: unknown) => {
+        runCommand(SYSTEM_ACTOR, (ctx) => revokePermission(ctx, second)).catch((error: unknown) => {
           answer.error = error;
         }),
       );
@@ -820,10 +789,10 @@ describe("enlace de acceso", () => {
       const dos = await seedMemberWith("admin.dos@eafit.edu.co", "ADMIN");
       const first = await permissionOf(uno);
       const second = await permissionOf(dos);
-      const held = await holdCommand(system, (ctx) => revokePermission(ctx, first));
+      const held = await holdCommand(SYSTEM_ACTOR, (ctx) => revokePermission(ctx, first));
 
       const how = await whileHeld(held, async () => {
-        await endMembershipAs(system, dos, BAJA);
+        await endMembershipAs(SYSTEM_ACTOR, dos, DEPARTURE);
         await drainOutbox();
       });
 

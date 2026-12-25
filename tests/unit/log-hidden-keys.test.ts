@@ -261,12 +261,13 @@ describe("lo que se interpola en el mensaje, a cualquier profundidad", () => {
   });
 });
 
+const sessionHeaders = () => ({ cookie: SECRET, authorization: SECRET, accept: "text/html" });
+
 // DT-347: las dos cabeceras de sesión llegan al registro por tres caminos, y solo el de la línea
 // tenía prueba (arriba, «las cabeceras de sesión de un request»). Los otros dos quedaron fijados en
 // el ciclo 15 sobre las rutas `req.headers.cookie` y `req.headers.authorization` de pino, antes de
 // pasarle esa parte al paso propio (ADR-127).
 describe("las dos cabeceras de sesión, por cada camino por donde llegan al registro", () => {
-  const sessionHeaders = () => ({ cookie: SECRET, authorization: SECRET, accept: "text/html" });
   const HIDDEN_HEADERS = { cookie: "[oculto]", authorization: "[oculto]", accept: "text/html" };
 
   it("en el `req` que fija un logger hijo, y en el que fija el hijo de un hijo", async () => {
@@ -547,7 +548,6 @@ describe("los valores de un error no llegan al mensaje por ningún otro camino",
 // `req`. Salieron: el código de `err` y las dos cabeceras de sesión los decide el paso propio.
 describe("pino se queda con las cuatro claves sueltas, y `err` y `req` salen como cualquier otra clave", () => {
   const AB = { type: "Buffer", data: [97, 98] };
-  const sessionHeaders = () => ({ cookie: SECRET, authorization: SECRET, accept: "text/html" });
 
   it("un Buffer como `err` de una línea sale con su contenido", async () => {
     const lines = await written(() => {

@@ -39,18 +39,21 @@ function withUnreadableMessage(): Error {
   });
 }
 
+const refuse = (): never => {
+  throw new Error("no me leas");
+};
+/** Lanza con cualquier cosa que le pregunten al objeto. */
+const REFUSES = {
+  get: refuse,
+  has: refuse,
+  ownKeys: refuse,
+  getPrototypeOf: refuse,
+  getOwnPropertyDescriptor: refuse,
+};
+
 /** Un error que lanza con cualquier cosa que le pregunten. */
 function unreadable(): Error {
-  const refuse = (): never => {
-    throw new Error("no me leas");
-  };
-  return new Proxy(new Error("mensaje de origen"), {
-    get: refuse,
-    has: refuse,
-    ownKeys: refuse,
-    getPrototypeOf: refuse,
-    getOwnPropertyDescriptor: refuse,
-  });
+  return new Proxy(new Error("mensaje de origen"), REFUSES);
 }
 
 /** Las tres formas en que un error llega a una línea: bajo `err` con mensaje, solo, y bajo `err` sin mensaje. */
@@ -428,22 +431,8 @@ describe("un logger hijo y las dos lecturas del error tampoco lanzan", () => {
   const child = (parent: typeof logger, bindings: unknown) =>
     parent.child(bindings as pino.Bindings);
 
-  const refuse = (): never => {
-    throw new Error("no me leas");
-  };
-
   /** Un objeto que lanza con cualquier cosa que le pregunten. */
-  const unreadableObject = () =>
-    new Proxy(
-      { pedido: "p-1" },
-      {
-        get: refuse,
-        has: refuse,
-        ownKeys: refuse,
-        getPrototypeOf: refuse,
-        getOwnPropertyDescriptor: refuse,
-      },
-    );
+  const unreadableObject = () => new Proxy({ pedido: "p-1" }, REFUSES);
 
   /** Un objeto con una clave que lanza al leerla. */
   const withUnreadableKey = () => ({

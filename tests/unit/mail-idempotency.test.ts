@@ -3,6 +3,7 @@ import type { CreateEmailResponse } from "resend";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConsoleTransport, ResendTransport, SesTransport } from "@/shared/adapters/mail";
 import { logger } from "@/shared/log";
+import { resendFailure } from "../helpers/resend";
 
 // La clave de idempotencia del proveedor (ADR-116): Resend la recibe en el encabezado
 // `Idempotency-Key`, que es como su API la documenta; SES y la consola la ignoran.
@@ -70,14 +71,9 @@ describe("Resend: clave de idempotencia", () => {
   });
 
   it("los reintentos de ráfaga repiten la misma clave", async () => {
-    const limited: CreateEmailResponse = {
-      data: null,
-      error: { name: "rate_limit_exceeded", message: "error de prueba", statusCode: 429 },
-      headers: { "retry-after": "1" },
-    };
     const send = vi
       .fn<(_message: unknown, _options?: unknown) => Promise<CreateEmailResponse>>()
-      .mockResolvedValueOnce(limited)
+      .mockResolvedValueOnce(resendFailure("rate_limit_exceeded", { "retry-after": "1" }))
       .mockResolvedValue({ data: { id: "email-prueba" }, error: null, headers: null });
     const wait = vi.fn<(_: number) => Promise<void>>().mockResolvedValue(undefined);
     const mail = new ResendTransport("re_prueba", FROM, { send, wait });

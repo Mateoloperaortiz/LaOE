@@ -15,11 +15,11 @@ import {
   listGamerHistoryFor,
   loadGamerParticipations,
 } from "@/modules/participation/domain/gamer";
-import { balanceFor, creditGame } from "@/modules/participation/domain/ledger";
+import { balanceFor } from "@/modules/participation/domain/ledger";
 import { pointEntry } from "@/modules/participation/schema";
 import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { membership } from "@/modules/people/schema";
-import { closeTermPoints, lockOpenTermPoints } from "@/modules/terms";
+import { closeTermPoints } from "@/modules/terms";
 import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import {
@@ -32,6 +32,7 @@ import {
   seedTermStanding,
   seedWordleGame,
 } from "../factories";
+import { creditGameOf } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
 import { db, truncateAll } from "./db";
 
@@ -69,13 +70,6 @@ async function legacy(
   return row.id;
 }
 
-async function credit(input: Parameters<typeof creditGame>[1]) {
-  await runCommand({ personId: input.personId, ip: null }, async (ctx) => {
-    await lockOpenTermPoints(ctx.tx, input.termId);
-    await creditGame(ctx, input);
-  });
-}
-
 describe("temporada gamer persistida", () => {
   beforeEach(async () => {
     await truncateAll();
@@ -97,7 +91,7 @@ describe("temporada gamer persistida", () => {
       rulesVersion: "test",
     });
     for (const checkpoint of [1, 2, 3] as const) {
-      await credit({
+      await creditGameOf({
         personId,
         termId,
         game: "PANAL",
@@ -113,7 +107,7 @@ describe("temporada gamer persistida", () => {
       });
     }
     const wordleId = await seedWordleGame(personId, termId, "2026-09-15", { status: "WON" });
-    await credit({
+    await creditGameOf({
       personId,
       termId,
       game: "WORDLE",
@@ -151,7 +145,7 @@ describe("temporada gamer persistida", () => {
     const termId = await seedTerm("2026-2");
     const personId = await player(termId);
     const wordleId = await seedWordleGame(personId, termId, "2026-09-15", { status: "WON" });
-    await credit({
+    await creditGameOf({
       personId,
       termId,
       game: "WORDLE",

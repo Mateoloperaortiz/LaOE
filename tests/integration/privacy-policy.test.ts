@@ -32,9 +32,7 @@ import {
 import { openForm } from "../helpers/forms";
 import { db, truncateAll } from "./db";
 
-async function setPolicy(version: string): Promise<void> {
-  await seedConfig("privacy.policyVersion", version);
-}
+const setPolicy = (version: string) => seedConfig("privacy.policyVersion", version);
 
 describe("política pendiente (ADR-039)", () => {
   beforeEach(truncateAll);

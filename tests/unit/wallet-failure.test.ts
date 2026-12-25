@@ -4,6 +4,7 @@ import { ForbiddenError } from "@/modules/identity/domain/errors";
 import { walletFailure } from "@/modules/wallet/domain/failure";
 import { WalletError } from "@/shared/adapters/wallet-error";
 import { DomainError } from "@/shared/lib/errors";
+import { withCode } from "../helpers/log-fixtures";
 
 // Lo que es seguro registrar de un carnet que no se pudo emitir (ADR-120). Que el dominio lance de
 // verdad estas clases lo fijan `tests/integration/wallet-google.test.ts` y
@@ -12,8 +13,6 @@ vi.mock("@/modules/identity", async () => {
   const { ForbiddenError } = await import("@/modules/identity/domain/errors");
   return { ForbiddenError };
 });
-
-const withCode = (message: string, code: unknown) => Object.assign(new Error(message), { code });
 
 describe("lo que se registra de un carnet que no se pudo emitir", () => {
   it("de un error de billetera sale su motivo, y el estado solo si el proveedor respondió", () => {

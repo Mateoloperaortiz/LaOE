@@ -9,7 +9,8 @@ import { findPasswordHash } from "@/modules/identity/domain/password";
 import { createSession, resolveActor } from "@/modules/identity/domain/session";
 import { accessGrant, session } from "@/modules/identity/schema";
 import { endMembershipAs } from "@/modules/people";
-import { seedCredential, seedMembership, seedPerson, seedTerm } from "../factories";
+import { seedCredential, seedPerson } from "../factories";
+import { seedAccount } from "../helpers/accounts";
 import { deliver, drainOutbox } from "../helpers/outbox";
 import { db, truncateAll } from "./db";
 
@@ -21,9 +22,7 @@ const sessionRowsOf = (personId: string) =>
   db().select({ id: session.id }).from(session).where(eq(session.personId, personId));
 
 async function seedMember(email: string): Promise<string> {
-  const termId = await seedTerm("2026-2", { startsOn: "2026-07-13", endsOn: "2026-12-05" });
-  const personId = await seedPerson(email, { firstName: "Salida" });
-  await seedMembership(personId, termId);
+  const personId = await seedAccount(email, "ACTIVE", "Salida");
   await seedCredential(personId, CLAVE);
   return personId;
 }

@@ -12,7 +12,7 @@ import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedChallenge, seedMember, seedTerm } from "../factories";
 import { enableGamification } from "../helpers/gamification";
-import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
+import { firstThenSecond, holdTransaction, outcome, rejectionsOf } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
@@ -100,12 +100,10 @@ function loserOf(outcomes: PromiseSettledResult<unknown>[]): string {
   expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(
     outcomes.length - 1,
   );
-  const rejections = outcomes.filter(
-    (result): result is PromiseRejectedResult => result.status === "rejected",
-  );
+  const rejections = rejectionsOf(outcomes);
   expect(rejections).toHaveLength(1);
-  expect(rejections[0]?.reason).toBeInstanceOf(DomainError);
-  return (rejections[0]?.reason as DomainError).message;
+  expect(rejections[0]).toBeInstanceOf(DomainError);
+  return (rejections[0] as DomainError).message;
 }
 
 describe("revisar y anular la misma entrega de un reto a la vez", () => {

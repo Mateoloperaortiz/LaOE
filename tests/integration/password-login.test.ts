@@ -10,7 +10,8 @@ import {
 } from "@/modules/identity/domain/pure";
 import { resolveActor } from "@/modules/identity/domain/session";
 import { loginAttempt } from "@/modules/identity/schema";
-import { seedCredential, seedMembership, seedPerson, seedTerm } from "../factories";
+import { seedCredential } from "../factories";
+import { seedAccount } from "../helpers/accounts";
 import { captureLogs, expectNoEmail, recordsOf } from "../helpers/logs";
 import { db, truncateAll } from "./db";
 
@@ -19,19 +20,8 @@ import { db, truncateAll } from "./db";
 const CLAVE = "trapecio verde 41";
 const IP = "10.0.0.7";
 
-async function seedMember(
-  email: string,
-  status: "ACTIVE" | "HONORARY" | "ON_LEAVE" | "INACTIVE" = "ACTIVE",
-): Promise<string> {
-  const termId = await seedTerm("2026-2", { startsOn: "2026-07-13", endsOn: "2026-12-05" });
-  // Quien salió queda exalumno, como lo deja la baja.
-  const personId = await seedPerson(email, status === "INACTIVE" ? { stage: "ALUMNI" } : {});
-  await seedMembership(personId, termId, status);
-  return personId;
-}
-
 async function withPassword(email: string, status?: "ACTIVE" | "INACTIVE"): Promise<string> {
-  const personId = await seedMember(email, status);
+  const personId = await seedAccount(email, status);
   await seedCredential(personId, CLAVE);
   return personId;
 }
@@ -68,7 +58,7 @@ describe("signInWithPassword", () => {
 
   it("responde igual y deja el mismo rastro con contraseña mala, sin credencial y sin persona", async () => {
     await withPassword("con-clave@eafit.edu.co");
-    await seedMember("sin-clave@eafit.edu.co");
+    await seedAccount("sin-clave@eafit.edu.co");
 
     const mala = await entrar("con-clave@eafit.edu.co", "otra cosa larga");
     const sinCredencial = await entrar("sin-clave@eafit.edu.co", CLAVE);
@@ -123,7 +113,7 @@ describe("signInWithPassword", () => {
   });
 
   it("findPasswordHash devuelve null cuando la persona todavía no eligió contraseña", async () => {
-    const personId = await seedMember("nueva@eafit.edu.co");
+    const personId = await seedAccount("nueva@eafit.edu.co");
 
     expect(await findPasswordHash(personId)).toBeNull();
   });
@@ -139,7 +129,7 @@ describe("registros del ingreso por contraseña", () => {
 
   it("un ingreso fallido deja el resumen del correo y nunca el correo, exista o no la persona", async () => {
     await withPassword("clave.k7q2@eafit.edu.co");
-    await seedMember("sinclave.m3x8@eafit.edu.co");
+    await seedAccount("sinclave.m3x8@eafit.edu.co");
 
     for (const [email, hadCredential] of [
       ["clave.k7q2@eafit.edu.co", true],

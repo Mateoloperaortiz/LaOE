@@ -270,3 +270,7 @@ export function outcome(result: PromiseSettledResult<unknown>): string {
   const cause = error.cause instanceof Error ? ` <- ${error.cause.message}` : "";
   return `${error.message}${cause}`;
 }
+
+/** Con qué error cayó cada una de las que no entraron. */
+export const rejectionsOf = (outcomes: PromiseSettledResult<unknown>[]): unknown[] =>
+  outcomes.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));

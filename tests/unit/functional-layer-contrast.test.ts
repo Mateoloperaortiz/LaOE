@@ -104,6 +104,8 @@ const PAIRS: Array<[texto: string, fondo: string]> = [
   ),
 ];
 
+const px = (rem: string | undefined) => Number.parseFloat(rem ?? "0") * 16;
+
 describe("contraste de la capa funcional (ADR-158 regla 8 y ADR-163 regla 11)", () => {
   it.each([
     ["claro", light],
@@ -197,7 +199,6 @@ describe("contraste de la capa funcional (ADR-158 regla 8 y ADR-163 regla 11)", 
 describe("densidad de escritorio de la Operación (ADR-161 y ADR-163)", () => {
   const desk = declarations(block('[data-densidad="escritorio"] {'));
   const base = declarations(block("@theme {"));
-  const px = (rem: string | undefined) => Number.parseFloat(rem ?? "0") * 16;
   const SCALE = ["pantalla", "seccion", "cuerpo", "secundario", "etiqueta"];
 
   it("Mi OE conserva la escala de ADR-158", () => {
@@ -290,7 +291,6 @@ describe("campos de formulario (ADR-163 regla 6, R6-B)", () => {
   });
 
   it("un control mide 44 px en Mi OE y 40 px en la Operación", () => {
-    const px = (rem: string | undefined) => Number.parseFloat(rem ?? "0") * 16;
     expect([px(base.get("alto-control")), px(desk.get("alto-control"))]).toEqual([44, 40]);
   });
 });

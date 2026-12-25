@@ -27,7 +27,7 @@ import {
   seedRule,
   seedTerm,
 } from "../factories";
-import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
+import { heldThenSettled, holdCommand, outcome, rejectionsOf } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
@@ -286,11 +286,9 @@ describe("volver a un grupo de trabajo", () => {
 
       // Cuentan y escriben bajo el mismo candado: la segunda ya ve dos comités y recibe el motivo.
       expect(await listGroupIdsOf(persona)).toHaveLength(2);
-      const rejected = settled.filter((item) => item.status === "rejected");
+      const rejected = rejectionsOf(settled);
       expect(rejected).toHaveLength(1);
-      expect(String((rejected[0] as PromiseRejectedResult).reason)).toContain(
-        t("T-2284", { nombre: "Caro Carrera" }),
-      );
+      expect(String(rejected[0])).toContain(t("T-2284", { nombre: "Caro Carrera" }));
     }
   });
 

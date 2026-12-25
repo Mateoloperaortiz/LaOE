@@ -30,6 +30,7 @@ import {
   holdCommand,
   holdTransaction,
   outcome,
+  rejectionsOf,
   whileHeld,
 } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
@@ -85,13 +86,11 @@ describe("decidir y retirar la misma solicitud a la vez", () => {
     ]);
 
     expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-    const rejections = outcomes.filter(
-      (result): result is PromiseRejectedResult => result.status === "rejected",
-    );
+    const rejections = rejectionsOf(outcomes);
     expect(rejections).toHaveLength(1);
     // La que esperó el candado de la solicitud ya la encontró decidida.
-    expect(rejections[0]?.reason).toBeInstanceOf(DomainError);
-    expect(rejections[0]?.reason).toMatchObject({ message: t("T-1007") });
+    expect(rejections[0]).toBeInstanceOf(DomainError);
+    expect(rejections[0]).toMatchObject({ message: t("T-1007") });
     // La baja, la auditoría y el aviso a la persona salen una sola vez.
     expect(await getMembershipRef(personId)).toMatchObject({ status: "INACTIVE" });
     expect(await departures(personId)).toHaveLength(1);

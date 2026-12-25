@@ -1,6 +1,7 @@
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import { describe, expect, it } from "vitest";
 import { logger } from "@/shared/log";
+import { withCode } from "../helpers/log-fixtures";
 import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
 
 // Lo que el registro oculta se oculta a cualquier profundidad (ADR-120). Las rutas de pino llegan
@@ -13,8 +14,6 @@ const SECRETS = {
   token: "token-sintetico",
   secret: "secreto-sintetico",
 };
-
-const withCode = (message: string, code: string) => Object.assign(new Error(message), { code });
 
 /** `leaf` colgado a `depth` niveles: con 3, `{ n1: { n2: leaf } }` deja sus claves en el tercero. */
 function nested(depth: number, leaf: Record<string, unknown>): Record<string, unknown> {

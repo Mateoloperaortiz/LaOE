@@ -4,20 +4,13 @@ import { closeDb } from "@/db/client";
 import { pruneIdentity } from "@/modules/identity/domain/maintenance";
 import { hashToken } from "@/modules/identity/domain/pure";
 import { accessGrant, loginAttempt, session } from "@/modules/identity/schema";
-import { seedMembership, seedPerson, seedTerm } from "../factories";
+import { seedAccount } from "../helpers/accounts";
 import { db, truncateAll } from "./db";
 
 // La depuración diaria también limpia lo que ADR-051 agrega: intentos de ingreso y enlaces que ya
 // no pueden servir. Lo que se conserva de un enlace vive en la auditoría, no en su fila.
 
 const DAY = 24 * 60 * 60_000;
-
-async function seedMember(email: string): Promise<string> {
-  const termId = await seedTerm("2026-2", { startsOn: "2026-07-13", endsOn: "2026-12-05" });
-  const personId = await seedPerson(email);
-  await seedMembership(personId, termId);
-  return personId;
-}
 
 describe("pruneIdentity", () => {
   beforeEach(truncateAll);
@@ -49,7 +42,7 @@ describe("pruneIdentity", () => {
 
   it("borra los enlaces vencidos y los consumidos hace más de un día, no el que sigue vivo", async () => {
     const ahora = new Date();
-    const personId = await seedMember("enlaces@eafit.edu.co");
+    const personId = await seedAccount("enlaces@eafit.edu.co");
     await db()
       .insert(accessGrant)
       .values([
@@ -83,7 +76,7 @@ describe("pruneIdentity", () => {
 
   it("sigue borrando las sesiones vencidas", async () => {
     const ahora = new Date();
-    const personId = await seedMember("sesiones@eafit.edu.co");
+    const personId = await seedAccount("sesiones@eafit.edu.co");
     await db()
       .insert(session)
       .values([

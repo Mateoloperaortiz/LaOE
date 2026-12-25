@@ -16,6 +16,8 @@ import { db, truncateAll } from "./db";
 /** Un reloj quieto en el instante dado: el poller recibe su reloj como función (ADR-118). */
 const at = (instant: Date) => () => instant;
 
+const rowsByAge = () => db().select().from(outbox).orderBy(asc(outbox.createdAt));
+
 describe("poller del outbox", () => {
   beforeEach(async () => {
     await truncateAll();
@@ -297,8 +299,6 @@ describe("poller del outbox", () => {
       await started.promise;
       return { seen, running, release: () => gate.resolve() };
     }
-
-    const rowsByAge = () => db().select().from(outbox).orderBy(asc(outbox.createdAt));
 
     it("no se pierde: entra como evento nuevo y se procesa después del que estaba en curso", async () => {
       const held = await holdAfterReading();
@@ -598,8 +598,6 @@ describe("poller del outbox", () => {
       const after = (ms: number) => new Date(START.getTime() + ms);
       const emit = (now: Date) =>
         enqueueEvent(db(), { type: "test.crash", payload: {}, dedupeKey: KEY }, now);
-      const rowsByAge = () => db().select().from(outbox).orderBy(asc(outbox.createdAt));
-
       it("con un emit de su clave en cada corrida, el evento que tumba el proceso corre cinco veces en total, con su espera, y deja un solo dead letter", async () => {
         let now = START;
         let runs = 0;

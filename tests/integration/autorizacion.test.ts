@@ -10,9 +10,7 @@ import { db, truncateAll } from "./db";
 
 // ADR-048: la autorización de membresía la da el titular en su primer ingreso.
 
-async function setPolicy(version: string): Promise<void> {
-  await seedConfig("privacy.policyVersion", version);
-}
+const setPolicy = (version: string) => seedConfig("privacy.policyVersion", version);
 
 describe("autorización en el primer ingreso (ADR-048)", () => {
   beforeEach(truncateAll);
