@@ -27,6 +27,7 @@ export {
   requireApprovalAuthority,
 } from "./domain/board-approval";
 export {
+  type BoardEventRow,
   boardCalendarStatus,
   calendarAreaSeat,
   cancelBoardEventAs,

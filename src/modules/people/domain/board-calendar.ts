@@ -35,7 +35,7 @@ import { type BoardSeat, currentSeatAuthority, seatsDecidedBy } from "./board-se
 // la casa se escribe allá por el outbox y lo de allá se lee cada pocos minutos. Cada evento se edita
 // donde nació, y en la siguiente lectura gana ese lado.
 
-type BoardEventRow = typeof boardCalendarEvent.$inferSelect;
+export type BoardEventRow = typeof boardCalendarEvent.$inferSelect;
 
 const SYNC_ID = "JUNTA";
 /** Lo que la casa lee de Google: un mes atrás y un año adelante. */
