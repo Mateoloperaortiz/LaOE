@@ -215,6 +215,15 @@ export function writeConfig<K extends ConfigKey>(
   return changeConfig(actor, key, (ctx) => setConfig(ctx, key, value));
 }
 
+/** `writeConfig` para las acciones: el tipo exige que el actor sea una persona y no el sistema. */
+export function setConfigAs<K extends ConfigKey>(
+  actor: Actor & { personId: string },
+  key: K,
+  value: ConfigValue<K>,
+): Promise<void> {
+  return writeConfig(actor, key, value);
+}
+
 /** Las claves que no se siembran y cuyo valor por defecto lo pone el código cuando no hay fila. */
 type ResettableConfigKey = "campaigns.transactionalReserve";
 
