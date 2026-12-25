@@ -5,7 +5,7 @@ import { listMyGroupRoles } from "./group-reads";
 import { computePerson, type Notice, noticesFor } from "./permanence-pure";
 import type { PersonPermanence, TermLike } from "./permanence-types";
 import { EMPTY_MANDATORY } from "./snapshot-pure";
-import { getSnapshot, snapshotToResult } from "./snapshots";
+import { getSnapshot } from "./snapshots";
 
 // La vista propia (ADR-036): en vivo mientras el término está abierto, congelada después. Sirve a
 // /app/permanencia, a la barra del inicio y a la pestaña Permanencia de la Persona 360.
@@ -52,7 +52,7 @@ export async function getPersonPermanence(
     const [person] = await loadPeopleFacts(facts, [personId]);
     result = person ? computePerson(facts, person, now) : emptyResult(personId);
   } else {
-    result = snapshot ? snapshotToResult(snapshot) : emptyResult(personId);
+    result = snapshot ?? emptyResult(personId);
   }
   const roles = await listMyGroupRoles(personId, termId);
   const isEvaluator = roles.evaluates.length > 0;

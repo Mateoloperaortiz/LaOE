@@ -14,13 +14,14 @@ import { parseGeneral, parseMandatory, parseResults, parseStoredResults } from "
 // persona, toma el lock del término antes de leer los hechos y salta los términos cerrados; las
 // filas congeladas no cambian. Las listas (cumplimiento, líder, junta, cierre) leen de aquí.
 
-export interface SnapshotView extends Omit<PersonPermanence, "evaluated"> {
+export interface SnapshotView extends PersonPermanence {
   termId: string;
   computedAt: Date;
   frozenAt: Date | null;
 }
 
 function toView(row: typeof permanenceSnapshot.$inferSelect): SnapshotView {
+  const results = parseResults(row.results);
   return {
     termId: row.termId,
     personId: row.personId,
@@ -28,30 +29,14 @@ function toView(row: typeof permanenceSnapshot.$inferSelect): SnapshotView {
     isNew: row.isNew,
     probation: row.probation,
     expulsionWarning: row.expulsionWarning,
+    evaluated: row.status === "ACTIVE" && results.length > 0,
     generalTotal: row.generalTotal,
     generalMax: row.generalMax,
     general: parseGeneral(row.general),
-    results: parseResults(row.results),
+    results,
     mandatory: parseMandatory(row.mandatory),
     computedAt: row.computedAt,
     frozenAt: row.frozenAt,
-  };
-}
-
-/** El snapshot como resultado calculado, para las pantallas que aceptan ambos. */
-export function snapshotToResult(view: SnapshotView): PersonPermanence {
-  return {
-    personId: view.personId,
-    status: view.status,
-    isNew: view.isNew,
-    probation: view.probation,
-    expulsionWarning: view.expulsionWarning,
-    evaluated: view.status === "ACTIVE" && view.results.length > 0,
-    general: view.general,
-    generalTotal: view.generalTotal,
-    generalMax: view.generalMax,
-    results: view.results,
-    mandatory: view.mandatory,
   };
 }
 

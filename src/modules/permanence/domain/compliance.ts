@@ -89,7 +89,7 @@ function complianceRows(
     computedAt: view.computedAt,
     frozenAt: view.frozenAt,
   };
-  if (view.results.length === 0 || view.status !== "ACTIVE") {
+  if (!view.evaluated) {
     return [
       {
         ...base,
