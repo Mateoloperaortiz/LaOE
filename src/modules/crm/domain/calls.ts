@@ -80,12 +80,15 @@ const accepted =
     Number,
   );
 
-async function withForms(
-  rows: Array<CallRecord & { entries: number; accepted: number }>,
+const withCounts = { row: internalCall, entries, accepted };
+
+async function toListRows(
+  rows: Array<{ row: CallRecord; entries: number; accepted: number }>,
 ): Promise<CallListRow[]> {
-  const forms = await getFormsByIds(rows.flatMap((row) => (row.formId ? [row.formId] : [])));
-  return rows.map((row) => ({
+  const forms = await getFormsByIds(rows.flatMap(({ row }) => (row.formId ? [row.formId] : [])));
+  return rows.map(({ row, ...counts }) => ({
     ...row,
+    ...counts,
     formTitle: row.formId ? (forms.get(row.formId)?.title ?? null) : null,
   }));
 }
@@ -93,24 +96,17 @@ async function withForms(
 export async function listCalls(
   params: CallListParams,
 ): Promise<{ rows: CallListRow[]; total: number }> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(ilike(internalCall.title, `%${params.q}%`));
-  }
-  if (params.termId) {
-    conditions.push(eq(internalCall.termId, params.termId));
-  }
-  if (params.groupId) {
-    conditions.push(eq(internalCall.groupId, params.groupId));
-  }
-  if ((CALL_STATUSES as readonly string[]).includes(params.status ?? "")) {
-    conditions.push(eq(internalCall.status, params.status as CallRecord["status"]));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const status = CALL_STATUSES.find((item) => item === params.status);
+  const where = and(
+    params.q ? ilike(internalCall.title, `%${params.q}%`) : undefined,
+    params.termId ? eq(internalCall.termId, params.termId) : undefined,
+    params.groupId ? eq(internalCall.groupId, params.groupId) : undefined,
+    status && eq(internalCall.status, status),
+  );
   const db = getDb();
   const [rows, [total]] = await Promise.all([
     db
-      .select({ row: internalCall, entries, accepted })
+      .select(withCounts)
       .from(internalCall)
       .where(where)
       .orderBy(desc(internalCall.opensAt))
@@ -118,39 +114,26 @@ export async function listCalls(
       .offset((params.page - 1) * params.pageSize),
     db.select({ n: count() }).from(internalCall).where(where),
   ]);
-  return {
-    rows: await withForms(
-      rows.map((item) => ({ ...item.row, entries: item.entries, accepted: item.accepted })),
-    ),
-    total: total?.n ?? 0,
-  };
+  return { rows: await toListRows(rows), total: total?.n ?? 0 };
 }
 
 export async function getCall(id: string): Promise<CallListRow | null> {
-  const [row] = await getDb()
-    .select({ row: internalCall, entries, accepted })
+  const rows = await getDb()
+    .select(withCounts)
     .from(internalCall)
     .where(eq(internalCall.id, id))
     .limit(1);
-  if (!row) {
-    return null;
-  }
-  return (
-    (await withForms([{ ...row.row, entries: row.entries, accepted: row.accepted }]))[0] ?? null
-  );
+  return (await toListRows(rows))[0] ?? null;
 }
 
 /** Convocatorias abiertas del término (Mi OE): OPEN y dentro de la ventana, las que cierran antes primero. */
 export async function listOpenCalls(termId: string, now = new Date()): Promise<CallListRow[]> {
   const rows = await getDb()
-    .select({ row: internalCall, entries, accepted })
+    .select(withCounts)
     .from(internalCall)
     .where(and(eq(internalCall.termId, termId), eq(internalCall.status, "OPEN")))
     .orderBy(asc(internalCall.closesAt));
-  const open = rows.filter((item) => isCallOpen(item.row, now));
-  return withForms(
-    open.map((item) => ({ ...item.row, entries: item.entries, accepted: item.accepted })),
-  );
+  return toListRows(rows.filter((item) => isCallOpen(item.row, now)));
 }
 
 interface CallEntryView extends CallEntryRecord {
@@ -233,12 +216,8 @@ export async function createCall(ctx: CommandContext, input: CallInput): Promise
 async function emitCallOpened(
   ctx: CommandContext,
   id: string,
-  values: {
-    termId: string;
-    groupId: string;
-    title: string;
-    closesAt: Date;
-    capacity?: number | undefined;
+  values: Pick<CallRecord, "termId" | "groupId" | "title" | "closesAt"> & {
+    capacity?: number | null | undefined;
   },
 ): Promise<void> {
   await ctx.emit(
@@ -305,13 +284,7 @@ export async function setCallStatus(
   if (status === "OPEN") {
     const [row] = await ctx.tx.select().from(internalCall).where(eq(internalCall.id, id));
     if (row) {
-      await emitCallOpened(ctx, id, {
-        termId: row.termId,
-        groupId: row.groupId,
-        title: row.title,
-        closesAt: row.closesAt,
-        capacity: row.capacity ?? undefined,
-      });
+      await emitCallOpened(ctx, id, row);
     }
   }
 }
@@ -323,16 +296,14 @@ export async function setCallStatus(
  */
 type JoinBlocker = (groupId: string, personId: string) => Promise<string | null>;
 
-interface ApplyContext {
-  /** La persona ya está viva en el grupo (lo sabe permanence; lo compone la capa de la app). */
-  inGroup: boolean;
-  /** Se le pregunta al grupo antes de dejar aceptada una inscripción por orden de llegada. */
+interface DecideEntryContext {
+  /** Se le pregunta al grupo antes de aceptar. */
   joinBlocker: JoinBlocker;
 }
 
-interface DecideEntryContext {
-  /** Se le pregunta al grupo antes de aceptar: si no admite a la persona, quien acepta recibe el motivo. */
-  joinBlocker: JoinBlocker;
+interface ApplyContext extends DecideEntryContext {
+  /** La persona ya está viva en el grupo (lo sabe permanence; lo compone la capa de la app). */
+  inGroup: boolean;
 }
 
 /**
@@ -340,7 +311,7 @@ interface DecideEntryContext {
  * es un motivo ni `null` tampoco deja pasar.
  */
 async function askGroup(
-  context: { joinBlocker: JoinBlocker },
+  context: DecideEntryContext,
   groupId: string,
   personId: string,
 ): Promise<string | null> {
@@ -357,13 +328,56 @@ async function askGroup(
   return blocker;
 }
 
+/** Las aceptadas de una convocatoria; quien llama ya la tiene bloqueada. */
+async function countAccepted(ctx: CommandContext, callId: string): Promise<number> {
+  const [row] = await ctx.tx
+    .select({ n: count() })
+    .from(internalCallEntry)
+    .where(and(eq(internalCallEntry.callId, callId), eq(internalCallEntry.status, "ACCEPTED")));
+  return row?.n ?? 0;
+}
+
+function emitEntryChanged(
+  ctx: CommandContext,
+  call: CallRecord,
+  personId: string,
+  status: CallEntryStatus,
+): Promise<void> {
+  return ctx.emit(
+    eventOf(callEntryChanged, {
+      actorId: ctx.actor.personId,
+      personId,
+      callId: call.id,
+      callTitle: call.title,
+      groupId: call.groupId,
+      status,
+    }),
+  );
+}
+
+/** Las respuestas ya validadas, o `null` si la convocatoria no tiene formulario. */
+async function answerCallForm(
+  formId: string | null,
+  raw: Record<string, unknown>,
+): Promise<(Pick<Parameters<typeof createSubmission>[1], "answers"> & { form: FormView }) | null> {
+  const form = formId ? await getFormView(formId) : null;
+  if (!form) {
+    return null;
+  }
+  const validated = validateAnswers(form.parsedFields, raw);
+  if (!validated.ok) {
+    const [field, code] = Object.entries(validated.errors)[0] ?? ["", "T-853"];
+    throw new DomainError(t(code as "T-853"), field);
+  }
+  return { form, answers: validated.answers };
+}
+
 type ApplyResult = { status: CallEntryStatus; entryId: string };
 
 /**
- * "Me apunto" desde Mi OE: solo miembros activos que no estén en el grupo, con la convocatoria abierta;
- * con formulario, la respuesta se guarda como respuesta de miembros. Por orden de llegada queda aceptada
- * mientras haya cupo (contado con la convocatoria bloqueada) y en lista de espera después; manual queda
- * pendiente. Cada cambio de estado emite `call-entry.changed`.
+ * "Me apunto" desde Mi OE: solo miembros activos que no estén en el grupo. Por orden de llegada queda
+ * aceptada mientras haya cupo, contado con la convocatoria bloqueada, y en lista de espera después;
+ * manual queda pendiente.
  */
 export async function applyToCallAs(
   actor: Actor & { personId: string },
@@ -386,25 +400,12 @@ export async function applyToCallAs(
   if (context.inGroup) {
     throw new DomainError(t("T-900", { grupo: call.title }));
   }
-  let form: FormView | null = null;
-  let answers: Record<string, unknown> = {};
-  if (call.formId) {
-    form = await getFormView(call.formId);
-    if (form) {
-      const validated = validateAnswers(form.parsedFields, rawAnswers);
-      if (!validated.ok) {
-        const [field, code] = Object.entries(validated.errors)[0] ?? ["", "T-853"];
-        throw new DomainError(t(code as "T-853"), field);
-      }
-      answers = validated.answers;
-    }
-  }
+  const answered = await answerCallForm(call.formId, rawAnswers);
   const who = await getPersonRecord(actor.personId);
   if (!who) {
     throw new DomainError(t("T-032"));
   }
-  // Se pregunta antes de abrir la transacción, como el resto de lo que valida la inscripción, y
-  // solo frena a quien quedaría aceptado de una vez: la lista de espera y la selección manual se
+  // Solo frena a quien quedaría aceptado de una vez: la lista de espera y la selección manual se
   // comprueban al aceptar.
   const blocker = await askGroup(context, call.groupId, actor.personId);
   return runCommand(actor, async (ctx) => {
@@ -416,28 +417,26 @@ export async function applyToCallAs(
     if (!locked || !isCallOpen(locked, now)) {
       throw new DomainError(t("T-904"));
     }
-    const [acceptedNow] = await ctx.tx
-      .select({ n: count() })
-      .from(internalCallEntry)
-      .where(and(eq(internalCallEntry.callId, callId), eq(internalCallEntry.status, "ACCEPTED")));
-    const status = initialEntryStatus(locked.selection, locked.capacity, acceptedNow?.n ?? 0);
+    const status = initialEntryStatus(
+      locked.selection,
+      locked.capacity,
+      await countAccepted(ctx, callId),
+    );
     if (status === "ACCEPTED" && blocker) {
       throw new DomainError(blocker);
     }
-    let submissionId: string | null = null;
-    if (form) {
-      const created = await createSubmission(ctx, {
-        form,
-        personId: actor.personId,
-        email: who.email,
-        firstName: who.firstName,
-        lastName: who.lastName,
-        answers: answers as Parameters<typeof createSubmission>[1]["answers"],
-        consentAcceptedAt: null,
-        ip: actor.ip ?? null,
-      });
-      submissionId = created.id;
-    }
+    const submission = answered
+      ? await createSubmission(ctx, {
+          ...answered,
+          personId: actor.personId,
+          email: who.email,
+          firstName: who.firstName,
+          lastName: who.lastName,
+          consentAcceptedAt: null,
+          ip: actor.ip ?? null,
+        })
+      : null;
+    const submissionId = submission?.id ?? null;
     const [entry] = await ctx.tx
       .insert(internalCallEntry)
       .values({
@@ -463,23 +462,13 @@ export async function applyToCallAs(
       entityId: callId,
       after: { personId: actor.personId, status, submissionId },
     });
-    await ctx.emit(
-      eventOf(callEntryChanged, {
-        actorId: actor.personId,
-        personId: actor.personId,
-        callId,
-        callTitle: locked.title,
-        groupId: locked.groupId,
-        status,
-      }),
-    );
+    await emitEntryChanged(ctx, locked, actor.personId, status);
     return { status, entryId: entry.id };
   });
 }
 
 /**
- * El líder del grupo o ADMIN acepta, rechaza o promueve desde la lista de espera; aceptar exige
- * cupo y que el grupo admita a la persona: si no, quien acepta recibe el motivo. `callId` es la
+ * El líder del grupo o ADMIN acepta, rechaza o promueve desde la lista de espera. `callId` es la
  * convocatoria que autorizó la página: una inscripción de otra responde T-032 (ADR-072).
  */
 export async function decideEntryAs(
@@ -490,9 +479,8 @@ export async function decideEntryAs(
   note: string | undefined,
   context: DecideEntryContext,
 ): Promise<void> {
-  // Se pregunta antes de abrir la transacción. La pertenencia la escribe después el trabajo de
-  // permanence, que vuelve a comprobar; acá se le responde a quien acepta. Una inscripción que no es de
-  // esta convocatoria no tiene a quién preguntar: el comando la rechaza con T-032.
+  // Se pregunta antes de abrir la transacción; el trabajo de permanence que escribe la pertenencia
+  // vuelve a comprobar. Sin inscripción en esta convocatoria no hay a quién preguntar: falla adentro.
   const [target] = await getDb()
     .select({ personId: internalCallEntry.personId, groupId: internalCall.groupId })
     .from(internalCallEntry)
@@ -525,13 +513,7 @@ export async function decideEntryAs(
       if (blocker) {
         throw new DomainError(blocker);
       }
-      const [acceptedNow] = await ctx.tx
-        .select({ n: count() })
-        .from(internalCallEntry)
-        .where(
-          and(eq(internalCallEntry.callId, entry.callId), eq(internalCallEntry.status, "ACCEPTED")),
-        );
-      if (!hasRoom(locked.capacity, acceptedNow?.n ?? 0)) {
+      if (!hasRoom(locked.capacity, await countAccepted(ctx, callId))) {
         throw new DomainError(t("T-1024"));
       }
     }
@@ -551,16 +533,7 @@ export async function decideEntryAs(
       before: { personId: entry.personId, status: entry.status },
       after: { personId: entry.personId, status, note: note ?? null },
     });
-    await ctx.emit(
-      eventOf(callEntryChanged, {
-        actorId: ctx.actor.personId,
-        personId: entry.personId,
-        callId: entry.callId,
-        callTitle: locked.title,
-        groupId: locked.groupId,
-        status,
-      }),
-    );
+    await emitEntryChanged(ctx, locked, entry.personId, status);
   });
 }
 
