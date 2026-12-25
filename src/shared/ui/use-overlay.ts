@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type RefObject, useCallback, useEffect, useTransition } from "react";
+import { type RefObject, useEffect, useTransition } from "react";
 import { useMediaQuery } from "./use-media-query";
 
 // Piezas comunes de los paneles y la hoja inferior. La URL es la fuente de verdad: abrir es
@@ -18,10 +18,10 @@ export function useWideLayout(): boolean {
 export function useCloseTo(closeHref: string, root: RefObject<HTMLElement | null>) {
   const router = useRouter();
   const [closing, startTransition] = useTransition();
-  const close = useCallback(() => {
+  const close = () => {
     if (root.current?.querySelector('[aria-busy="true"]')) return;
     startTransition(() => router.replace(closeHref, { scroll: false }));
-  }, [closeHref, root, router]);
+  };
   return { close, closing };
 }
 

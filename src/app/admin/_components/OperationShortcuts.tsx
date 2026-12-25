@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type RefObject, useEffect, useId, useRef } from "react";
+import { type RefObject, useEffect, useEffectEvent, useId, useRef } from "react";
 import { type FocusPlace, operationCommand } from "@/shared/admin-kit/operation-keys";
 import { t, tList } from "@/shared/copy/client";
 import { isTextEntry } from "@/shared/ui/list-navigation";
@@ -59,48 +59,48 @@ function runOnPage(kind: "create" | "search" | "edit" | "save"): boolean {
   }
 }
 
+/** Olvida la «G» que esperaba su letra. */
+function clearGo(pending: RefObject<number | null>) {
+  if (pending.current !== null) window.clearTimeout(pending.current);
+  pending.current = null;
+}
+
 /** Escucha las teclas de toda la Operación; `?` abre el mapa. */
 function useOperationKeys(spaces: ShortcutSpace[], map: RefObject<HTMLDialogElement | null>) {
   const router = useRouter();
   const pendingGo = useRef<number | null>(null);
-  const spacesRef = useRef(spaces);
-  spacesRef.current = spaces;
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.repeat) return;
+    const command = operationCommand(event, focusPlace(), pendingGo.current !== null);
+    clearGo(pendingGo);
+    if (!command) return;
+    switch (command.kind) {
+      case "map":
+        event.preventDefault();
+        map.current?.showModal();
+        return;
+      case "go-prefix":
+        pendingGo.current = window.setTimeout(clearGo, GO_WINDOW_MS, pendingGo);
+        return;
+      case "go": {
+        const space = spaces.find((item) => item.key === command.key);
+        if (!space) return;
+        event.preventDefault();
+        router.push(space.href);
+        return;
+      }
+      default:
+        if (runOnPage(command.kind)) event.preventDefault();
+    }
+  });
 
   useEffect(() => {
-    const clearGo = () => {
-      if (pendingGo.current !== null) window.clearTimeout(pendingGo.current);
-      pendingGo.current = null;
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat) return;
-      const command = operationCommand(event, focusPlace(), pendingGo.current !== null);
-      clearGo();
-      if (!command) return;
-      switch (command.kind) {
-        case "map":
-          event.preventDefault();
-          map.current?.showModal();
-          return;
-        case "go-prefix":
-          pendingGo.current = window.setTimeout(clearGo, GO_WINDOW_MS);
-          return;
-        case "go": {
-          const space = spacesRef.current.find((item) => item.key === command.key);
-          if (!space) return;
-          event.preventDefault();
-          router.push(space.href);
-          return;
-        }
-        default:
-          if (runOnPage(command.kind)) event.preventDefault();
-      }
-    };
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      clearGo();
+      clearGo(pendingGo);
     };
-  }, [router, map]);
+  }, []);
 }
 
 export function OperationShortcuts({ spaces }: { spaces: ShortcutSpace[] }) {
