@@ -83,9 +83,17 @@ export function excuseDeadline(startsAt: Date): Date {
   return addBusinessDays(startsAt, EXCUSE_BUSINESS_DAYS);
 }
 
+async function findOccasion(id: string | null) {
+  return id ? (await getOccasionsByIds([id])).get(id) : undefined;
+}
+
+function isPastDeadline(row: RequestRecord, occasion: { startsAt: Date }): boolean {
+  return row.createdAt > excuseDeadline(occasion.startsAt);
+}
+
 async function describeExcuse(payload: unknown, occasionId: string | null): Promise<string> {
   const parsed = REQUEST_PAYLOAD_SCHEMAS.EXCUSE.safeParse(payload);
-  const occasion = occasionId ? (await getOccasionsByIds([occasionId])).get(occasionId) : undefined;
+  const occasion = await findOccasion(occasionId);
   return t("T-2216", {
     ocasión: occasion?.title ?? "",
     causal: parsed.success ? excuseCauseLabel(parsed.data.cause) : t("T-1015"),
@@ -261,7 +269,7 @@ async function requireExcusableOccasion(
   termId: string,
   excuse: ExcusePayload,
 ): Promise<string> {
-  const row = (await getOccasionsByIds([excuse.occasionId])).get(excuse.occasionId);
+  const row = await findOccasion(excuse.occasionId);
   if (!row || row.termId !== termId || row.status === "CANCELLED" || row.status === "DRAFT") {
     throw new DomainError(t("T-2227"), "occasionId");
   }
@@ -406,10 +414,8 @@ interface DecisionInput {
 }
 
 async function sentAfterDeadline(row: RequestRecord): Promise<boolean> {
-  const occasion = row.occasionId
-    ? (await getOccasionsByIds([row.occasionId])).get(row.occasionId)
-    : undefined;
-  return occasion !== undefined && row.createdAt > excuseDeadline(occasion.startsAt);
+  const occasion = await findOccasion(row.occasionId);
+  return occasion !== undefined && isPastDeadline(row, occasion);
 }
 
 /** La solicitud por decidir; rechazar exige motivo, y aprobar una excusa tardía también. */
@@ -641,11 +647,11 @@ export async function decideExcuseForCommitteeAs(
   if (!current || current.kind !== "EXCUSE" || !current.occasionId) {
     throw new DomainError(t("T-032"));
   }
-  const row = (await getOccasionsByIds([current.occasionId])).get(current.occasionId);
+  const row = await findOccasion(current.occasionId);
   if (!row || row.committeeId !== committeeId) {
     throw new DomainError(t("T-032"));
   }
-  if (input.decision === "APPROVED" && current.createdAt > excuseDeadline(row.startsAt)) {
+  if (input.decision === "APPROVED" && isPastDeadline(current, row)) {
     throw new DomainError(t("T-2337"));
   }
   await decideRequestAs(actor, requestId, input);
