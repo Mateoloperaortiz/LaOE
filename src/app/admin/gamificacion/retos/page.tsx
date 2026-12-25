@@ -9,7 +9,6 @@ import { CHALLENGE_KINDS, type ChallengeState, listChallengesAdmin } from "@/mod
 import { Pagination } from "@/shared/admin-kit";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
-import { optionsOf } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -32,6 +31,14 @@ const STATES = [
 ] as const satisfies readonly ChallengeState[];
 
 type ChallengeRow = Awaited<ReturnType<typeof listChallengesAdmin>>["rows"][number];
+
+function kindLabel(kind: ChallengeRow["kind"]): string {
+  return tLabels("T-2409", CHALLENGE_KINDS)[kind] ?? kind;
+}
+
+function stateLabel(state: ChallengeState): string {
+  return tLabels("T-2511", STATES)[state] ?? state;
+}
 
 function FilterSelect({
   name,
@@ -60,17 +67,7 @@ function FilterSelect({
   );
 }
 
-function ChallengeTable({
-  title,
-  rows,
-  kindLabels,
-  stateLabels,
-}: {
-  title: string;
-  rows: readonly ChallengeRow[];
-  kindLabels: Readonly<Record<ChallengeRow["kind"], string>>;
-  stateLabels: Readonly<Record<ChallengeState, string>>;
-}) {
+function ChallengeTable({ title, rows }: { title: string; rows: readonly ChallengeRow[] }) {
   const columns = tList("T-2582");
   return (
     <AdminTableRegion label={title}>
@@ -83,10 +80,10 @@ function ChallengeTable({
                 <Link href={`/admin/gamificacion/retos/${row.id}`}>{row.title}</Link>
               </td>
               <td data-label={columns[1]} className="py-2 pr-4">
-                {kindLabels[row.kind] ?? row.kind}
+                {kindLabel(row.kind)}
               </td>
               <td data-label={columns[2]} className="py-2 pr-4">
-                {stateLabels[row.state] ?? row.state}
+                {stateLabel(row.state)}
               </td>
               <td data-label={columns[3]} className="py-2 pr-4 whitespace-nowrap">
                 {formatDateTime(row.opensAt)}
@@ -119,8 +116,6 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
   const page = pageOf(search);
   const { terms, term } = await resolveTerm(search.termId);
   const filters = tList("T-2565");
-  const kindLabels = tLabels("T-2409", CHALLENGE_KINDS);
-  const stateLabels = tLabels("T-2511", STATES);
   const [title, empty] = tList("T-2574");
 
   const result = term
@@ -170,14 +165,14 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
           label={filters[1]}
           value={estado}
           blank="—"
-          options={optionsOf(STATES, stateLabels)}
+          options={STATES.map((state) => ({ value: state, label: stateLabel(state) }))}
         />
         <FilterSelect
           name="formato"
           label={filters[2]}
           value={formato}
           blank="—"
-          options={optionsOf(CHALLENGE_KINDS, kindLabels)}
+          options={CHALLENGE_KINDS.map((kind) => ({ value: kind, label: kindLabel(kind) }))}
         />
         <AdminSubmitButton type="submit" className="boton-secundario">
           {t("T-250")}
@@ -187,12 +182,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
       {result.rows.length === 0 ? (
         <p className="text-tinta-suave">{empty}</p>
       ) : (
-        <ChallengeTable
-          title={title}
-          rows={result.rows}
-          kindLabels={kindLabels}
-          stateLabels={stateLabels}
-        />
+        <ChallengeTable title={title} rows={result.rows} />
       )}
       <Pagination
         page={page}
