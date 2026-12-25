@@ -21,7 +21,7 @@ import {
 import { assertManager, getInventoryContext, grantedSource, idInput, lockActors } from "./access";
 import { type Period, peakReserved } from "./availability-pure";
 import { type Item, lockItems } from "./catalog";
-import { checkLoanAllowance } from "./loan-approvals";
+import { assertWithinLoan, lockApprovedLoan, orderedLines } from "./loan-approvals";
 import { allocationsFor, busyUnitIds } from "./reads";
 import { INVENTORY_SOURCE_KINDS } from "./types";
 
@@ -163,13 +163,47 @@ async function freeUnits(
   return free.map((unit) => unit.id);
 }
 
+/** El reenvío de una reserva ya confirmada: su id, o `null` si es la primera vez. */
+async function confirmedBefore(
+  ctx: CommandContext,
+  input: z.output<typeof reserveSchema>,
+): Promise<string | null> {
+  const [prior] = await ctx.tx
+    .select()
+    .from(inventoryReservation)
+    .where(
+      and(
+        eq(inventoryReservation.approvalId, input.approvalId),
+        eq(inventoryReservation.requestKey, input.requestKey),
+      ),
+    );
+  if (!prior) return null;
+  // El reenvío dice el estado real: una reserva cancelada no aparta nada y no se da por confirmada.
+  if (prior.status === "CANCELLED") throw new DomainError(t("T-5203"));
+  const lines = await ctx.tx
+    .select({
+      itemId: inventoryReservationLine.itemId,
+      quantity: inventoryReservationLine.quantity,
+    })
+    .from(inventoryReservationLine)
+    .where(eq(inventoryReservationLine.reservationId, prior.id));
+  if (
+    prior.collectorId !== (input.collectorId ?? ctx.actor.personId) ||
+    JSON.stringify(orderedLines(input.lines)) !== JSON.stringify(orderedLines(lines))
+  )
+    throw new DomainError(t("T-5169"));
+  return prior.id;
+}
+
 export async function reserve(ctx: CommandContext, raw: ReserveInput): Promise<{ id: string }> {
   const input = reserveSchema.parse(raw);
   const actorId = await lockActors(ctx.tx, ctx.actor, input.collectorId ? [input.collectorId] : []);
   const startsAt = new Date(input.startsAt);
   const endsAt = new Date(input.endsAt);
-  const previousId = await checkLoanAllowance(ctx, input);
-  if (previousId) return { id: previousId };
+  const loan = await lockApprovedLoan(ctx, { ...input, startsAt, endsAt });
+  const priorId = await confirmedBefore(ctx, input);
+  if (priorId) return { id: priorId };
+  await assertWithinLoan(ctx, loan, input.lines);
   if (startsAt >= endsAt || endsAt <= new Date()) throw new DomainError(t("T-4201"));
   if (new Set(input.lines.map((line) => line.itemId)).size !== input.lines.length)
     throw new DomainError(t("T-4202"));

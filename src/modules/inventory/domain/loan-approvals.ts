@@ -24,12 +24,7 @@ import {
   inventoryReservationLine,
 } from "../schema";
 import { grantedSource, idInput, lockActors, repeatsDecision } from "./access";
-import {
-  INVENTORY_SOURCE_KINDS,
-  type InventorySourceKind,
-  LOAN_PURPOSES,
-  type LoanPurpose,
-} from "./types";
+import { INVENTORY_SOURCE_KINDS, LOAN_PURPOSES, type LoanPurpose } from "./types";
 
 const lineSchema = z.object({
   itemId: idInput,
@@ -54,7 +49,9 @@ const requestSchema = z.object({
 type LoanRequest = z.input<typeof requestSchema>;
 type LoanInput = z.output<typeof requestSchema>;
 type RequestLine = z.infer<typeof lineSchema>;
-function orderedLines(lines: RequestLine[]) {
+type LoanApproval = typeof inventoryLoanApproval.$inferSelect;
+
+export function orderedLines(lines: RequestLine[]) {
   return [...lines].sort((a, b) => a.itemId.localeCompare(b.itemId));
 }
 
@@ -264,51 +261,17 @@ async function consumedQuantities(approvalId: string, exec: Executor) {
   return new Map(used.map((line) => [line.itemId, line.quantity]));
 }
 
-type AllowanceInput = {
-  approvalId: string;
-  requestKey: string;
-  sourceKind: InventorySourceKind;
-  sourceId: string;
-  startsAt: string;
-  endsAt: string;
-  lines: RequestLine[];
-  collectorId?: string | undefined;
-};
-
-/** El reenvío de una reserva ya confirmada: su id, o `null` si es la primera vez. */
-async function confirmedBefore(ctx: CommandContext, input: AllowanceInput): Promise<string | null> {
-  const [prior] = await ctx.tx
-    .select()
-    .from(inventoryReservation)
-    .where(
-      and(
-        eq(inventoryReservation.approvalId, input.approvalId),
-        eq(inventoryReservation.requestKey, input.requestKey),
-      ),
-    );
-  if (!prior) return null;
-  // El reenvío dice el estado real: una reserva cancelada no aparta nada y no se da por confirmada.
-  if (prior.status === "CANCELLED") throw new DomainError(t("T-5203"));
-  const lines = await ctx.tx
-    .select({
-      itemId: inventoryReservationLine.itemId,
-      quantity: inventoryReservationLine.quantity,
-    })
-    .from(inventoryReservationLine)
-    .where(eq(inventoryReservationLine.reservationId, prior.id));
-  if (
-    prior.collectorId !== (input.collectorId ?? ctx.actor.personId) ||
-    JSON.stringify(orderedLines(input.lines)) !== JSON.stringify(orderedLines(lines))
-  )
-    throw new DomainError(t("T-5169"));
-  return prior.id;
-}
-
 /**
- * Comprueba que el aval cubra la reserva; si es un reenvío, devuelve el id de la ya confirmada. El
- * bloqueo del aval serializa el consumo, aunque los carritos tengan artículos diferentes.
+ * El aval aprobado que cubre la reserva, tomado: el bloqueo serializa el consumo, aunque los carritos
+ * tengan artículos diferentes.
  */
-export async function checkLoanAllowance(ctx: CommandContext, input: AllowanceInput) {
+export async function lockApprovedLoan(
+  ctx: CommandContext,
+  input: { approvalId: string } & Pick<
+    typeof inventoryReservation.$inferSelect,
+    "sourceKind" | "sourceId" | "startsAt" | "endsAt"
+  >,
+) {
   const [approval] = await ctx.tx
     .select()
     .from(inventoryLoanApproval)
@@ -320,22 +283,28 @@ export async function checkLoanAllowance(ctx: CommandContext, input: AllowanceIn
     approval.status !== "APPROVED" ||
     approval.sourceKind !== input.sourceKind ||
     approval.sourceId !== input.sourceId ||
-    approval.startsAt.getTime() !== Date.parse(input.startsAt) ||
-    approval.endsAt.getTime() !== Date.parse(input.endsAt)
+    approval.startsAt.getTime() !== input.startsAt.getTime() ||
+    approval.endsAt.getTime() !== input.endsAt.getTime()
   )
     throw new DomainError(t("T-5192"));
-  const priorId = await confirmedBefore(ctx, input);
-  if (priorId) return priorId;
+  return approval;
+}
+
+/** Ninguna línea pide más de lo que al aval le queda por reservar. */
+export async function assertWithinLoan(
+  ctx: CommandContext,
+  approval: LoanApproval,
+  lines: RequestLine[],
+): Promise<void> {
   const used = await consumedQuantities(approval.id, ctx.tx);
-  for (const requested of input.lines) {
+  for (const requested of lines) {
     const limit = approval.lines.find((line) => line.itemId === requested.itemId)?.quantity ?? 0;
     if (requested.quantity > limit - (used.get(requested.itemId) ?? 0))
       throw new DomainError(t("T-5192"));
   }
-  return null;
 }
 
-export async function remainingLoanLines(approval: typeof inventoryLoanApproval.$inferSelect) {
+export async function remainingLoanLines(approval: LoanApproval) {
   const used = await consumedQuantities(approval.id, getDb());
   return approval.lines.map((line) => ({
     ...line,
