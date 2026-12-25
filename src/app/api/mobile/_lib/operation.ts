@@ -2,12 +2,13 @@ import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { operationNavigation } from "@/app/admin/_kit/role-navigation";
 import type { Actor } from "@/modules/identity";
 import { t, tList } from "@/shared/copy";
+import { activeHref } from "@/shared/lib/active-href";
 import { isUnder } from "@/shared/lib/internal-path";
 import { link, type MobileScreen } from "./model";
 
 /** Las herramientas de escritorio conservan su destino y vuelven a verificar la sesión web. */
 export async function operationScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
-  if (url.pathname !== "/admin" && !url.pathname.startsWith("/admin/")) return null;
+  if (!isUnder(url.pathname, "/admin")) return null;
   const roles = await adminAreaRoles(actor);
   if (!roles.any) return null;
   const groups = operationNavigation(roles);
@@ -38,9 +39,12 @@ export async function operationScreen(actor: Actor, url: URL): Promise<MobileScr
   )
     return null;
   const candidates = [...shared, ...groups.flatMap((group) => group.items)];
-  const target = candidates
-    .filter((item) => isUnder(url.pathname, item.href))
-    .sort((a, b) => b.href.length - a.href.length)[0];
+  const href = activeHref(
+    url.pathname,
+    candidates.map((item) => item.href),
+    "/admin",
+  );
+  const target = candidates.find((item) => item.href === href);
   if (!target) return null;
   return {
     title: target.label,

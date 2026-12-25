@@ -2,12 +2,9 @@
 
 import { usePathname } from "next/navigation";
 import { type ComponentType, useId, useState } from "react";
-import {
-  type AdminNavGroup,
-  type AdminSpaceIcon,
-  activeAdminHref,
-} from "@/shared/admin-kit/navigation";
+import type { AdminNavGroup, AdminSpaceIcon } from "@/shared/admin-kit/navigation";
 import { t, tList } from "@/shared/copy/client";
+import { activeHref } from "@/shared/lib/active-href";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { AdjustmentsIcon } from "@/shared/ui/icons/AdjustmentsIcon";
 import { BriefcaseIcon } from "@/shared/ui/icons/BriefcaseIcon";
@@ -150,20 +147,24 @@ export function Navigation({
 }) {
   const pathname = usePathname();
   const id = useId();
-  const activeHref = activeAdminHref(pathname, [
-    ...(showHome ? ["/admin"] : []),
-    "/admin/mesa",
-    "/admin/calendario",
-    ...groups.flatMap((group) => group.items.map((item) => item.href)),
-  ]);
+  const current = activeHref(
+    pathname,
+    [
+      ...(showHome ? ["/admin"] : []),
+      "/admin/mesa",
+      "/admin/calendario",
+      ...groups.flatMap((group) => group.items.map((item) => item.href)),
+    ],
+    "/admin",
+  );
   const activeGroupId = groups.find((group) =>
-    group.items.some((item) => item.href === activeHref),
+    group.items.some((item) => item.href === current),
   )?.id;
   const defaultOpen = activeGroupId ?? groups[0]?.id;
   const [expanded, setExpanded] = useState<Record<string, boolean>>(
     initialOpen ? { [initialOpen]: true } : {},
   );
-  const link = { current: activeHref, onNavigate };
+  const link = { current, onNavigate };
   return (
     <nav aria-label={t("T-236")} className="admin-navigation">
       {showHome ? <NavLink href="/admin" icon={HomeIcon} label={t("T-4929")} {...link} /> : null}
@@ -194,7 +195,7 @@ export function Navigation({
             open={open}
             rail={rail}
             selected={group.id === activeGroupId}
-            activeHref={activeHref}
+            activeHref={current}
             listId={`${id}-${group.id}`}
             onToggle={() =>
               rail ? onOpenSpace?.(group.id) : setExpanded({ ...expanded, [group.id]: !open })

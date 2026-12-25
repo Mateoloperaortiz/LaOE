@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeAdminHref } from "@/shared/admin-kit/navigation";
+import { activeHref } from "@/shared/lib/active-href";
 
 describe("destino administrativo activo", () => {
   const hrefs = [
@@ -11,16 +11,18 @@ describe("destino administrativo activo", () => {
     "/admin/comites/a3/permanencia",
   ];
   it("elige el destino más específico y no activa Inicio en sus descendientes", () => {
-    expect(activeAdminHref("/admin", hrefs)).toBe("/admin");
-    expect(activeAdminHref("/admin/personas/importar", hrefs)).toBe("/admin/personas/importar");
-    expect(activeAdminHref("/admin/comites/a3/permanencia", hrefs)).toBe(
+    expect(activeHref("/admin", hrefs, "/admin")).toBe("/admin");
+    expect(activeHref("/admin/personas/importar", hrefs, "/admin")).toBe(
+      "/admin/personas/importar",
+    );
+    expect(activeHref("/admin/comites/a3/permanencia", hrefs, "/admin")).toBe(
       "/admin/comites/a3/permanencia",
     );
-    expect(activeAdminHref("/admin/documentos/id", hrefs)).toBe("/admin/documentos");
+    expect(activeHref("/admin/documentos/id", hrefs, "/admin")).toBe("/admin/documentos");
   });
   it("exige frontera de segmento y no inventa destinos", () => {
-    expect(activeAdminHref("/admin/personas-extra", hrefs)).toBeUndefined();
-    expect(activeAdminHref("/admin/otra", hrefs)).toBeUndefined();
-    expect(activeAdminHref("/app", hrefs)).toBeUndefined();
+    expect(activeHref("/admin/personas-extra", hrefs, "/admin")).toBeUndefined();
+    expect(activeHref("/admin/otra", hrefs, "/admin")).toBeUndefined();
+    expect(activeHref("/app", hrefs, "/admin")).toBeUndefined();
   });
 });
