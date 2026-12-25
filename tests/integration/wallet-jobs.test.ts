@@ -30,7 +30,6 @@ import {
 import { walletReconcile, walletSync } from "@/domain-events/wallet";
 import { t } from "@/shared/copy";
 import {
-  currentTermCode,
   seedCarnetTokens,
   seedCommittee,
   seedCommitteeMembership,
@@ -81,7 +80,7 @@ describe("wallet por outbox y reconciliación diaria", () => {
   it("el evento de comités encola un trabajo corto y solo wallet.sync toca Google", async () => {
     const personId = await seedMember("wallet-comites@eafit.edu.co");
     await issueGoogleSaveUrl(personId);
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const committeeId = await seedCommittee("nuevo-wallet", "Comité nuevo");
     server.calls.length = 0;
     await setCommitteeMembershipsAs({ personId, ip: null }, personId, termId, [
