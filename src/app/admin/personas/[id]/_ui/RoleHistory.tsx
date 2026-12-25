@@ -24,7 +24,6 @@ export function RoleHistory({
         hidden={{ personId: data.person.id, appointmentId: entry.appointmentId }}
       >
         <AdminSubmitButton
-          type="submit"
           className="boton-secundario min-h-9 px-3 py-1 text-xs"
           aria-label={`${remove}: ${entry.label} · ${entry.scope} · ${entry.termCode}`}
         >

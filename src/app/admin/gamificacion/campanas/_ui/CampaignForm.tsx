@@ -103,9 +103,7 @@ export function CampaignForm({
           </LabeledField>
         </div>
         <div className="flex items-center gap-3">
-          <AdminSubmitButton type="submit" className="boton-primario">
-            {create}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-primario">{create}</AdminSubmitButton>
         </div>
       </RecordForm>
     </section>

@@ -51,10 +51,7 @@ function PendingSteps({ steps, termId }: { steps: MemberHome["pendingSteps"]; te
             <ActionForm action={markStepAction}>
               <input type="hidden" name="termId" value={termId} />
               <input type="hidden" name="stepKey" value={step.key} />
-              <AdminSubmitButton
-                type="submit"
-                className={buttonClass({ variant: "secondary", size: "compact" })}
-              >
+              <AdminSubmitButton className={buttonClass({ variant: "secondary", size: "compact" })}>
                 {t("T-377")}
               </AdminSubmitButton>
             </ActionForm>

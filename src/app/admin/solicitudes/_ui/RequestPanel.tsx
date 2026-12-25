@@ -100,7 +100,7 @@ export function RequestPanel({
                   </p>
                 </AdminField>
               ) : null}
-              <AdminSubmitButton type="submit" className="boton-calido self-start">
+              <AdminSubmitButton className="boton-calido self-start">
                 {approveLabel}
               </AdminSubmitButton>
             </AdminFormBody>
@@ -111,7 +111,7 @@ export function RequestPanel({
             className="flex flex-col gap-3"
           >
             <TextAreaField id={`motivo-${request.id}`} label={t("T-1002")} name="reason" rows={3} />
-            <AdminSubmitButton type="submit" className="boton-secundario self-start">
+            <AdminSubmitButton className="boton-secundario self-start">
               {rejectLabel}
             </AdminSubmitButton>
           </RecordForm>

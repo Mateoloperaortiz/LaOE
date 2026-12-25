@@ -103,7 +103,7 @@ function Pieces({ slug, pieces }: { slug: string; pieces: CreativeApprovalView[]
               {piece.status === "APPROVED" && !piece.publishedAt && (
                 <ActionForm action={publishCreativeAction}>
                   <HiddenFields values={{ slug, pieceId: piece.id }} />
-                  <AdminSubmitButton type="submit" className="boton-secundario">
+                  <AdminSubmitButton className="boton-secundario">
                     {piece.channel === null ? publish : record}
                   </AdminSubmitButton>
                 </ActionForm>
@@ -172,9 +172,7 @@ function Profile({ committee, error }: { committee: InternalCommittee; error: st
           />
         </LabeledField>
         <div>
-          <AdminSubmitButton type="submit" className="boton-primario">
-            {t("T-253")}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-primario">{t("T-253")}</AdminSubmitButton>
         </div>
       </ActionForm>
     </AreaSection>

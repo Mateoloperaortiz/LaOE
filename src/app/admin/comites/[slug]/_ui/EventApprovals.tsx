@@ -65,7 +65,7 @@ export async function EventApprovals({
             }))}
           />
         </EventFields>
-        <AdminSubmitButton type="submit" className="boton-secundario self-start">
+        <AdminSubmitButton className="boton-secundario self-start">
           {requestLabel}
         </AdminSubmitButton>
       </RecordForm>
@@ -105,9 +105,7 @@ async function Correction({ slug, item }: { slug: string; item: EventApprovalLis
           className="mt-3 flex max-w-xl flex-col gap-3"
         >
           <EventFields prefix={`version-${item.id}`} item={item} />
-          <AdminSubmitButton type="submit" className="boton-secundario self-start">
-            {sendLabel}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-secundario self-start">{sendLabel}</AdminSubmitButton>
         </RecordForm>
       </details>
     </div>

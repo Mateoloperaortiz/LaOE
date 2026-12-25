@@ -51,9 +51,7 @@ export function Filters({
         </select>
       </LabeledField>
       {personId ? <input type="hidden" name="personId" value={personId} /> : null}
-      <AdminSubmitButton type="submit" className="boton-secundario">
-        {t("T-250")}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-secundario">{t("T-250")}</AdminSubmitButton>
     </ActionForm>
   );
 }

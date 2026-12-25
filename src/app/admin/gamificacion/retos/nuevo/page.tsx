@@ -66,9 +66,7 @@ export default async function NewChallengePage({
           defaults={settings.defaults}
         />
         <div className="flex items-center gap-3">
-          <AdminSubmitButton type="submit" className="boton-primario">
-            {tList("T-2510")[0]}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-primario">{tList("T-2510")[0]}</AdminSubmitButton>
           <Link href={back} className="boton-secundario">
             {t("T-254")}
           </Link>

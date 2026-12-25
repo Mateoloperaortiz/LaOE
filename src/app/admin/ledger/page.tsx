@@ -8,6 +8,7 @@ import { getPeopleByIds, personNameOf, searchPeople } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
 import { buildHref, Pagination } from "@/shared/admin-kit";
 import { t } from "@/shared/copy";
+import { pageCount } from "@/shared/lib/pages";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { EntriesTable } from "./_ui/EntriesTable";
 import {
@@ -62,7 +63,7 @@ export default async function LedgerPage({ searchParams }: PageProps<"/admin/led
     ...ledger.rows.flatMap((row) => [row.personId, row.createdById]),
   ]);
   const nameOf = (id: string) => personNameOf(people, id);
-  const totalPages = Math.max(1, Math.ceil(ledger.total / PAGE_SIZE));
+  const totalPages = pageCount(ledger.total, PAGE_SIZE);
   const hrefFor = ledgerLinks(query, page);
   const backHref = hrefFor({});
   if (page > totalPages)

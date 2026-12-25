@@ -49,9 +49,7 @@ export function ApplauseForm({
           className="rounded-xl border border-borde bg-fondo px-3 py-2"
         />
       </div>
-      <AdminSubmitButton type="submit" className="boton-primario self-start">
-        {applaud}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-primario self-start">{applaud}</AdminSubmitButton>
     </ActionForm>
   );
 }

@@ -91,10 +91,7 @@ function RunsTable({ runs }: { runs: readonly Run[] }) {
                   {run.status === "FAILED" ? (
                     <ActionForm action={resumeReconciliationAction}>
                       <input type="hidden" name="runId" value={run.id} />
-                      <AdminSubmitButton
-                        type="submit"
-                        className="boton-secundario min-h-8 px-3 py-1 text-sm"
-                      >
+                      <AdminSubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
                         {t("T-2587")}
                       </AdminSubmitButton>
                     </ActionForm>
@@ -168,7 +165,7 @@ export function Reconciliation({
       <div className="flex flex-wrap items-center gap-3">
         <ActionForm action={startReconciliationAction}>
           <input type="hidden" name="mode" value="DRY_RUN" />
-          <AdminSubmitButton type="submit" disabled={running} className="boton-secundario">
+          <AdminSubmitButton disabled={running} className="boton-secundario">
             {simulate}
           </AdminSubmitButton>
         </ActionForm>

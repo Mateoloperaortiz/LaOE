@@ -10,6 +10,7 @@ import { DocumentUploader } from "@/modules/content/components/DocumentUploader"
 import { requireAdminActor } from "@/modules/identity";
 import { buildHref, Pagination, ResourcePanel } from "@/shared/admin-kit";
 import { t, tLabels, tList } from "@/shared/copy";
+import { pageCount } from "@/shared/lib/pages";
 import {
   LIBRARY_PAGE_SIZE,
   LibraryHeader,
@@ -28,7 +29,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/admin/
   const params = await searchParams;
   const { q, page } = readLibraryQuery(params);
   const { rows, total } = await listDocuments({ q, page, pageSize: LIBRARY_PAGE_SIZE });
-  const totalPages = Math.max(1, Math.ceil(total / LIBRARY_PAGE_SIZE));
+  const totalPages = pageCount(total, LIBRARY_PAGE_SIZE);
   const uploading = params.nuevo === "1";
   const hrefFor = (target: number, { upload = false } = {}) =>
     buildHref(BASE, {

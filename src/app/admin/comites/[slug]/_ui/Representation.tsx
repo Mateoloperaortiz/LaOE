@@ -66,7 +66,7 @@ export async function Representation({
               members={members}
             />
           </div>
-          <AdminSubmitButton type="submit" className="boton-secundario self-start">
+          <AdminSubmitButton className="boton-secundario self-start">
             {t("T-2256")}
           </AdminSubmitButton>
         </RecordForm>

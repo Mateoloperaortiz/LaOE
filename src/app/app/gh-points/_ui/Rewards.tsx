@@ -26,9 +26,7 @@ function RewardStatus({ reward, total }: { reward: Reward; total: number }) {
   return (
     <ActionForm action={claimRewardAction}>
       <input type="hidden" name="rewardId" value={reward.id} />
-      <AdminSubmitButton type="submit" className="boton-primario self-start">
-        {claim}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-primario self-start">{claim}</AdminSubmitButton>
     </ActionForm>
   );
 }

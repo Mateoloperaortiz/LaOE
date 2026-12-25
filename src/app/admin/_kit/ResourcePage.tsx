@@ -13,6 +13,7 @@ import {
   ResourceToolbar,
 } from "@/shared/admin-kit";
 import { t } from "@/shared/copy";
+import { pageCount } from "@/shared/lib/pages";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { deleteViewAction, saveViewAction } from "./actions";
 import { DownloadNotice } from "./DownloadNotice";
@@ -138,7 +139,7 @@ export async function ResourcePage({
     filters: { ...filters, ...fixedFilters },
     actor: { personId: actor.personId, isAdmin: actor.isAdmin },
   });
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const totalPages = pageCount(total, PAGE_SIZE);
   if (page > totalPages) {
     redirect(lastPageHref(view, totalPages, searchParams, { editId, creating }));
   }

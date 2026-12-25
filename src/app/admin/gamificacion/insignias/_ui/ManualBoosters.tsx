@@ -44,9 +44,7 @@ export function PersonSearch({
           <span className="eyebrow text-xs">{tList("T-2546")[0]}</span>
           <input name="q" defaultValue={query} className={fieldClass} placeholder={t("T-264")} />
         </label>
-        <AdminSubmitButton type="submit" className="boton-secundario">
-          {t("T-250")}
-        </AdminSubmitButton>
+        <AdminSubmitButton className="boton-secundario">{t("T-250")}</AdminSubmitButton>
       </ActionForm>
 
       {query && found.length === 0 ? <p className="text-tinta-suave">{t("T-256")}</p> : null}
@@ -99,9 +97,7 @@ export function GrantBoosterForm({
         <span className="eyebrow text-xs">{reason}</span>
         <input name="reason" required maxLength={300} className={fieldClass} />
       </label>
-      <AdminSubmitButton type="submit" className="boton-primario">
-        {t("T-2545")}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-primario">{t("T-2545")}</AdminSubmitButton>
     </ActionForm>
   );
 }
@@ -153,10 +149,7 @@ export function BoosterTable({
                       aria-label={revokeReason}
                       className="rounded-xl border-2 border-borde bg-fondo px-3 py-1 text-sm"
                     />
-                    <AdminSubmitButton
-                      type="submit"
-                      className="boton-secundario min-h-8 px-3 py-1 text-sm"
-                    >
+                    <AdminSubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
                       {revoke}
                     </AdminSubmitButton>
                   </ActionForm>

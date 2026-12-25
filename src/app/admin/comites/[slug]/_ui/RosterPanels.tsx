@@ -165,9 +165,7 @@ function AddForm({
         <RoleBoxes prefix={`agregar-${candidate.id}`} roles={roles} current={[]} canDirect />
       ) : null}
       <div>
-        <AdminSubmitButton type="submit" className="boton-primario">
-          {t("T-2147")}
-        </AdminSubmitButton>
+        <AdminSubmitButton className="boton-primario">{t("T-2147")}</AdminSubmitButton>
       </div>
     </ActionForm>
   );

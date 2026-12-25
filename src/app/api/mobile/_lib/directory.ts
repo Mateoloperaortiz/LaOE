@@ -19,6 +19,7 @@ import { codedOptions, namedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { stripAccents } from "@/shared/lib/accents";
 import { formatDate } from "@/shared/lib/dates";
+import { pageCount } from "@/shared/lib/pages";
 import { commandAt } from "./commands";
 import {
   actionRow,
@@ -135,7 +136,7 @@ export async function peopleScreen(url: URL): Promise<MobileScreen> {
     listInternalCommittees(),
   ]);
   const values = { q, comite: committeeId };
-  const pages = Math.max(1, Math.ceil(directory.total / pageSize));
+  const pages = pageCount(directory.total, pageSize);
   const sections: MobileSection[] = [
     searchSection("directory.people", t("T-071"), values, [
       { name: "q", label: t("T-071"), type: "text" },

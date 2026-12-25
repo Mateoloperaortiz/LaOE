@@ -27,7 +27,7 @@ export function ApplauseCard({
         <ActionForm action={deleteApplauseAction}>
           <input type="hidden" name="slug" value={slug} />
           <input type="hidden" name="id" value={applause.id} />
-          <AdminSubmitButton type="submit" className="boton-secundario min-h-9 px-3 py-1 text-sm">
+          <AdminSubmitButton className="boton-secundario min-h-9 px-3 py-1 text-sm">
             {tList("T-4972")[7]}
           </AdminSubmitButton>
         </ActionForm>

@@ -32,7 +32,7 @@ function MissingGroup({
       <p className="max-w-prose text-tinta-suave">{t(gap ? "T-2386" : "T-2348")}</p>
       {!closed ? (
         <MacroForm context={context} operation="prepare">
-          <AdminSubmitButton className="boton-primario" type="submit">
+          <AdminSubmitButton className="boton-primario">
             {t(gap ? "T-2385" : "T-2349")}
           </AdminSubmitButton>
         </MacroForm>
@@ -57,7 +57,7 @@ function MemberActions({ context, member }: { context: MacroContext; member: Gro
           className="mt-3 flex flex-col gap-3"
         >
           <Areas slug={context.slug} selected={member.areas} />
-          <AdminSubmitButton className="boton-secundario self-start" type="submit">
+          <AdminSubmitButton className="boton-secundario self-start">
             {t("T-2380")}
           </AdminSubmitButton>
         </MacroForm>
@@ -92,15 +92,12 @@ function MemberActions({ context, member }: { context: MacroContext; member: Gro
             maxLength={1000}
             defaultValue={member.note ?? ""}
           />
-          <AdminSubmitButton className="boton-primario self-start" type="submit">
-            {t("T-2362")}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-primario self-start">{t("T-2362")}</AdminSubmitButton>
         </MacroForm>
       </details>
       <MacroForm context={context} operation="remove-member" hidden={hidden}>
         <AdminSubmitButton
           className="min-h-11 min-w-11 text-sm underline"
-          type="submit"
           aria-label={`${removeLabel} · ${member.name}`}
         >
           {removeLabel}
@@ -154,9 +151,7 @@ function AddMemberForm({ context, members }: { context: MacroContext; members: M
         {t("T-2381")}
       </label>
       <p className="text-sm text-tinta-suave">{t("T-2382")}</p>
-      <AdminSubmitButton className="boton-secundario self-start" type="submit">
-        {addLabel}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-secundario self-start">{addLabel}</AdminSubmitButton>
     </MacroForm>
   );
 }
@@ -199,9 +194,7 @@ function ConfigureForm({
         blank={t("T-2367")}
         options={namedOptions(editions)}
       />
-      <AdminSubmitButton className="boton-primario self-start" type="submit">
-        {t("T-2363")}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-primario self-start">{t("T-2363")}</AdminSubmitButton>
     </MacroForm>
   );
 }

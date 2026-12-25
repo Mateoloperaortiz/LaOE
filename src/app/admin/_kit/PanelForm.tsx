@@ -47,7 +47,6 @@ export function PanelForm({
           }
         >
           <AdminSubmitButton
-            type="submit"
             className={warm ? "boton-calido" : "boton-primario"}
             disabled={disabled}
           >

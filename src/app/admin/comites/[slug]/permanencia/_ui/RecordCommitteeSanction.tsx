@@ -69,7 +69,7 @@ export function RecordCommitteeSanction({
             />
           </label>
         </div>
-        <AdminSubmitButton type="submit" className="boton-secundario self-start">
+        <AdminSubmitButton className="boton-secundario self-start">
           {tList("T-2232")[0]}
         </AdminSubmitButton>
       </RecordForm>

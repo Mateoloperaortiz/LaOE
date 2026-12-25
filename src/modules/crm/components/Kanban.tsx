@@ -98,7 +98,7 @@ function MoveForm({ formRef, cardId, stageId, stages, returnTo, action }: MoveFo
               </option>
             ))}
           </select>
-          <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-xs">
+          <AdminSubmitButton className="boton-secundario min-h-8 px-3 py-1 text-xs">
             {moveLabel}
           </AdminSubmitButton>
         </AdminFormBody>

@@ -74,9 +74,7 @@ export function ChallengeForm({
         defaults={defaults}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <AdminSubmitButton type="submit" className="boton-primario">
-          {tList("T-2510")[0]}
-        </AdminSubmitButton>
+        <AdminSubmitButton className="boton-primario">{tList("T-2510")[0]}</AdminSubmitButton>
         <Link href="/admin/gamificacion/retos" className="boton-secundario">
           {t("T-254")}
         </Link>
@@ -92,9 +90,7 @@ export function ChallengeActions({ challenge, back }: { challenge: Challenge; ba
       {challenge.status === "DRAFT" ? (
         <ActionForm action={publishChallengeAction}>
           <HiddenFields values={{ id: challenge.id, back }} />
-          <AdminSubmitButton type="submit" className="boton-calido">
-            {publish}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-calido">{publish}</AdminSubmitButton>
           <p className="mt-1 max-w-md text-xs text-tinta-suave">{t("T-2512")}</p>
         </ActionForm>
       ) : null}
@@ -105,9 +101,7 @@ export function ChallengeActions({ challenge, back }: { challenge: Challenge; ba
       ) : null}
       <ActionForm action={duplicateChallengeAction}>
         <HiddenFields values={{ id: challenge.id, back }} />
-        <AdminSubmitButton type="submit" className="boton-secundario">
-          {duplicate}
-        </AdminSubmitButton>
+        <AdminSubmitButton className="boton-secundario">{duplicate}</AdminSubmitButton>
       </ActionForm>
     </div>
   );

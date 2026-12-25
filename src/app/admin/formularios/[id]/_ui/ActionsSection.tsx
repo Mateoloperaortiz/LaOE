@@ -65,9 +65,7 @@ export function ActionsSection({
             defaultValue={view.parsedActions.tagIds}
           />
           <p className="text-sm text-tinta-suave">{t("T-931")}</p>
-          <AdminSubmitButton type="submit" className="boton-calido self-start">
-            {t("T-253")}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-calido self-start">{t("T-253")}</AdminSubmitButton>
         </RecordForm>
       </AdminBlock>
     </section>

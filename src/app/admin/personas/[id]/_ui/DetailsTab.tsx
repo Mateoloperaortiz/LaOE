@@ -99,7 +99,6 @@ function Consent({
             hidden={{ personId: person.id, purpose, intent: live ? "revoke" : "grant" }}
           >
             <AdminSubmitButton
-              type="submit"
               className="boton-secundario min-h-8 px-3 py-1 text-xs"
               disabled={!live && !policyReady}
             >

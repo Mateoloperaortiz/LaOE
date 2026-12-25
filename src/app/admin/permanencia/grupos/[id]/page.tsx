@@ -91,7 +91,7 @@ export default async function WorkGroupPage({
               className={inputClass}
             />
           </LabeledControl>
-          <AdminSubmitButton type="submit" className="boton-secundario min-h-10 px-4 py-2 text-sm">
+          <AdminSubmitButton className="boton-secundario min-h-10 px-4 py-2 text-sm">
             {t("T-250")}
           </AdminSubmitButton>
         </ActionForm>

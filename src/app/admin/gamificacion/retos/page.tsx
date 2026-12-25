@@ -17,6 +17,7 @@ import { termOptions } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { pageCount } from "@/shared/lib/pages";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { controlClass } from "@/shared/ui/field-class";
@@ -175,9 +176,7 @@ export default async function ChallengesPage({
           blank="—"
           options={CHALLENGE_KINDS.map((kind) => ({ value: kind, label: kindLabel(kind) }))}
         />
-        <AdminSubmitButton type="submit" className="boton-secundario">
-          {t("T-250")}
-        </AdminSubmitButton>
+        <AdminSubmitButton className="boton-secundario">{t("T-250")}</AdminSubmitButton>
       </ActionForm>
 
       {result.rows.length === 0 ? (
@@ -185,11 +184,7 @@ export default async function ChallengesPage({
       ) : (
         <ChallengeTable title={title} rows={result.rows} />
       )}
-      <Pagination
-        page={page}
-        totalPages={Math.max(1, Math.ceil(result.total / PAGE_SIZE))}
-        hrefFor={hrefFor}
-      />
+      <Pagination page={page} totalPages={pageCount(result.total, PAGE_SIZE)} hrefFor={hrefFor} />
     </div>
   );
 }

@@ -42,7 +42,7 @@ export function EvaluatorsSection({
             {t("T-847")}
           </label>
           <textarea id="emails" name="emails" rows={3} className={inputClass} />
-          <AdminSubmitButton type="submit" className="boton-secundario self-start">
+          <AdminSubmitButton className="boton-secundario self-start">
             {tList("T-748")[2]}
           </AdminSubmitButton>
         </RecordForm>

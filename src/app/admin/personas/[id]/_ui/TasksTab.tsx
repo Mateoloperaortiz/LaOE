@@ -52,10 +52,7 @@ export async function TasksTab({ personId }: { personId: string }) {
                         action={completeTaskAction}
                         hidden={{ personId, taskId: item.id }}
                       >
-                        <AdminSubmitButton
-                          type="submit"
-                          className="boton-secundario min-h-8 px-3 py-1 text-xs"
-                        >
+                        <AdminSubmitButton className="boton-secundario min-h-8 px-3 py-1 text-xs">
                           {t("T-462")}
                         </AdminSubmitButton>
                       </RecordForm>

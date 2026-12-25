@@ -14,6 +14,7 @@ import { canParticipate } from "@/modules/people";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { pageCount } from "@/shared/lib/pages";
 import { isRecordId } from "@/shared/lib/record-id";
 import { denied, invalid } from "./commands";
 import {
@@ -150,7 +151,7 @@ export async function adminRequests(actor: Actor, url: URL): Promise<MobileScree
   ]);
   if ((selectedId || taskId) && !selected) return null;
   const filters = { estado: status, tipo: kind, pagina: page === 1 ? "" : String(page) };
-  const pages = Math.max(1, Math.ceil(requests.total / size));
+  const pages = pageCount(requests.total, size);
   const rows = requests.rows.map((request) => ({
     ...link(
       href({ ...filters, solicitud: request.id }),

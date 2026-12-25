@@ -84,10 +84,7 @@ export default async function CampaignsPage({
                     {campaign.state === "ACTIVE" || campaign.state === "SCHEDULED" ? (
                       <ActionForm action={cancelCampaignAction}>
                         <HiddenFields values={{ id: campaign.id, termId: term.id }} />
-                        <AdminSubmitButton
-                          type="submit"
-                          className="boton-secundario min-h-8 px-3 py-1 text-sm"
-                        >
+                        <AdminSubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
                           {cancel}
                         </AdminSubmitButton>
                       </ActionForm>

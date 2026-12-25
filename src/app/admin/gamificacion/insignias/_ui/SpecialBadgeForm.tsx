@@ -61,9 +61,7 @@ export function SpecialBadgeForm({
             </select>
           </div>
         </fieldset>
-        <AdminSubmitButton type="submit" className="boton-primario self-start">
-          {t("T-2542")}
-        </AdminSubmitButton>
+        <AdminSubmitButton className="boton-primario self-start">{t("T-2542")}</AdminSubmitButton>
       </ActionForm>
     </section>
   );

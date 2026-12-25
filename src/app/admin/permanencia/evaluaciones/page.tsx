@@ -135,7 +135,6 @@ function EvaluationForm({
         <input id={noteId} name="note" defaultValue={member.note ?? ""} className={inputClass} />
       </div>
       <AdminSubmitButton
-        type="submit"
         name="evaluation"
         value="GOOD"
         className="boton-calido min-h-10 px-4 py-2 text-sm"
@@ -143,7 +142,6 @@ function EvaluationForm({
         {good}
       </AdminSubmitButton>
       <AdminSubmitButton
-        type="submit"
         name="evaluation"
         value="INSUFFICIENT"
         className="boton-secundario min-h-10 px-4 py-2 text-sm"

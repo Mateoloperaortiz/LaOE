@@ -39,9 +39,7 @@ function DeleteRuleForm({
     <ActionForm action={action} className="ml-3 inline">
       <AdminFormBody>
         <HiddenFields values={hidden} />
-        <AdminSubmitButton type="submit" className="underline">
-          {t("T-843")}
-        </AdminSubmitButton>
+        <AdminSubmitButton className="underline">{t("T-843")}</AdminSubmitButton>
       </AdminFormBody>
     </ActionForm>
   );

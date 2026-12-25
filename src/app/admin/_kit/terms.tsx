@@ -56,7 +56,7 @@ export function TermFilter({
           </option>
         ))}
       </select>
-      <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
+      <AdminSubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
         {t("T-250")}
       </AdminSubmitButton>
     </ActionForm>

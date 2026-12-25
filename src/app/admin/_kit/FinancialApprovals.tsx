@@ -30,9 +30,7 @@ function CancelForm({ row, slug, budgetId, action, label }: FormProps & { label:
         minLength={2}
         maxLength={500}
       />
-      <AdminSubmitButton type="submit" className="boton-secundario self-start">
-        {label}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-secundario self-start">{label}</AdminSubmitButton>
     </RecordForm>
   );
 }
@@ -51,9 +49,7 @@ function PaymentForm({ row, slug, budgetId, action }: FormProps) {
         max={todayKey()}
         defaultValue={todayKey()}
       />
-      <AdminSubmitButton type="submit" className="boton-secundario self-start">
-        {register}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-secundario self-start">{register}</AdminSubmitButton>
     </RecordForm>
   );
 }

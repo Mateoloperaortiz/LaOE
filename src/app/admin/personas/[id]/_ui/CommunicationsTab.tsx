@@ -143,7 +143,7 @@ function Wallet({
             className="mt-4 flex flex-col items-start gap-4"
           >
             <p className="max-w-prose text-sm">{t("T-1220")}</p>
-            <AdminSubmitButton type="submit" className="boton-secundario text-sm">
+            <AdminSubmitButton className="boton-secundario text-sm">
               {t("T-1212")}
             </AdminSubmitButton>
           </RecordForm>

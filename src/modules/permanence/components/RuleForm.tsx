@@ -477,9 +477,7 @@ export function RuleForm({
         ) : null}
 
         <div className="flex items-center gap-3">
-          <AdminSubmitButton type="submit" className="boton-calido">
-            {labels.save}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-calido">{labels.save}</AdminSubmitButton>
           <Link href={cancelHref} className="boton-secundario">
             {labels.cancel}
           </Link>

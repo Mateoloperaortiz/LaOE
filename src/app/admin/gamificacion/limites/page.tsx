@@ -76,9 +76,7 @@ export default async function LimitsPage({
           {t("T-2552")}
         </label>
         <div className="flex items-center gap-3">
-          <AdminSubmitButton type="submit" className="boton-primario">
-            {t("T-253")}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-primario">{t("T-253")}</AdminSubmitButton>
         </div>
       </RecordForm>
     </div>

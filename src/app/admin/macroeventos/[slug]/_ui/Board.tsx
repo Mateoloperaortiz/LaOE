@@ -42,7 +42,6 @@ function Seat({
         <MacroForm context={context} operation="remove-director" hidden={{ appointmentId: row.id }}>
           <AdminSubmitButton
             className="min-h-11 min-w-11 underline"
-            type="submit"
             aria-label={`${removeLabel} · ${row.fullName}`}
           >
             {removeLabel}
@@ -92,9 +91,7 @@ function AppointForm({
           help={exceptionHelp}
           name="overrideReason"
         />
-        <AdminSubmitButton className="boton-primario self-start" type="submit">
-          {t("T-2374")}
-        </AdminSubmitButton>
+        <AdminSubmitButton className="boton-primario self-start">{t("T-2374")}</AdminSubmitButton>
       </MacroForm>
     </section>
   );

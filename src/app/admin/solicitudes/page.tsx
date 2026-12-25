@@ -8,6 +8,7 @@ import { requireAdminActor } from "@/modules/identity";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
 import { buildHref, Pagination } from "@/shared/admin-kit";
 import { t, tLabels, tList } from "@/shared/copy";
+import { pageCount } from "@/shared/lib/pages";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { RequestPanel } from "./_ui/RequestPanel";
@@ -46,7 +47,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
     findRequest(requestId, taskId),
     getCurrentTerm(),
   ]);
-  const totalPages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
+  const totalPages = pageCount(result.total, PAGE_SIZE);
   if ((requestId || taskId) && !selected) notFound();
   if (page > totalPages) {
     redirect(

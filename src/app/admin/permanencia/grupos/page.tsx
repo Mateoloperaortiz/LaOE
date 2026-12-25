@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/permanenc
             className="flex items-center gap-2"
             hidden={{ termId: term.id }}
           >
-            <AdminSubmitButton type="submit" className="boton-secundario min-h-9 px-3 py-1 text-sm">
+            <AdminSubmitButton className="boton-secundario min-h-9 px-3 py-1 text-sm">
               {tList("T-746")[1]} · {term.code}
             </AdminSubmitButton>
           </RecordForm>

@@ -32,9 +32,7 @@ export function GovernanceForm({
       hidden={{ slug: target.slug, year: String(target.year), operation, ...hidden }}
     >
       {children}
-      <AdminSubmitButton className="boton-primario self-start" type="submit">
-        {submit}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-primario self-start">{submit}</AdminSubmitButton>
     </RecordForm>
   );
 }

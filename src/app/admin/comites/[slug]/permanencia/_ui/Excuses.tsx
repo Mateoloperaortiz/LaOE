@@ -57,9 +57,7 @@ function Excuse({ slug, excuse }: { slug: string; excuse: RequestView }) {
             {t("T-1002")}
             <input id={reasonId} name="reason" type="text" className={inputClass} />
           </label>
-          <AdminSubmitButton type="submit" className="boton-secundario">
-            {reject}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-secundario">{reject}</AdminSubmitButton>
         </RecordForm>
       </div>
     </li>

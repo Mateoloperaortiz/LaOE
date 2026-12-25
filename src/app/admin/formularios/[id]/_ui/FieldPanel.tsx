@@ -79,9 +79,7 @@ export function FieldPanel({
           defaultValue={(field?.options ?? []).join("\n")}
         />
         <div className="flex gap-3">
-          <AdminSubmitButton type="submit" className="boton-calido">
-            {t("T-253")}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-calido">{t("T-253")}</AdminSubmitButton>
           <Link href={closeHref} className="boton-secundario">
             {t("T-254")}
           </Link>

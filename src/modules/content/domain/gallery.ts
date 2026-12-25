@@ -1,6 +1,7 @@
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { getObjectStream } from "@/shared/adapters/storage";
+import { pageCount } from "@/shared/lib/pages";
 import {
   galleryAlbum,
   galleryAlbumPhoto,
@@ -182,7 +183,7 @@ export async function getGalleryAlbum(
     photos: photos.map((item) => galleryPhotoView(item.photo)),
     page,
     pageSize,
-    totalPages: Math.max(1, Math.ceil(photoCount / pageSize)),
+    totalPages: pageCount(photoCount, pageSize),
   };
 }
 

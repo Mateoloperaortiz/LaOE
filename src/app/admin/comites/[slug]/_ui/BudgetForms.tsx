@@ -77,9 +77,7 @@ export function PrerequestForm({
         defaultValue={todayKey().slice(0, 7)}
       />
       <TextField id={`presol-${budgetId}-notes`} label={notes} name="notes" />
-      <AdminSubmitButton type="submit" className="boton-secundario self-start">
-        {submit}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-secundario self-start">{submit}</AdminSubmitButton>
     </BudgetForm>
   );
 }
@@ -124,9 +122,7 @@ export function PurchaseForm({ slug, budget, lines, approvals }: MovementProps) 
         blank={noApproval}
         options={approvalOptions(budget, approvals)}
       />
-      <AdminSubmitButton type="submit" className="boton-primario self-start">
-        {t("T-2192")}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-primario self-start">{t("T-2192")}</AdminSubmitButton>
     </BudgetForm>
   );
 }
@@ -171,9 +167,7 @@ export function TransferForm({ slug, budget, lines, approvals }: MovementProps) 
         blank={tList("T-2307")[2]}
         options={approvalOptions(budget, upcoming)}
       />
-      <AdminSubmitButton type="submit" className="boton-secundario self-start">
-        {t("T-2193")}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-secundario self-start">{t("T-2193")}</AdminSubmitButton>
     </BudgetForm>
   );
 }

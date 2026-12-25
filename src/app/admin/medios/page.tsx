@@ -8,6 +8,7 @@ import type { Column } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { mediaUrl } from "@/shared/lib/media";
+import { pageCount } from "@/shared/lib/pages";
 import {
   LIBRARY_PAGE_SIZE,
   LibraryHeader,
@@ -67,7 +68,7 @@ export default async function MediaPage({ searchParams }: PageProps<"/admin/medi
   const params = await searchParams;
   const { q, page } = readLibraryQuery(params);
   const { rows, total } = await listMedia({ q, page, pageSize: LIBRARY_PAGE_SIZE });
-  const totalPages = Math.max(1, Math.ceil(total / LIBRARY_PAGE_SIZE));
+  const totalPages = pageCount(total, LIBRARY_PAGE_SIZE);
   const uploading = params.nuevo === "1";
   const hrefFor = (target: number, extra: Record<string, string> = {}) =>
     buildHref(BASE, { ...extra, q, pagina: target > 1 ? String(target) : "" });

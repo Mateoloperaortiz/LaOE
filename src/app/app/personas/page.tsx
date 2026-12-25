@@ -5,6 +5,7 @@ import { loadCardDetails } from "@/app/_reads/card-details";
 import { requireActor } from "@/modules/identity";
 import { appointmentLabel, listDirectory, listInternalCommittees } from "@/modules/people";
 import { t } from "@/shared/copy";
+import { pageCount } from "@/shared/lib/pages";
 import { EmptyMessage } from "../_ui/EmptyMessage";
 import { PersonCard } from "../_ui/PersonCard";
 import { DirectoryFilter } from "./_ui/DirectoryFilter";
@@ -40,7 +41,7 @@ export default async function PeopleDirectoryPage({ searchParams }: PageProps<"/
     listDirectory({ q, committeeId: committeeId || null, page, pageSize: PAGE_SIZE }),
     listInternalCommittees(),
   ]);
-  const pages = Math.max(1, Math.ceil(directory.total / PAGE_SIZE));
+  const pages = pageCount(directory.total, PAGE_SIZE);
   if (page > pages) redirect(hrefFor(pages));
   const detailsOf = await loadCardDetails(
     directory.rows.map((entry) => entry.personId),

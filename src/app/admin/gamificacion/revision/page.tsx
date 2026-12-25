@@ -161,9 +161,7 @@ export default async function ReviewPage({
           <input type="checkbox" name="todas" value="1" defaultChecked={all} />
           {filters[1]}
         </label>
-        <AdminSubmitButton type="submit" className="boton-secundario">
-          {filters[0]}
-        </AdminSubmitButton>
+        <AdminSubmitButton className="boton-secundario">{filters[0]}</AdminSubmitButton>
       </ActionForm>
 
       {rows.length === 0 ? (
