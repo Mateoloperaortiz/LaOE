@@ -1,5 +1,5 @@
 import { getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import {
   challengeCompleted,
@@ -61,7 +61,7 @@ function tickTime(at: unknown, fallback: Date): Date {
 }
 
 /** Corre un comando y se calla si el semestre se cerró entre la lectura y el candado compartido. */
-async function unlessTermClosed(run: Parameters<typeof runCommand<void>>[1]): Promise<void> {
+async function unlessTermClosed(run: (ctx: CommandContext) => Promise<void>): Promise<void> {
   try {
     await runCommand(SYSTEM_ACTOR, run);
   } catch (error) {
@@ -146,7 +146,7 @@ registerHandler("participation.reminders", async (payload, ctx) => {
 });
 
 // Aviso diario del Wordle (ADR-074): a las 9:00 de Bogotá, a quien todavía no abrió la partida del
-// día.
+// día. Sin hora del tick usa la del proceso, a diferencia de los demás recordatorios.
 registerHandler("participation.wordle-reminder", async (payload, ctx) => {
   const result = await runWordleReminder(tickTime(payload.at, new Date()));
   if (result.enqueued > 0) {
