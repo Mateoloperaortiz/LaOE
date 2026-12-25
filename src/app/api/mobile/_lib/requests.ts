@@ -8,11 +8,13 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { nativeFormData } from "./form-fields";
 import {
+  lines,
   link,
   type MobileCommand,
   type MobileField,
   type MobileRow,
   type MobileScreen,
+  rowsOr,
   textRow,
 } from "./model";
 
@@ -94,82 +96,91 @@ function fieldsFor(kind: RequestKind, options: Options): MobileField[] {
   ];
 }
 
-export async function requestsScreen(actor: Actor, url: URL): Promise<MobileScreen> {
-  const slug = url.searchParams.get("tipo") ?? "";
-  const selected = Object.hasOwn(requestTypes, slug) ? requestTypes[slug] : undefined;
-  const options = await requestOptions(actor.personId, selected);
+function newRequestRows(
+  kind: RequestKind | undefined,
+  occasionId: string | null,
+  options: Options,
+): MobileRow[] {
+  if (options.membership?.status !== "ACTIVE") return [textRow("status", t("T-892"))];
   const [leave, resign, transfer, excuse] = tList("T-139");
   const titles = { LEAVE: leave, TRANSFER: transfer, RESIGNATION: resign, EXCUSE: excuse };
-  const [l, r, tr, e] = tList("T-894");
-  const labels = { LEAVE: l, RESIGNATION: r, TRANSFER: tr, EXCUSE: e };
-  let newRows: MobileRow[];
-  if (options.membership?.status !== "ACTIVE") newRows = [textRow("status", t("T-892"))];
-  else if (!selected)
-    newRows = Object.entries(requestTypes).map(([key, kind]) =>
-      link(base + "?tipo=" + key, titles[kind], t(details[kind])),
+  if (!kind)
+    return Object.entries(requestTypes).map(([key, kind]) =>
+      link(`${base}?tipo=${key}`, titles[kind], t(details[kind])),
     );
-  else {
-    const values: Record<string, string> = { kind: selected };
-    const initial = url.searchParams.get("ocasion");
-    if (initial && options.occasionOptions.some((o) => o.id === initial))
-      values.occasionId = initial;
-    newRows = [{ id: "request", title: titles[selected], detail: t(details[selected]) }];
-    const pending =
-      selected !== "EXCUSE" &&
-      options.requests.some((row) => row.kind === selected && row.status === "PENDING");
-    if (pending) newRows.push(textRow("pending", t("T-891", { tipo: labels[selected] })));
-    else if (selected === "EXCUSE" && !options.occasionOptions.length)
-      newRows.push(textRow("empty", t("T-2224")));
-    else {
-      if (selected === "RESIGNATION" && !options.policy.ready)
-        newRows.push(textRow("policy", t("T-1178")));
-      newRows.push({
-        id: "apply",
-        title: t("T-893"),
-        action: {
-          id: "request.create",
-          label: t("T-893"),
-          values,
-          fields: fieldsFor(selected, options),
-        },
-      });
-    }
+  const intro = textRow("request", titles[kind], t(details[kind]));
+  if (
+    kind !== "EXCUSE" &&
+    options.requests.some((row) => row.kind === kind && row.status === "PENDING")
+  ) {
+    const [leave, resign, transfer, excuse] = tList("T-894");
+    const names = { LEAVE: leave, RESIGNATION: resign, TRANSFER: transfer, EXCUSE: excuse };
+    return [intro, textRow("pending", t("T-891", { tipo: names[kind] }))];
   }
-  const history = options.requests.map((row) => ({
+  if (kind === "EXCUSE" && !options.occasionOptions.length)
+    return [intro, textRow("empty", t("T-2224"))];
+  const values: Record<string, string> = { kind };
+  if (occasionId && options.occasionOptions.some((o) => o.id === occasionId))
+    values.occasionId = occasionId;
+  return [
+    intro,
+    ...(kind === "RESIGNATION" && !options.policy.ready ? [textRow("policy", t("T-1178"))] : []),
+    {
+      id: "apply",
+      title: t("T-893"),
+      action: {
+        id: "request.create",
+        label: t("T-893"),
+        values,
+        fields: fieldsFor(kind, options),
+      },
+    },
+  ];
+}
+
+function requestRow(row: Options["requests"][number]): MobileRow {
+  const { kindLabel: tipo, status, payload } = row;
+  return {
     id: row.id,
-    title: row.kindLabel,
-    meta: [row.statusLabel, formatDateTime(row.createdAt)].join(" · "),
-    detail: [
+    title: tipo,
+    meta: `${row.statusLabel} · ${formatDateTime(row.createdAt)}`,
+    detail: lines(
       row.detail,
-      typeof row.payload.reason === "string" ? row.payload.reason : "",
-      row.status === "APPROVED"
-        ? t("T-141", { tipo: row.kindLabel })
-        : row.status === "REJECTED"
-          ? t("T-142", { tipo: row.kindLabel, motivo: row.reason ?? "" })
-          : "",
-    ]
-      .filter(Boolean)
-      .join("\n"),
+      typeof payload.reason === "string" && payload.reason,
+      status === "APPROVED" && t("T-141", { tipo }),
+      status === "REJECTED" && t("T-142", { tipo, motivo: row.reason ?? "" }),
+    ),
     action:
-      row.status === "PENDING"
+      status === "PENDING"
         ? { id: "request.withdraw", label: t("T-878"), values: { requestId: row.id } }
         : undefined,
-  }));
-  const done = url.searchParams.has("enviada")
-    ? t("T-140")
-    : url.searchParams.has("retirada")
-      ? t("T-879")
-      : "";
+  };
+}
+
+function doneText({ searchParams }: URL): string | null {
+  if (searchParams.has("enviada")) return t("T-140");
+  return searchParams.has("retirada") ? t("T-879") : null;
+}
+
+export async function requestsScreen(actor: Actor, url: URL): Promise<MobileScreen> {
+  const slug = url.searchParams.get("tipo") ?? "",
+    kind = Object.hasOwn(requestTypes, slug) ? requestTypes[slug] : undefined,
+    done = doneText(url);
+  const options = await requestOptions(actor.personId, kind);
   return {
     title: t("T-138"),
     subtitle: t("T-874"),
     sections: [
       ...(done ? [{ id: "result", rows: [textRow("success", done)] }] : []),
-      { id: "new", title: t("T-1580"), rows: newRows },
+      {
+        id: "new",
+        title: t("T-1580"),
+        rows: newRequestRows(kind, url.searchParams.get("ocasion"), options),
+      },
       {
         id: "solicitudes",
         title: t("T-877"),
-        rows: history.length ? history : [textRow("empty", t("T-875"))],
+        rows: rowsOr(options.requests.map(requestRow), t("T-875")),
       },
     ],
   };
@@ -185,7 +196,7 @@ export const requestCommands: Record<string, MobileCommand> = {
         throw new DomainError(
           Object.values(state.fieldErrors ?? {})[0] ?? state.error ?? t("T-1588"),
         );
-      return base + "?enviada=1";
+      return `${base}?enviada=1`;
     },
   },
   "request.withdraw": {
@@ -193,7 +204,7 @@ export const requestCommands: Record<string, MobileCommand> = {
     async run(_actor, values) {
       const state = await withdrawRequestAction({}, nativeFormData(values, []));
       if (!state.success) throw new DomainError(state.error ?? t("T-1595"));
-      return base + "?retirada=1";
+      return `${base}?retirada=1`;
     },
   },
 };
