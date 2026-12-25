@@ -10,7 +10,7 @@ import { formatDate, todayKey } from "@/shared/lib/dates";
 import { TextField } from "./fields";
 import { RecordButton, RecordForm } from "./RecordForm";
 
-type Row = BudgetSummary["financialApprovals"][number];
+type Row = BudgetSummary["budgetApprovals"][number];
 type Action = (data: FormData) => Promise<void>;
 type FormProps = { row: Row; slug: string; budgetId: string; action: Action };
 
@@ -115,7 +115,7 @@ function ApprovalHistory({ row }: { row: Row }) {
   );
 }
 
-export function FinancialApprovals({
+export function BudgetApprovals({
   budget,
   history,
   action,
@@ -125,7 +125,7 @@ export function FinancialApprovals({
   slug,
 }: {
   budget: BudgetSummary["budget"];
-  history: BudgetSummary["financialApprovals"];
+  history: BudgetSummary["budgetApprovals"];
   action: Action;
   paymentAction?: Action;
   withdrawAction?: Action;

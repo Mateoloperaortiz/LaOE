@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type FinancialApprovalView, proposalTitle } from "@/modules/finance";
+import { type BudgetApprovalView, proposalTitle } from "@/modules/finance";
 import { tList } from "@/shared/copy";
 import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
@@ -10,7 +10,7 @@ import { ApprovalPanel } from "./ApprovalPanel";
 import { DecidedBy, Decision } from "./Decision";
 
 /** Lo que se pide: la compra, el traslado o el presupuesto con sus rubros. */
-function Proposal({ proposal }: { proposal: FinancialApprovalView["proposal"] }) {
+function Proposal({ proposal }: { proposal: BudgetApprovalView["proposal"] }) {
   if (proposal.kind === "PURCHASE") {
     return (
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
@@ -79,7 +79,7 @@ export function FinancialDetail({
   canDecide,
   notice,
 }: {
-  approval: FinancialApprovalView;
+  approval: BudgetApprovalView;
   requestedBy: string | undefined;
   canDecide: boolean;
   notice: ReactNode;

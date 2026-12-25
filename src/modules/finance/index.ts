@@ -1,9 +1,9 @@
 // API pública del módulo finance (ADR-059, ADR-060).
 
 export {
-  decideFinancialApprovalAs,
-  type FinancialApprovalView,
-  pendingFinancialApprovals,
+  type BudgetApprovalView,
+  decideBudgetApprovalAs,
+  pendingBudgetApprovals,
   proposalTitle,
   requestBudgetDraftApprovalAs,
   requestTransferAs,

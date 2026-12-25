@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import {
-  decideFinancialApprovalAs,
+  decideBudgetApprovalAs,
   recordPurchasePaymentAs,
   requestPurchaseAs,
   requestTransferAs,
@@ -115,7 +115,7 @@ async function approveAtOnce(
   requests: { id: string }[],
 ) {
   const outcomes = await Promise.allSettled(
-    requests.map(({ id }) => decideFinancialApprovalAs(presiding, id, { decision: "APPROVED" })),
+    requests.map(({ id }) => decideBudgetApprovalAs(presiding, id, { decision: "APPROVED" })),
   );
   const rejections = rejectionsOf(outcomes);
   return { accepted: outcomes.length - rejections.length, rejections };
@@ -181,7 +181,7 @@ describe("presupuesto del comité", () => {
       supplier: "Carpas del Valle",
     });
     const presiding = await presidency();
-    await decideFinancialApprovalAs(presiding, purchase.id, { decision: "APPROVED" });
+    await decideBudgetApprovalAs(presiding, purchase.id, { decision: "APPROVED" });
     await pay(purchase.id);
     await expect(
       buy({ plannedOn: "2026-09-14", amount: 901, description: "Demasiado" }),
@@ -199,7 +199,7 @@ describe("presupuesto del comité", () => {
     await decideEventApprovalAs(presiding, approvedId, { decision: "APPROVED" });
     const asked = await move({ amount: 400, approvalId: approvedId, reason: "Sobró logística" });
     expect((await getBudgetSummary(id))?.transfers).toHaveLength(0);
-    await decideFinancialApprovalAs(presiding, asked.id, { decision: "APPROVED" });
+    await decideBudgetApprovalAs(presiding, asked.id, { decision: "APPROVED" });
     const summary = await getBudgetSummary(id);
     expect(summary?.lines.map((line) => [line.name, line.available])).toEqual([
       ["Logística", 500],
@@ -316,7 +316,7 @@ describe("presupuesto del comité", () => {
       }),
     ).rejects.toThrow(t("T-2330"));
     const purchase = await buy({ amount: 50, description: "Sonido", approvalId: aval });
-    await decideFinancialApprovalAs(presiding, purchase.id, { decision: "APPROVED" });
+    await decideBudgetApprovalAs(presiding, purchase.id, { decision: "APPROVED" });
     await pay(purchase.id);
     await expect(buy({ amount: 50, description: "Ajeno", approvalId: foreign })).rejects.toThrow(
       t("T-2294"),
@@ -326,7 +326,7 @@ describe("presupuesto del comité", () => {
       copyPattern("T-2295"),
     );
     const asked = await move({ amount: 10, reason: "A tiempo", approvalId: aval });
-    await decideFinancialApprovalAs(presiding, asked.id, { decision: "APPROVED" });
+    await decideBudgetApprovalAs(presiding, asked.id, { decision: "APPROVED" });
     const summary = await getBudgetSummary(id);
     expect(summary?.expenses[0]?.approvalTitle).toBe("Noche de talentos");
     expect(summary?.transfers[0]?.approvalTitle).toBe("Noche de talentos");
@@ -355,7 +355,7 @@ describe("presupuesto del comité", () => {
     expect(rejections).toEqual([
       new DomainError(t("T-2196", { rubro: "Logística", monto: formatMoney(400) }), "amount"),
     ]);
-    const approved = (await getBudgetSummary(id))?.financialApprovals.find(
+    const approved = (await getBudgetSummary(id))?.budgetApprovals.find(
       (row) => row.status === "APPROVED",
     );
     if (!approved) throw new Error("Falta la compra aprobada");

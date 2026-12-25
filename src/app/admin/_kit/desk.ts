@@ -7,8 +7,8 @@ import {
   byRisk,
   listContracts,
   listEventApprovals,
+  pendingBudgetApprovals,
   pendingEditionReviews,
-  pendingFinancialApprovals,
   proposalTitle,
 } from "@/modules/finance";
 import {
@@ -134,7 +134,7 @@ async function approvalsSection({ roles, now }: Viewer): Promise<DeskSection[]> 
       }),
     ),
     finance ? pendingEditionReviews(personId, now) : [],
-    itemsIf(finance, pendingFinancialApprovals, (row) =>
+    itemsIf(finance, pendingBudgetApprovals, (row) =>
       approvalItem(
         row,
         proposalTitle(row.proposal),

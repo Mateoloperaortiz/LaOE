@@ -13,9 +13,9 @@ import { withQuery } from "@/app/_lib/search";
 import { decideCreativeAs } from "@/modules/comms";
 import {
   changeEventApprovalRiskAs,
+  decideBudgetApprovalAs,
   decideContractAs,
   decideEventApprovalAs,
-  decideFinancialApprovalAs,
   RISK_LEVELS,
   returnEventApprovalAs,
   revokePurchaseAs,
@@ -47,12 +47,12 @@ const DECIDE = {
   EVENT: decideEventApprovalAs,
   SANCTION: decideSanctionAs,
   CANDIDACY: decideCandidacyAs,
-  TRANSFER: decideFinancialApprovalAs,
-  EXTRAORDINARY: decideFinancialApprovalAs,
-  PURCHASE: decideFinancialApprovalAs,
+  TRANSFER: decideBudgetApprovalAs,
+  EXTRAORDINARY: decideBudgetApprovalAs,
+  PURCHASE: decideBudgetApprovalAs,
   CONTRACT: decideContractAs,
   CREATIVE: decideCreativeAs,
-  ORDINARY: decideFinancialApprovalAs,
+  ORDINARY: decideBudgetApprovalAs,
 };
 
 export async function decideApprovalAction(formData: FormData): Promise<void> {

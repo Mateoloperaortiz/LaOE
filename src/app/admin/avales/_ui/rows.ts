@@ -1,10 +1,10 @@
 import type { CreativeApprovalView } from "@/modules/comms";
 import {
+  type BudgetApprovalView,
   type ContractView,
   contractStatusLabel,
   type EventApprovalListRow,
   eventApprovalStatusLabel,
-  type FinancialApprovalView,
   proposalTitle,
   type RiskLevel,
 } from "@/modules/finance";
@@ -68,7 +68,7 @@ const boardRow = (
 export const candidacyRow = (row: CandidacyApprovalView) =>
   boardRow("CANDIDACY", `${row.personName} · ${row.roleLabel}`, row);
 
-export const financialRow = (row: FinancialApprovalView) =>
+export const financialRow = (row: BudgetApprovalView) =>
   boardRow(row.proposal.kind, proposalTitle(row.proposal), row);
 
 export const creativeRow = (row: CreativeApprovalView) => boardRow("CREATIVE", row.title, row);

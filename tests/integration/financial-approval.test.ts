@@ -3,9 +3,9 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import {
-  decideFinancialApprovalAs,
+  decideBudgetApprovalAs,
   getBudgetSummary,
-  pendingFinancialApprovals,
+  pendingBudgetApprovals,
   recordPurchasePaymentAs,
   requestBudgetDraftApprovalAs,
   requestPurchaseAs,
@@ -80,7 +80,7 @@ describe("avales de la VP Financiera", () => {
     );
     const other = await requestPurchaseAs(f.actor, { ...input, requestId: createId() }, scope, now);
     expect(other.id).not.toBe(req.id);
-    await decideFinancialApprovalAs(
+    await decideBudgetApprovalAs(
       f.vp,
       other.id,
       { decision: "REJECTED", note: "Se canceló la segunda compra" },
@@ -90,9 +90,9 @@ describe("avales de la VP Financiera", () => {
       recordPurchasePaymentAs(f.actor, { ...payment, purchaseId: other.id }, scope, now),
     ).rejects.toThrow(t("T-5167"));
     await expect(
-      decideFinancialApprovalAs(f.president, req.id, { decision: "APPROVED" }, now),
+      decideBudgetApprovalAs(f.president, req.id, { decision: "APPROVED" }, now),
     ).rejects.toThrow(vpOnly);
-    await decideFinancialApprovalAs(f.vp, req.id, { decision: "APPROVED" }, now);
+    await decideBudgetApprovalAs(f.vp, req.id, { decision: "APPROVED" }, now);
     await expect(
       recordPurchasePaymentAs(f.actor, payment, { committeeId: "otro-comite" }, now),
     ).rejects.toThrow(t("T-032"));
@@ -124,7 +124,7 @@ describe("avales de la VP Financiera", () => {
       .select({ fullName: person.fullName })
       .from(person)
       .where(eq(person.id, f.vp.personId));
-    expect(summary?.financialApprovals.find((r) => r.id === req.id)).toMatchObject({
+    expect(summary?.budgetApprovals.find((r) => r.id === req.id)).toMatchObject({
       expenseId: paid.id,
       decidedById: f.vp.personId,
       decidedByName: decider?.fullName,
@@ -180,27 +180,27 @@ describe("avales de la VP Financiera", () => {
     expect(again.id).toBe(a.id);
     expect((await getBudgetSummary(id))?.transfers).toHaveLength(0);
     await expect(
-      decideFinancialApprovalAs(f.president, a.id, { decision: "APPROVED" }, now),
+      decideBudgetApprovalAs(f.president, a.id, { decision: "APPROVED" }, now),
     ).rejects.toThrow(vpOnly);
     const decisions = await Promise.allSettled(
-      [a, b].map((req) => decideFinancialApprovalAs(f.vp, req.id, { decision: "APPROVED" }, now)),
+      [a, b].map((req) => decideBudgetApprovalAs(f.vp, req.id, { decision: "APPROVED" }, now)),
     );
     expect(decisions.filter((d) => d.status === "fulfilled")).toHaveLength(1);
     const current = await getBudgetSummary(id);
     expect(current?.lines.map((l) => l.available)).toEqual([20, 100]);
     expect(current?.transfers).toHaveLength(1);
-    const approved = current?.financialApprovals.find((r) => r.status === "APPROVED");
+    const approved = current?.budgetApprovals.find((r) => r.status === "APPROVED");
     expect(approved).toMatchObject({
       decidedAs: "HOLDER",
       decidedById: f.vp.personId,
       transferId: current?.transfers[0]?.id,
     });
-    const [pending] = await pendingFinancialApprovals();
+    const [pending] = await pendingBudgetApprovals();
     if (!approved || !pending) throw new Error("Faltan decisiones");
     await expect(
-      decideFinancialApprovalAs(f.vp, approved.id, { decision: "APPROVED" }, now),
+      decideBudgetApprovalAs(f.vp, approved.id, { decision: "APPROVED" }, now),
     ).rejects.toThrow(t("T-2296"));
-    await decideFinancialApprovalAs(
+    await decideBudgetApprovalAs(
       f.vp,
       pending.id,
       { decision: "REJECTED", note: "Saldo insuficiente" },
@@ -234,15 +234,15 @@ describe("avales de la VP Financiera", () => {
     const [a, b] = await Promise.all([ask(), ask()]);
     expect(b.id).toBe(a.id);
     await expect(
-      decideFinancialApprovalAs(f.actor, a.id, { decision: "APPROVED" }, now),
+      decideBudgetApprovalAs(f.actor, a.id, { decision: "APPROVED" }, now),
     ).rejects.toThrow(vpOnly);
     await expect(
       updateBudgetAs(f.actor, id, { ...values, title: "Otra propuesta" }),
     ).rejects.toThrow(t("T-5161"));
     await expect(
-      decideFinancialApprovalAs(f.president, a.id, { decision: "REJECTED" }, now),
+      decideBudgetApprovalAs(f.president, a.id, { decision: "REJECTED" }, now),
     ).rejects.toThrow(t("T-5087"));
-    await decideFinancialApprovalAs(
+    await decideBudgetApprovalAs(
       f.president,
       a.id,
       { decision: "REJECTED", note: "Falta cotización" },
@@ -250,13 +250,13 @@ describe("avales de la VP Financiera", () => {
     );
     const again = await ask();
     expect(again.id).not.toBe(a.id);
-    await decideFinancialApprovalAs(f.president, again.id, { decision: "APPROVED" }, now);
+    await decideBudgetApprovalAs(f.president, again.id, { decision: "APPROVED" }, now);
     await expect(openBudgetAs(f.actor, id)).rejects.toThrow(t("T-2290"));
     await approveBudgetAs(f.actor, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-09-14" });
     await updateBudgetAs(f.actor, id, { ...values, title: "Segunda función" });
     expect((await getBudgetSummary(id))?.budget.vpFinanceApprovedOn).toBeNull();
     const last = await ask();
-    await decideFinancialApprovalAs(f.president, last.id, { decision: "APPROVED" }, now);
+    await decideBudgetApprovalAs(f.president, last.id, { decision: "APPROVED" }, now);
     await openBudgetAs(f.actor, id);
     await expect(
       setBudgetLinesAs(f.actor, id, { lines: [{ name: "Teatro", assigned: 1500 }] }),
@@ -267,7 +267,7 @@ describe("avales de la VP Financiera", () => {
       vpFinanceApprovedOn: "2026-09-13",
       studentDevelopmentApprovedOn: "2026-09-14",
     });
-    expect(summary?.financialApprovals.find((r) => r.id === again.id)).toMatchObject({
+    expect(summary?.budgetApprovals.find((r) => r.id === again.id)).toMatchObject({
       decidedAs: "PRESIDENCY",
       proposal: { title: "Función adicional" },
     });

@@ -14,7 +14,7 @@ import {
   getEventApprovalDetail,
   listContracts,
   listEventApprovals,
-  pendingFinancialApprovals,
+  pendingBudgetApprovals,
   unpaidPurchases,
 } from "@/modules/finance";
 import {
@@ -63,7 +63,7 @@ async function loadApprovals(roles: AdminAreaRoles) {
       sees("PRESIDENT") ? listEventApprovals({}) : [],
       sees("VP_GH") ? listPendingSanctions() : [],
       sees("VP_GH") ? pendingCandidacies() : [],
-      sees("VP_FINANCE") ? pendingFinancialApprovals() : [],
+      sees("VP_FINANCE") ? pendingBudgetApprovals() : [],
       // Las compras aprobadas sin pago siguen apartando saldo y quien decide las puede anular (ADR-207).
       sees("VP_FINANCE") ? unpaidPurchases() : [],
       sees("VP_FINANCE", "PRESIDENT") ? listContracts({ pendingOnly: false }) : [],

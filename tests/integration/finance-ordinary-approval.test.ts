@@ -1,9 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import {
-  decideFinancialApprovalAs,
+  decideBudgetApprovalAs,
   getBudgetSummary,
-  pendingFinancialApprovals,
+  pendingBudgetApprovals,
   requestBudgetDraftApprovalAs,
   requestTransferAs,
 } from "@/modules/finance";
@@ -87,7 +87,7 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
     // ADMIN lo pide desde el detalle y el comité desde su área: es la misma solicitud.
     const [a, b] = await Promise.all([ask(), ask(f.finance)]);
     expect(b.id).toBe(a.id);
-    const [pending] = await pendingFinancialApprovals();
+    const [pending] = await pendingBudgetApprovals();
     expect(pending).toMatchObject({
       id: a.id,
       committeeName: "Teatro",
@@ -109,9 +109,9 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
     const vpOnly = t("T-5088", { cargo: "Vicepresidencia Financiera" });
     for (const who of [admin, f.president, f.finance])
       await expect(
-        decideFinancialApprovalAs(who, a.id, { decision: "APPROVED" }, now),
+        decideBudgetApprovalAs(who, a.id, { decision: "APPROVED" }, now),
       ).rejects.toThrow(vpOnly);
-    await decideFinancialApprovalAs(
+    await decideBudgetApprovalAs(
       f.vp,
       a.id,
       { decision: "REJECTED", note: "Falta base cero" },
@@ -119,10 +119,10 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
     );
     const again = await ask();
     expect(again.id).not.toBe(a.id);
-    await decideFinancialApprovalAs(f.vp, again.id, { decision: "APPROVED" }, now);
+    await decideBudgetApprovalAs(f.vp, again.id, { decision: "APPROVED" }, now);
     const summary = await getBudgetSummary(f.id);
     expect(summary?.budget.vpFinanceApprovedOn).toBe("2026-09-13");
-    expect(summary?.financialApprovals.find((row) => row.id === again.id)).toMatchObject({
+    expect(summary?.budgetApprovals.find((row) => row.id === again.id)).toMatchObject({
       status: "APPROVED",
       decidedById: f.vp.personId,
       decidedAs: "HOLDER",
@@ -147,9 +147,9 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
     const f = await fixture({ withVp: false });
     await setBudgetLinesAs(admin, f.id, { lines });
     const { id } = await requestBudgetDraftApprovalAs(admin, f.id, f.scope, now);
-    await decideFinancialApprovalAs(f.president, id, { decision: "APPROVED" }, now);
+    await decideBudgetApprovalAs(f.president, id, { decision: "APPROVED" }, now);
     expect(
-      (await getBudgetSummary(f.id))?.financialApprovals.find((row) => row.id === id),
+      (await getBudgetSummary(f.id))?.budgetApprovals.find((row) => row.id === id),
     ).toMatchObject({ decidedAs: "PRESIDENCY", proposal: { kind: "ORDINARY" } });
   });
 
@@ -157,7 +157,7 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
     const f = await fixture();
     await setBudgetLinesAs(admin, f.id, { lines });
     const { id } = await requestBudgetDraftApprovalAs(admin, f.id, f.scope, now);
-    await decideFinancialApprovalAs(f.vp, id, { decision: "APPROVED" }, now);
+    await decideBudgetApprovalAs(f.vp, id, { decision: "APPROVED" }, now);
     const same = await rawLines(f.id);
     await setBudgetLinesAs(admin, f.id, { lines: same });
     expect((await getBudgetSummary(f.id))?.budget.vpFinanceApprovedOn).toBe("2026-09-13");
@@ -244,7 +244,7 @@ describe("el ordinario abierto conserva los montos aprobados", () => {
       f.scope,
       now,
     );
-    await decideFinancialApprovalAs(f.vp, transfer.id, { decision: "APPROVED" }, now);
+    await decideBudgetApprovalAs(f.vp, transfer.id, { decision: "APPROVED" }, now);
     expect(
       (await getBudgetSummary(f.id))?.lines.find((line) => line.name === "Sonido")?.available,
     ).toBe(200);

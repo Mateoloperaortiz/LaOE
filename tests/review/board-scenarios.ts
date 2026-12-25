@@ -5,8 +5,8 @@ import { getDb } from "@/db/client";
 import { event } from "@/modules/events/schema";
 import {
   approveBudgetAs,
+  decideBudgetApprovalAs,
   decideEventApprovalAs,
-  decideFinancialApprovalAs,
   openBudgetAs,
   requestBudgetDraftApprovalAs,
   requestEventApprovalAs,
@@ -209,7 +209,7 @@ export async function prepareBoardScenarios() {
   // ADMIN anota Desarrollo Estudiantil y la VP Financiera decide su aval (ADR-208).
   await approveBudgetAs(operator, budgetId, { approver: "STUDENT_DEVELOPMENT", on: day });
   const ordinaryApproval = await requestBudgetDraftApprovalAs(operator, budgetId, { committeeId });
-  await decideFinancialApprovalAs(actor(who("finance")), ordinaryApproval.id, {
+  await decideBudgetApprovalAs(actor(who("finance")), ordinaryApproval.id, {
     decision: "APPROVED",
   });
   await openBudgetAs(operator, budgetId);

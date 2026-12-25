@@ -32,3 +32,7 @@ Mateo decidió el 20 de noviembre de 2026, al responder «sí a todas» a las re
   - El plan dice que el aval se pide de nuevo «si el borrador aprobado cambia sus rubros». Como el plan también pide la misma acción que el extraordinario, se aplicó la regla completa del extraordinario: cambiar las notas o la fecha de presentación del borrador aprobado también pide el aval de nuevo, y una fecha anotada por ADMIN antes de esta ADR se pierde igual si el borrador cambia. Queda por confirmar con Mateo.
   - La sanción por presentación tardía (Regl. art. 66) sigue siendo un ajuste porcentual que anota ADMIN, también con el presupuesto abierto. El plan no la nombra y no se tocó.
 - Al aceptar esta ADR, ADR-059, ADR-060 (en su regla 12) y ADR-199 pasan a «enmendada por ADR-208»; su texto se conserva.
+
+## Nota de nombre (2026-12-25)
+
+Donde esta ADR dice `requestBudgetApprovalAs` se lee `requestBudgetDraftApprovalAs`. Cambia solo el nombre de la función: sigue pidiendo el aval de cualquier presupuesto en borrador.

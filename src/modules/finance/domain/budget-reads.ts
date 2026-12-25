@@ -13,7 +13,7 @@ import {
   committeeBudget,
   eventApproval,
 } from "../schema";
-import { budgetApprovalHistory, type FinancialApprovalRecord } from "./budget-approvals";
+import { type BudgetApprovalRecord, budgetApprovalHistory } from "./budget-approvals";
 import {
   type BudgetTotals,
   committedOf,
@@ -121,7 +121,7 @@ export interface BudgetSummary {
   approvals: (typeof eventApproval.$inferSelect)[];
   expenses: ExpenseView[];
   transfers: TransferView[];
-  financialApprovals: FinancialApprovalRecord[];
+  budgetApprovals: BudgetApprovalRecord[];
 }
 
 /** Todo lo de un presupuesto para el detalle de ADMIN y el área Finanzas del comité. */
@@ -131,7 +131,7 @@ export async function getBudgetSummary(id: string): Promise<BudgetSummary | null
     return null;
   }
   const db = getDb();
-  const [financialApprovals, rawLines, expenses, transfers, prerequests, approvals] =
+  const [budgetApprovals, rawLines, expenses, transfers, prerequests, approvals] =
     await Promise.all([
       budgetApprovalHistory(id, budget.committeeId),
       db
@@ -164,12 +164,12 @@ export async function getBudgetSummary(id: string): Promise<BudgetSummary | null
   const approvalTitle = (approvalId: string | null) =>
     approvals.find((item) => item.id === approvalId)?.title ?? null;
   const lines = summarizeLines(
-    { lines: rawLines, expenses, transfers, committed: committedOf(financialApprovals) },
+    { lines: rawLines, expenses, transfers, committed: committedOf(budgetApprovals) },
     budget.sanctionPercent,
   );
   return {
     budget,
-    financialApprovals,
+    budgetApprovals,
     lines,
     rawLines,
     totals: totalsOf(lines),

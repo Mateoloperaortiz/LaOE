@@ -17,7 +17,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/_ui/ContractDetails.tsx": [0, 0, 0, 1],
   "src/app/_ui/LoanDetails.tsx": [0, 0, 0, 1],
   "src/app/_ui/status-badges.tsx": [1, 0, 0, 0],
-  "src/app/admin/_kit/FinancialApprovals.tsx": [0, 0, 0, 2],
+  "src/app/admin/_kit/BudgetApprovals.tsx": [0, 0, 0, 2],
   "src/app/admin/_kit/committee-alerts.ts": [1, 0, 0, 0],
   "src/app/admin/_kit/rule-form.ts": [1, 1, 0, 0],
   "src/app/admin/asambleas/_ui/AssemblyCards.tsx": [0, 1, 0, 0],

@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import {
   APPROVERS,
-  decideFinancialApprovalAs,
+  decideBudgetApprovalAs,
   getBudgetSummary,
   listContracts,
   requestBudgetDraftApprovalAs,
@@ -111,7 +111,7 @@ async function openOrdinary(
   await setBudgetLinesAs(operator, id, { lines });
   await approveBudgetAs(operator, id, { approver: "STUDENT_DEVELOPMENT", on: E2E_CALENDAR.day });
   const ordinary = await requestBudgetDraftApprovalAs(operator, id, { committeeId });
-  await decideFinancialApprovalAs({ personId: vpId, ip: null }, ordinary.id, {
+  await decideBudgetApprovalAs({ personId: vpId, ip: null }, ordinary.id, {
     decision: "APPROVED",
   });
   await openBudgetAs(operator, id);
@@ -223,7 +223,7 @@ test("la compra aprobada aparta su saldo y la VP la anula desde Avales; ADMIN so
     },
     scope,
   );
-  await decideFinancialApprovalAs({ personId: vp.id, ip: null }, purchase.id, {
+  await decideBudgetApprovalAs({ personId: vp.id, ip: null }, purchase.id, {
     decision: "APPROVED",
   });
 

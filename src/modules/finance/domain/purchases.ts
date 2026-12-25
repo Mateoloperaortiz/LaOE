@@ -12,7 +12,7 @@ import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { budgetApproval, budgetApprovalCancellation, budgetExpense } from "../schema";
-import { lockFinancialApproval, proposalTitle, submitFinancialApproval } from "./budget-approvals";
+import { lockBudgetApproval, proposalTitle, submitBudgetApproval } from "./budget-approvals";
 import { lockCommitteeBudget } from "./budget-lock";
 import { committeeFinanceUrl } from "./committees";
 import { type MovementScope, purchaseRequestSchema, validatePurchase } from "./movements";
@@ -66,7 +66,7 @@ export function requestPurchaseAs(
       return { id: existing.id };
     }
     const proposal = await validatePurchase(ctx, budget, input);
-    return submitFinancialApproval(ctx, budget, proposal, now, input.requestId);
+    return submitBudgetApproval(ctx, budget, proposal, now, input.requestId);
   });
 }
 
@@ -279,7 +279,7 @@ export function revokePurchaseAs(
   return runCommand(actor, async (ctx) => {
     const note = readNote(z.string().trim().max(500).parse(raw.note));
     const as = await requireApprovalAuthority(ctx, "VP_FINANCE", now);
-    const { row } = await lockFinancialApproval(ctx, id);
+    const { row } = await lockBudgetApproval(ctx, id);
     if (row.proposal.kind !== "PURCHASE") throw new DomainError(t("T-032"));
     if (row.cancellation) {
       if (
