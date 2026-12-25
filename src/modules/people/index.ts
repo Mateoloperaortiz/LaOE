@@ -29,6 +29,7 @@ export { assertBenefitsAvailable, assertNotSuspended } from "./domain/benefits";
 export {
   type BoardDecision,
   boardApprovalLabel,
+  boardSeatLabel,
   notifyApproval,
   notifySeat,
   readBoardDecision,

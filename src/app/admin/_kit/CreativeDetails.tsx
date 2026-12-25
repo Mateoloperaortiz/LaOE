@@ -1,6 +1,6 @@
 import type { listCreativeApprovals } from "@/modules/comms";
-import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
-import { tLabels, tList } from "@/shared/copy";
+import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
+import { tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 
 export function CreativeDetails({
@@ -10,7 +10,6 @@ export function CreativeDetails({
 }) {
   const [, , channel, , file] = tList("T-5178");
   const [, , , author] = tList("T-5085");
-  const cargos = tLabels("T-444", APPOINTMENT_KINDS);
   return (
     <div className="grid gap-2 text-sm">
       <p>
@@ -26,8 +25,7 @@ export function CreativeDetails({
       {piece.decidedAt && (
         <p>
           {boardApprovalLabel(piece.status)} · {piece.decidedByName ?? "—"} ·{" "}
-          {piece.decidedAs === "PRESIDENCY" ? cargos.PRESIDENT : cargos.VP_COMMUNICATIONS} ·{" "}
-          {formatDateTime(piece.decidedAt)}
+          {boardSeatLabel("VP_COMMUNICATIONS", piece.decidedAs)} · {formatDateTime(piece.decidedAt)}
         </p>
       )}
       {piece.decisionNote && <p>{piece.decisionNote}</p>}

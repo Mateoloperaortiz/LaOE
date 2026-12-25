@@ -24,7 +24,7 @@ import {
   resolveConflictAs,
   weeklyScheduleConflicts,
 } from "@/modules/participation";
-import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
+import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, todayKey } from "@/shared/lib/dates";
 import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
@@ -158,9 +158,7 @@ function requestSection(day: string, { spaces, sources }: Spaces): MobileSection
 }
 
 function bookingRow(b: Booking): MobileRow {
-  const releases = tLabels("T-5206", SPACE_BOOKING_RELEASES),
-    seats = tLabels("T-444", APPOINTMENT_KINDS);
-  const seatOf = (as: string | null) => (as === "PRESIDENCY" ? seats.PRESIDENT : seats.VP_ADMIN);
+  const releases = tLabels("T-5206", SPACE_BOOKING_RELEASES);
   return {
     id: b.id,
     title: `${b.name} · ${b.release ? releases[b.release] : boardApprovalLabel(b.status)}`,
@@ -169,13 +167,18 @@ function bookingRow(b: Booking): MobileRow {
       period(b),
       b.purpose,
       b.decidedAt &&
-        dots(b.decidedByName, seatOf(b.decidedAs), formatDateTime(b.decidedAt), b.decisionNote),
+        dots(
+          b.decidedByName,
+          boardSeatLabel("VP_ADMIN", b.decidedAs),
+          formatDateTime(b.decidedAt),
+          b.decisionNote,
+        ),
       b.releasedAt &&
         b.release &&
         dots(
           releases[b.release],
           b.releasedByName,
-          b.release === "REVOKED" && seatOf(b.releasedAs),
+          b.release === "REVOKED" && boardSeatLabel("VP_ADMIN", b.releasedAs),
           formatDateTime(b.releasedAt),
           b.releaseNote,
         ),
@@ -246,15 +249,14 @@ type Conflict = Awaited<ReturnType<typeof reportedConflictsFor>>[number];
 
 function conflictRow(r: Conflict, day: string): MobileRow {
   const [, , , , , , , prompt, save, pending, resolved] = tList("T-5195"),
-    [closed, closedText] = tList("T-5210"),
-    seats = tLabels("T-444", APPOINTMENT_KINDS);
+    [closed, closedText] = tList("T-5210");
   const settled = r.resolvedById ? resolved : closed;
   const resolution =
     r.resolvedAt &&
     (r.resolvedById
       ? dots(
           r.resolvedByName,
-          r.resolvedAs === "PRESIDENCY" ? seats.PRESIDENT : seats[r.seat],
+          boardSeatLabel(r.seat, r.resolvedAs),
           formatDateTime(r.resolvedAt),
           r.resolution,
         )
@@ -262,7 +264,7 @@ function conflictRow(r: Conflict, day: string): MobileRow {
   return {
     id: r.id,
     title: `${r.firstTitle} · ${r.secondTitle}`,
-    meta: [r.resolvedAt ? settled : pending, seats[r.seat], period(r)].join(" · "),
+    meta: [r.resolvedAt ? settled : pending, boardSeatLabel(r.seat), period(r)].join(" · "),
     detail: lines(`${r.requesterName} · ${r.attempts}`, resolution),
     action:
       !r.resolvedAt && r.canResolve
@@ -292,8 +294,7 @@ export async function coordinationScreen(actor: Actor, url: URL): Promise<Mobile
   ]);
   const [title, week, weekOf, show, attempts, send, reports, , , , , noPairs, , noReports] =
     tList("T-5195");
-  const seats = tLabels("T-444", APPOINTMENT_KINDS),
-    known = new Set(reported.map((r) => r.pairKey)),
+  const known = new Set(reported.map((r) => r.pairKey)),
     open = pairs.filter((p) => !known.has(p.pairKey));
   return {
     title,
@@ -309,7 +310,7 @@ export async function coordinationScreen(actor: Actor, url: URL): Promise<Mobile
                 field("attempts", attempts, "multiline"),
               ]),
               title: `${p.firstTitle} · ${p.secondTitle}`,
-              detail: `${period(p)} · ${seats[p.seat]}`,
+              detail: `${period(p)} · ${boardSeatLabel(p.seat)}`,
             })),
             noPairs,
           ),

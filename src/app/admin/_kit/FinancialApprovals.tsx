@@ -3,7 +3,7 @@ import {
   type BudgetSummary,
   proposalTitle,
 } from "@/modules/finance";
-import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
+import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDate, todayKey } from "@/shared/lib/dates";
@@ -93,11 +93,6 @@ function PurchaseSteps({
   );
 }
 
-function seatLabel(as: string | null): string {
-  const seats = tLabels("T-444", APPOINTMENT_KINDS);
-  return as === "PRESIDENCY" ? seats.PRESIDENT : seats.VP_FINANCE;
-}
-
 /** Quién decidió, por qué y, si se anuló, quién la anuló. */
 function ApprovalHistory({ row }: { row: Row }) {
   const cancellations = tLabels("T-5211", BUDGET_APPROVAL_CANCELLATIONS);
@@ -108,15 +103,16 @@ function ApprovalHistory({ row }: { row: Row }) {
       {row.cancellation && ` · ${cancellations[row.cancellation]}`}
       {row.decidedAt && (
         <p>
-          {row.decidedByName ?? "—"} · {seatLabel(row.decidedAs)} · {formatDate(row.decidedAt)}
+          {row.decidedByName ?? "—"} · {boardSeatLabel("VP_FINANCE", row.decidedAs)} ·{" "}
+          {formatDate(row.decidedAt)}
         </p>
       )}
       {row.decisionNote && <p>{row.decisionNote}</p>}
       {row.cancellation && row.cancelledAt && (
         <p>
           {cancellations[row.cancellation]} · {row.cancelledByName ?? "—"}
-          {row.cancelledAs && ` · ${seatLabel(row.cancelledAs)}`} · {formatDate(row.cancelledAt)} ·{" "}
-          {row.cancellationNote}
+          {row.cancelledAs && ` · ${boardSeatLabel("VP_FINANCE", row.cancelledAs)}`} ·{" "}
+          {formatDate(row.cancelledAt)} · {row.cancellationNote}
         </p>
       )}
     </>

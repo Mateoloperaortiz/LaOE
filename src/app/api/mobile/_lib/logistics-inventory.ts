@@ -14,7 +14,7 @@ import {
   requestLoanApprovalAs,
   reserveAs,
 } from "@/modules/inventory";
-import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
+import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { commandAt, invalid } from "./commands";
@@ -66,8 +66,7 @@ type Approval = MemberInventory["ownApprovals"][number];
 type Source = MemberInventory["sources"][number];
 
 function approvalDetail(row: Approval): string {
-  const seats = tLabels("T-444", APPOINTMENT_KINDS),
-    purposes = tLabels("T-5220", LOAN_PURPOSES);
+  const purposes = tLabels("T-5220", LOAN_PURPOSES);
   const [, , , , , , , , , , starts, , minutes, record, late] = tList("T-5189");
   // Un préstamo de evento termina a medianoche: se muestra el último día y no el siguiente.
   const endsAt = new Date(row.endsAt.getTime() - (row.purpose === "OTHER" ? 0 : 1));
@@ -83,7 +82,7 @@ function approvalDetail(row: Approval): string {
     row.decidedAt &&
       dots(
         row.decidedByName,
-        row.decidedAs === "PRESIDENCY" ? seats.PRESIDENT : seats.VP_ADMIN,
+        boardSeatLabel("VP_ADMIN", row.decidedAs),
         formatDateTime(row.decidedAt),
         row.decisionNote,
       ),

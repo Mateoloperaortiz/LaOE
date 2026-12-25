@@ -1,8 +1,8 @@
 import { Section } from "@/app/admin/_kit/Section";
 import { approvalStatusLabel, type BudgetSummary } from "@/modules/finance";
-import { APPOINTMENT_KINDS } from "@/modules/people";
+import { boardSeatLabel } from "@/modules/people";
 import { Insignia } from "@/shared/brand";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
 
@@ -34,10 +34,7 @@ export function Prerequests({ prerequests }: { prerequests: BudgetSummary["prere
 
 export function EventApprovals({ approvals }: { approvals: BudgetSummary["approvals"] }) {
   // El aval de evento lo decide la Presidencia por su cargo (ADR-195), no esta página.
-  const loDecide = tList("T-5086")[3].replace(
-    "{cargo}",
-    tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT,
-  );
+  const loDecide = tList("T-5086")[3].replace("{cargo}", boardSeatLabel("PRESIDENT"));
   return (
     <Section id="avales" title={tList("T-2302")[3]}>
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2301")}</p>

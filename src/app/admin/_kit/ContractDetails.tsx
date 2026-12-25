@@ -1,5 +1,5 @@
 import { CONTRACT_FILE_SLOTS, contractStatusLabel, type listContracts } from "@/modules/finance";
-import { APPOINTMENT_KINDS } from "@/modules/people";
+import { boardSeatLabel } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
@@ -31,7 +31,7 @@ export function ContractDetails({
       {row.decidedSeat && row.decidedAt && (
         <p>
           {contractStatusLabel(row.status)} · {row.decidedByName ?? "—"} ·{" "}
-          {tLabels("T-444", APPOINTMENT_KINDS)[row.decidedSeat]} · {formatDateTime(row.decidedAt)}
+          {boardSeatLabel(row.decidedSeat)} · {formatDateTime(row.decidedAt)}
         </p>
       )}
       {row.decisionNote && <p>{row.decisionNote}</p>}
