@@ -14,18 +14,12 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { LockIcon } from "@/shared/ui/icons/LockIcon";
 import { notFoundOnRefusal } from "../_ui/not-found-on-refusal";
 import { createMeetingPollAction, saveAvailabilityAction } from "./actions";
+import { parseGroup } from "./group-param";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: t("T-4600"), robots: { index: false, follow: false } };
 
 type Availability = Awaited<ReturnType<typeof getAvailabilityAs>>;
-
-/** `COMMITTEE:id` o `WORK_GROUP:id`; cualquier otra cosa no nombra un grupo. */
-function parseGroup(raw: string): Pick<AvailabilityGroup, "type" | "id"> | null {
-  const [type, id, extra] = raw.split(":");
-  if (type !== "COMMITTEE" && type !== "WORK_GROUP") return null;
-  return id && id.length <= 100 && extra === undefined ? { type, id } : null;
-}
 
 function GroupPicker({ groups, selected }: { groups: AvailabilityGroup[]; selected: string }) {
   return (
