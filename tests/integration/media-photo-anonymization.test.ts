@@ -27,8 +27,9 @@ import { memberActor } from "../factories/actor";
 import { session } from "../helpers/current-actor";
 import { anonymize } from "../helpers/gh";
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
-import { noisePng, uploadAsBrowser } from "../helpers/media";
+import { uploadAsBrowser } from "../helpers/media";
 import { afterBackoff, deliver, drainOutbox } from "../helpers/outbox";
+import { noisePng } from "../helpers/png";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 

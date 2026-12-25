@@ -3,8 +3,6 @@ import { confirmUploadAs, getMedia, prepareUpload } from "@/modules/content";
 import { lockPersonAnonymization } from "@/modules/people";
 import { drainOutbox } from "./outbox";
 
-export { noisePng } from "./png";
-
 /**
  * Sube un archivo al bucket como hace el navegador: el POST prefirmado que devolvió `prepareUpload`,
  * con sus campos y el archivo al final. No confirma la subida: eso lo decide cada prueba.

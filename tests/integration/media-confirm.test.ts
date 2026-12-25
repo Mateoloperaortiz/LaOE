@@ -5,8 +5,9 @@ import { lockPersonAnonymization } from "@/modules/people";
 import { deleteObject, headObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
-import { noisePng, uploadAsBrowser } from "../helpers/media";
+import { uploadAsBrowser } from "../helpers/media";
 import { drainOutbox } from "../helpers/outbox";
+import { noisePng } from "../helpers/png";
 import { truncateAll } from "./db";
 
 // Quién confirma qué clave (ADR-113), por la interfaz pública de `content` y contra Garage en

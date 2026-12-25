@@ -18,8 +18,9 @@ import { deleteObject, headObject } from "@/shared/adapters/storage";
 import { tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { IMAGE_MAX_OUTPUT_PIXELS } from "@/shared/lib/image-decoder";
-import { noisePng, uploadAsBrowser } from "../helpers/media";
+import { uploadAsBrowser } from "../helpers/media";
 import { drainOutbox } from "../helpers/outbox";
+import { noisePng } from "../helpers/png";
 import { truncateAll } from "./db";
 
 // Contra Garage en local: la subida directa se simula con fetch y FormData, como hace el navegador.
