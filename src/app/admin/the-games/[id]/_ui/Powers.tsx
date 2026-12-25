@@ -5,6 +5,8 @@ import {
   POWER_TYPES,
   type PowerBoard,
   type PowerBoardGrant,
+  type PowerBoardTeam,
+  type PowerBoardUse,
   powerName,
 } from "@/modules/competition";
 import { ImportarPoderes } from "@/modules/competition/components/ImportarPoderes";
@@ -63,13 +65,7 @@ function Grant({ context, grant }: { context: PanelContext; grant: PowerBoardGra
   );
 }
 
-function TeamGrants({
-  context,
-  team,
-}: {
-  context: PanelContext;
-  team: PowerBoard["teams"][number];
-}) {
+function TeamGrants({ context, team }: { context: PanelContext; team: PowerBoardTeam }) {
   const columns = tList("T-3078");
   const [completo, incompleto] = tList("T-3086");
   return (
@@ -109,7 +105,7 @@ function TeamGrants({
 }
 
 /** El reparto de cada equipo por jornada, con las entregas pendientes. */
-function Distribution({ context, teams }: { context: PanelContext; teams: PowerBoard["teams"] }) {
+function Distribution({ context, teams }: { context: PanelContext; teams: PowerBoardTeam[] }) {
   return (
     <>
       <div className="flex flex-wrap gap-2">
@@ -140,7 +136,7 @@ function Distribution({ context, teams }: { context: PanelContext; teams: PowerB
   );
 }
 
-function AddPower({ context, teams }: { context: PanelContext; teams: PowerBoard["teams"] }) {
+function AddPower({ context, teams }: { context: PanelContext; teams: PowerBoardTeam[] }) {
   const [equipo, poder, jornada] = tList("T-3119");
   const days = tList("T-3048");
   return (
@@ -185,15 +181,13 @@ function AddPower({ context, teams }: { context: PanelContext; teams: PowerBoard
   );
 }
 
-type PowerUse = PowerBoard["uses"][number];
-
-function outcomeOf(use: PowerUse): string {
+function outcomeOf(use: PowerBoardUse): string {
   if (use.status === "REVERTED") return t("T-3091", { motivo: use.revertReason ?? "" });
   return use.effect ? tLabels("T-3047", POWER_EFFECTS)[use.effect] : "—";
 }
 
 /** Un poder registrado en una base, que la operación puede revertir con motivo. */
-function RegisteredUse({ context, use }: { context: PanelContext; use: PowerUse }) {
+function RegisteredUse({ context, use }: { context: PanelContext; use: PowerBoardUse }) {
   const columns = tList("T-3088");
   return (
     <tr className="border-t border-borde align-top">

@@ -85,11 +85,8 @@ const EXCEPTIONS: Exceptions = {
       JudgeStage
       JuryTeamResult
       MarketStatus
-      OUTCOMES
       POINTS
       PlaceBetResult
-      PowerBoardTeam
-      PowerBoardUse
       PowerDetail
       RecordedBy
       RotationMatchupsResult

@@ -5,6 +5,7 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { competitionAction } from "../actions";
+import type { OperationName } from "../operations";
 
 // Piezas comunes del panel de The Games: cada formulario lleva la competencia, la pestaña de vuelta y
 // la operación, y lo recibe el despachador de actions.ts.
@@ -12,6 +13,12 @@ import { competitionAction } from "../actions";
 export interface PanelContext {
   competitionId: string;
   area: string;
+}
+
+export function HiddenFields({ values }: { values: Record<string, string> }) {
+  return Object.entries(values).map(([name, value]) => (
+    <input key={name} type="hidden" name={name} value={value} />
+  ));
 }
 
 export function OperationForm({
@@ -22,7 +29,7 @@ export function OperationForm({
   hidden = {},
 }: {
   context: PanelContext;
-  operation: string;
+  operation: OperationName;
   children: ReactNode;
   className?: string;
   hidden?: Record<string, string>;
@@ -32,9 +39,7 @@ export function OperationForm({
       <input type="hidden" name="competitionId" value={context.competitionId} />
       <input type="hidden" name="area" value={context.area} />
       <input type="hidden" name="operation" value={operation} />
-      {Object.entries(hidden).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
+      <HiddenFields values={hidden} />
       {children}
     </ActionForm>
   );
@@ -43,24 +48,11 @@ export function OperationForm({
 export function Submit({
   children,
   variant = "secundario",
-  name,
-  value,
 }: {
   children: ReactNode;
   variant?: "primario" | "secundario" | "calido";
-  name?: string;
-  value?: string;
 }) {
-  return (
-    <AdminSubmitButton
-      type="submit"
-      className={`boton-${variant} min-h-11`}
-      {...(name ? { name } : {})}
-      {...(value ? { value } : {})}
-    >
-      {children}
-    </AdminSubmitButton>
-  );
+  return <AdminSubmitButton className={`boton-${variant} min-h-11`}>{children}</AdminSubmitButton>;
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -123,7 +115,11 @@ export function RotationClock({
 }
 
 /** Los tres desenlaces en el orden en que se ofrecen. */
-export const OUTCOMES = ["A_WIN", "DRAW", "B_WIN"] as const satisfies readonly Outcome[];
+export const OUTCOME_BUTTON_ORDER = [
+  "A_WIN",
+  "DRAW",
+  "B_WIN",
+] as const satisfies readonly Outcome[];
 
 export function outcomeLabel(matchup: MatchupView, outcome: Outcome): string {
   if (outcome === "DRAW") return t("T-2847");
@@ -159,7 +155,7 @@ export function VisibilityForm({
   labels: [show, hide],
 }: {
   context: PanelContext;
-  operation: string;
+  operation: OperationName;
   visible: boolean;
   labels: readonly [show: string, hide: string];
 }) {

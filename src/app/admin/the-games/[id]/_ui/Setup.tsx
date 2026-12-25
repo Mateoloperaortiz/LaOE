@@ -129,13 +129,13 @@ function BaseForm({
   context,
   day,
   base,
-  nextNumber,
+  order,
 }: {
   context: PanelContext;
   day: 1 | 2;
   base?: BaseRow;
-  /** El orden que se propone para la base nueva, contado desde 1 como en la pantalla. */
-  nextNumber: number;
+  /** Contado desde 1, como en la pantalla. */
+  order: number;
 }) {
   const [orden, nombre, tipo, lugar] = tList("T-2823");
   const [normal, macro] = tList("T-2824");
@@ -154,7 +154,7 @@ function BaseForm({
           type="number"
           min={base ? 0 : 1}
           className={inputClass}
-          defaultValue={base ? base.orderIndex + 1 : nextNumber}
+          defaultValue={order}
         />
       </Campo>
       <Campo id={fieldId("name")} label={nombre}>
@@ -200,12 +200,12 @@ export function Bases({ context, bases }: { context: PanelContext; bases: BaseRo
               <ul className="m-0 flex list-none flex-col divide-y divide-borde p-0">
                 {own.map((base) => (
                   <li key={base.id} className="py-2">
-                    <BaseForm context={context} day={day} base={base} nextNumber={nextNumber} />
+                    <BaseForm context={context} day={day} base={base} order={base.orderIndex + 1} />
                   </li>
                 ))}
               </ul>
             )}
-            <BaseForm context={context} day={day} nextNumber={nextNumber} />
+            <BaseForm context={context} day={day} order={nextNumber} />
           </div>
         );
       })}

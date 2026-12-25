@@ -51,6 +51,7 @@ const AREAS = [
   "apuestas",
   "poderes",
 ] as const;
+type Area = (typeof AREAS)[number];
 
 const inputSchema = z.object({
   competitionId: cuid,
@@ -59,7 +60,7 @@ const inputSchema = z.object({
 });
 
 /** La competencia del formulario y el actor, si la opera. `null` si el identificador no es válido. */
-async function operatorOf(form: FormData, area: (typeof AREAS)[number]) {
+async function operatorOf(form: FormData, area: Area) {
   const id = cuid.safeParse(formText(form, "competitionId"));
   if (!id.success) return null;
   const base = `/admin/the-games/${id.data}`;
@@ -76,11 +77,11 @@ async function judgeOf(form: FormData) {
   return { id: id.data, base, commandActor };
 }
 
-/** Una importación que se guarda vuelve a su pestaña con el resumen, que solo lleva conteos. La que no,
- *  devuelve los problemas y lo pegado para corregirlo. */
-function finishImport(base: string, area: (typeof AREAS)[number], aviso: string): never {
+/** Vuelve a la pestaña con el resumen de lo importado, que solo lleva conteos. Se llama dentro del
+ *  `try`: `rejectionMessage` relanza la redirección. */
+function redirectWithNotice(base: string, area: Area, notice: string): never {
   revalidatePath(base);
-  redirect(`${base}?${new URLSearchParams({ area, aviso })}`);
+  redirect(`${base}?${new URLSearchParams({ area, aviso: notice })}`);
 }
 
 /** El despachador de todas las operaciones del panel del operador (`operations.ts`). */
@@ -99,8 +100,8 @@ export async function competitionAction(form: FormData): Promise<void> {
   if (rotation) query.set("rotacion", rotation);
   try {
     const actor = await access.commandActor();
-    const outcome = await OPERATIONS[input.operation](actor, input.competitionId, form);
-    if (outcome) query.set(...outcome);
+    const notice = await OPERATIONS[input.operation](actor, input.competitionId, form);
+    if (notice) query.set(...notice);
     else query.set("guardado", "1");
   } catch (error) {
     query.set("error", rejectionMessage(error, t("T-260")));
@@ -205,7 +206,7 @@ export async function importDayAction(
       confirmWarnings: form.get("confirmWarnings") === "on",
     });
     if (!result.saved) return { ...state, errors: result.errors, warnings: result.warnings };
-    finishImport(
+    redirectWithNotice(
       operator.base,
       "rotaciones",
       t("T-2908", {
@@ -223,22 +224,22 @@ export async function importDayAction(
 
 /** Una carga que solo lleva la hoja pegada. `save` devuelve el resumen o, si no guardó, los problemas. */
 async function importSheet(
-  previous: ImportCaptainsState | ImportPowersState,
+  previous: ImportCaptainsState,
   form: FormData,
-  area: (typeof AREAS)[number],
+  area: Area,
   save: (
     actor: CompetitionActor,
     id: string,
     input: { text: string },
   ) => Promise<{ notice: string } | { errors: string[] }>,
-): Promise<ImportCaptainsState & ImportPowersState> {
+): Promise<ImportCaptainsState> {
   const operator = await operatorOf(form, area);
   if (!operator) return { ...previous, errors: [t("T-2764")] };
   const state = { text: formRaw(form, "text"), attempt: previous.attempt + 1 };
   try {
     const result = await save(await operator.commandActor(), operator.id, { text: state.text });
     if ("errors" in result) return { ...state, errors: result.errors };
-    finishImport(operator.base, area, result.notice);
+    redirectWithNotice(operator.base, area, result.notice);
   } catch (error) {
     return { ...state, errors: [rejectionMessage(error, t("T-260"))] };
   }
@@ -333,7 +334,7 @@ export async function importStaffAction(
     });
     if (result.errors.length > 0) return { ...state, errors: result.errors };
     if (result.saved) {
-      const aviso = result.unchanged
+      const notice = result.unchanged
         ? t("T-3140")
         : t("T-3139", {
             dia: dayName(day),
@@ -341,7 +342,7 @@ export async function importStaffAction(
             apoyo: result.summary.graders + result.summary.overseers + result.summary.vars,
             bases: result.summary.bases,
           });
-      finishImport(operator.base, "personal", aviso);
+      redirectWithNotice(operator.base, "personal", notice);
     }
     return {
       ...state,
@@ -373,7 +374,7 @@ export async function importJuryAction(
       text: state.text,
     });
     if (!result.saved) return { ...state, errors: result.errors };
-    finishImport(
+    redirectWithNotice(
       operator.base,
       "extras",
       t("T-3168", { jurado: result.judge, equipos: result.teams }),
