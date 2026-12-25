@@ -20,7 +20,6 @@ import {
   type CommitteeDecision,
   exitEndReason,
   PROPOSAL_REASON,
-  type Proposal,
   type ProposalReason,
   proposalReason,
   proposeDecisions,
@@ -32,13 +31,12 @@ import {
   listSnapshots,
   lockTermSnapshots,
   recomputeSnapshots,
+  type SnapshotView,
   snapshotToResult,
 } from "./snapshots";
 
 // Cierre de permanencia (ADR-027, ADR-028, ADR-036): las propuestas se derivan del snapshot y solo
-// se guardan las decisiones confirmadas; GH confirma por persona o en bloque; "aplicar" congela,
-// estampa el término, asegura el siguiente y encola el job que ejecuta cada decisión con comandos
-// de `people`, reanudable por `appliedAt`.
+// se guardan las decisiones confirmadas, que un trabajo ejecuta después de cerrar.
 
 type DecisionRow = typeof permanenceDecision.$inferSelect;
 
@@ -98,18 +96,12 @@ export type ClosingFilter = (typeof CLOSING_FILTERS)[number];
 
 /** Evaluaciones pendientes en los criterios de grupo de una persona: al cerrar cuentan como no logradas. */
 function pendingOf(result: PersonPermanence): number {
-  let pending = 0;
-  for (const criterion of [...result.general, ...result.results.flatMap((r) => r.criteria)]) {
-    if (criterion.detail.type === "GROUP_EVALUATED") {
-      pending += criterion.detail.pendingCount;
-    } else if (
-      criterion.detail.type === "COMPOSITE" &&
-      criterion.detail.group?.evaluation === "PENDING"
-    ) {
-      pending += 1;
-    }
-  }
-  return pending;
+  const criteria = [...result.general, ...result.results.flatMap((item) => item.criteria)];
+  return criteria.reduce((pending, { detail }) => {
+    if (detail.type === "GROUP_EVALUATED") return pending + detail.pendingCount;
+    const waiting = detail.type === "COMPOSITE" && detail.group?.evaluation === "PENDING";
+    return waiting ? pending + 1 : pending;
+  }, 0);
 }
 
 async function listDecisions(termId: string, exec: Executor = getDb()): Promise<DecisionRow[]> {
@@ -135,12 +127,10 @@ interface PersonDecisionView {
 }
 
 /**
- * Las decisiones confirmadas de una persona en un término, para la Persona 360 (T-831). El motivo
- * automático de cada una es el que se guardó con ella al confirmar. `view` es lo que la pantalla
- * muestra de esa persona en ese término (`getPersonPermanence`), con su resultado vivo o congelado:
- * solo lo lee una decisión confirmada antes de que el motivo se guardara, que lo saca de ahí con su
- * respaldo (`proposalReason`). Con el resultado de otra persona o el de otro término saldría el
- * motivo de otro, así que lanza antes de leer nada (ADR-129).
+ * Las decisiones confirmadas de una persona en un término, para la Persona 360 (T-831). `view` es lo
+ * que la pantalla muestra de esa persona en ese término: de ahí sale el motivo que una decisión vieja
+ * no guardó. El resultado de otra persona o de otro término daría el motivo de otro, y por eso lanza
+ * antes de leer nada (ADR-129).
  */
 export async function listPersonDecisions(
   personId: string,
@@ -161,10 +151,12 @@ export async function listPersonDecisions(
   if (rows.length === 0) {
     return [];
   }
-  const [committees, people] = [
-    await listCommitteesByIds(rows.flatMap((row) => (row.committeeId ? [row.committeeId] : []))),
-    await getPeopleByIds(rows.flatMap((row) => (row.decidedById ? [row.decidedById] : []))),
-  ];
+  const committees = await listCommitteesByIds(
+    rows.flatMap((row) => (row.committeeId ? [row.committeeId] : [])),
+  );
+  const people = await getPeopleByIds(
+    rows.flatMap((row) => (row.decidedById ? [row.decidedById] : [])),
+  );
   const names = new Map(committees.map((item) => [item.id, item.name]));
   return rows.map((row) => ({
     committeeId: row.committeeId,
@@ -190,19 +182,95 @@ export function filterClosingRows(
       return rows.filter((row) => row.overridden || row.drifted);
     case "EXITS":
       return rows.filter(
-        (row) =>
-          row.effective === "EXIT_OE" ||
-          row.committees.some((c) => (c.decision?.decision ?? c.proposed) === "EXIT_COMMITTEE"),
+        (row) => row.effective === "EXIT_OE" || effectiveCommittees(row).includes("EXIT_COMMITTEE"),
       );
     default:
       return rows;
   }
 }
 
+/** Una fila del cierre: lo que propone el snapshot y lo que ya está confirmado de esa persona. */
+function closingRow(
+  snapshot: SnapshotView,
+  decisions: DecisionRow[],
+  names: { person: (id: string) => string; committee: (id: string) => string },
+): ClosingPersonRow {
+  const result = snapshotToResult(snapshot);
+  const proposal = proposeDecisions(result);
+  const decisionFor = (committeeId: string | null) =>
+    decisions.find((item) => item.committeeId === committeeId) ?? null;
+  const committees: ClosingCommitteeRow[] = result.results.map((item) => {
+    const proposed = proposal.committees.find((c) => c.committeeId === item.committeeId);
+    return {
+      committeeId: item.committeeId,
+      committeeName: names.committee(item.committeeId),
+      total: item.total,
+      threshold: item.threshold,
+      finalState: item.finalState,
+      proposed: proposed?.proposed ?? "CONTINUES",
+      reason: proposed?.reason ?? PROPOSAL_REASON.CONTINUES,
+      decision: decisionFor(item.committeeId),
+    };
+  });
+  const personDecision = decisionFor(null);
+  const all: Array<{ proposed: DecisionKind; decision: DecisionRow | null }> = [
+    { proposed: proposal.person.proposed, decision: personDecision },
+    ...committees,
+  ];
+  const confirmed = personDecision?.decision;
+  return {
+    personId: snapshot.personId,
+    name: names.person(snapshot.personId),
+    isNew: snapshot.isNew,
+    probation: snapshot.probation,
+    mandatoryMet: result.mandatory.met,
+    pendingEvaluations: pendingOf(result),
+    committees,
+    personProposed: proposal.person.proposed,
+    personReason: proposal.person.reason,
+    personDecision,
+    decidedByName: personDecision?.decidedById ? names.person(personDecision.decidedById) : "",
+    decided: all.every(({ decision }) => decision !== null),
+    overridden: all.some(({ decision }) => decision && decision.decision !== decision.proposed),
+    drifted: all.some(({ decision, proposed }) => decision && decision.proposed !== proposed),
+    effective:
+      confirmed === "EXIT_OE" || confirmed === "CONTINUES" ? confirmed : proposal.person.proposed,
+  };
+}
+
+/** El veredicto que rige de cada comité: el confirmado o, si no hay, el propuesto. */
+function effectiveCommittees(row: ClosingPersonRow): DecisionKind[] {
+  return row.committees.map((item) => item.decision?.decision ?? item.proposed);
+}
+
+function summarize(rows: ClosingPersonRow[], decisions: DecisionRow[]): ClosingSummary {
+  const committeeDecisions = rows.flatMap(effectiveCommittees);
+  return {
+    people: rows.length,
+    continues: rows.filter((row) => row.effective === "CONTINUES").length,
+    probation: committeeDecisions.filter((d) => d === "PROBATION").length,
+    exitCommittee: committeeDecisions.filter((d) => d === "EXIT_COMMITTEE").length,
+    exitOe: rows.filter((row) => row.effective === "EXIT_OE").length,
+    undecided: rows.filter((row) => !row.decided).length,
+    pendingEvaluations: rows.reduce((acc, row) => acc + row.pendingEvaluations, 0),
+    applied: decisions.filter((d) => d.appliedAt !== null).length,
+    toApply: decisions.length,
+  };
+}
+
+function decisionsByPerson(decisions: DecisionRow[]): Map<string, DecisionRow[]> {
+  const byPerson = new Map<string, DecisionRow[]>();
+  for (const decision of decisions) {
+    const own = byPerson.get(decision.personId);
+    if (own) own.push(decision);
+    else byPerson.set(decision.personId, [decision]);
+  }
+  return byPerson;
+}
+
 /**
- * Las filas del cierre: snapshot (vivo o congelado), propuesta derivada y decisión confirmada si
- * existe. Los snapshots y las decisiones se leen por `exec`: el cierre pasa su transacción
- * (ADR-121). Los nombres de personas y comités, que no deciden nada, van siempre por el pool.
+ * Las filas del cierre. Los snapshots y las decisiones se leen por `exec`: el cierre pasa su
+ * transacción (ADR-121). Los nombres, que no deciden nada, van siempre por el pool.
  */
 export async function listClosingRows(
   termId: string,
@@ -217,83 +285,19 @@ export async function listClosingRows(
       ...decisions.flatMap((item) => (item.decidedById ? [item.decidedById] : [])),
     ]),
   ]);
-  const committees = new Map(
-    (
-      await listCommitteesByIds([
-        ...new Set(evaluated.flatMap((item) => item.results.map((r) => r.committeeId))),
-      ])
-    ).map((item) => [item.id, item.name]),
-  );
-  const decisionFor = (personId: string, committeeId: string | null) =>
-    decisions.find((d) => d.personId === personId && d.committeeId === committeeId) ?? null;
-  const rows: ClosingPersonRow[] = evaluated.map((snapshot) => {
-    const result = snapshotToResult(snapshot);
-    const proposal: Proposal = proposeDecisions(result);
-    const committeeRows: ClosingCommitteeRow[] = result.results.map((item) => {
-      const proposed = proposal.committees.find((c) => c.committeeId === item.committeeId);
-      return {
-        committeeId: item.committeeId,
-        committeeName: committees.get(item.committeeId) ?? "",
-        total: item.total,
-        threshold: item.threshold,
-        finalState: item.finalState,
-        proposed: proposed?.proposed ?? "CONTINUES",
-        reason: proposed?.reason ?? PROPOSAL_REASON.CONTINUES,
-        decision: decisionFor(snapshot.personId, item.committeeId),
-      };
-    });
-    const personDecision = decisionFor(snapshot.personId, null);
-    const decided = personDecision !== null && committeeRows.every((row) => row.decision !== null);
-    const drifted =
-      (personDecision !== null && personDecision.proposed !== proposal.person.proposed) ||
-      committeeRows.some((row) => row.decision !== null && row.decision.proposed !== row.proposed);
-    const overridden =
-      (personDecision !== null && personDecision.decision !== personDecision.proposed) ||
-      committeeRows.some(
-        (row) => row.decision !== null && row.decision.decision !== row.decision.proposed,
-      );
-    const effective =
-      personDecision?.decision === "EXIT_OE" || personDecision?.decision === "CONTINUES"
-        ? personDecision.decision
-        : proposal.person.proposed;
-    return {
-      personId: snapshot.personId,
-      name: people.get(snapshot.personId)?.fullName ?? "",
-      isNew: snapshot.isNew,
-      probation: snapshot.probation,
-      mandatoryMet: result.mandatory.met,
-      pendingEvaluations: pendingOf(result),
-      committees: committeeRows,
-      personProposed: proposal.person.proposed,
-      personReason: proposal.person.reason,
-      personDecision,
-      decidedByName: personDecision?.decidedById
-        ? (people.get(personDecision.decidedById)?.fullName ?? "")
-        : "",
-      decided,
-      overridden,
-      drifted,
-      effective,
-    };
-  });
-  rows.sort((a, b) => a.name.localeCompare(b.name, "es"));
-  const committeeDecisions = rows.flatMap((row) =>
-    row.committees.map((c) => c.decision?.decision ?? c.proposed),
-  );
-  return {
-    rows,
-    summary: {
-      people: rows.length,
-      continues: rows.filter((row) => row.effective === "CONTINUES").length,
-      probation: committeeDecisions.filter((d) => d === "PROBATION").length,
-      exitCommittee: committeeDecisions.filter((d) => d === "EXIT_COMMITTEE").length,
-      exitOe: rows.filter((row) => row.effective === "EXIT_OE").length,
-      undecided: rows.filter((row) => !row.decided).length,
-      pendingEvaluations: rows.reduce((acc, row) => acc + row.pendingEvaluations, 0),
-      applied: decisions.filter((d) => d.appliedAt !== null).length,
-      toApply: decisions.length,
-    },
+  const committees = await listCommitteesByIds([
+    ...new Set(evaluated.flatMap((item) => item.results.map((r) => r.committeeId))),
+  ]);
+  const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
+  const names = {
+    person: (id: string) => people.get(id)?.fullName ?? "",
+    committee: (id: string) => committeeNames.get(id) ?? "",
   };
+  const byPerson = decisionsByPerson(decisions);
+  const rows = evaluated
+    .map((snapshot) => closingRow(snapshot, byPerson.get(snapshot.personId) ?? [], names))
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
+  return { rows, summary: summarize(rows, decisions) };
 }
 
 export const decisionInputSchema = z.object({
@@ -355,10 +359,9 @@ async function upsertDecision(
 }
 
 /**
- * Confirma las decisiones de una persona: la propuesta tal cual, o un cambio con motivo (T-805).
- * Con cada decisión guarda el motivo automático con que el cierre la propuso, el de `row`, también
- * cuando GH decide otra cosa: después de confirmar los hechos pueden cambiar, y ese motivo ya no se
- * puede volver a sacar de ellos.
+ * Confirma las decisiones de una persona: la propuesta tal cual, o un cambio con motivo (T-805). El
+ * motivo automático se guarda aunque GH decida otra cosa: los hechos cambian después de confirmar y
+ * ya no se podría volver a sacar de ellos.
  */
 export async function confirmDecisions(
   ctx: CommandContext,
@@ -461,10 +464,7 @@ export async function confirmAllProposedAs(actor: Actor, termId: string): Promis
   return pending.length;
 }
 
-/**
- * Lo que el cierre exige de las filas a cerrar: que haya a quién cerrar y que nadie esté sin decidir.
- * Lee por la transacción del cierre, que ya tiene el candado del término.
- */
+/** Que haya a quién cerrar y que nadie esté sin decidir; lee por la transacción del cierre. */
 async function requireAllDecided(tx: Tx, term: { id: string; code: string }): Promise<void> {
   const { rows, summary } = await listClosingRows(term.id, tx);
   if (rows.length === 0) {
@@ -475,12 +475,7 @@ async function requireAllDecided(tx: Tx, term: { id: string; code: string }): Pr
   }
 }
 
-/**
- * Aplicar el cierre (ADMIN, step-up en la acción): recalcula afuera, y en una transacción toma el
- * candado de los recálculos del término, comprueba bajo ese candado que nadie quedó sin decidir, lo
- * estampa, congela los snapshots con su estado final (ADR-116), asegura el término siguiente y
- * encola el job de decisiones.
- */
+/** Aplicar el cierre (ADMIN, step-up en la acción): recalcula afuera y cierra en una transacción. */
 export async function closeTermPermanenceAs(
   actor: Actor,
   termId: string,
@@ -488,13 +483,10 @@ export async function closeTermPermanenceAs(
   const term = await requireClosable(termId);
   await recomputeSnapshots(termId);
   return runCommand(actor, async (ctx) => {
-    // El mismo candado de los recálculos, antes de tocar nada: uno en vuelo termina primero y uno
-    // que llega espera y encuentra los snapshots congelados. Sin él, el recálculo escribe en el
-    // orden de las personas, el cierre toma las filas en el de `id` y PostgreSQL corta a uno.
+    // El mismo candado de los recálculos, antes de tocar nada: el recálculo escribe en el orden de
+    // las personas, el cierre toma las filas en el de `id` y sin él PostgreSQL corta a uno.
     await lockTermSnapshots(ctx.tx, termId);
-    // Recién con el candado se leen las filas a cerrar: validarlas antes dejaba entrar un recálculo
-    // con hechos distintos entre la validación y el candado, y el término cerraba con alguien sin
-    // decisión. Acá nadie más escribe un snapshot del término, y se leen por esta misma transacción.
+    // Recién con el candado: validar antes deja entrar un recálculo y cierra con alguien sin decisión.
     await requireAllDecided(ctx.tx, term);
     const nextTermId = (await ensureNextTerm(ctx, term)).id;
     await closeTermPermanence(ctx, termId);
@@ -510,90 +502,97 @@ export async function closeTermPermanenceAs(
   });
 }
 
+/** Lleva a `people` lo decidido de una persona; cada comando tolera repetirse. */
+async function carryOut(
+  actor: Actor,
+  personId: string,
+  rows: DecisionRow[],
+  personRow: DecisionRow | undefined,
+  terms: { termId: string; nextTermId: string },
+): Promise<void> {
+  if (personRow?.decision === "EXIT_OE") {
+    // La causal sale del snapshot que el cierre congeló y no del motivo guardado al confirmar
+    // (ADR-129). Sin snapshot no hay de dónde decir que es una expulsión.
+    const snapshot = await getSnapshot(personId, terms.termId);
+    await endMembershipAs(actor, personId, {
+      endReason: snapshot === null ? "PERMANENCE" : exitEndReason(snapshot),
+      note: personRow.reason || undefined,
+      memorialConsent: false,
+      contactConsent: false,
+      lastTermId: terms.termId,
+    });
+    return;
+  }
+  for (const { committeeId, decision, reason } of rows) {
+    if (!committeeId) {
+      continue;
+    }
+    if (decision === "EXIT_COMMITTEE") {
+      await leaveCommitteeAs(actor, personId, committeeId, terms.termId, reason ?? "");
+    }
+    // La prueba se fija solo en el comité donde quedó en la banda.
+    if (decision === "PROBATION") {
+      await setProbationAs(actor, personId, terms.nextTermId, {
+        probation: true,
+        reason: reason ?? (personRow?.reason || tList("T-801")[1]),
+        committeeId,
+      });
+    }
+  }
+}
+
+async function markApplied(
+  ctx: CommandContext,
+  termId: string,
+  personId: string,
+  pending: DecisionRow[],
+): Promise<void> {
+  const now = new Date();
+  for (const row of pending) {
+    await ctx.tx
+      .update(permanenceDecision)
+      .set({ appliedAt: now })
+      .where(eq(permanenceDecision.id, row.id));
+    await ctx.emit(
+      eventOf(permanenceDecided, {
+        actorId: ctx.actor.personId,
+        personId,
+        termId,
+        committeeId: row.committeeId,
+        decision: row.decision,
+        reason: row.reason ?? "",
+      }),
+    );
+  }
+  await ctx.audit({
+    action: "permanence-decision.applied",
+    entityType: "permanence_decision",
+    entityId: `${termId}:${personId}`,
+    after: {
+      decisions: pending.map((row) => ({ committeeId: row.committeeId, decision: row.decision })),
+    },
+  });
+}
+
 /**
- * Ejecuta las decisiones confirmadas que falten (`appliedAt` nulo) con el actor que confirmó:
- * reanudable e idempotente (cada comando de `people` tolera repetirse). Devuelve cuántas aplicó.
+ * Ejecuta las decisiones confirmadas que falten (`appliedAt` nulo) con el actor que confirmó, y
+ * devuelve cuántas aplicó. Se puede reanudar: una persona se marca después de ejecutar lo suyo.
  */
 export async function applyDecisions(termId: string, nextTermId: string): Promise<number> {
-  const byPerson = new Map<string, DecisionRow[]>();
-  for (const decision of await listDecisions(termId)) {
-    byPerson.set(decision.personId, [...(byPerson.get(decision.personId) ?? []), decision]);
-  }
-  const probationReason = tList("T-801")[1];
   let applied = 0;
-  for (const [personId, rows] of byPerson) {
+  for (const [personId, rows] of decisionsByPerson(await listDecisions(termId))) {
     const pending = rows.filter((row) => row.appliedAt === null);
     if (pending.length === 0) {
       continue;
     }
-    const personRow = rows.find((row) => row.committeeId === null) ?? null;
+    const personRow = rows.find((row) => row.committeeId === null);
     // Lo corre un trabajo, a nombre de quien confirmó la decisión: no hay request ni IP.
     const actor: Actor = {
       personId: personRow?.decidedById ?? rows[0]?.decidedById ?? null,
       ip: null,
     };
-    const reason = personRow?.reason ?? "";
-    if (personRow?.decision === "EXIT_OE") {
-      // Lo que obliga a salir expulsa y quedarse sin comité es permanencia (ADR-060, como la
-      // enmienda ADR-129). La causal sale de la regla del dominio que da el motivo de la salida,
-      // sobre el snapshot que el cierre congeló y no sobre el motivo guardado al confirmar. Sin
-      // snapshot no hay de dónde decir que es una expulsión.
-      const snapshot = await getSnapshot(personId, termId);
-      await endMembershipAs(actor, personId, {
-        endReason: snapshot === null ? "PERMANENCE" : exitEndReason(snapshot),
-        note: reason || undefined,
-        memorialConsent: false,
-        contactConsent: false,
-        lastTermId: termId,
-      });
-    } else {
-      for (const row of rows) {
-        if (!row.committeeId) {
-          continue;
-        }
-        if (row.decision === "EXIT_COMMITTEE") {
-          await leaveCommitteeAs(actor, personId, row.committeeId, termId, row.reason ?? "");
-        }
-        // La prueba se fija solo en el comité donde quedó en la banda.
-        if (row.decision === "PROBATION") {
-          await setProbationAs(actor, personId, nextTermId, {
-            probation: true,
-            reason: row.reason ?? (reason || probationReason),
-            committeeId: row.committeeId,
-          });
-        }
-      }
-    }
-    await runCommand(actor, async (ctx) => {
-      const now = new Date();
-      for (const row of pending) {
-        await ctx.tx
-          .update(permanenceDecision)
-          .set({ appliedAt: now })
-          .where(eq(permanenceDecision.id, row.id));
-        await ctx.emit(
-          eventOf(permanenceDecided, {
-            actorId: actor.personId,
-            personId,
-            termId,
-            committeeId: row.committeeId,
-            decision: row.decision,
-            reason: row.reason ?? "",
-          }),
-        );
-      }
-      await ctx.audit({
-        action: "permanence-decision.applied",
-        entityType: "permanence_decision",
-        entityId: `${termId}:${personId}`,
-        after: {
-          decisions: pending.map((row) => ({
-            committeeId: row.committeeId,
-            decision: row.decision,
-          })),
-        },
-      });
-    });
+    await carryOut(actor, personId, rows, personRow, { termId, nextTermId });
+    await runCommand(actor, (ctx) => markApplied(ctx, termId, personId, pending));
     applied += pending.length;
   }
   return applied;
