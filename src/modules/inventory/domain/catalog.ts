@@ -45,14 +45,13 @@ export async function lockItems(tx: Tx, ids: string[]): Promise<Item[]> {
   return items;
 }
 
-async function addUnits(ctx: CommandContext, itemId: string, quantity: number): Promise<void> {
-  if (quantity)
-    await ctx.tx.insert(inventoryUnit).values(
-      Array.from({ length: quantity }, () => ({
-        itemId,
-        barcode: `OE-U-${createId().toUpperCase()}`,
-      })),
-    );
+async function addUnits(tx: Tx, itemId: string, quantity: number): Promise<void> {
+  await tx.insert(inventoryUnit).values(
+    Array.from({ length: quantity }, () => ({
+      itemId,
+      barcode: `OE-U-${createId().toUpperCase()}`,
+    })),
+  );
 }
 
 export async function createItem(
@@ -68,7 +67,7 @@ export async function createItem(
       .values({ ...input, code, barcode: code })
       .returning(),
   );
-  if (input.mode === "UNIT") await addUnits(ctx, item.id, input.total);
+  if (input.mode === "UNIT") await addUnits(ctx.tx, item.id, input.total);
   await ctx.audit({
     action: "inventory.item-created",
     entityType: "inventory_item",
@@ -147,7 +146,7 @@ export async function adjustStock(ctx: CommandContext, raw: AdjustStockInput): P
     throw new DomainError(t("T-4203"));
   if (item.mode === "UNIT") {
     await adjustUnits(ctx.tx, item.id, input, now);
-    if (input.delta > 0) await addUnits(ctx, item.id, input.delta);
+    if (input.delta > 0) await addUnits(ctx.tx, item.id, input.delta);
   } else if (input.unitIds.length) throw new DomainError(t("T-4202"));
   await ctx.tx
     .update(inventoryItem)

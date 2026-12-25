@@ -10,27 +10,34 @@ import { getFieldDay } from "./data";
 // El modo de campo (ADR-168): en el celular, lo que se hace de pie hoy y el actor puede operar, cada
 // cosa con el paso a su pantalla de siempre.
 
-const [titulo, intro] = tList("T-4909");
-export const metadata: Metadata = { title: titulo };
+const [title, intro] = tList("T-4909");
+export const metadata: Metadata = { title: title };
 
-export default async function CampoPage({ searchParams }: PageProps<"/admin/campo">) {
+export default async function FieldDayPage({ searchParams }: PageProps<"/admin/campo">) {
   const roles = await requireAdminAreaRoles("/admin/campo");
   const search = await searchParams;
-  const decidida = single(search.decidida);
-  const { operable, counts, excuses, porEntregar, porRecibir, onlyOpen, nothing } =
-    await getFieldDay(roles);
+  const decision = single(search.decidida);
+  const {
+    operable,
+    counts,
+    excuses,
+    porEntregar: toHandOver,
+    porRecibir: toReceive,
+    onlyOpen,
+    nothing,
+  } = await getFieldDay(roles);
 
   return (
     <div className="admin-campo mx-auto flex w-full max-w-lg flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-display-lg">{titulo}</h1>
+        <h1 className="text-display-lg">{title}</h1>
         <p className="text-tinta-secundaria">{intro}</p>
       </header>
 
-      {decidida ? (
+      {decision ? (
         <output className="admin-feedback block rounded-xl bg-oe-yellow-soft px-4 py-3 text-sm font-semibold text-oe-navy">
           {t("T-1008", {
-            estado: tList("T-876")[decidida === "APPROVED" ? 1 : 2].toLowerCase(),
+            estado: tList("T-876")[decision === "APPROVED" ? 1 : 2].toLowerCase(),
           })}
         </output>
       ) : null}
@@ -53,7 +60,7 @@ export default async function CampoPage({ searchParams }: PageProps<"/admin/camp
         ))}
       </CardGroup>
       <CardGroup id="campo-inventario" title={tList("T-5070")[0]}>
-        {[...porEntregar, ...porRecibir].map((row) => (
+        {[...toHandOver, ...toReceive].map((row) => (
           <LoanCard key={row.id} loan={row} />
         ))}
       </CardGroup>

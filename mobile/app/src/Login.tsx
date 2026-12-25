@@ -36,7 +36,7 @@ export function Login({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const text = texts[mode];
-  function change(next: Mode) {
+  function changeMode(next: Mode) {
     setMode(next);
     setSecret("");
     setError(null);
@@ -47,7 +47,7 @@ export function Login({
     setError(null);
     try {
       await login(mode, email.trim(), secret, remember);
-      if (mode === "requestCode") change("code");
+      if (mode === "requestCode") changeMode("code");
       else {
         setSecret("");
         await onSignedIn();
@@ -58,6 +58,7 @@ export function Login({
       setBusy(false);
     }
   }
+  const focusSecret = isTabletDevice ? () => nextField.current?.focus() : undefined;
   return (
     <AccessLayout
       phoneLogo
@@ -77,13 +78,7 @@ export function Login({
             autoComplete="email"
             editable={!busy}
             returnKeyType={mode === "requestCode" ? "send" : "next"}
-            onSubmitEditing={
-              mode === "requestCode"
-                ? submit
-                : isTabletDevice
-                  ? () => nextField.current?.focus()
-                  : undefined
-            }
+            onSubmitEditing={mode === "requestCode" ? submit : focusSecret}
           />
         </View>
       )}
@@ -131,14 +126,14 @@ export function Login({
             secondary
             disabled={busy}
             label={t("T-237")}
-            onPress={() => change("requestCode")}
+            onPress={() => changeMode("requestCode")}
           />
         )}
         <Button
           secondary
           disabled={busy}
           label={t(mode === "password" ? "T-2099" : "T-2133")}
-          onPress={() => change(mode === "password" ? "requestCode" : "password")}
+          onPress={() => changeMode(mode === "password" ? "requestCode" : "password")}
         />
         <LinkEntry acceptLink={acceptLink} disabled={busy} setError={setError} />
       </View>

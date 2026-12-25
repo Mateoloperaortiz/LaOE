@@ -64,7 +64,7 @@ export function ScreenView({
       {layout.agenda && screen ? (
         <TabletAgenda
           screen={screen}
-          initialActivity={new URLSearchParams(path.split("?")[1]).get("actividad")}
+          initialActivityId={new URLSearchParams(path.split("?")[1]).get("actividad")}
           focused={focused}
           loaded={loaded}
           actions={actions}

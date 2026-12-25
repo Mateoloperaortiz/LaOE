@@ -9,7 +9,7 @@ import {
 import { stageCell, statusCell } from "@/modules/people/admin";
 import { RoleHistoryList } from "@/modules/people/components/RoleHistoryList";
 import { AdminActionsMenu } from "@/shared/admin-kit/AdminActionsMenu";
-import { Dato } from "@/shared/admin-kit/AdminFields";
+import { AdminFact } from "@/shared/admin-kit/AdminFields";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -24,11 +24,11 @@ type HeaderAction = { label: string; href: string; warm?: boolean };
  */
 function headerActions(data: Person360): { primary: HeaderAction[]; secondary: HeaderAction[] } {
   const { person, membership } = data;
-  const [editar, estado, baja, reactivar, anonimizar, nota, tarea, etiquetas, permisos] =
+  const [edit, changeStatus, endMembership, reactivate, anonymize, note, task, tags, permissions] =
     tList("T-433");
-  const link = (label: string, tab: Tab, accion: string): HeaderAction => ({
+  const link = (label: string, tab: Tab, action: string): HeaderAction => ({
     label,
-    href: personHref(person.id, tab, { accion }),
+    href: personHref(person.id, tab, { accion: action }),
   });
   const editable = person.anonymizedAt === null;
   const primary: HeaderAction[] = [];
@@ -38,24 +38,27 @@ function headerActions(data: Person360): { primary: HeaderAction[]; secondary: H
   }
   if (editable) {
     primary.push(
-      link(editar, "datos", "editar"),
-      link(nota, "linea", "nota"),
-      link(tarea, "tareas", "tarea"),
+      link(edit, "datos", "editar"),
+      link(note, "linea", "nota"),
+      link(task, "tareas", "tarea"),
     );
   }
   if (liveMembership(data)) {
-    secondary.push(link(estado, "membresia", "estado"), link(baja, "membresia", "baja"));
+    secondary.push(
+      link(changeStatus, "membresia", "estado"),
+      link(endMembership, "membresia", "baja"),
+    );
   } else if (editable && membership) {
-    secondary.push(link(reactivar, "membresia", "reactivar"));
+    secondary.push(link(reactivate, "membresia", "reactivar"));
   }
   if (editable && person.deletionRequestedAt) {
-    secondary.push(link(anonimizar, "datos", "anonimizar"));
+    secondary.push(link(anonymize, "datos", "anonimizar"));
   }
   if (editable) {
-    secondary.push(link(etiquetas, "resumen", "etiquetas"));
+    secondary.push(link(tags, "resumen", "etiquetas"));
   }
   secondary.push({
-    label: permisos,
+    label: permissions,
     href: `/admin/permisos?q=${encodeURIComponent(person.email)}`,
   });
   return { primary, secondary };
@@ -86,19 +89,19 @@ export function PersonHeader({
     my.term,
     liveMembership(data) !== null,
   );
-  const [correo, celular, programa, ingreso] = tList("T-511");
+  const [email, phone, program, joined] = tList("T-511");
   const stage = stageCell(person.stage);
   const status = membership && statusCell(membership.status);
   return (
     <header className="flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-display-lg">{fullName(person) || person.firstName}</h1>
+          <h1 className="text-display-lg">{fullName(person)}</h1>
           <div className="flex flex-wrap items-center gap-2">
-            <Insignia fondo={stage.badge}>{stage.text}</Insignia>
-            {status ? <Insignia fondo={status.badge}>{status.text}</Insignia> : null}
+            <Insignia background={stage.badge}>{stage.text}</Insignia>
+            {status ? <Insignia background={status.badge}>{status.text}</Insignia> : null}
             {permissions.map((item) => (
-              <Insignia key={`${item.code}-${item.committeeId ?? ""}`} fondo="navy">
+              <Insignia key={`${item.code}-${item.committeeId ?? ""}`} background="navy">
                 {permissionLabel(item, committeeNames)}
               </Insignia>
             ))}
@@ -106,7 +109,7 @@ export function PersonHeader({
               <span className="text-xs text-tinta-suave">{t("T-467")}</span>
             ) : (
               tags.map((tag) => (
-                <Insignia key={tag.id} fondo="cream">
+                <Insignia key={tag.id} background="cream">
                   {tag.name}
                 </Insignia>
               ))
@@ -116,12 +119,12 @@ export function PersonHeader({
         <Actions data={data} />
       </div>
       <dl className="grid gap-4 rounded-xl border border-borde bg-fondo p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Dato etiqueta={correo} valor={person.email} />
-        <Dato etiqueta={celular} valor={person.phone} />
-        <Dato etiqueta={programa} valor={person.program} />
-        <Dato
-          etiqueta={ingreso.replace("{término}", "").trim()}
-          valor={membership?.firstTermCode}
+        <AdminFact label={email} value={person.email} />
+        <AdminFact label={phone} value={person.phone} />
+        <AdminFact label={program} value={person.program} />
+        <AdminFact
+          label={joined.replace("{término}", "").trim()}
+          value={membership?.firstTermCode}
         />
       </dl>
       <CurrentCommittees committees={my.committees} admissible={isAdmissible(data)} />
@@ -179,7 +182,7 @@ function CurrentCommittees({
         ) : (
           committees.map((item) => (
             <li key={item.id}>
-              <Insignia fondo={item.isLeadership ? "naranja" : "sky"}>
+              <Insignia background={item.isLeadership ? "naranja" : "sky"}>
                 {item.committeeName} · {committeeRolesLabel(item.roles, item.roleLabel)}
               </Insignia>
             </li>

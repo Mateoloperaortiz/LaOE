@@ -124,11 +124,11 @@ export async function loadEvaluationContext(
     .select({ personId: workGroupEvaluator.personId })
     .from(workGroupEvaluator)
     .where(eq(workGroupEvaluator.groupId, group.id));
-  const name = await loadPersonNames([actor.personId]);
+  const nameOf = await loadPersonNames([actor.personId]);
   return {
     isAdmin: editor.isAdmin,
     evaluatorIds: evaluators.map((row) => row.personId),
-    evaluatorName: name(actor.personId),
+    evaluatorName: nameOf(actor.personId),
     windowOpen: evaluationWindow(term, config, new Date()).open,
     closed: term.permanenceClosedAt !== null,
   };
@@ -166,10 +166,10 @@ export async function listEvaluationTray(
   termId: string,
   groupIds: string[] | null,
 ): Promise<TrayGroup[]> {
-  const db = getDb();
-  if (groupIds && groupIds.length === 0) {
+  if (groupIds?.length === 0) {
     return [];
   }
+  const db = getDb();
   const groups = await db
     .select()
     .from(workGroup)
@@ -185,7 +185,7 @@ export async function listEvaluationTray(
     .from(workGroupMembership)
     .where(liveMembersOf(groups.map((group) => group.id)))
     .orderBy(asc(workGroupMembership.evaluation), asc(workGroupMembership.joinedAt));
-  const name = await loadPersonNames(members.flatMap((row) => [row.personId, row.evaluatedById]));
+  const nameOf = await loadPersonNames(members.flatMap((row) => [row.personId, row.evaluatedById]));
   return groups.map((group) => {
     const rows = members.filter((row) => row.groupId === group.id);
     return {
@@ -196,10 +196,10 @@ export async function listEvaluationTray(
       pending: rows.filter((row) => row.evaluation === "PENDING").length,
       members: rows.map((row) => ({
         personId: row.personId,
-        name: name(row.personId),
+        name: nameOf(row.personId),
         evaluation: row.evaluation,
         note: row.note,
-        evaluatedByName: name(row.evaluatedById),
+        evaluatedByName: nameOf(row.evaluatedById),
         evaluatedAt: row.evaluatedAt,
       })),
     };

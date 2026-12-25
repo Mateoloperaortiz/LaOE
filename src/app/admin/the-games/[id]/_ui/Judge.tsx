@@ -12,7 +12,7 @@ import {
   type PowerSide,
   powerName,
 } from "@/modules/competition";
-import { CuentaRival } from "@/modules/competition/components/CuentaRival";
+import { RivalCountdown } from "@/modules/competition/components/CuentaRival";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
@@ -21,10 +21,8 @@ import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { judgePowerAction, judgeResultAction } from "../actions";
 import { formatPoints, outcomeInline } from "./shared";
 
-// Un enfrentamiento en la pantalla del líder de base (ADR-089, ADR-098, ADR-106). La base empieza
-// con la rotación: mientras los poderes sigan abiertos, el líder registra las tarjetas que recibe y
-// los confirma con un aviso. Cada resultado pide confirmar, con el oficial que dejaría, y queda
-// bloqueado para el líder. Si alguien registró un poder, se confirma antes del resultado.
+// Un enfrentamiento en la pantalla del líder de base (ADR-106): qué se ve en cada momento lo decide
+// `judgeStage`.
 
 const teamOn = (matchup: MatchupView, side: PowerSide) =>
   side === "A" ? matchup.teamA : matchup.teamB;
@@ -222,7 +220,7 @@ function ClosedPowers({
         ? uses
             .filter((use) => use.power === "LATE_START" && use.state === "ACTIVE")
             .map((use) => (
-              <CuentaRival
+              <RivalCountdown
                 key={use.id}
                 startsAt={new Date(
                   playingSince.getTime() + LATE_START_SECONDS * 1000,

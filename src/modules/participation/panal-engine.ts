@@ -14,11 +14,13 @@ export function isSupportedPanalRules(version: string): boolean {
   return version === "es-7-v1" || version === PANAL_RULES_VERSION;
 }
 
-export function panalCheckpoints(geniusScore: number) {
+export function panalCheckpoints(
+  geniusScore: number,
+): { id: PanalCheckpointId; points: number; words: number; score: number }[] {
   return [
-    { id: 1 as PanalCheckpointId, points: 1, words: 5, score: 0 },
-    { id: 2 as PanalCheckpointId, points: 2, words: 10, score: 0 },
-    { id: 3 as PanalCheckpointId, points: 3, words: 0, score: geniusScore },
+    { id: 1, points: 1, words: 5, score: 0 },
+    { id: 2, points: 2, words: 10, score: 0 },
+    { id: 3, points: 3, words: 0, score: geniusScore },
   ];
 }
 

@@ -79,20 +79,18 @@ export async function createRequestAction(
   try {
     await createRequestAs(actor, kind, payload);
   } catch (error) {
-    if (error instanceof DomainError) {
-      if (kind === "EXCUSE" && error.field === "occasionId" && error.message === t("T-2219")) {
-        return {
-          error: error.message,
-          fieldErrors: { lateSubmission: error.message },
-          lateOccasionId: formText(formData, "occasionId"),
-        };
-      }
+    if (!(error instanceof DomainError)) throw error;
+    if (kind === "EXCUSE" && error.field === "occasionId" && error.message === t("T-2219")) {
       return {
         error: error.message,
-        ...(error.field ? { fieldErrors: { [error.field]: error.message } } : {}),
+        fieldErrors: { lateSubmission: error.message },
+        lateOccasionId: formText(formData, "occasionId"),
       };
     }
-    throw error;
+    return {
+      error: error.message,
+      ...(error.field ? { fieldErrors: { [error.field]: error.message } } : {}),
+    };
   }
   revalidatePath("/app/solicitudes");
   return { success: true };

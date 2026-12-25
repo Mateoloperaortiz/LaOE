@@ -6,6 +6,13 @@ import { hostCheckInAs } from "@/modules/participation";
 import { getPeopleByIds, personNameOf } from "@/modules/people";
 import { t } from "@/shared/copy";
 
+const CARNET_REJECTIONS = {
+  MALFORMED: "T-618",
+  BAD_SIGNATURE: "T-618",
+  EXPIRED: "T-619",
+  REVOKED: "T-1207",
+} as const;
+
 export async function recordHostScan(
   actor: Actor,
   id: string,
@@ -14,15 +21,7 @@ export async function recordHostScan(
 ) {
   const carnet = await readCarnet(token);
   if (!carnet.ok) {
-    return {
-      ok: false,
-      message:
-        carnet.reason === "REVOKED"
-          ? t("T-1207")
-          : carnet.reason === "EXPIRED"
-            ? t("T-619")
-            : t("T-618"),
-    };
+    return { ok: false, message: t(CARNET_REJECTIONS[carnet.reason]) };
   }
   const people = await getPeopleByIds([carnet.personId]);
   const personName = personNameOf(people, carnet.personId);

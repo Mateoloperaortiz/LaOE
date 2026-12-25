@@ -22,15 +22,14 @@ function findPgError(error: unknown): PgErrorShape | null {
   return null;
 }
 
-/** Nombre del índice o restricción violada, o null si el error es de otro tipo. */
-function uniqueViolationConstraint(error: unknown): string | null {
+/** Si el error es `code`; con `constraint`, solo si lo causó esa restricción. */
+function isViolation(error: unknown, code: string, constraint: string | undefined): boolean {
   const pgError = findPgError(error);
-  return pgError?.code === UNIQUE_VIOLATION ? (pgError.constraint ?? "") : null;
+  return pgError?.code === code && (constraint === undefined || pgError.constraint === constraint);
 }
 
 export function isUniqueViolation(error: unknown, constraint?: string): boolean {
-  const violated = uniqueViolationConstraint(error);
-  return violated !== null && (constraint === undefined || violated === constraint);
+  return isViolation(error, UNIQUE_VIOLATION, constraint);
 }
 
 /**
@@ -54,9 +53,5 @@ export function onDuplicate(constraint: string, message: string, field?: string)
 }
 
 export function isCheckViolation(error: unknown, constraint?: string): boolean {
-  const pgError = findPgError(error);
-  return (
-    pgError?.code === CHECK_VIOLATION &&
-    (constraint === undefined || pgError.constraint === constraint)
-  );
+  return isViolation(error, CHECK_VIOLATION, constraint);
 }

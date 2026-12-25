@@ -184,7 +184,7 @@ export const listPublishedCommittees = cache(async (): Promise<PublicCommittee[]
   return getDb().select(publicColumns).from(committee).where(isPublic).orderBy(asc(committee.name));
 });
 
-/** Organizadores de una edición: nombre y logo; solo los publicados enlazan a su ficha. */
+/** Un comité para nombrarlo en otra pantalla, con su logo; solo los publicados enlazan a su ficha. */
 export interface CommitteeRef {
   id: string;
   slug: string;

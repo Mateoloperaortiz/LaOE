@@ -81,9 +81,6 @@ async function scopedResults(
   roles: Awaited<ReturnType<typeof adminAreaRoles>>,
   q: string,
 ): Promise<PaletteResult[]> {
-  if (roles.committees.length === 0) {
-    return [];
-  }
   const withPeople = roles.committees.filter((item) =>
     areasFor(item.capabilities).includes("personas"),
   );

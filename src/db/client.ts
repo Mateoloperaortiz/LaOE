@@ -27,7 +27,7 @@ Object.defineProperty(DrizzleQueryError.prototype, Symbol.for("nodejs.util.inspe
  * sus valores o dónde iba.
  */
 function connectionFailure(error: Error): { name: string; code: string | null; message: string } {
-  const code = (error as { code?: unknown }).code;
+  const code = "code" in error ? error.code : null;
   return { name: error.name, code: typeof code === "string" ? code : null, message: error.message };
 }
 
@@ -75,7 +75,6 @@ function createDb() {
   const pool = new MarkingPool({
     connectionString: env.DATABASE_URL,
     max: 10,
-    // ADR-079: pedir una conexión, una sentencia y una transacción abierta tienen límite.
     connectionTimeoutMillis: env.DB_CONNECTION_TIMEOUT_MS,
     statement_timeout: env.DB_STATEMENT_TIMEOUT_MS,
     idle_in_transaction_session_timeout: env.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS,

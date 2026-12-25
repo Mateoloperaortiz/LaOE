@@ -119,7 +119,7 @@ export async function startGame2048As(
     if (!start.ok) {
       return { ok: false, reason: start.reason };
     }
-    const { day, term: current, open, now } = start;
+    const { day, term, open, now } = start;
     const existing = await lockOpenRun(ctx, game2048Run, actor.personId);
     // Repetir el requestId, o volver a pedir partida con una abierta de hoy, devuelve la misma.
     if (existing?.day === day) {
@@ -136,7 +136,7 @@ export async function startGame2048As(
         .insert(game2048Run)
         .values({
           personId: actor.personId,
-          termId: current.id,
+          termId: term.id,
           day,
           seed: randomBytes(8).toString("hex"),
           rulesVersion: GAME2048_RULES_VERSION,
@@ -149,7 +149,7 @@ export async function startGame2048As(
       entityType: "game2048_run",
       entityId: created.id,
       // La semilla no entra a la auditoría: reproduce el tablero entero.
-      after: { personId: actor.personId, day, termId: current.id },
+      after: { personId: actor.personId, day, termId: term.id },
     });
     return { ok: true, run: startedView(created, now) };
   });
@@ -240,7 +240,7 @@ export async function finishGame2048As(
   if (!stored) {
     return { ok: false, reason: "NOT_FOUND" };
   }
-  // Réplica antes de gastar CPU.
+  // Una partida ya cerrada se responde sin rejugarla, que cuesta CPU.
   const settled = closedResult(stored, requestId, moves, new Date());
   if (settled) {
     return settled;

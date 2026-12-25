@@ -130,10 +130,10 @@ async function closeUnits(
     );
 }
 
-async function closeIfReturned(ctx: CommandContext, reservationId: string): Promise<void> {
-  const lines = await reservationLines(ctx.tx, reservationId);
+async function closeIfReturned(tx: Tx, reservationId: string): Promise<void> {
+  const lines = await reservationLines(tx, reservationId);
   if (lines.every((line) => outstanding(line.quantity, line.returned, line.lost) === 0))
-    await ctx.tx
+    await tx
       .update(inventoryReservation)
       .set({ status: "RETURNED" })
       .where(eq(inventoryReservation.id, reservationId));
@@ -182,7 +182,9 @@ export async function checkout(ctx: CommandContext, raw: CheckoutInput): Promise
   const now = new Date();
   if (reservation.status !== "CONFIRMED" || reservation.startsAt > now || reservation.endsAt <= now)
     throw new DomainError(t("T-4207"));
-  const collectorName = await assertCollector(ctx.tx, input.collectorId, reservation, true);
+  const collectorName = await assertCollector(ctx.tx, input.collectorId, reservation, {
+    requireUid: true,
+  });
   const lines = await reservationLines(ctx.tx, reservation.id);
   const items = await lockItems(
     ctx.tx,
@@ -190,8 +192,7 @@ export async function checkout(ctx: CommandContext, raw: CheckoutInput): Promise
   );
   const expected: string[] = [];
   for (const line of lines) {
-    const item = items.find((row) => row.id === line.itemId);
-    if (!item) throw new DomainError(t("T-032"));
+    const item = requireFound(items.find((row) => row.id === line.itemId));
     expected.push(...(await barcodesToDeliver(ctx.tx, line, item)));
   }
   if (
@@ -282,10 +283,8 @@ export async function returnItems(ctx: CommandContext, raw: ReturnInput): Promis
     lines.map((line) => line.itemId),
   );
   for (const returned of input.lines) {
-    const line = lines.find((row) => row.id === returned.lineId);
-    if (!line) throw new DomainError(t("T-032"));
-    const item = items.find((row) => row.id === line.itemId);
-    if (!item) throw new DomainError(t("T-032"));
+    const line = requireFound(lines.find((row) => row.id === returned.lineId));
+    const item = requireFound(items.find((row) => row.id === line.itemId));
     await returnLine(ctx.tx, line, item, returned, input.note);
   }
   if (input.note) {
@@ -297,7 +296,7 @@ export async function returnItems(ctx: CommandContext, raw: ReturnInput): Promis
       createdById: actorId,
     });
   }
-  await closeIfReturned(ctx, reservation.id);
+  await closeIfReturned(ctx.tx, reservation.id);
   await recordMovement(ctx, movement, { lines: input.lines });
 }
 
@@ -313,7 +312,7 @@ export async function writeOff(ctx: CommandContext, raw: WriteOffInput): Promise
   };
   if (await alreadyRecorded(ctx, movement)) return;
   const reservation = await lockReservation(ctx.tx, input.reservationId);
-  if (!reservation || reservation.status !== "OUT") throw new DomainError(t("T-4207"));
+  if (reservation?.status !== "OUT") throw new DomainError(t("T-4207"));
   const line = await requireRow(
     ctx.tx
       .select()
@@ -344,7 +343,7 @@ export async function writeOff(ctx: CommandContext, raw: WriteOffInput): Promise
     .update(inventoryReservationLine)
     .set({ lost: line.lost + input.quantity })
     .where(eq(inventoryReservationLine.id, line.id));
-  await closeIfReturned(ctx, reservation.id);
+  await closeIfReturned(ctx.tx, reservation.id);
   await recordMovement(ctx, movement, {
     lineId: line.id,
     quantity: input.quantity,

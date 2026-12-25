@@ -17,13 +17,13 @@ import {
 // Editor del admin para retos (ADR-067): serializa las preguntas como JSON en un input oculto y
 // deja solo título y descripción editables cuando el reto ya está publicado.
 
-export interface ChallengeQuestionDraft {
+interface ChallengeQuestionDraft {
   prompt: string;
   options: string[];
   correctIndex: number;
 }
 
-export interface ChallengeEditorInitial {
+interface ChallengeEditorInitial {
   kind: ChallengeKind;
   title: string;
   description: string;
@@ -37,7 +37,7 @@ export interface ChallengeEditorInitial {
   questions: ChallengeQuestionDraft[];
 }
 
-export interface ChallengeEditorProps {
+interface ChallengeEditorProps {
   initial: ChallengeEditorInitial;
   occasions: Array<{ id: string; label: string }>;
   committees: Array<{ id: string; name: string }>;
@@ -358,11 +358,11 @@ export function ChallengeEditor({
   locked,
   defaults,
 }: ChallengeEditorProps) {
-  const kinds = tLabels("T-2409", CHALLENGE_KINDS);
-  const audiences = tLabels("T-2411", CHALLENGE_AUDIENCES);
+  const kindLabels = tLabels("T-2409", CHALLENGE_KINDS);
+  const audienceLabels = tLabels("T-2411", CHALLENGE_AUDIENCES);
   // Tras un error el formulario se remonta: se retoma lo elegido para que el borrador encaje.
-  const memory = useAdminFormState<EditorState>("reto");
-  const [saved] = useState(() => memory.read());
+  const { read, write, clear } = useAdminFormState<EditorState>("reto");
+  const [saved] = useState(read);
   const [kind, setKind] = useState<ChallengeKind>(saved?.kind ?? initial.kind);
   const [audience, setAudience] = useState<ChallengeAudience>(saved?.audience ?? initial.audience);
   const [committeeIds, setCommitteeIds] = useState<string[]>(
@@ -372,7 +372,6 @@ export function ChallengeEditor({
     saved?.questions ?? initial.questions,
   );
   const fields = useRef<HTMLFieldSetElement>(null);
-  const { write, clear } = memory;
   // Consumido al montar: un segundo error sin reenviar el editor muestra lo guardado.
   useEffect(() => clear(), [clear]);
   useEffect(() => {
@@ -402,7 +401,7 @@ export function ChallengeEditor({
         >
           {CHALLENGE_KINDS.map((value) => (
             <option key={value} value={value}>
-              {kinds[value] ?? value}
+              {kindLabels[value] ?? value}
             </option>
           ))}
         </select>
@@ -439,7 +438,7 @@ export function ChallengeEditor({
         >
           {CHALLENGE_AUDIENCES.map((value) => (
             <option key={value} value={value}>
-              {audiences[value] ?? value}
+              {audienceLabels[value] ?? value}
             </option>
           ))}
         </select>

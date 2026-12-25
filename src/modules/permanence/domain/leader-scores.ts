@@ -228,8 +228,6 @@ export async function listManualCredits(
     .where(and(eq(manualCredit.termId, termId), eq(manualCredit.personId, personId)));
 }
 
-// Wrappers: leen el término y, en los créditos de GH, la regla antes de la transacción.
-
 /** `ref` es la tabla del comité que autorizó la página. */
 export async function scoreCriterionAs(
   actor: Actor,

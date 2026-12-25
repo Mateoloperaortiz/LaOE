@@ -10,8 +10,8 @@ import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { createSpecialBadgeAs, grantBoosterAs, revokeBoosterAs } from "@/modules/participation";
 
-// Insignias (ADR-067): alta de ediciones especiales y otorgamiento/retiro manual de boosters — todo
-// con motivo obligatorio y solo ADMIN.
+// Insignias (ADR-067): alta de ediciones especiales, y boosters que se otorgan o se retiran a mano,
+// siempre con motivo. Solo ADMIN.
 
 const BACK = "/admin/gamificacion/insignias";
 
@@ -24,16 +24,16 @@ const grantSchema = z.object({
 
 const revokeSchema = z.object({
   boosterId: z.string().trim().min(1).max(80),
-  termId: z.string().trim().max(80).default(""),
+  termId: z.string().trim().max(80),
   reason: z.string().trim().max(300),
 });
 
 const specialSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  description: z.string().trim().max(300).default(""),
+  description: z.string().trim().max(300),
   vinculo: z.enum(["ocasion", "reto"]),
-  occasionId: z.string().trim().max(80).default(""),
-  challengeId: z.string().trim().max(80).default(""),
+  occasionId: z.string().trim().max(80),
+  challengeId: z.string().trim().max(80),
 });
 
 function termBack(formData: FormData): string {
@@ -42,7 +42,12 @@ function termBack(formData: FormData): string {
 
 export async function createSpecialBadgeAction(formData: FormData): Promise<void> {
   const actor = await requireAdminContext(BACK);
-  const { vinculo, occasionId, challengeId, ...rest } = validInput(
+  const {
+    vinculo: linkedTo,
+    occasionId,
+    challengeId,
+    ...rest
+  } = validInput(
     BACK,
     specialSchema.safeParse({
       name: formData.get("name"),
@@ -55,8 +60,8 @@ export async function createSpecialBadgeAction(formData: FormData): Promise<void
   );
   const input = {
     ...rest,
-    specialOccasionId: vinculo === "ocasion" ? occasionId || null : null,
-    specialChallengeId: vinculo === "reto" ? challengeId || null : null,
+    specialOccasionId: linkedTo === "ocasion" ? occasionId || null : null,
+    specialChallengeId: linkedTo === "reto" ? challengeId || null : null,
   };
   if (!input.specialOccasionId && !input.specialChallengeId) {
     reject(BACK, "T-260");

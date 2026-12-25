@@ -37,7 +37,9 @@ export function AdminFormBody({ children }: { children: ReactNode }) {
       aria-disabled={pending || undefined}
       className="contents"
       onClickCapture={(event) => {
-        if (pending && (event.target as HTMLElement).closest("a")) event.preventDefault();
+        if (pending && event.target instanceof Element && event.target.closest("a")) {
+          event.preventDefault();
+        }
       }}
     >
       {children}

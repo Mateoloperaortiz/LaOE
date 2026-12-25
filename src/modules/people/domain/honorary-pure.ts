@@ -92,11 +92,11 @@ export function completeBoardYears(
     if (!year || !semester) {
       continue;
     }
-    const set = byYear.get(year) ?? new Set<number>();
-    set.add(Number.parseInt(semester, 10));
-    byYear.set(year, set);
+    const semesters = byYear.get(year) ?? new Set<number>();
+    semesters.add(Number.parseInt(semester, 10));
+    byYear.set(year, semesters);
   }
-  return [...byYear.values()].filter((set) => set.has(1) && set.has(2)).length;
+  return [...byYear.values()].filter((semesters) => semesters.has(1) && semesters.has(2)).length;
 }
 
 export function honoraryEligibility(facts: HonoraryFacts, now = new Date()): HonoraryEligibility {

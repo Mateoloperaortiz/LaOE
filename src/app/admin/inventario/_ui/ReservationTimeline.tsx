@@ -27,7 +27,7 @@ type Props = {
 // cada día una columna y cada reserva una barra que se abre en el detalle. La cuadrícula se
 // desplaza de lado en el celular; los nombres se quedan quietos.
 export function ReservationTimeline({ rows, days, today, timeZone, basePath }: Props) {
-  const [titulo, anteriores, siguientes, hoyLabel] = tList("T-5065");
+  const [title, previous, next, todayLabel] = tList("T-5065");
   const first = days[0] ?? today;
   const dayLabel = new Intl.DateTimeFormat("es-CO", {
     timeZone,
@@ -39,15 +39,15 @@ export function ReservationTimeline({ rows, days, today, timeZone, basePath }: P
     <section aria-labelledby="linea-de-tiempo" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="linea-de-tiempo" className="titulo-seccion">
-          {titulo}
+          {title}
         </h2>
-        <nav aria-label={titulo} className="flex flex-wrap gap-1">
+        <nav aria-label={title} className="flex flex-wrap gap-1">
           <Link
             href={withQuery(basePath, { desde: addDays(first, -TIMELINE_DAYS) })}
             scroll={false}
             className={chipClass({ area: "operacion" })}
           >
-            {anteriores}
+            {previous}
           </Link>
           <Link
             href={basePath}
@@ -55,14 +55,14 @@ export function ReservationTimeline({ rows, days, today, timeZone, basePath }: P
             aria-current={first === today ? "true" : undefined}
             className={chipClass({ area: "operacion", selected: first === today })}
           >
-            {hoyLabel}
+            {todayLabel}
           </Link>
           <Link
             href={withQuery(basePath, { desde: addDays(first, TIMELINE_DAYS) })}
             scroll={false}
             className={chipClass({ area: "operacion" })}
           >
-            {siguientes}
+            {next}
           </Link>
         </nav>
       </div>

@@ -238,24 +238,24 @@ export function computePerson(facts: TermFacts, person: PersonFacts, now: Date):
       (rule) => rule.scope === "COMMITTEE" && rule.committeeId === membership.committeeId,
     );
     const criteria = rules.map((rule) => criterionResult(rule, scoring));
-    const own = tableTotals(rules, criteria, term.committeeNominal, closed);
-    const total = round2(generalTotals.total + own.total);
-    const remaining = round2(generalTotals.remaining + own.remaining);
-    const shape = {
+    const committeeTotals = tableTotals(rules, criteria, term.committeeNominal, closed);
+    const total = round2(generalTotals.total + committeeTotals.total);
+    const remaining = round2(generalTotals.remaining + committeeTotals.remaining);
+    const standing = {
       isNew: person.isNew && !membership.reportAsVeteran,
       probation: person.probation || membership.probation,
       transferredIn: membership.transferredIn,
     };
-    const condition = conditionFor(shape);
-    const threshold = thresholdFor(shape, config.thresholds);
+    const condition = conditionFor(standing);
+    const threshold = thresholdFor(standing, config.thresholds);
     const probationMargin = marginFor(condition, config.probationMargins);
     return {
       committeeId: membership.committeeId,
       transferredIn: membership.transferredIn,
       condition,
       threshold,
-      committeeTotal: own.total,
-      committeeMax: own.max,
+      committeeTotal: committeeTotals.total,
+      committeeMax: committeeTotals.max,
       total,
       remaining,
       margin: round2(total + remaining - threshold),
@@ -312,7 +312,7 @@ export const DECISION_BY_FINAL_STATE = {
   NO_CUMPLE: "EXIT_COMMITTEE",
 } as const satisfies Record<FinalState, CommitteeDecision>;
 
-export interface Proposal {
+interface Proposal {
   committees: Array<{ committeeId: string; proposed: CommitteeDecision; reason: ProposalReason }>;
   person: { proposed: "CONTINUES" | "EXIT_OE"; reason: ProposalReason };
 }
@@ -348,7 +348,6 @@ export function proposeDecisions(result: PersonPermanence): Proposal {
   });
   const forced = forcedExitReason(result);
   const stays = committees.some((item) => item.proposed !== "EXIT_COMMITTEE");
-  // Sin nada que obligue, sale quien se queda sin un comité donde cumpla o esté en prueba.
   return {
     committees,
     person:
@@ -374,9 +373,9 @@ export function proposalReason(
   if (proposed !== "EXIT_OE") {
     return PROPOSAL_REASON[proposed];
   }
-  const today = proposeDecisions(result).person;
-  if (today.proposed === "EXIT_OE") {
-    return today.reason;
+  const current = proposeDecisions(result).person;
+  if (current.proposed === "EXIT_OE") {
+    return current.reason;
   }
   return result.mandatory.met ? PROPOSAL_REASON.NO_COMMITTEE : PROPOSAL_REASON.MANDATORY_LOST;
 }
@@ -395,15 +394,15 @@ export function tableSums(rules: ReadonlyArray<Pick<Rule, "weight" | "appliesTo"
 /** Puntos de diferencia con el nominal a partir de los cuales el editor avisa. */
 const NOMINAL_TOLERANCE = 5;
 
-export function deviatesFromNominal(sumValue: number, nominal: number): boolean {
-  return Math.abs(sumValue - nominal) >= NOMINAL_TOLERANCE;
+export function deviatesFromNominal(total: number, nominal: number): boolean {
+  return Math.abs(total - nominal) >= NOMINAL_TOLERANCE;
 }
 
 export interface Distribution {
   people: number;
-  enCamino: number;
-  enRiesgo: number;
-  noAlcanza: number;
+  onTrack: number;
+  atRisk: number;
+  outOfReach: number;
   average: number;
 }
 
@@ -414,9 +413,10 @@ export function distribution(
   const people = rows.length;
   return {
     people,
-    enCamino: rows.filter((row) => row.state === "EN_CAMINO" || row.state === "CUMPLE").length,
-    enRiesgo: rows.filter((row) => row.state === "EN_RIESGO" || row.state === "PRUEBA").length,
-    noAlcanza: rows.filter((row) => row.state === "NO_ALCANZA" || row.state === "NO_CUMPLE").length,
+    onTrack: rows.filter((row) => row.state === "EN_CAMINO" || row.state === "CUMPLE").length,
+    atRisk: rows.filter((row) => row.state === "EN_RIESGO" || row.state === "PRUEBA").length,
+    outOfReach: rows.filter((row) => row.state === "NO_ALCANZA" || row.state === "NO_CUMPLE")
+      .length,
     average: people === 0 ? 0 : round2(rows.reduce((acc, row) => acc + row.total, 0) / people),
   };
 }
@@ -531,7 +531,7 @@ function evaluatorNotices(
   ];
 }
 
-/** Avisos que Mi OE muestra; la fase 6 los manda por push y correo. */
+/** Avisos que Mi OE muestra y que `runNotices` manda por push. */
 export function noticesFor(
   term: TermLike,
   result: PersonPermanence,

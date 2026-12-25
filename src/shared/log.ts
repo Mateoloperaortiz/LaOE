@@ -151,7 +151,7 @@ function reviewedForMessage(value: unknown): unknown {
     // los dos para que un error no salga por su propio `toJSON` ni por el de otro objeto.
     const written = JSON.stringify(value, function (this: unknown, key: string, inner: unknown) {
       const hanging = (this as Record<string, unknown>)[key];
-      const error = hanging instanceof Error ? hanging : inner instanceof Error ? inner : undefined;
+      const error = [hanging, inner].find((candidate) => candidate instanceof Error);
       if (error) {
         carriesError = true;
         return hangingError(error);
@@ -174,9 +174,9 @@ function reviewedForMessage(value: unknown): unknown {
  * `"msg":undefined`, que no es JSON (ADR-128).
  */
 function withWritableMessage(args: unknown[]): unknown[] {
-  const at = typeof args[0] === "object" || args[0] === undefined ? 1 : 0;
-  return typeof args[at] === "symbol"
-    ? args.map((arg, index) => (index === at ? asText(arg) : arg))
+  const messageIndex = typeof args[0] === "object" || args[0] === undefined ? 1 : 0;
+  return typeof args[messageIndex] === "symbol"
+    ? args.with(messageIndex, asText(args[messageIndex]))
     : args;
 }
 

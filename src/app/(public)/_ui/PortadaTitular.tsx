@@ -4,55 +4,59 @@ import { TituloAcentuado } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDayMonth } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { Afiche, PanelGrafico, SelloRedondo } from "./Afiche";
+import { Afiche, GraphicPanel, RoundSeal } from "./Afiche";
 import { EditionWhenWhere } from "./EditionWhenWhere";
-import { rutaEdicion } from "./eventos";
-import type { PortadaMomento } from "./momento";
+import { editionPath } from "./eventos";
+import type { HomeMoment } from "./momento";
 import { OpenAdmissionLabel } from "./OpenAdmissionLabel";
-import { PanelPortada } from "./PanelPortada";
+import { CoverPanel } from "./PanelPortada";
+
+/** El formulario público de admisión abierto: su enlace y hasta cuándo recibe. */
+type Admission = { slug: string; closesAt: Date | null };
 
 type Props = {
-  momento: PortadaMomento;
-  /** El formulario público de admisión abierto, si lo hay: su enlace y hasta cuándo recibe. */
-  admision: { slug: string; closesAt: Date | null } | null;
-  proximo: PublicEdition | null;
-  portadaProximo: MediaRef | null;
+  moment: HomeMoment;
+  admission: Admission | null;
+  nextEdition: PublicEdition | null;
+  nextCover: MediaRef | null;
 };
 
-function selloDesde() {
-  const [arriba, grande] = tList("T-5039");
-  return <SelloRedondo arriba={arriba} grande={grande} />;
+function foundedSeal() {
+  const [top, main] = tList("T-5039");
+  return <RoundSeal top={top} main={main} />;
 }
 
 /** «Faltan 3 días», «Falta 1 día» o «Es hoy», en el sello del titular. */
-function selloCuenta(dias: number) {
-  const [faltan, diasPlural, falta, dia, es, hoy] = tList("T-5036");
-  if (dias === 0) {
-    return <SelloRedondo arriba={es} grande={hoy} color="naranja" posicion="arriba" />;
+function countdownSeal(days: number) {
+  const [remainingPlural, dayPlural, remainingSingular, daySingular, is, today] = tList("T-5036");
+  if (days === 0) {
+    return <RoundSeal top={is} main={today} color="naranja" position="arriba" />;
   }
   return (
-    <SelloRedondo
-      arriba={dias === 1 ? falta : faltan}
-      grande={String(dias)}
-      abajo={dias === 1 ? dia : diasPlural}
+    <RoundSeal
+      top={days === 1 ? remainingSingular : remainingPlural}
+      main={String(days)}
+      bottom={days === 1 ? daySingular : dayPlural}
       color="naranja"
-      posicion="arriba"
+      position="arriba"
     />
   );
 }
 
-function AdmissionHero({ admision }: { admision: NonNullable<Props["admision"]> }) {
+function AdmissionHero({ admission }: { admission: Admission }) {
   return (
     <Afiche
-      variante="navy"
-      tamano="portada"
-      eyebrow={<OpenAdmissionLabel closesAt={admision.closesAt} />}
-      titulo={<TituloAcentuado texto={t("T-025")} acento={2} claseAcento="portal-afiche-acento" />}
-      bajada={t("T-5556")}
-      visual={<PanelGrafico elemento="asterisco">{selloDesde()}</PanelGrafico>}
+      variant="navy"
+      size="portada"
+      eyebrow={<OpenAdmissionLabel closesAt={admission.closesAt} />}
+      title={
+        <TituloAcentuado text={t("T-025")} accentCount={2} accentClass="portal-afiche-acento" />
+      }
+      lead={t("T-5556")}
+      visual={<GraphicPanel element="asterisco">{foundedSeal()}</GraphicPanel>}
     >
       <div className="portal-afiche-acciones">
-        <Link href={`/f/${admision.slug}`} className="boton-calido">
+        <Link href={`/f/${admission.slug}`} className="boton-calido">
           {t("T-027")}
         </Link>
         <Link href="/comites" className="boton-secundario">
@@ -64,39 +68,39 @@ function AdmissionHero({ admision }: { admision: NonNullable<Props["admision"]> 
 }
 
 function WeekEventHero({
-  proximo,
-  portada,
-  dias,
+  nextEdition,
+  cover,
+  days,
 }: {
-  proximo: PublicEdition;
-  portada: MediaRef | null;
-  dias: number;
+  nextEdition: PublicEdition;
+  cover: MediaRef | null;
+  days: number;
 }) {
-  const [estaSemana, verEvento] = tList("T-5035");
+  const [thisWeek, viewEvent] = tList("T-5035");
   return (
     <Afiche
-      variante="amarillo"
-      tamano="portada"
+      variant="amarillo"
+      size="portada"
       eyebrow={
         <>
-          <span className="portal-afiche-etiqueta">{estaSemana}</span>
-          <span>{proximo.event.name}</span>
+          <span className="portal-afiche-etiqueta">{thisWeek}</span>
+          <span>{nextEdition.event.name}</span>
         </>
       }
-      titulo={proximo.name}
+      title={nextEdition.name}
       visual={
-        <PanelPortada elemento="estrella" portada={portada} nombre={proximo.name}>
-          {selloCuenta(dias)}
-        </PanelPortada>
+        <CoverPanel element="estrella" cover={cover} name={nextEdition.name}>
+          {countdownSeal(days)}
+        </CoverPanel>
       }
     >
-      <p className="portal-afiche-fecha">{formatDayMonth(proximo.startsAt)}</p>
+      <p className="portal-afiche-fecha">{formatDayMonth(nextEdition.startsAt)}</p>
       <dl className="portal-afiche-ficha">
-        <EditionWhenWhere edition={proximo} />
+        <EditionWhenWhere edition={nextEdition} />
       </dl>
       <div className="portal-afiche-acciones">
-        <Link href={rutaEdicion(proximo)} className="boton-primario">
-          {verEvento}
+        <Link href={editionPath(nextEdition)} className="boton-primario">
+          {viewEvent}
         </Link>
         <Link href="/eventos" className="boton-secundario">
           {t("T-317")}
@@ -108,21 +112,23 @@ function WeekEventHero({
 
 // El titular de la portada (ADR-189): la convocatoria abierta, la edición de la semana o el lema.
 // El momento lo decide `portadaMomento`; aquí solo se dibuja.
-export function PortadaTitular({ momento, admision, proximo, portadaProximo }: Props) {
-  if (momento.tipo === "convocatoria" && admision) {
-    return <AdmissionHero admision={admision} />;
+export function HomeHero({ moment, admission, nextEdition, nextCover }: Props) {
+  if (moment.tipo === "convocatoria" && admission) {
+    return <AdmissionHero admission={admission} />;
   }
-  if (momento.tipo === "evento" && proximo) {
-    return <WeekEventHero proximo={proximo} portada={portadaProximo} dias={momento.dias} />;
+  if (moment.tipo === "evento" && nextEdition) {
+    return <WeekEventHero nextEdition={nextEdition} cover={nextCover} days={moment.dias} />;
   }
   return (
     <Afiche
-      variante="paper"
-      tamano="portada"
+      variant="paper"
+      size="portada"
       eyebrow={t("T-036")}
-      titulo={<TituloAcentuado texto={t("T-002")} acento={2} claseAcento="portal-afiche-acento" />}
-      bajada={t("T-5556")}
-      visual={<PanelGrafico elemento="bucle-doble">{selloDesde()}</PanelGrafico>}
+      title={
+        <TituloAcentuado text={t("T-002")} accentCount={2} accentClass="portal-afiche-acento" />
+      }
+      lead={t("T-5556")}
+      visual={<GraphicPanel element="bucle-doble">{foundedSeal()}</GraphicPanel>}
     >
       <div className="portal-afiche-acciones">
         <Link href="/comites" className="boton-calido">

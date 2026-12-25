@@ -39,7 +39,7 @@ function Delivery({
   if (participation?.status === "COMPLETED") {
     return (
       <section className="flex flex-col gap-2">
-        <MomentoExito clave={`reto:${challenge.id}`} />
+        <MomentoExito momentKey={`reto:${challenge.id}`} />
         <p className="font-semibold">{t("T-2434", { n: challengePrize(challenge) })}</p>
         {participation.reward ? (
           <RewardBreakdown reward={participation.reward} boosterKind={challenge.boosterKind} />
@@ -57,7 +57,7 @@ function Delivery({
       </section>
     );
   }
-  if (participation?.status === "REJECTED" || participation?.status === "ANNULLED") {
+  if (participation) {
     return <p className="font-semibold">{t("T-2432", { motivo: participation.reason ?? "—" })}</p>;
   }
   return challenge.state === "OPEN" ? children : <ClosedNotice state={challenge.state} />;

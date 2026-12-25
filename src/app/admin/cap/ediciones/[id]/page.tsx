@@ -29,10 +29,9 @@ import { closeEditionAction, saveEditionEntryAction } from "../../actions";
 // generales y las reuniones con Desarrollo Estudiantil, que escribe la Presidencia, y el estado del
 // empalme de cada cargo de la mesa. Sin todos los empalmes, el seguimiento no se cierra.
 
-const [titulo] = tList("T-5137");
-export const metadata: Metadata = { title: titulo };
+const texts = tList("T-5137");
+export const metadata: Metadata = { title: texts[0] };
 
-/** El empalme de cada cargo de la mesa: sin todos, el seguimiento no se cierra. */
 function Handovers({
   editionId,
   handovers,
@@ -44,11 +43,10 @@ function Handovers({
   names: ReadonlyMap<string, string>;
   canClose: boolean;
 }) {
-  const textos = tList("T-5137");
   return (
-    <Section id="edicion-empalmes" title={textos[5]}>
+    <Section id="edicion-empalmes" title={texts[5]}>
       {handovers.length === 0 ? (
-        <EmptyState title={textos[11]} />
+        <EmptyState title={texts[11]} />
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
           {handovers.map((item) => (
@@ -59,8 +57,8 @@ function Handovers({
               </span>
               <Badge tone={item.entry ? "exito" : "aviso"}>
                 {item.entry
-                  ? textos[6].replace("{fecha}", formatDay(item.entry.occurredOn))
-                  : textos[7]}
+                  ? texts[6].replace("{fecha}", formatDay(item.entry.occurredOn))
+                  : texts[7]}
               </Badge>
             </li>
           ))}
@@ -70,7 +68,7 @@ function Handovers({
         <form action={closeEditionAction}>
           <input type="hidden" name="editionId" value={editionId} />
           <Button type="submit" variant="secundaria" area="operacion">
-            {textos[8]}
+            {texts[8]}
           </Button>
         </form>
       ) : null}
@@ -102,21 +100,17 @@ export default async function Page({
   ]);
   const month = todayKey().slice(0, 7);
   const plan = log.find((entry) => entry.kind === "EDITION_PLAN" && entry.month === month);
-  const textos = tList("T-5137");
-  const [, planTitulo, reunionTitulo, fechaReunion, guardar] = textos;
+  const [title, planTitle, meetingTitle, meetingDate, save] = texts;
 
   return (
     <div className="flex flex-col gap-6">
-      <ScreenHeader title={editionLabel(edition)} description={titulo} />
+      <ScreenHeader title={editionLabel(edition)} description={title} />
       <p className="text-sm">
-        <Link href="/admin/cap/ediciones">{textos[12]}</Link>
+        <Link href="/admin/cap/ediciones">{texts[12]}</Link>
       </p>
       <ResultBanner query={query} />
       {closure ? (
-        <Banner
-          tone="info"
-          title={textos[9].replace("{fecha}", formatDateTime(closure.closedAt))}
-        />
+        <Banner tone="info" title={texts[9].replace("{fecha}", formatDateTime(closure.closedAt))} />
       ) : null}
 
       <Handovers editionId={id} handovers={handovers} names={names} canClose={writes} />
@@ -125,8 +119,8 @@ export default async function Page({
         <div className="grid gap-6 lg:grid-cols-2">
           <EntryForm
             id="ed-plan"
-            title={planTitulo.replace("{mes}", month)}
-            submit={guardar}
+            title={planTitle.replace("{mes}", month)}
+            submit={save}
             action={saveEditionEntryAction}
             target={{ editionId: id, kind: "EDITION_PLAN", month }}
             questions={planQuestions}
@@ -134,20 +128,20 @@ export default async function Page({
           />
           <EntryForm
             id="ed-reunion"
-            title={reunionTitulo}
-            submit={guardar}
+            title={meetingTitle}
+            submit={save}
             action={saveEditionEntryAction}
             target={{ editionId: id, kind: "EDITION_MEETING" }}
             questions={meetingQuestions}
-            dateLabel={fechaReunion}
+            dateLabel={meetingDate}
           />
         </div>
       ) : null}
 
       <History
         id="edicion-historia"
-        title={textos[10]}
-        empty={textos[11]}
+        title={texts[10]}
+        empty={texts[11]}
         labels={tList("T-5138")}
         log={log}
         names={names}

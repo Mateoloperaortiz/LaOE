@@ -13,13 +13,13 @@ export const contentType = OG_CONTENT_TYPE;
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const evento = isSlug(slug) ? await getPublishedEvent(slug) : null;
+  const event = isSlug(slug) ? await getPublishedEvent(slug) : null;
   return recordImage(
-    evento && {
-      key: evento.slug,
+    event && {
+      key: event.slug,
       eyebrow: t("T-304"),
-      titulo: evento.name,
-      subtitulo: evento.summary,
+      title: event.name,
+      subtitle: event.summary,
     },
   );
 }

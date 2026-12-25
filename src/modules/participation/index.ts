@@ -90,12 +90,12 @@ export {
   type CheckInRow,
   excuseCheckIn,
   findCheckIn,
-  listApprovedCheckInsForPersonInTerm,
   listApprovedCheckInsForTerm,
+  listAttendedOccasionIdsForPersonInTerm,
   listCheckIns,
   listCheckInsForPerson,
-  listExcusedCheckInsForPersonInTerm,
   listExcusedCheckInsForTerm,
+  listExcusedOccasionIdsForPersonInTerm,
   type SelfCheckInResult,
 } from "./domain/check-ins";
 export { closingSummary, getTermStanding } from "./domain/closing";

@@ -2,7 +2,7 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { consentText, formatBirthDate, type Person360 } from "@/modules/people";
 import { getConfig } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
-import { Bloque, Dato } from "@/shared/admin-kit/AdminFields";
+import { AdminBlock, AdminFact } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
@@ -14,12 +14,12 @@ import { type Person, personHref } from "./person";
 
 type ConsentState = Person360["consents"][number];
 
-export function TabDatos({ data, policyReady }: { data: Person360; policyReady: boolean }) {
+export function PersonalDataTab({ data, policyReady }: { data: Person360; policyReady: boolean }) {
   const { person } = data;
   return (
     <div className="flex flex-col gap-4">
       <PersonalData person={person} />
-      <Bloque titulo={tList("T-502")[1]}>
+      <AdminBlock title={tList("T-502")[1]}>
         {!policyReady ? <PrivacyPolicyNotice admin /> : null}
         <ul className="flex list-none flex-col gap-3 p-0">
           {data.consents.map((consent) => (
@@ -31,40 +31,40 @@ export function TabDatos({ data, policyReady }: { data: Person360; policyReady: 
             />
           ))}
         </ul>
-      </Bloque>
+      </AdminBlock>
       <Deletion person={person} />
     </div>
   );
 }
 
 function PersonalData({ person }: { person: Person }) {
-  const campos = tList("T-427");
-  const [estudiante, externo] = tList("T-428");
+  const labels = tList("T-427");
+  const [student, external] = tList("T-428");
   return (
-    <Bloque titulo={tList("T-502")[0]}>
+    <AdminBlock title={tList("T-502")[0]}>
       {person.anonymizedAt ? null : (
         <PanelLink href={personHref(person.id, "datos", { accion: "editar" })}>
           {t("T-252")}
         </PanelLink>
       )}
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Dato etiqueta={campos[0]} valor={person.firstName} />
-        <Dato etiqueta={campos[1]} valor={person.lastName} />
-        <Dato etiqueta={campos[2]} valor={person.email} />
-        <Dato etiqueta={campos[3]} valor={person.preferredName} />
-        <Dato etiqueta={campos[4]} valor={person.phone} />
-        <Dato etiqueta={campos[5]} valor={person.personalEmail} />
-        <Dato etiqueta={campos[6]} valor={person.program} />
-        <Dato etiqueta={t("T-2010")} valor={person.documentType} />
-        <Dato etiqueta={t("T-2011")} valor={person.documentNumber} />
-        <Dato etiqueta={t("T-2012")} valor={person.epikId} />
-        <Dato
-          etiqueta={t("T-2013")}
-          valor={person.birthDate ? formatBirthDate(person.birthDate) : null}
+        <AdminFact label={labels[0]} value={person.firstName} />
+        <AdminFact label={labels[1]} value={person.lastName} />
+        <AdminFact label={labels[2]} value={person.email} />
+        <AdminFact label={labels[3]} value={person.preferredName} />
+        <AdminFact label={labels[4]} value={person.phone} />
+        <AdminFact label={labels[5]} value={person.personalEmail} />
+        <AdminFact label={labels[6]} value={person.program} />
+        <AdminFact label={t("T-2010")} value={person.documentType} />
+        <AdminFact label={t("T-2011")} value={person.documentNumber} />
+        <AdminFact label={t("T-2012")} value={person.epikId} />
+        <AdminFact
+          label={t("T-2013")}
+          value={person.birthDate ? formatBirthDate(person.birthDate) : null}
         />
-        <Dato etiqueta={campos[7]} valor={person.kind === "STUDENT" ? estudiante : externo} />
+        <AdminFact label={labels[7]} value={person.kind === "STUDENT" ? student : external} />
       </dl>
-    </Bloque>
+    </AdminBlock>
   );
 }
 
@@ -78,20 +78,20 @@ function Consent({
   consent: ConsentState;
   policyReady: boolean;
 }) {
-  const [registrar, retirar] = tList("T-503");
+  const [grant, revoke] = tList("T-503");
   return (
     <li className="flex flex-col gap-2 border-t border-borde pt-3 first:border-t-0 first:pt-0">
       <p className="text-sm">{consentText(purpose, live?.policyVersion)}</p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {live ? (
-          <Insignia fondo="amarillo">
+          <Insignia background="amarillo">
             {t("T-411", {
               fecha: formatDate(live.acceptedAt),
               v: live.policyVersion,
             })}
           </Insignia>
         ) : (
-          <Insignia fondo="paper">{t("T-412")}</Insignia>
+          <Insignia background="paper">{t("T-412")}</Insignia>
         )}
         {person.anonymizedAt ? null : (
           <RecordForm
@@ -103,7 +103,7 @@ function Consent({
               className="boton-secundario min-h-8 px-3 py-1 text-xs"
               disabled={!live && !policyReady}
             >
-              {live ? retirar : registrar}
+              {live ? revoke : grant}
             </AdminSubmitButton>
           </RecordForm>
         )}
@@ -115,7 +115,7 @@ function Consent({
 async function Deletion({ person }: { person: Person }) {
   const deletionDays = await getConfig("privacy.deletionDays");
   return (
-    <Bloque titulo={tList("T-502")[2]}>
+    <AdminBlock title={tList("T-502")[2]}>
       {person.deletionRequestedAt ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm">
@@ -125,7 +125,7 @@ async function Deletion({ person }: { person: Person }) {
             })}
           </p>
           {person.anonymizedAt ? (
-            <Insignia fondo="paper">{t("T-223")}</Insignia>
+            <Insignia background="paper">{t("T-223")}</Insignia>
           ) : (
             <Link
               href={personHref(person.id, "datos", { accion: "anonimizar" })}
@@ -138,6 +138,6 @@ async function Deletion({ person }: { person: Person }) {
       ) : (
         <p className="text-sm text-tinta-suave">—</p>
       )}
-    </Bloque>
+    </AdminBlock>
   );
 }

@@ -89,8 +89,8 @@ function rewardsSection(rewards: Points["rewards"], balance: number): MobileSect
     "rewards",
     title,
     rewards.map((r) => {
-      const open = !r.claimedAt && !r.deliveredAt,
-        missing = r.points - balance;
+      const open = !r.claimedAt && !r.deliveredAt;
+      const missing = r.points - balance;
       const settled = r.deliveredAt ? delivered : claimed;
       return {
         id: r.id,
@@ -143,8 +143,8 @@ function assembliesSection({
   compliance,
   assemblies,
 }: Points["assemblies"]): MobileSection {
-  const kinds = tLabels("T-546", ASSEMBLY_KINDS),
-    [signed, pending, absent] = tList("T-547");
+  const kinds = tLabels("T-546", ASSEMBLY_KINDS);
+  const [signed, pending, absent] = tList("T-547");
   return {
     id: "assemblies",
     title: t("T-544"),
@@ -181,10 +181,10 @@ function peopleRanking(people: Points["people"]): MobileRow[] {
 
 function scoreLines(entry: Points["committees"][number]): string {
   const [raw, adjustment, score, occasions] = tList("T-2608");
-  const members = t("T-3568"),
-    attendance = t("T-3569"),
-    normalized = t("T-3563"),
-    contribution = t("T-3564");
+  const members = t("T-3568");
+  const attendance = t("T-3569");
+  const normalized = t("T-3563");
+  const contribution = t("T-3564");
   const rows = [
     [raw, entry.rawScore],
     [adjustment, entry.adjustment],
@@ -310,14 +310,14 @@ function levelDetail(
   return t("T-2485", { fecha: formatDate(achievement.unlockedAt), origen: origin });
 }
 
-async function badges(actor: Actor, url: URL): Promise<MobileScreen> {
-  const selected = url.searchParams.get("semestre"),
-    [data, terms] = await Promise.all([
-      collectionFor(actor.personId, { termId: selected }),
-      listAllTerms(),
-    ]);
+async function badgesScreen(actor: Actor, url: URL): Promise<MobileScreen> {
+  const selected = url.searchParams.get("semestre");
+  const [data, terms] = await Promise.all([
+    collectionFor(actor.personId, { termId: selected }),
+    listAllTerms(),
+  ]);
   const names = tLabels("T-2473", BADGE_FAMILIES);
-  function feature(id: string, featured: boolean) {
+  function featureAction(id: string, featured: boolean) {
     return {
       id: "rewards.feature",
       label: t(featured ? "T-2492" : "T-2491"),
@@ -352,7 +352,7 @@ async function badges(actor: Actor, url: URL): Promise<MobileScreen> {
             emblem: emblem(badge, !!live),
             meta: t("T-2482", { nivel: badge.level }),
             detail: levelDetail(family, level),
-            action: live ? feature(live.id, !!live.featuredPosition) : undefined,
+            action: live ? featureAction(live.id, !!live.featuredPosition) : undefined,
           };
         }),
       ],
@@ -407,12 +407,12 @@ export async function resolveRewardsScreen(actor: Actor, url: URL): Promise<Mobi
   if (url.pathname === "/app/semestre") return semesterScreen(actor, url);
   const detail = /^\/app\/gh-points\/retos\/([a-z0-9]{10,40})$/.exec(url.pathname)?.[1];
   if (!HREFS.some((path) => path === url.pathname) && !detail) return null;
-  const enabled = (await loadGamificationSettings()).enabled;
+  const { enabled } = await loadGamificationSettings();
   let screen: MobileScreen | null = null;
   if (url.pathname === base || !enabled) screen = await points(actor, url);
   else if (url.pathname === challengesPath) screen = await challengeList(actor, url);
   else if (url.pathname === boostersPath) screen = await boosterScreen(actor);
-  else if (url.pathname === collection) screen = await badges(actor, url);
+  else if (url.pathname === collection) screen = await badgesScreen(actor, url);
   else if (detail) screen = await challengeDetail(actor, detail);
   if (screen && enabled) {
     const names = tLabels("T-2402", HREFS);

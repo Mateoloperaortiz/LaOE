@@ -3,13 +3,11 @@ import { formatDate } from "@/shared/lib/dates";
 
 /** Que la admisión está abierta y hasta cuándo recibe, si tiene cierre: las dos partes de T-5034. */
 export function OpenAdmissionLabel({ closesAt }: { closesAt: Date | null }) {
-  const [abierta, cierra] = t("T-5034", { fecha: closesAt ? formatDate(closesAt) : "" }).split(
-    " · ",
-  );
+  const [open, closes] = t("T-5034", { fecha: closesAt ? formatDate(closesAt) : "" }).split(" · ");
   return (
     <>
-      <span className="portal-afiche-etiqueta">{abierta}</span>
-      {closesAt ? <span>{cierra}</span> : null}
+      <span className="portal-afiche-etiqueta">{open}</span>
+      {closesAt ? <span>{closes}</span> : null}
     </>
   );
 }

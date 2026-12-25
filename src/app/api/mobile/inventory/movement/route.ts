@@ -38,12 +38,12 @@ export async function POST(request: Request) {
   const actor = await mobileWriter(request, deliveryPath);
   if (actor instanceof Response) return actor;
   if (!(await mayDeliver(actor))) return mobileJson({ error: t("T-412") }, 403);
-  const data = input.safeParse(await request.json().catch(() => null));
-  if (!data.success) return mobileJson({ error: t("T-4357") }, 422);
+  const parsed = input.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return mobileJson({ error: t("T-4357") }, 422);
   try {
     const context = await actorContext(actor);
-    if (data.data.kind === "checkout") await checkoutAs(context, data.data);
-    else await returnAs(context, data.data);
+    if (parsed.data.kind === "checkout") await checkoutAs(context, parsed.data);
+    else await returnAs(context, parsed.data);
     refreshDeliveries();
     return mobileJson({ ok: true });
   } catch (e) {

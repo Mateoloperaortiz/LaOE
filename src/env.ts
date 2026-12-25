@@ -42,6 +42,9 @@ const commaSeparatedList = z.string().transform((value) =>
     .filter((item) => item.length > 0),
 );
 
+/** Los identificadores que asigna Apple: el equipo, la llave de APNs y el prefijo de la app. */
+const appleId = z.string().regex(/^[A-Z0-9]{10}$/);
+
 /** Un origen web sin ruta: esquema, host y puerto opcional (ADR-090). */
 const webOrigin = z
   .string()
@@ -103,23 +106,14 @@ const envObject = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
-  MOBILE_IOS_APP_PREFIX: z
-    .string()
-    .regex(/^[A-Z0-9]{10}$/)
-    .optional(),
+  MOBILE_IOS_APP_PREFIX: appleId.optional(),
   MOBILE_ANDROID_CERT_SHA256: z
     .string()
     .transform((value) => value.split(",").map((item) => item.trim().toUpperCase()))
     .pipe(z.array(z.string().regex(/^(?:[A-F0-9]{2}:){31}[A-F0-9]{2}$/)).min(1))
     .optional(),
-  APNS_TEAM_ID: z
-    .string()
-    .regex(/^[A-Z0-9]{10}$/)
-    .optional(),
-  APNS_KEY_ID: z
-    .string()
-    .regex(/^[A-Z0-9]{10}$/)
-    .optional(),
+  APNS_TEAM_ID: appleId.optional(),
+  APNS_KEY_ID: appleId.optional(),
   APNS_KEY_BASE64: base64Pem.optional(),
   APNS_BUNDLE_ID: z
     .string()
@@ -137,10 +131,7 @@ const envObject = z.object({
     .string()
     .regex(/^pass\.[A-Za-z0-9.-]+$/)
     .optional(),
-  APPLE_TEAM_ID: z
-    .string()
-    .regex(/^[A-Z0-9]{10}$/)
-    .optional(),
+  APPLE_TEAM_ID: appleId.optional(),
   APPLE_PASS_CERT_BASE64: base64Pem.optional(),
   APPLE_PASS_KEY_BASE64: base64Pem.optional(),
   APPLE_PASS_KEY_PASSPHRASE: z.string().optional(),
@@ -293,7 +284,7 @@ const envSchema = envObject
 
 export type Env = z.infer<typeof envSchema>;
 
-/** Limpia valores vacíos: en Railway y en.env una variable vacía equivale a no definida. */
+/** En Railway y en `.env` una variable vacía equivale a no definida. */
 function withoutEmptyValues(source: Record<string, string | undefined>): Record<string, string> {
   const cleaned: Record<string, string> = {};
   for (const [key, value] of Object.entries(source)) {
@@ -314,7 +305,6 @@ export function parseEnv(source: Record<string, string | undefined> = process.en
 
 let cache: Env | undefined;
 
-/** Env validado y cacheado por proceso. */
 export function getEnv(): Env {
   cache ??= parseEnv();
   return cache;

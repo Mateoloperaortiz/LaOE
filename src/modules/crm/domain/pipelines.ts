@@ -113,10 +113,8 @@ export async function listStages(
     .orderBy(asc(pipelineStage.sortOrder), asc(pipelineStage.createdAt));
 }
 
-/** Nombres de la plantilla por tipo: T-965 (admisión), T-966 (patrocinio) y T-967 (personalizado). */
-function templateNames(kind: PipelineKind): string[] {
-  return tList(kind === "ADMISSION" ? "T-965" : kind === "SPONSORSHIP" ? "T-966" : "T-967");
-}
+/** El texto con los nombres de las etapas de la plantilla de cada tipo. */
+const TEMPLATE_COPY = { ADMISSION: "T-965", SPONSORSHIP: "T-966", CUSTOM: "T-967" } as const;
 
 export async function createPipeline(
   ctx: CommandContext,
@@ -128,7 +126,7 @@ export async function createPipeline(
       .values({ name: input.name, kind: input.kind, createdById: ctx.actor.personId })
       .returning({ id: pipeline.id }),
   );
-  const stages = templateStages(input.kind, templateNames(input.kind));
+  const stages = templateStages(input.kind, tList(TEMPLATE_COPY[input.kind]));
   await ctx.tx
     .insert(pipelineStage)
     .values(stages.map((stage) => ({ ...stage, pipelineId: row.id })));
@@ -176,7 +174,6 @@ export async function setPipelineArchived(
   });
 }
 
-/** ADR-122: la etapa de otro pipeline responde como una que no existe. */
 async function requireStage(
   ctx: CommandContext,
   stageId: string,
@@ -329,12 +326,15 @@ export async function deleteStage(
       .where(eq(pipelineStage.id, stageId))
       .for("update"),
   );
-  const cards = await ctx.tx.$count(card, eq(card.stageId, stageId));
-  if (cards > 0) {
+  const cardCount = await ctx.tx.$count(card, eq(card.stageId, stageId));
+  if (cardCount > 0) {
     throw new DomainError(t("T-980"));
   }
-  const total = await ctx.tx.$count(pipelineStage, eq(pipelineStage.pipelineId, stage.pipelineId));
-  if (total <= 1) {
+  const stageCount = await ctx.tx.$count(
+    pipelineStage,
+    eq(pipelineStage.pipelineId, stage.pipelineId),
+  );
+  if (stageCount <= 1) {
     throw new DomainError(t("T-980"));
   }
   await ctx.tx.delete(pipelineStage).where(eq(pipelineStage.id, stageId));
@@ -357,7 +357,6 @@ export function saveStageAs(
   return runCommand(actor, (ctx) => saveStage(ctx, pipelineId, stageId, input));
 }
 
-/** `scope` es el pipeline de la página desde la que se mueve la etapa. */
 export function moveStageAs(
   actor: Actor,
   stageId: string,
@@ -367,7 +366,6 @@ export function moveStageAs(
   return runCommand(actor, (ctx) => moveStage(ctx, stageId, direction, scope));
 }
 
-/** `scope` es el pipeline de la página desde la que se borra la etapa. */
 export function deleteStageAs(actor: Actor, stageId: string, scope: PipelineScope): Promise<void> {
   return runCommand(actor, (ctx) => deleteStage(ctx, stageId, scope));
 }

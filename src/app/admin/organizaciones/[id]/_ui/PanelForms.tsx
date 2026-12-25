@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { TaskFields, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { searchPeople, TagRow } from "@/modules/people";
-import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { namedOptions } from "@/shared/admin-kit/options";
@@ -46,7 +46,7 @@ export function NewContactForm({ organizationId }: FormProps) {
       <TextField id="c-email" label={email} name="email" type="email" required />
       <TextField id="c-phone" label={phone} name="phone" type="tel" />
       <TextField id="c-role" label={role} name="role" />
-      <Casilla id="c-primary" name="isPrimary" label={primary} />
+      <AdminCheckbox id="c-primary" name="isPrimary" label={primary} />
     </OrganizationForm>
   );
 }
@@ -82,7 +82,7 @@ export function LinkContact({
               <p className="font-semibold">{candidate.fullName}</p>
               <p className="text-xs text-tinta-suave">{candidate.email}</p>
               <TextField id={`v-role-${candidate.id}`} label={role} name="role" />
-              <Casilla id={`v-primary-${candidate.id}`} name="isPrimary" label={primary} />
+              <AdminCheckbox id={`v-primary-${candidate.id}`} name="isPrimary" label={primary} />
               <AdminSubmitButton className="boton-calido self-start">
                 {tList("T-954")[1]}
               </AdminSubmitButton>

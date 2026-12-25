@@ -40,13 +40,13 @@ export async function admitPerson(
   input: AdmitInput,
 ): Promise<{ membershipId: string }> {
   await requirePrivacyPolicyVersion(ctx, "admin");
-  const who = await requireRow(
+  const subject = await requireRow(
     ctx.tx.select().from(person).where(eq(person.id, personId)).for("update"),
   );
-  if (who.kind !== "STUDENT") {
+  if (subject.kind !== "STUDENT") {
     throw new DomainError(t("T-988"));
   }
-  if (!isInstitutionalEmail(who.email)) {
+  if (!isInstitutionalEmail(subject.email)) {
     throw new DomainError(t("T-987"), "email");
   }
   const [existing] = await ctx.tx
@@ -55,9 +55,11 @@ export async function admitPerson(
     .where(eq(membership.personId, personId))
     .limit(1);
   if (existing) {
-    throw new DomainError(t("T-986", { nombre: `${who.firstName} ${who.lastName}`.trim() }));
+    throw new DomainError(
+      t("T-986", { nombre: `${subject.firstName} ${subject.lastName}`.trim() }),
+    );
   }
-  const when = requireFound(await getTerm(input.termId), t("T-989"), "termId");
+  const term = requireFound(await getTerm(input.termId), t("T-989"), "termId");
   const committeeIds = [...new Set(input.committeeIds)];
   const committees = await ctx.tx
     .select({ id: committee.id, name: committee.name })
@@ -69,7 +71,7 @@ export async function admitPerson(
   const created = await writtenRow(
     ctx.tx
       .insert(membership)
-      .values({ personId, status: "ACTIVE", firstTermId: when.id })
+      .values({ personId, status: "ACTIVE", firstTermId: term.id })
       .returning({ id: membership.id }),
   );
   await ctx.tx.insert(membershipEvent).values({
@@ -83,7 +85,7 @@ export async function admitPerson(
   await setCommitteeMemberships(
     ctx,
     personId,
-    when.id,
+    term.id,
     committeeIds.map((committeeId) => ({ committeeId, roleCode: "MIEMBRO", transferredIn: false })),
   );
   await recordConsent(ctx, personId, { purpose: "MEMBERSHIP", source: "ADMIN" });
@@ -91,8 +93,8 @@ export async function admitPerson(
     action: "membership.created",
     entityType: "membership",
     entityId: created.id,
-    before: { stage: who.stage },
-    after: { status: "ACTIVE", firstTermId: when.id, committeeIds },
+    before: { stage: subject.stage },
+    after: { status: "ACTIVE", firstTermId: term.id, committeeIds },
   });
   await ctx.emit(
     eventOf(membershipChanged, {
@@ -104,16 +106,21 @@ export async function admitPerson(
     }),
   );
   await ctx.emit(
-    eventOf(stageChanged, { actorId: ctx.actor.personId, personId, from: who.stage, to: "MEMBER" }),
+    eventOf(stageChanged, {
+      actorId: ctx.actor.personId,
+      personId,
+      from: subject.stage,
+      to: "MEMBER",
+    }),
   );
   await ctx.emit(
     eventOf(personAdmitted, {
       actorId: ctx.actor.personId,
       personId,
-      termId: when.id,
-      termCode: when.code,
-      email: who.email,
-      firstName: who.preferredName || who.firstName,
+      termId: term.id,
+      termCode: term.code,
+      email: subject.email,
+      firstName: subject.preferredName || subject.firstName,
       committees: committees.map((row) => row.name),
     }),
   );

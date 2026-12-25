@@ -16,7 +16,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { PanelSolicitud } from "./_ui/PanelSolicitud";
+import { RequestPanel } from "./_ui/PanelSolicitud";
 import { RequestsTable } from "./_ui/RequestsTable";
 
 // Bandeja de solicitudes (06-mapa-del-sitio.md, ADR-037): filtros por estado y tipo y el panel de
@@ -33,47 +33,47 @@ function pageParam(page: number): string {
 }
 
 /** La solicitud que abre la URL: por su id o por el de su tarea. */
-function openRequest(solicitudId: string, tareaId: string) {
-  if (isRecordId(solicitudId)) return getRequest(solicitudId);
-  return isRecordId(tareaId) ? getRequestByTask(tareaId) : null;
+function openRequest(requestId: string, taskId: string) {
+  if (isRecordId(requestId)) return getRequest(requestId);
+  return isRecordId(taskId) ? getRequestByTask(taskId) : null;
 }
 
 export default async function Page({ searchParams }: PageProps<"/admin/solicitudes">) {
   await requireAdminActor(BASE);
   const search: SearchParams = await searchParams;
-  const estado = single(search.estado) || "PENDING";
-  const tipo = single(search.tipo);
+  const status = single(search.estado) || "PENDING";
+  const kind = single(search.tipo);
   const page = pageOf(search);
-  const solicitudId = single(search.solicitud);
-  const tareaId = single(search.tarea);
+  const requestId = single(search.solicitud);
+  const taskId = single(search.tarea);
   const error = single(search.error);
-  const decidida = single(search.decidida);
+  const decision = single(search.decidida);
   const [result, selected, term] = await Promise.all([
     listRequests({
-      status: estado === "ALL" ? undefined : estado,
-      kind: tipo || undefined,
+      status: status === "ALL" ? undefined : status,
+      kind: kind || undefined,
       page,
       pageSize: PAGE_SIZE,
     }),
-    openRequest(solicitudId, tareaId),
+    openRequest(requestId, taskId),
     getCurrentTerm(),
   ]);
   const totalPages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
-  if ((solicitudId || tareaId) && !selected) notFound();
+  if ((requestId || taskId) && !selected) notFound();
   if (page > totalPages) {
     redirect(
       buildHref(BASE, {
-        estado,
-        tipo,
+        estado: status,
+        tipo: kind,
         pagina: pageParam(totalPages),
-        solicitud: solicitudId,
-        tarea: tareaId,
+        solicitud: requestId,
+        tarea: taskId,
       }),
     );
   }
-  const listParams = { estado, tipo, pagina: pageParam(page) };
-  const decidedLabel = decidida
-    ? t("T-1008", { estado: tList("T-876")[decidida === "APPROVED" ? 1 : 2].toLowerCase() })
+  const listParams = { estado: status, tipo: kind, pagina: pageParam(page) };
+  const decidedLabel = decision
+    ? t("T-1008", { estado: tList("T-876")[decision === "APPROVED" ? 1 : 2].toLowerCase() })
     : null;
 
   return (
@@ -81,13 +81,13 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
       <h1 className="text-display-lg">{t("T-997")}</h1>
       <DoneNotice look="box">{decidedLabel}</DoneNotice>
       <ErrorNotice look="box">{error && !selected ? error : null}</ErrorNotice>
-      <RequestFilters status={estado} kind={tipo} />
+      <RequestFilters status={status} kind={kind} />
       {result.rows.length === 0 ? (
         <p className="text-tinta-suave">{t("T-1000")}</p>
       ) : (
         <RequestsTable
           rows={result.rows}
-          hrefFor={(solicitud) => buildHref(BASE, { ...listParams, solicitud })}
+          hrefFor={(id) => buildHref(BASE, { ...listParams, solicitud: id })}
         />
       )}
       <Pagination
@@ -96,7 +96,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
         hrefFor={(target) => buildHref(BASE, { ...listParams, pagina: String(target) })}
       />
       {selected ? (
-        <PanelSolicitud
+        <RequestPanel
           request={selected}
           closeHref={buildHref(BASE, listParams)}
           returnTo={buildHref(BASE, { ...listParams, solicitud: selected.id })}
@@ -133,7 +133,7 @@ function RequestFilters({ status, kind }: { status: string; kind: string }) {
           aria-current={kind === "" ? "page" : undefined}
           className={`rounded-full px-3 py-1 text-sm ${kind === "" ? "bg-fondo-suave font-semibold" : ""}`}
         >
-          {tList("T-999")[4]}
+          {statusFilters.ALL}
         </Link>
         {REQUEST_KINDS.map((value) => (
           <Link

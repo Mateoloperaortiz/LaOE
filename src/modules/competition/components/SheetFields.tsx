@@ -5,7 +5,7 @@ import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { formRaw } from "@/shared/lib/form-data";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
-// Las piezas de los formularios que reciben una hoja pegada (ADR-094, 095, 098, 101 y 103).
+// Las piezas de los formularios que reciben una hoja pegada.
 
 /**
  * El estado de un formulario de hoja pegada. Si la acción no responde, `kept` devuelve sus otros campos
@@ -63,17 +63,17 @@ export function SheetField({
   );
 }
 
-const SHOWN = 20;
+const MAX_SHOWN = 20;
 
-/** La lista de problemas de una hoja pegada, con las primeras 20 y cuántas más hay. */
+/** Los primeros problemas de una hoja pegada y cuántos más hay. */
 export function Issues({ items, more }: { items: string[]; more: string }) {
   return (
     <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm">
-      {items.slice(0, SHOWN).map((item) => (
+      {items.slice(0, MAX_SHOWN).map((item) => (
         <li key={item}>{item}</li>
       ))}
-      {items.length > SHOWN ? (
-        <li className="list-none">{more.replace("{n}", String(items.length - SHOWN))}</li>
+      {items.length > MAX_SHOWN ? (
+        <li className="list-none">{more.replace("{n}", String(items.length - MAX_SHOWN))}</li>
       ) : null}
     </ul>
   );

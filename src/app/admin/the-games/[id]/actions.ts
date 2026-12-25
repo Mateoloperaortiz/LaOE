@@ -98,8 +98,8 @@ export async function competitionAction(form: FormData): Promise<void> {
   const base = `/admin/the-games/${input.competitionId}`;
   const access = await requireCompetitionOperator(input.competitionId, base);
   const query = new URLSearchParams({ area: input.area });
-  const rotation = formText(form, "back-rotation");
-  if (rotation) query.set("rotacion", rotation);
+  const rotationId = formText(form, "back-rotation");
+  if (rotationId) query.set("rotacion", rotationId);
   try {
     const actor = await access.commandActor();
     const notice = await OPERATIONS[input.operation](actor, input.competitionId, form);
@@ -133,7 +133,7 @@ export async function judgePowerAction(form: FormData): Promise<void> {
   const { id, base, commandActor } = await judgeOf(form);
   const matchupId = formText(form, "matchupId");
   const back = isGeneratedId(matchupId) ? `${base}#m-${matchupId}` : base;
-  const aviso = await attempt(
+  const notice = await attempt(
     back,
     async () => {
       const operation = z.enum(["declare", "withdraw", "start"]).parse(formText(form, "operation"));
@@ -152,7 +152,7 @@ export async function judgePowerAction(form: FormData): Promise<void> {
     },
     t("T-260"),
   );
-  redirect(withQuery(back, { aviso }));
+  redirect(withQuery(back, { aviso: notice }));
 }
 
 /** Emite los códigos de equipo y los devuelve una sola vez al navegador, que arma las tarjetas: nunca
@@ -179,7 +179,6 @@ export async function issueCodesAction(
   }
 }
 
-/** Importa una jornada desde la hoja pegada (ADR-094). */
 export async function importDayAction(
   previous: ImportDayState,
   form: FormData,
@@ -268,11 +267,11 @@ function staffPreviewState(
   result: Awaited<ReturnType<typeof importStaffSheetAs>>,
   day: 1 | 2,
 ): StaffPreviewState | null {
-  if (!result.preview) return null;
-  const [lider, calificador, veedores, vars] = tList("T-3155");
+  const { preview, summary } = result;
+  if (!preview) return null;
+  const [leader, grader, overseers, vars] = tList("T-3155");
   const empty = t("T-3159");
   const names = (items: string[]) => (items.length > 0 ? items.join(", ") : empty);
-  const { summary } = result;
   return {
     summary: t("T-3130", {
       bases: summary.bases,
@@ -282,16 +281,16 @@ function staffPreviewState(
       var: summary.vars,
     }),
     changes: t("T-3131", { entran: summary.added, salen: summary.removed, siguen: summary.kept }),
-    warnings: result.preview.warnings,
-    partial: result.preview.partial,
-    removals: result.preview.removals,
-    bases: result.preview.bases.map((base) => ({
+    warnings: preview.warnings,
+    partial: preview.partial,
+    removals: preview.removals,
+    bases: preview.bases.map((base) => ({
       name: base.name,
       location: base.location,
       roles: [
-        { label: lider, names: names(base.leaders) },
-        { label: calificador, names: names(base.graders) },
-        { label: veedores, names: names(base.overseers) },
+        { label: leader, names: names(base.leaders) },
+        { label: grader, names: names(base.graders) },
+        { label: overseers, names: names(base.overseers) },
         { label: vars, names: names(base.vars) },
       ],
     })),
@@ -349,7 +348,6 @@ export async function importStaffAction(
   }
 }
 
-/** Carga las notas de un jurado de The Challenge (ADR-103). */
 export async function importJuryAction(
   previous: ImportJuryState,
   form: FormData,

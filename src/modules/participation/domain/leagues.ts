@@ -72,12 +72,8 @@ async function weekPoints(
   return new Map(rows.map((row) => [row.personId, row.points]));
 }
 
-async function standingTier(
-  personId: string,
-  weekStart: string,
-  exec: Executor = getDb(),
-): Promise<LeagueTier | null> {
-  const [row] = await exec
+async function standingTier(personId: string, weekStart: string): Promise<LeagueTier | null> {
+  const [row] = await getDb()
     .select({ tier: leagueStanding.tier })
     .from(leagueStanding)
     .where(and(eq(leagueStanding.personId, personId), eq(leagueStanding.weekStart, weekStart)));

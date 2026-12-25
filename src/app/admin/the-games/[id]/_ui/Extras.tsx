@@ -8,8 +8,8 @@ import {
   RUBRIC_MIN_SCORE,
   type TeamRow,
 } from "@/modules/competition";
-import { ImportarJurado } from "@/modules/competition/components/ImportarJurado";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
+import { ImportJury } from "@/modules/competition/components/ImportarJurado";
+import { AdminField, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -60,7 +60,7 @@ function RubricTeams({
               <span className="flex flex-wrap items-baseline justify-between gap-2">
                 <TeamChip team={team} />
                 <span className="text-sm text-tinta-suave">
-                  {own?.total !== null && own?.total !== undefined
+                  {own && own.total !== null
                     ? t("T-2896", {
                         total: own.total.toLocaleString("es-CO", { maximumFractionDigits: 1 }),
                         nivel: levels[own.level ?? ""] ?? "",
@@ -129,7 +129,7 @@ function JuryRankingRow({
   row: Jury["ranking"][number];
   team: TeamRow | undefined;
 }) {
-  const levels: Readonly<Record<string, string>> = tLabels("T-2895", LEVEL_ORDER);
+  const levels = tLabels("T-2895", LEVEL_ORDER);
   const decimal = (value: number, digits: number) =>
     value.toLocaleString("es-CO", { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const podium = row.rank === null ? undefined : PODIUM_POINTS[row.rank - 1];
@@ -185,7 +185,7 @@ function JuryBlock({
     <details className="mt-3 rounded-xl border border-borde p-3" open={jury !== null}>
       <summary className="cursor-pointer font-semibold">{t("T-3163")}</summary>
       <div className="mt-3 flex flex-col gap-4">
-        <ImportarJurado
+        <ImportJury
           competitionId={context.competitionId}
           extraId={extra.id}
           action={importJuryAction}
@@ -250,7 +250,7 @@ function DirectPoints({
             <span className="min-w-48">
               <TeamChip team={team} />
             </span>
-            <Campo id={`extra-${extra.id}-${team.id}`} label={t("T-2856")}>
+            <AdminField id={`extra-${extra.id}-${team.id}`} label={t("T-2856")}>
               <input
                 id={`extra-${extra.id}-${team.id}`}
                 name="total"
@@ -258,7 +258,7 @@ function DirectPoints({
                 className={`${inputClass} w-32`}
                 defaultValue={extra.totals.get(team.id) ?? 0}
               />
-            </Campo>
+            </AdminField>
             <Submit>{t("T-253")}</Submit>
           </OperationForm>
         </li>
@@ -287,8 +287,8 @@ export function Extras({
   teams: TeamRow[];
   ledger: Awaited<ReturnType<typeof listLedger>>;
 }) {
-  const [nombre, jornada] = tList("T-2855");
-  const [equipo, dia, puntos, motivo] = tList("T-2858");
+  const [extraNameLabel, extraDayLabel] = tList("T-2855");
+  const [teamLabel, dayLabel, pointsLabel, reasonLabel] = tList("T-2858");
   const active = activeTeams(teams);
   return (
     <Section title={tList("T-2805")[7]}>
@@ -312,10 +312,10 @@ export function Extras({
         operation="create-extra"
         className="flex flex-wrap items-end gap-3"
       >
-        <TextField id="extra-name" label={nombre} name="name" required maxLength={80} />
-        <Campo id="extra-day" label={jornada}>
+        <TextField id="extra-name" label={extraNameLabel} name="name" required maxLength={80} />
+        <AdminField id="extra-day" label={extraDayLabel}>
           <DaySelect id="extra-day" className={`${inputClass} w-28`} />
-        </Campo>
+        </AdminField>
         <SelectField
           id="extra-kind"
           label={t("T-2900")}
@@ -336,16 +336,16 @@ export function Extras({
       >
         <SelectField
           id="adj-team"
-          label={equipo}
+          label={teamLabel}
           name="teamId"
           required
           options={teamOptions(active)}
         />
-        <Campo id="adj-day" label={dia}>
+        <AdminField id="adj-day" label={dayLabel}>
           <DaySelect id="adj-day" className={inputClass} />
-        </Campo>
-        <TextField id="adj-points" label={puntos} name="points" type="number" required />
-        <TextField id="adj-reason" label={motivo} name="reason" required maxLength={200} />
+        </AdminField>
+        <TextField id="adj-points" label={pointsLabel} name="points" type="number" required />
+        <TextField id="adj-reason" label={reasonLabel} name="reason" required maxLength={200} />
         <Submit variant="primario">{t("T-253")}</Submit>
       </OperationForm>
 

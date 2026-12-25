@@ -10,15 +10,15 @@ export function useMemberNavigation(tabs: Tab[], start: string) {
   const [root, setRoot] = useState(start);
   const [path, setPath] = useState(start);
   const navigation = useNavigationContainerRef<StackParams>();
-  const saved = useRef(new Map<string, string[]>());
+  const stacks = useRef(new Map<string, string[]>());
   const choose = useCallback(
     (tab: string) => {
       if (!navigation.isReady()) return;
       const state = navigation.getRootState();
       if (!state) return;
       const current = state.routes.map((route) => (route.params as StackParams["Home"]).path);
-      saved.current.set(current[0], current);
-      const next = tab === current[0] ? [tab] : (saved.current.get(tab) ?? [tab]);
+      stacks.current.set(current[0], current);
+      const next = tab === current[0] ? [tab] : (stacks.current.get(tab) ?? [tab]);
       navigation.reset({
         index: next.length - 1,
         routes: next.map((p, i) => ({ name: i ? "Detail" : "Home", params: { path: p } })),

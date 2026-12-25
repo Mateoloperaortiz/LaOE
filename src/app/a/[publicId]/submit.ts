@@ -1,25 +1,22 @@
 import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
 import type { Actor } from "@/modules/identity";
-import { checkInSelfAs, type SelfCheckInResult } from "@/modules/participation";
+import { checkInSelfAs, isPublicId, type SelfCheckInResult } from "@/modules/participation";
 
 const inputSchema = z.object({
-  publicId: z
-    .string()
-    .trim()
-    .regex(/^[0-9a-z]{10}$/),
+  publicId: z.string().trim().refine(isPublicId),
   code: z
     .string()
     .trim()
     .max(12)
     .optional()
-    .transform((value) => (value ? value : null)),
+    .transform((value) => value || null),
   boosterId: z
     .string()
     .trim()
     .max(80)
     .optional()
-    .transform((value) => (value ? value : null)),
+    .transform((value) => value || null),
 });
 
 export const CHECK_IN_RESULTS = [
@@ -77,10 +74,10 @@ export async function submitCheckIn(
   const { publicId, code, boosterId } = parsed.data;
   const result = await checkInSelfAs(await actorContext(actor), { publicId, code, boosterId });
   const params = new URLSearchParams({ r: codeFor(result) });
-  if (code && result.ok === false && result.reason === "BAD_CODE") {
+  if (code && !result.ok && result.reason === "BAD_CODE") {
     params.set("c", code);
   }
-  if (result.ok === false && result.reason === "BOOSTER" && result.message) {
+  if (!result.ok && result.reason === "BOOSTER" && result.message) {
     params.set("m", result.message.slice(0, 200));
   }
   if (result.ok && boosterId) {

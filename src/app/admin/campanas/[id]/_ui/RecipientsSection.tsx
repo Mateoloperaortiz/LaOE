@@ -42,7 +42,7 @@ export function RecipientsSection({
                     </Link>
                   </td>
                   <td data-label={status} className="px-3 py-2">
-                    <Insignia fondo={RECIPIENT_COLORS[row.status]}>
+                    <Insignia background={RECIPIENT_COLORS[row.status]}>
                       {statuses[row.status] ?? row.status}
                     </Insignia>
                   </td>

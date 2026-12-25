@@ -21,25 +21,25 @@ import { Compliance } from "./_ui/Compliance";
 
 export const metadata: Metadata = { title: tList("T-665")[0] };
 
-export default async function AsambleasPage({ searchParams }: PageProps<"/admin/asambleas">) {
+export default async function AssembliesPage({ searchParams }: PageProps<"/admin/asambleas">) {
   await requireAdminActor("/admin/asambleas");
   const search = await searchParams;
   const { terms, term } = await resolveTerm(search.termId);
   if (!term) return <NoTerms title={t("T-637", { término: "" })} message={t("T-548")} />;
-  const [assemblies, overview, representation, byAssembly] = await Promise.all([
+  const [assemblies, overview, committeeRepresentation, byAssembly] = await Promise.all([
     listTermAssemblies(term.id),
     assemblyOverview(term),
     listCommitteeRepresentation(term.id),
     listAssemblyRepresentation(term.id),
   ]);
-  const accion = single(search.accion);
+  const action = single(search.accion);
   const personId = single(search.personId);
   const error = single(search.error) === "T-260" ? t("T-260") : single(search.error);
   const savedId = single(search.guardado);
-  const saved = savedId ? (await getPeopleByIds([savedId])).get(savedId) : undefined;
+  const savedPerson = savedId ? (await getPeopleByIds([savedId])).get(savedId) : undefined;
   const base = `/admin/asambleas?termId=${term.id}`;
   const target =
-    accion === "ajustar" ? overview.find((row) => row.personId === personId) : undefined;
+    action === "ajustar" ? overview.find((row) => row.personId === personId) : undefined;
 
   return (
     <div className="flex flex-col gap-8">
@@ -47,14 +47,14 @@ export default async function AsambleasPage({ searchParams }: PageProps<"/admin/
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-637", { término: term.code })}</h1>
           <DoneNotice look="blue">
-            {savedId ? t("T-641", { nombre: saved?.fullName.trim() ?? "" }) : null}
+            {savedId ? t("T-641", { nombre: savedPerson?.fullName.trim() ?? "" }) : null}
           </DoneNotice>
-          <ErrorNotice>{accion ? null : error}</ErrorNotice>
+          <ErrorNotice>{action ? null : error}</ErrorNotice>
         </div>
         <TermFilter action="/admin/asambleas" term={term} terms={terms} />
       </header>
       <AssemblyCards assemblies={assemblies} termId={term.id} representation={byAssembly} />
-      <CommitteeRepresentation rows={representation} />
+      <CommitteeRepresentation rows={committeeRepresentation} />
       <Compliance rows={overview} base={base} requested={single(search.filtro)} />
       {target ? (
         <AdjustRequirement target={target} termId={term.id} base={base} error={error} />

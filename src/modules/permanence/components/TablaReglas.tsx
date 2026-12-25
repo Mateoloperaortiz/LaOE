@@ -1,4 +1,4 @@
-import { APPLIES_TO, COMPUTATIONS } from "@/modules/permanence";
+import { APPLIES_TO, COMPUTATIONS, type Rule } from "@/modules/permanence";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
@@ -12,22 +12,12 @@ import { HiddenFields } from "@/shared/ui/HiddenFields";
 // Una tabla de permanencia (general o de un comité) con sus sumas frente al nominal, su estado y sus
 // criterios; los enlaces de edición los arma la página según el rol.
 
-interface TablaReglasRow {
-  id: string;
-  key: string;
-  label: string;
-  weight: number;
-  appliesTo: "ALL" | "NEW" | "VETERAN";
-  computation: string;
-  sortOrder: number;
-}
-
 type Props = {
-  titulo: string;
+  title: string;
   nominal: number;
   sums: { veterans: number; newcomers: number };
   deviates: boolean;
-  rules: TablaReglasRow[];
+  rules: Rule[];
   lockedAt: Date | null;
   comment: string | null;
   /** Enlace para editar cada criterio; null cuando no se puede editar. */
@@ -35,7 +25,7 @@ type Props = {
   deleteAction: ((formData: FormData) => void | Promise<void>) | null;
   /** Campos ocultos que la acción de borrar necesita (término, comité o slug). */
   deleteHidden: Record<string, string>;
-  acciones: React.ReactNode;
+  actions: React.ReactNode;
 };
 
 function DeleteRuleForm({
@@ -57,8 +47,8 @@ function DeleteRuleForm({
   );
 }
 
-export function TablaReglas({
-  titulo,
+export function RulesTable({
+  title,
   nominal,
   sums,
   deviates,
@@ -68,29 +58,39 @@ export function TablaReglas({
   editHref,
   deleteAction,
   deleteHidden,
-  acciones,
+  actions,
 }: Props) {
-  const [sinCriterios, abierta, bloqueada] = tList("T-738");
+  const [emptyLabel, openLabel, lockedLabel] = tList("T-738");
   const appliesLabels = tLabels("T-717", APPLIES_TO);
-  // El cálculo de una regla llega como texto: uno que el modelo no trae cae al respaldo.
-  const computationLabels: Readonly<Record<string, string>> = tLabels("T-718", COMPUTATIONS);
-  const [clave, nombre, , peso, aplicaA, calculo, orden] = tList("T-716");
+  const computationLabels = tLabels("T-718", COMPUTATIONS);
+  const [
+    keyHeader,
+    nameHeader,
+    ,
+    weightHeader,
+    appliesToHeader,
+    computationHeader,
+    sortOrderHeader,
+  ] = tList("T-716");
   const isEmpty = rules.length === 0;
-  const openStateText = isEmpty ? sinCriterios : abierta;
-  const estado = lockedAt ? bloqueada.replace("{fecha}", formatDateTime(lockedAt)) : openStateText;
+  const openStateText = isEmpty ? emptyLabel : openLabel;
+  const openStateColor = isEmpty ? "paper" : "sky";
+  const stateLabel = lockedAt
+    ? lockedLabel.replace("{fecha}", formatDateTime(lockedAt))
+    : openStateText;
   return (
     <section
-      aria-label={titulo}
+      aria-label={title}
       className="flex flex-col gap-4 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2 className="text-display-md">{titulo}</h2>
+          <h2 className="text-display-md">{title}</h2>
           <p className="text-sm text-tinta-suave">
             {t("T-713", { v: sums.veterans, n: sums.newcomers, nominal })}
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <Insignia fondo={lockedAt ? "naranja" : isEmpty ? "paper" : "sky"}>{estado}</Insignia>
+            <Insignia background={lockedAt ? "naranja" : openStateColor}>{stateLabel}</Insignia>
             {deviates && !isEmpty ? (
               <span className="text-sm font-semibold text-oe-navy">{t("T-714", { nominal })}</span>
             ) : null}
@@ -99,16 +99,23 @@ export function TablaReglas({
             <p className="rounded-xl bg-oe-yellow-soft px-3 py-2 text-oe-navy text-sm">{comment}</p>
           ) : null}
         </div>
-        <div className="flex flex-wrap gap-2">{acciones}</div>
+        <div className="flex flex-wrap gap-2">{actions}</div>
       </div>
       {isEmpty ? null : (
-        <AdminTableRegion label={titulo} className="overflow-x-auto">
+        <AdminTableRegion label={title} className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left">
-                {[orden, nombre, clave, peso, aplicaA, calculo].map((columna) => (
-                  <th key={columna} scope="col" className="eyebrow py-2 pr-3 text-xs">
-                    {columna}
+                {[
+                  sortOrderHeader,
+                  nameHeader,
+                  keyHeader,
+                  weightHeader,
+                  appliesToHeader,
+                  computationHeader,
+                ].map((column) => (
+                  <th key={column} scope="col" className="eyebrow py-2 pr-3 text-xs">
+                    {column}
                   </th>
                 ))}
                 {editHref ? <th scope="col" className="py-2" /> : null}

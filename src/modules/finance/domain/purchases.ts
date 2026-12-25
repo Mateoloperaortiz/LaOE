@@ -115,17 +115,17 @@ export function recordPurchasePaymentAs(
     }
     if (input.paidOn < todayKey(row.decidedAt) || input.paidOn > todayKey(now))
       throw new DomainError(t("T-5168"), "paidOn");
-    const p = row.proposal;
+    const proposal = row.proposal;
     // Lo que apartó esta compra no cuenta contra su propio pago.
-    await validatePurchase(ctx, budget, p, input.paidOn, row.id);
+    await validatePurchase(ctx, budget, proposal, input.paidOn, row.id);
     const values = {
       budgetId: budget.id,
-      lineId: p.lineId,
-      approvalId: p.approvalId ?? null,
+      lineId: proposal.lineId,
+      approvalId: proposal.approvalId ?? null,
       spentOn: input.paidOn,
-      amount: p.amount,
-      description: p.description,
-      supplier: p.supplier,
+      amount: proposal.amount,
+      description: proposal.description,
+      supplier: proposal.supplier,
       registeredById: actor.personId,
     };
     const expense = await writtenRow(

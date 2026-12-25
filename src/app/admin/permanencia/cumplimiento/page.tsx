@@ -15,13 +15,12 @@ import { BonusLink, ComplianceCells } from "./_ui/ComplianceCells";
 import { recomputeAction } from "./actions";
 import { BonusPanel } from "./BonusPanel";
 
-// Cumplimiento de permanencia para GH (12-permanencia): una fila por persona y comité desde los
-// snapshots, filtros de GH, recálculo a pedido y export con step-up.
+// Cumplimiento de permanencia para GH (12-permanencia): una fila por persona y comité, leída de los
+// snapshots.
 
 export const metadata: Metadata = { title: t("T-788") };
 
-/** Una fila por persona y comité, con el bono mientras la permanencia siga abierta. Es función y no
- *  componente porque las pruebas leen las filas en el árbol de la página. */
+/** Es función y no componente porque las pruebas leen las filas en el árbol de la página. */
 function complianceTable(
   rows: Awaited<ReturnType<typeof listCompliance>>,
   bonusHref: string | null,
@@ -51,7 +50,7 @@ function complianceTable(
   );
 }
 
-export default async function CumplimientoPage({
+export default async function CompliancePage({
   searchParams,
 }: PageProps<"/admin/permanencia/cumplimiento">) {
   await requireAdminActor("/admin/permanencia/cumplimiento");

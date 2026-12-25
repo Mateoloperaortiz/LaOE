@@ -14,7 +14,7 @@ const ENTRY_COLORS = {
 /** El estado de una inscripción a una convocatoria. */
 export function CallEntryBadge({ status }: { status: keyof typeof ENTRY_COLORS }) {
   return (
-    <Insignia fondo={ENTRY_COLORS[status]}>
+    <Insignia background={ENTRY_COLORS[status]}>
       {tLabels("T-899", CALL_ENTRY_STATUSES)[status] ?? status}
     </Insignia>
   );
@@ -33,5 +33,5 @@ export function RequestBadge({
 }: {
   request: Pick<RequestView, "status" | "statusLabel">;
 }) {
-  return <Insignia fondo={REQUEST_COLORS[request.status]}>{request.statusLabel}</Insignia>;
+  return <Insignia background={REQUEST_COLORS[request.status]}>{request.statusLabel}</Insignia>;
 }

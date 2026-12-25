@@ -2,7 +2,7 @@ import { TextAreaField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import type { RequestView } from "@/modules/crm";
-import { Campo, Dato, inputClass } from "@/shared/admin-kit/AdminFields";
+import { AdminFact, AdminField, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
@@ -20,42 +20,42 @@ function RequestFacts({ request }: { request: RequestView }) {
   const [person, , detail, requestedAt, status, decidedBy] = tList("T-998");
   return (
     <dl className="grid gap-3">
-      <Dato
-        etiqueta={person}
-        valor={
+      <AdminFact
+        label={person}
+        value={
           <Link href={`/admin/personas/${request.personId}`} className="underline">
             {request.personName}
           </Link>
         }
       />
-      <Dato etiqueta={detail} valor={request.detail} />
-      <Dato etiqueta={requestedAt} valor={formatDateTime(request.createdAt)} />
-      <Dato
-        etiqueta={status}
-        valor={
-          <Insignia fondo={request.status === "PENDING" ? "sky" : "paper"}>
+      <AdminFact label={detail} value={request.detail} />
+      <AdminFact label={requestedAt} value={formatDateTime(request.createdAt)} />
+      <AdminFact
+        label={status}
+        value={
+          <Insignia background={request.status === "PENDING" ? "sky" : "paper"}>
             {request.statusLabel}
           </Insignia>
         }
       />
       {request.decidedByName ? (
-        <Dato
-          etiqueta={decidedBy}
-          valor={`${request.decidedByName}${request.decidedAt ? ` · ${formatDateTime(request.decidedAt)}` : ""}`}
+        <AdminFact
+          label={decidedBy}
+          value={`${request.decidedByName}${request.decidedAt ? ` · ${formatDateTime(request.decidedAt)}` : ""}`}
         />
       ) : null}
-      {request.reason ? <Dato etiqueta={t("T-1002")} valor={request.reason} /> : null}
+      {request.reason ? <AdminFact label={t("T-1002")} value={request.reason} /> : null}
       {typeof request.payload.reason === "string" ? (
-        <Dato etiqueta={t("T-880")} valor={request.payload.reason} />
+        <AdminFact label={t("T-880")} value={request.payload.reason} />
       ) : null}
       {typeof request.payload.evidence === "string" && request.payload.evidence ? (
-        <Dato etiqueta={tList("T-2218")[2]} valor={request.payload.evidence} />
+        <AdminFact label={tList("T-2218")[2]} value={request.payload.evidence} />
       ) : null}
     </dl>
   );
 }
 
-export function PanelSolicitud({
+export function RequestPanel({
   request,
   closeHref,
   returnTo,
@@ -68,7 +68,7 @@ export function PanelSolicitud({
   error: string;
   nextTermCode: string | null;
 }) {
-  const [aprobar, rechazar] = tList("T-1001");
+  const [approveLabel, rejectLabel] = tList("T-1001");
   return (
     <RecordPanel
       title={`${request.kindLabel} · ${request.personName}`}
@@ -88,7 +88,7 @@ export function PanelSolicitud({
               <input type="hidden" name="returnTo" value={returnTo} />
               <input type="hidden" name="decision" value="APPROVED" />
               {request.kind === "EXCUSE" ? (
-                <Campo id={`aprobacion-motivo-${request.id}`} label={t("T-3596")}>
+                <AdminField id={`aprobacion-motivo-${request.id}`} label={t("T-3596")}>
                   <textarea
                     id={`aprobacion-motivo-${request.id}`}
                     name="reason"
@@ -99,10 +99,10 @@ export function PanelSolicitud({
                   <p id={`aprobacion-ayuda-${request.id}`} className="text-sm text-tinta-suave">
                     {t("T-3597")}
                   </p>
-                </Campo>
+                </AdminField>
               ) : null}
               <AdminSubmitButton type="submit" className="boton-calido self-start">
-                {aprobar}
+                {approveLabel}
               </AdminSubmitButton>
             </AdminFormBody>
           </ActionForm>
@@ -113,7 +113,7 @@ export function PanelSolicitud({
           >
             <TextAreaField id={`motivo-${request.id}`} label={t("T-1002")} name="reason" rows={3} />
             <AdminSubmitButton type="submit" className="boton-secundario self-start">
-              {rechazar}
+              {rejectLabel}
             </AdminSubmitButton>
           </RecordForm>
         </div>

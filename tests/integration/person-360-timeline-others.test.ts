@@ -13,7 +13,7 @@ import { truncateAll } from "./db";
 // reemplaza quién tiene la sesión.
 
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
-const { TabLinea } = await import("@/app/admin/personas/[id]/_ui/Tabs");
+const { TimelineTab: TabLinea } = await import("@/app/admin/personas/[id]/_ui/Tabs");
 
 /** El primer instante de la siembra; cada fila que sigue ocurre un minuto después. */
 const START = new Date("2031-03-02T15:00:00.000Z");

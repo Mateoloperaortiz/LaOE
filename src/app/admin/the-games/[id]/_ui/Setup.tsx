@@ -1,6 +1,6 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { type BaseRow, COMPETITION_STATUSES, type CompetitionRow } from "@/modules/competition";
-import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { labeledOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -10,7 +10,6 @@ import { OperationForm, type PanelContext, Section, Submit } from "./shared";
 
 type FormOption = { id: string; label: string };
 
-/** Los ajustes de la edición. */
 function SettingsForm({
   context,
   competition,
@@ -20,17 +19,18 @@ function SettingsForm({
   competition: CompetitionRow;
   forms: FormOption[];
 }) {
-  const [nombre, dia1, dia2, formulario, apuestas, puntos, propio] = tList("T-2806");
+  const [name, firstDay, secondDay, registrationForm, betting, startingCredits, selfBet] =
+    tList("T-2806");
   return (
     <OperationForm
       context={context}
       operation="settings"
       className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2"
     >
-      <TextField id="name" label={nombre} name="name" defaultValue={competition.name} />
+      <TextField id="name" label={name} name="name" defaultValue={competition.name} />
       <SelectField
         id="registrationFormId"
-        label={formulario}
+        label={registrationForm}
         name="registrationFormId"
         defaultValue={competition.registrationFormId ?? ""}
         blank="—"
@@ -38,37 +38,37 @@ function SettingsForm({
       />
       <TextField
         id="firstDayOn"
-        label={dia1}
+        label={firstDay}
         name="firstDayOn"
         type="date"
         defaultValue={competition.firstDayOn ?? ""}
       />
       <TextField
         id="secondDayOn"
-        label={dia2}
+        label={secondDay}
         name="secondDayOn"
         type="date"
         defaultValue={competition.secondDayOn ?? ""}
       />
       <TextField
         id="startingCredits"
-        label={puntos}
+        label={startingCredits}
         name="startingCredits"
         type="number"
         min={0}
         defaultValue={competition.startingCredits ?? ""}
       />
       <div className="flex flex-col gap-2">
-        <Casilla
+        <AdminCheckbox
           id="bettingEnabled"
           name="bettingEnabled"
-          label={apuestas}
+          label={betting}
           defaultChecked={competition.bettingEnabled}
         />
-        <Casilla
+        <AdminCheckbox
           id="allowSelfBet"
           name="allowSelfBet"
-          label={propio}
+          label={selfBet}
           defaultChecked={competition.allowSelfBet}
         />
       </div>
@@ -79,7 +79,7 @@ function SettingsForm({
   );
 }
 
-export function Resumen({
+export function Summary({
   context,
   competition,
   counts,
@@ -95,6 +95,12 @@ export function Resumen({
   const statuses = tLabels("T-2804", COMPETITION_STATUSES);
   const actions = tLabels("T-2808", COMPETITION_STATUSES);
   const closed = competition.status === "FINISHED" || competition.status === "ARCHIVED";
+  const canReopen = !closed || isAdmin;
+  const nextStatuses = COMPETITION_STATUSES.filter(
+    (status) =>
+      status !== competition.status &&
+      (canReopen || status === "FINISHED" || status === "ARCHIVED"),
+  );
   return (
     <Section title={tList("T-2805")[0]}>
       <p>
@@ -106,15 +112,13 @@ export function Resumen({
         })}
       </p>
       <div className="flex flex-wrap gap-3">
-        {COMPETITION_STATUSES.map((status, index) =>
-          status === competition.status || (closed && !isAdmin && index < 2) ? null : (
-            <OperationForm key={status} context={context} operation="status" hidden={{ status }}>
-              <Submit variant={status === "LIVE" ? "primario" : "secundario"}>
-                {actions[status]}
-              </Submit>
-            </OperationForm>
-          ),
-        )}
+        {nextStatuses.map((status) => (
+          <OperationForm key={status} context={context} operation="status" hidden={{ status }}>
+            <Submit variant={status === "LIVE" ? "primario" : "secundario"}>
+              {actions[status]}
+            </Submit>
+          </OperationForm>
+        ))}
         <Link
           className="boton-secundario min-h-11"
           href={`/api/v1/the-games/${competition.slug}`}
@@ -141,7 +145,7 @@ function BaseForm({
   /** Contado desde 1, como en la pantalla. */
   order: number;
 }) {
-  const [orden, nombre, tipo, lugar] = tList("T-2823");
+  const [orderLabel, nameLabel, kindLabel, locationLabel] = tList("T-2823");
   const [normal, macro] = tList("T-2824");
   const fieldId = (field: string) => (base ? `${field}-${base.id}` : `new-${field}-${day}`);
   return (
@@ -153,7 +157,7 @@ function BaseForm({
     >
       <TextField
         id={fieldId("order")}
-        label={orden}
+        label={orderLabel}
         name="orderIndex"
         type="number"
         min={base ? 0 : 1}
@@ -161,14 +165,14 @@ function BaseForm({
       />
       <TextField
         id={fieldId("name")}
-        label={nombre}
+        label={nameLabel}
         name="name"
         required
         defaultValue={base?.name}
       />
       <SelectField
         id={fieldId("kind")}
-        label={tipo}
+        label={kindLabel}
         name="kind"
         defaultValue={base?.kind}
         options={[
@@ -178,7 +182,7 @@ function BaseForm({
       />
       <TextField
         id={fieldId("location")}
-        label={lugar}
+        label={locationLabel}
         name="location"
         defaultValue={base ? (base.location ?? "") : undefined}
       />

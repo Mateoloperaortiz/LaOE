@@ -95,9 +95,9 @@ export async function organizationNames(
 }
 
 async function tagsFor(ids: string[]): Promise<Map<string, string[]>> {
-  const map = new Map<string, string[]>();
+  const tagNamesByOrganization = new Map<string, string[]>();
   if (ids.length === 0) {
-    return map;
+    return tagNamesByOrganization;
   }
   const [rows, tags] = await Promise.all([
     getDb()
@@ -106,14 +106,17 @@ async function tagsFor(ids: string[]): Promise<Map<string, string[]>> {
       .where(inArray(organizationTag.organizationId, ids)),
     listAllTags(),
   ]);
-  const names = new Map(tags.map((item) => [item.id, item.name]));
+  const tagNameById = new Map(tags.map((item) => [item.id, item.name]));
   for (const row of rows) {
-    const name = names.get(row.tagId);
+    const name = tagNameById.get(row.tagId);
     if (name) {
-      map.set(row.organizationId, [...(map.get(row.organizationId) ?? []), name]);
+      tagNamesByOrganization.set(row.organizationId, [
+        ...(tagNamesByOrganization.get(row.organizationId) ?? []),
+        name,
+      ]);
     }
   }
-  return map;
+  return tagNamesByOrganization;
 }
 
 export async function listOrganizations(
@@ -301,11 +304,11 @@ async function addContact(
   organizationId: string,
   input: ContactInput,
   /** La persona recién creada en esta transacción no se ve con `getDb()`: quien la creó lo avisa. */
-  knownExternal = false,
+  options: { knownExternal?: boolean } = {},
 ): Promise<{ id: string }> {
-  if (!knownExternal) {
-    const who = requireFound(await getPersonRecord(input.personId), t("T-032"), "personId");
-    if (who.kind !== "EXTERNAL") {
+  if (!options.knownExternal) {
+    const person = requireFound(await getPersonRecord(input.personId), t("T-032"), "personId");
+    if (person.kind !== "EXTERNAL") {
       throw new DomainError(t("T-956"), "personId");
     }
   }
@@ -350,7 +353,7 @@ export async function createExternalContact(
     ctx,
     organizationId,
     { personId: created.id, role: input.role, isPrimary: input.isPrimary },
-    true,
+    { knownExternal: true },
   );
   return { id: contact.id, personId: created.id };
 }

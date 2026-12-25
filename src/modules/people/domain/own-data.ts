@@ -58,8 +58,8 @@ export async function updateOwnContact(
   personId: string,
   input: OwnContactInput,
 ): Promise<void> {
-  const uid = cardUidSchema.safeParse(input.cardUid);
-  if (!uid.success) throw new DomainError(t("T-4102"), "cardUid");
+  const parsedUid = cardUidSchema.safeParse(input.cardUid);
+  if (!parsedUid.success) throw new DomainError(t("T-4102"), "cardUid");
   let phone: string | null = null;
   if (input.phone) {
     const parsed = normalizePhone(input.phone);
@@ -68,13 +68,9 @@ export async function updateOwnContact(
     }
     phone = parsed.value;
   }
-  let personalEmail: string | null = null;
-  const candidate = input.personalEmail.trim().toLowerCase();
-  if (candidate) {
-    if (!emailSchema.safeParse(candidate).success) {
-      throw new DomainError(t("T-239"), "personalEmail");
-    }
-    personalEmail = candidate;
+  const personalEmail = input.personalEmail.trim().toLowerCase() || null;
+  if (personalEmail && !emailSchema.safeParse(personalEmail).success) {
+    throw new DomainError(t("T-239"), "personalEmail");
   }
   const before = await requireRow(
     ctx.tx
@@ -82,7 +78,7 @@ export async function updateOwnContact(
       .from(person)
       .where(eq(person.id, personId)),
   );
-  const after = { phone, personalEmail, cardUid: uid.data };
+  const after = { phone, personalEmail, cardUid: parsedUid.data };
   const changed = CONTACT_FIELDS.filter((field) => before[field] !== after[field]);
   if (changed.length === 0) {
     return;

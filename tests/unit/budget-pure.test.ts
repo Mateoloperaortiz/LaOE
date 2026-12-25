@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   availableOf,
-  canOpen,
   monthKey,
+  openingBlocker,
   sanctioned,
   summarizeLines,
   totalsOf,
@@ -67,17 +67,21 @@ describe("presupuesto por rubros", () => {
 
   it("se abre con las dos aprobaciones y al menos un rubro; el mes sale de la fecha", () => {
     expect(
-      canOpen({ studentDevelopmentApprovedOn: null, vpFinanceApprovedOn: "2026-01-10", lines: 2 }),
+      openingBlocker({
+        studentDevelopmentApprovedOn: null,
+        vpFinanceApprovedOn: "2026-01-10",
+        lines: 2,
+      }),
     ).toBe("T-2290");
     expect(
-      canOpen({
+      openingBlocker({
         studentDevelopmentApprovedOn: "2026-01-09",
         vpFinanceApprovedOn: "2026-01-10",
         lines: 0,
       }),
     ).toBe("T-2291");
     expect(
-      canOpen({
+      openingBlocker({
         studentDevelopmentApprovedOn: "2026-01-09",
         vpFinanceApprovedOn: "2026-01-10",
         lines: 1,

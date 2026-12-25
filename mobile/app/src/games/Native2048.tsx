@@ -57,9 +57,11 @@ function Tiles({ game: { live, playing, move } }: { game: TilesGame }) {
   const gesture = PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => playing && Math.max(Math.abs(g.dx), Math.abs(g.dy)) > 8,
     onPanResponderTerminationRequest: () => false,
-    onPanResponderRelease: (_, g) => {
-      if (Math.max(Math.abs(g.dx), Math.abs(g.dy)) < 24) return;
-      move(Math.abs(g.dx) > Math.abs(g.dy) ? (g.dx > 0 ? "R" : "L") : g.dy > 0 ? "D" : "U");
+    onPanResponderRelease: (_, { dx, dy }) => {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+      const horizontal = Math.abs(dx) > Math.abs(dy);
+      if (horizontal) move(dx > 0 ? "R" : "L");
+      else move(dy > 0 ? "D" : "U");
     },
   });
   const board = live?.state.board ?? blank;
@@ -74,7 +76,7 @@ function Tiles({ game: { live, playing, move } }: { game: TilesGame }) {
       {indices.map((row) => (
         <View key={row} style={styles.gridRow}>
           {indices.map((column) => (
-            <Tile key={column} n={board[row * 4 + column] ?? 0} />
+            <Tile key={column} n={board[row * 4 + column]} />
           ))}
         </View>
       ))}

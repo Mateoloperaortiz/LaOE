@@ -50,6 +50,10 @@ export async function quoteAccess(
             ),
           )
       : [];
+  const reviewRoleIn = (committeeId: string) => {
+    if (vp) return "VP_FINANCE" as const;
+    return assignments.some((row) => row.id === committeeId) ? ("CAF" as const) : null;
+  };
   const committees = (await listAllCommittees(exec))
     .filter((row) => row.status !== "INACTIVE")
     .map(({ id, name, slug }) => ({
@@ -57,11 +61,7 @@ export async function quoteAccess(
       name,
       slug,
       canSubmit: grants.isAdmin || financeIds.has(id),
-      reviewRole: vp
-        ? ("VP_FINANCE" as const)
-        : assignments.some((a) => a.id === id)
-          ? ("CAF" as const)
-          : null,
+      reviewRole: reviewRoleIn(id),
     }))
     .filter((row) => row.canSubmit || row.reviewRole);
   return { ...access, committees, allowed: vp || caf || grants.isAdmin || committees.length > 0 };

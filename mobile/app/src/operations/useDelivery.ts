@@ -30,8 +30,8 @@ export function useDelivery(delivery: Delivery, strict: boolean, refresh: () => 
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const current = useRef<Draft | null>(null);
-  const store = useRef<Awaited<ReturnType<typeof privateStorage>> | null>(null);
+  const draftRef = useRef<Draft | null>(null);
+  const storageRef = useRef<Awaited<ReturnType<typeof privateStorage>> | null>(null);
   const mounted = useRef(true);
   const lock = useRef(false);
   const onSuccess = useRef(refresh);
@@ -46,9 +46,9 @@ export function useDelivery(delivery: Delivery, strict: boolean, refresh: () => 
       if (!alive) return;
       const saved = readDraft(value);
       if (value !== null && !saved) throw new Error(t("T-033"));
-      store.current = storage;
-      current.current = saved ?? emptyDraft(randomUUID());
-      setDraft(current.current);
+      storageRef.current = storage;
+      draftRef.current = saved ?? emptyDraft(randomUUID());
+      setDraft(draftRef.current);
       if (saved) setNotice(t(saved.pending ? "T-5073" : "T-5072"));
     })().catch((e) => {
       if (alive) setError(errorMessage(e));
@@ -59,22 +59,22 @@ export function useDelivery(delivery: Delivery, strict: boolean, refresh: () => 
     };
   }, [scope]);
   function replace(next: Draft) {
-    current.current = next;
+    draftRef.current = next;
     if (mounted.current) setDraft(next);
   }
   function edit(patch: Partial<Draft>) {
-    const old = current.current;
+    const old = draftRef.current;
     if (!old || old.pending || lock.current) return;
     const next = { ...old, ...patch };
     replace(next);
-    void store.current?.write(next).catch(() => {
+    void storageRef.current?.write(next).catch(() => {
       if (mounted.current) setError(t("T-033"));
     });
   }
   function add(raw: string) {
     const value = raw.trim().toUpperCase();
-    const d = current.current;
-    if (!d || d.pending || lock.current) return false;
+    const currentDraft = draftRef.current;
+    if (!currentDraft || currentDraft.pending || lock.current) return false;
     if (!delivery.items.some((i) => i.code === value && i.quantity > 0)) {
       setError(t("T-4371"));
       return false;
@@ -82,24 +82,24 @@ export function useDelivery(delivery: Delivery, strict: boolean, refresh: () => 
     setCode("");
     setError("");
     setLastRead(value);
-    if (d.scans.includes(value)) {
+    if (currentDraft.scans.includes(value)) {
       setNotice(t("T-4372"));
       return true;
     }
-    edit({ scans: [value, ...d.scans] });
+    edit({ scans: [value, ...currentDraft.scans] });
     setNotice("");
     return true;
   }
   async function send() {
-    const d = current.current;
-    const storage = store.current;
-    if (!storage || !d || !d.scans.length || lock.current) return;
-    if (strict && !d.pending && !review(d, delivery).ready) return;
+    const currentDraft = draftRef.current;
+    const storage = storageRef.current;
+    if (!storage || !currentDraft || !currentDraft.scans.length || lock.current) return;
+    if (strict && !currentDraft.pending && !review(currentDraft, delivery).ready) return;
     lock.current = true;
     setBusy(true);
     setError("");
-    const pending = d.pending ?? movement(d, delivery);
-    const frozen = { ...d, pending };
+    const pending = currentDraft.pending ?? movement(currentDraft, delivery);
+    const frozen = { ...currentDraft, pending };
     let saved = false;
     try {
       await storage.write(frozen);
@@ -116,7 +116,7 @@ export function useDelivery(delivery: Delivery, strict: boolean, refresh: () => 
     } catch (e) {
       if (!mounted.current) return;
       if (e instanceof ApiError && e.status < 500) {
-        const correction = { ...d, pending: null, requestId: randomUUID() };
+        const correction = { ...currentDraft, pending: null, requestId: randomUUID() };
         replace(correction);
         await storage.write(correction).catch(() => {});
         setError(e.message);

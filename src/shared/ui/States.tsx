@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
 import { AlertCircleIcon } from "@/shared/ui/icons/AlertCircleIcon";
 
-// Los estados de una pantalla de trabajo (plan maestro §6.2, con el aspecto de ADR-163; tramo R6-C):
-// cargando, vacío y error con reintento. El cuarto, el éxito, es un `Banner` o, si es grande, la pantalla
-// de marca. Ninguno trae textos: lo que se lee llega por props.
+// Los estados de una pantalla de trabajo (ADR-163): cargando, vacío y error con reintento. El cuarto,
+// el éxito, es un `Banner` o, si es grande, la pantalla de marca. Ninguno trae textos: llegan por props.
 
 /** Un bloque gris que guarda el lugar de lo que todavía no llega. No se anima con movimiento reducido. */
 export function Skeleton({ className = "" }: { className?: string }) {
@@ -70,19 +69,9 @@ export function LoadingState({
 
 type TitleTag = "p" | "h1" | "h2" | "h3";
 
-/** El título de un estado: un párrafo dentro de una sección, o el `h1` cuando el estado es la pantalla. */
-function StateTitle({
-  as: Tag = "p",
-  children,
-}: {
-  as?: TitleTag | undefined;
-  children: ReactNode;
-}) {
-  return <Tag className={Tag === "h1" ? "titulo-pantalla" : "titulo-tarjeta"}>{children}</Tag>;
-}
-
 type StateProps = {
   title: ReactNode;
+  /** Un párrafo dentro de una sección, o el `h1` cuando el estado es la pantalla. */
   titleAs?: TitleTag;
   description?: ReactNode;
   action?: ReactNode;
@@ -95,7 +84,7 @@ function StateBlock({
   icon,
   tile,
   title,
-  titleAs,
+  titleAs: Title = "p",
   description,
   action,
   className = "",
@@ -110,7 +99,7 @@ function StateBlock({
           {icon}
         </span>
       ) : null}
-      <StateTitle as={titleAs}>{title}</StateTitle>
+      <Title className={Title === "h1" ? "titulo-pantalla" : "titulo-tarjeta"}>{title}</Title>
       {description ? (
         <p className="max-w-prose text-secundario text-tinta-secundaria">{description}</p>
       ) : null}

@@ -10,8 +10,8 @@ import { Section } from "../_ui/Section";
 
 export const metadata: Metadata = { title: tList("T-5016")[0] };
 
-function Persona({ item, alumni }: { item: MentorshipPerson; alumni: string }) {
-  const detail = item.alumni ? [alumni, ...item.committees] : item.committees;
+function PersonCard({ item, alumniLabel }: { item: MentorshipPerson; alumniLabel: string }) {
+  const detail = item.alumni ? [alumniLabel, ...item.committees] : item.committees;
   return (
     <li className="flex flex-col gap-1 rounded-tarjeta bg-superficie p-4">
       <span className="font-semibold">{item.name}</span>
@@ -22,26 +22,26 @@ function Persona({ item, alumni }: { item: MentorshipPerson; alumni: string }) {
   );
 }
 
-export default async function PadrinosPage() {
+export default async function MentorshipsPage() {
   const actor = await requireActor("/app/padrinos");
   const { mentor, mentees } = await mentorshipsFor(actor.personId);
-  const [titulo, intro, tuPadrino, tusAhijados, egresado, vacio] = tList("T-5016");
+  const [title, intro, mentorTitle, menteesTitle, alumniLabel, empty] = tList("T-5016");
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <PageHeader title={titulo} intro={intro} />
-      {!mentor && mentees.length === 0 ? <p className="text-tinta-secundaria">{vacio}</p> : null}
+      <PageHeader title={title} intro={intro} />
+      {!mentor && mentees.length === 0 ? <p className="text-tinta-secundaria">{empty}</p> : null}
       {mentor ? (
-        <Section id="padrinos-padrino" title={tuPadrino}>
+        <Section id="padrinos-padrino" title={mentorTitle}>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            <Persona item={mentor} alumni={egresado} />
+            <PersonCard item={mentor} alumniLabel={alumniLabel} />
           </ul>
         </Section>
       ) : null}
       {mentees.length > 0 ? (
-        <Section id="padrinos-ahijados" title={tusAhijados}>
+        <Section id="padrinos-ahijados" title={menteesTitle}>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {mentees.map((item) => (
-              <Persona key={item.personId} item={item} alumni={egresado} />
+              <PersonCard key={item.personId} item={item} alumniLabel={alumniLabel} />
             ))}
           </ul>
         </Section>

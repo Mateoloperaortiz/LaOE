@@ -5,12 +5,12 @@ import { ChevronRightIcon } from "@/shared/ui/icons/ChevronRightIcon";
 
 export function RequestMenu({
   options,
-  pending,
-  href,
+  pendingKinds,
+  hrefFor,
 }: {
   options: readonly { type: string; kind: RequestKind; title: string; label: string }[];
-  pending: ReadonlySet<RequestKind>;
-  href: (extra: Record<string, string>) => string;
+  pendingKinds: ReadonlySet<RequestKind>;
+  hrefFor: (extra: Record<string, string>) => string;
 }) {
   return (
     <section aria-labelledby="new-request" className="flex flex-col gap-4">
@@ -23,12 +23,12 @@ export function RequestMenu({
         {options.map((option) => (
           <li key={option.type} className="min-w-0">
             <Link
-              href={href({ tipo: option.type })}
+              href={hrefFor({ tipo: option.type })}
               className="flex min-h-14 items-center justify-between gap-3 rounded-control px-4 py-3 text-titulo no-underline hover:bg-relleno"
             >
               <span className="flex flex-col gap-1">
                 <span className="font-semibold">{option.title}</span>
-                {pending.has(option.kind) ? (
+                {pendingKinds.has(option.kind) ? (
                   <span className="text-sm text-tinta-suave">
                     {t("T-891", { tipo: option.label })}
                   </span>

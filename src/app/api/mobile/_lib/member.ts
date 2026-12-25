@@ -2,7 +2,7 @@ import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { loadAgenda } from "@/app/_reads/agenda";
 import { asksForEvaluation, isUrgentNotice, noticeText } from "@/app/app/_ui/avisos";
 import { loadMemberHome } from "@/app/app/_ui/home-data";
-import { cargoEnComite } from "@/app/app/_ui/PersonaTarjeta";
+import { roleInCommittee } from "@/app/app/_ui/PersonaTarjeta";
 import { TODO_KINDS } from "@/app/app/_ui/today-items";
 import { getEnv } from "@/env";
 import { INBOX_FILTER_KEYS, kindFilter, listInbox } from "@/modules/comms";
@@ -245,9 +245,9 @@ function permanenceSection(personId: string, home: Home): MobileSection[] {
       href: asksForEvaluation(notice) ? "/admin/permanencia/evaluaciones" : undefined,
     })),
     ...result.results.map((item) => {
-      const committeeName = committeeNames.get(item.committeeId) ?? "",
-        { threshold } = item,
-        n = Math.round(item.total);
+      const committeeName = committeeNames.get(item.committeeId) ?? "";
+      const { threshold } = item;
+      const n = Math.round(item.total);
       return {
         ...textRow(item.committeeId, t("T-064", { comité: committeeName, n, umbral: threshold })),
         progress: {
@@ -300,16 +300,19 @@ export async function homeScreen(actor: Actor): Promise<MobileScreen> {
   const { mine, unread, announcements, participationAllowed: allowed, doneSteps, goal } = data;
   const { term, committees } = mine;
   const [bell, one, many] = tList("T-4889");
+  const unreadText = unread === 1 ? one : many;
   return {
     title: t("T-060", { "nombre preferido": actor.name }),
     subtitle: term?.code,
     home: {
       unread,
-      unreadLabel: unread ? (unread === 1 ? one : many).replace("{n}", String(unread)) : bell,
-      ...(term ? { balance: { label: t("T-065", { n: data.saldo }), linkLabel: t("T-555") } } : {}),
+      unreadLabel: unread ? unreadText.replace("{n}", String(unread)) : bell,
+      ...(term
+        ? { balance: { label: t("T-065", { n: data.balance }), linkLabel: t("T-555") } }
+        : {}),
     },
     sections: [
-      ...(data.siguiente ? [nextSection(data.siguiente, allowed)] : []),
+      ...(data.nextItem ? [nextSection(data.nextItem, allowed)] : []),
       ...tasksSection(data),
       ...filledSection(
         "done",
@@ -334,7 +337,7 @@ export async function homeScreen(actor: Actor): Promise<MobileScreen> {
           link(
             `/app/comites/${c.committeeSlug}`,
             c.committeeName,
-            cargoEnComite(c, c.committeeName),
+            roleInCommittee(c, c.committeeName),
           ),
         ),
       ),
@@ -442,11 +445,11 @@ export async function profileScreen(actor: Actor): Promise<MobileScreen> {
 export async function inboxScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const filter = INBOX_FILTER_KEYS.find((k) => k === url.searchParams.get("tipo")) ?? null;
   const items = await listInbox(actor.personId, filter);
-  const [title, subtitle] = tList("T-4884"),
-    [all, mark, unread] = tList("T-4887"),
-    [empty, emptyText] = tList("T-4888");
+  const [title, subtitle] = tList("T-4884");
+  const [all, mark, unread] = tList("T-4887");
+  const [empty, emptyText] = tList("T-4888");
   const labels = tLabels("T-4886", INBOX_FILTER_KEYS);
-  const base = "/app/avisos";
+  const inboxPath = "/app/avisos";
   return {
     title,
     subtitle,
@@ -455,8 +458,8 @@ export async function inboxScreen(actor: Actor, url: URL): Promise<MobileScreen>
         id: "filters",
         title: t("T-4885"),
         rows: [
-          link(base, all),
-          ...INBOX_FILTER_KEYS.map((k) => link(`${base}?tipo=${k}`, labels[k])),
+          link(inboxPath, all),
+          ...INBOX_FILTER_KEYS.map((k) => link(`${inboxPath}?tipo=${k}`, labels[k])),
         ],
       },
       ...(items.some((i) => !i.readAt)

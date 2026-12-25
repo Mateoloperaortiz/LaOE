@@ -69,11 +69,8 @@ function fitsPurpose(
 function loanWindow(input: LoanInput, eventStartsOn: string, now: Date) {
   const isEvent = input.purpose !== "OTHER";
   const startsAt = new Date(input.startsAt);
-  const endsAt = isEvent
-    ? atHourIn(APP_TIME_ZONE, addDays(input.eventEndsOn, 6), 0)
-    : input.returnAt
-      ? new Date(input.returnAt)
-      : null;
+  const returnAt = input.returnAt ? new Date(input.returnAt) : null;
+  const endsAt = isEvent ? atHourIn(APP_TIME_ZONE, addDays(input.eventEndsOn, 6), 0) : returnAt;
   if (
     !endsAt ||
     startsAt >= endsAt ||
@@ -299,8 +296,10 @@ async function confirmedBefore(ctx: CommandContext, input: AllowanceInput): Prom
   return prior.id;
 }
 
-// El bloqueo del aval serializa el consumo entre confirmaciones, aunque los carritos tengan artículos
-// diferentes.
+/**
+ * Comprueba que el aval cubra la reserva; si es un reenvío, devuelve el id de la ya confirmada. El
+ * bloqueo del aval serializa el consumo, aunque los carritos tengan artículos diferentes.
+ */
 export async function checkLoanAllowance(ctx: CommandContext, input: AllowanceInput) {
   const [approval] = await ctx.tx
     .select()
@@ -317,8 +316,8 @@ export async function checkLoanAllowance(ctx: CommandContext, input: AllowanceIn
     approval.endsAt.getTime() !== Date.parse(input.endsAt)
   )
     throw new DomainError(t("T-5192"));
-  const prior = await confirmedBefore(ctx, input);
-  if (prior) return prior;
+  const priorId = await confirmedBefore(ctx, input);
+  if (priorId) return priorId;
   const used = await consumedQuantities(approval.id, ctx.tx);
   for (const requested of input.lines) {
     const limit = approval.lines.find((line) => line.itemId === requested.itemId)?.quantity ?? 0;

@@ -103,7 +103,7 @@ export function detectMapping(headers: string[]): Array<RosterColumn | null> {
   });
 }
 
-export interface RosterRowInput {
+interface RosterRowInput {
   row: number;
   values: Partial<Record<RosterColumn, string>>;
 }
@@ -175,7 +175,7 @@ export function parseStatus(raw: string): { status: RosterStatus; probation: boo
   return STATUS_WORDS[normalizeText(raw)] ?? null;
 }
 
-export function splitList(raw: string): string[] {
+function splitList(raw: string): string[] {
   return raw
     .split(/[,;]/)
     .map((item) => item.trim())
@@ -193,29 +193,29 @@ function tally(values: string[]): Map<string, number> {
 
 /** Coeficiente de Dice sobre bigramas: sugerencia de sigla parecida. */
 export function similarity(a: string, b: string): number {
-  const x = normalizeText(a);
-  const y = normalizeText(b);
-  if (x === y) {
+  const normalizedA = normalizeText(a);
+  const normalizedB = normalizeText(b);
+  if (normalizedA === normalizedB) {
     return 1;
   }
-  if (x.length < 2 || y.length < 2) {
+  if (normalizedA.length < 2 || normalizedB.length < 2) {
     return 0;
   }
   const bigrams = (value: string) =>
     tally(Array.from({ length: value.length - 1 }, (_, i) => value.slice(i, i + 2)));
-  const left = bigrams(x);
-  const right = bigrams(y);
+  const left = bigrams(normalizedA);
+  const right = bigrams(normalizedB);
   let shared = 0;
   for (const [key, n] of left) {
     shared += Math.min(n, right.get(key) ?? 0);
   }
-  return (2 * shared) / (x.length - 1 + (y.length - 1));
+  return (2 * shared) / (normalizedA.length - 1 + (normalizedB.length - 1));
 }
 
-export function suggestCommittee(sigla: string, candidates: string[]): string | null {
+export function suggestCommittee(acronym: string, candidates: string[]): string | null {
   let best: { value: string; score: number } | null = null;
   for (const candidate of candidates) {
-    const score = similarity(sigla, candidate);
+    const score = similarity(acronym, candidate);
     if (score > 0.4 && (best === null || score > best.score)) {
       best = { value: candidate, score };
     }
@@ -231,7 +231,7 @@ export interface RosterCommittee {
   status: "ACTIVE" | "INACTIVE" | "ON_TRIAL";
 }
 
-export interface RosterRole {
+interface RosterRole {
   code: string;
   label: string;
   /** Retirado del catálogo de comités (ADR-060); el roster lo traduce a `replacedByCode`. */
@@ -257,7 +257,7 @@ export interface ParsedCommittee {
   committeeId: string;
   slug: string;
   name: string;
-  /** Cargo principal (el primero de la lista), para quien todavía lee uno solo. */
+  /** Cargo principal: el primero que ya está en el catálogo o, si ninguno está, el primero. */
   roleCode: string;
   /** Todos los cargos de la persona en ese comité, titulares o codirecciones (ADR-058). */
   roles: ParsedRole[];
@@ -265,19 +265,19 @@ export interface ParsedCommittee {
   newRoleLabel?: string;
 }
 
-export interface ParsedRole {
+interface ParsedRole {
   roleCode: string;
   coDirector: boolean;
   /** Cargo que no está en el catálogo: se crea al aplicar (T-486). */
   newLabel?: string;
 }
 
-export interface RoleLabelAssignment {
+interface RoleLabelAssignment {
   label: string;
   coDirector: boolean;
 }
 
-export interface ValidatedRow {
+interface ValidatedRow {
   row: number;
   email: string | null;
   values: Partial<Record<RosterColumn, string>>;
@@ -300,7 +300,7 @@ export interface ValidatedRow {
   warnings: string[];
 }
 
-export interface RosterValidation {
+interface RosterValidation {
   rows: ValidatedRow[];
   updateMode: boolean;
   missingRequired: RosterColumn[];
@@ -308,7 +308,7 @@ export interface RosterValidation {
   unknownRoles: string[];
 }
 
-export function roleCodeFromLabel(label: string): string {
+function roleCodeFromLabel(label: string): string {
   return (
     normalizeHeader(label)
       .replace(/[^A-Z0-9]+/g, "_")
@@ -325,8 +325,8 @@ function findRole(label: string, roles: RosterRole[]): RosterRole | null {
   );
 }
 
-function findCommittee(sigla: string, committees: RosterCommittee[]): RosterCommittee | null {
-  const wanted = normalizeText(sigla);
+function findCommittee(acronym: string, committees: RosterCommittee[]): RosterCommittee | null {
+  const wanted = normalizeText(acronym);
   return (
     committees.find(
       (item) => normalizeText(item.slug) === wanted || normalizeText(item.name) === wanted,
@@ -351,9 +351,9 @@ export function parseRoleAssignments(
   };
   for (const part of splitList(raw)) {
     // "Codirección de Financiero de PIXEL": con o sin tilde, con o sin guion.
-    const co = part.match(/^co-?direcci[oó]n\s+(?:de|del)\s+(.+)$/i);
-    const rest = co ? (co[1] ?? "").trim() : part;
-    const coDirector = co !== null;
+    const coDirection = part.match(/^co-?direcci[oó]n\s+(?:de|del)\s+(.+)$/i);
+    const rest = coDirection ? (coDirection[1] ?? "").trim() : part;
+    const coDirector = coDirection !== null;
     const match = rest.match(/^(.+?)\s+(?:de|del|en)\s+(.+)$/i);
     if (match) {
       const target = findCommittee((match[2] ?? "").trim(), committees);
@@ -398,10 +398,12 @@ function text(index: number, values: CopyValues = {}): string {
   return fillCopy(errorTexts[index] ?? "", values);
 }
 
-function unknownCommittee(sigla: string, committees: RosterCommittee[]): string {
+function unknownCommittee(acronym: string, committees: RosterCommittee[]): string {
   // Una sigla mal escrita se sugiere solo contra comités vivos.
-  const siglas = committees.filter((item) => item.status !== "INACTIVE").map((item) => item.slug);
-  return text(2, { sigla, sugerencia: suggestCommittee(sigla, siglas) ?? "—" });
+  const liveAcronyms = committees
+    .filter((item) => item.status !== "INACTIVE")
+    .map((item) => item.slug);
+  return text(2, { sigla: acronym, sugerencia: suggestCommittee(acronym, liveAcronyms) ?? "—" });
 }
 
 /** El correo de una fila como se guarda, o `null` si no lo trae. */
@@ -480,16 +482,16 @@ function readStatus(row: ValidatedRow, current: ExistingPerson | undefined): voi
   }
   row.status = parsed.status;
   row.probation = parsed.probation;
-  const nombre = rowDisplayName(row, current);
+  const displayName = rowDisplayName(row, current);
   if (parsed.status === "HONORARY" && honoraryRejected(current)) {
-    row.errors.push(t("T-3265", { nombre }));
+    row.errors.push(t("T-3265", { nombre: displayName }));
   }
   if (
     parsed.status !== "INACTIVE" &&
     current?.status === "INACTIVE" &&
     current.endReason === "EXPULSION"
   ) {
-    row.warnings.push(t("T-2208", { nombre }));
+    row.warnings.push(t("T-2208", { nombre: displayName }));
   }
 }
 
@@ -516,10 +518,10 @@ function listedCommittees(
 ): RosterCommittee[] {
   const { errors, warnings } = row;
   const listed = new Set<RosterCommittee>();
-  for (const sigla of splitList(raw)) {
-    const target = findCommittee(sigla, catalog.committees);
+  for (const acronym of splitList(raw)) {
+    const target = findCommittee(acronym, catalog.committees);
     if (!target) {
-      errors.push(unknownCommittee(sigla, catalog.committees));
+      errors.push(unknownCommittee(acronym, catalog.committees));
     } else if (target.status === "INACTIVE") {
       errors.push(t("T-2619", { sigla: target.name }));
     } else {
@@ -749,7 +751,7 @@ export interface ExistingPerson {
 }
 
 /** Los cargos de una pertenencia existente, derivados del principal cuando la lectura no los trae. */
-export function existingRoles(
+function existingRoles(
   item: Pick<ExistingPerson["committees"][number], "roleCode" | "roles">,
 ): ParsedRole[] {
   if (item.roles) {
@@ -807,7 +809,7 @@ function honoraryRejected(current: ExistingPerson | undefined): boolean {
 
 export type DiffGroup = "NEW" | "CHANGED" | "UNCHANGED" | "ERROR";
 
-export interface DiffRow {
+interface DiffRow {
   row: ValidatedRow;
   group: DiffGroup;
   changes: RosterColumn[];

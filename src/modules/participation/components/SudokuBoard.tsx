@@ -157,7 +157,6 @@ function Grid({ run, play, selected, onSelect }: GridProps) {
                 ref={(node) => {
                   cells.current[cell] = node;
                 }}
-                // Foco itinerante: la grilla es una sola parada de tabulador.
                 tabIndex={isSelected ? 0 : -1}
                 aria-label={cellLabel(cell, view)}
                 aria-selected={isSelected}
@@ -259,7 +258,7 @@ export function SudokuBoard({ run, play, paused, locked, onMove, onUndo, onAnnou
     onMove(next, moveText(action, next.values, run.solution));
   }
 
-  function digit(value: number) {
+  function enterDigit(value: number) {
     act({ type: pencil ? "note" : "digit", cell: selected, digit: value });
   }
 
@@ -296,7 +295,7 @@ export function SudokuBoard({ run, play, paused, locked, onMove, onUndo, onAnnou
     if (event.metaKey || event.ctrlKey) return;
     if (/^[1-9]$/.test(event.key)) {
       event.preventDefault();
-      digit(Number(event.key));
+      enterDigit(Number(event.key));
     } else if (event.key === "Backspace" || event.key === "Delete" || event.key === "0") {
       event.preventDefault();
       erase();
@@ -314,7 +313,7 @@ export function SudokuBoard({ run, play, paused, locked, onMove, onUndo, onAnnou
 
         <fieldset disabled={disabled} className="flex flex-col gap-2 border-0 p-0">
           <legend className="sr-only">{t("T-2700")}</legend>
-          <DigitKeys values={play.values} pencil={pencil} onDigit={digit} />
+          <DigitKeys values={play.values} pencil={pencil} onDigit={enterDigit} />
           <div className={`grid gap-2 ${run.assisted ? "grid-cols-4" : "grid-cols-3"}`}>
             <button type="button" onClick={erase} className={CONTROL}>
               <EraserIcon />

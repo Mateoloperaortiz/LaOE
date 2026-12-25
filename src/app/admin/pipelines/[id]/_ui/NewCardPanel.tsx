@@ -10,7 +10,6 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { createCardAction } from "../actions";
 import type { NewCardChoices } from "./card-data";
 
-/** Tarjeta nueva: el buscador de personas y el formulario con el sujeto que se elija. */
 export function NewCardPanel({
   pipelineId,
   q,

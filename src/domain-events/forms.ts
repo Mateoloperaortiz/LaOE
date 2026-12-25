@@ -1,8 +1,6 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Eventos que emite `forms`.
-
 const id = z.string().min(1);
 
 /** Una respuesta inscribió a la persona en una edición de un macroevento. */

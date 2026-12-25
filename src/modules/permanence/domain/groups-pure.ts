@@ -12,10 +12,10 @@ function normalizeHeader(value: string): string {
 
 export function parseGroupCsv(text: string): string[] {
   const rows = parseCsv(text);
-  if (rows.length === 0) {
+  const [header] = rows;
+  if (!header) {
     return [];
   }
-  const header = rows[0] ?? [];
   let column = header.findIndex((cell) =>
     ["correo", "email", "correo institucional", "e-mail"].includes(normalizeHeader(cell)),
   );

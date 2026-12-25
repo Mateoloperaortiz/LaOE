@@ -69,14 +69,14 @@ export interface ParsedStaffRow {
 }
 
 /** Quién puede ser líder: tiene que poder entrar a registrar (ADR-051). */
-const LEADER = new Set(["ACTIVE", "HONORARY"]);
+const LEADER_STATUS_SET = new Set(["ACTIVE", "HONORARY"]);
 /** Quién puede ser apoyo: el apoyo no da acceso, así que la licencia no estorba (ADR-102). */
 export const SUPPORT_STATUSES = ["ACTIVE", "HONORARY", "ON_LEAVE"] as const;
-const SUPPORT = new Set<string>(SUPPORT_STATUSES);
+const SUPPORT_STATUS_SET = new Set<string>(SUPPORT_STATUSES);
 
 /** Si una membresía en ese estado admite esa función. */
 export function canHoldStaffRole(role: StaffSheetRole, status: string): boolean {
-  return (role === "LEADER" ? LEADER : SUPPORT).has(status);
+  return (role === "LEADER" ? LEADER_STATUS_SET : SUPPORT_STATUS_SET).has(status);
 }
 
 // --- Lectura del texto ---------------------------------------------------------------------------
@@ -186,9 +186,9 @@ function baseNumber(cell: string): number | undefined {
 
 type DayBaseMatch = { kind: "OK"; base: StaffBase } | { kind: "OTHER_DAY" } | { kind: "MISSING" };
 
-/** La base número `n` de la jornada: la que se llama «Base N» y si no, la del puesto N. El viernes también
- *  vale la numeración de las fichas, del 16 al 30. Un número que solo existe en la otra jornada se
- *  reporta aparte, para que pegar el jueves en el viernes no pase. */
+/** La base número `n` de la jornada: la que se llama «Base N» y si no, la del puesto N; el viernes, la
+ *  del puesto N − 15, porque las fichas numeran del 16 al 30. Un número que solo existe en la otra
+ *  jornada se reporta aparte, para que pegar el jueves en el viernes no pase. */
 export function resolveDayBase(bases: readonly StaffBase[], day: Day, n: number): DayBaseMatch {
   const find = (which: Day) => {
     const own = bases.filter((base) => base.day === which);
@@ -250,9 +250,8 @@ function partialMatch(sheet: readonly string[], member: readonly string[]): bool
 }
 
 function bigrams(value: string): string[] {
-  const text = value.replace(/\s+/g, " ");
-  return Array.from({ length: Math.max(text.length - 1, 0) }, (_, index) =>
-    text.slice(index, index + 2),
+  return Array.from({ length: Math.max(value.length - 1, 0) }, (_, index) =>
+    value.slice(index, index + 2),
   );
 }
 
@@ -289,7 +288,7 @@ export function resolvePerson(cell: string, directory: StaffDirectory): PersonMa
   if (value.includes("@")) {
     const member = directory.byEmail.get(value.toLowerCase());
     if (!member) return { kind: "NOT_FOUND", suggestions: [] };
-    if (!SUPPORT.has(member.status)) return { kind: "INACTIVE", name: member.fullName };
+    if (!SUPPORT_STATUS_SET.has(member.status)) return { kind: "INACTIVE", name: member.fullName };
     return { kind: "EMAIL", member };
   }
   const sheet = nameWords(value);
@@ -325,12 +324,13 @@ export function resolvePerson(cell: string, directory: StaffDirectory): PersonMa
 /** La primera fila puede ser el encabezado («Persona», «Base», «Función»); si se copió desde más
  *  arriba, lo de antes del encabezado (el título de la hoja) no cuenta. */
 function headerIndex(rows: ReadonlyArray<{ cells: string[] }>): number {
-  const within = rows.slice(0, 5);
-  return within.findIndex(
-    (row) =>
-      ["persona", "nombre"].includes(cellWords(row.cells[0] ?? "")) &&
-      ["funcion", "rol"].includes(cellWords(row.cells[2] ?? "")),
-  );
+  return rows
+    .slice(0, 5)
+    .findIndex(
+      (row) =>
+        ["persona", "nombre"].includes(cellWords(row.cells[0] ?? "")) &&
+        ["funcion", "rol"].includes(cellWords(row.cells[2] ?? "")),
+    );
 }
 
 /** Una fila con el número de su base: propio o el que venía bajando. */
@@ -490,15 +490,13 @@ type LeaderWarning =
   | { kind: "MANY_LEADERS"; baseId: string; n: number };
 
 export function leaderWarnings(
-  dayBases: ReadonlyArray<Pick<StaffBase, "id" | "orderIndex">>,
+  dayBases: ReadonlyArray<Pick<StaffBase, "id">>,
   desired: readonly DesiredStaffRow[],
 ): LeaderWarning[] {
-  return [...dayBases]
-    .sort((a, b) => a.orderIndex - b.orderIndex)
-    .flatMap((base): LeaderWarning[] => {
-      const leaders = desired.filter((row) => row.baseId === base.id && row.role === "LEADER");
-      if (leaders.length === 0) return [{ kind: "NO_LEADER", baseId: base.id }];
-      if (leaders.length > 1) return [{ kind: "MANY_LEADERS", baseId: base.id, n: leaders.length }];
-      return [];
-    });
+  return dayBases.flatMap((base): LeaderWarning[] => {
+    const leaders = desired.filter((row) => row.baseId === base.id && row.role === "LEADER");
+    if (leaders.length === 0) return [{ kind: "NO_LEADER", baseId: base.id }];
+    if (leaders.length > 1) return [{ kind: "MANY_LEADERS", baseId: base.id, n: leaders.length }];
+    return [];
+  });
 }

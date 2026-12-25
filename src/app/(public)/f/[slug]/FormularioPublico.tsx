@@ -11,9 +11,7 @@ import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { submitAction } from "./actions";
 import { initialSubmitState, type SubmitState } from "./state";
 
-// Formulario propio en el navegador: controles nativos, errores por campo y campo trampa oculto.
-
-interface FormularioPublicoProps {
+interface SubmissionFormProps {
   slug: string;
   fields: FormField[];
   isPublic: boolean;
@@ -79,7 +77,7 @@ function IdentityFields({ state, baseId }: { state: SubmitState; baseId: string 
   );
 }
 
-export function FormularioPublico(props: FormularioPublicoProps) {
+export function SubmissionForm(props: SubmissionFormProps) {
   const [state, action, pending] = useGuardedActionState<SubmitState, FormData>(
     submitAction,
     initialSubmitState,

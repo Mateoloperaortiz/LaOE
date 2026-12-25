@@ -1,6 +1,6 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import type { CommandContext, Executor } from "@/db/tx";
+import type { CommandContext } from "@/db/tx";
 import { getEnv } from "@/env";
 import { t } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
@@ -53,8 +53,8 @@ function countFailure(ip: string | null | undefined, now: Date): void {
   if (!ip) return;
   // Se sueltan las IP que ya salieron de la ventana (ADR-122): la que falla y no vuelve dejaría su
   // entrada hasta el reinicio.
-  for (const [other, times] of failuresByIp) {
-    if (recentFailures(times, now).length === 0) failuresByIp.delete(other);
+  for (const [otherIp, times] of failuresByIp) {
+    if (recentFailures(times, now).length === 0) failuresByIp.delete(otherIp);
   }
   failuresByIp.set(ip, [...recentFailures(failuresByIp.get(ip) ?? [], now), now.getTime()]);
 }
@@ -102,7 +102,7 @@ async function teamOfCode(ctx: CommandContext, rawCode: string) {
 export async function enterHub(
   ctx: CommandContext,
   rawCode: string,
-  accept: number | null = null,
+  accept: number | null,
   now = new Date(),
 ): Promise<EnterHubResult> {
   const ip = ctx.actor.ip;
@@ -168,12 +168,9 @@ export interface HubTeam {
 }
 
 /** El equipo de la sesión, o `null` si ya no vale y el hub vuelve a pedir el código. */
-export async function getHubTeam(
-  session: HubSession | null,
-  exec: Executor = getDb(),
-): Promise<HubTeam | null> {
+export async function getHubTeam(session: HubSession | null): Promise<HubTeam | null> {
   if (!session) return null;
-  const [row] = await exec
+  const [row] = await getDb()
     .select({
       competitionId: competition.id,
       competitionName: competition.name,

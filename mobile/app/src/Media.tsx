@@ -83,7 +83,7 @@ export function PhotoField({
   disabled,
 }: {
   asset?: ImagePickerAsset;
-  choose: (a: ImagePickerAsset) => void;
+  choose: (asset: ImagePickerAsset) => void;
   disabled: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);

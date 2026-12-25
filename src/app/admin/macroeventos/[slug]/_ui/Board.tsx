@@ -1,6 +1,6 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { ElectionGuidance } from "@/modules/people/components/ElectionGuidance";
-import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { codedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
@@ -25,7 +25,7 @@ function Seat({
   coDirector: boolean;
   row: Appointment | undefined;
 }) {
-  const quitar = tList("T-2270")[3];
+  const removeLabel = tList("T-2270")[3];
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
       <div>
@@ -43,9 +43,9 @@ function Seat({
           <AdminSubmitButton
             className="min-h-11 min-w-11 underline"
             type="submit"
-            aria-label={`${quitar} · ${row.fullName}`}
+            aria-label={`${removeLabel} · ${row.fullName}`}
           >
-            {quitar}
+            {removeLabel}
           </AdminSubmitButton>
         </MacroForm>
       ) : null}
@@ -62,8 +62,8 @@ function AppointForm({
   roles: Role[];
   members: Member[];
 }) {
-  const [cargo, persona] = tList("T-2270");
-  const [excepcion, ayuda] = tList("T-2283");
+  const [roleFieldLabel, personLabel] = tList("T-2270");
+  const [exceptionLabel, exceptionHelp] = tList("T-2283");
   return (
     <section aria-labelledby="nombrar" className="flex flex-col gap-4">
       <h2 id="nombrar" className="text-display-md">
@@ -77,16 +77,21 @@ function AppointForm({
       >
         <SelectField
           id="roleCode"
-          label={cargo}
+          label={roleFieldLabel}
           name="roleCode"
           required
           defaultValue=""
           blank="—"
           options={codedOptions(roles)}
         />
-        <MemberSelect members={members} name="personId" label={persona} />
-        <Casilla id="coDirector" name="coDirector" label={t("T-2153")} />
-        <TextField id="overrideReason" label={excepcion} help={ayuda} name="overrideReason" />
+        <MemberSelect members={members} name="personId" label={personLabel} />
+        <AdminCheckbox id="coDirector" name="coDirector" label={t("T-2153")} />
+        <TextField
+          id="overrideReason"
+          label={exceptionLabel}
+          help={exceptionHelp}
+          name="overrideReason"
+        />
         <AdminSubmitButton className="boton-primario self-start" type="submit">
           {t("T-2374")}
         </AdminSubmitButton>

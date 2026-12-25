@@ -7,8 +7,8 @@ import { t } from "../copy";
 import { changeQueue } from "./hostQueue";
 import { type ReturnLoan, reminderTime, returnSchedule } from "./returnSchedule";
 
-const store = "oe.return-reminders.v1";
-const channel = "oe-returns";
+const storageKey = "oe.return-reminders.v1";
+const channelId = "oe-returns";
 const prefix = (personId: string) => `oe.return:${origin}:${personId}:`;
 const listeners = new Set<() => void>();
 let selection: string[] | null = null;
@@ -19,27 +19,25 @@ let refreshSelection: (() => void) | undefined;
 export function refreshLoanReminders() {
   if (selection?.length) refreshSelection?.();
 }
-const atomic = <T>(run: () => Promise<T>) => changeQueue(store, run);
+const atomic = <T>(run: () => Promise<T>) => changeQueue(storageKey, run);
 function notify(ids: string[]) {
   selection = ids;
   for (const fn of listeners) fn();
 }
-async function read() {
-  if (selection === null) {
-    const value: unknown = JSON.parse((await AsyncStorage.getItem(store)) ?? "[]");
-    if (
-      !Array.isArray(value) ||
-      !value.every((id: unknown) => typeof id === "string" && id.startsWith("oe.return:"))
-    )
-      throw new Error(t("T-5275"));
-    notify(value);
-    return value as string[];
-  }
-  return selection;
+async function read(): Promise<string[]> {
+  if (selection !== null) return selection;
+  const value: unknown = JSON.parse((await AsyncStorage.getItem(storageKey)) ?? "[]");
+  if (
+    !Array.isArray(value) ||
+    !value.every((id: unknown) => typeof id === "string" && id.startsWith("oe.return:"))
+  )
+    throw new Error(t("T-5275"));
+  notify(value);
+  return value;
 }
 async function save(ids: string[]) {
-  if (ids.length) await AsyncStorage.setItem(store, JSON.stringify(ids));
-  else await AsyncStorage.removeItem(store);
+  if (ids.length) await AsyncStorage.setItem(storageKey, JSON.stringify(ids));
+  else await AsyncStorage.removeItem(storageKey);
   notify(ids);
 }
 export function useLoanReminderEnabled(personId: string, id: string) {
@@ -52,13 +50,13 @@ function subscribe(fn: () => void) {
   };
 }
 async function cancel(identifier: string) {
-  const n = await import("expo-notifications");
-  await n.cancelScheduledNotificationAsync(identifier);
-  await n.dismissNotificationAsync(identifier);
+  const notifications = await import("expo-notifications");
+  await notifications.cancelScheduledNotificationAsync(identifier);
+  await notifications.dismissNotificationAsync(identifier);
 }
 async function schedule(identifier: string, endsAt: string) {
-  const n = await import("expo-notifications");
-  await n.scheduleNotificationAsync({
+  const notifications = await import("expo-notifications");
+  await notifications.scheduleNotificationAsync({
     identifier,
     content: {
       title: t("T-5272"),
@@ -67,25 +65,32 @@ async function schedule(identifier: string, endsAt: string) {
       data: { path: "/app/inventario?devoluciones=1", endsAt },
     },
     trigger: {
-      type: n.SchedulableTriggerInputTypes.DATE,
+      type: notifications.SchedulableTriggerInputTypes.DATE,
       date: new Date(reminderTime(endsAt)),
-      channelId: channel,
+      channelId: channelId,
     },
   });
 }
 async function askPermission() {
-  const n = await import("expo-notifications");
+  const notifications = await import("expo-notifications");
   if (Platform.OS === "android") {
-    await n.setNotificationChannelAsync(channel, {
+    await notifications.setNotificationChannelAsync(channelId, {
       name: t("T-5272"),
-      importance: n.AndroidImportance.DEFAULT,
+      importance: notifications.AndroidImportance.DEFAULT,
     });
-    if ((await n.getNotificationChannelAsync(channel))?.importance === n.AndroidImportance.NONE)
+    if (
+      (await notifications.getNotificationChannelAsync(channelId))?.importance ===
+      notifications.AndroidImportance.NONE
+    )
       throw new Error(t("T-5274"));
   }
-  let p = await n.getPermissionsAsync();
-  if (!p.granted && p.canAskAgain) p = await n.requestPermissionsAsync();
-  if (!p.granted && p.ios?.status !== n.IosAuthorizationStatus.PROVISIONAL)
+  let permission = await notifications.getPermissionsAsync();
+  if (!permission.granted && permission.canAskAgain)
+    permission = await notifications.requestPermissionsAsync();
+  if (
+    !permission.granted &&
+    permission.ios?.status !== notifications.IosAuthorizationStatus.PROVISIONAL
+  )
     throw new Error(t("T-5274"));
 }
 export async function setLoanReminder(personId: string, loan: ReturnLoan, enabled: boolean) {
@@ -142,8 +147,8 @@ async function reconcile(scope: string, selected: string[], loans: ReturnLoan[])
   // Un cambio que el usuario hizo mientras viajaba la consulta tiene prioridad.
   const checked = current.filter((id) => selected.includes(id)).map((id) => id.slice(scope.length));
   if (!checked.length) return;
-  const n = await import("expo-notifications");
-  const pending = (await n.getAllScheduledNotificationsAsync()).filter((r) =>
+  const notifications = await import("expo-notifications");
+  const pending = (await notifications.getAllScheduledNotificationsAsync()).filter((r) =>
     r.identifier.startsWith(scope),
   );
   const plan = returnSchedule(
@@ -158,13 +163,13 @@ async function reconcile(scope: string, selected: string[], loans: ReturnLoan[])
   if (closed.length) await save(current.filter((id) => !closed.includes(id)));
 }
 async function synchronize(personId: string | null, signal: AbortSignal) {
-  const current = () => activeOwner === personId && !signal.aborted;
-  const selected = await atomic(async () => (current() ? keepOwn(personId) : []));
+  const isCurrent = () => activeOwner === personId && !signal.aborted;
+  const selected = await atomic(async () => (isCurrent() ? keepOwn(personId) : []));
   if (!personId || !selected.length || signal.aborted) return;
   const loans = await outstandingLoans(personId, signal);
   if (!loans || signal.aborted) return;
   await atomic(async () => {
-    if (current()) await reconcile(prefix(personId), selected, loans);
+    if (isCurrent()) await reconcile(prefix(personId), selected, loans);
   });
 }
 /** undefined conserva los avisos al abrir sin red; null corresponde a una sesión cerrada o sin acceso. */

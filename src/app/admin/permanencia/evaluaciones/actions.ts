@@ -24,7 +24,6 @@ export async function evaluateAction(formData: FormData): Promise<void> {
       evaluation: formText(formData, "evaluation"),
       note: formText(formData, "note"),
     }),
-    "T-260",
   );
   await attempt(`${back}&grupo=${groupId}`, () => evaluateAs(actor, input, { isAdmin }));
   revalidatePath("/admin/permanencia/evaluaciones");

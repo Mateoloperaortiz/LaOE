@@ -17,17 +17,17 @@ import { publishAction, revokeAction } from "./actions";
 
 export const metadata: Metadata = { title: tList("T-4947")[0] };
 
-export default async function TrayectoriaPage({ searchParams }: PageProps<"/app/yo/trayectoria">) {
+export default async function TrajectoryPage({ searchParams }: PageProps<"/app/yo/trayectoria">) {
   const actor = await requireActor("/app/yo/trayectoria");
   const error = single((await searchParams).error);
   const items = await listTrajectory(actor.personId);
-  const [titulo, intro, vacio] = tList("T-4947");
+  const [title, intro, emptyText] = tList("T-4947");
   const terms = [...new Set(items.map((item) => item.termCode))];
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <PageHeader title={titulo} intro={intro} />
+      <PageHeader title={title} intro={intro} />
       <ErrorNotice>{error}</ErrorNotice>
-      {items.length === 0 ? <p className="text-tinta-secundaria">{vacio}</p> : null}
+      {items.length === 0 ? <p className="text-tinta-secundaria">{emptyText}</p> : null}
       {terms.map((term) => (
         <Section key={term} id={`semestre-${term}`} title={term}>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -43,16 +43,16 @@ export default async function TrayectoriaPage({ searchParams }: PageProps<"/app/
   );
 }
 
-type Trajectory = Awaited<ReturnType<typeof listTrajectory>>[number];
+type TrajectoryItem = Awaited<ReturnType<typeof listTrajectory>>[number];
 
-function TrajectoryEntry({ item }: { item: Trajectory }) {
-  const [publicar, , , , publicada] = tList("T-4948");
+function TrajectoryEntry({ item }: { item: TrajectoryItem }) {
+  const [publishLabel, , , , publishedLabel] = tList("T-4948");
   return (
     <li className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-semibold">{item.title}</span>
         {item.credential ? (
-          <span className="etiqueta-corta text-tinta-secundaria">{publicada}</span>
+          <span className="etiqueta-corta text-tinta-secundaria">{publishedLabel}</span>
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -62,8 +62,8 @@ function TrajectoryEntry({ item }: { item: Trajectory }) {
           <ActionForm action={publishAction}>
             <input type="hidden" name="kind" value={item.kind} />
             <input type="hidden" name="sourceId" value={item.sourceId} />
-            <AdminSubmitButton type="submit" className="boton-primario min-h-11 px-4 py-2 text-sm">
-              {publicar}
+            <AdminSubmitButton className="boton-primario min-h-11 px-4 py-2 text-sm">
+              {publishLabel}
             </AdminSubmitButton>
           </ActionForm>
         )}
@@ -77,16 +77,16 @@ function PublishedActions({
   credential,
 }: {
   title: string;
-  credential: NonNullable<Trajectory["credential"]>;
+  credential: NonNullable<TrajectoryItem["credential"]>;
 }) {
-  const [, despublicar, verPagina, linkedin] = tList("T-4948");
+  const [, unpublishLabel, viewPageLabel, linkedInLabel] = tList("T-4948");
   return (
     <>
       <Link
         href={`/verificar/${credential.publicId}`}
         className="boton-secundario min-h-11 px-4 py-2 text-sm"
       >
-        {verPagina}
+        {viewPageLabel}
       </Link>
       <a
         href={linkedInAddUrl({
@@ -100,12 +100,12 @@ function PublishedActions({
         rel="noopener noreferrer"
         className="boton-primario min-h-11 px-4 py-2 text-sm"
       >
-        {linkedin}
+        {linkedInLabel}
       </a>
       <ActionForm action={revokeAction}>
         <input type="hidden" name="publicId" value={credential.publicId} />
-        <AdminSubmitButton type="submit" className="boton-secundario min-h-11 px-4 py-2 text-sm">
-          {despublicar}
+        <AdminSubmitButton className="boton-secundario min-h-11 px-4 py-2 text-sm">
+          {unpublishLabel}
         </AdminSubmitButton>
       </ActionForm>
     </>

@@ -15,12 +15,12 @@ import { computePerson } from "./permanence-pure";
 import type { CriterionResult } from "./permanence-types";
 import { lockTermSnapshots, saveSnapshot } from "./snapshots";
 
-const id = z.string().regex(/^[a-z0-9-]+$/);
+const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 export const permanenceBonusInputSchema = z.object({
-  termId: id,
-  personId: id,
+  termId: idSchema,
+  personId: idSchema,
   ruleIds: z
-    .array(id)
+    .array(idSchema)
     .min(1)
     .max(MAX_INPUT_COLLECTION_ITEMS)
     .refine((ids) => new Set(ids).size === ids.length),
@@ -141,10 +141,10 @@ async function grantBonus(ctx: CommandContext, input: BonusInput): Promise<void>
     .flatMap((group) => group.criteria)
     .filter((criterion) => selected.has(criterion.ruleId));
   if (allocations.length !== selected.size) throw new DomainError(t("T-4866"));
-  const required = allocations.reduce((sum, criterion) => sum + criterion.missing, 0);
-  if (Math.round(total * 100) !== required) {
+  const requiredHundredths = allocations.reduce((sum, criterion) => sum + criterion.missing, 0);
+  if (Math.round(total * 100) !== requiredHundredths) {
     throw new DomainError(
-      t("T-4865", { n: new Intl.NumberFormat("es-CO").format(required / 100) }),
+      t("T-4865", { n: new Intl.NumberFormat("es-CO").format(requiredHundredths / 100) }),
       "total",
     );
   }

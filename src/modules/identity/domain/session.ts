@@ -16,7 +16,7 @@ import {
   SESSION_TOUCH_INTERVAL_MS,
 } from "./pure";
 
-export interface SessionRecord {
+interface SessionRecord {
   id: string;
   personId: string;
   remembered: boolean;
@@ -28,7 +28,7 @@ export interface SessionRecord {
   ip: string | null;
 }
 
-export interface CreateSessionInput {
+interface CreateSessionInput {
   personId: string;
   remember: boolean;
   userAgent: string | null;
@@ -221,9 +221,8 @@ export async function resolveSportWidgetMember(
   token: string,
   now = new Date(),
 ): Promise<string | null> {
-  const parts = /^([a-z0-9]{24})\.([A-Za-z0-9_-]{43})$/.exec(token);
-  const sessionId = parts?.[1];
-  if (!sessionId || token.length !== 68) return null;
+  const sessionId = /^([a-z0-9]{24})\.[A-Za-z0-9_-]{43}$/.exec(token)?.[1];
+  if (!sessionId) return null;
   if (!timingSafeEqual(Buffer.from(token), Buffer.from(sportWidgetToken(sessionId)))) return null;
   const [record] = await getDb()
     .select({ personId: session.personId, createdAt: session.createdAt })

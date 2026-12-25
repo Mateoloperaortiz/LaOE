@@ -11,15 +11,15 @@ import { PageHeader } from "../_ui/PageHeader";
 
 export const metadata: Metadata = { title: tList("T-5020")[0] };
 
-export default async function OportunidadesPage() {
+export default async function OpportunitiesPage() {
   const actor = await requireActor("/app/oportunidades");
   const items = await listOpenOpportunitiesFor(actor.access);
-  const [titulo, intro, vacio, ver] = tList("T-5020");
+  const [title, intro, empty, viewLabel] = tList("T-5020");
   const kinds = tLabels("T-5018", OPPORTUNITY_KINDS);
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <PageHeader title={titulo} intro={intro} />
-      {items.length === 0 ? <p className="text-tinta-secundaria">{vacio}</p> : null}
+      <PageHeader title={title} intro={intro} />
+      {items.length === 0 ? <p className="text-tinta-secundaria">{empty}</p> : null}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {items.map((item) => (
           <li key={item.id}>
@@ -46,7 +46,7 @@ export default async function OportunidadesPage() {
                   rel="noopener noreferrer"
                   className="self-start font-semibold underline"
                 >
-                  {ver}
+                  {viewLabel}
                 </a>
               ) : null}
             </article>

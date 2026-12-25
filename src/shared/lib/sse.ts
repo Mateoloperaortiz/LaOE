@@ -12,9 +12,9 @@ export function sseEvent(data: unknown, retryMs?: number): string {
   return `${retry}data: ${JSON.stringify(data)}\n\n`;
 }
 
-/** Un comentario SSE: el latido, que el navegador ignora pero mantiene viva la conexión. */
-export function sseComment(text = "latido"): string {
-  return `: ${text}\n\n`;
+/** El latido: un comentario SSE, que el navegador ignora pero mantiene viva la conexión. */
+export function sseComment(): string {
+  return ": latido\n\n";
 }
 
 interface SseOptions {
@@ -48,17 +48,15 @@ export function sseStream(
       const started = now();
       let lastSent = "";
       let lastBeat = started;
-      let first = true;
       try {
         while (!signal.aborted && now() - started < maxMs) {
-          const json = JSON.stringify(await load());
+          const state = await load();
+          const json = JSON.stringify(state);
           if (json !== lastSent) {
-            controller.enqueue(
-              encoder.encode(sseEvent(JSON.parse(json), first ? 3_000 : undefined)),
-            );
+            const retryMs = lastSent === "" ? 3_000 : undefined;
+            controller.enqueue(encoder.encode(sseEvent(state, retryMs)));
             lastSent = json;
             lastBeat = now();
-            first = false;
           } else if (now() - lastBeat >= heartbeatMs) {
             controller.enqueue(encoder.encode(sseComment()));
             lastBeat = now();

@@ -7,7 +7,6 @@ export function conditionLabel(condition: (typeof CONDITIONS)[number]): string {
   return tLabels("T-792", CONDITIONS)[condition] ?? "";
 }
 
-/** El color de la insignia de un estado de cumplimiento. */
 export function complianceTone(state: CommitteeResult["state"]): "naranja" | "amarillo" | "sky" {
   switch (state) {
     case "NO_ALCANZA":

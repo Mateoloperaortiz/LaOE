@@ -40,7 +40,7 @@ export const committeeMembershipInputSchema = z.object({
   transferredIn: z.boolean().default(false),
 });
 
-/** Lo que aceptan los comandos: `roles` y `transferredIn` pueden faltar (la validación pone los valores por defecto). */
+/** Lo que aceptan los comandos: todo menos el comité puede faltar. */
 export type CommitteeMembershipInput = z.input<typeof committeeMembershipInputSchema>;
 
 interface CommitteeMembershipView {
@@ -338,7 +338,7 @@ export async function createCommitteeMembership(
 
 // Estados de membresía con los que se cambia de comités. Hoy coincide con `SIGN_IN_STATUSES`, pero
 // es otra regla: quién entra y quién cambia de comités pueden separarse.
-const COMMITTEE_STATUSES: readonly MembershipStatus[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
+const COMMITTEE_CHANGE_STATUSES: readonly MembershipStatus[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
 
 /**
  * Deja las pertenencias de la persona en un término como dice la lista: cierra las que ya no figuran
@@ -486,7 +486,7 @@ async function writeCommitteeMemberships(
     .from(membership)
     .where(eq(membership.personId, personId))
     .for("update");
-  if (!current || !COMMITTEE_STATUSES.includes(current.status)) {
+  if (!current || !COMMITTEE_CHANGE_STATUSES.includes(current.status)) {
     throw new DomainError(t("T-3246"), "committeeId");
   }
   if (!(await getTerm(termId, ctx.tx))) {

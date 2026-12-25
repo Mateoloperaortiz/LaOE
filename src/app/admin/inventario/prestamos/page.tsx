@@ -19,21 +19,22 @@ import { ReservationPanel } from "./_ui/ReservationPanel";
 // que falta por devolver. La VP cancela una reserva con su motivo y declara una pérdida con su
 // resolución; ninguna de las dos devuelve existencias por sí sola.
 
-export default async function InventarioPrestamosPage({
+export default async function InventoryLoansPage({
   searchParams,
 }: PageProps<"/admin/inventario/prestamos">) {
   const { session, context } = await requireInventoryAccess(
     "/admin/inventario/prestamos",
     "MANAGE",
   );
-  const [query, reservations, items] = await Promise.all([
+  const [query, reservations, items, approvals] = await Promise.all([
     searchParams,
     listReservations(session.personId),
     readCatalog(),
+    listLoanApprovals({ pendingOnly: false }),
   ]);
   const today = todayKey();
-  const desde = single(query.desde);
-  const days = timelineDays(/^\d{4}-\d{2}-\d{2}$/.test(desde) ? desde : today);
+  const from = single(query.desde);
+  const days = timelineDays(/^\d{4}-\d{2}-\d{2}$/.test(from) ? from : today);
   const timeline = buildTimeline(
     items.filter((item) => item.active),
     reservations,
@@ -46,7 +47,7 @@ export default async function InventarioPrestamosPage({
     <InventoryFrame active="prestamos" managerRole={context.managerRole} query={query}>
       <section className="grid gap-3">
         <h2>{tList("T-5189")[0]}</h2>
-        {(await listLoanApprovals({ pendingOnly: false })).map((row) => (
+        {approvals.map((row) => (
           <LoanRequest key={row.id} row={row} />
         ))}
       </section>

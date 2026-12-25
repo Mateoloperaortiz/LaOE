@@ -24,7 +24,6 @@ export function addOrganizationNoteAs(
   return runCommand(actor, (ctx) => addOrganizationNote(ctx, organizationId, body));
 }
 
-/** `scope` es la ficha desde la que se edita la nota (ADR-122). */
 export function editNoteAs(
   actor: Actor,
   id: string,
@@ -54,7 +53,6 @@ export function markOnboardingStepAs(
   return runCommand(actor, (ctx) => markOnboardingStep(ctx, actor.personId, termId, stepKey));
 }
 
-/** `scope` es la ficha desde la que se completa la tarea. */
 export function completePersonTaskAs(actor: Actor, id: string, scope: PersonScope): Promise<void> {
   return runCommand(actor, (ctx) => completePersonTask(ctx, id, scope));
 }

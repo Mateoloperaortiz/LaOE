@@ -13,12 +13,12 @@ export async function prunePhotosOfAnonymized(): Promise<number> {
   if (owners.length === 0) {
     return 0;
   }
-  const gone = await getDb()
+  const anonymized = await getDb()
     .select({ id: person.id })
     .from(person)
     .where(and(inArray(person.id, owners), isNotNull(person.anonymizedAt)));
   let photos = 0;
-  for (const { id } of gone) {
+  for (const { id } of anonymized) {
     photos += await deletePhotosFor(id);
   }
   return photos;

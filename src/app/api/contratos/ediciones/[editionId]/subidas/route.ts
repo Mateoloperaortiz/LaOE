@@ -13,11 +13,11 @@ export async function POST(
   if (!actor) return new Response(null, { status: 401, headers });
   const { editionId } = await params;
   if (!reviewId.safeParse(editionId).success) return new Response(null, { status: 404, headers });
-  const data = contractUploadSchema.safeParse(await request.json().catch(() => null));
-  if (!data.success) return Response.json({ error: t("T-5973") }, { status: 400, headers });
+  const parsed = contractUploadSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return Response.json({ error: t("T-5973") }, { status: 400, headers });
   try {
     // La firma de subida comprueba la dirección Financiera de esta edición.
-    const upload = await prepareContractUpload(actor.personId, { editionId }, data.data);
+    const upload = await prepareContractUpload(actor.personId, { editionId }, parsed.data);
     return Response.json(upload, { headers });
   } catch (error) {
     if (error instanceof DomainError) return new Response(null, { status: 403, headers });

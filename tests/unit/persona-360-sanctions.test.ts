@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { Sanciones } from "@/app/admin/personas/[id]/_ui/Sanciones";
+import { Sanctions } from "@/app/admin/personas/[id]/_ui/Sanciones";
 import type { SanctionView } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
@@ -54,7 +54,7 @@ function view(id: string, overrides: Partial<SanctionView>): SanctionView {
 
 /** El HTML de cada sanción de la lista, en el orden en que se le pasaron al bloque. */
 function lines(sanctions: SanctionView[]): string[] {
-  const html = renderToStaticMarkup(createElement(Sanciones, { sanctions }));
+  const html = renderToStaticMarkup(createElement(Sanctions, { sanctions }));
   return html.split("<li").slice(1);
 }
 
@@ -101,7 +101,7 @@ describe("faltas y sanciones en la Persona 360", () => {
   // Desde ADR-196 la ficha solo muestra: registrar, avalar y anular es de la VP de Gestión Humana.
   it("no ofrece registrar ni anular: dice que lo hace la VP de Gestión Humana", () => {
     const html = renderToStaticMarkup(
-      createElement(Sanciones, { sanctions: [view("vigente", {})] }),
+      createElement(Sanctions, { sanctions: [view("vigente", {})] }),
     );
     const [register, revoke] = tList("T-2232");
 

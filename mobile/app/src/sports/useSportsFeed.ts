@@ -25,15 +25,15 @@ export function useSportsFeed(id: string | undefined, focused: boolean, sync: ()
   const [editor, setEditor] = useState<{ match: SportMatch; finish: boolean } | null>(null);
   const seenVersion = useRef<number | null>(null);
   const active = useRef(false);
-  const mutation = useRef(false);
-  const ctrl = useRef<AbortController | null>(null);
+  const mutating = useRef(false);
+  const controller = useRef<AbortController | null>(null);
 
   const reload = useCallback(async () => {
-    if (!active.current || mutation.current || AppState.currentState !== "active") return;
-    ctrl.current?.abort();
-    const req = new AbortController();
-    ctrl.current = req;
-    const { signal } = req;
+    if (!active.current || mutating.current || AppState.currentState !== "active") return;
+    controller.current?.abort();
+    const next = new AbortController();
+    controller.current = next;
+    const { signal } = next;
     try {
       if (id) {
         const data = await request<{ match: SportMatch }>(
@@ -73,16 +73,16 @@ export function useSportsFeed(id: string | undefined, focused: boolean, sync: ()
       refreshInterval === null ? null : setInterval(() => void reload(), refreshInterval);
     return () => {
       active.current = false;
-      ctrl.current?.abort();
+      controller.current?.abort();
       unsubscribe();
       if (timer !== null) clearInterval(timer);
     };
   }, [refreshInterval, focused, reload]);
 
   async function send(action: string, source: SportMatch, score?: SportScore) {
-    if (mutation.current) return;
-    ctrl.current?.abort();
-    mutation.current = true;
+    if (mutating.current) return;
+    controller.current?.abort();
+    mutating.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -103,7 +103,7 @@ export function useSportsFeed(id: string | undefined, focused: boolean, sync: ()
         if (hasStatus(e, [403, 404, 409, 428])) setEditor(null);
       }
     } finally {
-      mutation.current = false;
+      mutating.current = false;
       setBusy(false);
       setRefreshing(false);
       if (active.current) void reload();

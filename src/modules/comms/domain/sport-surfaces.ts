@@ -15,12 +15,12 @@ import { sportSurfaceState } from "@/shared/sport-surface";
 import { sportSurfaceDevice as device, sportSurfaceValidity as validity } from "../schema";
 import { androidToken, appleToken } from "./native-subscriptions";
 
-const matchId = z.string().regex(/^[a-z0-9]{1,64}$/);
+const matchIdSchema = z.string().regex(/^[a-z0-9]{1,64}$/);
 export const sportDeviceInput = z.discriminatedUnion("kind", [
-  z.object({ matchId, kind: z.literal("ios-start"), token: appleToken }).strict(),
+  z.object({ matchId: matchIdSchema, kind: z.literal("ios-start"), token: appleToken }).strict(),
   z
     .object({
-      matchId,
+      matchId: matchIdSchema,
       kind: z.literal("ios-update"),
       token: appleToken,
       registrationKey: z
@@ -31,7 +31,7 @@ export const sportDeviceInput = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
-      matchId,
+      matchId: matchIdSchema,
       kind: z.literal("android"),
       token: androidToken,
     })
@@ -139,10 +139,10 @@ export async function registerSportSurface(actor: (Actor & Owner) | null, input:
   if (!followerIds.includes(owner.personId)) throw unavailable();
   try {
     await runCommand(actor ?? SYSTEM_ACTOR, (ctx) => saveDevice(ctx, input, owner, match));
-  } catch (e) {
-    if (isUniqueViolation(e) || (e instanceof Error && errorCode(e) === "23503"))
+  } catch (error) {
+    if (isUniqueViolation(error) || (error instanceof Error && errorCode(error) === "23503"))
       throw unavailable();
-    throw e;
+    throw error;
   }
 }
 
@@ -152,7 +152,7 @@ export async function removeSportSurface(sessionId: string, matchId: string) {
     .where(and(eq(device.sessionId, sessionId), eq(device.matchId, matchId)));
 }
 
-function display(match: Snapshot["match"], version: number) {
+function displayStateOf(match: Snapshot["match"], version: number) {
   return (
     (match && sportSurfaceState(match, t)) ?? {
       title: t("T-5225"),
@@ -179,11 +179,11 @@ async function deliverTo(id: string, snapshot: Snapshot, now: Date) {
   return getDb().transaction(async (tx) => {
     const [row] = await tx.select().from(device).where(eq(device.id, id)).for("update");
     if (!row || !followerIds.includes(row.personId)) return;
-    const [current] = await tx
+    const [validDevice] = await tx
       .select({ id: validity.deviceId })
       .from(validity)
       .where(and(eq(validity.deviceId, id), gt(validity.expiresAt, now)));
-    if (!current) return;
+    if (!validDevice) return;
     const status = match?.status ?? "ended";
     const version = match?.version ?? row.deliveredVersion + 1;
     if (status === "scheduled" || !awaitsVersion(row, status, version)) return;
@@ -194,7 +194,7 @@ async function deliverTo(id: string, snapshot: Snapshot, now: Date) {
     const outcome = await sendSportPush(
       row,
       row.matchId,
-      display(match, version),
+      displayStateOf(match, version),
       status,
       timestamp,
     );

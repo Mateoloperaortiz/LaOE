@@ -18,15 +18,9 @@ import {
   rosterColumnCountSchema,
 } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { parseProposalIndexes, proposalSelectionVersion } from "./selection";
+import { jobUrl, parseProposalIndexes, proposalSelectionVersion } from "./selection";
 
-// Acciones del asistente del roster (ADR-034): corregir el mapeo, aplicar con step-up y descartar. Los
-// permisos de líder se otorgan después del commit, uno por uno, con el comando de identity.
-
-function jobUrl(jobId: string, extra: Record<string, string> = {}): string {
-  const query = new URLSearchParams({ job: jobId, ...extra });
-  return `/admin/personas/importar?${query.toString()}`;
-}
+// Los permisos de líder se otorgan después del commit, uno por uno, con el comando de identity (ADR-034).
 
 export async function remapAction(formData: FormData): Promise<void> {
   const jobId = idSchema.parse(formData.get("jobId"));

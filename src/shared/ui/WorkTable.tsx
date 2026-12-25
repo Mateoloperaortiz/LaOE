@@ -147,7 +147,7 @@ export function WorkTable({
                   data-label={column.label}
                   className={column.numeric ? "text-right tabular-nums" : undefined}
                 >
-                  {row.cells[column.key] ?? null}
+                  {row.cells[column.key]}
                 </td>
               ))}
             </tr>

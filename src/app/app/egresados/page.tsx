@@ -6,15 +6,15 @@ import { Cartel, Elemento, feedVariant, Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { mediaUrl } from "@/shared/lib/media";
 
-// Galería de egresados (ADR-030): un cartel por año de salida con los nombres y una tarjeta por
-// persona. Para un egresado con acceso es su casa en Mi OE (ADR-184), con su bienvenida arriba.
+// Galería de egresados (ADR-030). Para un egresado con acceso es su casa en Mi OE (ADR-184), con su
+// bienvenida arriba.
 
 export const metadata: Metadata = { title: t("T-074") };
 
-export default async function EgresadosPage() {
+export default async function AlumniPage() {
   const actor = await requireActor("/app/egresados");
   const years = await listAlumniByYear();
-  const [tituloCartel, nombres] = tList("T-222");
+  const [cartelTitle, cartelSubtitle] = tList("T-222");
   return (
     <div className="flex flex-col gap-10">
       <header className="flex flex-col gap-3">
@@ -28,7 +28,7 @@ export default async function EgresadosPage() {
       </header>
       {years.length === 0 ? (
         <div className="flex items-center gap-6 rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito">
-          <Elemento tipo="estrella" className="size-12 shrink-0 text-oe-yellow" />
+          <Elemento kind="estrella" className="size-12 shrink-0 text-oe-yellow" />
           <p className="text-lg">{t("T-386")}</p>
         </div>
       ) : (
@@ -39,21 +39,21 @@ export default async function EgresadosPage() {
             className="flex flex-col gap-6"
           >
             <Cartel
-              variante={feedVariant(index)}
-              nivel="h2"
-              titulo={
+              variant={feedVariant(index)}
+              level="h2"
+              title={
                 <span id={`egresados-${group.year}`}>
-                  {tituloCartel.replace("{año}", String(group.year))}
+                  {cartelTitle.replace("{año}", String(group.year))}
                 </span>
               }
-              subtitulo={nombres.replace(
+              subtitle={cartelSubtitle.replace(
                 "{nombres}",
                 group.entries.map((entry) => entry.fullName).join(" · "),
               )}
             />
             <ul className="grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
               {group.entries.map((entry) => (
-                <AlumniCard key={entry.personId} entry={entry} />
+                <AlumnusCard key={entry.personId} entry={entry} />
               ))}
             </ul>
           </section>
@@ -63,9 +63,9 @@ export default async function EgresadosPage() {
   );
 }
 
-type Alumni = Awaited<ReturnType<typeof listAlumniByYear>>[number]["entries"][number];
+type Alumnus = Awaited<ReturnType<typeof listAlumniByYear>>[number]["entries"][number];
 
-function AlumniCard({ entry }: { entry: Alumni }) {
+function AlumnusCard({ entry }: { entry: Alumnus }) {
   return (
     <li className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">
       <div className="flex items-center gap-4">
@@ -93,7 +93,7 @@ function AlumniCard({ entry }: { entry: Alumni }) {
         <ul className="flex list-none flex-wrap gap-2 p-0">
           {entry.committees.map((item) => (
             <li key={item}>
-              <Insignia fondo="sky">{item}</Insignia>
+              <Insignia background="sky">{item}</Insignia>
             </li>
           ))}
         </ul>

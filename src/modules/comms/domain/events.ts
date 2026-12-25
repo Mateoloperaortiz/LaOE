@@ -51,29 +51,25 @@ async function notify(
   });
 }
 
-/** Anuncio con push: a los miembros del comité si lo tiene, si no a activos y honorarios. */
 export async function pushAnnouncement(
   payload: EventPayload<typeof announcementPushRequested>,
 ): Promise<DeliveryStats> {
   const audience = payload.committeeId
     ? await committeeAudience(payload.committeeId)
     : await membersAudience();
+  const dedupeKey = `announcement:${payload.announcementId}`;
   const stats = await notify(
     "ANNOUNCEMENT",
     audience,
     t("T-180", { "título del anuncio": payload.title, "primera línea": payload.excerpt }),
     payload.url,
-    `announcement:${payload.announcementId}`,
+    dedupeKey,
     { tag: `announcement-${payload.announcementId}` },
   );
-  await markAnnouncementPushSent(
-    payload.announcementId,
-    await countSentNotifications(`announcement:${payload.announcementId}`),
-  );
+  await markAnnouncementPushSent(payload.announcementId, await countSentNotifications(dedupeKey));
   return stats;
 }
 
-/** Puntos acreditados (T-181), solo cuando la ocasión da puntos. */
 export async function pushPointsCredited(
   payload: EventPayload<typeof checkinApproved>,
 ): Promise<DeliveryStats | null> {
@@ -90,17 +86,17 @@ export async function pushPointsCredited(
   );
 }
 
-/** Solicitud respondida (T-189): además del correo T-205, siempre (transaccional). */
+/** Va además del correo T-205. */
 export async function pushRequestDecided(
   payload: EventPayload<typeof requestDecided>,
 ): Promise<DeliveryStats> {
-  const [aprobada, rechazada] = tList("T-195");
+  const [approved, rejected] = tList("T-195");
   return notify(
     "TRANSACTIONAL",
     [payload.personId],
     t("T-189", {
       tipo: payload.kindLabel,
-      decisión: payload.status === "APPROVED" ? aprobada : rechazada,
+      decisión: payload.status === "APPROVED" ? approved : rejected,
     }),
     "/app/solicitudes",
     `request:${payload.requestId}`,
@@ -130,15 +126,14 @@ export async function pushAccessGrantIssued(
   );
 }
 
-/** Convocatoria abierta (T-190, o T-194 sin cupo) a activos y honorarios. */
 export async function pushCallOpened(
   payload: EventPayload<typeof callOpened>,
 ): Promise<DeliveryStats> {
-  const fecha = formatDate(new Date(payload.closesAt));
+  const closingDate = formatDate(new Date(payload.closesAt));
   const text =
     payload.capacity && payload.capacity > 0
-      ? t("T-190", { convocatoria: payload.title, cupo: payload.capacity, fecha })
-      : t("T-194", { convocatoria: payload.title, fecha });
+      ? t("T-190", { convocatoria: payload.title, cupo: payload.capacity, fecha: closingDate })
+      : t("T-194", { convocatoria: payload.title, fecha: closingDate });
   return notify(
     "ANNOUNCEMENT",
     await membersAudience(),
@@ -148,7 +143,6 @@ export async function pushCallOpened(
   );
 }
 
-/** Reconocimiento publicado (T-192) a los miembros del comité. */
 export async function pushRecognition(
   payload: EventPayload<typeof recognitionGranted>,
 ): Promise<DeliveryStats> {
@@ -236,7 +230,6 @@ async function challengeAudience({
   }
 }
 
-/** Reto publicado (T-2566), a la audiencia del reto. */
 export async function pushChallengePublished(
   payload: EventPayload<typeof challengePublished>,
 ): Promise<DeliveryStats> {
@@ -252,7 +245,6 @@ export async function pushChallengePublished(
   );
 }
 
-/** Entrega aprobada (T-2567): puntos del premio y saldo actualizado. */
 export async function pushChallengeCompleted(
   payload: EventPayload<typeof challengeCompleted>,
 ): Promise<DeliveryStats> {
@@ -270,7 +262,7 @@ export async function pushChallengeCompleted(
   );
 }
 
-/** Entrega rechazada (T-2568): la misma clave del reto con sufijo para no tapar una aprobación. */
+/** La clave lleva sufijo para no tapar el aviso de una aprobación. */
 export async function pushChallengeRejected(
   payload: EventPayload<typeof challengeRejected>,
 ): Promise<DeliveryStats> {
@@ -286,7 +278,7 @@ export async function pushChallengeRejected(
   );
 }
 
-/** Insignia desbloqueada (T-2569); los logros históricos de la conciliación no notifican. */
+/** Los logros históricos de la conciliación no notifican. */
 export async function pushBadgeUnlocked(
   payload: EventPayload<typeof badgeUnlocked>,
 ): Promise<DeliveryStats | null> {

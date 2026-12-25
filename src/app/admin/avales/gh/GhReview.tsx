@@ -11,6 +11,12 @@ import { type GhReviewFields, readReviewReply, reviewPacket } from "./packet";
 
 type Props = { rubric: GhReviewRubric; fields: GhReviewFields };
 
+const RECOMMENDATION_TEXTS = {
+  APROBAR: "T-5788",
+  NO_APROBAR: "T-5789",
+  ACLARAR: "T-5790",
+} as const;
+
 export function GhReview({ rubric, fields }: Props) {
   const [editing, setEditing] = useState(!rubric.revision);
   const [error, setError] = useState<string | null>(null);
@@ -207,13 +213,7 @@ function Exchange({ code, text, discard }: { code: string; text: string; discard
             <div className="flex flex-col gap-2 wrap-anywhere" aria-live="polite">
               <h3 className="font-semibold">{t("T-5787")}</h3>
               <p>{result.resumen}</p>
-              <strong>
-                {result.recomendacion === "APROBAR"
-                  ? t("T-5788")
-                  : result.recomendacion === "NO_APROBAR"
-                    ? t("T-5789")
-                    : t("T-5790")}
-              </strong>
+              <strong>{t(RECOMMENDATION_TEXTS[result.recomendacion])}</strong>
               <p>{result.fundamento}</p>
               <p className="text-tinta-secundaria">{t("T-5791")}</p>
             </div>

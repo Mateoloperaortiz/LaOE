@@ -49,9 +49,8 @@ type Props = {
   timeZone: string;
 };
 
-// Los contadores, en el orden de la pantalla, y el título de cada uno por valor (T-585: Registrados
-// · Pendientes · Rechazados · Anulados). El componente conoce ese orden, así que arma su par acá y
-// no lo recibe por props (ADR-126). Las etiquetas de estado y de fuente sí llegan por props.
+// Los contadores, en el orden de la pantalla. El componente conoce ese orden, así que arma acá sus
+// etiquetas en vez de recibirlas por props (ADR-126).
 const COUNTER_ORDER = ["APPROVED", "PENDING", "REJECTED", "CANCELLED"] as const;
 const COUNTER_LABELS = tLabels("T-585", COUNTER_ORDER);
 const ATTENDANCE_LABELS = tLabels("T-3578", ["FULL", "PARTIAL"] as const);
@@ -249,7 +248,7 @@ function Recent({ recent, labels, locale, timeZone }: RecentProps) {
   );
 }
 
-export function ConsolaEnVivo({
+export function LiveConsole({
   occasionId,
   initial,
   labels,

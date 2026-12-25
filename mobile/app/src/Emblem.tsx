@@ -5,11 +5,11 @@ import type { Row } from "./api";
 import { twoDigits } from "./dates";
 import { brand, Label, useColors } from "./theme";
 
-const colors = [brand.blue, brand.yellow, brand.orange] as const;
+const levelColors = [brand.blue, brand.yellow, brand.orange] as const;
 export function Emblem({ emblem }: { emblem: NonNullable<Row["emblem"]> }) {
   const c = useColors();
   const shape = emblemPaths[emblem.element];
-  const color = emblem.unlocked ? (colors[emblem.level - 1] ?? colors[0]) : c.muted;
+  const color = emblem.unlocked ? (levelColors[emblem.level - 1] ?? levelColors[0]) : c.muted;
   return (
     <View
       accessibilityElementsHidden

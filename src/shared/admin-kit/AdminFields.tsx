@@ -3,7 +3,7 @@ import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 export const inputClass =
   "w-full min-w-0 rounded-lg border border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none focus-visible:ring-2 focus-visible:ring-titulo/20";
 
-export function Campo({
+export function AdminField({
   id,
   label,
   help,
@@ -42,7 +42,7 @@ export function Campo({
   );
 }
 
-export function Casilla({
+export function AdminCheckbox({
   id,
   name,
   label,
@@ -83,20 +83,20 @@ export function Casilla({
   );
 }
 
-export function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
+export function AdminBlock({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex min-w-0 flex-col gap-4 rounded-xl border border-borde bg-fondo p-4 sm:p-5">
-      <h3 className="text-sm font-semibold">{titulo}</h3>
+      <h3 className="text-sm font-semibold">{title}</h3>
       {children}
     </section>
   );
 }
 
-export function Dato({ etiqueta, valor }: { etiqueta: string; valor: ReactNode }) {
+export function AdminFact({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <dt className="text-xs text-tinta-suave">{etiqueta}</dt>
-      <dd className="break-words text-sm font-medium">{valor ?? "—"}</dd>
+      <dt className="text-xs text-tinta-suave">{label}</dt>
+      <dd className="break-words text-sm font-medium">{value ?? "—"}</dd>
     </div>
   );
 }

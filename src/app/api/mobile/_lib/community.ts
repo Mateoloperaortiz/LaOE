@@ -10,7 +10,7 @@ import {
   mentorshipsFor,
 } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
-import { bogotaHourToUtc, formatDate } from "@/shared/lib/dates";
+import { formatDate, formatDay } from "@/shared/lib/dates";
 import {
   actionRow,
   avatar,
@@ -26,17 +26,17 @@ import {
 } from "./model";
 
 export async function alumniScreen(actor: Actor): Promise<MobileScreen> {
-  const years = await listAlumniByYear(),
-    [yearTitle] = tList("T-222");
-  const sections: MobileSection[] = years.map((g) => ({
-    id: String(g.year),
-    title: yearTitle.replace("{año}", String(g.year)),
-    rows: g.entries.map((e) => ({
-      id: e.personId,
-      title: e.fullName,
+  const years = await listAlumniByYear();
+  const [yearTitle] = tList("T-222");
+  const sections: MobileSection[] = years.map((yearGroup) => ({
+    id: String(yearGroup.year),
+    title: yearTitle.replace("{año}", String(yearGroup.year)),
+    rows: yearGroup.entries.map((alumnus) => ({
+      id: alumnus.personId,
+      title: alumnus.fullName,
       detail: lines(
-        e.committees.join(" · "),
-        ...groupRoleHistory(e.roleHistory).flatMap((term) =>
+        alumnus.committees.join(" · "),
+        ...groupRoleHistory(alumnus.roleHistory).flatMap((term) =>
           term.scopes.flatMap((group) =>
             group.items.map((role) =>
               dots(
@@ -49,10 +49,10 @@ export async function alumniScreen(actor: Actor): Promise<MobileScreen> {
           ),
         ),
       ),
-      ...avatar(e.photoAssetId),
+      ...avatar(alumnus.photoAssetId),
       meta:
-        e.fromTermCode && e.toTermCode
-          ? t("T-387", { desde: e.fromTermCode, hasta: e.toTermCode })
+        alumnus.fromTermCode && alumnus.toTermCode
+          ? t("T-387", { desde: alumnus.fromTermCode, hasta: alumnus.toTermCode })
           : undefined,
     })),
   }));
@@ -66,23 +66,23 @@ export async function alumniScreen(actor: Actor): Promise<MobileScreen> {
 export async function mentorshipScreen(actor: Actor): Promise<MobileScreen> {
   const { mentor, mentees } = await mentorshipsFor(actor.personId);
   const [title, subtitle, mentorTitle, menteesTitle, alumni, empty] = tList("T-5016");
-  function person(p: MentorshipPerson) {
+  function personRow(p: MentorshipPerson) {
     return textRow(p.personId, p.name, dots(p.alumni && alumni, ...p.committees));
   }
   return {
     title,
     subtitle,
     sections: [
-      ...(mentor ? [{ id: "mentor", title: mentorTitle, rows: [person(mentor)] }] : []),
-      ...filledSection("mentees", menteesTitle, mentees.map(person)),
+      ...(mentor ? [{ id: "mentor", title: mentorTitle, rows: [personRow(mentor)] }] : []),
+      ...filledSection("mentees", menteesTitle, mentees.map(personRow)),
       ...(!mentor && !mentees.length ? [emptySection(empty)] : []),
     ],
   };
 }
 export async function opportunitiesScreen(actor: Actor): Promise<MobileScreen> {
-  const rows = await listOpenOpportunitiesFor(actor.access),
-    [title, subtitle, empty] = tList("T-5020"),
-    kinds = tLabels("T-5018", OPPORTUNITY_KINDS);
+  const rows = await listOpenOpportunitiesFor(actor.access);
+  const [title, subtitle, empty] = tList("T-5020");
+  const kinds = tLabels("T-5018", OPPORTUNITY_KINDS);
   return {
     title,
     subtitle,
@@ -98,7 +98,7 @@ export async function opportunitiesScreen(actor: Actor): Promise<MobileScreen> {
             meta: dots(
               kinds[r.kind],
               r.organizationName,
-              r.closesOn && t("T-5021", { fecha: formatDate(bogotaHourToUtc(r.closesOn, 12)) }),
+              r.closesOn && t("T-5021", { fecha: formatDay(r.closesOn) }),
             ),
           })),
           empty,

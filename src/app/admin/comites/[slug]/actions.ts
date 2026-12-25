@@ -86,7 +86,6 @@ async function enter(
   };
 }
 
-/** Vuelve al área con el aviso de `done`. */
 function finish(
   { slug, area }: Origin,
   done: Params = { guardado: "1" },
@@ -423,7 +422,7 @@ export async function recordPurchasePaymentAction(formData: FormData): Promise<v
 async function cancelPurchase(
   formData: FormData,
   command: typeof withdrawPurchaseAs | typeof desistPurchaseAs,
-  guardado: string,
+  saved: string,
 ): Promise<void> {
   const { origin, budgetId, actor, scope } = await financeForm(formData);
   const input = validInput(
@@ -434,7 +433,7 @@ async function cancelPurchase(
       note: formText(formData, "note"),
     }),
   );
-  await run(origin, () => command(actor, input, scope), { guardado });
+  await run(origin, () => command(actor, input, scope), { guardado: saved });
 }
 
 export async function withdrawPurchaseAction(formData: FormData): Promise<void> {

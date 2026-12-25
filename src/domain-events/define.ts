@@ -22,9 +22,10 @@ export function defineEvent<const Type extends string, Schema extends z.ZodType>
 /** Lo que recibe un handler: el payload ya validado contra el contrato. */
 export type EventPayload<Definition extends DomainEventDefinition> = z.output<Definition["schema"]>;
 
-interface EmittedEvent {
+export interface DomainEvent {
   type: string;
   payload: Record<string, unknown>;
+  /** Con clave, un evento pendiente igual no se duplica. */
   dedupeKey?: string;
 }
 
@@ -33,7 +34,7 @@ export function eventOf<Schema extends z.ZodType>(
   definition: DomainEventDefinition<string, Schema>,
   payload: z.input<Schema> & Record<string, unknown>,
   options: { dedupeKey?: string } = {},
-): EmittedEvent {
+): DomainEvent {
   return {
     type: definition.type,
     payload,

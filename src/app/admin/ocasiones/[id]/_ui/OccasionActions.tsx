@@ -36,7 +36,7 @@ function RotatingCodeButtons({ occasion }: { occasion: OccasionListRow }) {
       hidden={{ occasionId: occasion.id }}
     >
       {ops.map(({ op, label }) => (
-        <AdminSubmitButton key={op} type="submit" name="op" value={op} className="boton-secundario">
+        <AdminSubmitButton key={op} name="op" value={op} className="boton-secundario">
           {label}
         </AdminSubmitButton>
       ))}
@@ -47,6 +47,7 @@ function RotatingCodeButtons({ occasion }: { occasion: OccasionListRow }) {
 /** Lo que se le puede hacer a la ocasión según su estado y quién la opera. */
 export function OccasionActions({ occasion, actor }: { occasion: OccasionListRow; actor: Actor }) {
   const base = `/admin/ocasiones/${occasion.id}`;
+  const canOpen = canOpenOccasion(actor, occasion);
   return (
     <div className="flex flex-wrap items-center gap-3">
       <PrintButton />
@@ -58,12 +59,11 @@ export function OccasionActions({ occasion, actor }: { occasion: OccasionListRow
       >
         {t("T-5005")}
       </Link>
-      {occasion.status === "DRAFT" ? (
-        canOpenOccasion(actor, occasion) ? (
-          <LifecycleButton occasionId={occasion.id} op="open" />
-        ) : (
-          <p className="text-sm text-tinta-suave">{t("T-653")}</p>
-        )
+      {occasion.status === "DRAFT" && canOpen ? (
+        <LifecycleButton occasionId={occasion.id} op="open" />
+      ) : null}
+      {occasion.status === "DRAFT" && !canOpen ? (
+        <p className="text-sm text-tinta-suave">{t("T-653")}</p>
       ) : null}
       {occasion.status === "OPEN" ? <LifecycleButton occasionId={occasion.id} op="close" /> : null}
       {occasion.status !== "CANCELLED" ? <RotatingCodeButtons occasion={occasion} /> : null}

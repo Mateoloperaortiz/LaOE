@@ -27,8 +27,8 @@ test("el anfitrión solo pone en cola el formato de un carnet de la casa", () =>
     assert.equal(looksLikeCarnet(other), false);
 });
 test("la cola durable conserva el orden y una respuesta perdida se reintenta con el mismo carnet", async () => {
-  const db = memory(),
-    id = "A";
+  const db = memory();
+  const id = "A";
   await Promise.all([
     enqueue(id, db, token("A"), 3),
     enqueue(id, db, token("A"), 4),
@@ -86,8 +86,8 @@ test("no se pierde una lectura al llenarse la cola ni se confirma una escritura 
   await assert.rejects(enqueue("broken", broken, token("D"), 1));
 });
 test("dos consolas sincronizando una ocasión comparten secuencia y las cuentas conservan colas propias", async () => {
-  const a = memory(),
-    b = memory();
+  const a = memory();
+  const b = memory();
   await enqueue("user1", a, token("A"), 1);
   await enqueue("user2", b, token("B"), 2);
   let calls = 0;
@@ -105,8 +105,8 @@ test("dos consolas sincronizando una ocasión comparten secuencia y las cuentas 
 });
 
 test("salir mientras se envía conserva el carnet para su operador y detiene el siguiente envío", async () => {
-  const store = memory(),
-    controller = new AbortController();
+  const store = memory();
+  const controller = new AbortController();
   const first = await submitHostScan(
     "operator-A",
     store,

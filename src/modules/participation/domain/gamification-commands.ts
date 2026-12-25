@@ -256,8 +256,7 @@ export function cancelCampaignAs(actor: Actor & { personId: string }, id: string
   return runCommand(actor, (ctx) => cancelCampaign(ctx, id));
 }
 
-// Insignias: la edición especial toma el término de su objetivo; destacar y marcar vistas son
-// comandos del propio miembro; el recompute manual es de GH.
+// Insignias: destacar y marcar vistas son comandos del propio miembro.
 
 /** Edición especial vinculada a una ocasión o a un reto: el término es el del objetivo. */
 export async function createSpecialBadgeAs(

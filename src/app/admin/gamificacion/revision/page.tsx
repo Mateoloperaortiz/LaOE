@@ -26,7 +26,6 @@ export const metadata: Metadata = { title: tList("T-2405")[2] };
 
 type PendingReview = Awaited<ReturnType<typeof listPendingReviews>>[number];
 
-/** Aprobar o rechazar con motivo una evidencia pendiente. */
 function ReviewForms({ participationId, back }: { participationId: string; back: string }) {
   const [approve, reject] = tList("T-2525");
   return (
@@ -112,22 +111,21 @@ function submission(row: PendingReview, back: string, recentStepUp: boolean) {
   );
 }
 
-export default async function RevisionPage({
+export default async function ReviewPage({
   searchParams,
 }: PageProps<"/admin/gamificacion/revision">) {
   const actor = await requireAdminActor("/admin/gamificacion/revision");
   const search = await searchParams;
   const all = single(search.todas) === "1";
-  const accion = single(search.accion);
   const participationId = single(search.participationId);
+  const annulling = single(search.accion) === "anular" && participationId !== "";
   const { terms, term } = await resolveTerm(search.termId);
   const rows = term ? await listPendingReviews(term.id, { all }) : [];
   const filters = tList("T-2531");
   const base = `/admin/gamificacion/revision?termId=${term?.id ?? ""}${all ? "&todas=1" : ""}`;
 
-  // Anular un premio entregado exige step-up: la página vuelve a pedirlo antes de abrir el
-  // formulario, como /admin/cierre (T-2586).
-  if (accion === "anular" && participationId) {
+  // Anular un premio entregado exige step-up: se pide antes de abrir el formulario.
+  if (annulling) {
     requireStepUp(actor, `${base}&accion=anular&participationId=${participationId}`);
   }
 
@@ -176,9 +174,7 @@ export default async function RevisionPage({
         </ul>
       )}
 
-      {accion === "anular" && participationId ? (
-        <AnnulPanel participationId={participationId} back={base} />
-      ) : null}
+      {annulling ? <AnnulPanel participationId={participationId} back={base} /> : null}
     </div>
   );
 }

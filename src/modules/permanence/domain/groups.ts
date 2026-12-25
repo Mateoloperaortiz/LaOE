@@ -47,7 +47,7 @@ export function liveMembersOf(groupIds: string[]) {
   return and(inArray(workGroupMembership.groupId, groupIds), isNull(workGroupMembership.leftAt));
 }
 
-export interface MyGroupRoles {
+interface MyGroupRoles {
   /** Grupos que la persona lidera en el término. */
   leads: GroupRef[];
   /** Grupos que la persona evalúa en el término. */
@@ -85,7 +85,7 @@ export async function listMyGroupRoles(personId: string, termId: string): Promis
   return { leads, evaluates };
 }
 
-// ── Comandos (F4-T4) ──────────────────────────────────────────────────────────────────────────
+// ── Comandos ──────────────────────────────────────────────────────────────────────────────────
 
 const blankToUndefined = (value: unknown) =>
   typeof value === "string" && value.trim() === "" ? undefined : value;
@@ -114,7 +114,7 @@ export interface GroupListRow extends WorkGroupRow {
   pending: number;
 }
 
-export interface GroupMemberView {
+interface GroupMemberView {
   personId: string;
   name: string;
   joinedAt: Date;
@@ -129,7 +129,7 @@ export interface GroupMemberView {
   committees: string[];
 }
 
-export interface GroupDetail {
+interface GroupDetail {
   group: WorkGroupRow;
   leaderName: string;
   evaluators: Array<{ personId: string; name: string }>;
@@ -160,19 +160,19 @@ function groupConflict(error: unknown): unknown {
 }
 
 export async function createGroup(ctx: CommandContext, input: GroupInput): Promise<{ id: string }> {
-  input = { ...input, eventId: await resolveGroupEvent(ctx, input) };
+  const values = toValues({ ...input, eventId: await resolveGroupEvent(ctx, input) });
   try {
     const row = await writtenRow(
       ctx.tx
         .insert(workGroup)
-        .values({ ...toValues(input), createdById: ctx.actor.personId })
+        .values({ ...values, createdById: ctx.actor.personId })
         .returning({ id: workGroup.id }),
     );
     await ctx.audit({
       action: "work-group.created",
       entityType: "work_group",
       entityId: row.id,
-      after: toValues(input),
+      after: values,
     });
     return row;
   } catch (error) {
@@ -186,17 +186,17 @@ export async function updateGroup(
   input: GroupInput,
 ): Promise<void> {
   const before = await requireRow(ctx.tx.select().from(workGroup).where(eq(workGroup.id, id)));
-  input = {
+  // Sin macroevento ni edición que lo diga, el grupo conserva el que tenía.
+  const keptEventId = input.editionId ? undefined : (before.eventId ?? undefined);
+  const eventId = await resolveGroupEvent(ctx, {
     ...input,
-    eventId: await resolveGroupEvent(ctx, {
-      ...input,
-      eventId: input.eventId ?? (input.editionId ? undefined : (before.eventId ?? undefined)),
-    }),
-  };
+    eventId: input.eventId ?? keptEventId,
+  });
+  const values = toValues({ ...input, eventId });
   try {
     await ctx.tx
       .update(workGroup)
-      .set({ ...toValues(input), termId: before.termId })
+      .set({ ...values, termId: before.termId })
       .where(eq(workGroup.id, id));
   } catch (error) {
     throw groupConflict(error);
@@ -206,7 +206,7 @@ export async function updateGroup(
     entityType: "work_group",
     entityId: id,
     before: { name: before.name, code: before.code, leaderPersonId: before.leaderPersonId },
-    after: toValues(input),
+    after: values,
   });
 }
 
@@ -240,7 +240,7 @@ export async function setEvaluators(
 /** Tope de comités de trabajo por persona y término (Est. art. 4 par. 3). */
 const MAX_WORK_COMMITTEES = 2;
 
-export interface AddMembersContext {
+interface AddMembersContext {
   /** Estado de membresía de cada persona, leído en el wrapper: solo entran activos (T-752). */
   statuses: Map<string, { name: string; status: string }>;
 }
@@ -292,7 +292,7 @@ export async function groupJoinBlocker(groupId: string, personId: string): Promi
   return joinBlocker(getDb(), group, personId, statuses.get(personId));
 }
 
-export interface AddMembersResult {
+interface AddMembersResult {
   /** Cuántas personas entraron: las nuevas y las que volvieron. */
   added: number;
   /** Quienes volvieron después de haber salido: su evaluación quedó pendiente otra vez. */
@@ -484,9 +484,9 @@ export async function seedWorkCommittees(
   return missing.length;
 }
 
-// ── Lecturas para el admin (F4-T4) ────────────────────────────────────────────────────────────
+// ── Lecturas para el admin ────────────────────────────────────────────────────────────────────
 
-export interface GroupListParams extends PageRequest {
+interface GroupListParams extends PageRequest {
   q: string;
   termId: string | undefined;
   kind: string | undefined;
@@ -523,13 +523,13 @@ export async function listGroups(params: GroupListParams): Promise<Page<GroupLis
     .from(workGroupEvaluator)
     .where(inArray(workGroupEvaluator.groupId, ids))
     .groupBy(workGroupEvaluator.groupId);
-  const leaderName = await loadPersonNames(rows.map((row) => row.leaderPersonId));
+  const nameOf = await loadPersonNames(rows.map((row) => row.leaderPersonId));
   const memberCounts = new Map(members.map((row) => [row.groupId, row]));
   const evaluatorCounts = new Map(evaluators.map((row) => [row.groupId, row.total]));
   return {
     rows: rows.map((row) => ({
       ...row,
-      leaderName: leaderName(row.leaderPersonId),
+      leaderName: nameOf(row.leaderPersonId),
       members: memberCounts.get(row.id)?.total ?? 0,
       pending: Number(memberCounts.get(row.id)?.pending ?? 0),
       evaluators: evaluatorCounts.get(row.id) ?? 0,
@@ -588,7 +588,7 @@ export async function getGroupDetail(id: string): Promise<GroupDetail | null> {
     .from(workGroupMembership)
     .where(eq(workGroupMembership.groupId, id))
     .orderBy(asc(workGroupMembership.joinedAt));
-  const name = await loadPersonNames([
+  const nameOf = await loadPersonNames([
     ...evaluatorRows.map((row) => row.personId),
     ...memberRows.flatMap((row) => [row.personId, row.evaluatedById]),
     group.leaderPersonId,
@@ -604,17 +604,20 @@ export async function getGroupDetail(id: string): Promise<GroupDetail | null> {
       .sort((a, b) => a.localeCompare(b, "es"));
   return {
     group,
-    leaderName: name(group.leaderPersonId),
-    evaluators: evaluatorRows.map((row) => ({ personId: row.personId, name: name(row.personId) })),
+    leaderName: nameOf(group.leaderPersonId),
+    evaluators: evaluatorRows.map((row) => ({
+      personId: row.personId,
+      name: nameOf(row.personId),
+    })),
     members: memberRows.map((row) => ({
       personId: row.personId,
-      name: name(row.personId),
+      name: nameOf(row.personId),
       joinedAt: row.joinedAt,
       leftAt: row.leftAt,
       areas: row.areas,
       evaluation: row.evaluation,
       evaluatedById: row.evaluatedById,
-      evaluatedByName: name(row.evaluatedById),
+      evaluatedByName: nameOf(row.evaluatedById),
       evaluatedAt: row.evaluatedAt,
       note: row.note,
       committees: committeesOf(row.personId),

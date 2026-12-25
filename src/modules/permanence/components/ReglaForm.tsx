@@ -22,7 +22,7 @@ const OCCASION_COMPUTATIONS: readonly Computation[] = [
 ];
 const GROUP_COMPUTATIONS: readonly Computation[] = ["GROUP_EVALUATED", "COMPOSITE"];
 
-export interface ReglaFormValues {
+export interface RuleFormValues {
   id: string | null;
   key: string;
   label: string;
@@ -36,7 +36,7 @@ export interface ReglaFormValues {
 
 type Option = { value: string; label: string };
 
-export interface ReglaFormLabels {
+export interface RuleFormLabels {
   fields: string[]; // T-716: clave, nombre, descripción, peso, aplica a, cálculo, orden
   appliesTo: Option[];
   computations: Array<Option & { value: Computation; help: string }>;
@@ -61,15 +61,15 @@ export interface ReglaFormLabels {
 
 type Props = {
   action: (formData: FormData) => void | Promise<void>;
-  values: ReglaFormValues;
+  values: RuleFormValues;
   hidden: Record<string, string>;
   committeeScoped: boolean;
-  labels: ReglaFormLabels;
+  labels: RuleFormLabels;
   cancelHref: string;
   error: string | null;
 };
 
-type Params = ReglaFormValues["params"];
+type Params = RuleFormValues["params"];
 
 function FieldShell({
   id,
@@ -155,15 +155,23 @@ function OccasionFields({
   computation: Computation;
   committeeScoped: boolean;
   params: Params;
-  labels: ReglaFormLabels;
+  labels: RuleFormLabels;
 }) {
-  const [categoria, tipo, comite, soloNuevos, , porAsistencia, minimo, esperadas] =
-    labels.occasionParams;
+  const [
+    categoryLabel,
+    kindLabel,
+    committeeLabel,
+    newMembersLabel,
+    ,
+    perUnitLabel,
+    minCountLabel,
+    expectedCountLabel,
+  ] = labels.occasionParams;
   if (computation === "CHECKIN_RATE") {
     return (
       <SelectField
         name="category"
-        label={categoria}
+        label={categoryLabel}
         defaultValue={params.category ?? "COMMITTEE_MEETING"}
         options={labels.categories}
       />
@@ -173,14 +181,14 @@ function OccasionFields({
     <>
       <SelectField
         name="category"
-        label={categoria}
+        label={categoryLabel}
         defaultValue={params.category ?? ""}
         options={labels.categories}
         empty={labels.any}
       />
       <SelectField
         name="kind"
-        label={tipo}
+        label={kindLabel}
         defaultValue={params.kind ?? ""}
         options={labels.kinds}
         empty={labels.any}
@@ -188,21 +196,21 @@ function OccasionFields({
       {committeeScoped ? (
         <SelectField
           name="committee"
-          label={comite}
+          label={committeeLabel}
           defaultValue={params.committee ?? "ANY"}
           options={labels.committeeFilters}
         />
       ) : null}
       <SelectField
         name="newMembersOnly"
-        label={soloNuevos}
+        label={newMembersLabel}
         defaultValue={params.newMembersOnly ?? "ANY"}
         options={labels.newMembersFilters}
       />
       {computation === "CHECKIN_COUNT" ? (
         <InputField
           name="perUnit"
-          label={porAsistencia}
+          label={perUnitLabel}
           type="number"
           step="0.5"
           min="0.5"
@@ -212,7 +220,7 @@ function OccasionFields({
       ) : (
         <InputField
           name="minCount"
-          label={minimo}
+          label={minCountLabel}
           type="number"
           min="1"
           defaultValue={params.minCount ?? ""}
@@ -221,7 +229,7 @@ function OccasionFields({
       )}
       <InputField
         name="expectedCount"
-        label={esperadas}
+        label={expectedCountLabel}
         help={labels.expectedHelp}
         type="number"
         min="0"
@@ -240,14 +248,14 @@ function GroupModeFields({
   mode: string;
   onModeChange: (mode: string) => void;
   params: Params;
-  labels: ReglaFormLabels;
+  labels: RuleFormLabels;
 }) {
-  const [, , modo, porGrupo, tramos] = labels.groupParams;
+  const [, , modeLabel, perGroupLabel, tiersLabel] = labels.groupParams;
   return (
     <>
       <SelectField
         name="mode"
-        label={modo}
+        label={modeLabel}
         value={mode}
         onChange={(event) => onModeChange(event.target.value)}
         options={labels.groupModes}
@@ -255,7 +263,7 @@ function GroupModeFields({
       {mode === "PER_GROUP" ? (
         <InputField
           name="perGroup"
-          label={porGrupo}
+          label={perGroupLabel}
           type="number"
           step="0.5"
           min="0.5"
@@ -264,7 +272,7 @@ function GroupModeFields({
         />
       ) : null}
       {mode === "TIERS" ? (
-        <FieldShell id="campo-tiers" label={tramos} help={labels.tiersHelp}>
+        <FieldShell id="campo-tiers" label={tiersLabel} help={labels.tiersHelp}>
           <textarea
             id="campo-tiers"
             name="tiers"
@@ -291,7 +299,7 @@ function AlsoCountsFields({
 }: {
   groupKind: string;
   saved: string | undefined;
-  labels: ReglaFormLabels;
+  labels: RuleFormLabels;
 }) {
   const checked = (saved ?? (groupKind === "GAP" ? "GT_MACROEVENT" : "")).split(",");
   return (
@@ -317,18 +325,19 @@ function AlsoCountsFields({
 
 /** Lo que no depende del cálculo. */
 function BasicFields({ values, labels }: Pick<Props, "values" | "labels">) {
-  const [clave, nombre, descripcion, peso, aplicaA, , orden] = labels.fields;
+  const [keyLabel, nameLabel, descriptionLabel, weightLabel, appliesToLabel, , sortOrderLabel] =
+    labels.fields;
   return (
     <>
       <InputField
         name="key"
-        label={clave}
+        label={keyLabel}
         defaultValue={values.key}
         required
         pattern="[a-z0-9-]{2,40}"
       />
-      <InputField name="label" label={nombre} defaultValue={values.label} required />
-      <FieldShell id="campo-description" label={descripcion}>
+      <InputField name="label" label={nameLabel} defaultValue={values.label} required />
+      <FieldShell id="campo-description" label={descriptionLabel}>
         <textarea
           id="campo-description"
           name="description"
@@ -340,7 +349,7 @@ function BasicFields({ values, labels }: Pick<Props, "values" | "labels">) {
       <div className="grid grid-cols-2 gap-4">
         <InputField
           name="weight"
-          label={peso}
+          label={weightLabel}
           type="number"
           step="0.5"
           min="0"
@@ -350,7 +359,7 @@ function BasicFields({ values, labels }: Pick<Props, "values" | "labels">) {
         />
         <InputField
           name="sortOrder"
-          label={orden}
+          label={sortOrderLabel}
           type="number"
           min="0"
           defaultValue={values.sortOrder}
@@ -358,7 +367,7 @@ function BasicFields({ values, labels }: Pick<Props, "values" | "labels">) {
       </div>
       <SelectField
         name="appliesTo"
-        label={aplicaA}
+        label={appliesToLabel}
         defaultValue={values.appliesTo}
         options={labels.appliesTo}
       />
@@ -366,7 +375,7 @@ function BasicFields({ values, labels }: Pick<Props, "values" | "labels">) {
   );
 }
 
-export function ReglaForm({
+export function RuleForm({
   action,
   values,
   hidden,
@@ -380,8 +389,9 @@ export function ReglaForm({
   const [computation, setComputation] = useState<Computation>(values.computation);
   const [mode, setMode] = useState(params.mode ?? "FIXED");
   const [groupKind, setGroupKind] = useState(params.groupKind ?? "GAP");
-  const [tipoGrupo, codigo] = labels.groupParams;
-  const option = (value: Computation) => labels.computations.find((item) => item.value === value);
+  const [groupKindLabel, codeLabel] = labels.groupParams;
+  const computationOption = (value: Computation) =>
+    labels.computations.find((item) => item.value === value);
   return (
     <ActionForm action={action} className="flex flex-col gap-4">
       <AdminFormBody>
@@ -391,7 +401,7 @@ export function ReglaForm({
         <SelectField
           name="computation"
           label={labels.fields[5]}
-          help={option(computation)?.help}
+          help={computationOption(computation)?.help}
           value={computation}
           onChange={(event) => setComputation(event.target.value as Computation)}
           options={labels.computations}
@@ -409,7 +419,10 @@ export function ReglaForm({
         ) : null}
 
         {OCCASION_COMPUTATIONS.includes(computation) ? (
-          <ParamsGroup key={`ocasiones-${computation}`} legend={option("CHECKIN_COUNT")?.label}>
+          <ParamsGroup
+            key={`ocasiones-${computation}`}
+            legend={computationOption("CHECKIN_COUNT")?.label}
+          >
             <OccasionFields
               computation={computation}
               committeeScoped={committeeScoped}
@@ -420,17 +433,20 @@ export function ReglaForm({
         ) : null}
 
         {GROUP_COMPUTATIONS.includes(computation) ? (
-          <ParamsGroup key={`grupo-${computation}`} legend={option("GROUP_EVALUATED")?.label}>
+          <ParamsGroup
+            key={`grupo-${computation}`}
+            legend={computationOption("GROUP_EVALUATED")?.label}
+          >
             <SelectField
               name="groupKind"
-              label={tipoGrupo}
+              label={groupKindLabel}
               value={groupKind}
               onChange={(event) => setGroupKind(event.target.value)}
               options={labels.groupKinds}
             />
             <InputField
               name="code"
-              label={codigo}
+              label={codeLabel}
               defaultValue={params.code ?? ""}
               pattern="[A-Z0-9-]{2,20}"
             />

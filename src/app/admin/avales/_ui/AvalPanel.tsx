@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
 import { tLabels, tList } from "@/shared/copy";
 import { DetailPanel } from "@/shared/ui/DetailPanel";
-import { AVAL_KINDS, type AvalKind } from "./kinds";
+import { type ApprovalKind, AVAL_KINDS } from "./kinds";
 
 /** La ficha de un aval. Como diálogo deja inerte lo de atrás, así que el aviso va adentro. */
-export function AvalPanel({
+export function ApprovalPanel({
   kind,
   title,
   notice,
   children,
 }: {
-  kind: AvalKind;
+  kind: ApprovalKind;
   title: string;
   notice: ReactNode;
   children: ReactNode;

@@ -42,7 +42,7 @@ const importDayInputSchema = z.object({
   text: z.string().max(MAX_SHEET_LENGTH),
   confirmWarnings: z.boolean().default(false),
 });
-export type ImportDayInput = z.input<typeof importDayInputSchema>;
+type ImportDayInput = z.input<typeof importDayInputSchema>;
 
 export interface ImportDayResult {
   saved: boolean;
@@ -262,15 +262,15 @@ async function insertRotations(
     .insert(competitionRotation)
     .values(proposed.map(({ day, number }) => ({ competitionId, day, number, plannedSeconds })))
     .returning({ id: competitionRotation.id, number: competitionRotation.number });
-  const real = (id: string) => realIds.get(id) ?? id;
+  const realId = (id: string) => realIds.get(id) ?? id;
   const matchups = proposed.flatMap((rotation) => {
     const row = rotations.find((item) => item.number === rotation.number);
     if (!row) throw new Error("rotation insert");
     return rotation.matchups.map((matchup) => ({
       rotationId: row.id,
-      baseId: real(matchup.baseId),
-      teamAId: real(matchup.teamAId),
-      teamBId: real(matchup.teamBId),
+      baseId: realId(matchup.baseId),
+      teamAId: realId(matchup.teamAId),
+      teamBId: realId(matchup.teamBId),
       source: "MANUAL" as const,
     }));
   });

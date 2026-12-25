@@ -48,7 +48,7 @@ const quoteInput = z.object({
 async function supersedeQuote(
   ctx: CommandContext,
   previousId: string,
-  of: { committeeId: string; eventId: string; lineId: string },
+  scope: { committeeId: string; eventId: string; lineId: string },
 ) {
   const previous = await requireRow(
     ctx.tx
@@ -57,9 +57,9 @@ async function supersedeQuote(
       .where(
         and(
           eq(financeQuote.id, previousId),
-          eq(financeQuote.committeeId, of.committeeId),
-          eq(financeQuote.eventId, of.eventId),
-          eq(financeQuote.lineId, of.lineId),
+          eq(financeQuote.committeeId, scope.committeeId),
+          eq(financeQuote.eventId, scope.eventId),
+          eq(financeQuote.lineId, scope.lineId),
           isNull(financeQuote.supersededAt),
         ),
       )
@@ -225,13 +225,9 @@ export function assignFinanceCompanionAs(
 ) {
   return runCommand(actor, async (ctx) => {
     const { vp, term } = await reviewerAccess(actor.personId, ctx.tx);
-    if (
-      !term ||
-      !vp ||
-      !(await listAllCommittees(ctx.tx)).some(
-        (c) => c.id === committeeId && c.status !== "INACTIVE",
-      )
-    )
+    if (!term || !vp) throw new DomainError(t("T-032"));
+    const committees = await listAllCommittees(ctx.tx);
+    if (!committees.some((c) => c.id === committeeId && c.status !== "INACTIVE"))
       throw new DomainError(t("T-032"));
     if (companionId !== null) {
       if (!(await isCafMember(companionId, term.id, ctx.tx))) throw new DomainError(t("T-5696"));

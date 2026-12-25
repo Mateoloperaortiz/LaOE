@@ -42,10 +42,14 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
       // La membresía nace con "dar de alta": lo anota person.admitted.
       return null;
     }
-    const motivo = reason || endReason || "—";
+    const reasonText = reason || endReason || "—";
     const metadata = { from, to };
     if (to === "INACTIVE") {
-      return { kind: "MEMBERSHIP", summary: textAt(labels.texts, 2, { motivo }), metadata };
+      return {
+        kind: "MEMBERSHIP",
+        summary: textAt(labels.texts, 2, { motivo: reasonText }),
+        metadata,
+      };
     }
     if (from === "INACTIVE") {
       return { kind: "MEMBERSHIP", summary: textAt(labels.texts, 3), metadata };
@@ -55,7 +59,7 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
       summary: textAt(labels.texts, 1, {
         de: label(labels.statuses, from),
         a: label(labels.statuses, to),
-        motivo,
+        motivo: reasonText,
       }),
       metadata,
     };
@@ -69,11 +73,11 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
         coDirector: role.coDirector,
       }));
       // Una pertenencia sin cargos registrados se cuenta por su cargo principal.
-      const cargo =
+      const rolesLabel =
         roles.length > 0
           ? committeeRolesLabel(roles, lookup.roleLabel("MIEMBRO"))
           : lookup.roleLabel(row.roleCode);
-      return `${lookup.committeeName(row.committeeId)} · ${cargo}`;
+      return `${lookup.committeeName(row.committeeId)} · ${rolesLabel}`;
     });
     return {
       kind: "COMMITTEES",
@@ -94,21 +98,21 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
   })),
 
   rule(appointmentChanged, ({ action, kind, termId }, { labels, lookup }) => {
-    const cargo = label(labels.appointmentKinds, kind);
+    const appointmentLabel = label(labels.appointmentKinds, kind);
     return {
       kind: "APPOINTMENT",
       summary:
         action === "REMOVED"
-          ? textAt(labels.texts, 6, { cargo })
-          : textAt(labels.texts, 5, { cargo, término: lookup.termCode(termId) }),
+          ? textAt(labels.texts, 6, { cargo: appointmentLabel })
+          : textAt(labels.texts, 5, { cargo: appointmentLabel, término: lookup.termCode(termId) }),
     };
   }),
 
   rule(consentChanged, ({ purpose, action }, { labels }) => {
-    const propósito = label(labels.purposes, purpose);
+    const purposeLabel = label(labels.purposes, purpose);
     return {
       kind: "CONSENT",
-      summary: textAt(labels.texts, action === "REVOKED" ? 8 : 7, { propósito }),
+      summary: textAt(labels.texts, action === "REVOKED" ? 8 : 7, { propósito: purposeLabel }),
     };
   }),
 

@@ -54,7 +54,7 @@ async function seedPipeline(
   admin: string,
   name: string,
   kind: "ADMISSION" | "SPONSORSHIP",
-  names: string[],
+  stageNames: string[],
 ): Promise<Pipe> {
   const [found] = await db
     .select({ id: pipeline.id })
@@ -69,11 +69,11 @@ async function seedPipeline(
       .returning({ id: pipeline.id });
     if (!created) throw new Error("No se pudo crear el pipeline");
     pipelineId = created.id;
-    const stages = templateStages(kind, names).map((stage) => ({
-      ...stage,
-      pipelineId: created.id,
-    }));
-    await db.insert(pipelineStage).values(stages);
+    await db
+      .insert(pipelineStage)
+      .values(
+        templateStages(kind, stageNames).map((stage) => ({ ...stage, pipelineId: created.id })),
+      );
   }
   const stages = await db
     .select({
@@ -346,7 +346,6 @@ async function seedProspects(db: Db, formId: string) {
   }
 }
 
-// Inscritos sintéticos a la edición de prueba de Días EAFIT desde el formulario de miembros.
 async function seedRegistrations(db: Db, formId: string, editionId: string): Promise<void> {
   for (const n of [1, 4, 8, 15, 19]) {
     const who = await personByEmail(db, demoEmail(n));
@@ -404,7 +403,6 @@ const ORGANIZATIONS = [
   },
 ] as const;
 
-// Organizaciones aliadas de prueba con contactos externos y tarjetas de patrocinio por edición.
 async function seedOrganizations(
   db: Db,
   admin: string,
@@ -420,7 +418,7 @@ async function seedOrganizations(
       .from(organization)
       .where(sql`lower(${organization.name}) = lower(${item.name})`)
       .limit(1);
-    const [own] = found
+    const [org] = found
       ? [found]
       : await db
           .insert(organization)
@@ -432,7 +430,7 @@ async function seedOrganizations(
             createdById: admin,
           })
           .returning({ id: organization.id });
-    if (!own) continue;
+    if (!org) continue;
     for (const [index, { n, role, ...name }] of item.contacts.entries()) {
       const who = await upsertPerson(db, {
         ...name,
@@ -442,14 +440,14 @@ async function seedOrganizations(
       });
       await db
         .insert(organizationContact)
-        .values({ organizationId: own.id, personId: who.id, role, isPrimary: index === 0 })
+        .values({ organizationId: org.id, personId: who.id, role, isPrimary: index === 0 })
         .onConflictDoNothing();
     }
     await upsertCard(
       db,
       sponsorship,
       stages[item.stage],
-      { organizationId: own.id },
+      { organizationId: org.id },
       {
         title: editionId ? `${item.name} · Días EAFIT` : item.name,
         editionId,
@@ -462,8 +460,6 @@ async function seedOrganizations(
   }
 }
 
-// Tareas sintéticas para el tablero: una del admin sobre la empresa aliada y una vencida de otra persona
-// sobre un postulante en entrevista.
 async function seedTasks(db: Db, admin: string): Promise<void> {
   const [company] = await db
     .select({ id: organization.id })
@@ -502,7 +498,6 @@ async function seedTasks(db: Db, admin: string): Promise<void> {
   }
 }
 
-// Una licencia pendiente (con su tarea sin asignar) y una aprobada por el admin.
 async function seedRequests(db: Db, admin: string, termId: string): Promise<void> {
   const rows = [
     { n: 12, done: false, days: 1 },
@@ -554,15 +549,16 @@ async function seedRequests(db: Db, admin: string, termId: string): Promise<void
   }
 }
 
-// Dos convocatorias abiertas: una por orden de llegada con cupo (y lista de espera) y una manual con formulario.
-const CALLS: Array<{
+interface CallSeed {
   title: string;
   group: string;
   withForm: boolean;
   selection: "FIRST_COME" | "MANUAL";
   capacity: number | null;
   entries: Array<[number, "APPLIED" | "ACCEPTED" | "WAITLISTED"]>;
-}> = [
+}
+
+const CALLS: CallSeed[] = [
   {
     title: "Convocatoria GT Inventiva (prueba)",
     group: "GT Inventiva 2026-2",
@@ -587,7 +583,6 @@ const CALLS: Array<{
     ],
   },
 ];
-type CallSeed = (typeof CALLS)[number];
 
 async function seedCall(
   db: Db,
@@ -607,7 +602,7 @@ async function seedCall(
     .from(internalCall)
     .where(eq(internalCall.title, item.title))
     .limit(1);
-  const [own] = found
+  const [call] = found
     ? [found]
     : await db
         .insert(internalCall)
@@ -626,7 +621,7 @@ async function seedCall(
           createdById: admin,
         })
         .returning({ id: internalCall.id });
-  return own ? { id: own.id, groupId: group.id } : null;
+  return call ? { id: call.id, groupId: group.id } : null;
 }
 
 async function seedCalls(db: Db, admin: string, termId: string, gapFormId: string): Promise<void> {
@@ -663,7 +658,7 @@ async function seedCalls(db: Db, admin: string, termId: string, gapFormId: strin
 }
 
 /** Siembra todo lo de la fase 5; espera personas, comités, grupos, ediciones y el admin ya sembrados. */
-export async function seedFase5(db: Db, termId: string): Promise<void> {
+export async function seedPhase5(db: Db, termId: string): Promise<void> {
   const admin = await requireSeedAdmin(db);
   const editionId = await demoEditionId(db);
 

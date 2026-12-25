@@ -23,27 +23,27 @@ const BASE = "/admin/documentos";
 
 export const metadata: Metadata = { title: plural };
 
-export default async function DocumentosPage({ searchParams }: PageProps<"/admin/documentos">) {
+export default async function DocumentsPage({ searchParams }: PageProps<"/admin/documentos">) {
   await requireAdminActor(BASE);
   const params = await searchParams;
   const { q, page } = readLibraryQuery(params);
   const { rows, total } = await listDocuments({ q, page, pageSize: LIBRARY_PAGE_SIZE });
   const totalPages = Math.max(1, Math.ceil(total / LIBRARY_PAGE_SIZE));
   const uploading = params.nuevo === "1";
-  const hrefFor = (target: number, upload = false) =>
+  const hrefFor = (target: number, { upload = false } = {}) =>
     buildHref(BASE, {
       q,
       pagina: target > 1 ? String(target) : "",
       nuevo: upload ? "1" : "",
     });
-  if (page > totalPages) redirect(hrefFor(totalPages, uploading));
+  if (page > totalPages) redirect(hrefFor(totalPages, { upload: uploading }));
   return (
     <div className="admin-page flex min-w-0 flex-col gap-6">
       <LibraryHeader
         title={plural}
         description={t("T-1461")}
         uploadLabel={t("T-1460")}
-        uploadHref={hrefFor(page, true)}
+        uploadHref={hrefFor(page, { upload: true })}
       />
       <LibrarySearch id="document-search" label={t("T-1463")} basePath={BASE} q={q} />
       <p className="text-sm text-tinta-suave">{t("T-1423", { n: total })}</p>

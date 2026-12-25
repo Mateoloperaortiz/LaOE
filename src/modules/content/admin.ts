@@ -5,7 +5,7 @@ import {
   statusCell,
   statusOptions,
 } from "@/shared/admin-kit/publication";
-import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
+import type { CellValue, FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import {
@@ -120,8 +120,15 @@ export const pagesResource: ResourceDefinition<PageRow, PageInput> = {
 
 // Cartelera: se publica, se avisa por push y se despublica con acciones de fila (ADR-038).
 
-const [carteleraPlural, carteleraSingular] = tList("T-331");
+const [announcementsPlural, announcementsSingular] = tList("T-331");
 const [pushNone, pushSending, pushSent] = tList("T-1114");
+
+function pushCell(row: AnnouncementRow): CellValue {
+  if (row.pushSentAt) {
+    return { text: pushSent.replace("{n}", String(row.pushCount)), badge: "azul" };
+  }
+  return row.pushRequestedAt ? { text: pushSending, badge: "sky" } : pushNone;
+}
 
 const announcementFields: FieldDefinition[] = [
   titleField,
@@ -132,7 +139,7 @@ const announcementFields: FieldDefinition[] = [
 
 export const announcementsResource: ResourceDefinition<AnnouncementRow, AnnouncementInput> = {
   key: "cartelera",
-  names: { plural: carteleraPlural, singular: carteleraSingular },
+  names: { plural: announcementsPlural, singular: announcementsSingular },
   basePath: "/admin/cartelera",
   columns: [
     { key: "title", label: t("T-335"), render: (row) => row.title },
@@ -153,12 +160,7 @@ export const announcementsResource: ResourceDefinition<AnnouncementRow, Announce
     {
       key: "push",
       label: t("T-1113"),
-      render: (row) =>
-        row.pushSentAt
-          ? { text: pushSent.replace("{n}", String(row.pushCount)), badge: "azul" }
-          : row.pushRequestedAt
-            ? { text: pushSending, badge: "sky" }
-            : pushNone,
+      render: pushCell,
     },
   ],
   filters: [
@@ -203,8 +205,8 @@ export const announcementsResource: ResourceDefinition<AnnouncementRow, Announce
   exportRow: (row) => ({
     titulo: row.title,
     audiencia: row.audience,
-    publicado_el: row.publishedAt ? row.publishedAt.toISOString() : null,
-    push_enviado_el: row.pushSentAt ? row.pushSentAt.toISOString() : null,
+    publicado_el: row.publishedAt?.toISOString() ?? null,
+    push_enviado_el: row.pushSentAt?.toISOString() ?? null,
     push_personas: row.pushCount,
     fijado: row.pinned ? "sí" : "no",
     creado: row.createdAt.toISOString(),

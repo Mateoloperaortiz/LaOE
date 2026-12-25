@@ -1,5 +1,5 @@
 import { committeeRolesLabel } from "@/modules/people";
-import { LogoComite } from "@/shared/brand";
+import { CommitteeLogo } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { UsersGroupIcon } from "@/shared/ui/icons/UsersGroupIcon";
@@ -19,7 +19,7 @@ export function Committees({ committees }: { committees: MemberHome["mine"]["com
             >
               {item.logoKey ? (
                 <span aria-hidden="true">
-                  <LogoComite
+                  <CommitteeLogo
                     slug={item.logoKey}
                     name={item.committeeName}
                     size={32}

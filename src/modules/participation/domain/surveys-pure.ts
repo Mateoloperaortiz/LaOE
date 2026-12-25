@@ -13,7 +13,7 @@ interface QuestionSummary {
   type: FormField["type"];
   /** Solo en calificaciones: promedio con dos decimales, o null sin respuestas. */
   average: number | null;
-  /** Calificaciones (1 a 5), selecciones y casillas ("Sí" y "No"): cuántas veces salió cada valor. */
+  /** Calificaciones (1 a 5), selecciones y casillas ("true" y "false"): cuántas veces salió cada valor. */
   distribution: Array<{ value: string; count: number }>;
   /** Textos libres, o null cuando hay menos de `SURVEY_TEXT_MIN` respuestas. */
   texts: string[] | null;

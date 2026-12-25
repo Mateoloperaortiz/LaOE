@@ -8,7 +8,7 @@ import { GalleryHome } from "./GalleryHome";
 
 export const metadata: Metadata = { title: t("T-3270") };
 
-export default async function FotosPage() {
+export default async function PhotosPage() {
   const actor = await requireActor("/app/fotos");
   if (!(await hasLiveConsent(actor.personId, "MEMBERSHIP"))) redirect("/autorizacion");
   return <GalleryHome collection={await getGalleryCollection("dias-2026")} />;

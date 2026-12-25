@@ -4,7 +4,7 @@ import { single } from "@/app/_lib/search";
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { listCompetitions } from "@/modules/competition";
 import { listEditionOptions } from "@/modules/events";
-import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { labeledOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
@@ -24,11 +24,10 @@ export default async function CompetitionsPage({ searchParams }: PageProps<"/adm
   const roles = await requireAdminAreaRoles("/admin/the-games");
   const search = await searchParams;
   const mine = roles.isAdmin ? null : roles.competitions;
-  if (mine && mine.length === 0) redirect("/admin");
-  const [competitions, editions] = await Promise.all([
-    roles.isAdmin ? listCompetitions() : [],
-    roles.isAdmin ? listEditionOptions() : [],
-  ]);
+  if (mine?.length === 0) redirect("/admin");
+  const [competitions, editions] = roles.isAdmin
+    ? await Promise.all([listCompetitions(), listEditionOptions()])
+    : [[], []];
   const rows = mine
     ? mine.map((item) => ({
         id: item.competitionId,
@@ -42,7 +41,7 @@ export default async function CompetitionsPage({ searchParams }: PageProps<"/adm
         name: item.isRehearsal ? `${item.name} · ${t("T-2892")}` : item.name,
         href: `/admin/the-games/${item.id}`,
       }));
-  const [edicion, direccion, nombre, ensayo] = tList("T-2802");
+  const [edition, slug, name, rehearsal] = tList("T-2802");
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <header className="flex flex-col gap-2">
@@ -69,14 +68,14 @@ export default async function CompetitionsPage({ searchParams }: PageProps<"/adm
           <ActionForm action={createCompetitionAction} className="flex flex-col gap-4">
             <SelectField
               id="editionId"
-              label={edicion}
+              label={edition}
               name="editionId"
               required
               options={labeledOptions(editions)}
             />
-            <TextField id="slug" label={direccion} name="slug" required pattern="[a-z0-9-]{2,40}" />
-            <TextField id="name" label={nombre} name="name" required maxLength={80} />
-            <Casilla id="isRehearsal" name="isRehearsal" label={ensayo} />
+            <TextField id="slug" label={slug} name="slug" required pattern="[a-z0-9-]{2,40}" />
+            <TextField id="name" label={name} name="name" required maxLength={80} />
+            <AdminCheckbox id="isRehearsal" name="isRehearsal" label={rehearsal} />
             <div>
               <AdminSubmitButton className="boton-primario min-h-11">
                 {t("T-2803")}

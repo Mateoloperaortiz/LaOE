@@ -10,8 +10,7 @@ import { listCommitteesByIds } from "./committees";
 import { getPeopleByIds } from "./people-reads";
 
 // El empalme entre semestres (ADR-172): un documento por comité y cargo. Lo edita y lo verifica quien
-// tiene ese cargo en el semestre actual; lo lee también quien lo va a tener en el siguiente. ADMIN lo
-// edita desde la Operación con su propio camino. Editar después de verificar lo deja sin verificar.
+// tiene ese cargo en el semestre actual; lo lee también quien lo va a tener en el siguiente.
 
 const HANDOVER_BODY_MAX = 20_000;
 
@@ -28,10 +27,10 @@ interface HandoverDocView {
   canEdit: boolean;
 }
 
-type Seat = { committeeId: string; roleCode: string; current: boolean };
+type HandoverRole = { committeeId: string; roleCode: string; current: boolean };
 
 /** Los cargos vivos de la persona en el semestre actual y en el siguiente. */
-async function seatsOf(personId: string): Promise<Seat[]> {
+async function handoverRolesOf(personId: string): Promise<HandoverRole[]> {
   const [current, terms] = await Promise.all([getCurrentTerm(), listAllTerms()]);
   if (!current) return [];
   const next = terms.find((term) => term.code === nextTermCode(current.code));
@@ -50,23 +49,23 @@ async function seatsOf(personId: string): Promise<Seat[]> {
         isNull(committeeRoleAssignment.endedAt),
       ),
     );
-  const seats = new Map<string, Seat>();
+  const handoverRoles = new Map<string, HandoverRole>();
   for (const row of rows) {
     const key = `${row.committeeId}:${row.roleCode}`;
-    seats.set(key, {
+    handoverRoles.set(key, {
       committeeId: row.committeeId,
       roleCode: row.roleCode,
-      current: row.termId === current.id || seats.get(key)?.current === true,
+      current: row.termId === current.id || handoverRoles.get(key)?.current === true,
     });
   }
-  return [...seats.values()];
+  return [...handoverRoles.values()];
 }
 
 /** Los documentos de empalme de los cargos que la persona tiene o va a tener. */
 export async function listHandoverDocsFor(personId: string): Promise<HandoverDocView[]> {
-  const seats = await seatsOf(personId);
-  if (seats.length === 0) return [];
-  const committeeIds = [...new Set(seats.map((seat) => seat.committeeId))];
+  const handoverRoles = await handoverRolesOf(personId);
+  if (handoverRoles.length === 0) return [];
+  const committeeIds = [...new Set(handoverRoles.map((role) => role.committeeId))];
   const [docs, committees, roles] = await Promise.all([
     getDb().select().from(handoverDoc).where(inArray(handoverDoc.committeeId, committeeIds)),
     listCommitteesByIds(committeeIds),
@@ -75,21 +74,21 @@ export async function listHandoverDocsFor(personId: string): Promise<HandoverDoc
   const verifiers = await getPeopleByIds(docs.map((doc) => doc.verifiedById));
   const committeeName = new Map(committees.map((row) => [row.id, row.name]));
   const roleLabel = new Map(roles.map((row) => [row.code, row.label]));
-  return seats
-    .map((seat) => {
+  return handoverRoles
+    .map((role) => {
       const doc = docs.find(
-        (row) => row.committeeId === seat.committeeId && row.roleCode === seat.roleCode,
+        (row) => row.committeeId === role.committeeId && row.roleCode === role.roleCode,
       );
       return {
-        committeeId: seat.committeeId,
-        committeeName: committeeName.get(seat.committeeId) ?? "",
-        roleCode: seat.roleCode,
-        roleLabel: roleLabel.get(seat.roleCode) ?? seat.roleCode,
+        committeeId: role.committeeId,
+        committeeName: committeeName.get(role.committeeId) ?? "",
+        roleCode: role.roleCode,
+        roleLabel: roleLabel.get(role.roleCode) ?? role.roleCode,
         body: doc?.body ?? "",
         updatedAt: doc?.updatedAt ?? null,
         verifiedAt: doc?.verifiedAt ?? null,
         verifiedByName: verifiers.get(doc?.verifiedById ?? "")?.fullName.trim() ?? null,
-        canEdit: seat.current,
+        canEdit: role.current,
       };
     })
     .sort((a, b) => a.committeeName.localeCompare(b.committeeName, "es"));
@@ -101,9 +100,9 @@ type HandoverKey = { committeeId: string; roleCode: string };
 async function requireHolder(ctx: CommandContext, key: HandoverKey): Promise<string> {
   const personId = ctx.actor.personId;
   if (!personId) throw new DomainError(t("T-032"));
-  const holds = (await seatsOf(personId)).some(
-    (seat) =>
-      seat.current && seat.committeeId === key.committeeId && seat.roleCode === key.roleCode,
+  const holds = (await handoverRolesOf(personId)).some(
+    (role) =>
+      role.current && role.committeeId === key.committeeId && role.roleCode === key.roleCode,
   );
   if (!holds) throw new DomainError(t("T-4956"));
   return personId;
@@ -167,12 +166,10 @@ async function verifyHandover(ctx: CommandContext, input: HandoverKey): Promise<
   });
 }
 
-/** Guardar el documento de empalme de un cargo propio. */
 export function saveHandoverAs(actor: Actor, input: HandoverKey & { body: string }): Promise<void> {
   return runCommand(actor, (ctx) => saveHandover(ctx, input));
 }
 
-/** Marcar como verificado el documento de un cargo propio. */
 export function verifyHandoverAs(actor: Actor, input: HandoverKey): Promise<void> {
   return runCommand(actor, (ctx) => verifyHandover(ctx, input));
 }

@@ -3,8 +3,8 @@ import { t, tList } from "@/shared/copy";
 import { Button } from "@/shared/ui/Button";
 import { Field, TextArea } from "@/shared/ui/Field";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
-import { decideAvalAction } from "../actions";
-import type { AvalKind } from "./kinds";
+import { decideApprovalAction } from "../actions";
+import type { ApprovalKind } from "./kinds";
 
 /** Aprobar o rechazar con motivo; a quien no le toca, le dice qué cargo lo decide. */
 export function Decision({
@@ -13,7 +13,7 @@ export function Decision({
   canDecide,
   seat,
 }: {
-  kind: AvalKind;
+  kind: ApprovalKind;
   id: string;
   canDecide: boolean;
   seat: BoardSeat;
@@ -21,7 +21,7 @@ export function Decision({
   const [approve, reject, note] = tList("T-5086");
   if (!canDecide) return <DecidedBy seat={seat} />;
   return (
-    <form action={decideAvalAction} className="admin-approval-form">
+    <form action={decideApprovalAction} className="admin-approval-form">
       <h3>{t("T-5501")}</h3>
       <HiddenFields values={{ avalId: id, tipo: kind }} />
       <Field id="aval-motivo" label={note} help={t("T-5506")}>

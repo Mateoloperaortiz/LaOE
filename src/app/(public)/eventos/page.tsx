@@ -1,32 +1,31 @@
 import type { Metadata } from "next";
 import { findNextPublicEditions, listPublishedEvents } from "@/modules/events";
 import { t } from "@/shared/copy";
-import { paginaMetadata } from "@/shared/lib/seo";
+import { pageMetadata } from "@/shared/lib/seo";
 import { CalendarEventIcon } from "@/shared/ui/icons/CalendarEventIcon";
 import { Afiche } from "../_ui/Afiche";
-import { EventosLista } from "../_ui/EventosLista";
-import { conPortadas } from "../_ui/eventos";
-import { findOpenAdmission, PortalCierre } from "../_ui/PortalCierre";
+import { EventList } from "../_ui/EventosLista";
+import { withCovers } from "../_ui/eventos";
+import { findOpenAdmission, PortalClosing } from "../_ui/PortalCierre";
 
-export const metadata: Metadata = paginaMetadata({
+export const metadata: Metadata = pageMetadata({
   title: t("T-304"),
   description: t("T-014"),
   path: "/eventos",
 });
 
-// Catálogo de eventos permanentes con su próxima edición pública.
-export default async function EventosPage() {
-  const [eventos, admision] = await Promise.all([listPublishedEvents(), findOpenAdmission()]);
-  const [proximas, conPortada] = await Promise.all([
+export default async function EventsPage() {
+  const [events, admission] = await Promise.all([listPublishedEvents(), findOpenAdmission()]);
+  const [nextEditions, eventsWithCover] = await Promise.all([
     findNextPublicEditions(),
-    conPortadas(eventos),
+    withCovers(events),
   ]);
   return (
     <>
       <Afiche
-        variante="navy"
-        titulo={t("T-304")}
-        bajada={t("T-014")}
+        variant="navy"
+        title={t("T-304")}
+        lead={t("T-014")}
         visual={
           <a href="/api/ics/publico.ics" className="boton-secundario gap-2 text-center">
             <CalendarEventIcon />
@@ -35,9 +34,9 @@ export default async function EventosPage() {
         }
       />
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6 sm:py-12">
-        <EventosLista eventos={conPortada} proximas={proximas} nivel="h2" />
+        <EventList events={eventsWithCover} nextEditions={nextEditions} level="h2" />
       </div>
-      <PortalCierre admision={admision} />
+      <PortalClosing admission={admission} />
     </>
   );
 }

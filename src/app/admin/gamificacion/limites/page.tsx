@@ -16,7 +16,7 @@ import { saveLimitsAction } from "./actions";
 
 export const metadata: Metadata = { title: tList("T-2405")[5] };
 
-export default async function LimitesPage({
+export default async function LimitsPage({
   searchParams,
 }: PageProps<"/admin/gamificacion/limites">) {
   await requireAdminActor("/admin/gamificacion/limites");

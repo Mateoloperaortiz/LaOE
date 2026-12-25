@@ -9,11 +9,11 @@ import { areaLabel } from "./area";
 type BoardEventRow = Awaited<ReturnType<typeof listBoardEventsBetween>>[number];
 
 function BoardEventItem({
-  event: row,
+  row,
   editable,
   syncOn,
 }: {
-  event: BoardEventRow;
+  row: BoardEventRow;
   editable: boolean;
   syncOn: boolean;
 }) {
@@ -67,7 +67,7 @@ export function BoardEventList({
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {events.map((row) => (
-            <BoardEventItem key={row.id} event={row} editable={canEdit(row)} syncOn={syncOn} />
+            <BoardEventItem key={row.id} row={row} editable={canEdit(row)} syncOn={syncOn} />
           ))}
         </ul>
       )}

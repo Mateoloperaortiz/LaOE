@@ -23,7 +23,7 @@ import { controlClass } from "@/shared/ui/field-class";
 import { LabeledField } from "@/shared/ui/LabeledField";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 
-// Lista de retos del admin (ADR-067): filtros por semestre, estado y formato.
+// Lista de retos del admin (ADR-067).
 
 export const metadata: Metadata = { title: tList("T-2405")[1] };
 
@@ -107,11 +107,13 @@ function ChallengeTable({ title, rows }: { title: string; rows: readonly Challen
   );
 }
 
-export default async function RetosPage({ searchParams }: PageProps<"/admin/gamificacion/retos">) {
+export default async function ChallengesPage({
+  searchParams,
+}: PageProps<"/admin/gamificacion/retos">) {
   await requireAdminActor("/admin/gamificacion/retos");
   const search = await searchParams;
-  const estado = single(search.estado);
-  const formato = single(search.formato);
+  const stateFilter = single(search.estado);
+  const kindFilter = single(search.formato);
   const page = pageOf(search);
   const { terms, term } = await resolveTerm(search.termId);
   const filters = tList("T-2565");
@@ -120,8 +122,8 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
   const result = term
     ? await listChallengesAdmin({
         termId: term.id,
-        state: CHALLENGE_STATES.find((value) => value === estado),
-        kind: CHALLENGE_KINDS.find((value) => value === formato),
+        state: CHALLENGE_STATES.find((value) => value === stateFilter),
+        kind: CHALLENGE_KINDS.find((value) => value === kindFilter),
         page,
         pageSize: PAGE_SIZE,
       })
@@ -129,8 +131,8 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
   const hrefFor = (n: number) =>
     withQuery("/admin/gamificacion/retos", {
       ...(term && { termId: term.id }),
-      ...(estado && { estado }),
-      ...(formato && { formato }),
+      ...(stateFilter && { estado: stateFilter }),
+      ...(kindFilter && { formato: kindFilter }),
       pagina: String(n),
     });
 
@@ -148,7 +150,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
       </header>
 
       <ActionForm
-        key={JSON.stringify([term?.id ?? "", estado, formato])}
+        key={JSON.stringify([term?.id ?? "", stateFilter, kindFilter])}
         action="/admin/gamificacion/retos"
         method="get"
         className="flex flex-wrap items-end gap-3"
@@ -162,14 +164,14 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
         <FilterSelect
           name="estado"
           label={filters[1]}
-          value={estado}
+          value={stateFilter}
           blank="—"
           options={CHALLENGE_STATES.map((state) => ({ value: state, label: stateLabel(state) }))}
         />
         <FilterSelect
           name="formato"
           label={filters[2]}
-          value={formato}
+          value={kindFilter}
           blank="—"
           options={CHALLENGE_KINDS.map((kind) => ({ value: kind, label: kindLabel(kind) }))}
         />

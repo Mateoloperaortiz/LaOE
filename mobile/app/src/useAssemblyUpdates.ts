@@ -16,9 +16,9 @@ export function useAssemblyUpdates(path: string, focused: boolean, refresh: () =
       controller = undefined;
       clearTimeout(timer);
     };
-    function start() {
+    const start = () => {
       stop();
-      if (AppState.currentState !== "active" || !id) return;
+      if (AppState.currentState !== "active") return;
       const run = new AbortController();
       controller = run;
       void watchAssembly(id, run.signal, (snapshot) => {
@@ -40,7 +40,7 @@ export function useAssemblyUpdates(path: string, focused: boolean, refresh: () =
           timer = setTimeout(start, backoff);
           backoff = Math.min(30000, backoff * 2);
         });
-    }
+    };
     start();
     const unsubscribe = onForeground(start, stop);
     return () => {

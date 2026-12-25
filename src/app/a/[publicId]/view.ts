@@ -107,7 +107,7 @@ const SUCCESS_VIEWS: Partial<
  */
 const notEligibleText = () => t("T-3269");
 
-function denialText(denial: SelfCheckInEligibilityDenial, row: OccasionRow): string {
+function denialText(denial: SelfCheckInEligibilityDenial, occasion: OccasionRow): string {
   switch (denial) {
     case "DRAFT":
       return t("T-526");
@@ -120,8 +120,8 @@ function denialText(denial: SelfCheckInEligibilityDenial, row: OccasionRow): str
       return t("T-525");
     case "NOT_OPEN_YET":
       return t("T-097", {
-        fecha: formatDate(row.checkInOpensAt),
-        hora: formatTime(row.checkInOpensAt),
+        fecha: formatDate(occasion.checkInOpensAt),
+        hora: formatTime(occasion.checkInOpensAt),
       });
     case "NOT_ELIGIBLE":
       return notEligibleText();
@@ -135,18 +135,18 @@ function denialText(denial: SelfCheckInEligibilityDenial, row: OccasionRow): str
  * motivo, la pantalla ofrece el registro: el código rotativo y el booster los responde el comando.
  */
 function occasionView(
-  row: OccasionRow,
+  occasion: OccasionRow,
   termClosed: boolean,
   membership: SelfCheckInFacts["membership"],
   now: Date,
   result: CheckInResultCode | null,
 ): CheckInView {
-  const denial = selfCheckInEligibilityDenial({ occasion: row, termClosed, membership, now });
-  if (denial) return { kind: "message", text: denialText(denial, row) };
+  const denial = selfCheckInEligibilityDenial({ occasion: occasion, termClosed, membership, now });
+  if (denial) return { kind: "message", text: denialText(denial, occasion) };
   if (result === "inactivo") return { kind: "message", text: notEligibleText() };
   return {
     kind: "form",
-    needsCode: row.requireRotatingCode,
+    needsCode: occasion.requireRotatingCode,
     codeError: result === "codigo" ? t("T-099") : result === "falta-codigo" ? t("T-098") : null,
     boosterError: null,
   };
@@ -166,59 +166,61 @@ export async function resolveOccasion(publicId: string) {
  */
 async function boosterChoices(
   actor: Actor,
-  row: OccasionRow,
+  occasion: OccasionRow,
   offersForm: boolean,
   appliedId: string,
 ) {
   const eligible =
-    isVoluntaryOccasion(row) && row.points > 0 && (await loadGamificationSettings()).enabled;
+    isVoluntaryOccasion(occasion) &&
+    occasion.points > 0 &&
+    (await loadGamificationSettings()).enabled;
   const boosters =
     eligible && (offersForm || appliedId) ? await listBoostersFor(actor.personId) : [];
-  const targetsRow = ({ target }: BoosterView) =>
-    target?.kind === "OCCASION" && target.id === row.id;
+  const targetsOccasion = ({ target }: BoosterView) =>
+    target?.kind === "OCCASION" && target.id === occasion.id;
   const selectable = boosters.filter((item) => item.state === "AVAILABLE");
   return {
     selectable,
-    targeted: selectable.find(targetsRow),
-    applied: boosters.find((item) => item.id === appliedId && targetsRow(item)),
+    targeted: selectable.find(targetsOccasion),
+    applied: boosters.find((item) => item.id === appliedId && targetsOccasion(item)),
   };
 }
 
 export async function checkInView(
   actor: Actor,
-  row: OccasionRow,
+  occasion: OccasionRow,
   resultParam: string,
   appliedId: string,
   message: string,
 ) {
   const claimed = CHECK_IN_RESULTS.find((code) => code === resultParam) ?? null;
   const [existing, membership, term] = await Promise.all([
-    findCheckIn(row.id, actor.personId),
+    findCheckIn(occasion.id, actor.personId),
     getMembershipRef(actor.personId),
-    getTerm(row.termId),
+    getTerm(occasion.termId),
   ]);
   const now = new Date();
   const partial = existing?.attendanceExtent === "PARTIAL";
   const excuseState = partial
     ? (await listExcuseStates({ personId: actor.personId })).find(
-        (item) => item.occasionId === row.id,
+        (item) => item.occasionId === occasion.id,
       )
     : undefined;
   const offerExcuse = partial && canRequestExcuse(existing) && excuseState?.status !== "PENDING";
-  const fresh = claimed ? resultView(claimed, existing, row.points) : null;
+  const fresh = claimed ? resultView(claimed, existing, occasion.points) : null;
   // Un resultado de éxito que la fila no respalda no cuenta para nada de lo que sigue.
   const result = claimed && SUCCESS_VIEWS[claimed] && !fresh ? null : claimed;
   const view =
     fresh ??
     (existing
       ? existingView(existing)
-      : occasionView(row, Boolean(term?.pointsClosedAt), membership, now, result));
+      : occasionView(occasion, Boolean(term?.pointsClosedAt), membership, now, result));
   if (view.kind === "form" && result === "booster") {
     view.boosterError = message || tList("T-2466")[3];
   }
   const boosters = await boosterChoices(
     actor,
-    row,
+    occasion,
     view.kind === "form",
     result && result !== "booster" ? appliedId : "",
   );
@@ -227,13 +229,14 @@ export async function checkInView(
     excuseState,
     excuseLink: offerExcuse
       ? {
-          href: `/app/solicitudes?tipo=excusa&ocasion=${encodeURIComponent(row.id)}`,
+          href: `/app/solicitudes?tipo=excusa&ocasion=${encodeURIComponent(occasion.id)}`,
           label: t("T-3584"),
         }
       : { href: "/app/solicitudes#solicitudes", label: t("T-3589") },
     result,
     view,
     ...boosters,
-    pointsText: partial || existing?.status === "EXCUSED" ? t("T-3598") : occasionPointsText(row),
+    pointsText:
+      partial || existing?.status === "EXCUSED" ? t("T-3598") : occasionPointsText(occasion),
   };
 }

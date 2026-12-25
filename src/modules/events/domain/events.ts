@@ -1,8 +1,9 @@
-import { and, asc, eq, getTableColumns, ilike, or, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { duplicateError } from "@/db/errors";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -49,12 +50,9 @@ interface EventListParams extends PageRequest {
 }
 
 export async function listEvents(params: EventListParams): Promise<Page<EventListRow>> {
-  const pattern = `%${params.q}%`;
-  // Un filtro que no es del catálogo no filtra.
-  const publication = PUBLICATION_STATUSES.find((value) => value === params.publicationStatus);
   const where = and(
-    params.q ? or(ilike(event.name, pattern), ilike(event.slug, pattern)) : undefined,
-    publication && eq(event.publicationStatus, publication),
+    containsText(params.q, event.name, event.slug),
+    filterBy(event.publicationStatus, params.publicationStatus),
   );
   const db = getDb();
   // Dentro de una plantilla sql Drizzle no califica las columnas y el "id" se resolvería contra

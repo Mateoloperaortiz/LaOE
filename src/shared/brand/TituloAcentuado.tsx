@@ -1,25 +1,25 @@
 type Props = {
-  texto: string;
+  text: string;
   /** Cuántas palabras finales van en el color de acento (recurso de portada, no de interfaz). */
-  acento?: number;
-  claseAcento?: string;
+  accentCount?: number;
+  accentClass?: string;
 };
 
 // Título con las últimas palabras en otro color de la paleta, como en los carteles del manual.
-export function TituloAcentuado({ texto, acento = 2, claseAcento = "text-oe-orange" }: Props) {
-  const palabras = texto.trim().split(/\s+/);
-  const corte = Math.max(0, palabras.length - acento);
-  const principio = palabras.slice(0, corte).join(" ");
-  const final = palabras.slice(corte).join(" ");
+export function TituloAcentuado({ text, accentCount = 2, accentClass = "text-oe-orange" }: Props) {
+  const words = text.trim().split(/\s+/);
+  const splitAt = Math.max(0, words.length - accentCount);
+  const plainText = words.slice(0, splitAt).join(" ");
+  const accentText = words.slice(splitAt).join(" ");
   return (
     <>
-      {principio ? (
+      {plainText ? (
         <>
-          <span>{principio}</span>
+          <span>{plainText}</span>
           <br />
         </>
       ) : null}
-      <span className={claseAcento}>{final}</span>
+      <span className={accentClass}>{accentText}</span>
     </>
   );
 }

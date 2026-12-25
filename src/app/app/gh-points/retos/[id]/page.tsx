@@ -14,15 +14,11 @@ import { requireGamification } from "../../_ui/require-gamification";
 import { BoosterSelector } from "./_ui/BoosterSelector";
 import { ChallengeAction } from "./_ui/ChallengeAction";
 
-// Detalle de un reto en Mi OE (ADR-067): la consigna en Markdown, la actividad vinculada de los
-// presenciales y el bloque de acción según formato y estado de la entrega. correctIndex solo se
-// muestra cuando el reto ya cerró.
-
 export const metadata: Metadata = { title: t("T-2406") };
 
 const KIND_INDEX = { PRESENTIAL: 0, TRIVIA: 1, EVIDENCE: 2 } as const;
 
-export default async function RetoDetallePage({
+export default async function ChallengeDetailPage({
   params,
   searchParams,
 }: PageProps<"/app/gh-points/retos/[id]">) {
@@ -31,7 +27,7 @@ export default async function RetoDetallePage({
   const { id } = await params;
   const search = await searchParams;
   const boosterError = typeof search.error === "string" ? search.error : "";
-  const boosterSaved = typeof search.guardado === "string" ? search.guardado : "";
+  const boosterSaved = typeof search.guardado === "string" && search.guardado !== "";
   const term = await getCurrentTerm();
   if (!term) {
     return <NoTerm title={t("T-2406")} />;
@@ -46,12 +42,12 @@ export default async function RetoDetallePage({
   return (
     <div className="flex flex-col gap-8">
       <Cartel
-        variante="azul"
-        nivel="h1"
+        variant="azul"
+        level="h1"
         eyebrow={kindLabel}
-        titulo={challenge.title}
-        subtitulo={`${t("T-2412", { fecha: formatDateTime(challenge.closesAt) })} · ${t("T-2413", { n: challengePrize(challenge) })}`}
-        elemento={null}
+        title={challenge.title}
+        subtitle={`${t("T-2412", { fecha: formatDateTime(challenge.closesAt) })} · ${t("T-2413", { n: challengePrize(challenge) })}`}
+        element={null}
       >
         <div className="mt-6 flex flex-wrap gap-2">
           {challenge.occasion ? (
@@ -59,7 +55,7 @@ export default async function RetoDetallePage({
               {t("T-2450", { actividad: challenge.occasion.title })}
             </span>
           ) : null}
-          <Insignia fondo="paper">{t("T-2577")}</Insignia>
+          <Insignia background="paper">{t("T-2577")}</Insignia>
         </div>
       </Cartel>
 
@@ -70,7 +66,7 @@ export default async function RetoDetallePage({
           challengeId={challenge.id}
           available={available}
           targeted={targeted}
-          saved={boosterSaved !== ""}
+          saved={boosterSaved}
           error={boosterError}
         />
       ) : null}

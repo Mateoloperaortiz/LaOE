@@ -20,10 +20,10 @@ import { t } from "@/shared/copy";
 
 const PAGE = "/admin/calendario/junta";
 
-async function run(work: () => Promise<unknown>, back: Record<string, string>, ok: string) {
+async function run(work: () => Promise<unknown>, back: Record<string, string>, result: string) {
   await attempt(withQuery(PAGE, back), work, t("T-260"));
   revalidatePath("/admin/calendario", "layout");
-  redirect(withQuery(PAGE, { guardado: ok }));
+  redirect(withQuery(PAGE, { guardado: result }));
 }
 
 export async function saveBoardEventAction(formData: FormData): Promise<void> {

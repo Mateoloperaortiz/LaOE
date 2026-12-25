@@ -19,16 +19,14 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { NoTerm } from "../../_ui/NoTerm";
-import { Vacio } from "../../_ui/Vacio";
+import { Section } from "../../_ui/Section";
+import { EmptyMessage } from "../../_ui/Vacio";
 import { requireGamification } from "../_ui/require-gamification";
 import { setBoosterTargetAction } from "./actions";
 
-// Inventario de boosters del miembro (ADR-067): cada uno se apunta a un reto abierto o a una
-// actividad voluntaria con puntos, y las campañas vigentes del término se listan abajo.
-
 export const metadata: Metadata = { title: t("T-2452") };
 
-const STATE_FONDO: Record<BoosterState, "sky" | "naranja" | "cream"> = {
+const STATE_BACKGROUND: Record<BoosterState, "sky" | "naranja" | "cream"> = {
   AVAILABLE: "sky",
   RESERVED: "cream",
   CONSUMED: "cream",
@@ -96,12 +94,12 @@ function TargetPicker({ booster, targets }: { booster: BoosterView; targets: Tar
 function BoosterCard({
   booster,
   targets,
-  guardado,
+  saved,
   error,
 }: {
   booster: BoosterView;
   targets: Targets;
-  guardado: boolean;
+  saved: boolean;
   error: string | null;
 }) {
   const name = boosterName(booster.kind);
@@ -110,7 +108,7 @@ function BoosterCard({
     <article className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-display-sm">{name}</h2>
-        <Insignia fondo={STATE_FONDO[booster.state]}>{state}</Insignia>
+        <Insignia background={STATE_BACKGROUND[booster.state]}>{state}</Insignia>
       </header>
       <dl className="flex flex-col gap-1 text-sm">
         <div className="flex gap-2">
@@ -147,7 +145,7 @@ function BoosterCard({
         ) : null}
       </dl>
       <DoneNotice>
-        {guardado ? t("T-2459", { booster: name, objetivo: booster.target?.title ?? "—" }) : null}
+        {saved ? t("T-2459", { booster: name, objetivo: booster.target?.title ?? "—" }) : null}
       </DoneNotice>
       <ErrorNotice>{error}</ErrorNotice>
       {booster.state === "AVAILABLE" ? <TargetPicker booster={booster} targets={targets} /> : null}
@@ -159,7 +157,7 @@ export default async function BoostersPage({ searchParams }: PageProps<"/app/gh-
   const actor = await requireActor("/app/gh-points/boosters");
   await requireGamification();
   const search = await searchParams;
-  const guardadoId = single(search.guardado);
+  const savedId = single(search.guardado);
   const error = single(search.error);
   const errorBooster = single(search.booster);
   const term = await getCurrentTerm();
@@ -181,7 +179,7 @@ export default async function BoostersPage({ searchParams }: PageProps<"/app/gh-
       </header>
 
       {boosters.length === 0 ? (
-        <Vacio texto={t("T-2454")} />
+        <EmptyMessage text={t("T-2454")} />
       ) : (
         <ul className="flex list-none flex-col gap-4 p-0">
           {boosters.map((booster) => (
@@ -189,7 +187,7 @@ export default async function BoostersPage({ searchParams }: PageProps<"/app/gh-
               <BoosterCard
                 booster={booster}
                 targets={targets}
-                guardado={guardadoId === booster.id}
+                saved={savedId === booster.id}
                 error={errorBooster === booster.id ? error : null}
               />
             </li>
@@ -197,10 +195,7 @@ export default async function BoostersPage({ searchParams }: PageProps<"/app/gh-
         </ul>
       )}
 
-      <section className="flex flex-col gap-3" aria-labelledby="campanas-titulo">
-        <h2 id="campanas-titulo" className="text-display-md">
-          {t("T-2463")}
-        </h2>
+      <Section id="campanas-titulo" title={t("T-2463")} gap={3} display>
         {campaigns.length === 0 ? (
           <p className="text-sm text-tinta-suave">{t("T-2465")}</p>
         ) : (
@@ -218,7 +213,7 @@ export default async function BoostersPage({ searchParams }: PageProps<"/app/gh-
             ))}
           </ul>
         )}
-      </section>
+      </Section>
     </div>
   );
 }

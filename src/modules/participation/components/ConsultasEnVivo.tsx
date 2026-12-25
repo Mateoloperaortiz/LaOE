@@ -81,6 +81,7 @@ function VoteForm({
   occasionId,
   poll,
 }: FormProps & { member: NonNullable<Props["member"]> }) {
+  if (poll.voted) return <p className="font-semibold">{member.voted}</p>;
   return (
     <form action={member.action} className="flex flex-col gap-2">
       <input type="hidden" name="occasionId" value={occasionId} />
@@ -101,7 +102,7 @@ function VoteForm({
   );
 }
 
-export function ConsultasEnVivo({
+export function LivePolls({
   url,
   initial,
   occasionId,
@@ -139,11 +140,7 @@ export function ConsultasEnVivo({
             <OperatorForm operator={operator} occasionId={occasionId} poll={poll} />
           ) : null}
           {member && poll.status === "OPEN" ? (
-            poll.voted ? (
-              <p className="font-semibold">{member.voted}</p>
-            ) : (
-              <VoteForm member={member} occasionId={occasionId} poll={poll} />
-            )
+            <VoteForm member={member} occasionId={occasionId} poll={poll} />
           ) : null}
         </li>
       ))}

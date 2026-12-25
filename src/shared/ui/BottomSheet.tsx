@@ -4,9 +4,9 @@ import { type ReactNode, useId, useRef } from "react";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import { useCloseTo, useFocusOnOpen, useModalDialog } from "@/shared/ui/use-overlay";
 
-// Hoja inferior de Mi OE y el modo de campo (tramo R6-B, con el aspecto de ADR-163). Sube desde abajo en
-// el celular, al alcance del pulgar; desde 640 px se centra como un diálogo. La URL la abre y cerrar
-// vuelve a `closeHref`: con el botón, con Esc o tocando fuera de la hoja.
+// Hoja inferior de Mi OE y el modo de campo (ADR-163). Sube desde abajo en el celular, al alcance del
+// pulgar; desde 640 px se centra como un diálogo. La URL la abre y cerrar vuelve a `closeHref`: con el
+// botón, con Esc o tocando fuera de la hoja.
 
 export function BottomSheet({
   title,

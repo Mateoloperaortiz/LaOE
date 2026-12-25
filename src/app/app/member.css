@@ -52,9 +52,8 @@
   letter-spacing: 0.02em;
   text-transform: none;
 }
-/* Los botones de antes, con el aspecto de los nuevos (ADR-163 reglas 4 y 6): esquinas de 14 px, el
-   principal en navy y el secundario con relleno y sin borde. Dentro de un cartel se quedan como son:
-   es un momento de marca y lleva su propia tinta. */
+/* Las clases `boton-*` toman el aspecto de `Button` (ADR-163 reglas 4 y 6). Dentro de un cartel se
+   quedan como son: es un momento de marca y lleva su propia tinta. */
 :is(.member-shell, .acceso-shell)
   :is(.boton-primario, .boton-secundario, .boton-calido):not(
     :is(.cartel, [data-capa="marca"], [data-capa="juego"]) *
@@ -166,9 +165,6 @@ html:has(.member-shell) {
   outline: 2px solid var(--titulo);
   outline-offset: 3px;
 }
-.member-content {
-  overflow-wrap: anywhere;
-}
 .member-row-list li + li {
   border-top: 1px solid var(--linea-tenue);
 }
@@ -199,10 +195,9 @@ html:has(.member-shell) {
   align-items: center;
   margin-bottom: 0.25rem;
 }
-/* Las piezas de siempre toman el aspecto sobrio (ADR-188, sobre ADR-163). Dentro del marco de Mi OE y
-   del de acceso, los tokens del diseño anterior valen lo que vale la capa funcional: una pantalla que
-   todavía usa `border-borde`, `bg-fondo` o `text-tinta-suave` se pinta como las nuevas, en cualquiera
-   de sus estados. Los momentos de marca (`.cartel`, `[data-capa="marca"]`) conservan lo suyo. */
+/* Dentro del marco de Mi OE y del de acceso, los tokens generales valen lo que vale la capa funcional
+   (ADR-188): `border-borde`, `bg-fondo` o `text-tinta-suave` se pintan como ella. Los momentos de
+   marca (`.cartel`, `[data-capa="marca"]`) conservan lo suyo. */
 :is(.member-shell, .acceso-shell) {
   --borde: var(--linea-tenue);
   --fondo: var(--superficie);
@@ -216,7 +211,7 @@ html:has(.member-shell) {
   --color-fondo-suave: var(--fondo-suave);
   --color-tinta-suave: var(--tinta-suave);
 }
-/* Un tablero de juego se queda como es (inventario de pantallas): adentro valen los tokens de antes. */
+/* Un tablero de juego se queda como es (inventario de pantallas): adentro valen los colores de la marca. */
 :is(.member-shell, .acceso-shell) [data-capa="juego"] {
   --borde: var(--color-oe-blue-soft);
   --fondo: var(--color-oe-paper);
@@ -225,7 +220,7 @@ html:has(.member-shell) {
   --color-fondo: var(--fondo);
   --color-fondo-suave: var(--fondo-suave);
 }
-/* Una caja de antes que flota sobre el fondo es una superficie: sin borde y con sombra suave (ADR-163
+/* Una caja con borde que flota sobre el fondo es una superficie: sin borde y con sombra suave (ADR-163
    regla 7). La que va dentro de otra se separa con la línea tenue, que es lo que ya vale `--borde`. El
    fondo de superficie es solo para la que no trae uno propio: una fila resaltada conserva el suyo. */
 :is(.member-shell, .acceso-shell)
@@ -388,10 +383,7 @@ html:has(.member-shell) {
 .member-tab-icon {
   display: flex;
 }
-.member-primary-nav a:hover {
-  background: var(--relleno);
-  color: var(--titulo);
-}
+.member-primary-nav a:hover,
 .member-primary-nav a[aria-current="page"] {
   background: var(--relleno);
   color: var(--titulo);
@@ -409,6 +401,7 @@ html:has(.member-shell) {
   box-shadow: inset 0 0 0 2px var(--titulo);
 }
 .member-content {
+  overflow-wrap: anywhere;
   width: 100%;
   max-width: 1152px;
   min-width: 0;
@@ -717,7 +710,6 @@ html:has(.member-shell) {
     scroll-padding-block-end: calc(6.5rem + env(safe-area-inset-bottom));
   }
   .member-topbar-inner {
-    min-height: 64px;
     padding: 0.5rem 1rem;
   }
   .member-primary-nav {
@@ -757,7 +749,6 @@ html:has(.member-shell) {
     color: var(--titulo);
   }
   .member-primary-nav a[data-central] .member-tab-icon {
-    display: flex;
     width: 3.25rem;
     height: 3.25rem;
     align-items: center;
@@ -977,9 +968,9 @@ html:has(.member-shell) {
   justify-content: space-between;
   gap: 0.5rem;
   padding: 1.25rem;
-  border-radius: var(--radius-cartel, 1.25rem);
+  border-radius: var(--radius-cartel);
   background: var(--color-oe-navy);
-  color: var(--color-oe-paper, #fff);
+  color: var(--color-oe-paper);
 }
 .semestre-tarjeta[data-tarjeta="points"],
 .semestre-tarjeta[data-tarjeta="games"] {

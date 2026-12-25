@@ -19,28 +19,25 @@ import {
   decisionInputSchema,
 } from "@/modules/permanence";
 
-// Cierre de permanencia (ADR-036): confirmar por persona, confirmar en bloque y aplicar; las dos
-// últimas con step-up. Solo ADMIN.
-
-function baseFor(termId: string, filtro: string): string {
-  return `/admin/permanencia/cierre?termId=${termId}${filtro ? `&filtro=${filtro}` : ""}`;
+function baseFor(termId: string, filter = ""): string {
+  return `/admin/permanencia/cierre?termId=${termId}${filter ? `&filtro=${filter}` : ""}`;
 }
 
 /** ADMIN con el paso reciente; si le falta, lo pide y vuelve con el panel `accion` abierto. */
 async function requireRecentStepUp(
   back: string,
-  accion: "bloque" | "aplicar",
+  action: "bloque" | "aplicar",
 ): Promise<CommandActor> {
   const actor = await requireAdminActor(back);
-  requireStepUp(actor, `${back}&accion=${accion}`);
+  requireStepUp(actor, `${back}&accion=${action}`);
   return actorContext(actor);
 }
 
 /** Confirmar la propuesta tal cual o con cambios: el formulario trae la decisión por comité y la de la persona. */
 export async function confirmAction(formData: FormData): Promise<void> {
   const termId = idSchema.parse(formData.get("termId"));
-  const filtro = formRaw(formData, "filtro");
-  const back = baseFor(termId, filtro);
+  const filter = formRaw(formData, "filtro");
+  const back = baseFor(termId, filter);
   const actor = await requireAdminContext(back);
   const personId = idSchema.parse(formData.get("personId"));
   const committees: Array<{ committeeId: string; decision: string }> = [];
@@ -67,7 +64,7 @@ export async function confirmAction(formData: FormData): Promise<void> {
 
 export async function confirmAllAction(formData: FormData): Promise<void> {
   const termId = idSchema.parse(formData.get("termId"));
-  const back = baseFor(termId, "");
+  const back = baseFor(termId);
   const actor = await requireRecentStepUp(back, "bloque");
   const count = await attempt(back, () => confirmAllProposedAs(actor, termId));
   revalidatePath("/admin/permanencia/cierre");
@@ -76,7 +73,7 @@ export async function confirmAllAction(formData: FormData): Promise<void> {
 
 export async function applyAction(formData: FormData): Promise<void> {
   const termId = idSchema.parse(formData.get("termId"));
-  const back = baseFor(termId, "");
+  const back = baseFor(termId);
   const actor = await requireRecentStepUp(back, "aplicar");
   await attempt(back, () => closeTermPermanenceAs(actor, termId));
   revalidatePath("/admin/permanencia/cierre");

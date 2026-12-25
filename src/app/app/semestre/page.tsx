@@ -13,18 +13,18 @@ import { SEMESTER_CARDS } from "./semester-cards";
 
 export const metadata: Metadata = { title: tList("T-4961")[0] };
 
-export default async function SemestrePage({ searchParams }: PageProps<"/app/semestre">) {
+export default async function SemesterPage({ searchParams }: PageProps<"/app/semestre">) {
   const actor = await requireActor("/app/semestre");
   const { term, summary } = await loadSemester(
     actor.personId,
     single((await searchParams).semestre),
   );
-  const [titulo, entrada, sinCerrar, ninguno] = tList("T-4961");
+  const [title, introText, notClosedText, noClosedTermText] = tList("T-4961");
   if (!term || !summary) {
     return (
       <div className="flex max-w-2xl flex-col gap-4">
-        <h1 className="titulo-pantalla">{titulo}</h1>
-        <p className="text-tinta-secundaria">{term ? sinCerrar : ninguno}</p>
+        <h1 className="titulo-pantalla">{title}</h1>
+        <p className="text-tinta-secundaria">{term ? notClosedText : noClosedTermText}</p>
       </div>
     );
   }
@@ -33,18 +33,18 @@ export default async function SemestrePage({ searchParams }: PageProps<"/app/sem
   return (
     <div className="semestre flex max-w-2xl flex-col gap-6" data-capa="marca">
       <Cartel
-        variante="azul"
-        nivel="h1"
-        tamano="hero"
+        variant="azul"
+        level="h1"
+        size="hero"
         eyebrow={term.code}
-        titulo={titulo}
-        subtitulo={t("T-4961", { término: term.code }).split(" · ")[1] ?? entrada}
-        elemento={null}
+        title={title}
+        subtitle={introText.replace("{término}", term.code)}
+        element={null}
       />
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
         {cards.map((card) => (
           <li key={card.key} className="semestre-tarjeta" data-tarjeta={card.key}>
-            <Numeral valor={card.value} className="semestre-numero" />
+            <Numeral value={card.value} className="semestre-numero" />
             <span className="semestre-etiqueta">
               <span className="sr-only">{card.value} </span>
               {labels[card.key]}
@@ -63,7 +63,7 @@ export default async function SemestrePage({ searchParams }: PageProps<"/app/sem
           </ul>
         </Section>
       ) : null}
-      <SelloOE tamano="lg" />
+      <SelloOE size="lg" />
     </div>
   );
 }

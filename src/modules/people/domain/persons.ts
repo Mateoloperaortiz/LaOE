@@ -176,7 +176,7 @@ export async function findOrCreatePersonFromForm(
   return { id: row.id, created: true, stage: "PROSPECT", kind: "STUDENT" };
 }
 
-const EDITABLE = [
+const EDITABLE_FIELDS = [
   "firstName",
   "lastName",
   "email",
@@ -200,7 +200,7 @@ export async function updatePerson(
 ): Promise<void> {
   const before = await requireRow(ctx.tx.select().from(person).where(eq(person.id, id)));
   const values = toValues(input);
-  const changed = EDITABLE.filter(
+  const changed = EDITABLE_FIELDS.filter(
     (field) => values[field] !== undefined && before[field] !== values[field],
   );
   if (changed.length === 0) {
@@ -325,7 +325,7 @@ export async function listPeople(params: PersonListParams): Promise<Page<PersonR
     termCodesById(),
   ]);
   const committeesByPerson = current
-    ? await currentCommitteesFor(
+    ? await committeeLabelsFor(
         rows.map((row) => row.id),
         current.id,
       )
@@ -343,7 +343,7 @@ export async function listPeople(params: PersonListParams): Promise<Page<PersonR
 }
 
 /** "A3 · General" por persona en un término (pertenencias vivas). */
-async function currentCommitteesFor(
+async function committeeLabelsFor(
   personIds: string[],
   termId: string,
 ): Promise<Map<string, string[]>> {

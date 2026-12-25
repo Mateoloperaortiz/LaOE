@@ -22,7 +22,7 @@ import { MemberShell, type Tab } from "./_ui/MemberShell";
 import "./member.css";
 
 // Lo que «Yo» recoge (ADR-160): en esas rutas, la pestaña activa es «Yo».
-const YO_ROUTES = [
+const ME_ROUTES = [
   "/app/comites",
   "/app/personas",
   "/app/egresados",
@@ -75,7 +75,7 @@ function memberTabs(): Tab[] {
       central: true,
     }),
     tab("/app/juegos", games, [DeviceGamepad2Icon, DeviceGamepad2FilledIcon]),
-    tab("/app/yo", me, [UserIcon, UserFilledIcon], { also: YO_ROUTES }),
+    tab("/app/yo", me, [UserIcon, UserFilledIcon], { also: ME_ROUTES }),
   ];
 }
 
@@ -96,7 +96,6 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
   // El marco no conoce la ruta: cada página dice la suya con `requireActor`, que es la que lleva a
   // un egresado a su red.
   const actor = await requireSignedIn("/app");
-  // ADR-048: sin autorización viva, la persona pasa primero por la pantalla de autorización.
   if (!(await hasLiveConsent(actor.personId, "MEMBERSHIP"))) {
     redirect("/autorizacion");
   }
@@ -112,7 +111,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
         canAccessAdmin={actor.access === "MEMBER" && roles.any}
         tabs={actor.access === "ALUMNI" ? alumniTabs() : memberTabs()}
         welcome={{ title: welcomeTitle, text: welcomeText, button: welcomeButton }}
-        theme={<ThemeToggle etiquetas={tList("T-034")} />}
+        theme={<ThemeToggle labels={tList("T-034")} />}
       >
         {actor.membershipStatus === "ON_LEAVE" ? (
           <output className="mb-6 block rounded-xl border border-borde bg-fondo-suave p-4">

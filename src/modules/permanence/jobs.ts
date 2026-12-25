@@ -44,30 +44,23 @@ onEvent(permanenceRecompute, async ({ termId, personId }, ctx) => {
   ctx.log.info({ termId, personId: personId ?? null, rows }, "permanencia recalculada");
 });
 
-// Check-ins aprobados o anulados: la persona en el término de la ocasión.
+// Lo que cambia el resultado de una persona en un término, sin esperar al programado diario.
 onEvents(
-  [checkinApproved, checkinCancelled, checkinExcused, checkinPartial],
+  [
+    checkinApproved,
+    checkinCancelled,
+    checkinExcused,
+    checkinPartial,
+    committeeMembershipChanged,
+    membershipTermChanged,
+    sanctionRecorded,
+    sanctionRevoked,
+  ],
   async ({ personId, termId }) => {
     await enqueueRecompute(termId, personId);
   },
 );
 
-// Cambio de comités en un término.
-onEvent(committeeMembershipChanged, async ({ personId, termId }) => {
-  await enqueueRecompute(termId, personId);
-});
-
-// Condición de prueba (ADR-056): sin esperar al programado diario.
-onEvent(membershipTermChanged, async ({ personId, termId }) => {
-  await enqueueRecompute(termId, personId);
-});
-
-// Sanciones registradas o revocadas (ADR-060): la persona en el término de la sanción.
-onEvents([sanctionRecorded, sanctionRevoked], async ({ personId, termId }) => {
-  await enqueueRecompute(termId, personId);
-});
-
-// Cambio de estado de la membresía: el término actual.
 onEvent(membershipChanged, async ({ personId }) => {
   const term = await getCurrentTerm();
   if (term) {

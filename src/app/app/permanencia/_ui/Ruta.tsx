@@ -5,11 +5,9 @@ import { CircleDotIcon } from "@/shared/ui/icons/CircleDotIcon";
 import { Section } from "../../_ui/Section";
 import { routeStops, STOP_STATES } from "./route-stops";
 
-// La ruta de permanencia (plan maestro §7, ola 2, inspirada en Duolingo): por cada comité, sus
-// criterios como paradas de un camino que termina en la meta, el umbral. Solo presentación: los números
-// son los mismos del desglose que va debajo.
+// Solo presentación: los números son los mismos del desglose que va debajo.
 
-export function Ruta({
+export function PermanenceRoute({
   results,
   committeeNames,
 }: {
@@ -17,10 +15,8 @@ export function Ruta({
   committeeNames: Map<string, string>;
 }) {
   const states = tLabels("T-4943", STOP_STATES);
-  const titulo = t("T-4942");
-  if (results.length === 0) return null;
   return (
-    <Section id="ruta-titulo" title={titulo} gap={4}>
+    <Section id="ruta-titulo" title={t("T-4942")} gap={4}>
       {results.map((result) => {
         const stops = routeStops(result);
         const reached = result.total >= result.threshold;

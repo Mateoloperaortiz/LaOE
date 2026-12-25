@@ -15,14 +15,13 @@ type Entry = Awaited<ReturnType<typeof listCallEntries>>[number];
 export function Entries({
   entries,
   form,
-  room,
+  hasRoom,
   isAdmin,
 }: {
   entries: readonly Entry[];
   /** El formulario de la convocatoria, si pide respuestas. */
   form: FormView | null;
-  /** Si queda cupo para aceptar. */
-  room: boolean;
+  hasRoom: boolean;
   isAdmin: boolean;
 }) {
   const [heading, accepted, waitlisted, pending, rejected] = tList("T-1022");
@@ -77,13 +76,13 @@ export function Entries({
                 {form && entry.answers ? (
                   <EntryAnswers form={form} answers={entry.answers} />
                 ) : null}
-                <EntryDecision entry={entry} room={room} />
+                <EntryDecision entry={entry} hasRoom={hasRoom} />
               </li>
             ))}
           </ul>
         </div>
       ))}
-      {!room ? <p className="text-sm text-tinta-suave">{t("T-1024")}</p> : null}
+      {!hasRoom ? <p className="text-sm text-tinta-suave">{t("T-1024")}</p> : null}
     </section>
   );
 }
@@ -123,7 +122,7 @@ function EntryAnswers({
   );
 }
 
-function EntryDecision({ entry, room }: { entry: Entry; room: boolean }) {
+function EntryDecision({ entry, hasRoom }: { entry: Entry; hasRoom: boolean }) {
   const [accept, reject, promote] = tList("T-1023");
   return (
     <RecordForm
@@ -142,7 +141,7 @@ function EntryDecision({ entry, room }: { entry: Entry; room: boolean }) {
           name="status"
           value="ACCEPTED"
           className="boton-calido min-h-10 px-4 py-2 text-sm"
-          disabled={!room}
+          disabled={!hasRoom}
         >
           {entry.status === "WAITLISTED" ? promote : accept}
         </AdminSubmitButton>

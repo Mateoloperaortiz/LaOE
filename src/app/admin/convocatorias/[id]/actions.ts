@@ -10,9 +10,7 @@ import { withQuery } from "@/app/_lib/search";
 import { decideEntryAs, getCall, setCallStatusAs } from "@/modules/crm";
 import { groupJoinBlocker } from "@/modules/permanence";
 
-// Detalle de una convocatoria (ADR-037): el líder del grupo o ADMIN acepta, rechaza o promueve
-// inscripciones y abre o cierra la convocatoria. Decidir recibe la convocatoria autorizada y el
-// dominio rechaza una inscripción de otra (ADR-072).
+// Decidir lleva la convocatoria autorizada: el dominio rechaza una inscripción de otra (ADR-072).
 
 function back(callId: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/convocatorias/${callId}`, extra);

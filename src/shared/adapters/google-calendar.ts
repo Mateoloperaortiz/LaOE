@@ -159,9 +159,7 @@ export async function patchCalendarEvent(
 export async function deleteCalendarEvent(id: string): Promise<void> {
   const result = await call("DELETE", calendarUrl(`/${encodeURIComponent(id)}`));
   if (result.status === 404 || result.status === 410) return;
-  if (result.status < 200 || result.status >= 300) {
-    throw new GoogleCalendarError("REJECTED", "Google Calendar rechazó el pedido", result.status);
-  }
+  expectOk(result);
 }
 
 interface CalendarEventsList {

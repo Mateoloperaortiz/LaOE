@@ -5,7 +5,7 @@ import { recomputeSnapshots } from "@/modules/permanence";
 import { requireConfig } from "@/modules/system";
 import { listAllTerms } from "@/modules/terms";
 
-// Ejecutar con el entorno confirmado después de desplegar ADR-157; no carga.env ni aplica cierres.
+// Ejecutar con el entorno confirmado después de desplegar la ADR-157; no carga `.env` ni aplica cierres.
 try {
   const { values } = parseArgs({
     options: { apply: { type: "boolean" } },
@@ -17,19 +17,20 @@ try {
     (term) => term.code >= "2026-2" && !term.permanenceClosedAt,
   );
   for (const term of terms) {
-    const count = values.apply ? await recomputeSnapshots(term.id) : null;
-    if (values.apply)
-      await runCommand(SYSTEM_ACTOR, (ctx) =>
-        ctx.audit({
-          action: "permanence.normative_recomputed",
-          entityType: "term",
-          entityId: term.id,
-          after: { policy: "2026-2", snapshots: count },
-        }),
-      );
-    process.stdout.write(
-      `${term.code}: ${count === null ? "pendiente de --apply" : `${count} resultados recalculados`}\n`,
+    if (!values.apply) {
+      process.stdout.write(`${term.code}: pendiente de --apply\n`);
+      continue;
+    }
+    const count = await recomputeSnapshots(term.id);
+    await runCommand(SYSTEM_ACTOR, (ctx) =>
+      ctx.audit({
+        action: "permanence.normative_recomputed",
+        entityType: "term",
+        entityId: term.id,
+        after: { policy: "2026-2", snapshots: count },
+      }),
     );
+    process.stdout.write(`${term.code}: ${count} resultados recalculados\n`);
   }
 } catch {
   process.stderr.write("No se completó el recálculo. Revisa el entorno y la migración 0063.\n");

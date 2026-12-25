@@ -26,7 +26,7 @@ import { sha256Hex } from "@/shared/lib/sha256";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 import { occasion, scheduleConflict } from "../schema";
 
-const path = "/app/coordinacion";
+const coordinationPath = "/app/coordinacion";
 type Seat = "VP_ADMIN" | "VP_GH";
 type Activity = {
   ref: string;
@@ -34,7 +34,7 @@ type Activity = {
   startsAt: Date;
   endsAt: Date;
   group: string | null;
-  macro: string | null;
+  macroevent: string | null;
 };
 async function scopeFor(personId: string, exec: Executor, now: Date) {
   const [term, operative] = await Promise.all([
@@ -43,7 +43,7 @@ async function scopeFor(personId: string, exec: Executor, now: Date) {
   ]);
   if (!term || !operative)
     return { termId: null, board: false, seats: [] as Seat[], groups: new Set<string>() };
-  const [committees, macros, seats] = await Promise.all([
+  const [committees, macroeventSeats, seats] = await Promise.all([
     listMyCommitteeCapabilities(personId, term.id, exec),
     listMyMacroeventSeats(personId, term.id, exec),
     seatsDecidedBy(personId, term.id, exec),
@@ -54,7 +54,7 @@ async function scopeFor(personId: string, exec: Executor, now: Date) {
     seats: seats.flatMap(({ seat }) => (seat === "VP_ADMIN" || seat === "VP_GH" ? [seat] : [])),
     groups: new Set([
       ...committees.map((r) => `c:${r.committee.id}`),
-      ...macros.map((r) => `m:${r.editionId}`),
+      ...macroeventSeats.map((r) => `m:${r.editionId}`),
     ]),
   };
 }
@@ -76,7 +76,12 @@ async function macroeventsOf(editionIds: (string | null)[], exec: Executor) {
   );
 }
 
-async function activities(from: Date, to: Date, scope: Scope, exec: Executor): Promise<Activity[]> {
+async function listActivities(
+  from: Date,
+  to: Date,
+  scope: Scope,
+  exec: Executor,
+): Promise<Activity[]> {
   const [rows, meetings] = await Promise.all([
     exec
       .select({
@@ -105,21 +110,22 @@ async function activities(from: Date, to: Date, scope: Scope, exec: Executor): P
   );
   const items: Activity[] = [];
   for (const row of rows) {
-    const macro = row.edition ? (macroevents.get(row.edition) ?? null) : null;
+    const macroevent = row.edition ? (macroevents.get(row.edition) ?? null) : null;
     const committee = row.committee ? `c:${row.committee}` : null;
     // Un borrador solo lo ven la Junta y su comité; el de un macroevento cuenta para todos.
-    if (row.status === "DRAFT" && !macro && !isInvolved(scope, committee)) continue;
+    if (row.status === "DRAFT" && !macroevent && !isInvolved(scope, committee)) continue;
     items.push({
       ref: `o:${row.id}`,
       title: row.title,
       startsAt: row.startsAt,
       endsAt: row.endsAt ?? row.startsAt,
       group: row.edition ? `m:${row.edition}` : committee,
-      macro,
+      macroevent,
     });
   }
   for (const { id, title, startsAt, endsAt, allDay } of meetings) {
-    if (!allDay) items.push({ ref: `j:${id}`, title, startsAt, endsAt, group: null, macro: null });
+    if (!allDay)
+      items.push({ ref: `j:${id}`, title, startsAt, endsAt, group: null, macroevent: null });
   }
   return items.sort((a, b) => +a.startsAt - +b.startsAt || a.ref.localeCompare(b.ref));
 }
@@ -132,7 +138,9 @@ function conflictPair(a: Activity, b: Activity, endsAt: Date) {
     r.endsAt.toISOString(),
   ]);
   const seat: Seat =
-    first.macro && second.macro && first.macro !== second.macro ? "VP_GH" : "VP_ADMIN";
+    first.macroevent && second.macroevent && first.macroevent !== second.macroevent
+      ? "VP_GH"
+      : "VP_ADMIN";
   const withBoard = first.ref.startsWith("j:") || second.ref.startsWith("j:");
   return {
     pairKey: sha256Hex(JSON.stringify(signature)),
@@ -158,7 +166,12 @@ async function pairsFor(
 ): Promise<ConflictPair[]> {
   if (!scope.board && !scope.groups.size) return [];
   const from = atHourIn(APP_TIME_ZONE, z.iso.date().parse(day), 0);
-  const items = await activities(from, atHourIn(APP_TIME_ZONE, addDays(day, 7), 0), scope, exec);
+  const items = await listActivities(
+    from,
+    atHourIn(APP_TIME_ZONE, addDays(day, 7), 0),
+    scope,
+    exec,
+  );
   const pairs: ConflictPair[] = [];
   for (const [index, a] of items.entries()) {
     for (const b of items.slice(index + 1)) {
@@ -235,7 +248,7 @@ async function notifyInvolved(
     ...(term ? await listScopeDirectorIds(term.id, row.scopeKeys, ctx.tx) : []),
   ]);
   if (ctx.actor.personId) recipients.delete(ctx.actor.personId);
-  await notifyApproval(ctx, [...recipients], { ...notice, url: `${path}#${row.id}` });
+  await notifyApproval(ctx, [...recipients], { ...notice, url: `${coordinationPath}#${row.id}` });
 }
 
 /**
@@ -292,7 +305,7 @@ async function notifyDeciders(
   await notifyApproval(ctx, await seatDeciders(pair.seat, termId, ctx.tx), {
     title: tList("T-5201")[0],
     body: `${pair.firstTitle} · ${pair.secondTitle}`,
-    url: `${path}#${conflictId}`,
+    url: `${coordinationPath}#${conflictId}`,
     dedupeKey,
   });
 }
@@ -325,8 +338,8 @@ export function reportConflictAs(
       (r) => r.pairKey === input.pairKey,
     );
     if (!pair || !scope.termId) throw new DomainError(t("T-5198"));
-    const same = await conflictIdByKey(ctx.tx, pair.pairKey);
-    if (same) return same;
+    const reportedId = await conflictIdByKey(ctx.tx, pair.pairKey);
+    if (reportedId) return reportedId;
     const values = {
       ...pair,
       requesterId: actor.personId,
@@ -384,20 +397,25 @@ export function resolveConflictAs(actor: Actor, id: string, raw: string, now = n
     const row = await requireRow(
       ctx.tx.select().from(scheduleConflict).where(eq(scheduleConflict.id, id)).for("update"),
     );
-    const as = await requireApprovalAuthority(ctx, row.seat, now);
+    const authority = await requireApprovalAuthority(ctx, row.seat, now);
     if (row.resolvedAt) {
       if (row.resolvedById === actor.personId && row.resolution === note) return;
       throw new DomainError(t("T-5169"));
     }
     await ctx.tx
       .update(scheduleConflict)
-      .set({ resolvedAt: now, resolvedAs: as, resolvedById: actor.personId, resolution: note })
+      .set({
+        resolvedAt: now,
+        resolvedAs: authority,
+        resolvedById: actor.personId,
+        resolution: note,
+      })
       .where(eq(scheduleConflict.id, id));
     await ctx.audit({
       action: "schedule.conflict-resolved",
       entityType: "schedule_conflict",
       entityId: id,
-      after: { seat: row.seat, as, resolution: note },
+      after: { seat: row.seat, as: authority, resolution: note },
     });
     await notifyInvolved(
       ctx,

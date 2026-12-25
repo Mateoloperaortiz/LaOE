@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import { ASSEMBLY_POLL_STATUSES, getOccasion, listPollsForMember } from "@/modules/participation";
-import { ConsultasEnVivo } from "@/modules/participation/components/ConsultasEnVivo";
+import { LivePolls } from "@/modules/participation/components/ConsultasEnVivo";
 import { t, tLabels, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { PageHeader } from "../../_ui/PageHeader";
@@ -14,7 +14,7 @@ import { voteAction } from "./actions";
 
 export const metadata: Metadata = { title: tList("T-5002")[0] };
 
-export default async function AsambleaPage({
+export default async function AssemblyPage({
   params,
   searchParams,
 }: PageProps<"/app/asamblea/[id]">) {
@@ -24,16 +24,15 @@ export default async function AsambleaPage({
   const occasion = await getOccasion(id);
   if (!occasion || occasion.kind !== "ASSEMBLY") notFound();
   const { present, polls } = await listPollsForMember(actor.personId, id);
-  const [titulo, yaVotaste, nadaAbierto, votar, sinAsistencia] = tList("T-5002");
+  const [title, votedText, emptyText, voteLabel, absentText] = tList("T-5002");
   const statuses = tLabels("T-4999", ASSEMBLY_POLL_STATUSES);
-  const error = single(search.error);
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <PageHeader title={titulo} intro={occasion.title} />
-      <DoneNotice>{single(search.votado) === "1" ? yaVotaste : null}</DoneNotice>
-      <ErrorNotice>{error}</ErrorNotice>
-      {present ? null : <p className="text-tinta-secundaria">{sinAsistencia}</p>}
-      <ConsultasEnVivo
+      <PageHeader title={title} intro={occasion.title} />
+      <DoneNotice>{single(search.votado) === "1" ? votedText : null}</DoneNotice>
+      <ErrorNotice>{single(search.error)}</ErrorNotice>
+      {present ? null : <p className="text-tinta-secundaria">{absentText}</p>}
+      <LivePolls
         url={`/api/asambleas/${id}/vivo`}
         initial={polls}
         occasionId={id}
@@ -41,9 +40,9 @@ export default async function AsambleaPage({
           statuses: { ...statuses },
           votes: t("T-5000"),
           secret: t("T-5001"),
-          empty: nadaAbierto,
+          empty: emptyText,
         }}
-        {...(present ? { member: { action: voteAction, vote: votar, voted: yaVotaste } } : {})}
+        {...(present ? { member: { action: voteAction, vote: voteLabel, voted: votedText } } : {})}
       />
     </div>
   );

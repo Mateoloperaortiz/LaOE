@@ -24,6 +24,7 @@ export async function lockBudget(ctx: CommandContext, id: string, scope?: { comm
   );
 }
 
+/** El alcance es obligatorio: sin él, `lockBudget` tomaría el presupuesto de cualquier comité. */
 export function lockCommitteeBudget(
   ctx: CommandContext,
   id: string,

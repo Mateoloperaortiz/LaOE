@@ -68,15 +68,16 @@ export async function presignUpload(input: PresignUploadInput): Promise<Presigne
   return { url, fields, key: input.key, expiresAt: new Date(Date.now() + expiresIn * 1000) };
 }
 
+function isNotFound(error: unknown): boolean {
+  return (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404;
+}
+
 export async function headObject(key: string): Promise<ObjectInfo | null> {
   try {
     const result = await s3().send(new HeadObjectCommand({ Bucket: getEnv().S3_BUCKET, Key: key }));
     return { contentType: result.ContentType ?? null, byteSize: result.ContentLength ?? null };
   } catch (error) {
-    const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
-    if (status === 404) {
-      return null;
-    }
+    if (isNotFound(error)) return null;
     throw error;
   }
 }
@@ -114,8 +115,7 @@ export async function getObjectStream(
       byteSize: result.ContentLength ?? null,
     };
   } catch (error) {
-    const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
-    if (status === 404) return null;
+    if (isNotFound(error)) return null;
     throw error;
   }
 }
@@ -132,8 +132,7 @@ function limitStreamInactivity(
   let stop: (reason: unknown) => void;
   const abort = () => stop(signal?.reason ?? new DOMException("Petición cancelada", "AbortError"));
   const cleanup = () => {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = undefined;
+    clearTimeout(timer);
     signal?.removeEventListener("abort", abort);
   };
   return new ReadableStream<Uint8Array>(
@@ -157,8 +156,7 @@ function limitStreamInactivity(
         try {
           const chunk = await reader.read();
           if (finished) return;
-          if (timer !== undefined) clearTimeout(timer);
-          timer = undefined;
+          clearTimeout(timer);
           if (chunk.done) {
             finished = true;
             cleanup();
@@ -203,7 +201,7 @@ export async function presignRead(
   );
 }
 
-/** @public Subida desde el servidor (scripts, jobs, variantes); nunca desde el navegador. */
+/** Subida desde el servidor (scripts, jobs, variantes); nunca desde el navegador. */
 export async function putObject(
   key: string,
   body: Uint8Array | string,

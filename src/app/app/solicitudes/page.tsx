@@ -3,7 +3,7 @@ import { type SearchParams, single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { t } from "@/shared/copy";
-import { Vacio } from "../_ui/Vacio";
+import { EmptyMessage } from "../_ui/Vacio";
 import { RequestHistory } from "./_ui/RequestHistory";
 import { RequestMenu } from "./_ui/RequestMenu";
 import { RequestResult } from "./_ui/RequestResult";
@@ -26,18 +26,24 @@ function hrefFrom(search: SearchParams, extra: Record<string, string> = {}, sect
   return `/app/solicitudes${query.size ? `?${query}` : ""}${section ? `#${section}` : ""}`;
 }
 
-export default async function SolicitudesPage({ searchParams }: PageProps<"/app/solicitudes">) {
+export default async function RequestsPage({ searchParams }: PageProps<"/app/solicitudes">) {
   const actor = await requireActor("/app/solicitudes");
   const search: SearchParams = await searchParams;
   const selected = requestTypes[single(search.tipo)];
   const error = single(search.error);
-  const { requests, isActive, pending, committees, policy, occasionOptions, causeOptions } =
-    await requestOptions(actor.personId, selected);
+  const {
+    requests,
+    isActive,
+    pending: pendingKinds,
+    committees,
+    policy,
+    occasionOptions,
+    causeOptions,
+  } = await requestOptions(actor.personId, selected);
   const options = requestMenu();
   const activeOption = options.find((option) => option.kind === selected);
-  const initialOccasionId = occasionOptions.some((item) => item.id === single(search.ocasion))
-    ? single(search.ocasion)
-    : "";
+  const initialOccasionId =
+    occasionOptions.find((item) => item.id === single(search.ocasion))?.id ?? "";
 
   return (
     <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-10">
@@ -59,7 +65,7 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
       </header>
 
       {!isActive ? (
-        <Vacio texto={t("T-892")} />
+        <EmptyMessage text={t("T-892")} />
       ) : activeOption ? (
         <RequestForm
           key={activeOption.kind}
@@ -71,7 +77,7 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
           policyReady={policy.ready}
           policyNotice={policy.ready ? null : <PrivacyPolicyNotice />}
           pendingNotice={
-            pending.has(activeOption.kind) ? t("T-891", { tipo: activeOption.label }) : null
+            pendingKinds.has(activeOption.kind) ? t("T-891", { tipo: activeOption.label }) : null
           }
           closeHref={hrefFrom(search)}
           successHref={hrefFrom(search, { enviada: "1" }, "solicitudes")}
@@ -79,8 +85,8 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
       ) : (
         <RequestMenu
           options={options}
-          pending={pending}
-          href={(extra) => hrefFrom(search, extra)}
+          pendingKinds={pendingKinds}
+          hrefFor={(extra) => hrefFrom(search, extra)}
         />
       )}
 

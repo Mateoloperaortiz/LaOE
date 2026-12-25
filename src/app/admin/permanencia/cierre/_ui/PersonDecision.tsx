@@ -29,17 +29,20 @@ export function PersonDecision({
           >
             {row.name}
           </Link>
-          {row.isNew ? <Insignia fondo="sky">{conditionLabel("NEW")}</Insignia> : null}
+          {row.isNew ? <Insignia background="sky">{conditionLabel("NEW")}</Insignia> : null}
           {row.probation ? (
-            <Insignia fondo="amarillo">{conditionLabel("PROBATION")}</Insignia>
+            <Insignia background="amarillo">{conditionLabel("PROBATION")}</Insignia>
           ) : null}
           {row.pendingEvaluations > 0 ? (
-            <Insignia fondo="paper">
+            <Insignia background="paper">
               {tList("T-800")[6]}: {row.pendingEvaluations}
             </Insignia>
           ) : null}
         </div>
-        <Insignia fondo={row.effective === "EXIT_OE" ? "naranja" : "sky"} className="normal-case">
+        <Insignia
+          background={row.effective === "EXIT_OE" ? "naranja" : "sky"}
+          className="normal-case"
+        >
           {decisionLabel(row.effective)}
         </Insignia>
       </div>

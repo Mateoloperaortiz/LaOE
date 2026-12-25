@@ -17,7 +17,7 @@ import {
 } from "@/modules/permanence";
 import type { ImportState } from "@/modules/permanence/components/ImportadorGrupo";
 import { t } from "@/shared/copy";
-import type { AltaOutcome } from "./alta";
+import type { AddMemberOutcome } from "./alta";
 
 // Operar un grupo (ADR-036): el líder del grupo o ADMIN agrega y quita miembros e importa desde
 // CSV; los evaluadores los fija ADMIN.
@@ -37,9 +37,8 @@ export async function addMemberAction(formData: FormData): Promise<void> {
   const groupId = idSchema.parse(formData.get("groupId"));
   const personId = idSchema.parse(formData.get("personId"));
   const { actor } = await requireGroupOperator(groupId, back(groupId));
-  // La pantalla dice qué pasó con la persona: entró, volvió o ya estaba (ADR-116).
   const result = await attempt(back(groupId), () => addMembersAs(actor, groupId, [personId]));
-  const outcome: AltaOutcome =
+  const outcome: AddMemberOutcome =
     result.added === 0 ? "ya-estaba" : result.returned.length > 0 ? "volvio" : "entro";
   saved(groupId, { alta: outcome });
 }

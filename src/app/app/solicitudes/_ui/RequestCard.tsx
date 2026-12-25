@@ -4,13 +4,13 @@ import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { WithdrawRequest } from "./WithdrawRequest";
 
-type Request = Awaited<ReturnType<typeof listRequestsByPerson>>[number];
+type MemberRequest = Awaited<ReturnType<typeof listRequestsByPerson>>[number];
 
 export function RequestCard({
   request,
   withdrawnHref,
 }: {
-  request: Request;
+  request: MemberRequest;
   withdrawnHref: string;
 }) {
   return (

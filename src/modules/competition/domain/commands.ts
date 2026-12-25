@@ -98,12 +98,12 @@ export const removeSupportAs = asCommand(removeSupport);
  *  pueden quedar se leen antes de la transacción; dentro, el dominio relee la membresía de quien entra. */
 export async function importStaffSheetAs(
   actor: CompetitionActor,
-  id: string,
+  competitionId: string,
   input: ImportStaffInput,
 ): Promise<ImportStaffResult> {
   const [members, byEmail] = await Promise.all([
     listMemberRefsByStatus(SUPPORT_STATUSES),
-    findMembersByEmails(staffSheetEmails(typeof input.text === "string" ? input.text : "")),
+    findMembersByEmails(staffSheetEmails(input.text)),
   ]);
   const directory: StaffDirectory = {
     members: members
@@ -111,7 +111,7 @@ export async function importStaffSheetAs(
       .map((member) => ({ id: member.personId, fullName: member.fullName, status: member.status })),
     byEmail,
   };
-  return runCommand(actor, (ctx) => importStaffSheet(ctx, actor, id, input, directory));
+  return runCommand(actor, (ctx) => importStaffSheet(ctx, actor, competitionId, input, directory));
 }
 
 export const createAnnouncementAs = asCommand(createAnnouncement);
@@ -153,7 +153,6 @@ export const enterHubAs = (
 export const placeHubBetAs = (actor: Actor, session: HubSession, input: HubBetInput) =>
   runCommand(actor, (ctx) => placeHubBet(ctx, session, input));
 
-// Poderes (ADR-098).
 export const importPowerGrantsAs = asCommand(importPowerGrants);
 export const addPowerGrantAs = asCommand(addPowerGrant);
 export const deliverPowerGrantsAs = asCommand(deliverPowerGrants);

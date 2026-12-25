@@ -67,7 +67,6 @@ export function getHandlers(eventType: string): JobHandler[] {
   return handlers.get(eventType) ?? [];
 }
 
-/** Solo para pruebas. */
 export function resetHandlersForTests(): void {
   handlers.clear();
 }

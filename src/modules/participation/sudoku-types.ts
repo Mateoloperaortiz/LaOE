@@ -3,7 +3,7 @@
 import type { DailyGameDenial, DailyGameToday } from "./daily-game-types";
 
 export type SudokuDifficulty = "EASY" | "MEDIUM" | "HARD";
-export type SudokuStatus = "IN_PROGRESS" | "SOLVED" | "ABANDONED" | "EXPIRED";
+type SudokuStatus = "IN_PROGRESS" | "SOLVED" | "ABANDONED" | "EXPIRED";
 
 export interface SudokuRunView {
   id: string;

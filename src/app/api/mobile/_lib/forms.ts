@@ -23,7 +23,7 @@ import {
   textRow,
 } from "./model";
 
-const surveyState = { NOT_FOUND: "T-1101", ANSWERED: "T-1099", EXPIRED: "T-1100" } as const;
+const surveyStateTexts = { NOT_FOUND: "T-1101", ANSWERED: "T-1099", EXPIRED: "T-1100" } as const;
 
 export async function surveyScreen(
   actor: Actor,
@@ -38,7 +38,7 @@ export async function surveyScreen(
         invite.state === "NOT_FOUND"
           ? t("T-1161")
           : t("T-1095", { actividad: invite.occasionTitle }),
-      subtitle: t(surveyState[invite.state]),
+      subtitle: t(surveyStateTexts[invite.state]),
       sections: [],
     };
   const values: Record<string, string> =
@@ -81,8 +81,8 @@ async function thanksRows(form: PublicForm, params: URLSearchParams): Promise<Mo
 }
 
 function answerRows(actor: Actor, slug: string, form: PublicForm): MobileRow[] {
-  const visitor = form.audience === "PUBLIC",
-    consent = visitor && form.consentRequired;
+  const visitor = form.audience === "PUBLIC";
+  const consent = visitor && form.consentRequired;
   const [first, last, email] = tList("T-851");
   return [
     ...(consent ? [link("/privacidad", t("T-865"))] : []),
@@ -136,7 +136,7 @@ export const formCommands: Record<string, MobileCommand> = {
       if (actor.membershipStatus === "ON_LEAVE") throw new DomainError(t("T-2041"));
       const key = v.invite ? { inviteId: v.invite } : (v.token ?? "");
       const invite = await getSurveyInviteForActor(actor.personId, key);
-      if (invite.state !== "OPEN") throw new DomainError(t(surveyState[invite.state]));
+      if (invite.state !== "OPEN") throw new DomainError(t(surveyStateTexts[invite.state]));
       const result = await answerSurveyAs(
         { personId: actor.personId, ip: null },
         key,
@@ -145,7 +145,7 @@ export const formCommands: Record<string, MobileCommand> = {
       if (!result.ok) {
         if ("errors" in result)
           throw new DomainError(t((Object.values(result.errors)[0] ?? "T-866") as CopyCode));
-        throw new DomainError(t(surveyState[result.state]));
+        throw new DomainError(t(surveyStateTexts[result.state]));
       }
       return typeof key === "string" ? `/app/encuesta/${key}` : `/app/encuestas/${key.inviteId}`;
     },

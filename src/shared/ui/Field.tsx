@@ -36,8 +36,8 @@ export function Field({
   children: ReactNode;
   className?: string;
 }) {
-  const helpId = help ? `${id}-ayuda` : null;
-  const errorId = error ? `${id}-error` : null;
+  const helpId = help ? `${id}-ayuda` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
   return (
     <div className={`flex min-w-0 flex-col gap-1.5 ${className}`.trim()}>
       <label htmlFor={id} className="text-secundario font-semibold text-tinta">
@@ -54,15 +54,12 @@ export function Field({
         });
       })}
       {help ? (
-        <p id={helpId ?? undefined} className="text-secundario text-tinta-secundaria">
+        <p id={helpId} className="text-secundario text-tinta-secundaria">
           {help}
         </p>
       ) : null}
       {error ? (
-        <p
-          id={errorId ?? undefined}
-          className="flex items-start gap-1.5 text-secundario font-medium text-error"
-        >
+        <p id={errorId} className="flex items-start gap-1.5 text-secundario font-medium text-error">
           <span className="mt-0.5 shrink-0">
             <AlertCircleIcon size={16} />
           </span>

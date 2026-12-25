@@ -1,6 +1,6 @@
 import type { AchievementRow, CollectionFamily } from "@/modules/participation";
 import { BadgeArt } from "@/modules/participation/components/BadgeArt";
-import { Insignia, Progreso } from "@/shared/brand";
+import { Insignia, ProgressBar } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDate, formatDay } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -16,7 +16,6 @@ const FAMILY_INDEX: Record<FactFamily, number> = {
   PALABRA_A_PALABRA: 3,
 };
 
-/** El origen del logro con los textos de T-2576 según `sourceKind`. */
 function originText(achievement: AchievementRow, origin: string): string {
   const origins = tList("T-2576");
   switch (achievement.sourceKind) {
@@ -93,14 +92,14 @@ function LevelPiece({
       <BadgeArt
         family={family}
         level={badge.level}
-        unlocked={achievement !== null && achievement.revokedAt === null}
+        unlocked={achievement?.revokedAt === null}
         className="mt-1"
       />
       <div className="flex min-w-0 flex-col gap-1">
         <p className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{t("T-2482", { nivel: badge.level })}</span>
           {achievement?.featuredPosition ? (
-            <Insignia fondo="amarillo">{t("T-2502")}</Insignia>
+            <Insignia background="amarillo">{t("T-2502")}</Insignia>
           ) : null}
         </p>
         <LevelStatus family={family} level={level} back={back} />
@@ -121,7 +120,7 @@ export function FamilySection({ family, back }: { family: CollectionFamily; back
         <p className="text-sm text-tinta-suave">{familyDescription(family.family)}</p>
       </header>
       <div className="flex flex-col gap-1">
-        <Progreso valor={current} maximo={total} nombre={name} etiqueta={progress} />
+        <ProgressBar value={current} maximum={total} name={name} valueText={progress} />
         <output className="text-sm text-tinta-suave">{progress}</output>
       </div>
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">

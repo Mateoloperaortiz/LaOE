@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { PermanenceBonusGroup } from "@/modules/permanence";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
+import { AdminField, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy/client";
@@ -43,24 +43,24 @@ export function BonusForm({
   const [selected, setSelected] = useState<string[]>([]);
   const [total, setTotal] = useState("");
   const [reason, setReason] = useState("");
-  const error = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
   const required = groups
     .flatMap((group) => group.criteria)
     .filter((criterion) => selected.includes(criterion.ruleId))
     .reduce((sum, criterion) => sum + criterion.missing, 0);
-  const amount = Math.round(parseBonusTotal(total) * 100);
-  const wrongTotal = total !== "" && required > 0 && amount !== required;
+  const totalHundredths = Math.round(parseBonusTotal(total) * 100);
+  const wrongTotal = total !== "" && required > 0 && totalHundredths !== required;
 
   useEffect(() => {
     if (!state) return;
-    error.current?.focus();
+    errorRef.current?.focus();
     if (state.refresh) router.refresh();
   }, [router, state]);
 
   return (
     <ActionForm action={submit} className="flex flex-col gap-4">
       {state ? (
-        <p ref={error} role="alert" tabIndex={-1} className="text-sm font-semibold">
+        <p ref={errorRef} role="alert" tabIndex={-1} className="text-sm font-semibold">
           {state.error}
         </p>
       ) : null}
@@ -78,7 +78,7 @@ export function BonusForm({
         <output className="rounded-lg bg-fondo-suave p-3 text-sm font-semibold tabular-nums">
           {t("T-4864", { n: points(required) })}
         </output>
-        <Campo
+        <AdminField
           id="bonus-total"
           label={t("T-4868")}
           {...(wrongTotal ? { help: t("T-4865", { n: points(required) }) } : {})}
@@ -93,8 +93,8 @@ export function BonusForm({
             value={total}
             onChange={(event) => setTotal(event.target.value)}
           />
-        </Campo>
-        <Campo id="bonus-reason" label={t("T-4869")}>
+        </AdminField>
+        <AdminField id="bonus-reason" label={t("T-4869")}>
           <textarea
             id="bonus-reason"
             name="reason"
@@ -105,10 +105,10 @@ export function BonusForm({
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />
-        </Campo>
+        </AdminField>
         <div className="flex flex-wrap items-center gap-3">
           <AdminSubmitButton
-            disabled={pending || required === 0 || amount !== required || !reason.trim()}
+            disabled={pending || required === 0 || totalHundredths !== required || !reason.trim()}
             className="boton-calido"
           >
             {t("T-4874")}

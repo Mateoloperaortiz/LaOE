@@ -5,7 +5,7 @@ import type { MemberAnnouncement } from "@/modules/content";
 import { boardApprovalLabel, type InternalCommittee } from "@/modules/people";
 import { REVIEW_FILE_MAX_BYTES } from "@/shared/adapters/review-file";
 import { ResourcePanel } from "@/shared/admin-kit";
-import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -30,16 +30,16 @@ type Piece = Awaited<ReturnType<typeof listCreativeApprovals>>[number];
  * Área Comunicación (ADR-058): las piezas y la cartelera interna (BOARD), y la presentación y el contacto
  * de la ficha (PROFILE); publicar la ficha y el logo siguen con ADMIN.
  */
-export function Comunicacion({
+export function CommunicationView({
   slug,
   base,
   committee,
   announcements,
   pieces,
   directors,
-  canBoard,
-  canProfile,
-  accion,
+  canManageBoard,
+  canEditProfile,
+  action,
   error,
 }: {
   slug: string;
@@ -48,16 +48,16 @@ export function Comunicacion({
   announcements: MemberAnnouncement[];
   directors: { id: string; name: string | null }[];
   pieces: Piece[];
-  canBoard: boolean;
-  canProfile: boolean;
-  accion: string;
+  canManageBoard: boolean;
+  canEditProfile: boolean;
+  action: string;
   error: string;
 }) {
   const areaPath = `${base}?area=comunicacion`;
-  const panel = canBoard ? accion : "";
+  const panel = canManageBoard ? action : "";
   return (
     <div className="flex flex-col gap-8">
-      {canBoard ? <Pieces slug={slug} areaPath={areaPath} pieces={pieces} /> : null}
+      {canManageBoard ? <Pieces slug={slug} areaPath={areaPath} pieces={pieces} /> : null}
       {panel === "pieza" ? (
         <ResourcePanel title={tList("T-5178")[5]} closeHref={areaPath} closeLabel={t("T-291")}>
           <CreativeForm
@@ -68,11 +68,11 @@ export function Comunicacion({
           />
         </ResourcePanel>
       ) : null}
-      {canBoard ? (
+      {canManageBoard ? (
         <Board name={committee.name} areaPath={areaPath} announcements={announcements} />
       ) : null}
-      {canProfile ? (
-        <Profile slug={slug} committee={committee} error={accion === "" ? error : ""} />
+      {canEditProfile ? (
+        <Profile slug={slug} committee={committee} error={action === "" ? error : ""} />
       ) : null}
       {panel === "anuncio" ? (
         <AnnouncementPanel slug={slug} name={committee.name} error={error} />
@@ -129,13 +129,13 @@ function Board({
   areaPath: string;
   announcements: MemberAnnouncement[];
 }) {
-  const [titulo, nuevoAnuncio] = tList("T-2182");
+  const [title, newAnnouncement] = tList("T-2182");
   return (
     <AreaSection
-      title={titulo}
+      title={title}
       action={
         <Link href={`${areaPath}&accion=anuncio`} className="boton-primario">
-          {nuevoAnuncio}
+          {newAnnouncement}
         </Link>
       }
     >
@@ -208,7 +208,7 @@ function AnnouncementPanel({ slug, name, error }: { slug: string; name: string; 
         <textarea name="body" rows={10} className={`${inputClass} font-mono text-sm`} />
         <span className="text-xs text-tinta-suave">{t("T-337")}</span>
       </LabeledField>
-      <Casilla id="anuncio-push" name="push" label={t("T-1111")} />
+      <AdminCheckbox id="anuncio-push" name="push" label={t("T-1111")} />
     </CommitteePanel>
   );
 }

@@ -13,9 +13,9 @@ import { lockedCompetition, openCompetition, purgeCaptains, sheetTeams } from ".
 // nunca nombres ni celulares.
 
 const importCaptainsInputSchema = z.object({ text: z.string().max(MAX_CAPTAINS_TEXT) });
-export type ImportCaptainsInput = z.input<typeof importCaptainsInputSchema>;
+type ImportCaptainsInput = z.input<typeof importCaptainsInputSchema>;
 
-export interface ImportCaptainsResult {
+interface ImportCaptainsResult {
   saved: boolean;
   /** Bloquean: no se guardó nada. */
   errors: string[];

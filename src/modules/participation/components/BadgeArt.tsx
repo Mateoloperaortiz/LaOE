@@ -22,9 +22,9 @@ export function BadgeArt({ family, level, unlocked, className = "" }: Props) {
     : "text-tinta-suave";
   return (
     <span aria-hidden="true" className={`relative inline-flex shrink-0 ${className}`}>
-      <Elemento tipo={FAMILY_ELEMENT[family]} className={`size-12 ${color}`} />
+      <Elemento kind={FAMILY_ELEMENT[family]} className={`size-12 ${color}`} />
       <Numeral
-        valor={level}
+        value={level}
         className={`absolute -bottom-1 -right-2 text-xl ${unlocked ? "text-tinta" : "text-tinta-suave"}`}
       />
     </span>

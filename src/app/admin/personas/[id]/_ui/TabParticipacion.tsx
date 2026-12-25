@@ -18,7 +18,7 @@ import {
   POINT_ENTRY_KINDS,
 } from "@/modules/participation";
 import { attendanceCell, excuseCell } from "@/modules/participation/admin";
-import { Bloque } from "@/shared/admin-kit/AdminFields";
+import { AdminBlock } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -26,7 +26,7 @@ import { PlainTableHead } from "../../../_kit/table";
 
 type TermCodes = ReadonlyMap<string, string>;
 
-export async function TabParticipacion({
+export async function ParticipationTab({
   personId,
   termCodes,
 }: {
@@ -77,24 +77,33 @@ function CheckIns({
   const excuseStates = new Map(excuses.map((item) => [item.occasionId, item.status]));
   const statusLabels = tLabels("T-597", CHECK_IN_STATUSES);
   const sourceLabels = tLabels("T-596", CHECK_IN_SOURCES);
-  const ocasion = tList("T-562")[1];
-  const [, , hora, fuente, estado] = tList("T-595");
-  const asistencia = t("T-3577");
-  const excusa = t("T-3581");
+  const occasionHeader = tList("T-562")[1];
+  const [, , timeHeader, sourceHeader, statusHeader] = tList("T-595");
+  const attendanceHeader = t("T-3577");
+  const excuseHeader = t("T-3581");
   return (
-    <Bloque titulo={tList("T-668")[0]}>
+    <AdminBlock title={tList("T-668")[0]}>
       {checkIns.length === 0 ? (
         <p className="text-tinta-suave">{t("T-669")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="admin-data-table w-full text-sm">
-            <PlainTableHead columns={[ocasion, hora, fuente, estado, asistencia, excusa]} />
+            <PlainTableHead
+              columns={[
+                occasionHeader,
+                timeHeader,
+                sourceHeader,
+                statusHeader,
+                attendanceHeader,
+                excuseHeader,
+              ]}
+            />
             <tbody>
               {checkIns.map((item) => {
                 const occasion = occasions.get(item.occasionId);
                 return (
                   <tr key={item.id} className="border-borde border-t">
-                    <td data-label={ocasion} className="py-2 pr-4 font-semibold">
+                    <td data-label={occasionHeader} className="py-2 pr-4 font-semibold">
                       {occasion ? (
                         <>
                           <Link href={`/admin/ocasiones/${occasion.id}`}>{occasion.title}</Link>
@@ -107,19 +116,19 @@ function CheckIns({
                         "—"
                       )}
                     </td>
-                    <td data-label={hora} className="py-2 pr-4 whitespace-nowrap">
+                    <td data-label={timeHeader} className="py-2 pr-4 whitespace-nowrap">
                       {formatDateTime(item.at)}
                     </td>
-                    <td data-label={fuente} className="py-2 pr-4">
+                    <td data-label={sourceHeader} className="py-2 pr-4">
                       {sourceLabels[item.source] ?? item.source}
                     </td>
-                    <td data-label={estado} className="py-2 pr-4">
+                    <td data-label={statusHeader} className="py-2 pr-4">
                       {statusLabels[item.status] ?? item.status}
                     </td>
-                    <td data-label={asistencia} className="py-2 pr-4">
+                    <td data-label={attendanceHeader} className="py-2 pr-4">
                       {attendanceCell(item)}
                     </td>
-                    <td data-label={excusa} className="py-2 pr-4">
+                    <td data-label={excuseHeader} className="py-2 pr-4">
                       {excuseCell(item, excuseStates.get(item.occasionId))}
                     </td>
                   </tr>
@@ -129,40 +138,40 @@ function CheckIns({
           </table>
         </div>
       )}
-    </Bloque>
+    </AdminBlock>
   );
 }
 
 function Ledger({ entries, termCodes }: { entries: LedgerListRow[]; termCodes: TermCodes }) {
   const kindLabels = tLabels("T-085", POINT_ENTRY_KINDS);
-  const [fecha, , semestre, movimiento, puntos, motivo] = tList("T-623");
+  const [date, , term, movement, points, reason] = tList("T-623");
   return (
-    <Bloque titulo={tList("T-668")[1]}>
+    <AdminBlock title={tList("T-668")[1]}>
       {entries.length === 0 ? (
         <p className="text-tinta-suave">{t("T-086")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="admin-data-table w-full text-sm">
-            <PlainTableHead columns={[fecha, semestre, movimiento, puntos, motivo]} />
+            <PlainTableHead columns={[date, term, movement, points, reason]} />
             <tbody>
               {entries.map((entry) => (
                 <tr key={entry.id} className="border-borde border-t">
-                  <td data-label={fecha} className="py-2 pr-4 whitespace-nowrap">
+                  <td data-label={date} className="py-2 pr-4 whitespace-nowrap">
                     {formatDateTime(entry.createdAt)}
                   </td>
-                  <td data-label={semestre} className="py-2 pr-4">
+                  <td data-label={term} className="py-2 pr-4">
                     {termCodes.get(entry.termId) ?? ""}
                   </td>
-                  <td data-label={movimiento} className="py-2 pr-4">
+                  <td data-label={movement} className="py-2 pr-4">
                     {kindLabels[entry.kind] ?? entry.kind}
                   </td>
                   <td
-                    data-label={puntos}
+                    data-label={points}
                     className={`py-2 pr-4 tabular-nums ${entry.points < 0 ? "text-oe-orange" : ""}`}
                   >
                     {entry.points > 0 ? `+${entry.points}` : entry.points}
                   </td>
-                  <td data-label={motivo} className="py-2 pr-4">
+                  <td data-label={reason} className="py-2 pr-4">
                     {entry.reason}
                   </td>
                 </tr>
@@ -171,7 +180,7 @@ function Ledger({ entries, termCodes }: { entries: LedgerListRow[]; termCodes: T
           </table>
         </div>
       )}
-    </Bloque>
+    </AdminBlock>
   );
 }
 
@@ -184,7 +193,7 @@ function Achievements({
 }) {
   const boosterStates = tLabels("T-2455", BOOSTER_STATES);
   return (
-    <Bloque titulo={tList("T-2404")[4]}>
+    <AdminBlock title={tList("T-2404")[4]}>
       <ul className="flex list-none flex-col gap-2 p-0 text-sm">
         {achievements.map((item) => (
           <li key={item.id} className="flex flex-wrap items-center gap-2">
@@ -204,6 +213,6 @@ function Achievements({
           </li>
         ))}
       </ul>
-    </Bloque>
+    </AdminBlock>
   );
 }

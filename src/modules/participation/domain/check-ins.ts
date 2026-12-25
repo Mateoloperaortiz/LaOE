@@ -259,9 +259,6 @@ function assertAttendance(
   extent: AttendanceExtent,
   list: AttendanceList | null,
 ): void {
-  if (extent !== "FULL" && extent !== "PARTIAL") {
-    throw new DomainError(t("T-260"), "attendanceExtent");
-  }
   if (extent === "FULL") {
     if (list !== null) throw new DomainError(t("T-3593"), "attendanceList");
     return;
@@ -269,7 +266,7 @@ function assertAttendance(
   if (row.kind !== "ASSEMBLY") {
     throw new DomainError(t("T-3591"), "attendanceExtent");
   }
-  if (list !== "FIRST" && list !== "SECOND") {
+  if (list === null) {
     throw new DomainError(t("T-3592"), "attendanceList");
   }
 }
@@ -379,7 +376,6 @@ export interface DecideInput {
    * error de transición en vez de reaprobar sin enterarse lo que otro acaba de rechazar.
    */
   seenStatus?: CheckInStatus | undefined;
-  now?: Date | undefined;
 }
 
 /**
@@ -416,7 +412,7 @@ export async function decideCheckIn(
       occasion: row,
       decision: input.decision,
       reason: input.reason ?? null,
-      now: input.now ?? new Date(),
+      now: new Date(),
     },
     context,
   );
@@ -480,9 +476,9 @@ export async function cancelOccasionCheckIns(
   ctx: CommandContext,
   row: OccasionRow,
   reason: string,
-  context: { settings: GamificationSettings; now?: Date | undefined },
+  context: { settings: GamificationSettings },
 ): Promise<number> {
-  const now = context.now ?? new Date();
+  const now = new Date();
   await lockOpenTermPoints(ctx.tx, row.termId);
   // Se toman todas las de la ocasión y se filtra con la fila retenida: un rechazo que alguien está
   // reaprobando no estaba pendiente ni aprobado al mirar, y sin esperarlo quedaría vivo.
@@ -515,7 +511,6 @@ interface ExcuseInput {
   occasionId: string;
   personId: string;
   reason: string;
-  now?: Date | undefined;
 }
 
 /** La configuración es obligatoria: sin ella la reserva de una asistencia pendiente quedaría viva. */
@@ -528,14 +523,14 @@ export async function excuseCheckIn(
   if (!row || row.status === "CANCELLED") {
     throw new DomainError(t("T-2227"));
   }
-  const now = input.now ?? new Date();
+  const now = new Date();
   // Compartir la barrera sin exigir puntos abiertos admite la excusa tardía (ADR-131) y hace que el
   // cierre vea la excusa completa o conserve su foto previa.
   await lockTermPoints(ctx.tx, row.termId);
   // ADR-114: el motivo es texto de la persona y no se escribe si ya fue anonimizada. Se mira con
   // candado: una anonimización que llegue ahora espera, y su aviso borra lo que aquí quede escrito.
-  const who = requireFound(await lockPersonAnonymization(ctx.tx, input.personId));
-  const reason = who.anonymized ? null : input.reason.trim() || null;
+  const person = requireFound(await lockPersonAnonymization(ctx.tx, input.personId));
+  const reason = person.anonymized ? null : input.reason.trim() || null;
   const [current] = await lockCheckIns(ctx, ofPerson(row.id, input.personId));
   if (current?.status === "EXCUSED") {
     return;
@@ -680,7 +675,7 @@ export async function listExcusedCheckInsForTerm(
   return termCheckIns(exec, termId, eq(checkIn.status, "EXCUSED"));
 }
 
-export async function listExcusedCheckInsForPersonInTerm(
+export async function listExcusedOccasionIdsForPersonInTerm(
   personId: string,
   termId: string,
   exec: Executor = getDb(),
@@ -689,7 +684,7 @@ export async function listExcusedCheckInsForPersonInTerm(
   return (await termCheckIns(exec, termId, excused)).map((row) => row.occasionId);
 }
 
-export async function listApprovedCheckInsForPersonInTerm(
+export async function listAttendedOccasionIdsForPersonInTerm(
   personId: string,
   termId: string,
   exec: Executor = getDb(),

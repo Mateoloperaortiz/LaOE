@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireGroupOperator } from "@/app/_authz/group";
-import { type SearchParams, single } from "@/app/_lib/search";
+import { single } from "@/app/_lib/search";
 import { CALL_ENTRY_STATUSES, getCall, listCallEntries } from "@/modules/crm";
 import { getFormView } from "@/modules/forms";
 import { getGroup } from "@/modules/permanence";
@@ -11,9 +11,7 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { CallHeading } from "./_ui/CallHeading";
 import { Entries } from "./_ui/Entries";
 
-// Detalle de una convocatoria interna (06-mapa-del-sitio.md, ADR-037): inscritos por estado con
-// aceptar, rechazar y promover desde la lista de espera; abrir y cerrar. Lo opera el líder del
-// grupo o ADMIN.
+// El detalle de una convocatoria interna (ADR-037); lo opera el líder del grupo o ADMIN.
 
 export async function generateMetadata({
   params,
@@ -32,12 +30,11 @@ export default async function Page({
   if (!call) {
     notFound();
   }
-  const base = `/admin/convocatorias/${id}`;
-  const { isAdmin } = await requireGroupOperator(call.groupId, base);
-  const search: SearchParams = await searchParams;
+  const { isAdmin } = await requireGroupOperator(call.groupId, `/admin/convocatorias/${id}`);
+  const search = await searchParams;
   const error = single(search.error);
-  const guardado = single(search.guardado) === "1" ? t("T-259") : null;
-  const decidida = single(search.decidida);
+  const saved = single(search.guardado) === "1" ? t("T-259") : null;
+  const decidedStatus = single(search.decidida);
   const [group, entries, form] = await Promise.all([
     getGroup(call.groupId),
     listCallEntries(id),
@@ -49,13 +46,13 @@ export default async function Page({
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
         <CallHeading call={call} group={group} accepted={accepted} isAdmin={isAdmin} />
-        <DoneNotice look="box">{decidida ? decidedMessage(decidida) : guardado}</DoneNotice>
+        <DoneNotice look="box">{decidedStatus ? decidedMessage(decidedStatus) : saved}</DoneNotice>
         <ErrorNotice look="box">{error}</ErrorNotice>
       </header>
       <Entries
         entries={entries}
         form={form}
-        room={call.capacity === null || accepted < call.capacity}
+        hasRoom={call.capacity === null || accepted < call.capacity}
         isAdmin={isAdmin}
       />
     </div>

@@ -21,8 +21,8 @@ type Budget = BudgetSummary["budget"];
 const APPROVER = "STUDENT_DEVELOPMENT";
 
 function ApprovalForm({ budgetId }: { budgetId: string }) {
-  const registrarAprobacion = tList("T-2303")[0];
-  const [quienAprueba, fecha] = tList("T-2312");
+  const recordApprovalLabel = tList("T-2303")[0];
+  const [approverLabel, dateLabel] = tList("T-2312");
   return (
     <RecordForm
       action={approveAction}
@@ -31,47 +31,45 @@ function ApprovalForm({ budgetId }: { budgetId: string }) {
     >
       <SelectField
         id="aprobacion-approver"
-        label={quienAprueba}
+        label={approverLabel}
         name="approver"
         required
         options={optionsOf([APPROVER], tLabels("T-2304", APPROVERS))}
       />
       <TextField
         id="aprobacion-on"
-        label={fecha}
+        label={dateLabel}
         name="on"
         type="date"
         required
         defaultValue={todayKey()}
       />
-      <AdminSubmitButton type="submit" className="boton-secundario">
-        {registrarAprobacion}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-secundario">{recordApprovalLabel}</AdminSubmitButton>
     </RecordForm>
   );
 }
 
 function StatusForm({ budget }: { budget: Budget }) {
   const draft = budget.status === "DRAFT";
-  const [, abrir, cerrar] = tList("T-2303");
+  const [, openLabel, closeLabel] = tList("T-2303");
   return (
     <RecordForm action={draft ? openAction : closeAction} hidden={{ budgetId: budget.id }}>
-      <AdminSubmitButton type="submit" className={draft ? "boton-primario" : "boton-secundario"}>
-        {draft ? abrir : cerrar}
+      <AdminSubmitButton className={draft ? "boton-primario" : "boton-secundario"}>
+        {draft ? openLabel : closeLabel}
       </AdminSubmitButton>
     </RecordForm>
   );
 }
 
 export function Approvals({ summary: { budget, financialApprovals } }: { summary: BudgetSummary }) {
-  const campos = tList("T-2288");
+  const fieldLabels = tList("T-2288");
   const approvedOn = (key: string | null) => (key ? formatDay(key) : "—");
   return (
     <Section id="aprobaciones" title={tList("T-2302")[0]}>
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2305")}</p>
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-5217")}</p>
       <p className="text-sm">
-        {campos[3]}: {approvedOn(budget.studentDevelopmentApprovedOn)} · {campos[4]}:{" "}
+        {fieldLabels[3]}: {approvedOn(budget.studentDevelopmentApprovedOn)} · {fieldLabels[4]}:{" "}
         {approvedOn(budget.vpFinanceApprovedOn)}
       </p>
       <FinancialApprovals
@@ -90,15 +88,15 @@ export function Approvals({ summary: { budget, financialApprovals } }: { summary
 }
 
 export function Sanction({ budget }: { budget: Budget }) {
-  const aplicarSancion = tList("T-2303")[3];
-  const [, , porcentaje, motivo] = tList("T-2312");
-  const campos = tList("T-2288");
+  const applySanctionLabel = tList("T-2303")[3];
+  const [, , percentLabel, reasonLabel] = tList("T-2312");
+  const fieldLabels = tList("T-2288");
   return (
     <Section id="sancion" title={tList("T-2302")[1]}>
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2306")}</p>
       <p className="text-sm">
-        {campos[5]}: {budget.sanctionPercent} %
-        {budget.sanctionReason ? ` · ${campos[6]}: ${budget.sanctionReason}` : ""}
+        {fieldLabels[5]}: {budget.sanctionPercent} %
+        {budget.sanctionReason ? ` · ${fieldLabels[6]}: ${budget.sanctionReason}` : ""}
       </p>
       {budget.status === "CLOSED" ? null : (
         <RecordForm
@@ -108,7 +106,7 @@ export function Sanction({ budget }: { budget: Budget }) {
         >
           <TextField
             id="sancion-percent"
-            label={porcentaje}
+            label={percentLabel}
             name="percent"
             type="number"
             min={0}
@@ -116,10 +114,8 @@ export function Sanction({ budget }: { budget: Budget }) {
             step="0.01"
             defaultValue={String(budget.sanctionPercent || LATE_BUDGET_SANCTION_PERCENT)}
           />
-          <TextField id="sancion-reason" label={motivo} name="reason" required />
-          <AdminSubmitButton type="submit" className="boton-secundario">
-            {aplicarSancion}
-          </AdminSubmitButton>
+          <TextField id="sancion-reason" label={reasonLabel} name="reason" required />
+          <AdminSubmitButton className="boton-secundario">{applySanctionLabel}</AdminSubmitButton>
         </RecordForm>
       )}
     </Section>

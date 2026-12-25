@@ -98,15 +98,15 @@ export function gamerStreak(
   let wildcardWeek: string | null = null;
   const last = endsOn < today ? endsOn : today;
   const first = [...active].sort()[0];
-  for (let key = first; key !== undefined && key <= last; key = addDays(key, 1)) {
-    if (active.has(key)) {
+  for (let day = first; day !== undefined && day <= last; day = addDays(day, 1)) {
+    if (active.has(day)) {
       currentStreak += 1;
       longestStreak = Math.max(longestStreak, currentStreak);
       for (const milestone of milestones) {
-        if (currentStreak >= milestone.days) milestone.reachedOn ??= key;
+        if (currentStreak >= milestone.days) milestone.reachedOn ??= day;
       }
-    } else if (key < today) {
-      if (currentStreak > 0 && wildcardWeek !== leagueWeekOf(key)) wildcardWeek = leagueWeekOf(key);
+    } else if (day < today) {
+      if (currentStreak > 0 && wildcardWeek !== leagueWeekOf(day)) wildcardWeek = leagueWeekOf(day);
       else currentStreak = 0;
     }
   }

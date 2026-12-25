@@ -53,17 +53,13 @@ function HandoverForms({ doc, id }: { doc: HandoverDoc; id: string }) {
           defaultValue={doc.body}
           className="rounded-xl border border-borde bg-fondo p-3 font-mono text-sm"
         />
-        <AdminSubmitButton type="submit" className="boton-primario self-start">
-          {save}
-        </AdminSubmitButton>
+        <AdminSubmitButton className="boton-primario self-start">{save}</AdminSubmitButton>
       </ActionForm>
       {doc.body && !doc.verifiedAt ? (
         <ActionForm action={verifyHandoverAction}>
           <input type="hidden" name="committeeId" value={doc.committeeId} />
           <input type="hidden" name="roleCode" value={doc.roleCode} />
-          <AdminSubmitButton type="submit" className="boton-secundario">
-            {verify}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-secundario">{verify}</AdminSubmitButton>
         </ActionForm>
       ) : null}
     </>

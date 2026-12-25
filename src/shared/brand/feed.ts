@@ -3,7 +3,7 @@
 
 export const FEED_VARIANTS = ["azul", "amarillo", "naranja", "navy"] as const;
 
-export type FeedVariant = (typeof FEED_VARIANTS)[number];
+type FeedVariant = (typeof FEED_VARIANTS)[number];
 
 export function feedVariant(index: number): FeedVariant {
   const position = ((index % FEED_VARIANTS.length) + FEED_VARIANTS.length) % FEED_VARIANTS.length;

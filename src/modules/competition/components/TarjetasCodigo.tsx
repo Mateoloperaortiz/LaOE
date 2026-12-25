@@ -2,7 +2,6 @@
 
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { ErrorNotice } from "@/shared/ui/Notice";
-
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
 // Emisión de los códigos de equipo (ADR-089): la acción los devuelve una sola vez y aquí se arman
@@ -33,7 +32,7 @@ type Props = {
   };
 };
 
-export function TarjetasCodigo({ competitionId, action, labels }: Props) {
+export function TeamCodeCards({ competitionId, action, labels }: Props) {
   const [state, submit, pending] = useGuardedActionState(
     action,
     { codes: [], error: null },

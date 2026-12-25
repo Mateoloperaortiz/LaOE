@@ -16,154 +16,146 @@ interface AdminNavGroup {
 }
 
 export function adminNavGroups(): AdminNavGroup[] {
-  const [comites] = tList("T-261");
-  const [terminos] = tList("T-262");
-  const [permisos] = tList("T-263");
-  const [paginas] = tList("T-330");
-  const [cartelera] = tList("T-331");
-  const [medios] = tList("T-334");
-  const [eventos] = tList("T-332");
-  const [personas, importar, cargos, etiquetas, tareas, segmentos, documentos, importaciones] =
-    tList("T-509");
-  const [ocasiones, ledger, rankings, asambleas, cierre, alias] = tList("T-561");
-  const [reglas, grupos, evaluaciones, cumplimiento, cierrePermanencia, junta] = tList("T-708");
-  const [formularios, pipelines, organizaciones, solicitudes, convocatorias] = tList("T-908");
-  const [plantillas, campanas, mensajes] = tList("T-1172");
-  const gamificacion = tList("T-2404");
+  const [committees] = tList("T-261");
+  const [terms] = tList("T-262");
+  const [permissions] = tList("T-263");
+  const [pages] = tList("T-330");
+  const [announcements] = tList("T-331");
+  const [media] = tList("T-334");
+  const [events] = tList("T-332");
+  const [people, importRoster, roles, tags, tasks, segments, documents, imports] = tList("T-509");
+  const [occasions, ledger, rankings, assemblies, closing, alias] = tList("T-561");
+  const [rules, groups, evaluations, compliance, permanenceClosing, board] = tList("T-708");
+  const [forms, pipelines, organizations, requests, calls] = tList("T-908");
+  const [templates, campaigns, messages] = tList("T-1172");
+  const gamification = tList("T-2404");
   const [
-    espacioPersonas,
-    espacioComites,
-    espacioAdmision,
-    espacioComunicacion,
-    espacioParticipacion,
-    espacioPermanencia,
-    espacioFinanzas,
-    espacioMacroeventos,
-    espacioJunta,
-    espacioSistema,
+    peopleSpace,
+    committeesSpace,
+    admissionSpace,
+    communicationSpace,
+    participationSpace,
+    permanenceSpace,
+    financeSpace,
+    macroeventsSpace,
+    boardSpace,
+    systemSpace,
   ] = tList("T-5040");
   return [
     {
-      label: espacioPersonas,
+      label: peopleSpace,
       icon: "personas",
       items: [
-        { href: "/admin/personas", label: personas },
+        { href: "/admin/personas", label: people },
         { href: "/admin/personas/activacion", label: t("T-2128") },
-        // Padrinos (ADR-185): a cada nuevo del semestre, un veterano o un egresado.
         { href: "/admin/personas/padrinos", label: tList("T-5017")[0] },
-        { href: "/admin/personas/importar", label: importar },
-        { href: "/admin/tareas", label: tareas },
-        { href: "/admin/solicitudes", label: solicitudes },
-        { href: "/admin/cargos", label: cargos },
-        { href: "/admin/segmentos", label: segmentos },
-        { href: "/admin/etiquetas", label: etiquetas },
+        { href: "/admin/personas/importar", label: importRoster },
+        { href: "/admin/tareas", label: tasks },
+        { href: "/admin/solicitudes", label: requests },
+        { href: "/admin/cargos", label: roles },
+        { href: "/admin/segmentos", label: segments },
+        { href: "/admin/etiquetas", label: tags },
       ],
     },
     {
-      label: espacioComites,
+      label: committeesSpace,
       icon: "comites",
-      items: [{ href: "/admin/comites", label: comites }],
+      items: [{ href: "/admin/comites", label: committees }],
     },
     {
-      label: espacioAdmision,
+      label: admissionSpace,
       icon: "admision",
       items: [
-        { href: "/admin/formularios", label: formularios },
+        { href: "/admin/formularios", label: forms },
         { href: "/admin/pipelines", label: pipelines },
-        { href: "/admin/convocatorias", label: convocatorias },
-        { href: "/admin/organizaciones", label: organizaciones },
-        // Oportunidades de los aliados (ADR-186).
+        { href: "/admin/convocatorias", label: calls },
+        { href: "/admin/organizaciones", label: organizations },
         { href: "/admin/oportunidades", label: tList("T-5023")[0] },
       ],
     },
     {
-      label: espacioComunicacion,
+      label: communicationSpace,
       icon: "comunicacion",
       items: [
-        { href: "/admin/campanas", label: campanas },
-        { href: "/admin/plantillas", label: plantillas },
-        { href: "/admin/mensajes", label: mensajes },
-        { href: "/admin/cartelera", label: cartelera },
-        { href: "/admin/paginas", label: paginas },
-        { href: "/admin/medios", label: medios },
-        { href: "/admin/documentos", label: documentos },
+        { href: "/admin/campanas", label: campaigns },
+        { href: "/admin/plantillas", label: templates },
+        { href: "/admin/mensajes", label: messages },
+        { href: "/admin/cartelera", label: announcements },
+        { href: "/admin/paginas", label: pages },
+        { href: "/admin/medios", label: media },
+        { href: "/admin/documentos", label: documents },
       ],
     },
     {
-      label: espacioParticipacion,
+      label: participationSpace,
       icon: "participacion",
       items: [
-        { href: "/admin/ocasiones", label: ocasiones },
-        { href: "/admin/asambleas", label: asambleas },
+        { href: "/admin/ocasiones", label: occasions },
+        { href: "/admin/asambleas", label: assemblies },
         { href: "/admin/ledger", label: ledger },
         { href: "/admin/rankings", label: rankings },
-        { href: "/admin/cierre", label: cierre },
-        { href: "/admin/gamificacion", label: gamificacion[0] },
-        { href: "/admin/gamificacion/retos", label: gamificacion[1] },
-        { href: "/admin/gamificacion/revision", label: gamificacion[2] },
-        { href: "/admin/gamificacion/campanas", label: gamificacion[3] },
-        { href: "/admin/gamificacion/insignias", label: gamificacion[4] },
-        { href: "/admin/gamificacion/limites", label: gamificacion[5] },
-        // La capa social (ADR-177): metas colectivas, recompensas por umbral y sus entregas.
+        { href: "/admin/cierre", label: closing },
+        { href: "/admin/gamificacion", label: gamification[0] },
+        { href: "/admin/gamificacion/retos", label: gamification[1] },
+        { href: "/admin/gamificacion/revision", label: gamification[2] },
+        { href: "/admin/gamificacion/campanas", label: gamification[3] },
+        { href: "/admin/gamificacion/insignias", label: gamification[4] },
+        { href: "/admin/gamificacion/limites", label: gamification[5] },
         { href: "/admin/gamificacion/metas", label: tList("T-4986")[0] },
         { href: "/admin/gamificacion/recompensas", label: tList("T-4988")[0] },
         { href: "/admin/gamificacion/entregas", label: tList("T-4990")[0] },
       ],
     },
     {
-      label: espacioPermanencia,
+      label: permanenceSpace,
       icon: "permanencia",
       items: [
-        { href: "/admin/permanencia/reglas", label: reglas },
-        { href: "/admin/permanencia/grupos", label: grupos },
-        { href: "/admin/permanencia/evaluaciones", label: evaluaciones },
-        { href: "/admin/permanencia/cumplimiento", label: cumplimiento },
-        { href: "/admin/permanencia/cierre", label: cierrePermanencia },
+        { href: "/admin/permanencia/reglas", label: rules },
+        { href: "/admin/permanencia/grupos", label: groups },
+        { href: "/admin/permanencia/evaluaciones", label: evaluations },
+        { href: "/admin/permanencia/cumplimiento", label: compliance },
+        { href: "/admin/permanencia/cierre", label: permanenceClosing },
       ],
     },
     {
-      label: espacioFinanzas,
+      label: financeSpace,
       icon: "finanzas",
       items: [
         { href: "/admin/cotizaciones", label: t("T-5660") },
         { href: "/admin/presupuestos", label: tList("T-2200")[0] },
-        // El inventario es de la VP administrativa (ADR-150); el layout lo muestra solo a ella.
+        // Solo lo ve quien maneja el inventario, ni siquiera ADMIN: lo filtra `operationNavigation`.
         { href: "/admin/inventario", label: t("T-4300") },
       ],
     },
     {
-      label: espacioMacroeventos,
+      label: macroeventsSpace,
       icon: "macroeventos",
       items: [
         { href: "/admin/macroeventos", label: t("T-2344") },
         { href: "/admin/the-games", label: t("T-2763") },
-        { href: "/admin/eventos", label: eventos },
+        { href: "/admin/eventos", label: events },
       ],
     },
     {
-      label: espacioJunta,
+      label: boardSpace,
       icon: "junta",
       items: [
-        { href: "/admin/junta", label: junta },
-        // La junta del semestre y sus comités de trabajo (ADR-194), solo para ADMIN.
+        { href: "/admin/junta", label: board },
         { href: "/admin/junta/composicion", label: tList("T-5082")[0] },
-        // Los avales que decide cada cargo de la junta (ADR-195).
         { href: "/admin/avales", label: tList("T-5092")[0] },
-        // Las faltas y sanciones que registra y anula la VP de Gestión Humana (ADR-196).
         { href: "/admin/faltas", label: tList("T-5099")[0] },
-        // El calendario de la junta, sincronizado con su Google Calendar (ADR-197).
         { href: "/admin/calendario/junta", label: tList("T-5115")[0] },
-        { href: "/admin/terminos", label: terminos },
-        { href: "/admin/permisos", label: permisos },
+        { href: "/admin/terminos", label: terms },
+        { href: "/admin/permisos", label: permissions },
         { href: "/admin/horario-preferencial", label: tList("T-2323")[0] },
       ],
     },
     {
-      label: espacioSistema,
+      label: systemSpace,
       icon: "sistema",
       items: [
         { href: "/admin/sistema/politica", label: t("T-1180") },
-        { href: "/admin/sistema/importaciones", label: importaciones },
+        { href: "/admin/sistema/importaciones", label: imports },
         { href: "/admin/sistema/jobs", label: t("T-241") },
         { href: "/admin/sistema/alias", label: alias },
       ],

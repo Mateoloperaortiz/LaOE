@@ -159,7 +159,7 @@ export async function loadCommitteeIndex(personIds: string[]): Promise<Map<strin
   return byPerson;
 }
 
-export function valuesFor(
+export function templateValuesFor(
   ref: { firstName: string; lastName: string; preferredName: string | null; email: string },
   committees: string[],
   semester: string,
@@ -190,7 +190,7 @@ export async function previewTemplateFor(
   const [committees, term] = await Promise.all([loadCommitteeIndex([personId]), getCurrentTerm()]);
   return renderEmail(
     template,
-    valuesFor(ref, committees.get(personId) ?? [], term?.code ?? ""),
+    templateValuesFor(ref, committees.get(personId) ?? [], term?.code ?? ""),
     `${getEnv().APP_URL}/baja/ejemplo`,
   );
 }

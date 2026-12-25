@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, count, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, runCommand } from "@/db/tx";
 import { getEdition } from "@/modules/events";
@@ -111,24 +111,17 @@ export function checkInTicketAs(
 /** Cuántos inscritos ya entraron, de cuántos. */
 export async function ticketCounts(editionId: string): Promise<{ inside: number; total: number }> {
   const [inside, total] = await Promise.all([
-    getDb()
-      .select({ n: count() })
-      .from(editionRegistration)
-      .where(
-        and(
-          eq(editionRegistration.editionId, editionId),
-          isNotNull(editionRegistration.checkedInAt),
-        ),
+    getDb().$count(
+      editionRegistration,
+      and(eq(editionRegistration.editionId, editionId), isNotNull(editionRegistration.checkedInAt)),
+    ),
+    getDb().$count(
+      editionRegistration,
+      and(
+        eq(editionRegistration.editionId, editionId),
+        eq(editionRegistration.status, "REGISTERED"),
       ),
-    getDb()
-      .select({ n: count() })
-      .from(editionRegistration)
-      .where(
-        and(
-          eq(editionRegistration.editionId, editionId),
-          eq(editionRegistration.status, "REGISTERED"),
-        ),
-      ),
+    ),
   ]);
-  return { inside: inside[0]?.n ?? 0, total: total[0]?.n ?? 0 };
+  return { inside, total };
 }

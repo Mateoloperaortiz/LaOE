@@ -49,7 +49,6 @@ function ManagementSection({ document }: { document: DocumentRow }) {
               <input type="hidden" name="contentSha256" value={document.contentSha256 ?? ""} />
               <input type="hidden" name="intent" value={published ? "unpublish" : "publish"} />
               <AdminSubmitButton
-                type="submit"
                 formAction={publicationAction}
                 formNoValidate
                 className={published ? "boton-secundario" : "boton-calido"}
@@ -112,7 +111,7 @@ export default async function DocumentPreviewPage({
         </Link>
         <h1 className="text-display-lg break-words">{document.title}</h1>
         <div className="flex flex-wrap items-center gap-3 text-sm text-tinta-suave">
-          <Insignia fondo={document.status === "PUBLISHED" ? "azul" : "sky"}>
+          <Insignia background={document.status === "PUBLISHED" ? "azul" : "sky"}>
             {document.status === "PUBLISHED" ? published : draft}
           </Insignia>
           <span>{kinds[document.kind]}</span>

@@ -30,8 +30,8 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { clientIp } from "@/shared/lib/request";
 
-// Acciones de Ajustes (ADR-034): la persona sobre sus propios datos. Cada una vuelve a su sección
-// con `guardado=<sección>` o con el error del dominio.
+// Acciones de Ajustes (ADR-034): la persona sobre sus propios datos. Las que no devuelven un estado
+// vuelven a su sección con `guardado`.
 
 const requireOwnActor = () => requireSignedIn("/app/ajustes");
 
@@ -149,8 +149,6 @@ export async function requestDeletionAction(): Promise<void> {
   returnToSection("privacidad", { guardado: "privacidad" });
 }
 
-// Notificaciones (ADR-038, ADR-074, ADR-131): preferencias y quitar un dispositivo.
-
 export type PreferencesState = { status: "idle" | "done" | "error"; message?: string };
 
 export async function updatePreferencesAction(
@@ -193,7 +191,6 @@ export async function rotateCalendarAction(): Promise<void> {
 export type PasswordState = {
   status: "idle" | "done" | "error";
   message?: string;
-  closed?: number;
 };
 
 /**
@@ -238,7 +235,7 @@ export async function changePasswordAction(
     };
   }
   revalidatePath("/app/ajustes");
-  return { status: "done", message: t("T-2116"), closed: result.closed };
+  return { status: "done", message: t("T-2116") };
 }
 
 /** Prender o apagar la actividad en la comunidad (ADR-175). */

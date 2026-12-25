@@ -36,7 +36,7 @@ function cellText(value: ExcelJS.CellValue): string {
       return value.text;
     }
     if ("result" in value) {
-      return cellText(value.result as ExcelJS.CellValue);
+      return cellText(value.result);
     }
     return "";
   }

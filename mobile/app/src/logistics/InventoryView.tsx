@@ -11,7 +11,7 @@ import { type InventoryRequest, purposes, useInventoryRequest } from "./useInven
 type Source = InventoryPanelData["sources"][number];
 type Props = { data: InventoryPanelData; request: InventoryRequest };
 
-function LoanDates({ data, request, open }: Props & { open: (h: string) => void }) {
+function LoanDates({ data, request, open }: Props & { open: (href: string) => void }) {
   const { start, end } = request;
   return (
     <Card>
@@ -146,7 +146,7 @@ export function InventoryView({
   reload,
 }: {
   data: InventoryPanelData;
-  open: (h: string) => void;
+  open: (href: string) => void;
   reload: () => void;
 }) {
   const request = useInventoryRequest(data, reload);

@@ -339,16 +339,20 @@ export async function transitionCheckIn(
   // El booster de la ocasión se resuelve antes que el reto presencial. La que nace excusada no
   // tenía nada reservado y no pasa por los ganchos.
   if (current || to !== "EXCUSED") {
-    const own = effects.hookReasons?.(occasion);
+    const hookReasons = effects.hookReasons?.(occasion);
     const hook = {
       checkIn: row,
       occasion,
       outcome: effects.hook,
-      reason: own ? own.reason : reason,
+      reason: hookReasons?.reason ?? reason,
       now,
     };
     await applyCheckInBoost(ctx, { ...hook, selectedBooster }, context);
-    await applyPresentialCheckIn(ctx, { ...hook, rejectionReason: own?.rejectionReason }, context);
+    await applyPresentialCheckIn(
+      ctx,
+      { ...hook, rejectionReason: hookReasons?.rejectionReason },
+      context,
+    );
   }
   // Una excusa sigue siendo admisible después del cierre. Su evento concilia en una transacción
   // posterior solo si los puntos siguen abiertos, sin invertir asistencia→término.

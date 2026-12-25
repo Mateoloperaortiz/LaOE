@@ -17,11 +17,11 @@ import { AnnouncementList } from "./cartelera/AnnouncementList";
 export default async function AppHome() {
   const actor = await requireActor("/app");
   const home = await loadMemberHome(actor);
-  const { mine, announcements, participationAllowed, goal, siguiente } = home;
+  const { mine, announcements, participationAllowed, goal, nextItem } = home;
   const [installTitle, installText, installButton] = tList("T-1092");
   return (
     <div className="member-home">
-      <Header name={actor.name} term={mine.term} unread={home.unread} balance={home.saldo} />
+      <Header name={actor.name} term={mine.term} unread={home.unread} balance={home.balance} />
 
       <div className="member-home-columns">
         <div className="member-home-column">
@@ -30,14 +30,14 @@ export default async function AppHome() {
             <p className="text-secundario text-tinta-secundaria">{t("T-1682")}</p>
           ) : null}
 
-          {siguiente ? (
+          {nextItem ? (
             <Block
               id="lo-que-sigue"
               title={tList("T-4890")[0]}
               link={{ href: "/app/agenda", label: t("T-1667") }}
             >
               <MemberAgenda
-                items={[siguiente]}
+                items={[nextItem]}
                 personId={actor.personId}
                 participationAllowed={participationAllowed}
                 preview

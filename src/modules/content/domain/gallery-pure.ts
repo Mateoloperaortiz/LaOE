@@ -56,11 +56,8 @@ export function galleryPagination(options: { page?: number; pageSize?: number } 
 /** Siempre una copia WebP preparada; ni el original ni una URL del bucket salen a la vista. */
 export function galleryVariant(variants: MediaVariants, width: number | null): MediaVariant | null {
   const ordered = Object.values(variants).sort((a, b) => a.width - b.width);
-  return (
-    (width === null ? ordered.at(-1) : ordered.find((item) => item.width >= width)) ??
-    ordered.at(-1) ??
-    null
-  );
+  const largest = ordered.at(-1) ?? null;
+  return width === null ? largest : (ordered.find((item) => item.width >= width) ?? largest);
 }
 
 export function validGalleryVariants(

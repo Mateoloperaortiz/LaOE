@@ -14,14 +14,13 @@ import { WorkTable } from "@/shared/ui/WorkTable";
 // El seguimiento de los macroeventos (ADR-197): cada edición del último año y del próximo, con
 // cuántos empalmes de su mesa van y si su seguimiento se cerró. Lo leen la Presidencia y el CAP.
 
-const [titulo] = tList("T-5135");
-export const metadata: Metadata = { title: titulo };
+const [heading, intro, edition, handovers, status, open, closed, empty] = tList("T-5135");
+export const metadata: Metadata = { title: heading };
 
 export default async function Page() {
   const roles = await requireAdminAreaRoles("/admin/cap/ediciones");
   if (!roles.readsCapLog) redirect("/admin");
   const rows = await listEditionFollowUps();
-  const [heading, intro, edicion, empalmes, estado, abierto, cerrado, vacio] = tList("T-5135");
   return (
     <div className="flex flex-col gap-6">
       <ScreenHeader title={heading} description={intro} />
@@ -31,9 +30,9 @@ export default async function Page() {
       <WorkTable
         caption={heading}
         columns={[
-          { key: "edicion", label: edicion },
-          { key: "empalmes", label: empalmes },
-          { key: "estado", label: estado },
+          { key: "edicion", label: edition },
+          { key: "empalmes", label: handovers },
+          { key: "estado", label: status },
         ]}
         rows={rows.map((row) => ({
           id: row.id,
@@ -47,12 +46,12 @@ export default async function Page() {
             empalmes: `${row.delivered}/${row.total}`,
             estado: (
               <Badge tone={row.closedAt ? "exito" : "neutral"}>
-                {row.closedAt ? cerrado : abierto}
+                {row.closedAt ? closed : open}
               </Badge>
             ),
           },
         }))}
-        empty={<EmptyState title={vacio} />}
+        empty={<EmptyState title={empty} />}
       />
     </div>
   );

@@ -115,6 +115,7 @@ export async function grantPermission(
     t("T-267"),
     "email",
   );
+  const committeeId = input.committeeId ?? null;
   // De a uno con la emisión de un enlace para esta persona (ADR-119).
   await lockAccessGrantsOf(ctx.tx, member.id);
   try {
@@ -124,7 +125,7 @@ export async function grantPermission(
         .values({
           personId: member.id,
           code: input.code,
-          committeeId: input.committeeId ?? null,
+          committeeId,
           grantedById: ctx.actor.personId,
         })
         .returning({ id: permission.id }),
@@ -136,14 +137,14 @@ export async function grantPermission(
       action: "permission.granted",
       entityType: "permission",
       entityId: row.id,
-      after: { personId: member.id, code: input.code, committeeId: input.committeeId ?? null },
+      after: { personId: member.id, code: input.code, committeeId },
     });
     await ctx.emit(
       eventOf(permissionGranted, {
         actorId: ctx.actor.personId,
         personId: member.id,
         code: input.code,
-        committeeId: input.committeeId ?? null,
+        committeeId,
       }),
     );
     return row;

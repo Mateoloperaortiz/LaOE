@@ -39,7 +39,6 @@ export interface GamificationSettings {
   };
 }
 
-/** Las tres claves `gamification.*` del app_config (sembradas por la migración 0030). */
 export async function loadGamificationSettings(): Promise<GamificationSettings> {
   const [enabled, caps, defaults] = await Promise.all([
     requireConfig("gamification.enabled"),

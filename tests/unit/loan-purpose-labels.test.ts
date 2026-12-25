@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { Carrito } from "@/app/app/inventario/_ui/Carrito";
+import { LoanCart } from "@/app/app/inventario/_ui/Carrito";
 import { LoanDetails } from "@/app/app/inventario/_ui/LoanDetails";
 import { LOAN_PURPOSES } from "@/modules/inventory";
 import { tLabels } from "@/shared/copy";
@@ -64,7 +64,7 @@ describe("etiquetas de propósito del préstamo por valor (ADR-126)", () => {
     const expected = tLabels("T-5220", LOAN_PURPOSES);
     const noop = async () => {};
     const committeeHtml = renderToStaticMarkup(
-      createElement(Carrito, {
+      createElement(LoanCart, {
         items: [],
         requestKey: "rk-1",
         startsAt: "2026-09-30T10:00",
@@ -79,7 +79,7 @@ describe("etiquetas de propósito del préstamo por valor (ADR-126)", () => {
     expect(committeeHtml).toContain(expected.EXCEPTION);
 
     const macroHtml = renderToStaticMarkup(
-      createElement(Carrito, {
+      createElement(LoanCart, {
         items: [],
         requestKey: "rk-2",
         startsAt: "2026-09-30T10:00",

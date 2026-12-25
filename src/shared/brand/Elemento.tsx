@@ -1,10 +1,9 @@
-import type { SVGProps } from "react";
 import { type EmblemElement, emblemPaths } from "./emblem-paths";
 
 // Elementos gráficos del manual (07-marca.md §5) redibujados como SVG con relleno por token.
 // Máximo uno o dos por composición; nunca sobre el logo ni sobre texto funcional.
 
-export type ElementoTipo =
+export type ElementoKind =
   | "estrella"
   | "destello"
   | "asterisco"
@@ -15,7 +14,7 @@ export type ElementoTipo =
   | "bucle-doble"
   | "espiral";
 
-const shapes: Record<Exclude<ElementoTipo, EmblemElement>, React.ReactNode> = {
+const shapes: Record<Exclude<ElementoKind, EmblemElement>, React.ReactNode> = {
   asterisco: (
     <>
       {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
@@ -50,15 +49,16 @@ const shapes: Record<Exclude<ElementoTipo, EmblemElement>, React.ReactNode> = {
   ),
 };
 
-type Props = Omit<SVGProps<SVGSVGElement>, "children"> & {
-  tipo: ElementoTipo;
+type Props = {
+  kind: ElementoKind;
+  className?: string;
 };
 
-function isEmblem(tipo: ElementoTipo): tipo is EmblemElement {
-  return Object.hasOwn(emblemPaths, tipo);
+function isEmblem(kind: ElementoKind): kind is EmblemElement {
+  return Object.hasOwn(emblemPaths, kind);
 }
 
-export function Elemento({ tipo, className = "", ...rest }: Props) {
+export function Elemento({ kind, className = "" }: Props) {
   return (
     <svg
       viewBox="0 0 100 100"
@@ -66,18 +66,17 @@ export function Elemento({ tipo, className = "", ...rest }: Props) {
       focusable="false"
       fill="currentColor"
       className={className}
-      {...rest}
     >
-      {isEmblem(tipo) ? (
+      {isEmblem(kind) ? (
         <path
-          d={emblemPaths[tipo].d}
-          fill={emblemPaths[tipo].strokeWidth ? "none" : "currentColor"}
-          stroke={emblemPaths[tipo].strokeWidth ? "currentColor" : "none"}
-          strokeWidth={emblemPaths[tipo].strokeWidth}
+          d={emblemPaths[kind].d}
+          fill={emblemPaths[kind].strokeWidth ? "none" : "currentColor"}
+          stroke={emblemPaths[kind].strokeWidth ? "currentColor" : "none"}
+          strokeWidth={emblemPaths[kind].strokeWidth}
           strokeLinecap="round"
         />
       ) : (
-        shapes[tipo]
+        shapes[kind]
       )}
     </svg>
   );

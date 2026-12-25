@@ -18,10 +18,10 @@ export async function occasionLive(row: OccasionListRow): Promise<ConsoleLive> {
     row.kind === "ASSEMBLY" ? listPolls(row.id, { includeDrafts: true }) : [],
   ]);
   const counters = ["APPROVED", "PENDING", "REJECTED", "CANCELLED"] as const;
-  const counterLabels = tLabels("T-585", counters),
-    statuses = tLabels("T-597", CHECK_IN_STATUSES),
-    sources = tLabels("T-596", CHECK_IN_SOURCES),
-    pollStatus = tLabels("T-4999", ASSEMBLY_POLL_STATUSES);
+  const counterLabels = tLabels("T-585", counters);
+  const statuses = tLabels("T-597", CHECK_IN_STATUSES);
+  const sources = tLabels("T-596", CHECK_IN_SOURCES);
+  const pollStatuses = tLabels("T-4999", ASSEMBLY_POLL_STATUSES);
   return {
     generatedAt: snapshot.generatedAt,
     link: snapshot.link,
@@ -44,7 +44,7 @@ export async function occasionLive(row: OccasionListRow): Promise<ConsoleLive> {
       id: p.id,
       question: p.question,
       status: p.status,
-      statusLabel: pollStatus[p.status],
+      statusLabel: pollStatuses[p.status],
       voters: p.voters,
       secret: p.secret,
       options: p.options,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireRow } from "@/db/rows";
+import { requireFound, requireRow } from "@/db/rows";
 import type { Actor, CommandContext, Executor } from "@/db/tx";
 import {
   listAvailabilityCommittees,
@@ -47,7 +47,8 @@ export function requireAvailabilityGroup<T extends AvailabilityGroup>(
   groups: T[],
   scope: Pick<AvailabilityGroup, "type" | "id">,
 ) {
-  const group = groups.find((group) => group.type === scope.type && group.id === scope.id);
-  if (!group) throw new DomainError(t("T-4609"));
-  return group;
+  return requireFound(
+    groups.find((group) => group.type === scope.type && group.id === scope.id),
+    t("T-4609"),
+  );
 }

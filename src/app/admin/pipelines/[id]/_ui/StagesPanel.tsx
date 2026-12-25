@@ -2,7 +2,7 @@ import { TextField } from "@/app/admin/_kit/fields";
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import type { getBoard } from "@/modules/crm";
-import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { deleteStageAction, moveStageAction, saveStageAction } from "../actions";
@@ -75,13 +75,13 @@ function StageFields({ stage }: { stage?: Stage }) {
         defaultValue={stage?.name}
       />
       <div className="flex gap-4">
-        <Casilla
+        <AdminCheckbox
           id={stage ? `e-won-${stage.id}` : "e-new-won"}
           name="isWon"
           label={won}
           defaultChecked={stage?.isWon ?? false}
         />
-        <Casilla
+        <AdminCheckbox
           id={stage ? `e-lost-${stage.id}` : "e-new-lost"}
           name="isLost"
           label={lost}

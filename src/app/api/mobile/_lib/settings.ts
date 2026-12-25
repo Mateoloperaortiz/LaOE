@@ -54,7 +54,7 @@ function yesNoField(name: string, label: string): MobileField {
     { value: "false", label: no },
   ]);
 }
-const passField = (name: string, label: string) => field(name, label, "password");
+const passwordField = (name: string, label: string) => field(name, label, "password");
 
 async function settingsScreen(actor: Actor): Promise<MobileScreen> {
   const names = labels();
@@ -73,7 +73,7 @@ async function settingsScreen(actor: Actor): Promise<MobileScreen> {
 }
 
 async function dataScreen(actor: Actor): Promise<MobileScreen> {
-  const who = await getPersonRecord(actor.personId);
+  const person = await getPersonRecord(actor.personId);
   const save = t("T-253");
   const upload = actionRow(
     "photo",
@@ -86,8 +86,8 @@ async function dataScreen(actor: Actor): Promise<MobileScreen> {
     t("T-408"),
   );
   const photo = [upload];
-  if (who?.photoAssetId) {
-    upload.image = mediaUrl(who.photoAssetId, 480);
+  if (person?.photoAssetId) {
+    upload.image = mediaUrl(person.photoAssetId, 480);
     upload.avatar = true;
     photo.push(actionRow("remove", t("T-409"), { id: "settings.photo.remove", label: t("T-409") }));
   }
@@ -104,9 +104,9 @@ async function dataScreen(actor: Actor): Promise<MobileScreen> {
             id: "contact",
             label: save,
             values: {
-              phone: who?.phone ?? "",
-              personalEmail: who?.personalEmail ?? "",
-              cardUid: who?.cardUid ?? "",
+              phone: person?.phone ?? "",
+              personalEmail: person?.personalEmail ?? "",
+              cardUid: person?.cardUid ?? "",
             },
             fields: [
               { name: "phone", type: "text", label: t("T-404") },
@@ -121,10 +121,14 @@ async function dataScreen(actor: Actor): Promise<MobileScreen> {
         title: t("T-2014"),
         rows: [
           textRow("info", t("T-2015")),
-          textRow("type", t("T-2010"), who?.documentType ?? "—"),
-          textRow("document", t("T-2011"), who?.documentNumber ?? "—"),
-          textRow("epik", t("T-2012"), who?.epikId ?? "—"),
-          textRow("birth", t("T-2013"), who?.birthDate ? formatBirthDate(who.birthDate) : "—"),
+          textRow("type", t("T-2010"), person?.documentType ?? "—"),
+          textRow("document", t("T-2011"), person?.documentNumber ?? "—"),
+          textRow("epik", t("T-2012"), person?.epikId ?? "—"),
+          textRow(
+            "birth",
+            t("T-2013"),
+            person?.birthDate ? formatBirthDate(person.birthDate) : "—",
+          ),
         ],
       },
     ],
@@ -148,7 +152,7 @@ async function notificationScreen(actor: Actor): Promise<MobileScreen> {
     pushGamerStreak: t("T-3451"),
   };
   const fields = preferenceNames.map((key) => yesNoField(key, names[key]));
-  const [dev, since, last] = tList("T-1076");
+  const [deviceLabel, since, last] = tList("T-1076");
   const [community, visible, explanation, save] = tList("T-4965");
   const choices = tList("T-1058");
   return {
@@ -167,7 +171,7 @@ async function notificationScreen(actor: Actor): Promise<MobileScreen> {
           devices.map((device) =>
             actionRow(
               device.id,
-              deviceName(device.userAgent, dev),
+              deviceName(device.userAgent, deviceLabel),
               { id: "settings.device.remove", label: t("T-1077"), values: { id: device.id } },
               `${since} · ${formatDate(device.createdAt)}\n${last} · ${formatDateTime(device.lastSeenAt)}`,
             ),
@@ -212,18 +216,18 @@ async function notificationScreen(actor: Actor): Promise<MobileScreen> {
 }
 
 async function sessionsScreen(actor: Actor): Promise<MobileScreen> {
-  const [list, has] = await Promise.all([
+  const [sessions, hasCurrentPassword] = await Promise.all([
     listSessionsFor(actor.personId),
     hasPassword(actor.personId),
   ]);
   const fields = [
-    ...(has ? [passField("current", t("T-2114"))] : []),
-    passField("password", t("T-2103")),
-    passField("confirmation", t("T-2104")),
+    ...(hasCurrentPassword ? [passwordField("current", t("T-2114"))] : []),
+    passwordField("password", t("T-2103")),
+    passwordField("confirmation", t("T-2104")),
   ];
-  const title = t(has ? "T-2113" : "T-2112");
-  const pwd =
-    has || hasRecentStepUp(actor)
+  const title = t(hasCurrentPassword ? "T-2113" : "T-2112");
+  const passwordRow =
+    hasCurrentPassword || hasRecentStepUp(actor)
       ? actionRow(
           "password",
           title,
@@ -231,20 +235,20 @@ async function sessionsScreen(actor: Actor): Promise<MobileScreen> {
           t("T-2105"),
         )
       : link(`${base}/verificar?volver=sesiones`, title, t("T-2117"));
-  const rows: MobileRow[] = list.map((s) => ({
+  const rows: MobileRow[] = sessions.map((s) => ({
     id: s.id,
     title: deviceName(s.userAgent, t("T-234")),
     detail: formatDateTime(s.lastSeenAt),
     meta: s.id === actor.sessionId ? t("T-232") : undefined,
   }));
-  if (list.length > 1)
+  if (sessions.length > 1)
     rows.push(
       actionRow("closeOthers", t("T-137"), { id: "settings.sessions.close", label: t("T-137") }),
     );
   return {
     title: labels().sesiones,
     sections: [
-      { id: "password", rows: [pwd] },
+      { id: "password", rows: [passwordRow] },
       { id: "sessions", title: t("T-234"), rows },
     ],
   };
@@ -274,7 +278,7 @@ function stepScreen(url: URL): MobileScreen {
                 id: "settings.step.password",
                 label: t("T-2095"),
                 values: { volver: returnKey },
-                fields: [passField("stepUpPassword", t("T-2094"))],
+                fields: [passwordField("stepUpPassword", t("T-2094"))],
               }),
               actionRow("send", t("T-2099"), {
                 id: "settings.step.request",
@@ -288,24 +292,25 @@ function stepScreen(url: URL): MobileScreen {
 }
 
 async function privacyScreen(actor: Actor, url: URL): Promise<MobileScreen> {
-  const [who, days] = await Promise.all([
+  const [person, days] = await Promise.all([
     getPersonRecord(actor.personId),
     requireConfig("privacy.deletionDays"),
   ]);
   const confirm = url.searchParams.get("confirmar") === "1";
   const privacy = `${base}/privacidad`;
-  const deletion = who?.deletionRequestedAt
-    ? [textRow("requested", t("T-416", { fecha: formatDate(who.deletionRequestedAt), n: days }))]
-    : confirm
-      ? [
-          actionRow("confirm", t("T-415"), {
-            id: "settings.deletion",
-            label: t("T-417"),
-            values: { confirmed: "1" },
-          }),
-          link(privacy, t("T-254")),
-        ]
-      : [link(`${privacy}?confirmar=1`, t("T-136"))];
+  const request = confirm
+    ? [
+        actionRow("confirm", t("T-415"), {
+          id: "settings.deletion",
+          label: t("T-417"),
+          values: { confirmed: "1" },
+        }),
+        link(privacy, t("T-254")),
+      ]
+    : [link(`${privacy}?confirmar=1`, t("T-136"))];
+  const deletion = person?.deletionRequestedAt
+    ? [textRow("requested", t("T-416", { fecha: formatDate(person.deletionRequestedAt), n: days }))]
+    : request;
   return {
     title: labels().privacidad,
     sections: [
@@ -333,7 +338,7 @@ async function consentScreen(actor: Actor): Promise<MobileScreen> {
   for (const state of states) {
     const key = state.purpose;
     if (!SELF_MANAGED_PURPOSES.includes(key)) continue;
-    const value = policy.version ?? "—";
+    const version = policy.version ?? "—";
     const label = state.live ? revoke : grant;
     rows.push({
       id: key,
@@ -347,7 +352,7 @@ async function consentScreen(actor: Actor): Promise<MobileScreen> {
           ? {
               id: "settings.consent",
               label,
-              values: { purpose: key, intent: state.live ? "revoke" : "grant", version: value },
+              values: { purpose: key, intent: state.live ? "revoke" : "grant", version: version },
             }
           : undefined,
     });

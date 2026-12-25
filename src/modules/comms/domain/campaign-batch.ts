@@ -25,7 +25,7 @@ import {
   sendCampaignEmail,
   sentTodayVia,
 } from "./send";
-import { getTemplate, loadCommitteeIndex, renderEmail, valuesFor } from "./templates";
+import { getTemplate, loadCommitteeIndex, renderEmail, templateValuesFor } from "./templates";
 import { type SendSkipReason, sendEligibility } from "./templates-pure";
 
 // El envío de las campañas (ADR-038, ADR-115). Al arrancar se congela la audiencia en
@@ -33,7 +33,7 @@ import { type SendSkipReason, sendEligibility } from "./templates-pure";
 // destinatario en la suya. Todo lo que escribe sobre una campaña toma primero su fila.
 
 /** Congela la audiencia de una campaña programada y la pasa a SENDING. Idempotente por campaña. */
-async function startCampaign(id: string, now = new Date()): Promise<boolean> {
+async function startCampaign(id: string, now: Date): Promise<boolean> {
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`campaign:${id}`}))`);
     const row = await lockCampaignRow(tx, id);
@@ -69,7 +69,6 @@ async function startCampaign(id: string, now = new Date()): Promise<boolean> {
   });
 }
 
-/** Arranca las programadas vencidas. */
 export async function startDueCampaigns(now = new Date()): Promise<number> {
   const due = await getDb()
     .select({ id: campaign.id })
@@ -160,7 +159,7 @@ async function claimRecipients(
       return [];
     }
     const room = quota ? await quotaRoom(tx, quota, now) : { retake: limit, fresh: limit };
-    const claim = async (which: SQL, max: number): Promise<BatchItem[]> => {
+    const claim = async (condition: SQL, max: number): Promise<BatchItem[]> => {
       if (max <= 0) {
         return [];
       }
@@ -171,7 +170,7 @@ async function claimRecipients(
           and(
             eq(campaignRecipient.campaignId, campaignId),
             eq(campaignRecipient.status, "PENDING"),
-            which,
+            condition,
           ),
         )
         .orderBy(asc(campaignRecipient.createdAt))
@@ -209,15 +208,15 @@ async function refreshCounters(tx: Tx, row: CampaignRow, now: Date): Promise<voi
     .from(campaignRecipient)
     .where(eq(campaignRecipient.campaignId, row.id))
     .groupBy(campaignRecipient.status);
-  const by = (status: (typeof rows)[number]["status"]) =>
+  const countOf = (status: (typeof rows)[number]["status"]) =>
     rows.find((item) => item.status === status)?.n ?? 0;
-  const closes = row.status === "SENDING" && by("PENDING") === 0;
+  const closes = row.status === "SENDING" && countOf("PENDING") === 0;
   await tx
     .update(campaign)
     .set({
-      sentCount: by("SENT"),
-      failedCount: by("FAILED"),
-      skippedCount: by("SKIPPED"),
+      sentCount: countOf("SENT"),
+      failedCount: countOf("FAILED"),
+      skippedCount: countOf("SKIPPED"),
       ...(closes ? { status: "SENT" as const, finishedAt: now } : {}),
     })
     .where(eq(campaign.id, row.id));
@@ -371,7 +370,7 @@ async function prepareEmail(
   const unsubscribeUrl = token ? `${base}/baja/${token}` : null;
   const { subject, text, html } = renderEmail(
     template,
-    valuesFor(ref, context.committees.get(personId) ?? [], context.semester),
+    templateValuesFor(ref, context.committees.get(personId) ?? [], context.semester),
     unsubscribeUrl,
   );
   return {

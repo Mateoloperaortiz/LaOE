@@ -19,7 +19,7 @@ export const SESSION_REMEMBERED_MS = 90 * 24 * 60 * 60_000;
 export const SESSION_SHORT_MS = 24 * 60 * 60_000;
 export const SESSION_TOUCH_INTERVAL_MS = 10 * 60_000;
 export const STEP_UP_WINDOW_MS = 15 * 60_000;
-export const PASSWORD_MIN_LENGTH = 10;
+const PASSWORD_MIN_LENGTH = 10;
 export const ACCESS_GRANT_TTL_MS = 60 * 60_000;
 export const LOGIN_MAX_PER_EMAIL = 10;
 export const LOGIN_MAX_PER_IP = 30;
@@ -97,11 +97,8 @@ export function decoyCodeHash(): string {
 // Contraseña propia. `N = 2^15` es un punto medio deliberado entre la guía de OWASP y un contenedor
 // de Railway que además atiende requests: `2^17` reserva más de 128 MiB por hash y convierte el
 // ingreso en un vector de agotamiento de memoria.
-const SCRYPT_N = 2 ** 15;
-const SCRYPT_R = 8;
-const SCRYPT_P = 1;
 const SCRYPT_KEYLEN = 32;
-const SCRYPT_MAXMEM = 64 * 1024 * 1024;
+const SCRYPT_OPTIONS = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
 const derive = promisify(scrypt) as (
   password: string,
@@ -113,9 +110,9 @@ const derive = promisify(scrypt) as (
 /** `scrypt$N$r$p$sal$hash`: los parámetros viajan en el hash, así que subirlos no exige migración. */
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
-  const options = { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P, maxmem: SCRYPT_MAXMEM };
-  const hash = await derive(password, salt, SCRYPT_KEYLEN, options);
-  return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt.toString("base64url")}$${hash.toString("base64url")}`;
+  const { N, r, p } = SCRYPT_OPTIONS;
+  const hash = await derive(password, salt, SCRYPT_KEYLEN, SCRYPT_OPTIONS);
+  return `scrypt$${N}$${r}$${p}$${salt.toString("base64url")}$${hash.toString("base64url")}`;
 }
 
 /** Verifica contra los parámetros guardados en el propio hash, no contra los de hoy. */
@@ -143,7 +140,7 @@ export async function verifyPassword(stored: string, password: string): Promise<
     N,
     r,
     p,
-    maxmem: SCRYPT_MAXMEM,
+    maxmem: SCRYPT_OPTIONS.maxmem,
   });
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
@@ -153,13 +150,12 @@ export async function verifyPassword(stored: string, password: string): Promise<
  * distinga por tiempo a quien está en el roster de quien no.
  */
 export async function burnPasswordTime(): Promise<void> {
-  const options = { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P, maxmem: SCRYPT_MAXMEM };
-  await derive("", randomBytes(16), SCRYPT_KEYLEN, options);
+  await derive("", randomBytes(16), SCRYPT_KEYLEN, SCRYPT_OPTIONS);
 }
 
 export type PasswordProblem = "SHORT" | "COMMON" | "PERSONAL";
 
-export interface PasswordContext {
+interface PasswordContext {
   email: string;
   names: readonly string[];
 }
@@ -181,8 +177,8 @@ export function checkPassword(password: string, context: PasswordContext): Passw
   if (COMMON_PASSWORDS.has(folded) || new Set(folded).size === 1) {
     return "COMMON";
   }
-  const local = fold(context.email).split("@")[0] ?? "";
-  const tokens = [local, ...context.names.map(fold)]
+  const localPart = fold(context.email).split("@")[0] ?? "";
+  const tokens = [localPart, ...context.names.map(fold)]
     .flatMap((value) => value.split(/[^a-z0-9]+/))
     .filter((token) => token.length >= 4);
   if (tokens.some((token) => folded.includes(token))) {
@@ -191,7 +187,6 @@ export function checkPassword(password: string, context: PasswordContext): Passw
   return null;
 }
 
-/** Token opaco del enlace de acceso. */
 export function generateAccessToken(): string {
   return randomBytes(32).toString("base64url");
 }
@@ -214,7 +209,7 @@ export function safeNextPath(input: unknown, fallback = "/app"): string {
   return internalPath(input, APP_SCREEN) ?? fallback;
 }
 
-export interface DeviceDescription {
+interface DeviceDescription {
   browser: string | null;
   os: string | null;
 }

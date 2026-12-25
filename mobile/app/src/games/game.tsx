@@ -251,7 +251,7 @@ export function GameWorkspace({
   children: ReactNode;
   keyboard?: boolean;
 }) {
-  const c = useColors();
+  const colors = useColors();
   const { width, fontScale } = useWindowDimensions();
   const [space, setSpace] = useState(width);
   if (!isTabletDevice)
@@ -274,7 +274,7 @@ export function GameWorkspace({
       <View
         style={[
           styles.gameBoard,
-          { backgroundColor: c.surface, borderColor: c.line },
+          { backgroundColor: colors.surface, borderColor: colors.line },
           wide && { flex: keyboard ? 1 : 1.2 },
         ]}
       >
@@ -283,7 +283,7 @@ export function GameWorkspace({
       <View
         style={[
           styles.gameControls,
-          { backgroundColor: c.panel, borderColor: c.line },
+          { backgroundColor: colors.panel, borderColor: colors.line },
           wide && { flex: 1 },
         ]}
       >
@@ -309,6 +309,8 @@ export function Button({
   accessibilityLabel?: string;
 }) {
   const colors = useColors();
+  const quiet = small && !selected;
+  const quietBackground = isTabletDevice ? colors.selected : colors.panel;
   return (
     <Pressable
       accessibilityRole="button"
@@ -319,8 +321,7 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         {
-          backgroundColor:
-            small && !selected ? (isTabletDevice ? colors.selected : colors.panel) : colors.action,
+          backgroundColor: quiet ? quietBackground : colors.action,
           opacity: disabled ? 0.5 : pressed ? 0.76 : 1,
         },
       ]}
@@ -329,7 +330,7 @@ export function Button({
         style={{
           textAlign: "center",
           fontFamily: "Jakarta600",
-          color: small && !selected ? colors.ink : colors.onAction,
+          color: quiet ? colors.ink : colors.onAction,
         }}
       >
         {label}

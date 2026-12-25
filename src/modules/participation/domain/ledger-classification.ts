@@ -32,7 +32,7 @@ const nonOriginalGamerOrigin = sql`not exists (
     )
 )`;
 
-/** El nuevo combinado siempre separa juegos, sin reescribir la política personal histórica. */
+/** Separa los juegos en todos los semestres, también en los que `ghPointCondition` deja mezclados. */
 export const strictGhPointCondition = sql`(${nonColorOrigin} and ${nonOriginalGamerOrigin})`;
 
 export const ghPointCondition = sql`(

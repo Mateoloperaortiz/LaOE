@@ -13,8 +13,8 @@ export function NewBudget({ id, edition }: { id: string; edition: string }) {
       className="grid gap-4 rounded-tarjeta bg-superficie p-4 sombra-flota"
     >
       <HiddenFields values={{ edition, operation: "propose", id }} />
-      {rows.map((index, i) => (
-        <fieldset key={index} className="grid min-w-0 items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
+      {rows.map((rowKey, i) => (
+        <fieldset key={rowKey} className="grid min-w-0 items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
           <label className="grid gap-1">
             {name} {i + 1}
             <input name="name" className="campo w-full" required minLength={2} maxLength={100} />
@@ -24,7 +24,7 @@ export function NewBudget({ id, edition }: { id: string; edition: string }) {
             <button
               type="button"
               className="boton-secundario"
-              onClick={() => setRows((old) => old.filter((key) => key !== index))}
+              onClick={() => setRows((old) => old.filter((key) => key !== rowKey))}
             >
               {remove} {i + 1}
             </button>

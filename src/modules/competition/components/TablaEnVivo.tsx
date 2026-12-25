@@ -22,7 +22,7 @@ type Props = {
   big?: boolean;
 };
 
-export function TablaEnVivo({ url, initial, labels, big = false }: Props) {
+export function LiveStandings({ url, initial, labels, big = false }: Props) {
   const rows = useLiveData(url, initial);
   if (rows.length === 0) return <p>{labels.empty}</p>;
   return (

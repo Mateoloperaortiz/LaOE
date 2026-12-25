@@ -6,12 +6,9 @@ import { t } from "@/shared/copy";
 import { GamePage } from "../_ui/GamePage";
 import { startWordleAction, submitWordleAction } from "./actions";
 
-// Wordle diario (ADR-041), mudado aquí desde el resumen de GH Points por ADR-075. Ninguna regla del
-// juego cambia: es el mismo tablero, el mismo día civil y los mismos premios.
-
 export const metadata: Metadata = { title: t("T-1230") };
 
-export default async function WordleJuegoPage() {
+export default async function WordlePage() {
   const actor = await requireActor("/app/juegos/wordle");
   const wordle = await getTodayWordle(actor.personId);
   return (

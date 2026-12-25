@@ -81,7 +81,6 @@ function ownDataBody(records: OwnRecords) {
         answer: pick(result.answer, "h", "s", "l"),
       })),
     })),
-    // Sudoku (ADR-078): dificultad, modo, estado y puntos; sin semilla, dadas ni solución.
     sudokuRuns: pickAll(
       records.sudokuRuns,
       "id",
@@ -130,11 +129,8 @@ function ownDataBody(records: OwnRecords) {
         "createdAt",
       ),
     },
-    // The Games (ADR-089, ADR-101): dónde está asignada la persona como operadora, líder de base
-    // (jueza) o apoyo de una base (calificadora, veedora o VAR).
     competitionStaff: pickAll(records.competitionStaff, "competition", "role", "base", "createdAt"),
-    // Gamificación (ADR-067): entregas sin `requestId` ni la posición correcta de la trivia;
-    // archivos sin `objectKey` (dirección interna del bucket); premios y logros de la colección.
+    // Sin `requestId` ni la posición correcta de la trivia; los archivos, sin `objectKey`.
     challengeParticipations: pickAll(
       records.participations,
       "id",
@@ -203,7 +199,6 @@ function ownDataBody(records: OwnRecords) {
       "lastRefreshedAt",
       "revokedAt",
     ),
-    // Comunicaciones (ADR-038): preferencias y dispositivos, sin las claves del navegador.
     notificationPreferences: pick(
       records.preferences,
       "emailCampaigns",

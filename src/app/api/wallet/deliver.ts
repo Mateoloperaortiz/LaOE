@@ -12,7 +12,6 @@ export async function deliverCarnet(
   const wallet = platform === "APPLE" ? "apple" : "google";
   if (!walletAvailability()[wallet]) return new Response(null, { status: 404, headers: NO_STORE });
   const actor = await getActor();
-  // El pase se pide desde el carnet (ADR-113).
   if (!actor) return redirectFromDownload("SIGN_IN", "/app/carnet");
   if (actor.access !== "MEMBER") return new Response(null, { status: 403, headers: NO_STORE });
   try {

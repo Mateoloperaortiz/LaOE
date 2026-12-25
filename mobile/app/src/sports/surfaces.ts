@@ -34,7 +34,7 @@ async function register(matchId: string, kind: Kind, token: string) {
   return true;
 }
 
-async function platformToken(ask: boolean) {
+async function platformToken({ ask }: { ask: boolean }) {
   if (!native) return null;
   if (Platform.OS === "ios") {
     const token = await native.startToken();
@@ -48,11 +48,11 @@ async function platformToken(ask: boolean) {
   return typeof token === "string" ? { kind: "android" as const, token } : null;
 }
 
-/** Called only after the member has explicitly followed this match. */
+/** Solo cuando la persona acaba de seguir el partido: en Android pide el permiso de avisos. */
 export async function prepareMatchFollow(matchId: string): Promise<boolean> {
   follows.add(matchId);
   try {
-    const target = await platformToken(true);
+    const target = await platformToken({ ask: true });
     return target
       ? await register(matchId, target.kind, target.token)
       : sent.has(`${matchId}/ios-update`);
@@ -64,7 +64,7 @@ export async function prepareMatchFollow(matchId: string): Promise<boolean> {
 function listenForTokens(sports: NativeSports) {
   subscriptions.push(
     sports.addListener("onActivityToken", ({ matchId, token }) => {
-      if (follows.has(matchId)) void register(matchId, "ios-update", token).catch(() => {});
+      void register(matchId, "ios-update", token).catch(() => {});
     }),
     sports.addListener("onStartToken", ({ token }) => {
       void Promise.allSettled(Array.from(follows, (id) => register(id, "ios-start", token)));
@@ -72,7 +72,7 @@ function listenForTokens(sports: NativeSports) {
   );
 }
 
-// Only a revocable fixtures credential reaches the widget extension.
+// Al widget solo le llega una credencial revocable que lee el calendario.
 async function grantWidgetAccess(sports: NativeSports, epoch: number) {
   try {
     const { token } = await request<{ token: string }>("/api/mobile/sports/widget", {
@@ -87,12 +87,12 @@ async function grantWidgetAccess(sports: NativeSports, epoch: number) {
 }
 
 async function registerFollowed(followed: SportMatch[], tokens: ActivityToken[], epoch: number) {
-  const target = await platformToken(false).catch(() => null);
+  const target = await platformToken({ ask: false }).catch(() => null);
   if (epoch !== sessionEpoch) return;
-  const ongoing = target ? followed.filter((m) => m.status !== "final") : [];
+  const ongoing = followed.filter((m) => m.status !== "final");
   await Promise.allSettled([
     ...tokens.map(({ matchId, token }) => register(matchId, "ios-update", token)),
-    ...ongoing.map((m) => target && register(m.id, target.kind, target.token)),
+    ...(target ? ongoing.map((m) => register(m.id, target.kind, target.token)) : []),
   ]);
 }
 
@@ -128,7 +128,7 @@ export function syncSportsSurfaces(matches: SportMatch[]) {
       await native.setFixtures(JSON.stringify(fixtures));
       const tokens = await native.reconcile(JSON.stringify(rows));
       if (epoch !== sessionEpoch || !followed.length) return;
-      // Register rotation asynchronously so a slow network cannot delay dismissal/logout.
+      // No se espera: una red lenta no puede demorar la cola, que también limpia al cerrar sesión.
       void registerFollowed(followed, tokens, epoch).catch(() => {});
     });
   return queue;

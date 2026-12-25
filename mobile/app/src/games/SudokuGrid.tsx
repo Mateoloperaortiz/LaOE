@@ -12,9 +12,9 @@ type Marks = { conflicts: Set<number>; mistakes: Set<number> };
 
 function describeCell({ run, play }: SudokuBoard, { conflicts, mistakes }: Marks, cell: number) {
   const [emptyLabel, givenLabel, conflictLabel, mistakeLabel, hintLabel] = tList("T-2698");
-  const digit = play.values[cell] ?? "0";
+  const digit = play.values[cell];
   const filled = digit !== "0";
-  const notes = sudokuNoteDigits(play.notes[cell] ?? 0).join("");
+  const notes = sudokuNoteDigits(play.notes[cell]).join("");
   const fixed = run.givens[cell] !== "0";
   const hinted = play.hinted.includes(cell);
   const wrong = mistakes.has(cell);

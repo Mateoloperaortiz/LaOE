@@ -39,7 +39,7 @@ interface KanbanProps {
 }
 
 function CardSummary({ card }: { card: KanbanCard }) {
-  const [, , cerrada] = tList("T-981");
+  const [, , closedOnLabel] = tList("T-981");
   return (
     <>
       <AppLink href={card.href} className="font-semibold text-titulo no-underline hover:underline">
@@ -53,8 +53,10 @@ function CardSummary({ card }: { card: KanbanCard }) {
         </p>
       ) : null}
       <p className="text-xs text-tinta-suave">
-        {card.closedAt ? cerrada.replace("{fecha}", card.closedAt) : t("T-982", { n: card.days })}
-        {card.owner ? ` · ${card.owner}` : ` · ${t("T-1060")}`}
+        {card.closedAt
+          ? closedOnLabel.replace("{fecha}", card.closedAt)
+          : t("T-982", { n: card.days })}
+        {` · ${card.owner || t("T-1060")}`}
       </p>
     </>
   );
@@ -71,18 +73,18 @@ interface MoveFormProps {
 
 /** "Mover a…": el selector que funciona sin JS y que también envía el arrastre. */
 function MoveForm({ formRef, cardId, stageId, stages, returnTo, action }: MoveFormProps) {
-  const [moverA, mover] = tList("T-971");
+  const [moveToLabel, moveLabel] = tList("T-971");
   return (
     <details className="mt-1">
       <summary className="cursor-pointer rounded-lg py-2 text-sm font-semibold text-titulo">
-        {moverA}
+        {moveToLabel}
       </summary>
       <ActionForm ref={formRef} action={action} className="flex items-center gap-2 pt-2">
         <AdminFormBody>
           <input type="hidden" name="cardId" value={cardId} />
           <input type="hidden" name="returnTo" value={returnTo} />
           <label htmlFor={`mover-${cardId}`} className="sr-only">
-            {moverA}
+            {moveToLabel}
           </label>
           <select
             id={`mover-${cardId}`}
@@ -97,7 +99,7 @@ function MoveForm({ formRef, cardId, stageId, stages, returnTo, action }: MoveFo
             ))}
           </select>
           <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-xs">
-            {mover}
+            {moveLabel}
           </AdminSubmitButton>
         </AdminFormBody>
       </ActionForm>
@@ -110,7 +112,7 @@ export function Kanban({ columns, returnTo, moveAction }: KanbanProps) {
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [ganada, perdida] = tList("T-981");
+  const [wonLabel, lostLabel] = tList("T-981");
 
   function drop(stageId: string) {
     const cardId = dragging;
@@ -167,7 +169,7 @@ export function Kanban({ columns, returnTo, moveAction }: KanbanProps) {
           </header>
           {column.isWon || column.isLost ? (
             <span className="eyebrow text-xs text-tinta-suave">
-              {column.isWon ? ganada : perdida}
+              {column.isWon ? wonLabel : lostLabel}
             </span>
           ) : null}
           {column.cards.length === 0 ? (

@@ -32,7 +32,7 @@ type Props = {
   open?: boolean;
 };
 
-export function ImportarHoja({ id, competitionId, action, labels, open = false }: Props) {
+export function ImportSheet({ id, competitionId, action, labels, open = false }: Props) {
   const [state, submit, pending] = useSheetAction(action, IDLE);
   return (
     <details className="rounded-xl border border-borde p-4" open={open || state.attempt > 0}>

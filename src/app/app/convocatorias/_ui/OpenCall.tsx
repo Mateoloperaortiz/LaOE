@@ -15,7 +15,7 @@ export function OpenCall({
 }) {
   const terms = callTerms(call);
   return (
-    <Cartel variante="navy" titulo={call.title} eyebrow={group} nivel="h3">
+    <Cartel variant="navy" title={call.title} eyebrow={group} level="h3">
       <p className="text-sm">{terms.places}</p>
       <p className="text-sm">{terms.selection}</p>
       {call.blocked ? (

@@ -1,6 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import { actorContext } from "@/app/_lib/actor";
+import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { canOperate, requireSignedIn } from "@/modules/identity";
 import { getGroup, listMyGroupRoles, type WorkGroupRow } from "@/modules/permanence";
 
@@ -8,7 +8,7 @@ import { getGroup, listMyGroupRoles, type WorkGroupRow } from "@/modules/permane
 // un grupo entra a la bandeja; ambos derivados de los datos, sin permiso técnico.
 
 interface OperatorContext {
-  actor: { personId: string; ip: string | null };
+  actor: CommandActor;
   isAdmin: boolean;
   group: WorkGroupRow;
 }
@@ -35,7 +35,7 @@ export async function requireGroupOperator(
 }
 
 interface EvaluatorContext {
-  actor: { personId: string; ip: string | null };
+  actor: CommandActor;
   isAdmin: boolean;
   /** Ids de los grupos que evalúa; null para ADMIN, que ve todos. */
   groupIds: string[] | null;
@@ -48,13 +48,17 @@ export async function requireEvaluator(
 ): Promise<EvaluatorContext> {
   const actor = await requireSignedIn(returnTo);
   if (!canOperate(actor)) redirect("/app");
-  const base = await actorContext(actor);
+  const commandActor = await actorContext(actor);
   if (actor.isAdmin) {
-    return { actor: base, isAdmin: true, groupIds: null };
+    return { actor: commandActor, isAdmin: true, groupIds: null };
   }
   const roles = await listMyGroupRoles(actor.personId, termId);
   if (roles.evaluates.length === 0) {
     redirect("/app");
   }
-  return { actor: base, isAdmin: false, groupIds: roles.evaluates.map((group) => group.id) };
+  return {
+    actor: commandActor,
+    isAdmin: false,
+    groupIds: roles.evaluates.map((group) => group.id),
+  };
 }

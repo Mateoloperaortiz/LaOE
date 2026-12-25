@@ -8,8 +8,8 @@ import {
   type ScheduleReport,
   type TeamRow,
 } from "@/modules/competition";
-import { ImportarJornada } from "@/modules/competition/components/ImportarJornada";
-import { Campo, Casilla, inputClass } from "@/shared/admin-kit/AdminFields";
+import { ImportDay } from "@/modules/competition/components/ImportarJornada";
+import { AdminCheckbox, AdminField, inputClass } from "@/shared/admin-kit/AdminFields";
 import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -44,10 +44,6 @@ function importLabels(day: 1 | 2) {
 }
 
 const ROTATION_STATUSES = ["PENDING", "ACTIVE", "CLOSED"] as const;
-
-function rotationStatus(status: RotationSummary["status"]): string {
-  return tLabels("T-2834", ROTATION_STATUSES)[status] ?? status;
-}
 
 /** La rotación en juego: su reloj, los ajustes de tiempo y el cierre. */
 function ActiveRotation({
@@ -103,7 +99,7 @@ function EmptyDay({
   day: 1 | 2;
   baseCount: number;
 }) {
-  const [rotacionesLabel, minutos] = tList("T-2832");
+  const [rotationsLabel, minutesLabel] = tList("T-2832");
   return (
     <>
       <OperationForm
@@ -112,7 +108,7 @@ function EmptyDay({
         hidden={{ day: String(day) }}
         className="flex flex-wrap items-end gap-3"
       >
-        <Campo id={`rot-${day}`} label={rotacionesLabel}>
+        <AdminField id={`rot-${day}`} label={rotationsLabel}>
           <input
             id={`rot-${day}`}
             name="rotations"
@@ -123,8 +119,8 @@ function EmptyDay({
             className={`${inputClass} w-28`}
             defaultValue={baseCount || ""}
           />
-        </Campo>
-        <Campo id={`min-${day}`} label={minutos}>
+        </AdminField>
+        <AdminField id={`min-${day}`} label={minutesLabel}>
           <input
             id={`min-${day}`}
             name="plannedMinutes"
@@ -134,10 +130,10 @@ function EmptyDay({
             required
             className={`${inputClass} w-28`}
           />
-        </Campo>
+        </AdminField>
         <Submit variant="primario">{t("T-2831", { dia: day })}</Submit>
       </OperationForm>
-      <ImportarJornada
+      <ImportDay
         competitionId={context.competitionId}
         day={day}
         action={importDayAction}
@@ -158,7 +154,8 @@ function DayRotations({
   rotations: RotationSummary[];
   canStart: boolean;
 }) {
-  const [iniciar, , reabrir] = tList("T-2835");
+  const [startLabel, , reopenLabel] = tList("T-2835");
+  const statusLabels = tLabels("T-2834", ROTATION_STATUSES);
   return (
     <>
       <ul className="m-0 flex list-none flex-col divide-y divide-borde p-0">
@@ -170,7 +167,7 @@ function DayRotations({
               </span>
               <span className="text-tinta-suave">
                 {" · "}
-                {rotationStatus(rotation.status)}
+                {statusLabels[rotation.status] ?? rotation.status}
                 {" · "}
                 {t("T-2838", {
                   resultados: rotation.resultCount,
@@ -189,7 +186,7 @@ function DayRotations({
                   operation="start-rotation"
                   hidden={{ rotationId: rotation.id }}
                 >
-                  <Submit>{rotation.status === "CLOSED" ? reabrir : iniciar}</Submit>
+                  <Submit>{rotation.status === "CLOSED" ? reopenLabel : startLabel}</Submit>
                 </OperationForm>
               ) : null}
             </span>
@@ -235,7 +232,7 @@ function ScheduleProblems({
   bases: BaseRow[];
   teams: TeamRow[];
 }) {
-  const [errores, advertencias] = tList("T-2840");
+  const [errorsTitle, warningsTitle] = tList("T-2840");
   const issueLabels = tLabels("T-2841", SCHEDULE_ISSUE_KINDS);
   const teamName = (id: string) => {
     const team = teams.find((item) => item.id === id);
@@ -255,7 +252,7 @@ function ScheduleProblems({
   };
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-titulo-md">{errores}</h3>
+      <h3 className="text-titulo-md">{errorsTitle}</h3>
       {report.errors.length === 0 ? (
         <p>{t("T-2843")}</p>
       ) : (
@@ -264,7 +261,7 @@ function ScheduleProblems({
       {report.warnings.length > 0 ? (
         <details>
           <summary className="cursor-pointer font-semibold">
-            {advertencias} ({report.warnings.length})
+            {warningsTitle} ({report.warnings.length})
           </summary>
           <ProblemList problems={report.warnings.slice(0, 200)} describe={describe} />
         </details>
@@ -273,7 +270,7 @@ function ScheduleProblems({
   );
 }
 
-export function Rotaciones({
+export function Rotations({
   context,
   rotations,
   selected,
@@ -306,18 +303,23 @@ export function Rotaciones({
       </OperationForm>
 
       {([1, 2] as const).map((day) => {
-        const own = rotations.filter((rotation) => rotation.day === day);
+        const dayRotations = rotations.filter((rotation) => rotation.day === day);
         return (
           <div key={day} className="flex flex-col gap-3">
             <h3 className="text-titulo-md">{t("T-2825", { dia: day })}</h3>
-            {own.length === 0 ? (
+            {dayRotations.length === 0 ? (
               <EmptyDay
                 context={context}
                 day={day}
                 baseCount={bases.filter((base) => base.day === day).length}
               />
             ) : (
-              <DayRotations context={context} day={day} rotations={own} canStart={!active} />
+              <DayRotations
+                context={context}
+                day={day}
+                rotations={dayRotations}
+                canStart={!active}
+              />
             )}
           </div>
         );
@@ -371,7 +373,7 @@ function MatchupEditor({
   bases: BaseRow[];
   teams: TeamRow[];
 }) {
-  const [enfrentamiento, otro, base, equipoA, equipoB] = tList("T-2886");
+  const [matchupFieldLabel, otherMatchupLabel, baseLabel, teamALabel, teamBLabel] = tList("T-2886");
   const dayBases = bases.filter((item) => item.day === rotation.day);
   const active = activeTeams(teams);
   const back = { rotationId: rotation.id, "back-rotation": rotation.id };
@@ -389,10 +391,15 @@ function MatchupEditor({
         hidden={back}
         className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
       >
-        <MatchupSelect id="swap-a" name="matchupId" label={enfrentamiento} rotation={rotation} />
-        <MatchupSelect id="swap-b" name="otherMatchupId" label={otro} rotation={rotation} />
+        <MatchupSelect id="swap-a" name="matchupId" label={matchupFieldLabel} rotation={rotation} />
+        <MatchupSelect
+          id="swap-b"
+          name="otherMatchupId"
+          label={otherMatchupLabel}
+          rotation={rotation}
+        />
         <div className="flex flex-col gap-2">
-          <Casilla id="swap-confirm" name="confirmWarnings" label={t("T-2842")} />
+          <AdminCheckbox id="swap-confirm" name="confirmWarnings" label={t("T-2842")} />
           <Submit>{t("T-2884")}</Submit>
         </div>
       </OperationForm>
@@ -405,12 +412,12 @@ function MatchupEditor({
         <MatchupSelect
           id="edit-matchup"
           name="matchupId"
-          label={enfrentamiento}
+          label={matchupFieldLabel}
           rotation={rotation}
         />
         <SelectField
           id="edit-base"
-          label={base}
+          label={baseLabel}
           name="baseId"
           blank="—"
           options={namedOptions(dayBases)}
@@ -419,14 +426,14 @@ function MatchupEditor({
           <SelectField
             key={name}
             id={`edit-${name}`}
-            label={index === 0 ? equipoA : equipoB}
+            label={index === 0 ? teamALabel : teamBLabel}
             name={name}
             blank="—"
             options={teamOptions(active)}
           />
         ))}
         <div className="flex flex-col gap-2">
-          <Casilla id="edit-confirm" name="confirmWarnings" label={t("T-2842")} />
+          <AdminCheckbox id="edit-confirm" name="confirmWarnings" label={t("T-2842")} />
           <Submit>{t("T-2885")}</Submit>
         </div>
       </OperationForm>

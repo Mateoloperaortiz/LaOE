@@ -14,8 +14,8 @@ type DatabaseStatus =
 export async function checkDatabase(): Promise<DatabaseStatus> {
   const startedAt = performance.now();
   try {
-    const rows = await getDb().execute<{ version: string }>(sql`select version() as version`);
-    const version = rows.rows[0]?.version ?? "unknown";
+    const result = await getDb().execute<{ version: string }>(sql`select version() as version`);
+    const version = result.rows[0]?.version ?? "unknown";
     return { ok: true, version, latencyMs: Math.round(performance.now() - startedAt) };
   } catch (error) {
     logger.error({ err: error }, "la salud no pudo consultar la base");

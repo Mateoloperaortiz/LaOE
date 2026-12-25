@@ -8,7 +8,7 @@ import {
 } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { ResourcePanel } from "@/shared/admin-kit";
-import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -194,7 +194,7 @@ function RoleBoxes({
           const locked = role.isLeadership && !canDirect;
           return (
             <li key={role.code} className="flex flex-wrap items-center gap-x-6 gap-y-1">
-              <Casilla
+              <AdminCheckbox
                 id={`${prefix}-role-${role.code}`}
                 name={`role-${role.code}`}
                 label={role.label}
@@ -202,7 +202,7 @@ function RoleBoxes({
                 disabled={locked}
               />
               {role.isLeadership ? (
-                <Casilla
+                <AdminCheckbox
                   id={`${prefix}-co-${role.code}`}
                   name={`co-${role.code}`}
                   label={t("T-2153")}

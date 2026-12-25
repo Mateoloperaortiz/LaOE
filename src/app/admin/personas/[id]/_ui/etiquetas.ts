@@ -2,8 +2,6 @@ import type { InteractionKind, TimelineFilter } from "@/modules/crm";
 import type { ActorPermission } from "@/modules/identity";
 import { tLabels, tList } from "@/shared/copy";
 
-// Etiquetas compartidas por la cabecera, las pestañas y los paneles de la Persona 360.
-
 export const TABS = [
   "resumen",
   "linea",
@@ -29,14 +27,14 @@ export function permissionLabel(
   permission: ActorPermission,
   committeeNames: Map<string, string>,
 ): string {
-  const [admin, lider, junta] = tList("T-289");
+  const [admin, leader, board] = tList("T-289");
   switch (permission.code) {
     case "ADMIN":
       return admin;
     case "BOARD":
-      return junta;
+      return board;
     case "COMMITTEE_LEADER":
-      return `${lider} · ${committeeNames.get(permission.committeeId ?? "") ?? ""}`;
+      return `${leader} · ${committeeNames.get(permission.committeeId ?? "") ?? ""}`;
   }
 }
 
@@ -49,7 +47,7 @@ export const END_REASONS = [
   "OTHER",
 ] as const;
 
-/** Filtros de la línea de tiempo en el orden de T-454; "OTHER" agrupa todo lo que no tiene filtro propio. */
+/** Filtros de la línea de tiempo en el orden de T-454. */
 export const TIMELINE_FILTERS = [
   "ALL",
   "NOTE",

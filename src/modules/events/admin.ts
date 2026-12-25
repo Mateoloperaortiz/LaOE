@@ -111,7 +111,7 @@ export const eventsResource: ResourceDefinition<EventListRow, EventInput> = {
     { key: "sortOrder", label: t("T-355"), render: (row) => row.sortOrder },
     {
       key: "editions",
-      label: t("T-333").split("·")[0]?.trim() ?? "",
+      label: tList("T-333")[0],
       render: (row) => ({
         text: t("T-369", { n: row.editionCount }),
         href: `/admin/eventos/${row.id}/ediciones`,

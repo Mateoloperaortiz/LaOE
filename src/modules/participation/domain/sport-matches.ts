@@ -18,13 +18,13 @@ import type { SportMatch, SportScore } from "@/shared/sport-match";
 import { sportSurfaceTitle } from "@/shared/sport-surface";
 import { occasion, sportMatchBoard, sportMatchFollower } from "../schema";
 
-const points = z.number().int().min(0).max(999);
+const pointsSchema = z.number().int().min(0).max(999);
 const scoreSchema = z.object({
-  home: points,
-  away: points,
+  home: pointsSchema,
+  away: pointsSchema,
   period: z.string().trim().max(40),
-  homeSets: points.nullable(),
-  awaySets: points.nullable(),
+  homeSets: pointsSchema.nullable(),
+  awaySets: pointsSchema.nullable(),
 });
 export const sportMatchCommand = z.object({
   id: z.string().min(1).max(128),
@@ -91,7 +91,7 @@ function readRows(exec: Executor, personId: string | null) {
 }
 type MatchRow = Awaited<ReturnType<typeof readRows>>[number];
 
-function visible(row: MatchRow, scope: Scope) {
+function isVisible(row: MatchRow, scope: Scope) {
   return (
     (!row.newMembersOnly || scope.firstTermId === row.termId) &&
     (!row.committeeId ||
@@ -99,7 +99,7 @@ function visible(row: MatchRow, scope: Scope) {
   );
 }
 
-function project(row: MatchRow, scope?: Scope): SportMatch {
+function toSportMatch(row: MatchRow, scope?: Scope): SportMatch {
   return {
     id: row.id,
     title: row.title,
@@ -138,7 +138,7 @@ function pointSide(action: string | undefined) {
   return null;
 }
 
-async function detail(
+async function withReportDetail(
   match: SportMatch,
   reporterId: string | null,
   exec: Executor,
@@ -162,8 +162,8 @@ export async function getSportMatch(id: string, personId: string) {
     readMatch(getDb(), id, personId),
     listMemberAgendaScopes([personId]),
   ]);
-  const scope = row && scopes.find((s) => visible(row, s));
-  return row && scope ? detail(project(row, scope), row.reporterId, getDb()) : null;
+  const scope = row && scopes.find((s) => isVisible(row, s));
+  return row && scope ? withReportDetail(toSportMatch(row, scope), row.reporterId, getDb()) : null;
 }
 
 function audienceWhere(scopes: Scope[], member: Scope) {
@@ -228,7 +228,7 @@ export async function listSportMatches(personId: string, now = new Date()): Prom
   ]);
   const matches = new Map<string, SportMatch>();
   for (const row of [...live, ...upcoming, ...recent, ...followed]) {
-    if (!matches.has(row.id)) matches.set(row.id, project(row, member));
+    if (!matches.has(row.id)) matches.set(row.id, toSportMatch(row, member));
   }
   return [...matches.values()];
 }
@@ -251,11 +251,11 @@ export async function getSportMatchDelivery(
     listLiveConsentHolders(ids, "MEMBERSHIP"),
   ]);
   return {
-    match: row ? project(row) : null,
+    match: row ? toSportMatch(row) : null,
     followerIds: [
       ...new Set(
         scopes
-          .filter((s) => consent.has(s.personId) && (!row || visible(row, s)))
+          .filter((s) => consent.has(s.personId) && (!row || isVisible(row, s)))
           .map((s) => s.personId),
       ),
     ],
@@ -365,13 +365,13 @@ export async function changeSportMatchAs(
       .for("update");
     const row = locked && (await readMatch(tx, locked.id, actor.personId));
     const scopes = await listMemberAgendaScopes([actor.personId], tx);
-    const scope = row && scopes.find((s) => visible(row, s));
+    const scope = row && scopes.find((s) => isVisible(row, s));
     if (!row || !scope) throw new SportMatchError(404, t("T-032"));
-    const match = project(row, scope);
+    const match = toSportMatch(row, scope);
     if (input.action === "follow" || input.action === "unfollow") {
       const following = input.action === "follow";
       await changeFollow(tx, match, actor.personId, following);
-      return detail({ ...match, following }, row.reporterId, tx);
+      return withReportDetail({ ...match, following }, row.reporterId, tx);
     }
     if (!match.canReport) throw new SportMatchError(403, t("T-412"));
     if (input.version !== match.version) throw new SportMatchError(409, t("T-5252"));
@@ -393,7 +393,7 @@ export async function changeSportMatchAs(
     if (input.action !== "claim" && input.action !== "release") {
       await ctx.emit(eventOf(sportsMatchUpdated, { matchId: row.id, version }));
     }
-    return detail(
+    return withReportDetail(
       {
         ...match,
         status,

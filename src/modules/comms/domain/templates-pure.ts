@@ -4,9 +4,7 @@ import { escapeHtml } from "@/shared/copy/render";
 // subconjunto Markdown que admiten los correos (títulos, párrafos, negrita, cursiva, enlaces y
 // listas; el HTML crudo se escapa, como en el portal) y el envoltorio de T-207.
 
-const TEMPLATE_VARIABLES = ["nombre", "apellido", "correo", "comités", "semestre", "url"] as const;
-
-type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number];
+type TemplateVariable = "nombre" | "apellido" | "correo" | "comités" | "semestre" | "url";
 export type TemplateValues = Record<TemplateVariable, string>;
 
 /** Sustituye `{variable}` por su valor; las desconocidas quedan tal cual. */
@@ -59,18 +57,18 @@ function parseBlocks(markdown: string): Block[] {
     }
     const bullet = /^\s*[-*]\s+(.+)$/.exec(line);
     const numbered = /^\s*\d+[.)]\s+(.+)$/.exec(line);
-    if (bullet?.[1] || numbered?.[1]) {
-      const ordered = Boolean(numbered);
-      const item = (bullet?.[1] ?? numbered?.[1] ?? "").trim();
-      if (current && current.kind === "list" && current.ordered === ordered) {
-        current.items.push(item);
+    const item = bullet?.[1] ?? numbered?.[1];
+    if (item) {
+      const ordered = numbered !== null;
+      if (current?.kind === "list" && current.ordered === ordered) {
+        current.items.push(item.trim());
       } else {
         flush();
-        current = { kind: "list", ordered, items: [item] };
+        current = { kind: "list", ordered, items: [item.trim()] };
       }
       continue;
     }
-    if (current && current.kind === "paragraph") {
+    if (current?.kind === "paragraph") {
       current.lines.push(line.trim());
     } else {
       flush();
@@ -81,14 +79,15 @@ function parseBlocks(markdown: string): Block[] {
   return blocks;
 }
 
+const HEADING_PX: Record<number, number> = { 1: 24, 2: 20, 3: 17 };
+
 /** HTML con estilos en línea para clientes de correo. */
 export function markdownToMailHtml(markdown: string): string {
   const parts: string[] = [];
   for (const block of parseBlocks(markdown)) {
     if (block.kind === "heading") {
-      const size = block.level === 1 ? 24 : block.level === 2 ? 20 : 17;
       parts.push(
-        `<h${block.level} style="margin:24px 0 8px;font-size:${size}px;line-height:1.25;color:#001f3e">${inline(escapeHtml(block.text))}</h${block.level}>`,
+        `<h${block.level} style="margin:24px 0 8px;font-size:${HEADING_PX[block.level]}px;line-height:1.25;color:#001f3e">${inline(escapeHtml(block.text))}</h${block.level}>`,
       );
     } else if (block.kind === "list") {
       const tag = block.ordered ? "ol" : "ul";
@@ -167,8 +166,6 @@ ${preview}</body></html>`;
   const text = `${wrap.bodyText}\n\n${wrap.closing}\n\n${footerText.trim()}`;
   return { html, text, preview };
 }
-
-// Elegibilidad de una campaña: roster por defecto, resto con consentimiento.
 
 export type SkipReason = "NO_EMAIL" | "OPTED_OUT" | "NO_CONSENT";
 

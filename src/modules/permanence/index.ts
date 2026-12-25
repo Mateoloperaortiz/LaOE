@@ -1,4 +1,4 @@
-// API pública del módulo permanence (ADR-036): lecturas, cálculo y, tramo a tramo, comandos.
+// API pública del módulo permanence (ADR-036).
 
 export { listAvailabilityWorkGroups } from "./domain/availability";
 export { boardExportRows, boardIndicators } from "./domain/board";

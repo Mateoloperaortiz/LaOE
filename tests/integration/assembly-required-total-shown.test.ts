@@ -15,7 +15,7 @@ import { truncateAll } from "./db";
 
 const { default: GhPointsPage } = await import("@/app/app/gh-points/page");
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
-const { TabResumen } = await import("@/app/admin/personas/[id]/_ui/Tabs");
+const { SummaryTab: TabResumen } = await import("@/app/admin/personas/[id]/_ui/Tabs");
 
 let adminId = "";
 

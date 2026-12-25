@@ -16,8 +16,8 @@ import { setCapAction } from "./actions";
 // resuelve y cancela los pronósticos de cada partido; quien decide por la VP de Gestión Humana fija
 // el tope por persona y por partido.
 
-const [titulo] = tList("T-5146");
-export const metadata: Metadata = { title: titulo };
+const [pageTitle] = tList("T-5146");
+export const metadata: Metadata = { title: pageTitle };
 
 export default async function Page({ searchParams }: PageProps<"/admin/pronosticos">) {
   const roles = await requireAdminAreaRoles("/admin/pronosticos");
@@ -26,17 +26,20 @@ export default async function Page({ searchParams }: PageProps<"/admin/pronostic
   const query = await searchParams;
   const now = new Date();
   const [matches, cap] = await Promise.all([listPredictionMatches(now), getMatchCap()]);
-  const [heading, intro, topeTitulo, topeCampo, guardarTope, sinTope, topeActual] = tList("T-5146");
+  const [heading, intro, capTitle, capLabel, saveCapLabel, noCapText, currentCapText] =
+    tList("T-5146");
 
   return (
     <div className="flex flex-col gap-6">
       <ScreenHeader title={heading} description={intro} />
       <ResultBanner query={query} />
-      <p className="text-sm">{cap === null ? sinTope : topeActual.replace("{n}", String(cap))}</p>
+      <p className="text-sm">
+        {cap === null ? noCapText : currentCapText.replace("{n}", String(cap))}
+      </p>
       {setsCap ? (
         <form action={setCapAction} className="flex flex-wrap items-end gap-3">
-          <h2 className="w-full text-display-md">{topeTitulo}</h2>
-          <Field id="pronosticos-tope" label={topeCampo}>
+          <h2 className="w-full text-display-md">{capTitle}</h2>
+          <Field id="pronosticos-tope" label={capLabel}>
             <TextInput
               id="pronosticos-tope"
               name="cap"
@@ -48,7 +51,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/pronostic
             />
           </Field>
           <Button type="submit" variant="secundaria" area="operacion">
-            {guardarTope}
+            {saveCapLabel}
           </Button>
         </form>
       ) : null}

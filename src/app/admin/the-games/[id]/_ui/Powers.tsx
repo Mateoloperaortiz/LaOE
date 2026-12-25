@@ -10,8 +10,8 @@ import {
   type PowerBoardUse,
   powerName,
 } from "@/modules/competition";
-import { ImportarHoja } from "@/modules/competition/components/ImportarHoja";
-import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { ImportSheet } from "@/modules/competition/components/ImportarHoja";
+import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatTime } from "@/shared/lib/dates";
 import { HeadCells } from "../../../_kit/table";
@@ -67,13 +67,13 @@ function Grant({ context, grant }: { context: PanelContext; grant: PowerBoardGra
 
 function TeamGrants({ context, team }: { context: PanelContext; team: PowerBoardTeam }) {
   const columns = tList("T-3078");
-  const [completo, incompleto] = tList("T-3086");
+  const [completeLabel, incompleteLabel] = tList("T-3086");
   return (
     <tr className="border-t border-borde align-top">
       <td data-label={columns[0]} className="py-2">
         <TeamChip team={team} />
         <span className="block text-xs text-tinta-suave">
-          {team.complete ? completo : incompleto} · {team.dayOne}/{team.dayTwo}
+          {team.complete ? completeLabel : incompleteLabel} · {team.dayOne}/{team.dayTwo}
         </span>
       </td>
       {([1, 2] as const).map((day) => (
@@ -137,7 +137,7 @@ function Distribution({ context, teams }: { context: PanelContext; teams: PowerB
 }
 
 function AddPower({ context, teams }: { context: PanelContext; teams: PowerBoardTeam[] }) {
-  const [equipo, poder, jornada] = tList("T-3119");
+  const [teamLabel, powerLabel, dayLabel] = tList("T-3119");
   const [dayOne, dayTwo] = tList("T-3048");
   return (
     <details className="rounded-xl border border-borde p-4">
@@ -149,7 +149,7 @@ function AddPower({ context, teams }: { context: PanelContext; teams: PowerBoard
       >
         <SelectField
           id="poder-equipo"
-          label={equipo}
+          label={teamLabel}
           name="teamId"
           required
           options={teams.map((team) => ({
@@ -159,14 +159,14 @@ function AddPower({ context, teams }: { context: PanelContext; teams: PowerBoard
         />
         <SelectField
           id="poder-tipo"
-          label={poder}
+          label={powerLabel}
           name="power"
           required
           options={POWER_TYPES.map((power) => ({ value: power, label: powerName(power) }))}
         />
         <SelectField
           id="poder-dia"
-          label={jornada}
+          label={dayLabel}
           name="day"
           required
           options={[
@@ -174,7 +174,7 @@ function AddPower({ context, teams }: { context: PanelContext; teams: PowerBoard
             { value: "2", label: dayTwo },
           ]}
         />
-        <Casilla id="poder-entregada" name="delivered" label={t("T-3084")} />
+        <AdminCheckbox id="poder-entregada" name="delivered" label={t("T-3084")} />
         <Submit variant="primario">{t("T-3085")}</Submit>
       </OperationForm>
     </details>
@@ -233,7 +233,7 @@ function RegisteredUse({ context, use }: { context: PanelContext; use: PowerBoar
   );
 }
 
-export function Poderes({ context, board }: { context: PanelContext; board: PowerBoard }) {
+export function Powers({ context, board }: { context: PanelContext; board: PowerBoard }) {
   const { totals } = board;
   return (
     <div className="flex min-w-0 flex-col gap-10">
@@ -248,7 +248,7 @@ export function Poderes({ context, board }: { context: PanelContext; board: Powe
               })
             : t("T-3094")}
         </p>
-        <ImportarHoja
+        <ImportSheet
           id="poderes"
           competitionId={context.competitionId}
           action={importPowersAction}

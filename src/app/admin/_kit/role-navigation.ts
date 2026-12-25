@@ -54,11 +54,9 @@ function dutyLinks(roles: AdminAreaRoles): OwnLink[] {
   ) {
     links.push({ href: "/admin/cotizaciones", label: t("T-5660") });
   }
-  // Las sanciones de Gestión Humana (ADR-196): quien decide por la VP de GH.
   if (decidesAs(roles, "VP_GH")) {
     links.push({ href: "/admin/faltas", label: tList("T-5099")[0] });
   }
-  // El directorio institucional lo edita la Presidencia.
   if (holdsPresidency(roles)) {
     links.push({ href: "/admin/directorio-institucional", label: tList("T-5142")[0] });
   }
@@ -66,7 +64,6 @@ function dutyLinks(roles: AdminAreaRoles): OwnLink[] {
   if (roles.leadsAthletic || decidesAs(roles, "VP_GH")) {
     links.push({ href: "/admin/pronosticos", label: tList("T-5146")[0] });
   }
-  // La bitácora del CAP: la Presidencia y el CAP.
   if (roles.readsCapLog) links.push({ href: "/admin/cap", label: tList("T-5130")[0] });
   if (roles.managesInventory) links.push({ href: "/admin/inventario", label: t("T-4300") });
   if (roles.operatesInventory) {

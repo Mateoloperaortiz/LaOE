@@ -52,7 +52,7 @@ async function committeeOptions() {
 
 // La cartelera gana el comité de su cartelera interna (ADR-036): `content` no importa `people`, así que
 // el selector de comités se compone aquí, en la capa de la app.
-const carteleraResource = {
+const announcementsWithCommitteeResource = {
   ...announcementsResource,
   fields: async () => [
     ...(await resourceFields(announcementsResource)),
@@ -75,7 +75,7 @@ const carteleraResource = {
 type EditionRowWithRegistrations = Parameters<typeof editionsResource.exportRow>[0] & {
   registrations: number;
 };
-export const edicionesResource = {
+export const editionsWithRegistrationsResource = {
   ...editionsResource,
   fields: async () => {
     const [fields, options] = await Promise.all([
@@ -118,7 +118,7 @@ export const edicionesResource = {
 // Las convocatorias ganan el selector y la columna del grupo: `crm` no importa `permanence`, así
 // que se componen aquí. La opción lleva el código del semestre para distinguir grupos homónimos.
 type CallRowWithGroup = Parameters<typeof callsResource.exportRow>[0] & { groupName: string };
-export const convocatoriasResource = {
+export const callsWithGroupResource = {
   ...callsResource,
   fields: async () => {
     const [fields, groups, termCode] = await Promise.all([
@@ -136,9 +136,7 @@ export const convocatoriasResource = {
         label: `${termCode.get(group.termId) ?? ""} · ${group.name}`,
       })),
     };
-    return [fields[0], groupField, ...fields.slice(1)].filter(
-      (field): field is NonNullable<typeof field> => field !== undefined,
-    );
+    return [fields[0], groupField, ...fields.slice(1)].filter((field) => field !== undefined);
   },
   columns: [
     callsResource.columns[0],
@@ -151,7 +149,7 @@ export const convocatoriasResource = {
       }),
     },
     ...callsResource.columns.slice(1),
-  ].filter((column): column is NonNullable<typeof column> => column !== undefined),
+  ].filter((column) => column !== undefined),
   list: async (params: Parameters<typeof callsResource.list>[0]) => {
     const result = await callsResource.list(params);
     const groups = await listGroupRefs(result.rows.map((row) => row.groupId));
@@ -184,7 +182,7 @@ const registered: AnyResource[] = [
   erased(tasksResource),
   erased(organizationsResource),
   erased(pipelinesResource),
-  erased(convocatoriasResource),
+  erased(callsWithGroupResource),
   erased(termsResource),
   erased(complianceResource),
   erased(workGroupsResource),
@@ -193,9 +191,9 @@ const registered: AnyResource[] = [
   erased(preferentialScheduleResource),
   erased(permissionsResource),
   erased(pagesResource),
-  erased(carteleraResource),
+  erased(announcementsWithCommitteeResource),
   erased(eventsResource),
-  erased(edicionesResource),
+  erased(editionsWithRegistrationsResource),
   erased(formsResource),
   erased(submissionsResource),
   erased(registrationsResource),

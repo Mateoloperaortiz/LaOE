@@ -174,6 +174,7 @@ function GuidedDelivery({ delivery, task, reservation }: Props & { reservation: 
   const { plan } = task;
   const { last } = readMaterials({ delivery, task });
   const partialReturn = returning && plan.partial && plan.count > 0;
+  const title = t(returning ? "T-4376" : "T-4375");
   const summary = <ReservationSummary reservation={reservation} />;
   return (
     <View
@@ -201,7 +202,7 @@ function GuidedDelivery({ delivery, task, reservation }: Props & { reservation: 
           {returning && <ReturnNote task={task} />}
           <ErrorText text={plan.error ? t(plan.error) : null} />
           <Button
-            label={t(partialReturn ? "T-5294" : returning ? "T-4376" : "T-4375")}
+            label={partialReturn ? t("T-5294") : title}
             disabled={!plan.ready && !task.draft.pending}
             busy={task.busy}
             onPress={() => void task.send()}

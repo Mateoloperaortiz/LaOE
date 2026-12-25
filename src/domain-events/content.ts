@@ -1,8 +1,6 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Eventos que emite `content`.
-
 const id = z.string().min(1);
 
 /** Un anuncio publicado con push: lleva lo que el aviso muestra, para que comms no consulte a content. */

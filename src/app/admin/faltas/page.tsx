@@ -22,8 +22,8 @@ import { SanctionDetail, StateBadge } from "./_ui/SanctionDetail";
 // sanción, que vale de una vez, y anula una avalada con su motivo. Las faltas que anotan los
 // comités le llegan a «Avales». ADMIN ve la lista sin botones: no sanciona.
 
-const [titulo, intro] = tList("T-5097");
-export const metadata: Metadata = { title: titulo };
+const [title, intro] = tList("T-5097");
+export const metadata: Metadata = { title: title };
 
 const PATH = "/admin/faltas";
 
@@ -33,7 +33,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
   if (!roles.isAdmin && !canAct) redirect("/admin");
   const query = await searchParams;
   const term = await getCurrentTerm();
-  if (!term) return <ScreenHeader title={titulo} description={t("T-827")} />;
+  if (!term) return <ScreenHeader title={title} description={t("T-827")} />;
 
   const sanctions = await listSanctionsOfTerm(term.id);
   const selected = sanctions.find((row) => row.id === single(query.sancion));
@@ -44,7 +44,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
   return (
     <div className="flex flex-col gap-6">
       <ScreenHeader
-        title={titulo}
+        title={title}
         description={intro}
         actions={
           canAct ? (
@@ -61,7 +61,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
       <SplitView
         list={
           <WorkTable
-            caption={titulo}
+            caption={title}
             columns={[
               { key: "persona", label: person },
               { key: "tipo", label: kind },

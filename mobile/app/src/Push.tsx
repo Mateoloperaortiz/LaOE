@@ -9,18 +9,17 @@ import { Button, ErrorText, Label } from "./theme";
 type Status = { ios: boolean; android: boolean; registered: boolean };
 const platform = Platform.OS === "ios" ? "ios" : "android";
 const compiled = Constants.executionEnvironment !== "storeClient";
-const supported = compiled && (Platform.OS === "android" || Platform.OS === "ios");
 const endpoint = "/api/mobile/push";
 async function tokenBody() {
-  const api = await import("expo-notifications");
-  return { platform, token: (await api.getDevicePushTokenAsync()).data as string };
+  const notifications = await import("expo-notifications");
+  return { platform, token: (await notifications.getDevicePushTokenAsync()).data as string };
 }
-async function channel() {
+async function ensureChannel() {
   if (platform === "android") {
-    const n = await import("expo-notifications");
-    await n.setNotificationChannelAsync("mi-oe", {
+    const notifications = await import("expo-notifications");
+    await notifications.setNotificationChannelAsync("mi-oe", {
       name: t("T-1074"),
-      importance: n.AndroidImportance.DEFAULT,
+      importance: notifications.AndroidImportance.DEFAULT,
     });
   }
 }
@@ -31,20 +30,19 @@ export function useNativePush(enabled: boolean, receive: (path: string) => void)
     let alive = true;
     let remove: (() => void) | undefined;
     (async () => {
-      const api = await import("expo-notifications");
+      const notifications = await import("expo-notifications");
       if (!alive) return;
       const open = (response: import("expo-notifications").NotificationResponse | null) => {
         const path = notificationRoute(response?.notification.request.content.data?.path, origin);
         if (path) {
           receive(path);
-          api.clearLastNotificationResponse();
+          notifications.clearLastNotificationResponse();
         }
       };
-      const response = api.addNotificationResponseReceivedListener(open);
-      remove = () => response.remove();
-      open(api.getLastNotificationResponse());
-      if (!supported) return;
-      const update = api.addPushTokenListener(async (token) => {
+      const responseSubscription = notifications.addNotificationResponseReceivedListener(open);
+      remove = () => responseSubscription.remove();
+      open(notifications.getLastNotificationResponse());
+      const tokenSubscription = notifications.addPushTokenListener(async (token) => {
         try {
           const status = await request<Status>(endpoint);
           if (alive && status[platform] && status.registered)
@@ -52,13 +50,13 @@ export function useNativePush(enabled: boolean, receive: (path: string) => void)
         } catch {}
       });
       remove = () => {
-        response.remove();
-        update.remove();
+        responseSubscription.remove();
+        tokenSubscription.remove();
       };
       const status = await request<Status>(endpoint);
       if (!alive || !status[platform] || !status.registered) return;
-      if ((await api.getPermissionsAsync()).granted) {
-        await channel();
+      if ((await notifications.getPermissionsAsync()).granted) {
+        await ensureChannel();
         const body = await tokenBody();
         if (alive) await request(endpoint, { method: "POST", body });
       }
@@ -74,23 +72,23 @@ export function NativePush() {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    const ctrl = new AbortController();
-    request<Status>(endpoint, { signal: ctrl.signal })
+    const controller = new AbortController();
+    request<Status>(endpoint, { signal: controller.signal })
       .then(setStatus)
       .catch(() => {
-        if (!ctrl.signal.aborted) setMessage(t("T-1109"));
+        if (!controller.signal.aborted) setMessage(t("T-1109"));
       });
-    return () => ctrl.abort();
+    return () => controller.abort();
   }, []);
   async function change() {
     if (!status || busy) return;
     setBusy(true);
     setMessage(null);
     try {
-      const api = await import("expo-notifications");
+      const notifications = await import("expo-notifications");
       if (!status.registered) {
-        await channel();
-        if (!(await api.requestPermissionsAsync()).granted) {
+        await ensureChannel();
+        if (!(await notifications.requestPermissionsAsync()).granted) {
           setMessage(t("T-1067"));
           return;
         }
@@ -104,7 +102,7 @@ export function NativePush() {
       setBusy(false);
     }
   }
-  if (!supported || (status && !status[platform]))
+  if (!compiled || (status && !status[platform]))
     return <Label kind="secondary">{t("T-1069")}</Label>;
   return (
     <View style={{ gap: 8 }}>

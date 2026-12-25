@@ -26,7 +26,7 @@ export async function Handover({ committeeId }: { committeeId: string }) {
 }
 
 function docState({ hasDoc, verifiedAt }: Doc): string {
-  const [, sinDocumento, sinVerificar, verificado] = tList("T-4960");
-  if (!hasDoc) return sinDocumento;
-  return verifiedAt ? `${verificado} · ${formatDate(verifiedAt)}` : sinVerificar;
+  const [, noDocument, unverified, verified] = tList("T-4960");
+  if (!hasDoc) return noDocument;
+  return verifiedAt ? `${verified} · ${formatDate(verifiedAt)}` : unverified;
 }

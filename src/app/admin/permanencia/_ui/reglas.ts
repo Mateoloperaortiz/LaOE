@@ -1,5 +1,5 @@
 import "server-only";
-import { formChecked, formOptional, formText } from "@/app/_lib/form";
+import { formChecked, formLines, formOptional, formText } from "@/app/_lib/form";
 import { OCCASION_CATEGORIES } from "@/modules/participation";
 import {
   APPLIES_TO,
@@ -12,7 +12,7 @@ import {
   type RuleInputValues,
   WORK_GROUP_KINDS,
 } from "@/modules/permanence";
-import type { ReglaFormLabels, ReglaFormValues } from "@/modules/permanence/components/ReglaForm";
+import type { RuleFormLabels, RuleFormValues } from "@/modules/permanence/components/ReglaForm";
 import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 
@@ -32,7 +32,7 @@ const CATEGORIES = [
 ] as const;
 const KINDS = ["ACTIVITY", "ASSEMBLY", "EDITION_SESSION"] as const;
 
-export function reglaFormLabels(): ReglaFormLabels {
+export function ruleFormLabels(): RuleFormLabels {
   const names = tLabels("T-718", COMPUTATIONS);
   const helps = tLabels("T-719", COMPUTATIONS);
   return {
@@ -63,18 +63,14 @@ export function reglaFormLabels(): ReglaFormLabels {
   };
 }
 
-type Params = Record<string, unknown>;
-
 /** Una lista queda separada por comas, como la parte `ReglaForm`. */
 function paramTexts(params: object): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(params).map(([key, value]) => [
-      key,
-      value === undefined || value === null ? "" : String(value),
-    ]),
+    Object.entries(params).map(([key, value]) => [key, String(value ?? "")]),
   );
 }
 
+/** Los tramos se muestran como líneas "cantidad valor". */
 function ruleParamTexts(rule: Rule): Record<string, string> {
   switch (rule.computation) {
     case "COMPOSITE": {
@@ -91,8 +87,7 @@ function ruleParamTexts(rule: Rule): Record<string, string> {
   }
 }
 
-/** Valores del formulario a partir de una regla guardada (los tramos se muestran como líneas "cantidad valor"). */
-export function reglaFormValues(rule: Rule | null): ReglaFormValues {
+export function ruleFormValues(rule: Rule | null): RuleFormValues {
   if (!rule) {
     return {
       id: null,
@@ -134,22 +129,18 @@ function occasionFilter(formData: FormData, committeeScoped: boolean) {
   };
 }
 
-function tiers(formData: FormData) {
-  return formText(formData, "tiers")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const [count, value] = line.split(/[\s,;]+/);
-      return { count: Number(count), value: Number(value) };
-    });
+function tiersFromForm(formData: FormData) {
+  return formLines(formData, "tiers").map((line) => {
+    const [count, value] = line.split(/[\s,;]+/);
+    return { count: Number(count), value: Number(value) };
+  });
 }
 
 function paramsFromForm(
   formData: FormData,
   computation: Computation,
   committeeScoped: boolean,
-): Params {
+): Record<string, unknown> {
   switch (computation) {
     case "CHECKIN_COUNT":
       return {
@@ -173,7 +164,7 @@ function paramsFromForm(
         code: formOptional(formData, "code"),
         mode,
         perGroup: mode === "PER_GROUP" ? optionalNumber(formData, "perGroup") : undefined,
-        tiers: mode === "TIERS" ? tiers(formData) : undefined,
+        tiers: mode === "TIERS" ? tiersFromForm(formData) : undefined,
         alsoCounts: formData.getAll("alsoCounts").filter((value) => typeof value === "string"),
       };
     }

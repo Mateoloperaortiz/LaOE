@@ -47,13 +47,13 @@ export function RosterUploader({ endpoint, terms, defaultTermId, labels }: Props
     event.preventDefault();
     if (inFlight.current) return;
     const data = new FormData(event.currentTarget);
-    const file = data.get("file");
-    if (!(file instanceof File) || file.size === 0) {
+    const submittedFile = data.get("file");
+    if (!(submittedFile instanceof File) || submittedFile.size === 0) {
       setState({ kind: "error", message: labels.error });
       return;
     }
     inFlight.current = true;
-    setState({ kind: "uploading", name: file.name });
+    setState({ kind: "uploading", name: submittedFile.name });
     try {
       const response = await fetch(endpoint, { method: "POST", body: data });
       const body = (await response.json().catch(() => ({}))) as { jobId?: string; error?: string };

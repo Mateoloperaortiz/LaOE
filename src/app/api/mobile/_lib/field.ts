@@ -27,7 +27,7 @@ import {
   rowsOr,
 } from "./model";
 
-const base = "/admin/campo";
+const fieldPath = "/admin/campo";
 const hostPath = (id: string) => `/admin/ocasiones/${id}/anfitrion`;
 export async function fieldOccasion(actor: Actor, id: string) {
   if (!isRecordId(id)) return null;
@@ -94,44 +94,47 @@ function deliveriesSection(reservations: FieldDay["porEntregar"]): MobileSection
   );
 }
 export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
-  const host = /^\/admin\/ocasiones\/([a-z0-9-]{1,64})\/anfitrion$/.exec(url.pathname);
-  if (host?.[1])
-    return hostScreen(actor, host[1], url.searchParams.get("q")?.trim().slice(0, 160) ?? "");
-  if (url.pathname !== base) return null;
+  const hostId = /^\/admin\/ocasiones\/([a-z0-9-]{1,64})\/anfitrion$/.exec(url.pathname)?.[1];
+  if (hostId)
+    return hostScreen(actor, hostId, url.searchParams.get("q")?.trim().slice(0, 160) ?? "");
+  if (url.pathname !== fieldPath) return null;
   const roles = await adminAreaRoles(actor);
   if (!roles.any) return null;
-  const d = await getFieldDay(roles);
+  const day = await getFieldDay(roles);
   const [title, subtitle] = tList("T-4909");
   const [occasions, scan, consoleTitle] = tList("T-4910");
   const sections: MobileSection[] = [
     ...filledSection(
       "occasions",
       occasions,
-      d.operable.flatMap((row, index) => [
+      day.operable.flatMap((row, index) => [
         {
           ...link(hostPath(row.id), row.title),
           meta: occasionStatusCell(row.status).text,
           detail: dots(
             formatDateRange(row.startsAt, row.endsAt),
             row.location,
-            t("T-4911", { n: d.counts[index]?.approved ?? 0, p: d.counts[index]?.pending ?? 0 }),
+            t("T-4911", {
+              n: day.counts[index]?.approved ?? 0,
+              p: day.counts[index]?.pending ?? 0,
+            }),
             scan,
           ),
         },
         link(`/admin/ocasiones/${row.id}`, consoleTitle, row.title),
       ]),
     ),
-    ...excusesSection(d.excuses.rows),
+    ...excusesSection(day.excuses.rows),
     ...gamesSection(roles.competitions),
-    ...deliveriesSection([...d.porEntregar, ...d.porRecibir]),
+    ...deliveriesSection([...day.porEntregar, ...day.porRecibir]),
   ];
-  if (d.nothing) sections.push({ id: "empty", rows: [{ id: "today", title: t("T-4914") }] });
+  if (day.nothing) sections.push({ id: "empty", rows: [{ id: "today", title: t("T-4914") }] });
   return {
     title,
     subtitle,
     sections,
-    ...(d.onlyOpen
-      ? { links: [{ id: "scan", href: hostPath(d.onlyOpen.id), title: t("T-4915") }] }
+    ...(day.onlyOpen
+      ? { links: [{ id: "scan", href: hostPath(day.onlyOpen.id), title: t("T-4915") }] }
       : {}),
   };
 }
@@ -184,7 +187,7 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
     title: t("T-614", { título: occasion.title }),
     subtitle: t("T-615"),
     links: [
-      { id: "field", href: base, title: tList("T-4909")[0] },
+      { id: "field", href: fieldPath, title: tList("T-4909")[0] },
       {
         id: "console",
         href: `/admin/ocasiones/${id}`,
@@ -206,7 +209,7 @@ function hostCommand(
   run: (actor: Actor, occasionId: string, values: Record<string, string>) => Promise<unknown>,
 ): MobileCommand {
   return {
-    path: base,
+    path: fieldPath,
     async run(actor, values) {
       const id = values.occasionId ?? "";
       if (!(await fieldOccasion(actor, id))) throw denied();
@@ -240,7 +243,7 @@ export const fieldActions: Record<string, MobileCommand> = {
       seenStatus: "PENDING",
     });
   }),
-  "field.excuse": commandAt(base, async (who, v, actor) => {
+  "field.excuse": commandAt(fieldPath, async (who, v, actor) => {
     if (!(await adminAreaRoles(actor)).isAdmin) throw denied();
     const row = await getRequest(v.requestId ?? "");
     if (!row || row.kind !== "EXCUSE" || row.status !== "PENDING" || isLate(row.payload))

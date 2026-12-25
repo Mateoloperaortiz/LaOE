@@ -11,10 +11,10 @@ function face(file) {
     const entry = 12 + i * 16;
     tables.set(font.toString("ascii", entry, entry + 4), font.readUInt32BE(entry + 8));
   }
-  const names = tables.get("name");
-  const storage = names + font.readUInt16BE(names + 4);
-  for (let i = 0; i < font.readUInt16BE(names + 2); i++) {
-    const entry = names + 6 + i * 12;
+  const nameTable = tables.get("name");
+  const storage = nameTable + font.readUInt16BE(nameTable + 4);
+  for (let i = 0; i < font.readUInt16BE(nameTable + 2); i++) {
+    const entry = nameTable + 6 + i * 12;
     if (font.readUInt16BE(entry) !== 3 || font.readUInt16BE(entry + 6) !== 6) continue;
     const start = storage + font.readUInt16BE(entry + 10);
     const bytes = font.subarray(start, start + font.readUInt16BE(entry + 8));

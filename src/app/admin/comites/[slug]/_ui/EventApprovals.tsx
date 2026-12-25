@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { EventApprovalBadge, RiesgoBadge } from "@/app/admin/_kit/aval";
+import { EventApprovalBadge, RiskBadge } from "@/app/admin/_kit/aval";
 import { SelectField, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RequiredSelect } from "@/app/admin/_kit/RequiredSelect";
@@ -31,11 +31,11 @@ export async function EventApprovals({
   budgetId: string;
 }) {
   const editions = await listEditionsByCommittee(committee.id);
-  const [titulo, , , edicion, , pedir] = tList("T-2299");
+  const [title, , , edicion, , requestLabel] = tList("T-2299");
   return (
     <section aria-labelledby="avales-comite" className="flex flex-col gap-3">
       <h3 id="avales-comite" className="text-display-md">
-        {titulo}
+        {title}
       </h3>
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2301")}</p>
       {approvals.length === 0 ? (
@@ -66,7 +66,7 @@ export async function EventApprovals({
           />
         </EventFields>
         <AdminSubmitButton type="submit" className="boton-secundario self-start">
-          {pedir}
+          {requestLabel}
         </AdminSubmitButton>
       </RecordForm>
     </section>
@@ -78,7 +78,7 @@ function Approval({ slug, item }: { slug: string; item: EventApprovalListRow }) 
     <li className="flex flex-wrap items-center gap-2">
       <span className="font-semibold">{item.title}</span> · {formatDay(item.eventOn)}
       <EventApprovalBadge status={item.status} />
-      <RiesgoBadge level={item.riskLevel} />
+      <RiskBadge level={item.riskLevel} />
       {item.decisionNote ? <span className="text-tinta-suave">· {item.decisionNote}</span> : null}
       <Link href={`/admin/avales/${item.id}/imprimir`} className="text-sm">
         {tList("T-5114")[0]}
@@ -92,13 +92,13 @@ function Approval({ slug, item }: { slug: string; item: EventApprovalListRow }) 
 async function Correction({ slug, item }: { slug: string; item: EventApprovalListRow }) {
   const detail = await getEventApprovalDetail(item.id);
   const note = detail?.entries.findLast((entry) => entry.kind === "RETURNED")?.note;
-  const [devuelto, enviar, , corregir] = tList("T-5109");
+  const [returnedText, sendLabel, , formTitle] = tList("T-5109");
   return (
     <div className="flex w-full flex-col gap-2 rounded-xl border-2 border-borde p-3">
-      <p className="m-0">{devuelto}</p>
+      <p className="m-0">{returnedText}</p>
       {note ? <p className="m-0 whitespace-pre-line">{note}</p> : null}
       <details>
-        <summary className="cursor-pointer font-semibold">{corregir}</summary>
+        <summary className="cursor-pointer font-semibold">{formTitle}</summary>
         <RecordForm
           action={resubmitApprovalAction}
           hidden={{ slug, approvalId: item.id }}
@@ -106,7 +106,7 @@ async function Correction({ slug, item }: { slug: string; item: EventApprovalLis
         >
           <EventFields prefix={`version-${item.id}`} item={item} />
           <AdminSubmitButton type="submit" className="boton-secundario self-start">
-            {enviar}
+            {sendLabel}
           </AdminSubmitButton>
         </RecordForm>
       </details>
@@ -124,19 +124,19 @@ function EventFields({
   item?: EventApprovalListRow;
   children?: ReactNode;
 }) {
-  const [, evento, fecha, , descripcion] = tList("T-2299");
+  const [, eventLabel, dateLabel, , descriptionLabel] = tList("T-2299");
   return (
     <>
       <TextField
         id={`${prefix}-title`}
-        label={evento}
+        label={eventLabel}
         name="title"
         required
         defaultValue={item?.title}
       />
       <TextField
         id={`${prefix}-eventOn`}
-        label={fecha}
+        label={dateLabel}
         name="eventOn"
         type="date"
         required
@@ -145,7 +145,7 @@ function EventFields({
       {children}
       <TextAreaField
         id={`${prefix}-description`}
-        label={descripcion}
+        label={descriptionLabel}
         name="description"
         rows={3}
         defaultValue={item?.description}
@@ -157,19 +157,19 @@ function EventFields({
 
 /** El semáforo que declara el comité, con su porqué. */
 function RiskFields({ prefix, item }: { prefix: string; item: EventApprovalListRow | undefined }) {
-  const [riesgo, porQue] = tList("T-5103");
+  const [riskLabel, reasonLabel] = tList("T-5103");
   return (
     <>
       <RequiredSelect
         id={`${prefix}-riskLevel`}
-        label={riesgo}
+        label={riskLabel}
         name="riskLevel"
         defaultValue={item?.riskLevel ?? ""}
         options={RISK_LEVELS.map((level) => ({ value: level, label: riskLevelLabel(level) }))}
       />
       <TextAreaField
         id={`${prefix}-riskJustification`}
-        label={porQue}
+        label={reasonLabel}
         name="riskJustification"
         required
         minLength={2}

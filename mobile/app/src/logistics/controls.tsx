@@ -137,14 +137,14 @@ export function DateField({
   max?: string;
 }) {
   const [mode, setMode] = useState<"date" | "time" | null>(null);
-  const date = wallDate(value);
+  const iosDisplay = mode === "date" ? "inline" : "spinner";
   function update(next: Date) {
     const day = mode === "time" ? value.slice(0, 10) || civilDate(next) : civilDate(next);
-    const hour =
+    const timeOfDay =
       mode === "time"
         ? `${twoDigits(next.getHours())}:${twoDigits(next.getMinutes())}`
         : value.slice(11, 16) || "08:00";
-    change(day + (time ? `T${hour}` : ""));
+    change(day + (time ? `T${timeOfDay}` : ""));
   }
   return (
     <View style={{ gap: 6 }}>
@@ -168,8 +168,8 @@ export function DateField({
       {mode && (
         <DateTimePicker
           mode={mode}
-          value={date}
-          display={Platform.OS === "ios" ? (mode === "date" ? "inline" : "spinner") : "default"}
+          value={wallDate(value)}
+          display={Platform.OS === "ios" ? iosDisplay : "default"}
           minimumDate={mode === "date" && min ? wallDate(min) : undefined}
           maximumDate={mode === "date" && max ? wallDate(max) : undefined}
           onDismiss={() => setMode(null)}

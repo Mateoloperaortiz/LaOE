@@ -14,7 +14,7 @@ import { prizeLabel } from "./game-copy";
 
 const HUES = [0, 60, 120, 180, 240, 300, 360];
 const INITIAL_MIX: HslColor = { h: 180, s: 50, l: 50 };
-const precision = (value: number) =>
+const formatAccuracy = (value: number) =>
   value.toLocaleString("es-CO", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const colorCss = ({ h, s, l }: HslColor) => `hsl(${h} ${s}% ${l}%)`;
 
@@ -67,9 +67,9 @@ export function PrimaryButton({ disabled, onClick, children }: PrimaryButtonProp
 }
 
 /** El título de la fase, que recibe el foco cuando cambia. */
-type Heading = RefObject<HTMLHeadingElement | null>;
+type HeadingRef = RefObject<HTMLHeadingElement | null>;
 
-function PhaseTitle({ heading, children }: { heading: Heading; children: string }) {
+function PhaseTitle({ heading, children }: { heading: HeadingRef; children: string }) {
   return (
     <h2 ref={heading} tabIndex={-1} className={styles.title}>
       {children}
@@ -101,7 +101,7 @@ export function RoundsBar({ run }: { run: ColorRunView | null }) {
 }
 
 /** El botón para empezar llega como `children`, si se puede jugar. */
-export function Ready({ heading, children }: { heading: Heading; children: ReactNode }) {
+export function Ready({ heading, children }: { heading: HeadingRef; children: ReactNode }) {
   return (
     <div className={styles.ready}>
       <div>
@@ -117,7 +117,7 @@ export function Ready({ heading, children }: { heading: Heading; children: React
 }
 
 type WatchProps = {
-  heading: Heading;
+  heading: HeadingRef;
   target: HslColor;
   roundKey: string;
   onWatched: (roundKey: string) => void;
@@ -133,7 +133,7 @@ export function Watch({ heading, target, roundKey, onWatched }: WatchProps) {
     let previous: number | null = null;
     let frame = 0;
     let visible = document.visibilityState === "visible";
-    const visibility = () => {
+    const onVisibilityChange = () => {
       visible = document.visibilityState === "visible";
       previous = null;
     };
@@ -145,11 +145,11 @@ export function Watch({ heading, target, roundKey, onWatched }: WatchProps) {
       if (left === 0) onWatched(roundKey);
       else frame = requestAnimationFrame(tick);
     };
-    document.addEventListener("visibilitychange", visibility);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
-      document.removeEventListener("visibilitychange", visibility);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [roundKey, onWatched]);
 
@@ -207,7 +207,7 @@ function MixSlider({ channel, mix, label, track, onChange }: MixSliderProps) {
 }
 
 type MixerProps = {
-  heading: Heading;
+  heading: HeadingRef;
   disabled: boolean;
   sending: boolean;
   onSubmit: (mix: HslColor) => void;
@@ -265,7 +265,7 @@ export function Mixer({ heading, disabled, sending, onSubmit }: MixerProps) {
 }
 
 type RoundResultProps = {
-  heading: Heading;
+  heading: HeadingRef;
   result: ColorRoundResult;
   /** El botón para seguir. */
   children: ReactNode;
@@ -282,7 +282,7 @@ export function RoundResult({ heading, result, children }: RoundResultProps) {
           </p>
         </div>
         <div>
-          <span className={styles.score}>{precision(result.accuracy)}%</span>
+          <span className={styles.score}>{formatAccuracy(result.accuracy)}%</span>
           <p className={styles.scoreCaption}>{t("T-3512")}</p>
         </div>
       </div>
@@ -293,7 +293,7 @@ export function RoundResult({ heading, result, children }: RoundResultProps) {
 }
 
 type FinalProps = {
-  heading: Heading;
+  heading: HeadingRef;
   run: ColorRunView;
   average: number;
   /** El botón para jugar otra vez, si se puede. */
@@ -308,9 +308,9 @@ export function Final({ heading, run, average, children }: FinalProps) {
         <output
           className={styles.score}
           aria-live="off"
-          aria-label={t("T-3526", { n: precision(average) })}
+          aria-label={t("T-3526", { n: formatAccuracy(average) })}
         >
-          {precision(average)}%
+          {formatAccuracy(average)}%
         </output>
         <p className={styles.scoreCaption}>{t("T-3515")}</p>
         <p className={styles.description}>{t("T-3516")}</p>
@@ -322,7 +322,7 @@ export function Final({ heading, run, average, children }: FinalProps) {
       <ol className={styles.history}>
         {run.results.map((result) => (
           <li key={result.round}>
-            <p>{t("T-3536", { ronda: result.round, n: precision(result.accuracy) })}</p>
+            <p>{t("T-3536", { ronda: result.round, n: formatAccuracy(result.accuracy) })}</p>
             <Comparison result={result} />
           </li>
         ))}

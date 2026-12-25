@@ -6,7 +6,7 @@ import { getObject, headObject, presignUpload, putObject } from "./storage";
 
 /** Archivos privados que se conservan tal como los revisó la junta. */
 export const REVIEW_FILE_MAX_BYTES = 20 * 1024 * 1024;
-const binary = "application/octet-stream";
+const BINARY_CONTENT_TYPE = "application/octet-stream";
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 export const reviewId = z.cuid2().length(24);
 export const reviewFile = z.object({
@@ -28,7 +28,7 @@ export const reviewUpload = z.object({
 export function signReviewUpload(prefix: string, byteSize: number) {
   return presignUpload({
     key: `${prefix}/${createId()}`,
-    contentType: binary,
+    contentType: BINARY_CONTENT_TYPE,
     minBytes: byteSize,
     maxBytes: byteSize,
   });
@@ -43,18 +43,22 @@ export async function archiveReviewFile(
   source: string,
   destination: string,
   expectedDigest: string,
-  invalid: string,
+  invalidMessage: string,
   format?: "pdf",
 ) {
   const info = await headObject(source);
-  if (!info?.byteSize || info.byteSize > REVIEW_FILE_MAX_BYTES || info.contentType !== binary)
-    throw new DomainError(invalid);
+  if (
+    !info?.byteSize ||
+    info.byteSize > REVIEW_FILE_MAX_BYTES ||
+    info.contentType !== BINARY_CONTENT_TYPE
+  )
+    throw new DomainError(invalidMessage);
   const bytes = await getObject(source);
   if (
     bytes.byteLength !== info.byteSize ||
     (format === "pdf" && Buffer.from(bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") ||
     sha256Hex(bytes) !== expectedDigest
   )
-    throw new DomainError(invalid);
-  await putObject(destination, bytes, binary);
+    throw new DomainError(invalidMessage);
+  await putObject(destination, bytes, BINARY_CONTENT_TYPE);
 }

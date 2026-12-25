@@ -64,41 +64,47 @@ function groupsLines(groups: GroupStanding[], people: Names): string[] {
   return groups.length ? groups.flatMap((g) => groupTexts(g, people)) : [t("T-688")];
 }
 
-function criterionLines(c: CriterionResult, closed: boolean, people: Names): string[] {
-  const d = c.detail;
-  switch (d.type) {
+function criterionLines(criterion: CriterionResult, closed: boolean, people: Names): string[] {
+  const detail = criterion.detail;
+  switch (detail.type) {
     case "GROUP_EVALUATED":
-      return groupsLines(d.groups, people);
+      return groupsLines(detail.groups, people);
     case "COMPOSITE":
       return [
-        ...(d.eitherEvidence ? [t("T-4859")] : []),
-        t("T-686", { n: d.attended, minimo: d.minCount }),
-        ...groupsLines(d.group ? [d.group] : [], people),
+        ...(detail.eitherEvidence ? [t("T-4859")] : []),
+        t("T-686", { n: detail.attended, minimo: detail.minCount }),
+        ...groupsLines(detail.group ? [detail.group] : [], people),
       ];
     case "CHECKIN_THRESHOLD":
-      return [t("T-686", { n: d.attended, minimo: d.minCount }), progressText(d, c.weight, closed)];
+      return [
+        t("T-686", { n: detail.attended, minimo: detail.minCount }),
+        progressText(detail, criterion.weight, closed),
+      ];
     case "LEADER_SCORE":
-      return [progressText(d, c.weight, closed), ...(d.note ? [d.note] : [])];
+      return [
+        progressText(detail, criterion.weight, closed),
+        ...(detail.note ? [detail.note] : []),
+      ];
     default:
-      return [progressText(d, c.weight, closed)];
+      return [progressText(detail, criterion.weight, closed)];
   }
 }
 
-function criterionRow(c: CriterionResult, closed: boolean, people: Names): MobileRow {
+function criterionRow(criterion: CriterionResult, closed: boolean, people: Names): MobileRow {
   const states = tLabels("T-4943", STOP_STATES);
-  const bonuses = (c.bonusBreakdown?.grants ?? []).map(({ value, applied, reason }) => {
+  const bonuses = (criterion.bonusBreakdown?.grants ?? []).map(({ value, applied, reason }) => {
     const text = t(applied === value ? "T-4876" : "T-4878", { n: value, aplicado: applied });
     return `${text} · ${reason}`;
   });
   return {
-    id: c.ruleId,
-    title: c.label,
+    id: criterion.ruleId,
+    title: criterion.label,
     detail: [
-      ...criterionLines(c, closed, people),
-      ...(!closed && c.remaining > 0 ? [t("T-683", { n: c.remaining })] : []),
+      ...criterionLines(criterion, closed, people),
+      ...(!closed && criterion.remaining > 0 ? [t("T-683", { n: criterion.remaining })] : []),
       ...bonuses,
     ].join("\n"),
-    meta: `${states[stopState(c)]} · ${t("T-682", { logrado: c.achieved, peso: c.weight })}`,
+    meta: `${states[stopState(criterion)]} · ${t("T-682", { logrado: criterion.achieved, peso: criterion.weight })}`,
   };
 }
 
@@ -114,21 +120,25 @@ function resultSections(
     const status = t("T-680", { estado: statuses[result.status] });
     return [{ id: "status", rows: [textRow("status", status)] }];
   }
-  const { attended, total } = mandatoryCounts(result.mandatory),
-    assemblies = tLabels("T-546", ASSEMBLY_KINDS);
+  const { attended, total } = mandatoryCounts(result.mandatory);
+  const assemblies = tLabels("T-546", ASSEMBLY_KINDS);
   return [
-    ...result.results.map((r) => {
-      const committeeName = committees.get(r.committeeId) ?? "";
+    ...result.results.map((committeeResult) => {
+      const committeeName = committees.get(committeeResult.committeeId) ?? "";
       return {
-        id: r.committeeId,
-        title: t("T-113", { comité: committeeName, n: Math.round(r.total) }),
+        id: committeeResult.committeeId,
+        title: t("T-113", { comité: committeeName, n: Math.round(committeeResult.total) }),
         rows: [
           textRow(
             "threshold",
-            stateText(r, committeeName, closed),
-            t("T-705", { g: result.generalTotal, comité: committeeName, c: r.committeeTotal }),
+            stateText(committeeResult, committeeName, closed),
+            t("T-705", {
+              g: result.generalTotal,
+              comité: committeeName,
+              c: committeeResult.committeeTotal,
+            }),
           ),
-          ...r.criteria.map((c) => criterionRow(c, closed, people)),
+          ...committeeResult.criteria.map((c) => criterionRow(c, closed, people)),
         ],
       };
     }),

@@ -30,7 +30,7 @@ export function PhotoViewer({
 
 function PhonePhotoViewer({ url, rows, current, close, choose }: ViewerProps) {
   const c = useColors();
-  const [prev, next] = tList("T-258");
+  const [previousLabel, nextLabel] = tList("T-258");
   const item = rows[current];
   const previous = rows[current - 1]?.href;
   const following = rows[current + 1]?.href;
@@ -43,14 +43,14 @@ function PhonePhotoViewer({ url, rows, current, close, choose }: ViewerProps) {
         <Label kind="secondary">{item?.title}</Label>
         <View style={{ flexDirection: "row", gap: 8, justifyContent: "space-between" }}>
           <Button
-            label={prev}
+            label={previousLabel}
             disabled={!previous}
             secondary
             onPress={() => previous && choose(previous)}
           />
           <Button label={t("T-3298")} secondary onPress={close} />
           <Button
-            label={next}
+            label={nextLabel}
             secondary
             disabled={!following}
             onPress={() => following && choose(following)}
@@ -64,7 +64,7 @@ function PhonePhotoViewer({ url, rows, current, close, choose }: ViewerProps) {
 function TabletPhotoViewer({ url, rows, current, close, choose }: ViewerProps) {
   const c = useColors();
   const { width, height, fontScale } = useWindowDimensions();
-  const [previous, next] = tList("T-258");
+  const [previousLabel, nextLabel] = tList("T-258");
   const item = rows[current];
   const withStrip = height / Math.max(1, fontScale) >= 480 && rows.length > 1;
   const inset = width < 600 ? 12 : 24;
@@ -127,9 +127,14 @@ function TabletPhotoViewer({ url, rows, current, close, choose }: ViewerProps) {
               paddingVertical: 8,
             }}
           >
-            <StepButton label={previous} target={rows[current - 1]?.href} choose={choose} back />
+            <StepButton
+              label={previousLabel}
+              target={rows[current - 1]?.href}
+              choose={choose}
+              back
+            />
             {withStrip && <PhotoStrip rows={rows} current={current} choose={choose} />}
-            <StepButton label={next} target={rows[current + 1]?.href} choose={choose} />
+            <StepButton label={nextLabel} target={rows[current + 1]?.href} choose={choose} />
           </View>
         </View>
       </SafeAreaView>

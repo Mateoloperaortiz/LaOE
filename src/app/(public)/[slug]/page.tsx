@@ -5,19 +5,19 @@ import { excerpt, findPublicPage } from "@/modules/content";
 import { findOpenProspectForm } from "@/modules/forms";
 import { Elemento } from "@/shared/brand";
 import { t } from "@/shared/copy";
-import { paginaMetadata } from "@/shared/lib/seo";
+import { pageMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Afiche } from "../_ui/Afiche";
 import { ContactItem, publicContacts } from "../_ui/ContactItem";
 import { OpenAdmissionLabel } from "../_ui/OpenAdmissionLabel";
-import { PaginaEditable } from "../_ui/PaginaEditable";
+import { EditablePage } from "../_ui/PaginaEditable";
 import { findOpenAdmission } from "../_ui/PortalCierre";
 import { isSlug } from "../_ui/slug";
 
 // Páginas fijas y editables del portal (La OE, Unirse, Privacidad y las que el admin cree después).
 // Las rutas estáticas (cartelera, eventos, comités) tienen prioridad sobre este segmento.
 
-async function cargar(slug: string) {
+async function loadPage(slug: string) {
   if (!isSlug(slug)) {
     return null;
   }
@@ -26,18 +26,18 @@ async function cargar(slug: string) {
 
 export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const pagina = await cargar(slug);
-  if (!pagina) {
+  const page = await loadPage(slug);
+  if (!page) {
     return {};
   }
-  return paginaMetadata({
-    title: pagina.title,
-    description: pagina.status === "PUBLISHED" ? excerpt(pagina.body, 160) : undefined,
-    path: `/${pagina.slug}`,
+  return pageMetadata({
+    title: page.title,
+    description: page.status === "PUBLISHED" ? excerpt(page.body, 160) : undefined,
+    path: `/${page.slug}`,
   });
 }
 
-function ContactoOE() {
+function OeContact() {
   return (
     <BarSection id="contacto" color="amarillo" title={t("T-321")} gap={5}>
       <ul className="flex list-none flex-col gap-1 p-0 text-lg">
@@ -52,35 +52,35 @@ function ContactoOE() {
 }
 
 // El estado y el siguiente paso se muestran juntos incluso sin cuerpo editorial (ADR-037).
-async function Unirse({ title }: { title: string }) {
-  const admision = await findOpenAdmission();
-  const prospecto = admision ? null : await findOpenProspectForm();
-  const formulario = admision ?? prospecto;
+async function JoinHero({ title }: { title: string }) {
+  const admission = await findOpenAdmission();
+  const prospectForm = admission ? null : await findOpenProspectForm();
+  const form = admission ?? prospectForm;
   return (
     <Afiche
-      variante="navy"
+      variant="navy"
       className="portal-join"
-      visual={<Elemento tipo="asterisco" className="portal-join-emblem" />}
-      titulo={title}
+      visual={<Elemento kind="asterisco" className="portal-join-emblem" />}
+      title={title}
       eyebrow={
-        admision ? (
-          <OpenAdmissionLabel closesAt={admision.closesAt} />
+        admission ? (
+          <OpenAdmissionLabel closesAt={admission.closesAt} />
         ) : (
           <span className="portal-afiche-etiqueta">{t("T-5550")}</span>
         )
       }
-      bajada={admision ? null : t(prospecto ? "T-028" : "T-1548")}
+      lead={admission ? null : t(prospectForm ? "T-028" : "T-1548")}
     >
       <div className="portal-afiche-acciones">
-        {formulario ? (
-          <Link href={`/f/${formulario.slug}`} className="boton-calido">
-            {t(admision ? "T-027" : "T-868")}
+        {form ? (
+          <Link href={`/f/${form.slug}`} className="boton-calido">
+            {t(admission ? "T-027" : "T-868")}
           </Link>
         ) : null}
-        <Link href="/comites" className={formulario ? "boton-secundario" : "boton-calido"}>
+        <Link href="/comites" className={form ? "boton-secundario" : "boton-calido"}>
           {t("T-005")}
         </Link>
-        {!formulario ? (
+        {!form ? (
           <Link href="/eventos" className="boton-secundario">
             {t("T-317")}
           </Link>
@@ -90,24 +90,24 @@ async function Unirse({ title }: { title: string }) {
   );
 }
 
-export default async function PaginaPublica({ params }: PageProps<"/[slug]">) {
+export default async function PortalPage({ params }: PageProps<"/[slug]">) {
   const { slug } = await params;
-  const pagina = await cargar(slug);
-  if (!pagina) {
+  const page = await loadPage(slug);
+  if (!page) {
     notFound();
   }
   if (slug === "unirse") {
-    return <PaginaEditable pagina={pagina} afiche={<Unirse title={pagina.title} />} />;
+    return <EditablePage page={page} afiche={<JoinHero title={page.title} />} />;
   }
   if (slug === "la-oe") {
     return (
-      <PaginaEditable
-        pagina={pagina}
-        afiche={<Afiche variante="navy" titulo={pagina.title} bajada={t("T-5556")} />}
+      <EditablePage
+        page={page}
+        afiche={<Afiche variant="navy" title={page.title} lead={t("T-5556")} />}
       >
-        <ContactoOE />
-      </PaginaEditable>
+        <OeContact />
+      </EditablePage>
     );
   }
-  return <PaginaEditable pagina={pagina} />;
+  return <EditablePage page={page} />;
 }

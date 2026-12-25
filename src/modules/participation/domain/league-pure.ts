@@ -37,7 +37,7 @@ export function nextTiers(rows: readonly LeagueRow[]): Map<string, LeagueTier> {
     const scored = table.filter((row) => row.points > 0);
     const up = tier === "DIAMANTE" ? [] : scored.slice(0, LEAGUE_MOVE);
     const rest = scored.slice(up.length);
-    const down = tier === "BRONCE" ? [] : rest.slice(Math.max(rest.length - LEAGUE_MOVE, 0));
+    const down = tier === "BRONCE" ? [] : rest.slice(-LEAGUE_MOVE);
     for (const row of table) next.set(row.personId, tier);
     for (const row of up) next.set(row.personId, shift(tier, 1));
     for (const row of down) next.set(row.personId, shift(tier, -1));

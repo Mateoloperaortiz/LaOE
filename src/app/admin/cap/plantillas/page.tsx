@@ -16,8 +16,8 @@ import { saveTemplateAction } from "../actions";
 // Las preguntas de los formatos de la bitácora (ADR-197): la Presidencia las cambia sin tocar
 // código. Lo ya escrito guarda las preguntas como estaban.
 
-const [titulo] = tList("T-5134");
-export const metadata: Metadata = { title: titulo };
+const [heading, intro, onePerLine, save] = tList("T-5134");
+export const metadata: Metadata = { title: heading };
 
 function TemplateForm({
   id,
@@ -32,12 +32,11 @@ function TemplateForm({
   questions: string[];
   minRows: number;
 }) {
-  const [, , unaPorLinea, guardar] = tList("T-5134");
   return (
     <form action={saveTemplateAction} className="flex flex-col gap-3">
       <h2 className="text-display-md">{title}</h2>
       <HiddenFields values={target} />
-      <Field id={id} label={`${title}: ${unaPorLinea}`}>
+      <Field id={id} label={`${title}: ${onePerLine}`}>
         <TextArea
           id={id}
           name="questions"
@@ -46,7 +45,7 @@ function TemplateForm({
         />
       </Field>
       <Button type="submit" variant="secundaria" area="operacion" className="self-start">
-        {guardar}
+        {save}
       </Button>
     </form>
   );
@@ -70,7 +69,6 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap/plant
     })),
   );
   const kinds = tLabels("T-5123", FOLLOW_UP_KINDS);
-  const [heading, intro] = tList("T-5134");
 
   return (
     <div className="flex flex-col gap-6">

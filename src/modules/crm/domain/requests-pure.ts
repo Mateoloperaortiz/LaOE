@@ -70,11 +70,10 @@ export const transferPayloadSchema = z
       .default([]),
     reason,
   })
-  .superRefine((payload, ctx) => {
-    if (payload.leaveCommitteeIds.length === 0 && payload.joinCommitteeIds.length === 0) {
-      ctx.addIssue({ code: "custom", path: ["joinCommitteeIds"], message: "T-887" });
-    }
-    if (payload.joinCommitteeIds.some((id) => payload.leaveCommitteeIds.includes(id))) {
+  .superRefine(({ leaveCommitteeIds, joinCommitteeIds }, ctx) => {
+    const isEmpty = leaveCommitteeIds.length === 0 && joinCommitteeIds.length === 0;
+    const overlaps = joinCommitteeIds.some((id) => leaveCommitteeIds.includes(id));
+    if (isEmpty || overlaps) {
       ctx.addIssue({ code: "custom", path: ["joinCommitteeIds"], message: "T-887" });
     }
   });

@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { isTabletWindow, showsContextPane } from "../src/tabletLayout.ts";
+import {
+  isTabletLinkCollection,
+  isTabletReadingPage,
+  tabletLinkRows,
+  tabletPageMetrics,
+  tabletTools,
+} from "../src/tabletPageLayout.ts";
 
 test("en una tableta la ventana usa el diseño amplio cuando hay ancho y alto suficientes", () => {
   assert.equal(isTabletWindow(720, 500, true), true);
@@ -41,8 +48,7 @@ test("el carnet, el pronóstico y el registro solo se dividen desde su pestaña 
   assert.equal(inPane("/app/yo", "/app/ajustes"), false);
 });
 
-test("el panel de lectura responde al área de la página y al tamaño del texto", async () => {
-  const { tabletPageMetrics, isTabletReadingPage } = await import("../src/tabletPageLayout.ts");
+test("el panel de lectura responde al área de la página y al tamaño del texto", () => {
   const large = tabletPageMetrics(1152, 1);
   assert.equal(large.columns, true);
   assert.equal(large.body + large.sidebar + 32 + 2 * large.inset, 1152);
@@ -52,10 +58,7 @@ test("el panel de lectura responde al área de la página y al tamaño del texto
   assert.equal(isTabletReadingPage("/app/normativa/doc"), false);
 });
 
-test("las herramientas de sección y las filas conservan las acciones, el orden y los estados con datos", async () => {
-  const { tabletTools, tabletLinkRows, isTabletLinkCollection } = await import(
-    "../src/tabletPageLayout.ts"
-  );
+test("las herramientas de sección y las filas conservan las acciones, el orden y los estados con datos", () => {
   const link = (id) => ({ id, title: id, href: "/app/" + id });
   const filters = { id: "filters", rows: [link("todo")] };
   const messages = { id: "messages", rows: [link("a"), link("b"), link("c")] };

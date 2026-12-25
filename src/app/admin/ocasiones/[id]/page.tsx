@@ -18,7 +18,7 @@ import {
   occasionPointsText,
   occasionStatusCell,
 } from "@/modules/participation/admin";
-import { ConsolaEnVivo } from "@/modules/participation/components/ConsolaEnVivo";
+import { LiveConsole } from "@/modules/participation/components/ConsolaEnVivo";
 import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDateRange, formatDateTime } from "@/shared/lib/dates";
@@ -32,9 +32,6 @@ import { OccasionScores } from "./_ui/OccasionScores";
 import { PendingCheckIns } from "./_ui/PendingCheckIns";
 import { SurveyResults } from "./_ui/SurveyResults";
 import { canRegisterByHand } from "./manual-check-in";
-
-// Consola de la ocasión (ADR-035): QR con el código rotativo, contador en vivo, pendientes, alta
-// manual, ciclo de vida y score por comité.
 
 export async function generateMetadata({
   params,
@@ -57,7 +54,7 @@ function OccasionHeader({
   return (
     <header className="flex flex-col gap-3" data-imprimir>
       <div className="flex flex-wrap items-center gap-2">
-        <Insignia fondo={cell.badge}>{cell.text}</Insignia>
+        <Insignia background={cell.badge}>{cell.text}</Insignia>
         <span className="eyebrow">{occasionKindLabel(occasion)}</span>
       </div>
       <h1 className="text-display-lg">{t("T-584", { título: occasion.title })}</h1>
@@ -97,13 +94,13 @@ function consoleLabels() {
   };
 }
 
-export default async function ConsolaPage({
+export default async function OccasionConsolePage({
   params,
   searchParams,
 }: PageProps<"/admin/ocasiones/[id]">) {
   const { id } = await params;
   const search = await searchParams;
-  const accion = single(search.accion);
+  const action = single(search.accion);
   const q = single(search.q).trim();
   const checkInParam = single(search.checkIn);
   const base = `/admin/ocasiones/${id}`;
@@ -114,8 +111,8 @@ export default async function ConsolaPage({
   }
   const { actor, occasion } = found;
   const survey = occasion.status === "CLOSED" ? await surveySummary(id) : null;
-  const liveCredits = occasion.points > 0 && occasion.approvedCount > 0;
-  if (accion === "cancelar" && liveCredits) requireStepUp(actor, `${base}?accion=cancelar`);
+  const hasLiveCredits = occasion.points > 0 && occasion.approvedCount > 0;
+  if (action === "cancelar" && hasLiveCredits) requireStepUp(actor, `${base}?accion=cancelar`);
 
   const status = CHECK_IN_STATUSES.find((item) => item === single(search.estado));
   const [snapshot, { people, committeeNames, scores, results, entries, pending }] =
@@ -135,7 +132,7 @@ export default async function ConsolaPage({
       {actor.isAdmin && pending.length > 0 ? (
         <PendingCheckIns occasionId={id} pending={pending} people={people} />
       ) : null}
-      <ConsolaEnVivo
+      <LiveConsole
         occasionId={id}
         initial={snapshot}
         locale="es-CO"
@@ -150,8 +147,8 @@ export default async function ConsolaPage({
       ) : null}
       <CheckInsTable occasionId={id} entries={entries} status={status} canDecide={actor.isAdmin} />
       {occasion.kind === "ASSEMBLY" ? <AssemblyPolls occasionId={id} /> : null}
-      {accion === "cancelar" && actor.isAdmin ? <CancelOccasionPanel occasion={occasion} /> : null}
-      {accion === "anular" && actor.isAdmin && toCancel ? (
+      {action === "cancelar" && actor.isAdmin ? <CancelOccasionPanel occasion={occasion} /> : null}
+      {action === "anular" && actor.isAdmin && toCancel ? (
         <CancelCheckInPanel checkIn={toCancel.checkIn} name={toCancel.name} />
       ) : null}
       {occasion.status === "CLOSED" ? <SurveyResults survey={survey} /> : null}

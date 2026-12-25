@@ -4,7 +4,6 @@ import { fillCopy } from "@/shared/copy/format";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
 // Importación de miembros a un grupo desde un CSV de correos (ADR-036): dos pasos en el cliente
@@ -43,7 +42,7 @@ const EMPTY_IMPORT: ImportState = {
   applied: null,
 };
 
-export function ImportadorGrupo({ groupId, action, labels }: Props) {
+export function GroupImporter({ groupId, action, labels }: Props) {
   const [state, formAction, pending] = useGuardedActionState(
     action,
     EMPTY_IMPORT,

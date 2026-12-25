@@ -11,7 +11,8 @@ import { type IssueGrantState, initialIssueGrantState, issueGrantRejected } from
 
 function IssuedGrant({ state }: { state: IssueGrantState }) {
   const [copied, setCopied] = useState(false);
-  if (!state.url) {
+  const { url } = state;
+  if (!url) {
     return null;
   }
   const expiresAt = state.expiresAt
@@ -31,12 +32,12 @@ function IssuedGrant({ state }: { state: IssueGrantState }) {
           dangerouslySetInnerHTML={{ __html: state.qrSvg }}
         />
       ) : null}
-      <code className="break-all rounded-lg bg-fondo-suave px-3 py-2 text-sm">{state.url}</code>
+      <code className="break-all rounded-lg bg-fondo-suave px-3 py-2 text-sm">{url}</code>
       <button
         type="button"
         className="boton-secundario self-start text-sm"
         onClick={() => {
-          navigator.clipboard?.writeText(state.url ?? "").then(
+          navigator.clipboard?.writeText(url).then(
             () => setCopied(true),
             () => setCopied(false),
           );

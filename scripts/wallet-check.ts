@@ -135,12 +135,12 @@ function checkProvider(
   label: string,
   keys: readonly string[],
   enabled: boolean,
-  inspect: (env: Env) => void = () => {},
+  inspect?: (env: Env) => void,
 ): void {
   try {
     const env = walletEnv(keys);
     report("OK", `${label}: ${enabled ? "configuración completa y PEM/IDs válidos" : "apagado"}.`);
-    inspect(env);
+    inspect?.(env);
   } catch {
     // No imprimir errores del parser/OpenSSL ni sus valores de entrada.
     const missing = keys.filter(
@@ -155,8 +155,7 @@ function checkProvider(
 }
 
 function checkAppUrl(): void {
-  const value = process.env.APP_URL ?? "";
-  const url = URL.canParse(value) ? new URL(value) : null;
+  const url = URL.parse(process.env.APP_URL ?? "");
   if (
     !url ||
     !["https:", "http:"].includes(url.protocol) ||
@@ -178,7 +177,9 @@ function checkAppUrl(): void {
 
 function checkConfig(g4: X509Certificate | undefined): void {
   const appleOn = appleKeys.some((key) => Boolean(process.env[key]));
-  const googleOn = googleKeys.slice(0, 3).some((key) => Boolean(process.env[key]));
+  const googleOn = googleKeys.some(
+    (key) => key !== "GOOGLE_WALLET_CLASS_SUFFIX" && Boolean(process.env[key]),
+  );
   checkProvider("Apple Wallet", appleKeys, appleOn, (env) => checkAppleCertificate(env, g4));
   checkProvider("Google Wallet", googleKeys, googleOn);
   if (appleOn || googleOn) checkAppUrl();
@@ -214,7 +215,7 @@ function runFixtures(): void {
     ],
     {
       cwd: root,
-      // Lista permitida: ni credenciales, ni DB, ni NODE_OPTIONS heredados. No usa npm install.
+      // Lista permitida: ni credenciales, ni DB, ni NODE_OPTIONS heredados.
       env: {
         PATH: process.env.PATH,
         TMPDIR: process.env.TMPDIR,
@@ -237,14 +238,14 @@ function runFixtures(): void {
   if (result.status === 0 && passed > 0) {
     report("OK", `${passed} pruebas unitarias con fixtures: firma CMS/RS256, contratos y env.`);
   } else {
-    const log = join(mkdtempSync(join(tmpdir(), "wallet-check-")), "fixtures.log");
+    const logPath = join(mkdtempSync(join(tmpdir(), "wallet-check-")), "fixtures.log");
     const runnerStatus = `Runner: exit=${result.status}, signal=${result.signal}, error=${result.error ? "no se completó; revisar instalación o límite de 60 segundos" : "ninguno"}`;
     writeFileSync(
-      log,
+      logPath,
       sanitizeLog(`${runnerStatus}\n${result.stdout ?? ""}\n${result.stderr ?? ""}`),
       { mode: 0o600 },
     );
-    report("ERROR", `Fixtures incompletos o fallidos; diagnóstico sanitizado: ${log}`);
+    report("ERROR", `Fixtures incompletos o fallidos; diagnóstico sanitizado: ${logPath}`);
   }
   report(
     "PENDIENTE",

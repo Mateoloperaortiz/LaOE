@@ -1,5 +1,6 @@
 import { type CaptainsTeam, resolveTeam } from "./captains-pure";
 import { cellWords, cleanTeamName, sheetRows, teamKey } from "./schedule-import-pure";
+import type { Day } from "./schedule-pure";
 import { type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
 
 // Los poderes de The Games (ADR-098), sin I/O: el catálogo, las reglas que confirmaron la OE y Mateo,
@@ -178,7 +179,7 @@ export function powerNotices<T extends PowerUseInput>(
 
 type GrantLimitProblem =
   | { kind: "TEAM_TOTAL"; teamId: string }
-  | { kind: "TEAM_DAY"; teamId: string; day: 1 | 2 };
+  | { kind: "TEAM_DAY"; teamId: string; day: Day };
 
 /** Los equipos que pasarían de 5 tarjetas activas o de 3 en una jornada si se suman `added`. */
 export function checkGrantLimits(
@@ -241,12 +242,12 @@ export type GrantState = "ASSIGNED" | "DELIVERED" | "USED" | "EXPIRED" | "VOIDED
 export function grantState(
   grant: { status: "ASSIGNED" | "DELIVERED" | "VOIDED"; day: number },
   used: boolean,
-  finishedDays: ReadonlySet<number>,
+  finished: ReadonlySet<number>,
 ): GrantState {
   if (grant.status === "VOIDED") return "VOIDED";
   if (used) return "USED";
   if (grant.status === "ASSIGNED") return "ASSIGNED";
-  return finishedDays.has(grant.day) ? "EXPIRED" : "DELIVERED";
+  return finished.has(grant.day) ? "EXPIRED" : "DELIVERED";
 }
 
 // --- Hoja de reparto -----------------------------------------------------------------------------
@@ -260,13 +261,13 @@ export type PowerSheetProblem =
   | { kind: "POWER"; line: number; power: string }
   | { kind: "DAY"; line: number; day: string }
   | { kind: "TEAM_TOTAL"; team: string }
-  | { kind: "TEAM_DAY"; team: string; day: 1 | 2 }
+  | { kind: "TEAM_DAY"; team: string; day: Day }
   | { kind: "EMPTY" };
 
 interface ParsedGrant {
   teamId: string;
   power: Power;
-  day: 1 | 2;
+  day: Day;
 }
 
 const POWER_ALIASES: Record<string, Power> = Object.fromEntries(
@@ -298,7 +299,7 @@ export function parsePower(cell: string): Power | undefined {
 }
 
 /** La jornada de una celda: «jueves» o «1», «viernes» o «2» (también «Jornada 1» o «Día 2»). */
-export function parseDay(cell: string): 1 | 2 | undefined {
+export function parseDay(cell: string): Day | undefined {
   const key = cellWords(cell).replace(/^(jornada|dia)\s+/, "");
   if (key === "jueves" || key === "1") return 1;
   if (key === "viernes" || key === "2") return 2;

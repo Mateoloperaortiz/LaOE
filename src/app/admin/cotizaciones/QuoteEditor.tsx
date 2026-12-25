@@ -16,13 +16,13 @@ export function QuoteEditor({
   previous,
   selected,
   back,
-  cancel,
+  cancelHref,
 }: {
   data: QuoteWorkspace;
   previous: QuoteWorkspace["quotes"][number] | undefined;
   selected: { committee: string; event: string; line: string };
   back: string;
-  cancel: string;
+  cancelHref: string;
 }) {
   const [committee, event, line] = tList("T-5668");
   const [supplier, concept, amount, support] = tList("T-5670");
@@ -128,7 +128,7 @@ export function QuoteEditor({
           <AdminSubmitButton className="boton-primario">
             {previous ? correct : send}
           </AdminSubmitButton>
-          <Link href={cancel} className="boton-secundario">
+          <Link href={cancelHref} className="boton-secundario">
             {t("T-5707")}
           </Link>
         </div>

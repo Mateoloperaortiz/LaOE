@@ -27,7 +27,7 @@ export default defineRailway((ctx) => {
   });
   // ADR-141: con WEB_IMAGE en el entorno de quien aplica (la etiqueta canal del entorno,
   // `canal-staging` o `canal-produccion`), web despliega la imagen publicada en GHCR; sin ella,
-  // Railpack como hasta hoy. El workflow mueve cada canal solo al digest exacto aprobado y el
+  // Railpack. El workflow mueve cada canal solo al digest exacto aprobado y el
   // token de proyecto redespliega desde esa fuente, sin reaplicar esta IaC en cada release.
   // Las credenciales del registro viven fuera del repo.
   const webImage = process.env.WEB_IMAGE;
@@ -38,7 +38,6 @@ export default defineRailway((ctx) => {
     }
     return value;
   };
-  const webSource = webImage ? image(webImage) : source;
   const db = postgres("Postgres", { region: REGION });
   db.deploy = { ...db.deploy, limitOverride: LIMITS };
   const media = bucket("media", { region: "iad" });
@@ -54,7 +53,7 @@ export default defineRailway((ctx) => {
     S3_FORCE_PATH_STYLE: "false",
   };
   const web = service("web", {
-    source: webSource,
+    source: webImage ? image(webImage) : source,
     ...(webImage
       ? {}
       : {

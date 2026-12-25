@@ -12,7 +12,7 @@ export function PendingSteps({ steps }: { steps: Step[] }) {
       <ul className="flex list-none flex-wrap gap-2 p-0">
         {steps.map((step) => (
           <li key={step.key}>
-            <Insignia fondo="paper">{step.label}</Insignia>
+            <Insignia background="paper">{step.label}</Insignia>
           </li>
         ))}
       </ul>

@@ -50,7 +50,7 @@ function board({
 function rankCell(rank: number) {
   return (
     <td className="py-2 pr-4">
-      <Numeral valor={rank} className="text-display-md text-titulo" />
+      <Numeral value={rank} className="text-display-md text-titulo" />
     </td>
   );
 }
@@ -117,16 +117,18 @@ export default async function RankingsPage({ searchParams }: PageProps<"/admin/r
   if (!term) return <NoTerms title={t("T-635", { término: "" })} message={t("T-548")} />;
   // Los dos tableros de personas salen de una sola lectura de los activos (ADR-123).
   const people = peopleBoards(term.id);
-  const [nuevos, veteranos, comites] = await Promise.all([
+  const [newMembers, veterans, rankedCommittees] = await Promise.all([
     people.rank("NEW"),
     people.rank("VETERAN"),
     rankCommittees(term.id),
   ]);
-  const committees = await listCommitteesByIds(comites.map((item) => item.row.committeeId));
+  const committees = await listCommitteesByIds(
+    rankedCommittees.map((item) => item.row.committeeId),
+  );
   const committeeName = new Map(committees.map((item) => [item.id, item.name]));
   const termCode = new Map(terms.map((item) => [item.id, item.code]));
-  const combined = comites[0]?.row.rankingMetric === "COMBINED";
-  const [tabNuevos, tabVeteranos, tabComites] = tList("T-083");
+  const combined = rankedCommittees[0]?.row.rankingMetric === "COMBINED";
+  const [newMembersTitle, veteransTitle, committeesTitle] = tList("T-083");
 
   return (
     <div className="flex flex-col gap-8">
@@ -134,13 +136,13 @@ export default async function RankingsPage({ searchParams }: PageProps<"/admin/r
         <h1 className="text-display-lg">{t("T-635", { término: term.code })}</h1>
         <TermFilter action="/admin/rankings" term={term} terms={terms} />
       </header>
-      {peopleBoard(tabNuevos, nuevos, termCode)}
-      {peopleBoard(tabVeteranos, veteranos, termCode)}
+      {peopleBoard(newMembersTitle, newMembers, termCode)}
+      {peopleBoard(veteransTitle, veterans, termCode)}
       {board({
-        title: tabComites,
+        title: committeesTitle,
         intro: t(combined ? "T-3566" : "T-3572"),
         columns: [tList("T-636")[0], ...tList(combined ? "T-3573" : "T-543")],
-        rows: comites.map((item) => (
+        rows: rankedCommittees.map((item) => (
           <CommitteeRow
             key={item.row.committeeId}
             item={item}

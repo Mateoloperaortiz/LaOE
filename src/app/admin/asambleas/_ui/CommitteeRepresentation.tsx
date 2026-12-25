@@ -51,7 +51,7 @@ export function CommitteeRepresentation({
                     ) : null}
                   </td>
                   <td className="px-3 py-2">
-                    <Insignia fondo={row.ladder === 0 ? "paper" : "naranja"}>
+                    <Insignia background={row.ladder === 0 ? "paper" : "naranja"}>
                       {ladderLabels[row.ladder]}
                     </Insignia>
                   </td>

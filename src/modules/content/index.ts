@@ -1,5 +1,5 @@
 // API pública del módulo content: lo que otros módulos y src/app pueden usar.
-export { Imagen } from "./components/Imagen";
+export { MediaImage } from "./components/Imagen";
 export {
   committeeAnnouncementSchema,
   createAnnouncement,
@@ -77,9 +77,8 @@ export {
   prepareUpload,
   prepareUploadSchema,
   resolveMediaRedirect,
-  type UploadScope,
 } from "./domain/media";
 export { processMedia } from "./domain/media-process";
-export { MEDIA_LIMITS, PHOTO_MAX_BYTES } from "./domain/media-pure";
+export { MEDIA_LIMITS, PHOTO_MAX_BYTES, type UploadScope } from "./domain/media-pure";
 export { collectOwnMediaData } from "./domain/own-data";
 export { findPublicPage, listPublishedPublicPages, type PublicPage } from "./domain/pages";

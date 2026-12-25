@@ -1,5 +1,5 @@
 // Calendario de The Games sin I/O (ADR-089): quién juega contra quién, en qué base y en qué
-// rotación, más el validador de un calendario ya cargado y los mapas de calor.
+// rotación, más el validador de un calendario ya cargado.
 //
 // Con 2n equipos y n bases, cada rotación ocupa todas las bases y hace jugar a todos. Los equipos van por
 // siembra (1..2n) en dos mitades: A_i = i+1 y B_k = 2n−k, con i, k ∈ Z_n.
@@ -173,7 +173,6 @@ export function findStarterAdders(n: number): StarterAdders | null {
   assertBaseCount(n);
   if (n > 29) return null;
   const full = ((1 << n) - 1) & ~1;
-  const half = (n - 1) / 2;
   let result: StarterAdders | null = null;
   const pairs: Array<[number, number]> = [];
   const usedClass = new Set<number>();
@@ -191,19 +190,18 @@ export function findStarterAdders(n: number): StarterAdders | null {
       }
       return;
     }
-    for (let j = 0; j < rest.length; j++) {
-      const q = rest[j] as number;
-      const c = differenceClass(q - p, n);
-      if (usedClass.has(c)) continue;
-      usedClass.add(c);
+    for (const q of rest) {
+      const pairClass = differenceClass(q - p, n);
+      if (usedClass.has(pairClass)) continue;
+      usedClass.add(pairClass);
       pairs.push([p, q]);
-      visit(rest.filter((_, index) => index !== j));
+      visit(rest.filter((other) => other !== q));
       pairs.pop();
-      usedClass.delete(c);
+      usedClass.delete(pairClass);
       if (result) return;
     }
   };
-  if (half >= 1) visit(Array.from({ length: n - 1 }, (_, i) => i + 1));
+  visit(Array.from({ length: n - 1 }, (_, i) => i + 1));
   return result;
 }
 
@@ -339,7 +337,6 @@ function repeatedVisits(rotations: readonly ScheduleRotation[]): ScheduleIssue[]
     .map((visit) => ({ kind: "BASE_REPEATED_IN_DAY", ...visit }));
 }
 
-/** Los pares de equipos que se cruzan más de una vez. */
 function repeatedPairs(rotations: readonly ScheduleRotation[]): ScheduleIssue[] {
   return [...pairCounts(rotations)].flatMap(([key, times]): ScheduleIssue[] => {
     if (times < 2) return [];
@@ -348,7 +345,6 @@ function repeatedPairs(rotations: readonly ScheduleRotation[]): ScheduleIssue[] 
   });
 }
 
-/** Revisa un calendario completo: errores por rotación y advertencias entre rotaciones. */
 export function validateSchedule(
   rotations: readonly ScheduleRotation[],
   teams: readonly ScheduleTeam[],
@@ -381,7 +377,7 @@ export function newIssues(before: ScheduleReport, after: ScheduleReport): Schedu
   };
 }
 
-/** Las filas de la base como las leen el validador y los mapas de calor. */
+/** Las filas de la base como las lee el validador. */
 export function toSchedule(
   rotations: ReadonlyArray<{ id: string; day: number; number: number }>,
   matchups: ReadonlyArray<ScheduleMatchup & { rotationId: string }>,
@@ -402,7 +398,7 @@ export function toSchedule(
   };
 }
 
-/** Cuántas veces se cruzó cada par de equipos (para el mapa de calor equipo × equipo). */
+/** Cuántas veces se cruzó cada par de equipos. */
 export function pairCounts(rotations: readonly ScheduleRotation[]): Map<string, number> {
   const counts = new Map<string, number>();
   for (const rotation of rotations) {

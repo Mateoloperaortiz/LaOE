@@ -21,7 +21,7 @@ function TabletFixture({
 }: {
   match: SportMatch;
   wide: boolean;
-  open: (p: string) => void;
+  open: (path: string) => void;
 }) {
   const c = useColors();
   const tally = matchTally(match);
@@ -69,7 +69,7 @@ function TabletFixture({
   );
 }
 
-function PhoneFixture({ match, open }: { match: SportMatch; open: (p: string) => void }) {
+function PhoneFixture({ match, open }: { match: SportMatch; open: (path: string) => void }) {
   const c = useColors();
   return (
     <Pressable
@@ -102,7 +102,7 @@ export function MatchList({
 }: {
   matches: SportMatch[];
   wide: boolean;
-  open: (p: string) => void;
+  open: (path: string) => void;
 }) {
   const labels = tList("T-5226");
   return (

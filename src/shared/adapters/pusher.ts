@@ -1,4 +1,4 @@
-import webPush, { type PushSubscription, type SendResult } from "web-push";
+import webPush, { type PushSubscription } from "web-push";
 import { getEnv } from "@/env";
 
 // Push web con VAPID (ADR-015). El módulo comms decide a quién y qué; aquí solo se envía.
@@ -18,7 +18,7 @@ function truncate(text: string, max: number): string {
   return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
 }
 
-/** Título hasta 40 caracteres y cuerpo hasta 120 (14-copy-y-textos.md §1). */
+/** Recorta el título y el cuerpo a los topes de 14-copy-y-textos.md §1. */
 export function buildPushPayload(input: PushPayload): PushPayload {
   return {
     ...input,
@@ -29,7 +29,6 @@ export function buildPushPayload(input: PushPayload): PushPayload {
 
 let configured = false;
 
-/** @public API del adaptador; la usa comms desde la fase 6. */
 export function isPushConfigured(): boolean {
   const env = getEnv();
   return Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.VAPID_SUBJECT);
@@ -63,14 +62,14 @@ export type PushOutcome =
       error: string;
     };
 
-/** @public Envía una notificación; `gone` indica que la suscripción ya no existe y debe borrarse. */
+/** Envía una notificación; `gone` indica que la suscripción ya no existe y debe borrarse. */
 export async function sendPush(
   subscription: PushSubscription,
   payload: PushPayload,
 ): Promise<PushOutcome> {
   ensureConfigured();
   try {
-    const result: SendResult = await webPush.sendNotification(
+    const result = await webPush.sendNotification(
       subscription,
       JSON.stringify(buildPushPayload(payload)),
       {

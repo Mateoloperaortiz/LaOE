@@ -90,7 +90,6 @@ async function campaignExists(db: Db, name: string): Promise<boolean> {
 
 type CampaignRefs = { templateId: string; segmentId: string; createdById: string };
 
-// Campaña enviada hace dos días: un mensaje por consola por persona y una baja omitida.
 async function seedSentCampaign(db: Db, refs: CampaignRefs, members: Member[]): Promise<void> {
   const name = "Bienvenida al semestre (enviada)";
   if (await campaignExists(db, name)) return;
@@ -156,7 +155,6 @@ async function seedCampaigns(db: Db, admin: string, members: Member[]): Promise<
   const segmentId = await segmentByName(db, admin, "Activos del semestre");
   await seedSentCampaign(db, { templateId: welcomeId, segmentId, createdById: admin }, members);
 
-  // Campaña programada para dentro de tres días: el programado la arranca cuando llegue la hora.
   const name = "Recordatorio de asamblea (programada)";
   if (await campaignExists(db, name)) return;
   await db.insert(campaign).values({
@@ -170,7 +168,7 @@ async function seedCampaigns(db: Db, admin: string, members: Member[]): Promise<
 }
 
 async function seedPreferencesAndPushes(db: Db, members: Member[]): Promise<void> {
-  const byEmail = (fragment: string) => members.find((who) => who.email.includes(fragment));
+  const findMember = (fragment: string) => members.find((who) => who.email.includes(fragment));
   const base = {
     emailCampaigns: true,
     pushAnnouncements: true,
@@ -186,9 +184,8 @@ async function seedPreferencesAndPushes(db: Db, members: Member[]): Promise<void
     ["oe.demo.09", { pushWordle: false }],
   ];
   for (const [fragment, change] of variations) {
-    const who = byEmail(fragment);
+    const who = findMember(fragment);
     if (!who) continue;
-    // La semilla escribe a nombre de la persona de demostración y no tiene request: sin IP.
     await updatePreferencesAs({ personId: who.id, ip: null }, { ...base, ...change });
   }
   // Unos push ya registrados, para que Mensajes y la Persona 360 muestren los tres tipos.
@@ -198,7 +195,7 @@ async function seedPreferencesAndPushes(db: Db, members: Member[]): Promise<void
     ["oe.demo.02", "REMINDER", "Hoy: Integración de prueba"],
   ];
   for (const [index, [fragment, kind, subject]] of pushes.entries()) {
-    const who = byEmail(fragment);
+    const who = findMember(fragment);
     if (!who) continue;
     const sentAt = new Date(Date.now() - (index + 1) * 6 * HOUR);
     await db
@@ -276,7 +273,7 @@ async function seedSurveyedOccasion(db: Db, admin: string, termId: string, membe
     .orderBy(asc(committee.slug))
     .limit(1);
   const now = Date.now();
-  const hours = (n: number) => new Date(now + n * HOUR);
+  const hoursFromNow = (n: number) => new Date(now + n * HOUR);
   const occasionValues = {
     publicId: "demo000006",
     termId,
@@ -286,10 +283,10 @@ async function seedSurveyedOccasion(db: Db, admin: string, termId: string, membe
     points: 10,
     approval: "AUTO" as const,
     status: "CLOSED" as const,
-    startsAt: hours(-24 * 3),
-    checkInOpensAt: hours(-24 * 3 - 1),
-    checkInClosesAt: hours(-24 * 3 + 5),
-    closedAt: hours(-24 * 3 + 6),
+    startsAt: hoursFromNow(-24 * 3),
+    checkInOpensAt: hoursFromNow(-24 * 3 - 1),
+    checkInClosesAt: hoursFromNow(-24 * 3 + 5),
+    closedAt: hoursFromNow(-24 * 3 + 6),
     committeeId: firstCommittee?.id ?? null,
     surveyFormId: formId,
     createdById: admin,
@@ -307,7 +304,7 @@ async function seedSurveyedOccasion(db: Db, admin: string, termId: string, membe
     members.slice(2, 10).map((who, index) => ({
       personId: who.id,
       source: index % 2 === 0 ? "SELF_QR" : "HOST",
-      at: hours(-24 * 3 + index / 4),
+      at: hoursFromNow(-24 * 3 + index / 4),
     })),
   );
   return closed.id;
@@ -326,7 +323,7 @@ async function seedSurveyAnswers(occasionId: string): Promise<void> {
   }
 }
 
-export async function seedFase6(db: Db, termId: string): Promise<void> {
+export async function seedPhase6(db: Db, termId: string): Promise<void> {
   const admin = await requireSeedAdmin(db);
   const members = await activeMembers(db);
   await seedPreferencesAndPushes(db, members);

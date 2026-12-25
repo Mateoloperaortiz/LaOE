@@ -34,9 +34,10 @@ async function run(back: string, work: () => Promise<unknown>): Promise<void> {
 export async function assignCompanionAction(formData: FormData): Promise<void> {
   const actor = await requireAreaContext("/admin/cap");
   const committeeId = formRecordId(formData, "committeeId", "/admin/cap");
-  const personId =
-    formText(formData, "personId") && formRecordId(formData, "personId", "/admin/cap");
-  await run("/admin/cap", () => assignCompanionAs(actor, committeeId, personId || null));
+  const personId = formText(formData, "personId")
+    ? formRecordId(formData, "personId", "/admin/cap")
+    : null;
+  await run("/admin/cap", () => assignCompanionAs(actor, committeeId, personId));
 }
 
 export async function saveCapEntryAction(formData: FormData): Promise<void> {

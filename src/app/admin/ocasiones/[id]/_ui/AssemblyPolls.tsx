@@ -1,5 +1,5 @@
 import { ASSEMBLY_POLL_STATUSES, listPolls } from "@/modules/participation";
-import { ConsultasEnVivo } from "@/modules/participation/components/ConsultasEnVivo";
+import { LivePolls } from "@/modules/participation/components/ConsultasEnVivo";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -25,7 +25,7 @@ export async function AssemblyPolls({ occasionId }: { occasionId: string }) {
           {present}
         </Link>
       </div>
-      <ConsultasEnVivo
+      <LivePolls
         url={`/api/asambleas/${occasionId}/vivo?vista=consola`}
         initial={polls}
         labels={{
@@ -64,9 +64,7 @@ export async function AssemblyPolls({ occasionId }: { occasionId: string }) {
           <input type="checkbox" name="secret" />
           {secret}
         </label>
-        <AdminSubmitButton type="submit" className="boton-secundario self-start">
-          {create}
-        </AdminSubmitButton>
+        <AdminSubmitButton className="boton-secundario self-start">{create}</AdminSubmitButton>
       </ActionForm>
     </section>
   );

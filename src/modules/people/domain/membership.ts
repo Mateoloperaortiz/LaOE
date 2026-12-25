@@ -34,7 +34,6 @@ import {
   savedConditionOnce,
 } from "./leave-condition";
 import { leaveUntilError, leaveWindow } from "./leave-pure";
-import { SIGN_IN_STATUSES } from "./reads";
 import { setProbation } from "./term-outcomes";
 import { lockMembershipCycle } from "./wallet-member";
 
@@ -103,11 +102,6 @@ async function recordTransition(
   });
 }
 
-/** Marca de revocación: ninguna sesión creada antes vuelve a resolver un actor (ADR-034). */
-async function revokeAccess(ctx: CommandContext, personId: string): Promise<void> {
-  await ctx.tx.update(person).set({ sessionsRevokedAt: sql`now()` }).where(eq(person.id, personId));
-}
-
 async function closeOpenCommitteeMemberships(
   ctx: CommandContext,
   personId: string,
@@ -139,7 +133,7 @@ async function honoraryBlocked(
   exec: Executor,
   rows: MembershipRecord[],
   now: Date,
-  saved: SavedConditionReader,
+  readSavedCondition: SavedConditionReader,
 ): Promise<Set<string>> {
   const term = await getCurrentTerm(now);
   if (term) {
@@ -148,12 +142,12 @@ async function honoraryBlocked(
       term.id,
       now,
       exec,
-      saved,
+      readSavedCondition,
     );
   }
   const blocked = new Set<string>();
   for (const row of rows) {
-    if (await leftOnProbation(exec, row, saved)) blocked.add(row.personId);
+    if (await leftOnProbation(exec, row, readSavedCondition)) blocked.add(row.personId);
   }
   return blocked;
 }
@@ -178,10 +172,10 @@ async function conditionToKeep(
   current: MembershipRecord,
   to: ChangeStatusInput["to"],
   now: Date,
-  saved: SavedConditionReader,
+  readSavedCondition: SavedConditionReader,
 ): Promise<LeaveCondition[] | null> {
   if (to === "ACTIVE") return null;
-  if (current.status === "ON_LEAVE") return saved(ctx.tx, current);
+  if (current.status === "ON_LEAVE") return readSavedCondition(ctx.tx, current);
   if (current.status === "HONORARY" && current.leaveCondition !== null) {
     return current.leaveCondition;
   }
@@ -241,10 +235,10 @@ export async function changeMembershipStatus(
     throw new DomainError(t("T-3245"), "to");
   }
   // Con la misma lectura se decide el paso a honorario y se deja escrita la condición.
-  const saved = savedConditionOnce();
+  const readSavedCondition = savedConditionOnce();
   if (
     input.to === "HONORARY" &&
-    (await honoraryBlocked(ctx.tx, [current], now, saved)).has(personId)
+    (await honoraryBlocked(ctx.tx, [current], now, readSavedCondition)).has(personId)
   ) {
     throw new DomainError(t("T-2331"), "personId");
   }
@@ -254,13 +248,10 @@ export async function changeMembershipStatus(
     .set({
       status: input.to,
       leaveUntil,
-      leaveCondition: await conditionToKeep(ctx, current, input.to, now, saved),
+      leaveCondition: await conditionToKeep(ctx, current, input.to, now, readSavedCondition),
     })
     .where(eq(membership.id, current.id));
   await recordTransition(ctx, current, input.to, input.reason, now);
-  if (!SIGN_IN_STATUSES.includes(input.to)) {
-    await revokeAccess(ctx, personId);
-  }
   // Vuelve de licencia, directo o pasando por honorario con la condición todavía guardada.
   if (input.to === "ACTIVE" && (current.status === "ON_LEAVE" || current.leaveCondition !== null)) {
     await carryOverCondition(ctx, current, now);

@@ -1,10 +1,8 @@
-/* La Operación (ADR-043, ADR-159 y el aspecto sobrio de ADR-163), en la rama feat/rediseno (ADR-164).
-   El marco es de escritorio: la barra lateral va sobre el fondo con degradado y el contenido en una
-   superficie blanca. Estas reglas también dan el aspecto sobrio a las páginas de siempre (títulos,
-   botones y campos) mientras su contenido se rediseña en la ola 2. */
+/* La Operación (ADR-159), con el aspecto sobrio de ADR-163. El marco es de escritorio: la barra lateral
+   va sobre el fondo con degradado y el contenido, en una superficie blanca. */
 .admin-shell {
-  /* Los tokens del diseño anterior valen lo de la capa funcional (ADR-188): una caja de antes es una
-     superficie plana, separada por la línea neutra, con las esquinas de una tarjeta. */
+  /* Acá los tokens de la marca valen lo de la capa funcional (ADR-188): una caja es una superficie
+     plana, separada por la línea neutra, con las esquinas de una tarjeta. */
   --radius-cartel: var(--radius-tarjeta);
   --borde: var(--linea);
   --fondo: var(--superficie);
@@ -137,9 +135,6 @@
 }
 .admin-shell :is(fieldset, form) {
   min-width: 0;
-}
-.admin-shell fieldset:disabled :is(input, select, textarea) {
-  cursor: wait;
 }
 .admin-shell :is(label, legend) {
   line-height: 1.5;
@@ -346,9 +341,6 @@
 .admin-shell .admin-nav-link[aria-current="page"] .admin-nav-icon {
   color: var(--nav-activo-tinta);
 }
-.admin-nav-items a[aria-current="page"] {
-  box-shadow: none;
-}
 
 /* El riel: la barra recogida a iconos, a pedido de la persona o entre 1024 y 1279 px (ADR-159 regla 1).
    En el riel, cada espacio abre el menú completo en el cajón. */
@@ -412,9 +404,8 @@
   background: var(--superficie);
   box-shadow: var(--sombra-flota);
 }
-/* La barra de arriba queda a la vista al bajar, como antes del marco nuevo: Mi OE, la paleta, la Mesa y
-   la cuenta están siempre a un toque. Sin ella fija, el enlace a Mi OE se iba de la vista y volver a
-   subir dejaba un desplazamiento suave a medias que seguía en la página siguiente. */
+/* La barra de arriba va fija: si el enlace a Mi OE se sale de la vista, volver a subir hasta él deja un
+   desplazamiento suave a medias que sigue en la página siguiente. */
 .admin-topbar {
   position: sticky;
   top: 0;
@@ -737,9 +728,9 @@ body:has(.admin-shell dialog[open]) {
 .admin-shell td :is(.boton-secundario, .boton-calido) {
   font-size: 0.8125rem;
 }
-/* Las acciones de una fila van en una sola línea desde 640 px (R6, marco O1). Si se parten, el ancho de
-   la columna depende del botón más largo y una etiqueta que cambia al enviar («Guardando…») rehace
-   todas las filas: la tabla se encogía y la página saltaba. */
+/* Las acciones de una fila van en una sola línea desde 640 px. Si se parten, el ancho de la columna
+   depende del botón más largo y una etiqueta que cambia al enviar («Guardando…») rehace todas las
+   filas: la tabla se encoge y la página salta. */
 @media (min-width: 640px) {
   .admin-shell .admin-table-actions > div {
     flex-wrap: nowrap;
@@ -753,7 +744,7 @@ body:has(.admin-shell dialog[open]) {
   border: 1px solid var(--linea-tenue);
   border-radius: var(--radius-tarjeta);
 }
-.admin-shell :is(.admin-matrix) table {
+.admin-shell .admin-matrix table {
   min-width: 42rem;
 }
 .admin-dashboard section {
@@ -1453,8 +1444,8 @@ body:has(.admin-shell dialog[open]) {
   }
 }
 
-/* Panorama por rol (ADR-169 regla 2): bloques sobre la superficie, numerales grandes en la letra de
-   títulos (plan maestro §5.7) y una cuadrícula de cifras que se acomoda al ancho. */
+/* Panorama por rol (ADR-169 regla 2): bloques sobre la superficie y una cuadrícula de cifras que se
+   acomoda al ancho. */
 .panorama-bloque {
   display: flex;
   min-width: 0;
@@ -1493,7 +1484,6 @@ body:has(.admin-shell dialog[open]) {
 }
 .panorama-cifra-valor {
   color: var(--titulo);
-  font-size: 2.75rem;
 }
 .panorama-cifra-label {
   color: var(--tinta-secundaria);

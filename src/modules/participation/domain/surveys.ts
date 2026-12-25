@@ -196,13 +196,15 @@ async function answerSurvey(
   if (!row || row.answeredAt) {
     return false;
   }
-  const [occ] = await ctx.tx
+  const [occasionRow] = await ctx.tx
     .select({ committeeId: occasion.committeeId })
     .from(occasion)
     .where(eq(occasion.id, invite.occasionId));
-  await ctx.tx
-    .insert(occasionSurveyResponse)
-    .values({ occasionId: invite.occasionId, committeeId: occ?.committeeId ?? null, answers });
+  await ctx.tx.insert(occasionSurveyResponse).values({
+    occasionId: invite.occasionId,
+    committeeId: occasionRow?.committeeId ?? null,
+    answers,
+  });
   await ctx.tx
     .update(occasionSurveyInvite)
     .set({ answeredAt: now })

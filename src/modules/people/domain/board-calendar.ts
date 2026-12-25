@@ -43,7 +43,7 @@ const PULL_AHEAD_DAYS = 400;
 /** Un margen por si los relojes de Google y de la casa no coinciden del todo. */
 const PULL_OVERLAP_MS = 2 * 60 * 1000;
 
-const guard = (index: number) => tList("T-5120")[index] ?? "";
+const guardMessage = (index: number) => tList("T-5120")[index] ?? "";
 
 const boardEventInputSchema = z.object({
   title: z.string().trim().min(2).max(200),
@@ -61,12 +61,12 @@ function seatOf(area: BoardCalendarArea): BoardSeat {
   return area === "BOARD" ? "PRESIDENT" : area;
 }
 
-function parse(raw: BoardEventInput) {
+function parseBoardEvent(raw: BoardEventInput) {
   const input = boardEventInputSchema.parse(raw);
   const startsAt = bogotaInputToUtc(input.startsAt);
   const endsAt = bogotaInputToUtc(input.endsAt);
   if (endsAt <= startsAt) {
-    throw new DomainError(guard(4), "endsAt");
+    throw new DomainError(guardMessage(4), "endsAt");
   }
   return { ...input, startsAt, endsAt };
 }
@@ -91,13 +91,13 @@ async function createBoardEvent(
   ctx: CommandContext,
   raw: BoardEventInput,
 ): Promise<{ id: string }> {
-  const input = parse(raw);
+  const input = parseBoardEvent(raw);
   const seats = await actorSeats(ctx);
   if (seats.length === 0) {
-    throw new DomainError(guard(0));
+    throw new DomainError(guardMessage(0));
   }
   if (input.area !== "BOARD" && !seats.some((item) => item.seat === input.area)) {
-    throw new DomainError(guard(1), "area");
+    throw new DomainError(guardMessage(1), "area");
   }
   const values = {
     ...input,
@@ -119,7 +119,7 @@ async function createBoardEvent(
 }
 
 /** Lo que nació en la casa lo edita quien lo agregó o quien decide por su área. */
-async function editable(ctx: CommandContext, id: string): Promise<BoardEventRow> {
+async function requireEditableEvent(ctx: CommandContext, id: string): Promise<BoardEventRow> {
   const [row] = await ctx.tx
     .select()
     .from(boardCalendarEvent)
@@ -129,15 +129,15 @@ async function editable(ctx: CommandContext, id: string): Promise<BoardEventRow>
     throw new DomainError(t("T-032"));
   }
   if (row.origin !== "CASA") {
-    throw new DomainError(guard(2));
+    throw new DomainError(guardMessage(2));
   }
   const personId = ctx.actor.personId;
-  const mine =
+  const mayEdit =
     personId !== null &&
     (row.createdById === personId ||
       (await currentSeatAuthority(personId, seatOf(row.area), ctx.tx)) !== null);
-  if (!mine) {
-    throw new DomainError(guard(3));
+  if (!mayEdit) {
+    throw new DomainError(guardMessage(3));
   }
   return row;
 }
@@ -147,12 +147,12 @@ async function updateBoardEvent(
   id: string,
   raw: BoardEventInput,
 ): Promise<void> {
-  const input = parse(raw);
-  const row = await editable(ctx, id);
+  const input = parseBoardEvent(raw);
+  const row = await requireEditableEvent(ctx, id);
   if (input.area !== row.area && input.area !== "BOARD") {
     const seats = await actorSeats(ctx);
     if (!seats.some((item) => item.seat === input.area)) {
-      throw new DomainError(guard(1), "area");
+      throw new DomainError(guardMessage(1), "area");
     }
   }
   const values = { ...input, updatedById: ctx.actor.personId };
@@ -177,7 +177,7 @@ async function updateBoardEvent(
 }
 
 async function cancelBoardEvent(ctx: CommandContext, id: string): Promise<void> {
-  const row = await editable(ctx, id);
+  const row = await requireEditableEvent(ctx, id);
   await ctx.tx
     .update(boardCalendarEvent)
     .set({ cancelledAt: new Date(), updatedById: ctx.actor.personId })

@@ -28,10 +28,9 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { validRule } from "../../../permanencia/_lib/valid-rule";
 
-// Tabla de permanencia del comité (ADR-026, ADR-036, ADR-058): quien tiene la capacidad PERMANENCE
-// (ADMIN, líder técnico o la dirección por su cargo), sobre el término actual; solo ADMIN pasa por
-// encima del bloqueo de GH. Cada comando recibe la tabla del comité y el dominio rechaza un
-// criterio de otra (ADR-072).
+// Permanencia del comité, con la capacidad PERMANENCE y sobre el término actual: solo ADMIN pasa por
+// encima del bloqueo de GH. Cada comando recibe la tabla del comité y el dominio rechaza un criterio
+// de otra (ADR-072).
 
 function back(slug: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/comites/${slug}/permanencia`, extra);
@@ -55,7 +54,7 @@ async function tableEditor(slug: string, returnTo: string) {
   };
 }
 
-function saved(slug: string, extra: Record<string, string> = {}): never {
+function finish(slug: string, extra: Record<string, string> = {}): never {
   revalidatePath(back(slug));
   redirect(back(slug, { guardado: "1", ...extra }));
 }
@@ -68,7 +67,7 @@ async function changeTable(
   const slug = idSchema.parse(formData.get("slug"));
   const table = await tableEditor(slug, back(slug));
   const extra = await attempt(back(slug), () => change(table));
-  saved(slug, extra);
+  finish(slug, extra);
 }
 
 export async function saveCommitteeRuleAction(formData: FormData): Promise<void> {
@@ -83,7 +82,7 @@ export async function saveCommitteeRuleAction(formData: FormData): Promise<void>
       ? updateRuleAs(actor, ref, idSchema.parse(id), input, editor)
       : createRuleAs(actor, ref, input, editor),
   );
-  saved(slug);
+  finish(slug);
 }
 
 export async function deleteCommitteeRuleAction(formData: FormData): Promise<void> {
@@ -105,8 +104,6 @@ export async function applyCommitteeTemplateAction(formData: FormData): Promise<
     referencia: String(await applyTemplateAs(actor, ref, editor)),
   }));
 }
-
-// ── Puntajes del líder y destacado del mes (F4-T5) ───────────────────────────────────────────
 
 export async function scoreAction(formData: FormData): Promise<void> {
   const slug = idSchema.parse(formData.get("slug"));
@@ -131,7 +128,7 @@ export async function scoreAction(formData: FormData): Promise<void> {
       committeeName: roster?.committee.name ?? slug,
     }),
   );
-  saved(slug);
+  finish(slug);
 }
 
 export async function recognizeAction(formData: FormData): Promise<void> {
@@ -150,15 +147,14 @@ export async function recognizeAction(formData: FormData): Promise<void> {
     reject(returnTo);
   }
   const { published } = await attempt(returnTo, () => grantRecognitionAs(actor, parsed.data));
-  saved(slug, {
+  finish(slug, {
     destacado: published ? "publicado" : "registrado",
     persona: parsed.data.personId,
     mes: String(parsed.data.month ?? ""),
   });
 }
 
-// Excusas sobre las ocasiones del comité (ADR-060): quien tiene PERMANENCE en el comité las acepta
-// o rechaza; el dominio vuelve a comprobar que la ocasión sea de este comité.
+/** El dominio vuelve a comprobar que la ocasión de la excusa sea de este comité. */
 export async function decideExcuseAction(formData: FormData): Promise<void> {
   const slug = idSchema.parse(formData.get("slug"));
   const requestId = idSchema.parse(formData.get("requestId"));
@@ -178,10 +174,10 @@ export async function decideExcuseAction(formData: FormData): Promise<void> {
   redirect(back(slug, { guardado: "1", excusa: decision }));
 }
 
-// Faltas del comité (Regl. art. 70 par. 2; ADR-060; ADR-196): quien tiene PERMANENCE anota una
-// falta a un miembro de su comité, que queda por avalar hasta que la VP de Gestión Humana la avale;
-// la suspensión explícita, la inhabilidad y la anulación quedan para ella. La action exige la
-// capacidad y declara el alcance; a quién y con qué tipo lo decide el comando (ADR-112).
+/**
+ * La falta que anota el comité queda por avalar hasta que la VP de Gestión Humana la avale (Regl.
+ * art. 70 par. 2; ADR-196). A quién y con qué tipo lo decide el comando, según el alcance.
+ */
 export async function recordCommitteeSanctionAction(formData: FormData): Promise<void> {
   const slug = idSchema.parse(formData.get("slug"));
   const personId = idSchema.parse(formData.get("personId"));
@@ -209,5 +205,5 @@ export async function recordCommitteeSanctionAction(formData: FormData): Promise
   await attempt(returnTo, async () =>
     recordSanctionAs(await actorContext(access.actor), personId, input, scope),
   );
-  saved(slug, { sancion: "1" });
+  finish(slug, { sancion: "1" });
 }

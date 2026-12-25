@@ -3,10 +3,10 @@ import type { Computation, Rule, WorkGroupKind } from "./params";
 // Los hechos que entran al cálculo de permanencia y los resultados que salen de él.
 
 export type Condition = "ACTIVE" | "NEW" | "PROBATION" | "TRANSFER";
-export type OpenState = "EN_CAMINO" | "EN_RIESGO" | "NO_ALCANZA";
+type OpenState = "EN_CAMINO" | "EN_RIESGO" | "NO_ALCANZA";
 export type FinalState = "CUMPLE" | "PRUEBA" | "NO_CUMPLE";
 export type PermanenceState = OpenState | FinalState;
-export type MembershipStatus = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
+type MembershipStatus = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
 export type Evaluation = "PENDING" | "GOOD" | "INSUFFICIENT";
 export type AssemblyKindName = "ORDINARY" | "BOARD_ELECTION" | "RUNOFF";
 export type DecisionKind = "CONTINUES" | "PROBATION" | "EXIT_COMMITTEE" | "EXIT_OE";
@@ -75,7 +75,7 @@ export interface CommitteeFact {
   leftAt: Date | null;
 }
 
-export interface GroupMembershipFact {
+interface GroupMembershipFact {
   groupId: string;
   evaluation: Evaluation;
   leftAt: Date | null;
@@ -172,7 +172,7 @@ export type CriterionDetail =
     }
   | { type: "MANUAL"; credited: number | null; reason: string | null };
 
-export interface CriterionBonus {
+interface CriterionBonus {
   id: string;
   value: number;
   reason: string;

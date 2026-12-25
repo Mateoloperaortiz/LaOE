@@ -49,30 +49,27 @@ export async function getPersonPermanence(
     return null;
   }
   const snapshot = await getSnapshot(personId, termId);
-  const frozen = snapshot?.frozenAt !== null && snapshot !== null;
+  const live = !snapshot?.frozenAt && !facts.term.permanenceClosedAt;
   let result: PersonPermanence;
-  let live = false;
-  let computedAt = now;
-  if (frozen || facts.term.permanenceClosedAt) {
-    result = snapshot ? snapshotToResult(snapshot) : emptyResult(personId);
-    computedAt = snapshot?.computedAt ?? now;
-  } else {
+  if (live) {
     const [person] = await loadPeopleFacts(facts, [personId]);
     result = person ? computePerson(facts, person, now) : emptyResult(personId);
-    live = true;
+  } else {
+    result = snapshot ? snapshotToResult(snapshot) : emptyResult(personId);
   }
   const roles = await listMyGroupRoles(personId, termId);
-  const pending = roles.evaluates.length > 0 ? await countPendingFor(personId, termId) : 0;
+  const isEvaluator = roles.evaluates.length > 0;
+  const pendingEvaluations = isEvaluator ? await countPendingFor(personId, termId) : 0;
   const notices = noticesFor(facts.term, result, facts.config, now, {
-    pendingEvaluations: pending,
-    isEvaluator: roles.evaluates.length > 0,
+    pendingEvaluations,
+    isEvaluator,
   });
   return {
     term: facts.term,
     config: facts.config,
     result,
     live,
-    computedAt,
+    computedAt: live ? now : (snapshot?.computedAt ?? now),
     notices,
     window: evaluationWindow(facts.term, facts.config, now),
   };

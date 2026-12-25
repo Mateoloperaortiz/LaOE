@@ -4,7 +4,7 @@ import { single } from "@/app/_lib/search";
 import { getFormView, getSubmission } from "@/modules/forms";
 import { submissionsResource } from "@/modules/forms/admin";
 import { ResourcePanel } from "@/shared/admin-kit";
-import { Dato } from "@/shared/admin-kit/AdminFields";
+import { AdminFact } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { isRecordId } from "@/shared/lib/record-id";
@@ -36,10 +36,10 @@ export default async function Page({
     notFound();
   }
   const search = await searchParams;
-  const ver = single(search.ver);
+  const submissionId = single(search.ver);
   const basePath = `/admin/formularios/${view.id}/respuestas`;
-  const submission = isRecordId(ver) ? await getSubmission(ver) : null;
-  const [fecha, nombre, correo, , , consentimiento] = tList("T-936");
+  const submission = isRecordId(submissionId) ? await getSubmission(submissionId) : null;
+  const [date, name, email, , , consent] = tList("T-936");
   return (
     <>
       <ResourcePage
@@ -56,28 +56,28 @@ export default async function Page({
           closeLabel={t("T-291")}
         >
           <dl className="grid gap-4">
-            <Dato
-              etiqueta={nombre}
-              valor={
+            <AdminFact
+              label={name}
+              value={
                 submission.personName ??
                 `${submission.firstName ?? ""} ${submission.lastName ?? ""}`.trim()
               }
             />
-            <Dato etiqueta={correo} valor={submission.email} />
-            <Dato etiqueta={fecha} valor={formatDateTime(submission.createdAt)} />
-            <Dato
-              etiqueta={consentimiento}
-              valor={
+            <AdminFact label={email} value={submission.email} />
+            <AdminFact label={date} value={formatDateTime(submission.createdAt)} />
+            <AdminFact
+              label={consent}
+              value={
                 submission.consentAcceptedAt
                   ? formatDateTime(submission.consentAcceptedAt)
                   : tList("T-1058")[1]
               }
             />
             {view.parsedFields.map((field) => (
-              <Dato
+              <AdminFact
                 key={field.key}
-                etiqueta={field.label}
-                valor={answerText(submission.answers[field.key])}
+                label={field.label}
+                value={answerText(submission.answers[field.key])}
               />
             ))}
           </dl>

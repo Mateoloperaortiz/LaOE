@@ -258,8 +258,8 @@ export async function resolveEvidenceRedirect(
 
 /** Retiro de datos personales: borra objetos y filas y vacía el texto de evidencia. */
 export async function deleteEvidenceFor(personId: string): Promise<number> {
-  return getDb().transaction(async (db) => {
-    const participations = await db
+  return getDb().transaction(async (tx) => {
+    const participations = await tx
       .select({ id: challengeParticipation.id })
       .from(challengeParticipation)
       .where(eq(challengeParticipation.personId, personId));
@@ -267,7 +267,7 @@ export async function deleteEvidenceFor(personId: string): Promise<number> {
     if (ids.length === 0) {
       return 0;
     }
-    const files = await db
+    const files = await tx
       .select()
       .from(challengeEvidenceFile)
       .where(inArray(challengeEvidenceFile.participationId, ids))
@@ -276,10 +276,10 @@ export async function deleteEvidenceFor(personId: string): Promise<number> {
       await deleteObject(file.objectKey);
       await deleteObject(processedEvidenceKey(file.id));
     }
-    await db
+    await tx
       .delete(challengeEvidenceFile)
       .where(inArray(challengeEvidenceFile.participationId, ids));
-    await db
+    await tx
       .update(challengeParticipation)
       .set({ evidenceText: null })
       .where(

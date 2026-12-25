@@ -29,7 +29,7 @@ import { useBoardGame } from "./use-game";
 // la partida es con ayudas—: sabe cuándo enviar porque una cuadrícula completa, sin repetidos y con
 // las dadas en su lugar es la solución. El premio lo decide el servidor al comparar.
 
-const STORAGE = "oe-sudoku";
+const STORAGE_KEY = "oe-sudoku";
 const DIFFICULTY_LABELS = tLabels("T-2681", SUDOKU_DIFFICULTIES);
 const [plainMode, assistedMode] = tList("T-2683");
 const [plainNote, assistedNote] = tList("T-2684");
@@ -58,7 +58,7 @@ type Live = { run: SudokuStartedView; play: SudokuPlay };
 
 /** La partida con lo que guardó este navegador, o desde las dadas si no hay nada que sirva. */
 function openRun(run: SudokuStartedView): Live {
-  const saved = restoreSudokuPlay(readStoredRun(STORAGE, run.id)?.play, run.givens);
+  const saved = restoreSudokuPlay(readStoredRun(STORAGE_KEY, run.id)?.play, run.givens);
   return { run, play: saved ?? newSudokuPlay(run.givens) };
 }
 
@@ -200,16 +200,17 @@ function useSudokuGame({ initial, onStart, onFinish, onAbandon }: Props) {
     setLive(null);
     setResuming(false);
     setConfirming(false);
-    clearStoredRun(STORAGE);
+    clearStoredRun(STORAGE_KEY);
   }
 
   function fail(reason: SudokuDenial) {
     setMessage(t(ERROR_COPY[reason]));
-    if (reason !== "NOT_SOLVED" && reason !== "INVALID_INPUT" && reason !== "REQUEST_CONFLICT") {
-      // Con OPEN_RUN el refresco trae la partida abierta y el aviso de seguirla o abandonarla.
-      if (reason !== "OPEN_RUN") leave();
-      router.refresh();
+    if (reason === "NOT_SOLVED" || reason === "INVALID_INPUT" || reason === "REQUEST_CONFLICT") {
+      return;
     }
+    // Con OPEN_RUN el refresco trae la partida abierta y el aviso de seguirla o abandonarla.
+    if (reason !== "OPEN_RUN") leave();
+    router.refresh();
   }
 
   function send(request: FinishSudokuInput) {
@@ -246,7 +247,7 @@ function useSudokuGame({ initial, onStart, onFinish, onAbandon }: Props) {
 
   function store(play: SudokuPlay, text: string) {
     if (!live) return;
-    writeStoredRun(STORAGE, { runId: live.run.id, play });
+    writeStoredRun(STORAGE_KEY, { runId: live.run.id, play });
     setLive({ ...live, play });
     setAnnounce(text);
   }

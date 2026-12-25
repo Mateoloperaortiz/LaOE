@@ -260,11 +260,11 @@ function ProfileLink({ row, open }: { row: Row; open: Open }) {
 }
 
 function ProfileSection({ section, open }: { section: Section; open: Open }) {
-  const recognitions = section.id === "badges" || section.id === "applause";
+  const isRecognition = section.id === "badges" || section.id === "applause";
   return (
     <View style={{ gap: 8 }}>
       {section.title && <Label kind="section">{section.title}</Label>}
-      {recognitions ? (
+      {isRecognition ? (
         <Recognitions section={section} open={open} />
       ) : (
         <LinkCard rows={section.rows} open={open} />

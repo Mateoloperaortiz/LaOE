@@ -50,8 +50,12 @@ async function countFailures(
   return row.n;
 }
 
-async function recordAttempt(email: string, ip: string | null, succeeded: boolean): Promise<void> {
-  await getDb().insert(loginAttempt).values({ email, ip, succeeded });
+async function recordAttempt(attempt: {
+  email: string;
+  ip: string | null;
+  succeeded: boolean;
+}): Promise<void> {
+  await getDb().insert(loginAttempt).values(attempt);
 }
 
 /** Hash guardado de una persona, o null si todavía no eligió contraseña. */
@@ -100,11 +104,11 @@ export async function savePasswordHash(
     .onConflictDoUpdate({ target: credential.personId, set: { passwordHash, updatedAt: now } });
 }
 
-export type SignInResult =
+type SignInResult =
   | { ok: true; token: string; sessionId: string; expiresAt: Date; personId: string }
   | { ok: false; reason: "INVALID" | "LOCKED" };
 
-export interface SignInInput {
+interface SignInInput {
   email: string;
   password: string;
   ip: string | null;
@@ -116,7 +120,6 @@ export interface SignInInput {
 export async function signInWithPassword(input: SignInInput): Promise<SignInResult> {
   const now = input.now ?? new Date();
   const email = normalizeEmail(input.email);
-  // A los registros va el resumen del correo, nunca el correo que alguien tecleó (ADR-114).
   const emailDigest = emailLogDigest(getEnv().SESSION_SECRET, email);
   const since = new Date(now.getTime() - OTP_WINDOW_MS);
 
@@ -136,7 +139,7 @@ export async function signInWithPassword(input: SignInInput): Promise<SignInResu
   const matches = await matchesStored(stored, input.password);
 
   if (!member || !stored || !matches) {
-    await recordAttempt(email, input.ip, false);
+    await recordAttempt({ email, ip: input.ip, succeeded: false });
     logger.info(
       { emailDigest, hadCredential: Boolean(stored) },
       "ingreso: credenciales incorrectas",
@@ -153,7 +156,7 @@ export async function signInWithPassword(input: SignInInput): Promise<SignInResu
       now,
     }),
   );
-  await recordAttempt(email, input.ip, true);
+  await recordAttempt({ email, ip: input.ip, succeeded: true });
   logger.info({ personId: member.personId }, "sesión abierta con contraseña");
   return { ok: true, ...created, personId: member.personId };
 }
@@ -238,9 +241,9 @@ async function checkOwnPassword(
   return "OK";
 }
 
-export type StepUpResult = { ok: true } | { ok: false; reason: "INVALID" | "LOCKED" };
+type StepUpResult = { ok: true } | { ok: false; reason: "INVALID" | "LOCKED" };
 
-export interface StepUpPasswordInput {
+interface StepUpPasswordInput {
   personId: string;
   password: string;
   sessionId: string;
@@ -266,13 +269,13 @@ export async function verifyStepUpPassword(input: StepUpPasswordInput): Promise<
   return { ok: true };
 }
 
-export type SetPasswordResult =
+type SetPasswordResult =
   | { ok: true; closed: number }
   | { ok: false; reason: "CURRENT" }
   | { ok: false; reason: "LOCKED" }
   | { ok: false; reason: "PASSWORD"; problem: PasswordProblem };
 
-export interface SetOwnPasswordInput {
+interface SetOwnPasswordInput {
   personId: string;
   email: string;
   names: readonly string[];

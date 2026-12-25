@@ -1,6 +1,6 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { type getMacroeventGovernance, MACROEVENT_ORIGINS } from "@/modules/people";
-import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels } from "@/shared/copy";
 import { GovernanceForm, type GovernanceTarget, LongText } from "./GovernanceForm";
@@ -48,8 +48,12 @@ export function ElectionRecord({
           min={5}
           defaultValue={row.evidence?.minutes}
         />
-        <Casilla id={`requirements-${row.id}`} name="requirementsChecked" label={t("T-4819")} />
-        <Casilla
+        <AdminCheckbox
+          id={`requirements-${row.id}`}
+          name="requirementsChecked"
+          label={t("T-4819")}
+        />
+        <AdminCheckbox
           id={`late-${row.id}`}
           name="lateCandidacy"
           label={t("T-4820")}
@@ -76,16 +80,24 @@ export function ElectionRecord({
           ]}
         />
         {target.slug === "inventiva" && row.roleCode === "GENERAL" ? (
-          <Casilla id={`faculty-${row.id}`} name="generalFacultyChecked" label={t("T-4825")} />
+          <AdminCheckbox
+            id={`faculty-${row.id}`}
+            name="generalFacultyChecked"
+            label={t("T-4825")}
+          />
         ) : null}
         {target.slug === "enfemenino" &&
         ["GENERAL", "MERCADEO", "AGENDA_ACADEMICA"].includes(row.roleCode) ? (
           <>
-            <Casilla id={`composition-${row.id}`} name="compositionChecked" label={t("T-4826")} />
+            <AdminCheckbox
+              id={`composition-${row.id}`}
+              name="compositionChecked"
+              label={t("T-4826")}
+            />
             <p className="text-sm text-tinta-suave">{t("T-4852")}</p>
           </>
         ) : null}
-        <Casilla
+        <AdminCheckbox
           id={`extraordinary-${row.id}`}
           name="extraordinary"
           label={t("T-4827")}

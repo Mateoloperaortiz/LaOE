@@ -4,13 +4,13 @@ import { listPublishedCommittees } from "@/modules/people";
 import { Cartel, feedVariant } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { stripAccents } from "@/shared/lib/accents";
-import { paginaMetadata } from "@/shared/lib/seo";
+import { pageMetadata } from "@/shared/lib/seo";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Afiche } from "../_ui/Afiche";
-import { findOpenAdmission, PortalCierre } from "../_ui/PortalCierre";
+import { findOpenAdmission, PortalClosing } from "../_ui/PortalCierre";
 
-export const metadata: Metadata = paginaMetadata({
+export const metadata: Metadata = pageMetadata({
   title: t("T-309"),
   description: t("T-022"),
   path: "/comites",
@@ -48,31 +48,33 @@ function CommitteeSearch({ q }: { q: string }) {
 }
 
 // Los comités publicados, cada uno como cartel con su logo tintado; el roster nunca se muestra.
-export default async function ComitesPage({ searchParams }: PageProps<"/comites">) {
-  const [comites, params, admision] = await Promise.all([
+export default async function CommitteesPage({ searchParams }: PageProps<"/comites">) {
+  const [committees, params, admission] = await Promise.all([
     listPublishedCommittees(),
     searchParams,
     findOpenAdmission(),
   ]);
   const q = (typeof params.q === "string" ? params.q : "").trim().slice(0, 120);
   const normalize = (value: string) => stripAccents(value).toLocaleLowerCase("es");
-  const matching = comites
-    .map((comite, index) => ({ comite, index }))
-    .filter(({ comite }) => normalize(`${comite.name} ${comite.slug}`).includes(normalize(q)));
+  const matching = committees
+    .map((committee, index) => ({ committee, index }))
+    .filter(({ committee }) =>
+      normalize(`${committee.name} ${committee.slug}`).includes(normalize(q)),
+    );
   return (
     <>
       <Afiche
-        variante="azul"
-        titulo={t("T-309")}
-        bajada={t("T-022")}
+        variant="azul"
+        title={t("T-309")}
+        lead={t("T-022")}
         className="portal-directory"
         visual={<CommitteeSearch q={q} />}
       />
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
         <output className="text-sm font-semibold">
           {q
-            ? t("T-1547", { n: matching.length, total: comites.length })
-            : t("T-5551", { n: comites.length })}
+            ? t("T-1547", { n: matching.length, total: committees.length })
+            : t("T-5551", { n: committees.length })}
         </output>
         {matching.length === 0 ? (
           <p className="rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito">
@@ -83,32 +85,29 @@ export default async function ComitesPage({ searchParams }: PageProps<"/comites"
           className="grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3"
           aria-label={t("T-309")}
         >
-          {matching.map(({ comite, index }) => {
-            const resumen = excerpt(comite.presentation ?? "", 120);
-            return (
-              <li key={comite.id}>
-                <Link
-                  href={`/comites/${comite.slug}`}
-                  className="portal-committee-link block no-underline"
-                >
-                  <Cartel
-                    variante={feedVariant(index)}
-                    nivel="h2"
-                    titulo={comite.name}
-                    eyebrow={comite.slug.toLocaleUpperCase("es")}
-                    isotipo={!comite.logoKey}
-                    {...(comite.logoKey
-                      ? { comite: { slug: comite.logoKey, name: comite.name } }
-                      : {})}
-                    {...(resumen ? { subtitulo: resumen } : {})}
-                  />
-                </Link>
-              </li>
-            );
-          })}
+          {matching.map(({ committee, index }) => (
+            <li key={committee.id}>
+              <Link
+                href={`/comites/${committee.slug}`}
+                className="portal-committee-link block no-underline"
+              >
+                <Cartel
+                  variant={feedVariant(index)}
+                  level="h2"
+                  title={committee.name}
+                  eyebrow={committee.slug.toLocaleUpperCase("es")}
+                  isotype={!committee.logoKey}
+                  {...(committee.logoKey
+                    ? { committee: { slug: committee.logoKey, name: committee.name } }
+                    : {})}
+                  subtitle={excerpt(committee.presentation ?? "", 120)}
+                />
+              </Link>
+            </li>
+          ))}
         </ul>
       </div>
-      <PortalCierre admision={admision} directorio />
+      <PortalClosing admission={admission} inDirectory />
     </>
   );
 }

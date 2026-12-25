@@ -11,9 +11,9 @@ import { Areas } from "./_ui/Areas";
 import type { AreaProps } from "./_ui/area-props";
 import { CommitteeHeader } from "./_ui/CommitteeHeader";
 import { CommunicationArea } from "./_ui/CommunicationArea";
-import { Finanzas } from "./_ui/Finanzas";
+import { FinanceArea } from "./_ui/Finanzas";
 import { Handover } from "./_ui/Handover";
-import { Personas } from "./_ui/Personas";
+import { PeopleArea } from "./_ui/Personas";
 
 // Vista del comité por áreas (06-mapa-del-sitio.md, ADR-058): la ven ADMIN, el líder técnico y la
 // dirección por sus cargos, cada uno con las pestañas de sus capacidades. Nunca correos ni celulares.
@@ -26,7 +26,7 @@ export async function generateMetadata({
   return { title: roster?.committee.name ?? "" };
 }
 
-export default async function ComitePage({
+export default async function CommitteePage({
   params,
   searchParams,
 }: PageProps<"/admin/comites/[slug]">) {
@@ -35,8 +35,7 @@ export default async function ComitePage({
   const access = await requireCommitteeAccess(slug, `/admin/comites/${slug}`);
   const term = access.roster.term ?? (await getCurrentTerm());
   const areas = areasFor(access.capabilities);
-  const requested = single(search.area) as CommitteeArea;
-  const area = areas.includes(requested) ? requested : (areas[0] ?? "personas");
+  const area = areas.find((key) => key === single(search.area)) ?? areas[0] ?? "personas";
 
   return (
     <div className="flex flex-col gap-8">
@@ -50,19 +49,21 @@ export default async function ComitePage({
 }
 
 function Notices({ area, search }: { area: CommitteeArea; search: SearchParams }) {
-  const guardado = single(search.guardado);
-  const agregado = single(search.agregado);
-  const serie = single(search.serie);
-  const hasta = single(search.hasta);
+  const saved = single(search.guardado);
+  const addedName = single(search.agregado);
+  const createdCount = single(search.serie);
+  const until = single(search.hasta);
   return (
     <>
-      <DoneNotice look="blue">{guardado === "1" ? t("T-259") : null}</DoneNotice>
-      {area === "comunicacion" && guardado === "pieza" && <output>{tList("T-5179")[2]}</output>}
-      {area === "comunicacion" && guardado === "difusion" && <output>{tList("T-5182")[2]}</output>}
-      <DoneNotice look="blue">{agregado ? t("T-2161", { nombre: agregado }) : null}</DoneNotice>
+      <DoneNotice look="blue">{saved === "1" ? t("T-259") : null}</DoneNotice>
+      {area === "comunicacion" && saved === "pieza" && <output>{tList("T-5179")[2]}</output>}
+      {area === "comunicacion" && saved === "difusion" && <output>{tList("T-5182")[2]}</output>}
+      <DoneNotice look="blue">{addedName ? t("T-2161", { nombre: addedName }) : null}</DoneNotice>
       <DoneNotice look="blue">{single(search.pedido) === "1" ? t("T-2160") : null}</DoneNotice>
       <DoneNotice look="blue">
-        {serie ? t("T-655", { n: serie, fecha: hasta ? formatDate(new Date(hasta)) : "" }) : null}
+        {createdCount
+          ? t("T-655", { n: createdCount, fecha: until ? formatDate(new Date(until)) : "" })
+          : null}
       </DoneNotice>
       <ErrorNotice>{single(search.accion) ? null : single(search.error)}</ErrorNotice>
     </>
@@ -75,7 +76,7 @@ function AreaContent({ area, ...props }: AreaProps & { area: CommitteeArea }) {
     case "personas":
       return (
         <>
-          <Personas {...props} />
+          <PeopleArea {...props} />
           <Handover committeeId={committee.id} />
         </>
       );
@@ -91,6 +92,6 @@ function AreaContent({ area, ...props }: AreaProps & { area: CommitteeArea }) {
         </section>
       );
     case "finanzas":
-      return <Finanzas committee={committee} guardado={single(props.search.guardado)} />;
+      return <FinanceArea committee={committee} saved={single(props.search.guardado)} />;
   }
 }

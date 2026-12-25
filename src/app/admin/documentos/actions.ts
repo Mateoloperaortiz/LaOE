@@ -16,8 +16,6 @@ import {
 import { t } from "@/shared/copy";
 import { generatedIdSchema } from "@/shared/lib/record-id";
 
-// Acciones de /admin/documentos: publicar, despublicar y cargar los artículos desde el JSON del extractor.
-
 const LIST = "/admin/documentos";
 
 function revalidateDocument(id: string): void {

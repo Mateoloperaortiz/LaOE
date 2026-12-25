@@ -9,7 +9,7 @@ import { InventoryFrame } from "../_ui/InventoryFrame";
 // Las etiquetas para imprimir (ADR-150): un Code 128 por unidad identificada, o uno por material
 // cuando se lleva por cantidades. Al imprimir solo quedan las etiquetas.
 
-export default async function InventarioEtiquetasPage({
+export default async function InventoryLabelsPage({
   searchParams,
 }: PageProps<"/admin/inventario/etiquetas">) {
   const { context } = await requireInventoryAccess("/admin/inventario/etiquetas", "MANAGE");

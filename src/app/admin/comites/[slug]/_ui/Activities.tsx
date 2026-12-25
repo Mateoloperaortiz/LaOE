@@ -25,7 +25,7 @@ import { NewOccasionPanel, SeriesPanel } from "./OccasionPanels";
 export function Activities({ access, term, search }: AreaProps) {
   const { committee } = access.roster;
   const canOperate = access.capabilities.has("OCCASIONS");
-  const accion = canOperate ? single(search.accion) : "";
+  const action = canOperate ? single(search.accion) : "";
   const frame = {
     slug: committee.slug,
     area: "actividades",
@@ -38,14 +38,14 @@ export function Activities({ access, term, search }: AreaProps) {
       <Occasions committeeId={committee.id} term={term} canOperate={canOperate} />
       <Surveys committee={committee} term={term} canOperate={canOperate} />
       {access.capabilities.has("EVENTS") ? <Editions committeeId={committee.id} /> : null}
-      {accion === "nueva" ? <NewOccasionPanel frame={frame} /> : null}
-      {accion === "serie" ? <SeriesPanel frame={frame} /> : null}
+      {action === "nueva" ? <NewOccasionPanel frame={frame} /> : null}
+      {action === "serie" ? <SeriesPanel frame={frame} /> : null}
     </div>
   );
 }
 
 function CreateLinks({ slug }: { slug: string }) {
-  const [nuevaOcasion, crearSerie] = tList("T-652");
+  const [newOccasion, createSeries] = tList("T-652");
   return (
     <div className="flex flex-col gap-3">
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-653")}</p>
@@ -55,13 +55,13 @@ function CreateLinks({ slug }: { slug: string }) {
           data-shortcut="crear-aqui"
           className="boton-primario"
         >
-          {nuevaOcasion}
+          {newOccasion}
         </Link>
         <Link
           href={areaHref(slug, "actividades", { accion: "serie" })}
           className="boton-secundario"
         >
-          {crearSerie}
+          {createSeries}
         </Link>
       </div>
     </div>
@@ -69,13 +69,12 @@ function CreateLinks({ slug }: { slug: string }) {
 }
 
 async function Score({ committee, term }: { committee: InternalCommittee; term: TermRow | null }) {
-  const participacion = tList("T-651")[2];
   const [scores, ranking] = term
     ? await Promise.all([listCommitteeScores(committee.id, term.id), rankCommittees(term.id)])
     : [[], []];
   const mine = ranking.find((item) => item.row.committeeId === committee.id);
   return (
-    <AreaSection title={participacion}>
+    <AreaSection title={tList("T-651")[2]}>
       {mine ? <RankingScore {...mine} /> : null}
       {scores.length === 0 ? (
         <p className="text-tinta-suave">{t("T-606")}</p>
@@ -135,12 +134,11 @@ async function Occasions({
   term: TermRow | null;
   canOperate: boolean;
 }) {
-  const titulo = tList("T-651")[3];
   const { rows } = term
     ? await listOccasions({ q: "", termId: term.id, committeeId, page: 1, pageSize: 100 })
     : { rows: [] };
   return (
-    <AreaSection title={titulo}>
+    <AreaSection title={tList("T-651")[3]}>
       {rows.length === 0 ? (
         <p className="text-tinta-suave">{t("T-256")}</p>
       ) : (
@@ -165,7 +163,7 @@ async function Occasions({
                     Points
                   </span>
                 </span>
-                <Insignia fondo={cell.badge}>{cell.text}</Insignia>
+                <Insignia background={cell.badge}>{cell.text}</Insignia>
               </li>
             );
           })}

@@ -16,11 +16,11 @@ async function scope(personId: string, now: Date, exec: Executor) {
   const vp = await currentSeatAuthority(personId, "VP_COMMUNICATIONS", exec, now);
   const ccm = await listWorkCommitteeMemberIds(term.id, "CCM", exec);
   const directors = await marketingParticipants(term.id, exec);
-  const all = new Set([...directors.committee, ...directors.macro, ...ccm]);
-  if (!vp && !all.has(personId)) return null;
+  const participantIds = new Set([...directors.committee, ...directors.macro, ...ccm]);
+  if (!vp && !participantIds.has(personId)) return null;
   return {
     manages: Boolean(vp),
-    ids: vp ? [...all] : [personId],
+    ids: vp ? [...participantIds] : [personId],
     ccm,
     ...directors,
     term,
@@ -39,7 +39,7 @@ export async function communicationsTrainingFor(personId: string, now = new Date
   const access = await scope(personId, now, db);
   if (!access) return null;
   const { ids, term, year, manages } = access;
-  const [names, workshops, meetings] = await Promise.all([
+  const [people, workshops, meetings] = await Promise.all([
     getPeopleByIds(ids),
     db
       .select({
@@ -71,7 +71,7 @@ export async function communicationsTrainingFor(personId: string, now = new Date
   const participants = ids
     .map((id) => ({
       id,
-      name: names.get(id)?.fullName ?? "",
+      name: people.get(id)?.fullName ?? "",
       macro: access.macro.includes(id),
       committee: access.committee.includes(id),
       ccm: access.ccm.includes(id),

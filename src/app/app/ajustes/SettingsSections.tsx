@@ -2,7 +2,13 @@
 
 import { Children, isValidElement, type ReactNode, useEffect, useState } from "react";
 
-/** Las anclas existentes siguen funcionando, también tras guardar o con atrás/adelante. */
+/** Anclas de un control que vive dentro de una sección. */
+const SECTION_OF_ANCHOR = new Map([
+  ["cardUid", "mis-datos"],
+  ["comunidad", "notificaciones"],
+]);
+
+/** Muestra la sección que nombra el ancla, también tras guardar o con atrás/adelante. */
 export function SettingsSections({
   sections,
   label,
@@ -19,7 +25,7 @@ export function SettingsSections({
   useEffect(() => {
     const sync = () => {
       const hash = window.location.hash.slice(1);
-      const id = hash === "cardUid" ? "mis-datos" : hash === "comunidad" ? "notificaciones" : hash;
+      const id = SECTION_OF_ANCHOR.get(hash) ?? hash;
       setTarget(hash === id ? "" : hash);
       setActive(sections.some((section) => section.id === id) ? id : initialSection);
     };

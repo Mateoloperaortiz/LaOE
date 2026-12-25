@@ -5,7 +5,7 @@ import { writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { termPointsClosed } from "@/domain-events/participation";
-import { type ActiveMemberRef, listActiveMemberRefs, listAllCommittees } from "@/modules/people";
+import type { ActiveMemberRef } from "@/modules/people";
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -70,18 +70,21 @@ async function sumPoints(exec: Executor, termId: string, condition: SQL | undefi
   return row?.total ?? 0;
 }
 
+function termOccasionIds(exec: Executor, termId: string) {
+  return exec.select({ id: occasion.id }).from(occasion).where(eq(occasion.termId, termId));
+}
+
 async function termTotals(exec: Executor, termId: string) {
   const occasions = await exec.$count(
     occasion,
     and(eq(occasion.termId, termId), ne(occasion.status, "CANCELLED")),
   );
-  const termOccasions = exec
-    .select({ id: occasion.id })
-    .from(occasion)
-    .where(eq(occasion.termId, termId));
   const approved = await exec.$count(
     checkIn,
-    and(inArray(checkIn.occasionId, termOccasions), approvedCompleteAttendanceCondition()),
+    and(
+      inArray(checkIn.occasionId, termOccasionIds(exec, termId)),
+      approvedCompleteAttendanceCondition(),
+    ),
   );
   return {
     occasions,
@@ -100,33 +103,26 @@ const gamerPosition = (item: GamerStanding) => ({
   activeDays: item.activeDays,
 });
 
-/** Agregados definitivos, dentro de la transacción que mantiene el término bloqueado. */
+/**
+ * Agregados definitivos, dentro de la transacción que mantiene el término bloqueado. Miembros y
+ * comités llegan leídos para no abrir otra conexión del pool; los comités, releídos tras la barrera
+ * del cierre (ADR-136).
+ */
 export async function buildStanding(
   termId: string,
-  context?: {
+  context: {
     exec: Executor;
     members: readonly ActiveMemberRef[];
-    gamerMembers?: readonly ActiveMemberRef[];
-    presenceRecognitions?: PresenceRecognitionSnapshot[];
-    evaluatedAt?: Date;
+    gamerMembers: readonly ActiveMemberRef[];
+    presenceRecognitions: PresenceRecognitionSnapshot[];
+    evaluatedAt: Date;
     committees: readonly { id: string; name: string; status: "ACTIVE" | "INACTIVE" | "ON_TRIAL" }[];
   },
 ): Promise<Omit<TermStandingView, "termId" | "createdAt">> {
-  // La migración histórica también consume esta lectura fuera de un comando. El cierre siempre
-  // pasa contexto completo para no abrir conexiones del pool dentro de su transacción.
-  if (!context) {
-    const [members, gamerMembers, committees] = await Promise.all([
-      listActiveMemberRefs(),
-      listActiveMemberRefs(true),
-      listAllCommittees(),
-    ]);
-    context = { exec: getDb(), members, gamerMembers, committees };
-  }
   const { exec: db, members, committees } = context;
   const newMembers = await rankPeopleFromMembers(db, termId, "NEW", members);
   const veterans = await rankPeopleFromMembers(db, termId, "VETERAN", members);
-  const gamers = await rankGamerFromMembers(db, termId, context.gamerMembers ?? members);
-  // El cierre pasa los comités releídos tras su barrera, por la misma conexión (ADR-136).
+  const gamers = await rankGamerFromMembers(db, termId, context.gamerMembers);
   const term = await getTerm(termId, db);
   if (!term) throw new Error("No existe el término del cierre");
   const committeeRanking = await rankCurrentCommittees(
@@ -135,7 +131,7 @@ export async function buildStanding(
     new Set(committees.filter((item) => item.status !== "INACTIVE").map((item) => item.id)),
     context.evaluatedAt,
   );
-  const committeeName = new Map(committees.map((item) => [item.id, item.name]));
+  const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
   const totals = await termTotals(db, termId);
   const top = (rows: typeof newMembers) =>
     rows
@@ -157,7 +153,7 @@ export async function buildStanding(
     topCommittees: committeeRanking.map((item) => ({
       ...item.row,
       rank: item.rank,
-      name: committeeName.get(item.row.committeeId) ?? "",
+      name: committeeNames.get(item.row.committeeId) ?? "",
     })),
     stats: {
       activeMembers: members.length,
@@ -169,9 +165,7 @@ export async function buildStanding(
       gamerPlayers: gamers.length,
       gamerRankingMetric: "POINTS",
       gamerPositions: gamers.map(gamerPosition),
-      ...(context.presenceRecognitions
-        ? { presenceRecognitions: context.presenceRecognitions }
-        : {}),
+      presenceRecognitions: context.presenceRecognitions,
     },
   };
 }
@@ -281,17 +275,13 @@ export async function closingSummary(termId: string): Promise<{
   pointsAwarded: number;
 }> {
   const db = getDb();
-  const termOccasions = db
-    .select({ id: occasion.id })
-    .from(occasion)
-    .where(eq(occasion.termId, termId));
   const open = await db.$count(
     occasion,
     and(eq(occasion.termId, termId), eq(occasion.status, "OPEN")),
   );
   const pending = await db.$count(
     checkIn,
-    and(inArray(checkIn.occasionId, termOccasions), eq(checkIn.status, "PENDING")),
+    and(inArray(checkIn.occasionId, termOccasionIds(db, termId)), eq(checkIn.status, "PENDING")),
   );
   const [members] = await db
     .select({ n: sql<number>`count(distinct ${pointEntry.personId})::int` })

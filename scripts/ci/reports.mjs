@@ -54,7 +54,7 @@ export function verifyIntegrationReports(reports, partitions, fileOf) {
   return { cases, files: seen.size, shards };
 }
 
-function cases(report) {
+function casesByKey(report) {
   assert.deepEqual(report.errors, [], "El informe contiene errores globales");
   const result = new Map();
   function visit(suites) {
@@ -108,7 +108,7 @@ const outboxChecked = (test, result) =>
 
 /** Compara inventario y ejecución; cada runner corre exactamente los archivos de su partición. */
 export function verifyE2eReports(inventory, reports, partitions) {
-  const expected = cases(inventory);
+  const expected = casesByKey(inventory);
   const setups = new Set(
     [...expected].filter(([, item]) => item.test.projectName === "setup").map(([key]) => key),
   );
@@ -124,7 +124,7 @@ export function verifyE2eReports(inventory, reports, partitions) {
     const shard = index + 1;
     verifyE2eRun(report, shard);
     const { stats } = report;
-    const actual = cases(report);
+    const actual = casesByKey(report);
     assert.equal(stats.expected, actual.size, "El conteo del informe no coincide con sus casos");
     const actualSetups = new Set();
     const files = new Set();

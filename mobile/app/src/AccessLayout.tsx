@@ -28,7 +28,7 @@ export function AccessLayout(props: AccessProps) {
               alignItems: "center",
               justifyContent: "center",
               paddingHorizontal: isTabletDevice ? tabletInset(width) : 24,
-              paddingVertical: isTabletDevice ? 24 : props.phoneLogo ? 32 : 24,
+              paddingVertical: !isTabletDevice && props.phoneLogo ? 32 : 24,
             }}
           >
             {isTabletDevice ? <TabletAccess {...props} /> : <PhoneAccess {...props} />}

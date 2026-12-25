@@ -45,7 +45,7 @@ export async function recomputeCommitteeAssembly(occasionId: string): Promise<nu
   if (!row || row.kind !== "ASSEMBLY" || row.status !== "CLOSED") {
     return 0;
   }
-  const [members, representatives, direction, checkIns, alive] = await Promise.all([
+  const [members, representatives, direction, checkIns, liveCommitteeIds] = await Promise.all([
     listTermCommitteeMembers(row.termId),
     listRepresentatives(row.termId),
     listLiveDirectionForTerm(row.termId),
@@ -65,20 +65,24 @@ export async function recomputeCommitteeAssembly(occasionId: string): Promise<nu
   const committees = new Set(
     members
       .filter(
-        (item) => item.leftAt === null && item.status === "ACTIVE" && alive.has(item.committeeId),
+        (item) =>
+          item.leftAt === null &&
+          item.status === "ACTIVE" &&
+          liveCommitteeIds.has(item.committeeId),
       )
       .map((item) => item.committeeId),
   );
   const candidates = [...representatives, ...direction];
   const now = new Date();
   const rows: CommitteeAssemblyRow[] = [...committees].map((committeeId) => {
-    const people = candidates
+    const personIds = candidates
       .filter((item) => item.committeeId === committeeId)
       .map((item) => item.personId);
     const representedById =
-      people.find((personId) => statusOf.get(personId) === "APPROVED") ?? null;
+      personIds.find((personId) => statusOf.get(personId) === "APPROVED") ?? null;
     const excused =
-      representedById === null && people.some((personId) => statusOf.get(personId) === "EXCUSED");
+      representedById === null &&
+      personIds.some((personId) => statusOf.get(personId) === "EXCUSED");
     return {
       occasionId,
       committeeId,
@@ -133,9 +137,9 @@ export async function listAssemblyRepresentation(
     .select()
     .from(committeeAssemblyAttendance)
     .where(eq(committeeAssemblyAttendance.termId, termId));
-  const map = new Map<string, AssemblyRepresentation>();
+  const byOccasion = new Map<string, AssemblyRepresentation>();
   for (const row of rows) {
-    const entry = map.get(row.occasionId) ?? {
+    const entry = byOccasion.get(row.occasionId) ?? {
       occasionId: row.occasionId,
       represented: 0,
       excused: 0,
@@ -144,9 +148,9 @@ export async function listAssemblyRepresentation(
     entry.total += 1;
     if (row.represented) entry.represented += 1;
     if (row.excused) entry.excused += 1;
-    map.set(row.occasionId, entry);
+    byOccasion.set(row.occasionId, entry);
   }
-  return map;
+  return byOccasion;
 }
 
 export interface CommitteeRepresentationSummary {

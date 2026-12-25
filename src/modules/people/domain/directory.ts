@@ -106,7 +106,10 @@ function appointmentsOf(ids: string[], termId: string) {
     .where(and(inArray(appointment.personId, ids), eq(appointment.termId, termId)));
 }
 
-async function decorate(rows: BaseRow[], term: TermRow | null): Promise<DirectoryEntry[]> {
+async function toDirectoryEntries(
+  rows: BaseRow[],
+  term: TermRow | null,
+): Promise<DirectoryEntry[]> {
   if (rows.length === 0) {
     return [];
   }
@@ -147,7 +150,7 @@ export async function listDirectory(params: DirectoryParams): Promise<DirectoryP
       .orderBy(asc(person.fullName)),
     countPeople(where),
   );
-  return { rows: await decorate(rows, term), total, term };
+  return { rows: await toDirectoryEntries(rows, term), total, term };
 }
 
 const internalCommitteeColumns = {
@@ -185,7 +188,7 @@ export async function listInternalCommittees(): Promise<InternalCommittee[]> {
           .from(committeeMembership)
           .where(liveMembershipIn(term.id))
           .groupBy(committeeMembership.committeeId)
-      : Promise.resolve([]),
+      : [],
   ]);
   const countById = new Map(counts.map((row) => [row.committeeId, row.n]));
   return rows.map((row) => ({ ...row, memberCount: countById.get(row.id) ?? 0 }));

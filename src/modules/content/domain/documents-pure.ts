@@ -2,7 +2,8 @@ import { z } from "zod";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 
 // Reglas puras de la normativa (ADR-034): el PDF firmado como objeto propio del bucket y los
-// artículos como JSON del extractor (`scripts/normativa-extract.py`, formato `oe-normativa/1`).
+// artículos como JSON del extractor (`scripts/normativa-extract.py`, formato `oe-normativa/2`; el /1
+// se sigue leyendo).
 
 export const DOCUMENT_CONTENT_TYPE = "application/pdf";
 export const DOCUMENT_MIN_BYTES = 1024;
@@ -169,28 +170,28 @@ const articlesJsonSchema = z
     const chapters = new Map<string, string>();
     const closedChapters = new Set<string>();
     let previousChapter = "";
-    units.forEach((article, index) => {
+    units.forEach((unit, index) => {
       const report = (path: [string, ...number[]], message: string) =>
         ctx.addIssue({ code: "custom", path: [field, index, ...path], message });
-      if (seen.has(article.key)) {
-        report(["key"], `clave repetida: ${article.key}`);
+      if (seen.has(unit.key)) {
+        report(["key"], `clave repetida: ${unit.key}`);
       }
-      seen.add(article.key);
+      seen.add(unit.key);
       if (value.format !== ARTICLES_FORMAT) return;
-      const oldTitle = chapters.get(article.chapterKey);
-      if (oldTitle !== undefined && oldTitle !== article.chapterTitle) {
+      const oldTitle = chapters.get(unit.chapterKey);
+      if (oldTitle !== undefined && oldTitle !== unit.chapterTitle) {
         report(["chapterTitle"], "títulos distintos para el mismo capítulo");
       }
-      chapters.set(article.chapterKey, article.chapterTitle);
-      if (article.chapterKey !== previousChapter) {
-        if (closedChapters.has(article.chapterKey)) {
+      chapters.set(unit.chapterKey, unit.chapterTitle);
+      if (unit.chapterKey !== previousChapter) {
+        if (closedChapters.has(unit.chapterKey)) {
           report(["chapterKey"], "capítulo interrumpido por otro capítulo");
         }
         closedChapters.add(previousChapter);
-        previousChapter = article.chapterKey;
+        previousChapter = unit.chapterKey;
       }
-      article.pages.forEach((page, pageIndex) => {
-        if (page > value.pages || (pageIndex > 0 && page <= (article.pages[pageIndex - 1] ?? 0))) {
+      unit.pages.forEach((page, pageIndex) => {
+        if (page > value.pages || (pageIndex > 0 && page <= (unit.pages[pageIndex - 1] ?? 0))) {
           report(["pages", pageIndex], "páginas fuera del PDF, repetidas o desordenadas");
         }
       });

@@ -162,7 +162,6 @@ function fetchBoosters(where: SQL): Promise<BoosterFetchRow[]> {
     );
 }
 
-/** Inventario del miembro. */
 export async function listBoostersFor(personId: string, now = new Date()): Promise<BoosterView[]> {
   return decorateBoosters(await fetchBoosters(eq(boosterItem.personId, personId)), now);
 }
@@ -406,8 +405,6 @@ export async function listBoosterTargetsForMember(
       })),
   };
 }
-
-// Otorgamiento y retiro por GH.
 
 async function recordBoosterGrant(
   ctx: CommandContext,

@@ -52,14 +52,14 @@ export async function submitAction(
     }
     // Con errores por campo el mensaje va junto al campo; sin ellos (o con el correo repetido, que en
     // un formulario de miembros no tiene campo), el general del código.
-    const general = Object.keys(errors).length === 0 || result.code === "DUPLICATE";
+    const needsGeneralMessage = Object.keys(errors).length === 0 || result.code === "DUPLICATE";
     return {
       errors: result.code === "DUPLICATE" ? {} : errors,
-      message: general ? t(REJECTION_COPY[result.code]) : null,
+      message: needsGeneralMessage ? t(REJECTION_COPY[result.code]) : null,
       values: { ...identity, ...answers },
     };
   }
   // La entrada de una inscripción (ADR-187) viaja en la dirección: es la única vez que sale el código.
-  const entrada = result.ticket ? `&entrada=${result.ticket}` : "";
-  redirect(`/f/${slug}?ok=1${result.registered ? "&inscrito=1" : ""}${entrada}`);
+  const ticketParam = result.ticket ? `&entrada=${result.ticket}` : "";
+  redirect(`/f/${slug}?ok=1${result.registered ? "&inscrito=1" : ""}${ticketParam}`);
 }

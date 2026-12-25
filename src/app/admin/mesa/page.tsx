@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { RiesgoBadge } from "@/app/admin/_kit/aval";
+import { RiskBadge } from "@/app/admin/_kit/aval";
 import { loadDesk } from "@/app/admin/_kit/desk";
 import {
   DESK_DATE_KINDS,
@@ -22,18 +22,23 @@ export const metadata: Metadata = { title: t("T-5044") };
 
 type DateLabels = Record<(typeof DESK_DATE_KINDS)[number], string>;
 
-function ItemDate({ date, dates }: { date: NonNullable<DeskItem["date"]>; dates: DateLabels }) {
+function ItemDate({
+  date,
+  dateLabels,
+}: {
+  date: NonNullable<DeskItem["date"]>;
+  dateLabels: DateLabels;
+}) {
   return (
     <span
       className={`admin-desk-date text-secundario ${date.kind === "overdue" ? "font-semibold text-error" : "text-tinta-secundaria"}`}
     >
-      {dates[date.kind].replace("{fecha}", formatDate(date.at))}
+      {dateLabels[date.kind].replace("{fecha}", formatDate(date.at))}
     </span>
   );
 }
 
-// La fecha se acomoda al ancho de cada grupo y deja el asunto completo a la vista.
-function ItemRow({ item, dates }: { item: DeskItem; dates: DateLabels }) {
+function ItemRow({ item, dateLabels }: { item: DeskItem; dateLabels: DateLabels }) {
   return (
     <li>
       <Link href={item.href} className="admin-desk-item">
@@ -42,14 +47,14 @@ function ItemRow({ item, dates }: { item: DeskItem; dates: DateLabels }) {
           {item.risk !== undefined ? (
             <span className="mt-1 mb-0.5 flex items-center gap-2 text-secundario text-tinta-secundaria">
               {tList("T-5101")[5]}
-              <RiesgoBadge level={item.risk} />
+              <RiskBadge level={item.risk} />
             </span>
           ) : null}
           {item.detail ? (
             <span className="text-secundario text-tinta-secundaria">{item.detail}</span>
           ) : null}
         </span>
-        {item.date ? <ItemDate date={item.date} dates={dates} /> : null}
+        {item.date ? <ItemDate date={item.date} dateLabels={dateLabels} /> : null}
         <ChevronRightIcon size={16} className="shrink-0 text-tinta-secundaria" />
       </Link>
     </li>
@@ -59,11 +64,11 @@ function ItemRow({ item, dates }: { item: DeskItem; dates: DateLabels }) {
 function Section({
   section,
   label,
-  dates,
+  dateLabels,
 }: {
   section: DeskSection;
   label: string;
-  dates: DateLabels;
+  dateLabels: DateLabels;
 }) {
   const id = `mesa-${section.key}`;
   return (
@@ -84,7 +89,7 @@ function Section({
       </div>
       <ul className="list-none divide-y divide-linea-tenue p-0">
         {section.items.map((item) => (
-          <ItemRow key={item.id} item={item} dates={dates} />
+          <ItemRow key={item.id} item={item} dateLabels={dateLabels} />
         ))}
       </ul>
     </section>
@@ -95,7 +100,7 @@ export default async function DeskPage() {
   const desk = await loadDesk();
   const [one, other] = tList("T-5504");
   const labels = tLabels("T-5046", DESK_SECTIONS);
-  const dates = tLabels("T-5051", DESK_DATE_KINDS);
+  const dateLabels = tLabels("T-5051", DESK_DATE_KINDS);
   const [emptyTitle, emptyDescription] = tList("T-5048");
   return (
     <div className="flex flex-col gap-6">
@@ -128,7 +133,7 @@ export default async function DeskPage() {
               key={section.key}
               section={section}
               label={labels[section.key]}
-              dates={dates}
+              dateLabels={dateLabels}
             />
           ))}
         </div>

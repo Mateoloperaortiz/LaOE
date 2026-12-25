@@ -22,7 +22,6 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
 };
 
 export async function register() {
-  // Solo en el runtime de Node (no en edge ni en el navegador).
   if (process.env.NEXT_RUNTIME !== "nodejs") {
     return;
   }

@@ -15,7 +15,7 @@ import {
   requireSignedIn,
 } from "@/modules/identity";
 import { t } from "@/shared/copy";
-import type { IssueGrantState } from "./acceso-state";
+import { type IssueGrantState, initialIssueGrantState } from "./acceso-state";
 
 // Emisión del enlace de acceso (ADR-051). Vive en src/app porque compone identity —actor, guard y
 // step-up— con la ficha de la persona. Devuelve la URL una sola vez, en el estado del formulario:
@@ -46,7 +46,7 @@ export async function issueGrantAction(
   }
   requireStepUp(actor, returnTo);
   if (!parsed.success) {
-    return { personId: null, url: null, qrSvg: null, expiresAt: null, error: t("T-2127") };
+    return { ...initialIssueGrantState, error: t("T-2127") };
   }
   try {
     const { token, expiresAt } = await issueAccessGrantAs(await actorContext(actor), parsed.data);
@@ -61,12 +61,6 @@ export async function issueGrantAction(
       error: null,
     };
   } catch (error) {
-    return {
-      personId: null,
-      url: null,
-      qrSvg: null,
-      expiresAt: null,
-      error: rejectionMessage(error),
-    };
+    return { ...initialIssueGrantState, error: rejectionMessage(error) };
   }
 }

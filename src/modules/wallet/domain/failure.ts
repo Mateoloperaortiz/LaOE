@@ -77,7 +77,7 @@ export function walletFailure(error: unknown): WalletFailure | WalletRefusal {
   const errorType = className(error);
   const code = errorCode(error);
   const readable = typeof code === "number" || (typeof code === "string" && IDENTIFIER.test(code));
-  return readable && code !== undefined
+  return readable
     ? { reason: "UNEXPECTED", errorType, errorCode: code }
     : { reason: "UNEXPECTED", errorType };
 }

@@ -30,7 +30,7 @@ export async function loadMemberHome(actor: Actor) {
   ]);
   const onboardingTermId = participationAllowed && mine.term && mine.isNew ? mine.term.id : null;
   const nextChallengeTerm = gamification.enabled && participationAllowed ? mine.term : null;
-  const [steps, saldo, ocasiones, permanence, todo, goals, teams, nextChallenge] =
+  const [steps, balance, occasions, permanence, todo, [goal], teams, nextChallenge] =
     await Promise.all([
       onboardingTermId ? getOnboarding(actor.personId, onboardingTermId) : [],
       mine.term ? balanceFor(actor.personId, mine.term.id) : 0,
@@ -45,14 +45,13 @@ export async function loadMemberHome(actor: Actor) {
       mine.term ? listTeamParticipations([actor.personId], mine.term.id) : null,
       nextChallengeTerm ? nextChallengeForMember(actor.personId, nextChallengeTerm.id) : null,
     ]);
-  const goal = goals[0];
   const committeeNames = new Map(
     mine.committees.map((item) => [item.committeeId, item.committeeName]),
   );
   const pendingSteps = steps.filter((step) => !step.doneAt);
   const doneSteps = steps.filter((step) => step.doneAt);
   const allDone = steps.length > 0 && pendingSteps.length === 0;
-  const [siguiente] = agendaItems(ocasiones, editions);
+  const [nextItem] = agendaItems(occasions, editions);
   const showPermanence =
     participationAllowed &&
     permanence !== null &&
@@ -65,7 +64,7 @@ export async function loadMemberHome(actor: Actor) {
     unread,
     participationAllowed,
     onboardingTermId,
-    saldo,
+    balance,
     permanence,
     todo,
     goal,
@@ -74,7 +73,7 @@ export async function loadMemberHome(actor: Actor) {
     pendingSteps,
     doneSteps,
     allDone,
-    siguiente,
+    nextItem,
     nextChallengeTerm,
     nextChallenge,
     showPermanence,

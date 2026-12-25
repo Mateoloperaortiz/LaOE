@@ -27,16 +27,16 @@ import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { LabeledControl } from "@/shared/ui/LabeledField";
 import { applyAction, discardAction, remapAction } from "./actions";
-import { parseProposalIndexes, proposalSelectionVersion } from "./selection";
+import { jobUrl, parseProposalIndexes, proposalSelectionVersion } from "./selection";
 
 // Asistente de importación del roster (13-importacion-del-roster.md, ADR-034): archivo y semestre,
 // columnas, revisión y confirmación con step-up.
 
-const [, importar] = tList("T-509");
+const [, importTitle] = tList("T-509");
 
 const isPending = (row: PreviewRow) => row.group === "NEW" || row.group === "CHANGED";
 
-export const metadata: Metadata = { title: importar };
+export const metadata: Metadata = { title: importTitle };
 
 const inputClass =
   "min-w-0 w-full rounded-xl border border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
@@ -82,7 +82,7 @@ function ColumnMapping({ preview }: { preview: RosterPreview }) {
 function committeesText(row: PreviewRow): string {
   return (row.committees ?? [])
     .map((item) => {
-      const cargos =
+      const rolesText =
         item.roles.length > 0
           ? committeeRolesLabel(
               item.roles.map((role) => ({
@@ -93,7 +93,7 @@ function committeesText(row: PreviewRow): string {
               item.roleCode,
             )
           : (item.newRoleLabel ?? item.roleCode);
-      return `${item.name} · ${cargos}`;
+      return `${item.name} · ${rolesText}`;
     })
     .join(", ");
 }
@@ -115,7 +115,7 @@ function RowGroup({
   return (
     <section className="flex flex-col gap-3">
       <h3 className="flex items-center gap-3 text-display-md">
-        <Numeral valor={rows.length} className="text-2xl" />
+        <Numeral value={rows.length} className="text-2xl" />
         {title}
       </h3>
       <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
@@ -215,11 +215,11 @@ function ReviewStep({ preview }: { preview: RosterPreview }) {
       {!canApply ? <p className="text-sm text-tinta-suave">{t("T-1482")}</p> : null}
       <div className="flex flex-wrap gap-3">
         {canApply ? (
-          <Link href={jobHref(preview.jobId, "confirmacion")} className="boton-primario">
+          <Link href={jobUrl(preview.jobId, { paso: "confirmacion" })} className="boton-primario">
             {t("T-1476")}
           </Link>
         ) : null}
-        <Link href={jobHref(preview.jobId, "columnas")} className="boton-secundario">
+        <Link href={jobUrl(preview.jobId, { paso: "columnas" })} className="boton-secundario">
           {t("T-1477")}
         </Link>
         <RecordForm action={discardAction} hidden={{ jobId: preview.jobId }}>
@@ -239,7 +239,7 @@ function ConfirmStep({
   policyReady: boolean;
   selectedIndexes: number[];
 }) {
-  const [, , aplicar, descartar] = tList("T-479");
+  const [, , applyLabel, discardLabel] = tList("T-479");
   const canApply = preview.rows.some(isPending);
   return (
     <div className="flex flex-col gap-5">
@@ -283,23 +283,22 @@ function ConfirmStep({
         <div className="flex flex-wrap gap-3">
           {canApply ? (
             <AdminSubmitButton className="boton-primario" disabled={!policyReady}>
-              {aplicar}
+              {applyLabel}
             </AdminSubmitButton>
           ) : null}
           <AdminSubmitButton formAction={discardAction} className="boton-secundario">
-            {descartar}
+            {discardLabel}
           </AdminSubmitButton>
         </div>
       </RecordForm>
-      <Link href={jobHref(preview.jobId, "revision")} className="self-start text-sm underline">
+      <Link
+        href={jobUrl(preview.jobId, { paso: "revision" })}
+        className="self-start text-sm underline"
+      >
         {t("T-1478")}
       </Link>
     </div>
   );
-}
-
-function jobHref(jobId: string, step: string, extra: Record<string, string> = {}) {
-  return `/admin/personas/importar?${new URLSearchParams({ job: jobId, paso: step, ...extra })}`;
 }
 
 function AppliedSummary({ preview }: { preview: RosterPreview }) {
@@ -309,7 +308,7 @@ function AppliedSummary({ preview }: { preview: RosterPreview }) {
     skipped?: number;
     leaders?: { granted?: string[]; failed?: string[] };
   };
-  const [personas] = tList("T-420");
+  const [peopleLabel] = tList("T-420");
   return (
     <div className="flex flex-col gap-4">
       <p className="text-lg font-semibold">
@@ -319,7 +318,7 @@ function AppliedSummary({ preview }: { preview: RosterPreview }) {
         <ul className="flex list-none flex-wrap gap-2 p-0">
           {summary.leaders.granted.map((item) => (
             <li key={item}>
-              <Insignia fondo="amarillo">{item}</Insignia>
+              <Insignia background="amarillo">{item}</Insignia>
             </li>
           ))}
         </ul>
@@ -334,7 +333,7 @@ function AppliedSummary({ preview }: { preview: RosterPreview }) {
         </ul>
       ) : null}
       <Link href="/admin/personas" className="boton-secundario self-start">
-        {personas}
+        {peopleLabel}
       </Link>
     </div>
   );
@@ -399,7 +398,7 @@ function jobStep(
   if (requested !== "confirmacion") {
     return { step: 1, content: <ColumnMapping preview={preview} /> };
   }
-  requireStepUp(actor, jobHref(preview.jobId, "confirmacion", selection.query));
+  requireStepUp(actor, jobUrl(preview.jobId, { paso: "confirmacion", ...selection.query }));
   return {
     step: 3,
     content: (
@@ -412,9 +411,7 @@ function jobStep(
   };
 }
 
-export default async function ImportarPage({
-  searchParams,
-}: PageProps<"/admin/personas/importar">) {
+export default async function ImportPage({ searchParams }: PageProps<"/admin/personas/importar">) {
   const actor = await requireAdminActor("/admin/personas/importar");
   const params: SearchParams = await searchParams;
   const jobId = single(params.job);
@@ -429,12 +426,12 @@ export default async function ImportarPage({
       ? jobStep(preview, single(params.paso), selection, actor, policy.ready)
       : { step: 0, content: <Upload /> };
   const error = selection?.stale ? t("T-1490") : single(params.error);
-  const pasos = tList("T-1487");
+  const stepNames = tList("T-1487");
 
   return (
     <div className="admin-page flex min-w-0 flex-col gap-6">
       <header className="admin-page-header">
-        <h1 className="text-display-lg">{importar}</h1>
+        <h1 className="text-display-lg">{importTitle}</h1>
         <p className="mt-2 max-w-prose text-sm text-tinta-suave">{t("T-1480")}</p>
       </header>
       {!policy.ready ? <PrivacyPolicyNotice admin /> : null}
@@ -447,18 +444,18 @@ export default async function ImportarPage({
         </p>
       ) : null}
       <ol className="admin-stepper grid list-none grid-cols-2 gap-2 p-0 lg:grid-cols-4">
-        {pasos.map((paso, index) => (
+        {stepNames.map((stepName, index) => (
           <li
-            key={paso}
+            key={stepName}
             aria-current={index === step ? "step" : undefined}
             className={`flex items-center gap-2 rounded-xl border p-3 text-sm ${index === step ? "border-titulo bg-fondo-suave font-semibold text-titulo" : "border-borde text-tinta-suave"}`}
           >
             <span className="font-semibold tabular-nums">{index + 1}</span>
-            {paso}
+            {stepName}
           </li>
         ))}
       </ol>
-      <h2 className="text-titulo-md">{pasos.find((_, index) => index === step)}</h2>
+      <h2 className="text-titulo-md">{stepNames[step]}</h2>
       {content}
     </div>
   );

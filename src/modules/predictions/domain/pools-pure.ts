@@ -31,7 +31,7 @@ export function distributePool(entries: readonly PoolEntry[]): PoolOutcome {
       remainder: entry.stake * losingPool - base * winningPool,
     };
   });
-  let leftover =
+  const leftover =
     losingPool - shares.reduce((sum, share) => sum + (share.payout - share.entry.stake), 0);
   const order = [...shares].sort(
     (a, b) =>
@@ -39,11 +39,7 @@ export function distributePool(entries: readonly PoolEntry[]): PoolOutcome {
       a.entry.createdAt.getTime() - b.entry.createdAt.getTime() ||
       a.entry.id.localeCompare(b.entry.id),
   );
-  for (const share of order) {
-    if (leftover <= 0) break;
-    share.payout += 1;
-    leftover -= 1;
-  }
+  for (const share of order.slice(0, leftover)) share.payout += 1;
   return { kind: "PAID", payouts: new Map(shares.map((share) => [share.entry.id, share.payout])) };
 }
 

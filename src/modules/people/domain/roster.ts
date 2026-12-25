@@ -133,7 +133,7 @@ const previewRowSchema = z.object({
   changes: z.array(z.enum(ROSTER_COLUMNS)),
 });
 
-export const leaderProposalSchema = z.object({
+const leaderProposalSchema = z.object({
   email: z.string(),
   personName: z.string(),
   committeeId: z.string(),
@@ -155,7 +155,7 @@ const previewPayloadSchema = z.object({
 });
 
 export type PreviewRow = z.infer<typeof previewRowSchema>;
-export type LeaderProposal = z.infer<typeof leaderProposalSchema>;
+type LeaderProposal = z.infer<typeof leaderProposalSchema>;
 
 export interface RosterPreview extends z.infer<typeof previewPayloadSchema> {
   jobId: string;
@@ -434,17 +434,18 @@ function countGroups(rows: PreviewRow[]): Record<DiffGroup, number> {
   return counts;
 }
 
-export interface CreatePreviewInput {
+interface CreatePreviewInput {
   filename: string;
   contentType: string;
   bytes: Uint8Array;
   termId: string;
 }
 
-function fileKeyFor(jobId: string, format: "csv" | "xlsx", now = new Date()): string {
+function fileKeyFor(fileId: string, format: "csv" | "xlsx"): string {
+  const now = new Date();
   const year = now.getUTCFullYear();
   const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-  return `imports/${year}/${month}/${jobId}.${format}`;
+  return `imports/${year}/${month}/${fileId}.${format}`;
 }
 
 /** Paso 1: guarda el original en el bucket, lo lee, valida y deja la vista previa en un ImportJob. */
@@ -559,7 +560,7 @@ export async function remapRosterPreviewAs(
   });
 }
 
-export interface ApplySummary {
+interface ApplySummary {
   created: number;
   updated: number;
   unchanged: number;
@@ -818,7 +819,6 @@ async function writeTermProbation(
   return true;
 }
 
-/** Lo que una fila dejó hecho al aplicarse. */
 interface AppliedRow {
   outcome: "created" | "updated" | "unchanged";
   /** El nombre de la persona para su propuesta de líder, con la persona que esta fila tomó. */

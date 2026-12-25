@@ -9,7 +9,7 @@ import { clientIp, userAgent } from "@/shared/lib/request";
 import { getActor } from "./current";
 import { type CodeRejection, requestOtp, verifyOtp, verifyStepUp } from "./domain/otp";
 import { signInWithPassword, verifyStepUpPassword } from "./domain/password";
-import { normalizeEmail, safeNextPath } from "./domain/pure";
+import { safeNextPath } from "./domain/pure";
 import { closeOtherSessions } from "./domain/session";
 import { loginUrl } from "./require-actor";
 import { closeCurrentSession, writeSessionCookie } from "./session-cookie";
@@ -124,7 +124,7 @@ export async function codeLoginAction(
     }
     const remember = formData.get("remember") === "on";
     const result = await verifyOtp({
-      email: normalizeEmail(email.data),
+      email: email.data,
       code: code.data,
       ip: await clientIp(),
       userAgent: await userAgent(),
@@ -158,7 +158,6 @@ export async function signOutAction(pushEndpoint: string | null): Promise<void> 
 
 export interface CloseOthersState {
   done: boolean;
-  closed: number;
 }
 
 export async function closeOtherSessionsAction(): Promise<CloseOthersState> {
@@ -166,9 +165,9 @@ export async function closeOtherSessionsAction(): Promise<CloseOthersState> {
   if (!actor) {
     redirect(loginUrl("/app/ajustes"));
   }
-  const closed = await closeOtherSessions(actor);
+  await closeOtherSessions(actor);
   revalidatePath("/app/ajustes");
-  return { done: true, closed };
+  return { done: true };
 }
 
 export interface StepUpState {

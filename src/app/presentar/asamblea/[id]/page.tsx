@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireOperator } from "@/app/_authz/occasion";
 import { ASSEMBLY_POLL_STATUSES, listPolls } from "@/modules/participation";
-import { ConsultasEnVivo } from "@/modules/participation/components/ConsultasEnVivo";
+import { LivePolls } from "@/modules/participation/components/ConsultasEnVivo";
 import { t, tLabels, tList } from "@/shared/copy";
 
 // Una asamblea en el proyector (ADR-180, ADR-181): las consultas que no son borrador, con sus
@@ -10,7 +10,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 
 export const metadata: Metadata = { title: tList("T-4992")[0] };
 
-export default async function PresentarAsambleaPage({
+export default async function AssemblyPresentationPage({
   params,
 }: PageProps<"/presentar/asamblea/[id]">) {
   const { id } = await params;
@@ -21,7 +21,7 @@ export default async function PresentarAsambleaPage({
   return (
     <>
       <h1 className="presentacion-titulo">{found.occasion.title}</h1>
-      <ConsultasEnVivo
+      <LivePolls
         url={`/api/asambleas/${id}/vivo?vista=proyector`}
         initial={polls}
         occasionId={id}

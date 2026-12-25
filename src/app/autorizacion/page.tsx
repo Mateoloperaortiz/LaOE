@@ -9,13 +9,13 @@ import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
-import { autorizarAction } from "./actions";
+import { recordMembershipConsentAction } from "./actions";
 
 export const metadata: Metadata = { title: t("T-2085"), robots: { index: false } };
 
 // Puerta de entrada a Mi OE (ADR-048): sin autorización viva no se llega al resto, pero los
 // derechos del titular —leer la política y descargar sus datos— siguen disponibles acá.
-export default async function AutorizacionPage() {
+export default async function ConsentPage() {
   const actor = await requireSignedIn("/app");
   if (await hasLiveConsent(actor.personId, "MEMBERSHIP")) {
     redirect("/app");
@@ -38,7 +38,7 @@ export default async function AutorizacionPage() {
           </section>
           <div className="flex flex-col gap-4 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">
             <p className="max-w-prose text-sm">{consentText("MEMBERSHIP", version)}</p>
-            <ActionForm action={autorizarAction}>
+            <ActionForm action={recordMembershipConsentAction}>
               <button type="submit" className="boton-primario">
                 {t("T-2087")}
               </button>

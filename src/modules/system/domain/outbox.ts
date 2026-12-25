@@ -9,16 +9,15 @@ type OutboxState = "pending" | "dead" | "done";
 export type OutboxRow = typeof outbox.$inferSelect;
 
 export async function listOutbox(state: OutboxState, limit = 50): Promise<OutboxRow[]> {
-  const condition =
-    state === "pending"
-      ? and(isNull(outbox.processedAt), isNull(outbox.deadLetterAt))
-      : state === "dead"
-        ? isNotNull(outbox.deadLetterAt)
-        : isNotNull(outbox.processedAt);
+  const conditions = {
+    pending: and(isNull(outbox.processedAt), isNull(outbox.deadLetterAt)),
+    dead: isNotNull(outbox.deadLetterAt),
+    done: isNotNull(outbox.processedAt),
+  };
   return getDb()
     .select()
     .from(outbox)
-    .where(condition)
+    .where(conditions[state])
     .orderBy(desc(outbox.createdAt))
     .limit(limit);
 }
@@ -97,7 +96,7 @@ async function pendingIdWithKey(tx: Tx, dedupeKey: string): Promise<string | nul
 
 /**
  * El reintento de la pantalla de jobs. Quién puede hacerlo lo resuelve la action (solo ADMIN): `system`
- * no importa `identity` (ADR-110), solo reencola, o da por atendido, y audita.
+ * no importa `identity` (ADR-110).
  */
 export async function retryDeadLetterAs(actor: Actor, id: string): Promise<boolean> {
   return runCommand(actor, (ctx) => retryDeadLetter(ctx, id));

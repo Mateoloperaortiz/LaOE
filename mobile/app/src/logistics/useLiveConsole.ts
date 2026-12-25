@@ -21,7 +21,7 @@ export function useLiveConsole(
 ) {
   const focused = useIsFocused();
   const [live, setLive] = useState(data.live);
-  const [received, setReceived] = useState(Date.now);
+  const [receivedAt, setReceivedAt] = useState(Date.now);
   const [now, setNow] = useState(Date.now);
   const [valid, setValid] = useState(true);
   const notify = useRef(callbacks);
@@ -34,7 +34,6 @@ export function useLiveConsole(
     }
     let controller: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let cancelled = false;
     const stop = () => {
       controller?.abort();
       clearTimeout(timer);
@@ -42,7 +41,7 @@ export function useLiveConsole(
     function receive(value: ConsoleLive) {
       const arrived = Date.now();
       setLive(value);
-      setReceived(arrived);
+      setReceivedAt(arrived);
       setNow(arrived);
       setValid(true);
       const signature = fingerprint(value);
@@ -51,7 +50,7 @@ export function useLiveConsole(
       notify.current.changed();
     }
     async function poll() {
-      if (cancelled || AppState.currentState === "background") return;
+      if (AppState.currentState === "background") return;
       const run = new AbortController();
       controller = run;
       try {
@@ -69,7 +68,7 @@ export function useLiveConsole(
           }
         }
       } finally {
-        if (!run.signal.aborted && !cancelled) timer = setTimeout(poll, 4000);
+        if (!run.signal.aborted) timer = setTimeout(poll, 4000);
       }
     }
     const interval = setInterval(() => setNow(Date.now()), 1000);
@@ -80,14 +79,13 @@ export function useLiveConsole(
     });
     void poll();
     return () => {
-      cancelled = true;
       stop();
       clearInterval(interval);
       subscription.remove();
     };
   }, [data.id, focused]);
   const seconds = live.code
-    ? Math.max(0, live.code.secondsLeft - Math.floor((now - received) / 1000))
+    ? Math.max(0, live.code.secondsLeft - Math.floor((now - receivedAt) / 1000))
     : null;
   return { live, seconds, current: valid && seconds !== 0 };
 }

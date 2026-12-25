@@ -2,7 +2,7 @@ import { SelectField, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import { FIELD_TYPES, type FormField } from "@/modules/forms";
-import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -57,7 +57,7 @@ export function FieldPanel({
           defaultValue={field?.type ?? "TEXT"}
           options={optionsOf(FIELD_TYPES, types)}
         />
-        <Casilla
+        <AdminCheckbox
           id="campo-required"
           name="required"
           label={required}

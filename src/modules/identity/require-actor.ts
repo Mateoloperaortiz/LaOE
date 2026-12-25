@@ -57,7 +57,7 @@ export async function requireMemberActor(nextPath: string): Promise<Actor> {
  * Para el área de administración: sin permiso ADMIN, a Mi OE. Misma regla que `assertAdmin`: una
  * concesión guardada no habilita operaciones mientras la persona está en licencia (ADR-082).
  */
-export async function requireAdminActor(nextPath = "/admin"): Promise<Actor> {
+export async function requireAdminActor(nextPath: string): Promise<Actor> {
   const actor = await requireActor(nextPath);
   if (!canOperate(actor) || !actor.isAdmin) {
     return redirectRequest("/app");
@@ -66,7 +66,7 @@ export async function requireAdminActor(nextPath = "/admin"): Promise<Actor> {
 }
 
 /** Para el panel de la junta (ADR-036): ADMIN o BOARD. */
-export async function requireBoardActor(nextPath = "/admin/junta"): Promise<Actor> {
+export async function requireBoardActor(nextPath: string): Promise<Actor> {
   const actor = await requireActor(nextPath);
   if (!actor.isAdmin && !actor.permissions.some((item) => item.code === "BOARD")) {
     return redirectRequest("/app");

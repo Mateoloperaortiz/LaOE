@@ -75,7 +75,6 @@ export async function savedCondition(
   current: MembershipRecord,
 ): Promise<LeaveCondition[]> {
   if (current.leaveCondition !== null) return current.leaveCondition;
-  // Licencias anteriores a la migración: reconstruir desde el término de la salida registrada.
   const [departure] = await exec
     .select({ at: membershipEvent.at })
     .from(membershipEvent)
@@ -116,8 +115,8 @@ export function savedConditionOnce(): SavedConditionReader {
 export async function leftOnProbation(
   exec: Executor,
   current: MembershipRecord,
-  saved: SavedConditionReader = savedCondition,
+  readSavedCondition: SavedConditionReader = savedCondition,
 ): Promise<boolean> {
   if (current.status !== "ON_LEAVE") return false;
-  return (await saved(exec, current)).some((condition) => condition.probation);
+  return (await readSavedCondition(exec, current)).some((condition) => condition.probation);
 }

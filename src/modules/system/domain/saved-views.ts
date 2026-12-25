@@ -24,6 +24,8 @@ interface SavedViewRow {
   shared: boolean;
 }
 
+type SavedViewInput = Omit<SavedViewRow, "id" | "ownerId">;
+
 /** Las vistas de una tabla que ve una persona: las suyas y las compartidas, por nombre. */
 export async function listSavedViews(personId: string, basePath: string): Promise<SavedViewRow[]> {
   return getDb()
@@ -55,10 +57,7 @@ export function savedViewQuery(raw: string): string {
   return params.toString();
 }
 
-async function saveView(
-  ctx: CommandContext,
-  input: { basePath: string; name: string; query: string; shared: boolean },
-): Promise<{ id: string }> {
+async function saveView(ctx: CommandContext, input: SavedViewInput): Promise<{ id: string }> {
   const ownerId = ctx.actor.personId;
   if (!ownerId) {
     throw new DomainError(t("T-032"));
@@ -74,11 +73,11 @@ async function saveView(
   if (query.length > QUERY_MAX) {
     throw new DomainError(t("T-4932"), "name");
   }
-  const mine = await ctx.tx
+  const ownViews = await ctx.tx
     .select({ id: savedView.id })
     .from(savedView)
     .where(and(eq(savedView.ownerId, ownerId), eq(savedView.basePath, input.basePath)));
-  if (mine.length >= SAVED_VIEWS_PER_TABLE) {
+  if (ownViews.length >= SAVED_VIEWS_PER_TABLE) {
     throw new DomainError(t("T-4933", { n: SAVED_VIEWS_PER_TABLE }), "name");
   }
   const values = { basePath: input.basePath, name, query, shared: input.shared };
@@ -127,15 +126,10 @@ export async function deleteSavedViewsOf(personId: string): Promise<number> {
   return rows.length;
 }
 
-/** Guardar una vista desde la Operación, con el actor del request (ADR-082). */
-export function saveViewAs(
-  actor: Actor,
-  input: { basePath: string; name: string; query: string; shared: boolean },
-): Promise<{ id: string }> {
+export function saveViewAs(actor: Actor, input: SavedViewInput): Promise<{ id: string }> {
   return runCommand(actor, (ctx) => saveView(ctx, input));
 }
 
-/** Borrar una vista propia desde la Operación. */
 export function deleteSavedViewAs(actor: Actor, id: string): Promise<void> {
   return runCommand(actor, (ctx) => deleteSavedView(ctx, id));
 }

@@ -3,14 +3,14 @@ import { AvailabilityView } from "./AvailabilityView";
 import { ConsoleView } from "./ConsoleView";
 import { HostView } from "./HostView";
 import { InventoryView } from "./InventoryView";
-import type { Logistics } from "./types";
+
 export function LogisticsPanel({
   screen,
   polls,
   open,
   reload,
 }: {
-  screen: Screen & { logistics?: Logistics };
+  screen: Screen;
   polls?: Section;
   open: (href: string) => void;
   reload: () => void;

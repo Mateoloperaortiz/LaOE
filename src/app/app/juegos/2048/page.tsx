@@ -6,19 +6,16 @@ import { t } from "@/shared/copy";
 import { GamePage } from "../_ui/GamePage";
 import { finishGame2048Action, startGame2048Action } from "./actions";
 
-// 2048 de la biblioteca de juegos (ADR-075). El tablero corre en el navegador; el servidor reparte
-// la semilla y rejuega la partida para acreditar, así que aquí no se calcula ningún puntaje.
-
 export const metadata: Metadata = { title: t("T-2630") };
 
 export default async function Game2048Page() {
   const actor = await requireActor("/app/juegos/2048");
-  const hoy = await getTodayGame2048(actor.personId);
+  const today = await getTodayGame2048(actor.personId);
   return (
     <GamePage title={t("T-2628")}>
       <Game2048
-        key={`${hoy.day}:${hoy.availability}`}
-        initial={hoy}
+        key={`${today.day}:${today.availability}`}
+        initial={today}
         onStart={startGame2048Action}
         onFinish={finishGame2048Action}
       />

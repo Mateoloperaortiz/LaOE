@@ -172,7 +172,7 @@ export function monthKey(dateKey: string): string {
 }
 
 /** Un presupuesto se abre con las dos aprobaciones y al menos un rubro (Regl. art. 51 par. 1). */
-export function canOpen(budget: {
+export function openingBlocker(budget: {
   studentDevelopmentApprovedOn: string | null;
   vpFinanceApprovedOn: string | null;
   lines: number;

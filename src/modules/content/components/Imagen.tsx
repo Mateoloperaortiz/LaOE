@@ -18,7 +18,7 @@ type Props = {
 
 // Imagen servida por /api/media/[id] (ADR-022): srcset con las variantes WebP; sin next/image porque
 // su optimizador haría pasar los bytes por la app.
-export function Imagen({
+export function MediaImage({
   asset,
   alt,
   sizes = "(min-width: 1280px) 1200px, 100vw",
@@ -27,7 +27,7 @@ export function Imagen({
 }: Props) {
   // La variante completa no es un ancho del `srcset` (ADR-114): se entrega cuando no hay otra.
   const widths = widthVariants(asset.variants).map((variant) => variant.width);
-  const largest = widths.length > 0 ? Math.max(...widths) : undefined;
+  const largest = widths.at(-1);
   return (
     // biome-ignore lint/performance/noImgElement: ADR-022, los bytes no atraviesan la app
     <img

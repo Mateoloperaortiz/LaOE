@@ -13,10 +13,10 @@ import { createExternalContact, createOrganization, externalContactSchema } from
 // Lo edita la Presidencia y lo ve toda la OE en Mi OE. Solo lleva datos de trabajo, nunca el correo
 // ni el teléfono; la foto, solo con la autorización de la persona.
 
-const guard = (index: number) => tList("T-5143")[index] ?? "";
+const errorText = (index: number) => tList("T-5143")[index] ?? "";
 
 async function assertPresidency(ctx: CommandContext) {
-  if (!(await isPresidency(ctx))) throw new DomainError(guard(0));
+  if (!(await isPresidency(ctx))) throw new DomainError(errorText(0));
 }
 
 async function assertUnit(ctx: CommandContext, organizationId: string) {
@@ -24,7 +24,7 @@ async function assertUnit(ctx: CommandContext, organizationId: string) {
     .select({ kind: organization.kind })
     .from(organization)
     .where(eq(organization.id, organizationId));
-  if (row?.kind !== "EAFIT_UNIT") throw new DomainError(guard(1));
+  if (row?.kind !== "EAFIT_UNIT") throw new DomainError(errorText(1));
 }
 
 const unitInputSchema = z.object({ name: z.string().trim().min(2).max(120) });
@@ -79,10 +79,11 @@ async function saveDirectoryEntry(
       .select({ organizationId: organizationContact.organizationId })
       .from(organizationContact)
       .where(eq(organizationContact.id, contactId)),
-    guard(1),
+    errorText(1),
   );
   await assertUnit(ctx, contact.organizationId);
-  if (input.photoAssetId && !input.photoAuthorized) throw new DomainError(guard(2), "photoAssetId");
+  if (input.photoAssetId && !input.photoAuthorized)
+    throw new DomainError(errorText(2), "photoAssetId");
   const [before] = await ctx.tx
     .select()
     .from(institutionalDirectoryEntry)
@@ -103,7 +104,7 @@ async function saveDirectoryEntry(
     action: "directory.entry-saved",
     entityType: "organization_contact",
     entityId: contactId,
-    before: before ?? undefined,
+    before,
     after: values,
   });
 }
@@ -174,7 +175,7 @@ export async function listInstitutionalDirectory(
           functions: row.entry?.functions ?? "",
           handles: row.entry?.handles ?? "",
           published: row.entry?.published ?? false,
-          photoAssetId: row.entry?.photoAuthorizedAt ? (row.entry.photoAssetId ?? null) : null,
+          photoAssetId: row.entry?.photoAuthorizedAt ? row.entry.photoAssetId : null,
           photoAuthorized: row.entry?.photoAuthorizedAt != null,
         }))
         .sort((a, b) => a.fullName.localeCompare(b.fullName)),

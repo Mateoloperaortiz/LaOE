@@ -29,13 +29,13 @@ const money = z
   .regex(/^\d{1,11}([,.]\d{1,2})?$/)
   .transform(cents)
   .refine((n) => n > 0);
-const line = z.string().trim().min(2).max(100);
+const lineName = z.string().trim().min(2).max(100);
 const budgetInput = z
   .object({
     id: z.cuid2(),
     editionId: z.cuid2(),
     lines: z
-      .array(z.object({ name: line, amount: money }))
+      .array(z.object({ name: lineName, amount: money }))
       .min(1)
       .max(50),
   })
@@ -47,18 +47,18 @@ const purchaseInput = z.object({
   id: z.cuid2(),
   budgetId: z.cuid2(),
   title: z.string().trim().min(2).max(160),
-  line,
+  line: lineName,
   amount: money,
   prerequest: z.string().trim().min(2).max(140),
 });
-const queue = "/app/macroeventos";
-const reviewUrl = (id: string) => `${queue}?revision=1#b-${id}`;
+const macroeventsPath = "/app/macroeventos";
+const reviewUrl = (id: string) => `${macroeventsPath}?revision=1#b-${id}`;
 const wrongState = () => new DomainError(t("T-6051"));
-function sender(actor: Actor) {
+function requirePersonId(actor: Actor) {
   if (!actor.personId) throw new DomainError(t("T-032"));
   return actor.personId;
 }
-async function isOperator(personId: string, exec: Executor) {
+async function isParticipatingAdmin(personId: string, exec: Executor) {
   return (
     (await isOperative(personId, exec)) &&
     (await listPermissionsFor(personId, exec)).some((p) => p.code === "ADMIN")
@@ -85,7 +85,7 @@ export function proposeEditionBudgetAs(
 ) {
   const data = budgetInput.parse(raw);
   return runCommand(actor, async (ctx) => {
-    const requestedById = sender(actor);
+    const requestedById = requirePersonId(actor);
     await requireEditionOfficer(requestedById, data.editionId, "FINANZAS", ctx.tx, now);
     const [saved] = await ctx.tx
       .insert(editionBudget)
@@ -107,7 +107,7 @@ export function proposeEditionBudgetAs(
     await notifyVP(ctx, now, saved.id, saved.id, tList("T-6043")[0]);
   });
 }
-async function locked(ctx: CommandContext, id: string) {
+async function lockEditionBudget(ctx: CommandContext, id: string) {
   const [budget] = await ctx.tx
     .select()
     .from(editionBudget)
@@ -118,9 +118,9 @@ async function locked(ctx: CommandContext, id: string) {
 }
 export function authorizeEditionBudgetAs(actor: Actor, id: string, day: string, now = new Date()) {
   return runCommand(actor, async (ctx) => {
-    const recordedById = sender(actor);
-    if (!(await isOperator(recordedById, ctx.tx))) throw new DomainError(t("T-032"));
-    const budget = await locked(ctx, id);
+    const recordedById = requirePersonId(actor);
+    if (!(await isParticipatingAdmin(recordedById, ctx.tx))) throw new DomainError(t("T-032"));
+    const budget = await lockEditionBudget(ctx, id);
     if (budget.authorizedOn || z.iso.date().parse(day) > todayKey(now)) throw wrongState();
     await ctx.tx
       .update(editionBudget)
@@ -135,7 +135,7 @@ export function authorizeEditionBudgetAs(actor: Actor, id: string, day: string, 
     await notifyApproval(ctx, [budget.requestedById], {
       title: t("T-6042"),
       body: tList("T-6047")[0],
-      url: `${queue}/${budget.editionId}/presupuesto`,
+      url: `${macroeventsPath}/${budget.editionId}/presupuesto`,
       dedupeKey: `edition-de:${id}`,
     });
   });
@@ -143,8 +143,8 @@ export function authorizeEditionBudgetAs(actor: Actor, id: string, day: string, 
 
 function balances(budget: Budget, rows: Purchase[]) {
   return budget.lines.map(({ name, cents: assigned }) => {
-    let paid = 0,
-      committed = 0;
+    let paid = 0;
+    let committed = 0;
     for (const row of rows) {
       if (row.line !== name || row.status !== "APPROVED") continue;
       if (row.paidOn) paid += cents(row.amount);
@@ -169,8 +169,8 @@ export function requestEditionPurchaseAs(
 ) {
   const data = purchaseInput.parse(raw);
   return runCommand(actor, async (ctx) => {
-    const requestedById = sender(actor);
-    const budget = await locked(ctx, data.budgetId);
+    const requestedById = requirePersonId(actor);
+    const budget = await lockEditionBudget(ctx, data.budgetId);
     await requireEditionOfficer(requestedById, budget.editionId, "FINANZAS", ctx.tx, now);
     await checkFunds(ctx, budget, data.line, data.amount);
     const [saved] = await ctx.tx
@@ -201,7 +201,7 @@ async function lockPurchase(ctx: CommandContext, id: string) {
     .from(editionPurchase)
     .where(eq(editionPurchase.id, id));
   if (!ref) throw wrongState();
-  const budget = await locked(ctx, ref.budgetId);
+  const budget = await lockEditionBudget(ctx, ref.budgetId);
   const [purchase] = await ctx.tx
     .select()
     .from(editionPurchase)
@@ -221,10 +221,10 @@ export function decideEditionRequestAs(
   const { decision: status, note } = readBoardDecision(raw);
   return runCommand(actor, async (ctx) => {
     const authority = await requireApprovalAuthority(ctx, "VP_FINANCE", now);
-    const values = { authority, status, note, decidedById: sender(actor), decidedAt: now };
+    const values = { authority, status, note, decidedById: requirePersonId(actor), decidedAt: now };
     let target: Budget | Purchase;
     if (kind === "budget") {
-      target = await locked(ctx, id);
+      target = await lockEditionBudget(ctx, id);
       if (target.status !== "PENDING") throw wrongState();
       await ctx.tx.update(editionBudget).set(values).where(eq(editionBudget.id, id));
     } else {
@@ -247,7 +247,7 @@ export function decideEditionRequestAs(
         "title" in target ? target.title : tList("T-6043")[0],
         boardApprovalLabel(status),
       ].join(" · "),
-      url: `${queue}/${target.editionId}/presupuesto`,
+      url: `${macroeventsPath}/${target.editionId}/presupuesto`,
       dedupeKey: `edition-review:${kind}:${id}`,
     });
   });
@@ -255,7 +255,7 @@ export function decideEditionRequestAs(
 export function payEditionPurchaseAs(actor: Actor, id: string, day: string, now = new Date()) {
   return runCommand(actor, async (ctx) => {
     const { budget, purchase } = await lockPurchase(ctx, id);
-    const paidById = sender(actor);
+    const paidById = requirePersonId(actor);
     await requireEditionOfficer(paidById, budget.editionId, "FINANZAS", ctx.tx, now);
     if (
       purchase.status !== "APPROVED" ||
@@ -287,7 +287,7 @@ export async function editionBudgetsFor(
   if (editionId !== null) await requireEditionOfficer(personId, editionId, "FINANZAS", db, now);
   else if (
     !(await currentSeatAuthority(personId, "VP_FINANCE", db, now)) &&
-    !(await isOperator(personId, db))
+    !(await isParticipatingAdmin(personId, db))
   )
     throw new DomainError(t("T-032"));
   const budgets = await db
@@ -295,7 +295,7 @@ export async function editionBudgetsFor(
     .from(editionBudget)
     .where(editionId !== null ? eq(editionBudget.editionId, editionId) : undefined)
     .orderBy(desc(editionBudget.requestedAt));
-  const [names, orders] = await Promise.all([
+  const [editions, allPurchases] = await Promise.all([
     listEditionRefs(budgets.map((row) => row.editionId)),
     db
       .select()
@@ -309,10 +309,10 @@ export async function editionBudgetsFor(
       .orderBy(desc(editionPurchase.requestedAt)),
   ]);
   return budgets.map((budget) => {
-    const purchases = orders.filter((order) => order.budgetId === budget.id);
+    const purchases = allPurchases.filter((order) => order.budgetId === budget.id);
     return {
       ...budget,
-      name: names.get(budget.editionId)?.name,
+      name: editions.get(budget.editionId)?.name,
       lines: balances(budget, purchases),
       purchases,
     };

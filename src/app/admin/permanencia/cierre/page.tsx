@@ -17,7 +17,6 @@ import { ClosingStatus, SummaryCards } from "./_ui/Summary";
 
 export const metadata: Metadata = { title: t("T-798") };
 
-/** Confirmar en bloque lo que falta y aplicar el cierre. */
 function TermActions({
   base,
   undecided,
@@ -43,7 +42,7 @@ function TermActions({
   );
 }
 
-export default async function CierrePermanenciaPage({
+export default async function PermanenceClosingPage({
   searchParams,
 }: PageProps<"/admin/permanencia/cierre">) {
   const actor = await requireAdminActor("/admin/permanencia/cierre");
@@ -51,13 +50,13 @@ export default async function CierrePermanenciaPage({
   const { terms, term } = await resolveTerm(search.termId);
   if (!term) return <NoTerms title={t("T-798")} />;
   const filter = CLOSING_FILTERS.find((key) => key === single(search.filtro)) ?? "ALL";
-  const accion = single(search.accion);
-  const bloque = single(search.bloque);
+  const action = single(search.accion);
+  const confirmedCount = single(search.bloque);
   const base = `/admin/permanencia/cierre?termId=${term.id}`;
   const hrefOf = (key: string) => (key === "ALL" ? base : `${base}&filtro=${key}`);
   const closable = Boolean(term.pointsClosedAt) && !term.permanenceClosedAt;
-  if ((accion === "bloque" || accion === "aplicar") && closable) {
-    requireStepUp(actor, `${base}&accion=${accion}`);
+  if ((action === "bloque" || action === "aplicar") && closable) {
+    requireStepUp(actor, `${base}&accion=${action}`);
   }
   const { rows, summary } = await listClosingRows(term.id);
   const visible = filterClosingRows(rows, filter);
@@ -72,7 +71,9 @@ export default async function CierrePermanenciaPage({
           <h1 className="text-display-lg">{t("T-798")}</h1>
           <p className="text-sm text-tinta-suave">{t("T-644", { término: term.code })}</p>
           <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
-          <DoneNotice look="blue">{bloque ? t("T-812", { n: bloque }) : null}</DoneNotice>
+          <DoneNotice look="blue">
+            {confirmedCount ? t("T-812", { n: confirmedCount }) : null}
+          </DoneNotice>
           <DoneNotice look="blue">{single(search.aplicado) === "1" ? t("T-811") : null}</DoneNotice>
           <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
@@ -128,10 +129,10 @@ export default async function CierrePermanenciaPage({
           {editing ? (
             <ChangePanel row={editing} fields={fields} closeHref={hrefOf(filter)} />
           ) : null}
-          {accion === "bloque" ? (
+          {action === "bloque" ? (
             <ConfirmAllPanel term={term} summary={summary} closeHref={base} />
           ) : null}
-          {accion === "aplicar" ? (
+          {action === "aplicar" ? (
             <ApplyPanel term={term} summary={summary} closeHref={base} />
           ) : null}
         </>

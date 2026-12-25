@@ -12,7 +12,7 @@ import {
 } from "@/modules/people";
 import { carnetToken } from "../schema";
 import type { Actor } from "./actor";
-import { CARNET_TOKEN, createWalletCarnetToken } from "./carnet-pure";
+import { createWalletCarnetToken, WALLET_CARNET_TOKEN } from "./carnet-pure";
 import { ForbiddenError } from "./errors";
 import { assertAdmin } from "./guards";
 
@@ -160,7 +160,7 @@ export async function rotateCarnetTokenAs(
 
 /** Valida el formato antes de consultar Postgres; el UPDATE es el punto de validación del token. */
 export async function resolveCarnetToken(token: string, now = new Date()): Promise<string | null> {
-  if (!CARNET_TOKEN.test(token)) {
+  if (!WALLET_CARNET_TOKEN.test(token)) {
     return null;
   }
   const db = getDb();

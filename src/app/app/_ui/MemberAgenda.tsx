@@ -9,7 +9,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowUpRightIcon } from "@/shared/ui/icons/ArrowUpRightIcon";
 import { PlusIcon } from "@/shared/ui/icons/PlusIcon";
 import { Markdown } from "@/shared/ui/Markdown";
-import { Vacio } from "./Vacio";
+import { EmptyMessage } from "./Vacio";
 
 type AgendaItem = {
   key: string;
@@ -53,18 +53,18 @@ export function MemberAgenda({
   personId,
   preview = false,
   selected = "",
-  participationAllowed = true,
+  participationAllowed,
 }: {
   items: AgendaItem[];
   personId: string;
   preview?: boolean;
   selected?: string;
-  participationAllowed?: boolean;
+  participationAllowed: boolean;
 }) {
   if (!items.length)
     return (
       <div className="flex flex-col items-start gap-3">
-        <Vacio texto={t("T-1681")} />
+        <EmptyMessage text={t("T-1681")} />
         <Link className="boton-secundario" href="/app/cartelera">
           {t("T-5307")}
         </Link>
@@ -113,7 +113,9 @@ function Summary({ item, icon }: { item: AgendaItem; icon: ReactNode }) {
         <small>{item.label}</small>
         {item.occasion ? (
           <span>
-            <Insignia fondo={open ? "amarillo" : "sky"}>{open ? t("T-553") : t("T-554")}</Insignia>
+            <Insignia background={open ? "amarillo" : "sky"}>
+              {open ? t("T-553") : t("T-554")}
+            </Insignia>
           </span>
         ) : null}
         <strong>{item.title}</strong>
@@ -171,7 +173,7 @@ function OccasionDetails({
     <>
       {occasion.kind === "ASSEMBLY" ? (
         <span>
-          <Insignia fondo="naranja">{t("T-556")}</Insignia>
+          <Insignia background="naranja">{t("T-556")}</Insignia>
         </span>
       ) : null}
       {occasion.description.trim() ? <Markdown source={occasion.description} /> : null}
@@ -201,7 +203,7 @@ function EditionDetails({
     <>
       {edition.audience === "MEMBERS" ? (
         <span>
-          <Insignia fondo="sky">{t("T-380")}</Insignia>
+          <Insignia background="sky">{t("T-380")}</Insignia>
         </span>
       ) : null}
       {edition.description.trim() ? <Markdown source={edition.description} /> : null}
@@ -231,7 +233,7 @@ function EditionDetails({
 }
 
 async function Registration({ editionId, personId }: { editionId: string; personId: string }) {
-  const form = await findOpenRegistrationForm(editionId, new Date());
+  const form = await findOpenRegistrationForm(editionId);
   if (!form) return null;
   return (await isRegistered(editionId, personId)) ? (
     <p className="font-semibold">{t("T-869")}</p>

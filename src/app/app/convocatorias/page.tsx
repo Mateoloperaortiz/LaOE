@@ -7,7 +7,7 @@ import { callEntryMessage, getCall, type listMyEntries } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { SelloOE } from "@/shared/brand";
 import { t } from "@/shared/copy";
-import { Vacio } from "../_ui/Vacio";
+import { EmptyMessage } from "../_ui/Vacio";
 import { OpenCall } from "./_ui/OpenCall";
 
 export const metadata: Metadata = { title: t("T-144") };
@@ -27,14 +27,16 @@ function EntryRow({ entry, group }: { entry: Entry; group: string }) {
   );
 }
 
-export default async function ConvocatoriasPage({ searchParams }: PageProps<"/app/convocatorias">) {
+export default async function CallsPage({ searchParams }: PageProps<"/app/convocatorias">) {
   const actor = await requireActor("/app/convocatorias");
   const search = await searchParams;
-  const inscrita = single(search.inscrita);
-  const convocatoriaId = single(search.convocatoria);
+  const appliedStatus = single(search.inscrita);
+  const appliedCallId = single(search.convocatoria);
   const { open, mine, groupName } = await loadCalls(actor);
-  const justApplied = inscrita && convocatoriaId ? await getCall(convocatoriaId) : null;
-  const message = justApplied ? callEntryMessage(inscrita, groupName(justApplied.groupId)) : null;
+  const justApplied = appliedStatus && appliedCallId ? await getCall(appliedCallId) : null;
+  const message = justApplied
+    ? callEntryMessage(appliedStatus, groupName(justApplied.groupId))
+    : null;
 
   return (
     <div className="flex flex-col gap-10">
@@ -44,14 +46,14 @@ export default async function ConvocatoriasPage({ searchParams }: PageProps<"/ap
         {message ? (
           <output className="flex flex-wrap items-center gap-3 rounded-xl border border-borde bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
             {message}
-            {inscrita === "ACCEPTED" ? <SelloOE tamano="sm" /> : null}
+            {appliedStatus === "ACCEPTED" ? <SelloOE size="sm" /> : null}
           </output>
         ) : null}
       </header>
 
       <BarSection id="abiertas" color="amarillo" title={t("T-144")} gap={4}>
         {open.length === 0 ? (
-          <Vacio texto={t("T-896")} />
+          <EmptyMessage text={t("T-896")} />
         ) : (
           <ul className="grid list-none gap-4 p-0 md:grid-cols-2">
             {open.map((call) => (

@@ -83,20 +83,25 @@ import {
   updateTag,
 } from "./domain/tags";
 
-// Recursos del admin kit (ADR-017): Comités, Personas (el listado; la ficha es la Persona 360), Cargos,
-// Etiquetas y Segmentos.
+// Recursos del admin kit (ADR-017).
 
-const [plural, singular] = tList("T-261");
-const [activo, inactivo, enPrueba] = tList("T-287");
-const [pruebaDesde, pruebaHasta, desactivadoEl] = tList("T-2259");
+const [committeesPlural, committeeSingular] = tList("T-261");
+const [activeLabel, inactiveLabel, onTrialLabel] = tList("T-287");
+const [trialStartLabel, trialEndLabel, deactivatedOnLabel] = tList("T-2259");
 
 const statusOptions: FilterOption[] = [
-  { value: "ACTIVE", label: activo },
-  { value: "INACTIVE", label: inactivo },
-  { value: "ON_TRIAL", label: enPrueba },
+  { value: "ACTIVE", label: activeLabel },
+  { value: "INACTIVE", label: inactiveLabel },
+  { value: "ON_TRIAL", label: onTrialLabel },
 ];
 
-const checkboxValue = (on: boolean) => (on ? "true" : "");
+const committeeStatusCells: Record<CommitteeRow["status"], { text: string; badge: Badge }> = {
+  ACTIVE: { text: activeLabel, badge: "amarillo" },
+  INACTIVE: { text: inactiveLabel, badge: "paper" },
+  ON_TRIAL: { text: onTrialLabel, badge: "sky" },
+};
+
+const checkboxValue = (checked: boolean) => (checked ? "true" : "");
 
 function logoOptions(): FilterOption[] {
   try {
@@ -128,9 +133,9 @@ const fields: FieldDefinition[] = [
     options: statusOptions,
   },
   // Periodo de prueba y desactivación (Regl. art. 25 y 26; ADR-060).
-  { name: "trialStartsOn", label: pruebaDesde, type: "date", help: t("T-2260") },
-  { name: "trialEndsOn", label: pruebaHasta, type: "date" },
-  { name: "deactivatedOn", label: desactivadoEl, type: "date" },
+  { name: "trialStartsOn", label: trialStartLabel, type: "date", help: t("T-2260") },
+  { name: "trialEndsOn", label: trialEndLabel, type: "date" },
+  { name: "deactivatedOn", label: deactivatedOnLabel, type: "date" },
   { name: "lifecycleReason", label: t("T-2332"), type: "textarea" },
   { name: "color", label: t("T-275"), type: "color" },
   { name: "logoKey", label: t("T-276"), type: "select", options: logoOptions() },
@@ -147,7 +152,7 @@ const fields: FieldDefinition[] = [
 
 export const committeesResource: ResourceDefinition<CommitteeRow, CommitteeInput> = {
   key: "comites",
-  names: { plural, singular },
+  names: { plural: committeesPlural, singular: committeeSingular },
   basePath: "/admin/comites",
   rowLinks: [
     {
@@ -167,12 +172,7 @@ export const committeesResource: ResourceDefinition<CommitteeRow, CommitteeInput
     {
       key: "status",
       label: t("T-274"),
-      render: (row) =>
-        row.status === "ACTIVE"
-          ? { text: activo, badge: "amarillo" }
-          : row.status === "ON_TRIAL"
-            ? { text: enPrueba, badge: "sky" }
-            : { text: inactivo, badge: "paper" },
+      render: (row) => committeeStatusCells[row.status],
     },
     {
       key: "publicationStatus",
@@ -231,24 +231,25 @@ export const committeesResource: ResourceDefinition<CommitteeRow, CommitteeInput
 // Personas: el kit lista, filtra, crea (alta manual de prospectos y externos) y exporta con step-up;
 // editar y todo lo demás pasa por la Persona 360 (02-crm.md).
 
-const [personasPlural, personaSingular] = tList("T-420");
-const campos = tList("T-427");
-const [estudiante, externo] = tList("T-428");
-const [filtroEtapa, filtroEstado, filtroComite, filtroSegmento] = tList("T-508");
+const [peoplePlural, personSingular] = tList("T-420");
+const personFieldLabels = tList("T-427");
+const [studentLabel, externalLabel] = tList("T-428");
+const [stageFilterLabel, statusFilterLabel, committeeFilterLabel, segmentFilterLabel] =
+  tList("T-508");
 
-export const STAGE_CODES = ["PROSPECT", "APPLICANT", "MEMBER", "ALUMNI"] as const;
+const STAGE_CODES = ["PROSPECT", "APPLICANT", "MEMBER", "ALUMNI"] as const;
 export const STATUS_CODES = ["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"] as const;
-const etapas: Readonly<Record<string, string>> = tLabels("T-429", STAGE_CODES);
-const estados: Readonly<Record<string, string>> = tLabels("T-381", STATUS_CODES);
-const stageOptions = optionsOf<string>(STAGE_CODES, etapas);
-const personStatusOptions = optionsOf<string>(STATUS_CODES, estados);
+const stageLabels: Readonly<Record<string, string>> = tLabels("T-429", STAGE_CODES);
+const statusLabels: Readonly<Record<string, string>> = tLabels("T-381", STATUS_CODES);
+const stageOptions = optionsOf<string>(STAGE_CODES, stageLabels);
+const personStatusOptions = optionsOf<string>(STATUS_CODES, statusLabels);
 
 export function stageLabel(stage: string): string {
-  return etapas[stage] ?? stage;
+  return stageLabels[stage] ?? stage;
 }
 
 export function statusLabel(status: string): string {
-  return estados[status] ?? status;
+  return statusLabels[status] ?? status;
 }
 
 const stageBadges: Record<(typeof STAGE_CODES)[number], Badge> = {
@@ -274,23 +275,23 @@ export function statusCell(status: (typeof STATUS_CODES)[number]): { text: strin
 }
 
 const personFields: FieldDefinition[] = [
-  { name: "firstName", label: campos[0], type: "text", required: true },
-  { name: "lastName", label: campos[1], type: "text", required: true },
-  { name: "email", label: campos[2], type: "email", required: true },
+  { name: "firstName", label: personFieldLabels[0], type: "text", required: true },
+  { name: "lastName", label: personFieldLabels[1], type: "text", required: true },
+  { name: "email", label: personFieldLabels[2], type: "email", required: true },
   {
     name: "kind",
-    label: campos[7],
+    label: personFieldLabels[7],
     type: "select",
     required: true,
     options: [
-      { value: "STUDENT", label: estudiante },
-      { value: "EXTERNAL", label: externo },
+      { value: "STUDENT", label: studentLabel },
+      { value: "EXTERNAL", label: externalLabel },
     ],
   },
-  { name: "preferredName", label: campos[3], type: "text" },
-  { name: "phone", label: campos[4], type: "text" },
-  { name: "personalEmail", label: campos[5], type: "email" },
-  { name: "program", label: campos[6], type: "text" },
+  { name: "preferredName", label: personFieldLabels[3], type: "text" },
+  { name: "phone", label: personFieldLabels[4], type: "text" },
+  { name: "personalEmail", label: personFieldLabels[5], type: "email" },
+  { name: "program", label: personFieldLabels[6], type: "text" },
   {
     name: "documentType",
     label: t("T-2010"),
@@ -304,43 +305,43 @@ const personFields: FieldDefinition[] = [
 
 export const peopleResource: ResourceDefinition<PersonRow, PersonInput> = {
   key: "personas",
-  names: { plural: personasPlural, singular: personaSingular },
+  names: { plural: peoplePlural, singular: personSingular },
   basePath: "/admin/personas",
   columns: [
     {
       key: "name",
-      label: campos[0],
+      label: personFieldLabels[0],
       render: (row) => ({ text: row.fullName.trim(), href: `/admin/personas/${row.id}` }),
     },
-    { key: "email", label: campos[2], render: (row) => row.email },
-    { key: "stage", label: campos[8], render: (row) => stageCell(row.stage) },
+    { key: "email", label: personFieldLabels[2], render: (row) => row.email },
+    { key: "stage", label: personFieldLabels[8], render: (row) => stageCell(row.stage) },
     {
       key: "status",
-      label: campos[9],
+      label: personFieldLabels[9],
       render: (row) => (row.membershipStatus ? statusCell(row.membershipStatus) : null),
     },
     { key: "committees", label: t("T-431"), render: (row) => row.committees.join(", ") || null },
-    { key: "firstTerm", label: campos[10], render: (row) => row.firstTermCode },
+    { key: "firstTerm", label: personFieldLabels[10], render: (row) => row.firstTermCode },
   ],
   filters: async () => [
     {
       key: "stage",
-      label: filtroEtapa,
+      label: stageFilterLabel,
       options: stageOptions,
     },
     {
       key: "status",
-      label: filtroEstado,
+      label: statusFilterLabel,
       options: personStatusOptions,
     },
     {
       key: "committeeId",
-      label: filtroComite,
+      label: committeeFilterLabel,
       options: namedOptions(await listAllCommittees()),
     },
     {
       key: "segmento",
-      label: filtroSegmento,
+      label: segmentFilterLabel,
       options: namedOptions(await listAllSegments()),
     },
   ],
@@ -384,8 +385,15 @@ export const peopleResource: ResourceDefinition<PersonRow, PersonInput> = {
 
 // Cargos de comité: catálogo editable (ADR-029, ADR-058).
 
-const [cargosPlural, cargoSingular] = tList("T-421");
-const [codigo, nombreCargo, esDireccion, obligatorio, capacidades, orden] = tList("T-473");
+const [rolesPlural, roleSingular] = tList("T-421");
+const [
+  codeLabel,
+  roleNameLabel,
+  isLeadershipLabel,
+  requiredLabel,
+  capabilitiesFieldLabel,
+  sortOrderLabel,
+] = tList("T-473");
 const capabilityOptions = optionsOf(
   COMMITTEE_CAPABILITIES,
   tLabels("T-2179", COMMITTEE_CAPABILITIES),
@@ -398,50 +406,55 @@ function capabilityLabels(codes: string[]): string {
     .join(" · ");
 }
 
-const [retirado, reemplazo] = tList("T-2209");
+const [retiredLabel, replacementLabel] = tList("T-2209");
 
 const roleFields: FieldDefinition[] = [
-  { name: "code", label: codigo, type: "text", required: true, lockedOnEdit: true },
-  { name: "label", label: nombreCargo, type: "text", required: true },
-  { name: "isLeadership", label: esDireccion, type: "checkbox" },
-  { name: "required", label: obligatorio, type: "checkbox", help: t("T-2180") },
-  { name: "capabilities", label: capacidades, type: "multiselect", options: capabilityOptions },
-  { name: "sortOrder", label: orden, type: "number" },
+  { name: "code", label: codeLabel, type: "text", required: true, lockedOnEdit: true },
+  { name: "label", label: roleNameLabel, type: "text", required: true },
+  { name: "isLeadership", label: isLeadershipLabel, type: "checkbox" },
+  { name: "required", label: requiredLabel, type: "checkbox", help: t("T-2180") },
+  {
+    name: "capabilities",
+    label: capabilitiesFieldLabel,
+    type: "multiselect",
+    options: capabilityOptions,
+  },
+  { name: "sortOrder", label: sortOrderLabel, type: "number" },
   // ADR-060: un cargo retirado no se ofrece al nombrar y el roster lo traduce al reemplazo.
-  { name: "retired", label: retirado, type: "checkbox", help: t("T-2210") },
-  { name: "replacedByCode", label: reemplazo, type: "text" },
+  { name: "retired", label: retiredLabel, type: "checkbox", help: t("T-2210") },
+  { name: "replacedByCode", label: replacementLabel, type: "text" },
 ];
 
 export const rolesResource: ResourceDefinition<CommitteeRoleRow, CommitteeRoleInput> = {
   key: "cargos",
-  names: { plural: cargosPlural, singular: cargoSingular },
+  names: { plural: rolesPlural, singular: roleSingular },
   basePath: "/admin/cargos",
   columns: [
-    { key: "code", label: codigo, render: (row) => row.code },
-    { key: "label", label: nombreCargo, render: (row) => row.label },
+    { key: "code", label: codeLabel, render: (row) => row.code },
+    { key: "label", label: roleNameLabel, render: (row) => row.label },
     {
       key: "isLeadership",
-      label: esDireccion,
-      render: (row) => (row.isLeadership ? { text: esDireccion, badge: "amarillo" } : null),
+      label: isLeadershipLabel,
+      render: (row) => (row.isLeadership ? { text: isLeadershipLabel, badge: "amarillo" } : null),
     },
     {
       key: "required",
-      label: obligatorio,
-      render: (row) => (row.required ? { text: obligatorio, badge: "naranja" } : null),
+      label: requiredLabel,
+      render: (row) => (row.required ? { text: requiredLabel, badge: "naranja" } : null),
     },
     {
       key: "capabilities",
-      label: capacidades,
+      label: capabilitiesFieldLabel,
       render: (row) => capabilityLabels(row.capabilities),
     },
-    { key: "sortOrder", label: orden, render: (row) => row.sortOrder },
+    { key: "sortOrder", label: sortOrderLabel, render: (row) => row.sortOrder },
     {
       key: "retired",
-      label: retirado,
+      label: retiredLabel,
       render: (row) =>
         row.retired
           ? {
-              text: row.replacedByCode ? `${retirado} → ${row.replacedByCode}` : retirado,
+              text: row.replacedByCode ? `${retiredLabel} → ${row.replacedByCode}` : retiredLabel,
               badge: "paper",
             }
           : null,
@@ -479,21 +492,21 @@ export const rolesResource: ResourceDefinition<CommitteeRoleRow, CommitteeRoleIn
 
 // Etiquetas: marcas libres sobre personas (02-crm.md).
 
-const [etiquetasPlural, etiquetaSingular] = tList("T-422");
-const [nombreEtiqueta, colorEtiqueta] = tList("T-465");
+const [tagsPlural, tagSingular] = tList("T-422");
+const [tagNameLabel, tagColorLabel] = tList("T-465");
 
 export const tagsResource: ResourceDefinition<TagRow, TagInput> = {
   key: "etiquetas",
-  names: { plural: etiquetasPlural, singular: etiquetaSingular },
+  names: { plural: tagsPlural, singular: tagSingular },
   basePath: "/admin/etiquetas",
   columns: [
-    { key: "name", label: nombreEtiqueta, render: (row) => row.name },
-    { key: "color", label: colorEtiqueta, render: (row) => row.color },
+    { key: "name", label: tagNameLabel, render: (row) => row.name },
+    { key: "color", label: tagColorLabel, render: (row) => row.color },
   ],
   schema: tagInputSchema,
   fields: [
-    { name: "name", label: nombreEtiqueta, type: "text", required: true },
-    { name: "color", label: colorEtiqueta, type: "color" },
+    { name: "name", label: tagNameLabel, type: "text", required: true },
+    { name: "color", label: tagColorLabel, type: "color" },
   ],
   list: listTags,
   get: getTag,
@@ -507,8 +520,8 @@ export const tagsResource: ResourceDefinition<TagRow, TagInput> = {
 
 // Segmentos: filtros guardados con conteo y export de personas (con step-up, por /api/export/personas).
 
-const [segmentosPlural, segmentoSingular] = tList("T-424");
-const segmentoCampos = tList("T-468");
+const [segmentsPlural, segmentSingular] = tList("T-424");
+const segmentFieldLabels = tList("T-468");
 const ENTRY_CODES = ["ANY", "NEW", "VETERAN"] as const;
 const CONSENT_CODES = ["ANY", "COMMS_YES", "COMMS_NO", "PHOTO_YES", "MEMORIAL_YES"] as const;
 const entryOptions = optionsOf(ENTRY_CODES, tLabels("T-469", ENTRY_CODES));
@@ -521,59 +534,59 @@ async function segmentFields(): Promise<FieldDefinition[]> {
     listAllTags(),
   ]);
   return [
-    { name: "name", label: segmentoCampos[0], type: "text", required: true },
+    { name: "name", label: segmentFieldLabels[0], type: "text", required: true },
     {
       name: "stages",
-      label: segmentoCampos[1],
+      label: segmentFieldLabels[1],
       type: "multiselect",
       options: stageOptions,
     },
     {
       name: "statuses",
-      label: segmentoCampos[2],
+      label: segmentFieldLabels[2],
       type: "multiselect",
       options: personStatusOptions,
     },
     {
       name: "entry",
-      label: segmentoCampos[3],
+      label: segmentFieldLabels[3],
       type: "select",
       options: entryOptions,
     },
     {
       name: "committeeIds",
-      label: segmentoCampos[4],
+      label: segmentFieldLabels[4],
       type: "multiselect",
       options: namedOptions(committees),
     },
     {
       name: "roleCodes",
-      label: segmentoCampos[5],
+      label: segmentFieldLabels[5],
       type: "multiselect",
       options: codedOptions(roles),
     },
     {
       name: "tagIds",
-      label: segmentoCampos[6],
+      label: segmentFieldLabels[6],
       type: "multiselect",
       options: namedOptions(tags),
     },
     {
       name: "consent",
-      label: segmentoCampos[7],
+      label: segmentFieldLabels[7],
       type: "select",
       options: consentOptions,
     },
-    { name: "program", label: segmentoCampos[8], type: "text" },
+    { name: "program", label: segmentFieldLabels[8], type: "text" },
   ];
 }
 
 export const segmentsResource: ResourceDefinition<SegmentRow, SegmentInput> = {
   key: "segmentos",
-  names: { plural: segmentosPlural, singular: segmentoSingular },
+  names: { plural: segmentsPlural, singular: segmentSingular },
   basePath: "/admin/segmentos",
   columns: [
-    { key: "name", label: segmentoCampos[0], render: (row) => row.name },
+    { key: "name", label: segmentFieldLabels[0], render: (row) => row.name },
     { key: "count", label: t("T-471"), render: (row) => row.count },
     {
       key: "export",
@@ -621,25 +634,31 @@ export const segmentsResource: ResourceDefinition<SegmentRow, SegmentInput> = {
 };
 
 // Horario preferencial (Regl. art. 73; ADR-060): exporte de solo lectura con datos personales.
-const [preferencialPlural, preferencialSingular, nombreCol, ambitoCol, cargoCol] = tList("T-2323");
-const preferencialEmpty = z.object({});
+const [
+  preferentialPlural,
+  preferentialSingular,
+  preferentialNameLabel,
+  preferentialScopeLabel,
+  preferentialRoleLabel,
+] = tList("T-2323");
+const emptyInputSchema = z.object({});
 
 export const preferentialScheduleResource: ResourceDefinition<
   PreferentialRow,
-  z.infer<typeof preferencialEmpty>
+  z.infer<typeof emptyInputSchema>
 > = {
   key: "horario-preferencial",
-  names: { plural: preferencialPlural, singular: preferencialSingular },
+  names: { plural: preferentialPlural, singular: preferentialSingular },
   basePath: "/admin/horario-preferencial",
   columns: [
-    { key: "name", label: nombreCol, render: (row) => row.name },
+    { key: "name", label: preferentialNameLabel, render: (row) => row.name },
     {
       key: "kind",
       label: tList("T-2288")[0],
       render: (row) => preferentialKindLabel(row.kind),
     },
-    { key: "scope", label: ambitoCol, render: (row) => row.scope },
-    { key: "role", label: cargoCol, render: (row) => row.roleLabel },
+    { key: "scope", label: preferentialScopeLabel, render: (row) => row.scope },
+    { key: "role", label: preferentialRoleLabel, render: (row) => row.roleLabel },
   ],
   filters: async () => [
     {
@@ -648,7 +667,7 @@ export const preferentialScheduleResource: ResourceDefinition<
       options: termOptions(await listAllTerms()),
     },
   ],
-  schema: preferencialEmpty,
+  schema: emptyInputSchema,
   fields: [],
   list: async (params) => {
     const term = params.filters.termId
@@ -675,22 +694,22 @@ export const preferentialScheduleResource: ResourceDefinition<
 // Padrinos (ADR-185): ADMIN asigna a cada nuevo del semestre un veterano o un egresado con acceso.
 
 const [
-  padrinosPlural,
-  padrinoSingular,
-  padrinoAhijado,
-  padrinoPadrino,
-  padrinoSemestre,
-  padrinoQuitar,
+  mentorshipsPlural,
+  mentorshipSingular,
+  menteeLabel,
+  mentorLabel,
+  mentorshipTermLabel,
+  removeMentorshipLabel,
 ] = tList("T-5017");
 
 export const mentorshipsResource: ResourceDefinition<MentorshipRow, MentorshipInput> = {
   key: "padrinos",
-  names: { plural: padrinosPlural, singular: padrinoSingular },
+  names: { plural: mentorshipsPlural, singular: mentorshipSingular },
   basePath: "/admin/personas/padrinos",
   columns: [
-    { key: "mentee", label: padrinoAhijado, render: (row) => row.menteeName },
-    { key: "mentor", label: padrinoPadrino, render: (row) => row.mentorName },
-    { key: "term", label: padrinoSemestre, render: (row) => row.termCode },
+    { key: "mentee", label: menteeLabel, render: (row) => row.menteeName },
+    { key: "mentor", label: mentorLabel, render: (row) => row.mentorName },
+    { key: "term", label: mentorshipTermLabel, render: (row) => row.termCode },
   ],
   schema: mentorshipInputSchema,
   fields: async () => {
@@ -698,7 +717,7 @@ export const mentorshipsResource: ResourceDefinition<MentorshipRow, MentorshipIn
     return [
       {
         name: "menteeId",
-        label: padrinoAhijado,
+        label: menteeLabel,
         type: "select",
         required: true,
         lockedOnEdit: true,
@@ -706,7 +725,7 @@ export const mentorshipsResource: ResourceDefinition<MentorshipRow, MentorshipIn
       },
       {
         name: "mentorId",
-        label: padrinoPadrino,
+        label: mentorLabel,
         type: "select",
         required: true,
         options: options.mentors,
@@ -718,7 +737,7 @@ export const mentorshipsResource: ResourceDefinition<MentorshipRow, MentorshipIn
   toFormValues: (row) => ({ menteeId: row.menteeId, mentorId: row.mentorId }),
   create: (actor, input) => runCommand(actor, (ctx) => assignMentor(ctx, input)),
   update: (actor, id, input) => runCommand(actor, (ctx) => reassignMentor(ctx, id, input)),
-  rowActions: [{ key: "remove", label: padrinoQuitar }],
+  rowActions: [{ key: "remove", label: removeMentorshipLabel }],
   runRowAction: async (actor, actionKey, id) => {
     if (actionKey === "remove") await runCommand(actor, (ctx) => removeMentorship(ctx, id));
   },

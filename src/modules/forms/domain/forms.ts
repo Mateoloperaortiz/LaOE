@@ -53,7 +53,7 @@ export const formInputSchema = z
   .transform((input) => ({
     ...input,
     // Un formulario público siempre pide el consentimiento (T-934).
-    consentRequired: input.audience === "PUBLIC" ? true : input.consentRequired,
+    consentRequired: input.audience === "PUBLIC" || input.consentRequired,
   }));
 
 export type FormInput = z.infer<typeof formInputSchema>;
@@ -160,13 +160,15 @@ export const getPublicForm = cache(
   },
 );
 
-async function openFormsWhere(extra: SQL | undefined, now: Date) {
+/** El último formulario abierto que se editó, entre los que cumplen `extra`. */
+async function findOpenForm(extra: SQL | undefined, now: Date): Promise<PublicForm | null> {
   const rows = await getDb()
     .select({ row: form, submissionCount })
     .from(form)
     .where(and(eq(form.status, "OPEN"), extra))
     .orderBy(desc(form.updatedAt));
-  return rows.map((item) => toPublicForm(item, now)).filter((item) => item.state === "OPEN");
+  const forms = rows.map((item) => toPublicForm(item, now));
+  return forms.find((item) => item.state === "OPEN") ?? null;
 }
 
 /** El formulario público abierto que lleva a uno de esos pipelines (la convocatoria de admisión, T-027). */
@@ -178,20 +180,18 @@ export async function findOpenPublicFormForPipelines(
     return null;
   }
   // Drizzle expande un arreglo dentro de `sql` como una lista: `inArray` arma el `in (...)` correcto.
-  const open = await openFormsWhere(
+  return findOpenForm(
     and(eq(form.audience, "PUBLIC"), inArray(sql`${form.actions}->>'pipelineId'`, pipelineIds)),
     now,
   );
-  return open[0] ?? null;
 }
 
 /** El formulario público abierto de prospecto: crea la persona sin pipeline ni edición (T-028, T-868). */
 export async function findOpenProspectForm(now = new Date()): Promise<PublicForm | null> {
-  const open = await openFormsWhere(
+  return findOpenForm(
     sql`${form.audience} = 'PUBLIC' and coalesce(${form.actions}->>'pipelineId', '') = '' and coalesce(${form.actions}->>'editionId', '') = '' and (${form.actions}->>'createPerson')::boolean = true`,
     now,
   );
-  return open[0] ?? null;
 }
 
 /** El formulario abierto con la acción de inscribir a esa edición (T-019). */
@@ -199,8 +199,7 @@ export async function findOpenRegistrationForm(
   editionId: string,
   now = new Date(),
 ): Promise<PublicForm | null> {
-  const open = await openFormsWhere(sql`${form.actions}->>'editionId' = ${editionId}`, now);
-  return open[0] ?? null;
+  return findOpenForm(sql`${form.actions}->>'editionId' = ${editionId}`, now);
 }
 
 function toValues(input: FormInput) {
@@ -299,8 +298,8 @@ export async function setFormFields(
   const parsed = fieldsSchema.safeParse(raw);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    const code = issue?.message.startsWith("T-") ? issue.message : "T-925";
-    throw new DomainError(t(code as "T-925" | "T-926" | "T-927"), String(issue?.path[0] ?? ""));
+    const code = issue?.message === "T-926" || issue?.message === "T-927" ? issue.message : "T-925";
+    throw new DomainError(t(code), String(issue?.path[0] ?? ""));
   }
   await replaceDefinition(ctx, id, "fields", parsed.data, "form.fields-set");
   return parsed.data;
@@ -321,23 +320,21 @@ export async function setFormActions(
 
 /** Cantidad de respuestas de los últimos `days` días por formulario (tablero del admin, T-1042). */
 export async function recentSubmissionCounts(
-  days = 7,
-  now = new Date(),
+  days: number,
 ): Promise<Array<{ formId: string; title: string; slug: string; count: number }>> {
-  const since = new Date(now.getTime() - days * 86_400_000);
-  const rows = await getDb()
-    .select({ formId: form.id, title: form.title, slug: form.slug, n: count(formSubmission.id) })
+  const since = new Date(Date.now() - days * 86_400_000);
+  return getDb()
+    .select({
+      formId: form.id,
+      title: form.title,
+      slug: form.slug,
+      count: count(formSubmission.id),
+    })
     .from(formSubmission)
     .innerJoin(form, eq(form.id, formSubmission.formId))
     .where(sql`${formSubmission.createdAt} >= ${since}`)
     .groupBy(form.id, form.title, form.slug)
     .orderBy(desc(count(formSubmission.id)));
-  return rows.map((row) => ({
-    formId: row.formId,
-    title: row.title,
-    slug: row.slug,
-    count: row.n,
-  }));
 }
 
 /** Formularios por id, para resolver títulos en listados de otros módulos. */

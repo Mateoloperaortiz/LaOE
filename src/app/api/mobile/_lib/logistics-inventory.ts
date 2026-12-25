@@ -37,7 +37,7 @@ import {
 } from "./model";
 
 const path = "/app/inventario";
-function reservation(row: Reservation, own: boolean): MobileRow {
+function reservationRow(row: Reservation): MobileRow {
   const detail = [
     `${formatDateTime(row.startsAt)} · ${formatDateTime(row.endsAt)}`,
     `${t("T-4323")}: ${row.requesterName}`,
@@ -49,15 +49,6 @@ function reservation(row: Reservation, own: boolean): MobileRow {
     title: row.scopeLabel,
     meta: statusLabel(row),
     detail,
-    action:
-      own && row.canCancel
-        ? {
-            id: "inventory.cancel",
-            label: t("T-4325"),
-            values: { reservationId: row.id },
-            fields: [{ name: "reason", label: t("T-4326"), type: "text" }],
-          }
-        : undefined,
   };
 }
 type MemberInventory = Awaited<ReturnType<typeof getMemberInventory>>;
@@ -125,7 +116,16 @@ function ownSection(personId: string, mine: Reservation[]) {
     id: "own",
     title: t("T-4405"),
     rows: mine.map((row) => ({
-      ...reservation(row, row.requesterId === personId),
+      ...reservationRow(row),
+      action:
+        row.requesterId === personId && row.canCancel
+          ? {
+              id: "inventory.cancel",
+              label: t("T-4325"),
+              values: { reservationId: row.id },
+              fields: [{ name: "reason", label: t("T-4326"), type: "text" as const }],
+            }
+          : undefined,
       ...(row.status === "OUT"
         ? { loanReminder: { personId, endsAt: row.endsAt.toISOString() } }
         : {}),
@@ -134,13 +134,13 @@ function ownSection(personId: string, mine: Reservation[]) {
 }
 
 /** Lo que el formulario de reserva necesita del rango elegido. */
-function reservationForm(d: MemberInventory, canReserve: boolean) {
+function reservationForm(inventory: MemberInventory, canReserve: boolean) {
   return {
     kind: "inventory" as const,
-    valid: !!d.range,
-    startsAt: d.startsAt,
-    endsAt: d.endsAt,
-    items: d.items.map(({ id, name, location, box, available }) => ({
+    valid: !!inventory.range,
+    startsAt: inventory.startsAt,
+    endsAt: inventory.endsAt,
+    items: inventory.items.map(({ id, name, location, box, available }) => ({
       id,
       name,
       location,
@@ -148,7 +148,12 @@ function reservationForm(d: MemberInventory, canReserve: boolean) {
       available,
     })),
     sources: canReserve
-      ? d.sources.map(({ value, label, macro, events }) => ({ value, label, macro, events }))
+      ? inventory.sources.map(({ value, label, macro, events }) => ({
+          value,
+          label,
+          macro,
+          events,
+        }))
       : [],
     requestKey: createId(),
   };
@@ -157,13 +162,13 @@ function reservationForm(d: MemberInventory, canReserve: boolean) {
 export async function inventoryScreen(actor: Actor, url: URL) {
   if (url.pathname !== path) return null;
   const context = await getInventoryContext(actor.personId);
-  const d = await getMemberInventory(
+  const inventory = await getMemberInventory(
     actor.personId,
     context,
     url.searchParams.get("desde"),
     url.searchParams.get("hasta"),
   );
-  const own = ownSection(actor.personId, d.mine);
+  const own = ownSection(actor.personId, inventory.mine);
   if (url.searchParams.get("devoluciones") === "1")
     return {
       title: own.title,
@@ -172,13 +177,13 @@ export async function inventoryScreen(actor: Actor, url: URL) {
       ],
       links: [{ id: "inventory", href: path, title: t("T-4407") }],
     };
-  const coordination = "/app/coordinacion",
-    manage = "/admin/inventario";
+  const coordinationPath = "/app/coordinacion";
+  const managementPath = "/admin/inventario";
   return {
     title: t("T-4300"),
     subtitle: t("T-4304"),
     sections: [
-      ...(d.hasCard
+      ...(inventory.hasCard
         ? []
         : [
             {
@@ -190,28 +195,30 @@ export async function inventoryScreen(actor: Actor, url: URL) {
       ...filledSection(
         "approvals",
         tList("T-5189")[0],
-        (await withPendingLines(d)).map(approvalRow),
+        (await withPendingLines(inventory)).map(approvalRow),
       ),
       {
         id: "calendar",
         title: t("T-4320"),
-        rows: d.inRange.length
-          ? d.inRange.map((r) => reservation(r, false))
+        rows: inventory.inRange.length
+          ? inventory.inRange.map(reservationRow)
           : [{ id: "none", title: t("T-4321") }],
       },
       ...(own.rows.length ? [own] : []),
     ],
     links: [
       ...(own.rows.length ? [{ id: "own", href: `${path}?devoluciones=1`, title: own.title }] : []),
-      { id: coordination, title: tList("T-5196")[0], href: coordination },
-      ...(context.canManage ? [{ id: manage, title: t("T-4303"), href: manage }] : []),
+      { id: coordinationPath, title: tList("T-5196")[0], href: coordinationPath },
+      ...(context.canManage
+        ? [{ id: managementPath, title: t("T-4303"), href: managementPath }]
+        : []),
       ...(context.canOperate ? [{ id: deliveryPath, title: t("T-4301"), href: deliveryPath }] : []),
     ],
-    logistics: reservationForm(d, context.canReserve),
+    logistics: reservationForm(inventory, context.canReserve),
   };
 }
 
-function materialInputs(values: Record<string, string>) {
+function parseMaterial(values: Record<string, string>) {
   const [kind, id, extra] = (values.source ?? "").split(":");
   const source = z
     .object({
@@ -250,14 +257,14 @@ function refreshWithDesk() {
 function materialCommand(
   run: (
     actor: Actor,
-    material: ReturnType<typeof materialInputs>,
+    material: ReturnType<typeof parseMaterial>,
     values: Record<string, string>,
   ) => Promise<unknown>,
 ): MobileCommand {
   return {
     path,
     async run(actor, values) {
-      await run(actor, materialInputs(values), values);
+      await run(actor, parseMaterial(values), values);
       refreshWithDesk();
       return rangePath(values);
     },

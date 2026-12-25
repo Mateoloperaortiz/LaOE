@@ -356,7 +356,6 @@ export async function declarePower(
     )
     .limit(1);
   if (existing) {
-    // Un reintento del mismo pedido no registra otra tarjeta; otro poder en la misma base, no se puede.
     if (existing.power === input.power) return { changed: false, useId: existing.id };
     throw new DomainError(t("T-3052", { equipo: team.name, poder: powerName(existing.power) }));
   }
@@ -451,8 +450,8 @@ export async function revertPowerUse(
     t("T-2764"),
   );
   const { matchup } = await lockedMatchup(ctx, competitionId, found.id);
-  const withResult = (await currentResult(ctx, matchup.id)) !== undefined;
-  const started = matchup.startedAt !== null || withResult;
+  const hasResult = (await currentResult(ctx, matchup.id)) !== undefined;
+  const started = matchup.startedAt !== null || hasResult;
   if (started && !operator) throw new DomainError(t("T-3056"));
   const reason = revertReason(input.reason, started);
   await ctx.tx
@@ -466,7 +465,7 @@ export async function revertPowerUse(
     .where(and(eq(competitionPowerUse.id, use.id), eq(competitionPowerUse.status, "ACTIVE")));
   const rescoreReason = t("T-3062", { motivo: reason });
   const rescored =
-    withResult && (await rescoreMatchup(ctx, actor, competitionId, matchup.id, rescoreReason, now));
+    hasResult && (await rescoreMatchup(ctx, actor, competitionId, matchup.id, rescoreReason, now));
   await ctx.audit({
     action: "competition.power.revert",
     entityType: "competition_power_use",

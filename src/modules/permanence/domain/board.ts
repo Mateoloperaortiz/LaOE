@@ -8,9 +8,8 @@ import { loadCommitteeNames } from "./names";
 import { type Distribution, distribution } from "./permanence-pure";
 import { latestComputedAt, listSnapshots } from "./snapshots";
 
-// Panel de la junta (ADR-036): indicadores agregados del término sin nombres ni ids de personas. Se
-// arma con las lecturas existentes de `people`, `participation` y los snapshots; los comités se
-// nombran, las personas nunca.
+// Panel de la junta (ADR-036): indicadores agregados del término, sin nombres ni ids de personas. Los
+// comités sí se nombran.
 
 interface RetentionRow {
   termCode: string;
@@ -76,7 +75,7 @@ function distinct(rows: TermRosterRow[]): Set<string> {
   return new Set(rows.map((row) => row.personId));
 }
 
-function alive(row: TermRosterRow, at: Date): boolean {
+function wasMemberAt(row: TermRosterRow, at: Date): boolean {
   return (row.joinedAt === null || row.joinedAt <= at) && (row.leftAt === null || row.leftAt > at);
 }
 
@@ -118,7 +117,7 @@ function meetingAttendance(
   let eligible = 0;
   let attended = 0;
   for (const meeting of meetings) {
-    eligible += rows.filter((row) => alive(row, meeting.startsAt)).length;
+    eligible += rows.filter((row) => wasMemberAt(row, meeting.startsAt)).length;
     attended += checkInsOf(meeting);
   }
   return percent(attended, eligible);
@@ -173,9 +172,11 @@ export async function boardIndicators(
       const meetings = held.filter(
         (item) => item.category === "COMMITTEE_MEETING" && item.committeeId === committeeId,
       );
-      const { enCamino, enRiesgo, noAlcanza } = distribution(
-        committeeResults.filter((item) => item.committeeId === committeeId),
-      );
+      const {
+        onTrack: enCamino,
+        atRisk: enRiesgo,
+        outOfReach: noAlcanza,
+      } = distribution(committeeResults.filter((item) => item.committeeId === committeeId));
       return {
         committeeId,
         committeeName: committeeName(committeeId),
@@ -207,9 +208,9 @@ export async function boardIndicators(
       active: distinct(roster.filter((row) => row.status === "ACTIVE" && row.leftAt === null)).size,
       newcomers: distinct(roster.filter((row) => row.firstTermId === termId)).size,
       retention: previous?.retention ?? null,
-      enCamino: states.enCamino,
-      enRiesgo: states.enRiesgo,
-      noAlcanza: states.noAlcanza,
+      enCamino: states.onTrack,
+      enRiesgo: states.atRisk,
+      noAlcanza: states.outOfReach,
       meetingAttendance: overallAttendance(committees),
       integrations: integrations.held,
       assemblies: assemblies.held,

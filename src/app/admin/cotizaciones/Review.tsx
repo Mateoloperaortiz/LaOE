@@ -16,7 +16,7 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowUpRightIcon } from "@/shared/ui/icons/ArrowUpRightIcon";
-import { base } from "./access";
+import { QUOTES_PATH } from "./access";
 import { reviewQuoteAction } from "./actions";
 
 type Quote = QuoteWorkspace["quotes"][number];
@@ -57,7 +57,7 @@ function Version({
         )}
         {!previous ? (
           <Link
-            href={withQuery(base, { vista: "proveedores", desde: item.id })}
+            href={withQuery(QUOTES_PATH, { vista: "proveedores", desde: item.id })}
             className="inline-flex min-h-11 items-center"
           >
             {t("T-5686")}
@@ -114,7 +114,7 @@ export function Review({
     role &&
     item.submittedById !== actorId &&
     !item.reviews.some((r) => r.role === role || r.authorId === actorId);
-  const review = withQuery(back, { revision: item.id });
+  const reviewHref = withQuery(back, { revision: item.id });
   return (
     <article className="grid min-w-0 gap-3 py-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -127,14 +127,14 @@ export function Review({
         </strong>
       </div>
       <Version item={item} />
-      {canReview && role ? (
+      {canReview ? (
         <details className="group" open={expanded}>
           <summary className="cursor-pointer py-2 font-semibold text-enlace">
             {open} · {roles[role]}
           </summary>
           <RecordForm
             action={reviewQuoteAction}
-            hidden={{ back: review, committeeId: committee.id, quoteId: item.id }}
+            hidden={{ back: reviewHref, committeeId: committee.id, quoteId: item.id }}
             className="grid min-w-0 gap-4 pt-2"
           >
             <RequiredSelect

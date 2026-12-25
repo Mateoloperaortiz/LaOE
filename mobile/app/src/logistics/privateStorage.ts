@@ -12,7 +12,7 @@ import { changeQueue } from "./hostQueue";
 
 const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 function toBytes(value: string) {
-  // encodeURIComponent supplies UTF-8 on Hermes versions without TextEncoder.
+  // encodeURIComponent da el UTF-8 en las versiones de Hermes sin TextEncoder.
   const binary = encodeURIComponent(value).replace(/%([0-9a-f]{2})/gi, (_match, hex: string) =>
     String.fromCharCode(Number.parseInt(hex, 16)),
   );
@@ -31,7 +31,7 @@ export async function privateStorage(
   const id = namespace === "field" ? `oe.field.queue.${hash}` : `oe.inventory.draft.${hash}`;
   const keyId = `oe.${namespace}.key.${hash}`;
   const lock = `${id}.storage`;
-  async function key(create: boolean) {
+  async function key({ create }: { create: boolean }) {
     const stored = await SecureStore.getItemAsync(keyId, options);
     if (stored) return AESEncryptionKey.import(stored, "base64");
     if (!create) throw new Error("Missing private storage key");
@@ -45,7 +45,10 @@ export async function privateStorage(
       changeQueue(lock, async (): Promise<unknown> => {
         const raw = await AsyncStorage.getItem(id);
         if (raw === null) return null;
-        const data = await aesDecryptAsync(AESSealedData.fromCombined(raw), await key(false));
+        const data = await aesDecryptAsync(
+          AESSealedData.fromCombined(raw),
+          await key({ create: false }),
+        );
         return JSON.parse(fromBytes(data));
       }),
     write: (value: unknown) =>
@@ -56,7 +59,7 @@ export async function privateStorage(
           return;
         }
         const data = toBytes(JSON.stringify(value));
-        const sealed = await aesEncryptAsync(data, await key(true));
+        const sealed = await aesEncryptAsync(data, await key({ create: true }));
         await AsyncStorage.setItem(id, await sealed.combined("base64"));
       }),
   };

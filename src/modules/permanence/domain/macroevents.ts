@@ -52,7 +52,7 @@ export function prepareMacroeventGroupAs(
   actor: Actor,
   eventId: string,
   termId: string,
-  kind: MacroeventGroupKind = "GT_MACROEVENT",
+  kind: MacroeventGroupKind,
 ) {
   return runCommand(actor, (ctx) => prepareMacroeventGroup(ctx, eventId, termId, kind));
 }

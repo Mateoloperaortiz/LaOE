@@ -10,7 +10,7 @@ import { notFoundOnRefusal } from "../../../_ui/not-found-on-refusal";
 import { BudgetPanel } from "../../Budget";
 import { NewBudget } from "../../NewBudget";
 
-export default async function Page({
+export default async function EditionBudgetPage({
   params,
   searchParams,
 }: PageProps<"/app/macroeventos/[editionId]/presupuesto">) {

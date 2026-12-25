@@ -1,5 +1,5 @@
 const localHosts = new Set(["localhost", "127.0.0.1", "10.0.2.2"]);
-function sameHouse(url: URL, origin: string) {
+function isCasaUrl(url: URL, origin: string) {
   if (url.username || url.password) return false;
   const api = new URL(origin);
   if (api.username || api.password) return false;
@@ -28,10 +28,10 @@ export function casaOrigin(configured?: string): string {
 }
 
 /** La firma ya determina el destino. HTTP solo sirve al almacén del simulador local. */
-export function signedStorageUrl(raw: string, backend: string): string | null {
+export function signedStorageUrl(raw: string, origin: string): string | null {
   try {
     const asset = new URL(raw);
-    const api = new URL(backend);
+    const api = new URL(origin);
     const local =
       api.protocol === "http:" &&
       localHosts.has(api.hostname) &&
@@ -64,7 +64,7 @@ export function localRoute(path: unknown): path is string {
 export function attendanceRoute(raw: string, origin: string): string | null {
   try {
     const parsed = new URL(raw.trim(), origin);
-    const allowed = sameHouse(parsed, origin) && !parsed.hash;
+    const allowed = isCasaUrl(parsed, origin) && !parsed.hash;
     const match = /^\/a\/([a-z0-9]{10})\/?$/.exec(parsed.pathname);
     if (!allowed || !match || (parsed.search && !/^\?c=\d{6}$/.test(parsed.search))) return null;
     return `/a/${match[1]}${parsed.search}`;
@@ -85,7 +85,7 @@ export function verifiedDestination(raw: string, origin: string): VerifiedDestin
   }
   try {
     const url = new URL(raw);
-    if (!sameHouse(url, origin)) return null;
+    if (!isCasaUrl(url, origin)) return null;
     const grant = /^\/activar\/([A-Za-z0-9_-]{43})\/?$/.exec(url.pathname);
     if (grant && !url.search && !url.hash) return { kind: "activation", value: grant[1] };
     const attendance = attendanceRoute(raw, origin);
@@ -106,7 +106,7 @@ export function notificationRoute(raw: unknown, origin: string): string | null {
   if (!localRoute(path)) {
     try {
       const url = new URL(path);
-      if (!sameHouse(url, origin) || url.hash) return null;
+      if (!isCasaUrl(url, origin) || url.hash) return null;
       path = url.pathname + url.search;
     } catch {
       return null;

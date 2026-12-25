@@ -22,8 +22,8 @@ import {
   textRow,
 } from "./model";
 
-const trajectory = "/app/yo/trayectoria";
-const handover = "/app/yo/empalme";
+const trajectoryPath = "/app/yo/trayectoria";
+const handoverPath = "/app/yo/empalme";
 
 export async function trajectoryScreen(actor: Actor): Promise<MobileScreen> {
   const items = await listTrajectory(actor.personId);
@@ -152,7 +152,7 @@ export async function handoverScreen(actor: Actor): Promise<MobileScreen> {
 }
 
 export const historyActions: Record<string, MobileCommand> = {
-  "credential.publish": commandAt(trajectory, async (who, v) => {
+  "credential.publish": commandAt(trajectoryPath, async (who, v) => {
     if (
       (v.kind !== "COMMITTEE" && v.kind !== "RECOGNITION") ||
       !v.sourceId ||
@@ -161,11 +161,11 @@ export const historyActions: Record<string, MobileCommand> = {
       throw invalid();
     await publishCredentialAs(who, { kind: v.kind, sourceId: v.sourceId });
   }),
-  "credential.revoke": commandAt(trajectory, async (who, v) => {
+  "credential.revoke": commandAt(trajectoryPath, async (who, v) => {
     if (!v.publicId || v.publicId.length > 64) throw invalid();
     await revokeCredentialAs(who, v.publicId);
   }),
-  "handover.save": commandAt(handover, async (who, v) => {
+  "handover.save": commandAt(handoverPath, async (who, v) => {
     if (!v.committeeId || !v.roleCode || typeof v.body !== "string") throw invalid();
     await saveHandoverAs(who, {
       committeeId: v.committeeId,
@@ -173,14 +173,14 @@ export const historyActions: Record<string, MobileCommand> = {
       body: v.body,
     });
   }),
-  "handover.verify": commandAt(handover, async (who, v) => {
+  "handover.verify": commandAt(handoverPath, async (who, v) => {
     if (!v.committeeId || !v.roleCode) throw invalid();
     await verifyHandoverAs(who, {
       committeeId: v.committeeId,
       roleCode: v.roleCode,
     });
   }),
-  "handover.edition": commandAt(handover, async (who, v, actor) => {
+  "handover.edition": commandAt(handoverPath, async (who, v, actor) => {
     const item = (await myEditionHandovers(actor.personId)).find(
       (e) => e.editionId === v.editionId && e.roleCode === v.roleCode && !e.closed,
     );

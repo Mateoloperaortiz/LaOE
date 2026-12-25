@@ -5,9 +5,9 @@ import {
   assemblyStatusFor,
   findCheckIn,
   hostCheckInAs,
-  listApprovedCheckInsForPersonInTerm,
   listAssemblyRepresentation,
-  listExcusedCheckInsForPersonInTerm,
+  listAttendedOccasionIdsForPersonInTerm,
+  listExcusedOccasionIdsForPersonInTerm,
 } from "@/modules/participation";
 import { listEntriesFor } from "@/modules/participation/domain/ledger";
 import { setRepresentativeAs } from "@/modules/people";
@@ -68,7 +68,7 @@ describe("asistencia parcial y excusa independiente", () => {
       ordinaryAttended: 0,
       attendedTotal: 0,
     });
-    expect(await listApprovedCheckInsForPersonInTerm(f.personId, f.termId)).toEqual([]);
+    expect(await listAttendedOccasionIdsForPersonInTerm(f.personId, f.termId)).toEqual([]);
     expect(await listEntriesFor(f.personId, f.termId)).toEqual([]);
   });
 
@@ -122,8 +122,10 @@ describe("asistencia parcial y excusa independiente", () => {
       ordinaryAttended: 0,
       attendedTotal: 0,
     });
-    expect(await listApprovedCheckInsForPersonInTerm(f.personId, f.termId)).toEqual([]);
-    expect(await listExcusedCheckInsForPersonInTerm(f.personId, f.termId)).toEqual([f.assembly.id]);
+    expect(await listAttendedOccasionIdsForPersonInTerm(f.personId, f.termId)).toEqual([]);
+    expect(await listExcusedOccasionIdsForPersonInTerm(f.personId, f.termId)).toEqual([
+      f.assembly.id,
+    ]);
     expect(await listEntriesFor(f.personId, f.termId)).toEqual([]);
   });
 

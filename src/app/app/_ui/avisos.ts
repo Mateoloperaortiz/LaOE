@@ -1,8 +1,8 @@
 import type { Notice } from "@/modules/permanence";
 import { t } from "@/shared/copy";
-import { formatDate, formatDateTime, formatDay } from "@/shared/lib/dates";
+import { formatDateTime, formatDay } from "@/shared/lib/dates";
 
-// Avisos de permanencia en Mi OE (ADR-036): los mismos textos del push, con título y cuerpo unidos.
+// Los avisos de permanencia en Mi OE (ADR-036), con los mismos textos del push.
 
 const NOTICE_TEXTS = {
   MID_TERM: "T-184",
@@ -33,14 +33,14 @@ function noticeDate(value: string | number | undefined): string {
   return value.includes("T") ? formatDateTime(new Date(value)) : formatDay(value);
 }
 
-/** Texto de un aviso: título y cuerpo de T-183 a T-188 unidos con un punto. */
+/** El texto de un aviso: el « · » que en el push separa título y cuerpo va aquí como un punto. */
 export function noticeText(notice: Notice, committeeNames: ReadonlyMap<string, string>): string {
   if (notice.kind === "MANDATORY_ASSEMBLY") {
     const startsAt = new Date(String(notice.values.fecha));
-    const [día, hora] = formatDateTime(startsAt).split(", ");
+    const [day = "", time = ""] = formatDateTime(startsAt).split(", ");
     return t("T-183", {
-      día: día ?? formatDate(startsAt),
-      hora: hora ?? "",
+      día: day,
+      hora: time,
       lugar: String(notice.values.lugar ?? notice.values.asamblea ?? ""),
     }).replace(" · ", ". ");
   }

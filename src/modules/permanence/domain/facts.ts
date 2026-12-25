@@ -3,10 +3,10 @@ import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import {
   assemblyAdjustmentsFor,
-  listApprovedCheckInsForPersonInTerm,
   listApprovedCheckInsForTerm,
-  listExcusedCheckInsForPersonInTerm,
+  listAttendedOccasionIdsForPersonInTerm,
   listExcusedCheckInsForTerm,
+  listExcusedOccasionIdsForPersonInTerm,
   listOccasionsForTerm,
   termAssemblyRequirement,
 } from "@/modules/participation";
@@ -61,7 +61,7 @@ export async function loadPermanenceConfig(
   };
 }
 
-async function loadGroups(termId: string, db: Executor = getDb()): Promise<GroupFact[]> {
+async function loadGroups(termId: string, db: Executor): Promise<GroupFact[]> {
   const groups = await db
     .select({
       id: workGroup.id,
@@ -268,7 +268,7 @@ export async function loadPeopleFacts(
     termId,
     personIds,
     db,
-    listApprovedCheckInsForPersonInTerm,
+    listAttendedOccasionIdsForPersonInTerm,
     listApprovedCheckInsForTerm,
   );
   // Ocasiones con excusa aceptada (ADR-060): no cuentan como falta.
@@ -276,17 +276,19 @@ export async function loadPeopleFacts(
     termId,
     personIds,
     db,
-    listExcusedCheckInsForPersonInTerm,
+    listExcusedOccasionIdsForPersonInTerm,
     listExcusedCheckInsForTerm,
   );
   // Sanciones vivas al cerrar el término.
   const warned = await listExpulsionWarnings(facts.term.endsOn, ids, db);
   const records = await loadOwnRecords(termId, ids, db);
   // La misma función que usa `participation` para su mesa de asambleas (ADR-123).
-  const fallback: AssemblyRequirementFact = termAssemblyRequirement(facts.term, facts.occasions);
+  const termRequirement: AssemblyRequirementFact = termAssemblyRequirement(
+    facts.term,
+    facts.occasions,
+  );
   const adjustments = await assemblyAdjustmentsFor(termId, ids, db);
-  return ids.map((personId) => {
-    const rows = roster.get(personId) ?? [];
+  return [...roster].map(([personId, rows]) => {
     const standing = personStanding(rows);
     const adjustment = standing.status === "ACTIVE" ? adjustments.get(personId) : undefined;
     return {
@@ -313,10 +315,10 @@ export async function loadPeopleFacts(
         ? {
             ...adjustment,
             requiredRunoffs: adjustment.requiresRunoff
-              ? Math.max(1, fallback.requiredRunoffs ?? 0)
+              ? Math.max(1, termRequirement.requiredRunoffs ?? 0)
               : 0,
           }
-        : fallback,
+        : termRequirement,
     };
   });
 }

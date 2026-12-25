@@ -28,7 +28,7 @@ import { marketState, poolByOption } from "./betting-pure";
 import { type JuryTeamResult, juryRanking } from "./jury-pure";
 import type { PowerDetail } from "./powers-pure";
 import { type JudgeMatchupPowers, judgePowers } from "./powers-reads";
-import { publicTeamLookup } from "./public-team-pure";
+import { type PublicTeam, publicTeamLookup } from "./public-team-pure";
 import { type RouteStop, toRouteStops } from "./route-pure";
 import { type RubricLevel, rubricLevel, rubricTotal, THE_CHALLENGE_RUBRIC } from "./rubric-pure";
 import { type Day, nextPendingRotation, toSchedule } from "./schedule-pure";
@@ -267,8 +267,8 @@ export interface MatchupView {
   id: string;
   rotationId: string;
   base: { id: string; name: string; kind: BaseKind; location: string | null; orderIndex: number };
-  teamA: { id: string; number: number; name: string; color: string | null };
-  teamB: { id: string; number: number; name: string; color: string | null };
+  teamA: PublicTeam & { id: string };
+  teamB: PublicTeam & { id: string };
   /** El resultado de la cancha. */
   outcome: Outcome | null;
   /** El resultado oficial: con poderes puede diferir del de la cancha (ADR-098). */
@@ -457,10 +457,10 @@ export async function getLiveRotations(
     .from(competitionRotation)
     .where(eq(competitionRotation.competitionId, competitionId));
   const current = rotations.find((rotation) => rotation.status === "ACTIVE");
-  const next = nextPendingRotation(rotations) ?? undefined;
+  const next = nextPendingRotation(rotations);
   const ids = [current?.id, next?.id].filter((id): id is string => Boolean(id));
   const matchups = await matchupsOf(ids);
-  const view = (rotation: RotationRow | undefined) =>
+  const view = (rotation: RotationRow | null | undefined) =>
     rotation
       ? { ...rotation, matchups: matchups.filter((item) => item.rotationId === rotation.id) }
       : null;
@@ -751,7 +751,7 @@ export async function listAnnouncements(
     .where(
       and(
         eq(competitionAnnouncement.competitionId, competitionId),
-        ...(onlyActive ? [eq(competitionAnnouncement.active, true)] : []),
+        onlyActive ? eq(competitionAnnouncement.active, true) : undefined,
       ),
     )
     .orderBy(desc(competitionAnnouncement.createdAt));

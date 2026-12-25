@@ -1,53 +1,51 @@
-import { Imagen } from "@/modules/content";
+import { MediaImage } from "@/modules/content";
 import type { PublicEdition } from "@/modules/events";
-import { Cartel, type CartelVariante } from "@/shared/brand";
+import { Cartel, type CartelVariant } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
-import { EnlaceTarjeta } from "./EnlaceTarjeta";
-import type { EventoConPortada } from "./eventos";
+import { CardLink } from "./EnlaceTarjeta";
+import type { EventWithCover } from "./eventos";
 
 type Props = {
-  evento: EventoConPortada;
-  proxima: PublicEdition | null;
-  variante: CartelVariante;
-  nivel: "h2" | "h3";
+  event: EventWithCover;
+  nextEdition: PublicEdition | null;
+  variant: CartelVariant;
+  level: "h2" | "h3";
 };
 
-// Tarjeta de un evento: portada si la tiene, cartel tipográfico si no; la próxima edición o
-// "Fecha por confirmar".
-export function EventoTarjeta({ evento, proxima, variante, nivel }: Props) {
-  const eyebrow = proxima ? `${t("T-311")} · ${formatDate(proxima.startsAt)}` : t("T-021");
-  const Titulo = nivel;
-  const enlace = <EnlaceTarjeta href={`/eventos/${evento.slug}`}>{evento.name}</EnlaceTarjeta>;
-  if (evento.portada) {
+export function EventCard({ event, nextEdition, variant, level }: Props) {
+  const eyebrow = nextEdition ? `${t("T-311")} · ${formatDate(nextEdition.startsAt)}` : t("T-021");
+  const Heading = level;
+  const link = <CardLink href={`/eventos/${event.slug}`}>{event.name}</CardLink>;
+  if (event.cover) {
     return (
       <article className="relative flex flex-col gap-3">
-        <Imagen
-          asset={evento.portada}
-          alt={t("T-315", { título: evento.name })}
+        <MediaImage
+          asset={event.cover}
+          alt={t("T-315", { título: event.name })}
           sizes="(min-width: 1024px) 380px, (min-width: 640px) 50vw, 100vw"
           className="aspect-video w-full rounded-[var(--radius-cartel)] border border-borde object-cover"
         />
         <p className="eyebrow text-tinta-suave">{eyebrow}</p>
-        <Titulo className="text-display-md">{enlace}</Titulo>
-        {evento.summary ? <p className="max-w-prose">{evento.summary}</p> : null}
+        <Heading className="text-display-md">{link}</Heading>
+        {event.summary ? <p className="max-w-prose">{event.summary}</p> : null}
       </article>
     );
   }
   return (
     <Cartel
-      className={proxima ? "portal-poster" : "portal-poster portal-poster-compacto"}
-      variante={variante}
-      nivel={nivel}
+      className={nextEdition ? "portal-poster" : "portal-poster portal-poster-compacto"}
+      variant={variant}
+      level={level}
       eyebrow={
         <span className="flex items-start justify-between gap-2">
           {eyebrow}
           <ArrowRightIcon size={18} />
         </span>
       }
-      titulo={enlace}
-      {...(evento.summary ? { subtitulo: evento.summary } : {})}
+      title={link}
+      subtitle={event.summary}
     />
   );
 }

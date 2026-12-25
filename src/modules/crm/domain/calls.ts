@@ -198,7 +198,7 @@ export async function createCall(ctx: CommandContext, input: CallInput): Promise
     after: values,
   });
   if (input.status === "OPEN") {
-    await emitCallOpened(ctx, row.id, input);
+    await emitCallOpened(ctx, row.id, values);
   }
   return row;
 }
@@ -207,9 +207,7 @@ export async function createCall(ctx: CommandContext, input: CallInput): Promise
 async function emitCallOpened(
   ctx: CommandContext,
   id: string,
-  values: Pick<CallRecord, "termId" | "groupId" | "title" | "closesAt"> & {
-    capacity?: number | null | undefined;
-  },
+  values: Pick<CallRecord, "termId" | "groupId" | "title" | "closesAt" | "capacity">,
 ): Promise<void> {
   await ctx.emit(
     eventOf(
@@ -220,7 +218,7 @@ async function emitCallOpened(
         groupId: values.groupId,
         title: values.title,
         closesAt: values.closesAt.toISOString(),
-        capacity: values.capacity ?? null,
+        capacity: values.capacity,
         actorId: ctx.actor.personId,
       },
       { dedupeKey: `call-opened:${id}` },
@@ -244,7 +242,7 @@ export async function updateCall(ctx: CommandContext, id: string, input: CallInp
   // Abrir desde el formulario de edición es abrir (ADR-118): sale el mismo evento que con el botón
   // «Abrir». Guardar una convocatoria que ya estaba abierta no lo repite.
   if (before.status !== "OPEN" && input.status === "OPEN") {
-    await emitCallOpened(ctx, id, input);
+    await emitCallOpened(ctx, id, values);
   }
 }
 
@@ -380,7 +378,7 @@ export async function applyToCallAs(
     throw new DomainError(t("T-900", { grupo: call.title }));
   }
   const answered = await answerCallForm(call.formId, rawAnswers);
-  const who = requireFound(await getPersonRecord(actor.personId));
+  const person = requireFound(await getPersonRecord(actor.personId));
   // Solo frena a quien quedaría aceptado de una vez: la lista de espera y la selección manual se
   // comprueban al aceptar.
   const blocker = await askGroup(context, call.groupId, actor.personId);
@@ -405,9 +403,9 @@ export async function applyToCallAs(
       ? await createSubmission(ctx, {
           ...answered,
           personId: actor.personId,
-          email: who.email,
-          firstName: who.firstName,
-          lastName: who.lastName,
+          email: person.email,
+          firstName: person.firstName,
+          lastName: person.lastName,
           consentAcceptedAt: null,
           ip: actor.ip ?? null,
         })
@@ -500,8 +498,6 @@ export async function decideEntryAs(
     await emitEntryChanged(ctx, locked, entry.personId, status);
   });
 }
-
-// Wrappers con transacción para las páginas.
 
 export function setCallStatusAs(
   actor: Actor,

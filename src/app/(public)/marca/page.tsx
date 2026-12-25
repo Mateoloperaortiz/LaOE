@@ -3,14 +3,14 @@ import { notFound } from "next/navigation";
 import {
   BarraTitulo,
   Cartel,
-  type CartelVariante,
+  type CartelVariant,
+  CommitteeLogo,
+  DecorativeIsotype,
   Elemento,
-  type ElementoTipo,
+  type ElementoKind,
   FEED_VARIANTS,
   feedVariant,
   Insignia,
-  IsotipoDecorativo,
-  LogoComite,
   LogoOE,
   Numeral,
   SelloOE,
@@ -23,8 +23,8 @@ import { WorkComponents, type WorkParams } from "./_ui/WorkComponents";
 
 export const metadata: Metadata = { title: "Muestrario de marca", robots: { index: false } };
 
-const VARIANTES: CartelVariante[] = ["paper", "azul", "amarillo", "naranja", "navy"];
-const ELEMENTOS: ElementoTipo[] = [
+const VARIANTS: CartelVariant[] = ["paper", "azul", "amarillo", "naranja", "navy"];
+const ELEMENTS: ElementoKind[] = [
   "estrella",
   "destello",
   "asterisco",
@@ -35,7 +35,7 @@ const ELEMENTOS: ElementoTipo[] = [
   "bucle-doble",
   "espiral",
 ];
-const COLORES = [
+const COLORS = [
   ["oe-navy", "bg-oe-navy"],
   ["oe-blue", "bg-oe-blue"],
   ["oe-sky", "bg-oe-sky"],
@@ -48,10 +48,10 @@ const COLORES = [
   ["oe-cream", "bg-oe-cream"],
   ["oe-ink", "bg-oe-ink"],
 ] as const;
-const COMITES = ["a3", "pixel", "cigma", "gemis", "eco", "vision"];
+const COMMITTEE_SLUGS = ["a3", "pixel", "cigma", "gemis", "eco", "vision"];
 
 function PendingCopy() {
-  const pendientes = (Object.keys(textos) as (keyof typeof textos)[]).filter((code) =>
+  const pendingCodes = (Object.keys(textos) as (keyof typeof textos)[]).filter((code) =>
     copyStatus(code).startsWith("Pendiente"),
   );
   return (
@@ -60,11 +60,11 @@ function PendingCopy() {
         Textos pendientes
       </BarraTitulo>
       <p className="max-w-prose">
-        {pendientes.length} textos del inventario siguen marcados como pendientes; el código muestra
-        su propuesta o nada, nunca inventa.
+        {pendingCodes.length} textos del inventario siguen marcados como pendientes; el código
+        muestra su propuesta o nada, nunca inventa.
       </p>
       <ul className="grid list-none gap-1 p-0 text-sm sm:grid-cols-2">
-        {pendientes.map((code) => (
+        {pendingCodes.map((code) => (
           <li key={code}>
             <code>{code}</code> · {textos[code].where}
           </li>
@@ -76,7 +76,7 @@ function PendingCopy() {
 }
 
 // Muestrario de la línea gráfica para revisar cada pieza contra docs/07-marca.md. Solo en desarrollo.
-export default async function MarcaPage({ searchParams }: PageProps<"/marca">) {
+export default async function BrandPage({ searchParams }: PageProps<"/marca">) {
   if (process.env.NODE_ENV === "production") {
     notFound();
   }
@@ -100,10 +100,10 @@ export default async function MarcaPage({ searchParams }: PageProps<"/marca">) {
 
       <Sample color="azul" title="Color">
         <ul className="grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 lg:grid-cols-6">
-          {COLORES.map(([nombre, clase]) => (
-            <li key={nombre} className="flex flex-col gap-2">
-              <span className={`block h-16 rounded-lg border border-borde ${clase}`} />
-              <code className="text-xs">{nombre}</code>
+          {COLORS.map(([name, className]) => (
+            <li key={name} className="flex flex-col gap-2">
+              <span className={`block h-16 rounded-lg border border-borde ${className}`} />
+              <code className="text-xs">{name}</code>
             </li>
           ))}
         </ul>
@@ -118,31 +118,31 @@ export default async function MarcaPage({ searchParams }: PageProps<"/marca">) {
         </p>
         <p className="eyebrow">Etiqueta pequeña con espaciado amplio</p>
         <div className="flex items-end gap-6">
-          <Numeral valor={1} className="text-display-xl" />
-          <Numeral valor={2} className="text-display-xl" />
-          <Numeral valor={3} className="text-display-xl" />
+          <Numeral value={1} className="text-display-xl" />
+          <Numeral value={2} className="text-display-xl" />
+          <Numeral value={3} className="text-display-xl" />
         </div>
       </Sample>
 
       <Sample color="naranja" title="Carteles">
         <ul className="grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
-          {VARIANTES.map((variante) => (
-            <li key={variante}>
+          {VARIANTS.map((variant) => (
+            <li key={variant}>
               <Cartel
-                variante={variante}
-                nivel="h3"
-                titulo={variante}
-                subtitulo="Con textura e isotipo"
+                variant={variant}
+                level="h3"
+                title={variant}
+                subtitle="Con textura e isotipo"
               />
             </li>
           ))}
           <li>
             <Cartel
-              variante="azul"
-              nivel="h3"
-              titulo="Con logo"
-              comite={{ slug: "a3", name: "A3" }}
-              isotipo={false}
+              variant="azul"
+              level="h3"
+              title="Con logo"
+              committee={{ slug: "a3", name: "A3" }}
+              isotype={false}
             />
           </li>
         </ul>
@@ -153,13 +153,13 @@ export default async function MarcaPage({ searchParams }: PageProps<"/marca">) {
 
       <Sample color="sky" title="Elementos gráficos">
         <ul className="grid list-none grid-cols-3 gap-6 p-0 sm:grid-cols-5 lg:grid-cols-9">
-          {ELEMENTOS.map((tipo, index) => (
-            <li key={tipo} className="flex flex-col items-center gap-2">
+          {ELEMENTS.map((element, index) => (
+            <li key={element} className="flex flex-col items-center gap-2">
               <Elemento
-                tipo={tipo}
-                className={`size-20 ${index % 3 === 0 ? "text-oe-orange" : index % 3 === 1 ? "text-oe-blue" : "text-oe-yellow"}`}
+                kind={element}
+                className={`size-20 ${["text-oe-orange", "text-oe-blue", "text-oe-yellow"][index % 3]}`}
               />
-              <code className="text-xs">{tipo}</code>
+              <code className="text-xs">{element}</code>
             </li>
           ))}
         </ul>
@@ -171,23 +171,23 @@ export default async function MarcaPage({ searchParams }: PageProps<"/marca">) {
           <span className="rounded-xl bg-oe-navy p-4 text-oe-paper">
             <LogoOE height={140} />
           </span>
-          <IsotipoDecorativo size={120} className="opacity-30" />
-          {COMITES.map((slug) => (
-            <LogoComite key={slug} slug={slug} name={slug.toUpperCase()} size={72} />
+          <DecorativeIsotype size={120} className="opacity-30" />
+          {COMMITTEE_SLUGS.map((slug) => (
+            <CommitteeLogo key={slug} slug={slug} name={slug.toUpperCase()} size={72} />
           ))}
         </div>
       </Sample>
 
       <Sample color="yellow-soft" title="Insignias y sello">
         <div className="flex flex-wrap gap-2">
-          <Insignia fondo="amarillo">Activo</Insignia>
-          <Insignia fondo="azul">General de A3</Insignia>
-          <Insignia fondo="naranja">Nuevo</Insignia>
-          <Insignia fondo="navy">Honorario</Insignia>
-          <Insignia fondo="sky">En licencia</Insignia>
-          <Insignia fondo="paper">Retirado</Insignia>
+          <Insignia background="amarillo">Activo</Insignia>
+          <Insignia background="azul">General de A3</Insignia>
+          <Insignia background="naranja">Nuevo</Insignia>
+          <Insignia background="navy">Honorario</Insignia>
+          <Insignia background="sky">En licencia</Insignia>
+          <Insignia background="paper">Retirado</Insignia>
         </div>
-        <SelloOE tamano="lg" />
+        <SelloOE size="lg" />
       </Sample>
 
       <FunctionalLayer />

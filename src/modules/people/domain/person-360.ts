@@ -52,7 +52,7 @@ async function loadPerson360(id: string): Promise<Person360 | null> {
     return null;
   }
   const [
-    [first],
+    [membershipRow],
     events,
     committeesByTerm,
     appointments,
@@ -105,11 +105,13 @@ async function loadPerson360(id: string): Promise<Person360 | null> {
     .sort((a, b) => startsOn(a.termId).localeCompare(startsOn(b.termId)));
   return {
     person: who,
-    membership: first
+    membership: membershipRow
       ? {
-          ...first,
-          firstTermCode: termById.get(first.firstTermId)?.code ?? "",
-          lastTermCode: first.lastTermId ? (termById.get(first.lastTermId)?.code ?? null) : null,
+          ...membershipRow,
+          firstTermCode: termById.get(membershipRow.firstTermId)?.code ?? "",
+          lastTermCode: membershipRow.lastTermId
+            ? (termById.get(membershipRow.lastTermId)?.code ?? null)
+            : null,
         }
       : null,
     events,

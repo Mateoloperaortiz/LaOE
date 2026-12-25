@@ -41,7 +41,7 @@ function googleConfig() {
   };
 }
 
-function accepted(status: number): void {
+function assertAccepted(status: number): void {
   if (status < 200 || status >= 300) {
     // Nunca incluir el cuerpo remoto: puede repetir nombre, QR o claves.
     throw new WalletError("PROVIDER_HTTP", `Google Wallet respondió HTTP ${status}`, status);
@@ -64,11 +64,11 @@ async function upsertRemote(
   const existing = await googleWalletRequest("GET", path);
   if (existing.status === 404) {
     const inserted = await googleWalletRequest("POST", `/${collection}`, body);
-    if (inserted.status !== 409) return accepted(inserted.status);
+    if (inserted.status !== 409) return assertAccepted(inserted.status);
   } else {
-    accepted(existing.status);
+    assertAccepted(existing.status);
   }
-  accepted((await googleWalletRequest(update, path, body)).status);
+  assertAccepted((await googleWalletRequest(update, path, body)).status);
 }
 
 /** Solo se memoiza una clase asegurada con éxito. */
@@ -111,7 +111,7 @@ async function expirePass(tx: Tx, pass: GooglePass): Promise<void> {
   const { status } = await googleWalletRequest("PATCH", objectPath(pass.externalId), {
     state: "EXPIRED",
   });
-  if (status !== 404) accepted(status);
+  if (status !== 404) assertAccepted(status);
   await markRevoked(tx, pass);
 }
 
@@ -121,7 +121,7 @@ async function erasePass(tx: Tx, pass: GooglePass, classId: string): Promise<voi
     objectPath(pass.externalId),
     buildGoogleTombstone(pass.externalId, classId),
   );
-  if (status !== 404) accepted(status);
+  if (status !== 404) assertAccepted(status);
   await tx.delete(walletPass).where(eq(walletPass.id, pass.id));
 }
 
@@ -242,7 +242,7 @@ export async function refreshGooglePass(personId: string): Promise<void> {
       }),
     );
     if (result.status === 404) return markRevoked(tx, pass);
-    accepted(result.status);
+    assertAccepted(result.status);
     const now = new Date();
     await tx
       .update(walletPass)

@@ -13,13 +13,13 @@ export const contentType = OG_CONTENT_TYPE;
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const comite = isCommitteeSlug(slug) ? await getPublishedCommittee(slug) : null;
+  const committee = isCommitteeSlug(slug) ? await getPublishedCommittee(slug) : null;
   return recordImage(
-    comite && {
-      key: comite.slug,
+    committee && {
+      key: committee.slug,
       eyebrow: t("T-309"),
-      titulo: comite.name,
-      subtitulo: excerpt(comite.presentation ?? "", 140),
+      title: committee.name,
+      subtitle: excerpt(committee.presentation ?? "", 140),
     },
   );
 }

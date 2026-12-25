@@ -51,13 +51,14 @@ function writeCollapsed(collapsed: boolean) {
 }
 
 function CollapseButton({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-  const [recoger, mostrar] = tList("T-5042");
+  const [collapse, expand] = tList("T-5042");
+  const label = collapsed ? expand : collapse;
   return (
     <button
       type="button"
       className="admin-collapse"
-      aria-label={collapsed ? mostrar : recoger}
-      title={collapsed ? mostrar : recoger}
+      aria-label={label}
+      title={label}
       onClick={onToggle}
     >
       {collapsed ? (
@@ -144,7 +145,7 @@ export function AdminShell({
     drawer.current?.showModal();
     setMenuOpen(true);
   }
-  function closeMenu() {
+  function closeDrawer() {
     drawer.current?.close();
   }
   useEffect(() => {
@@ -198,7 +199,7 @@ export function AdminShell({
             </button>
             <span className="admin-topbar-label">{t("T-236")}</span>
             <div className="admin-utilities">
-              <CreateMenu items={createItems} label={t("T-4897")} />
+              <CreateMenu items={createItems} />
               <FavoriteToggle />
               {desk}
               <AreaSwitch to="member" />
@@ -221,7 +222,7 @@ export function AdminShell({
         >
           <header className="admin-drawer-header">
             <span id="admin-menu-title">{t("T-236")}</span>
-            <button type="button" onClick={closeMenu}>
+            <button type="button" onClick={closeDrawer}>
               {t("T-291")}
             </button>
           </header>
@@ -231,7 +232,7 @@ export function AdminShell({
               groups={groups}
               showHome={showHome}
               initialOpen={drawerSpace}
-              onNavigate={closeMenu}
+              onNavigate={closeDrawer}
               fieldMode
             />
           ) : null}

@@ -11,8 +11,8 @@ import { committeeRole } from "../schema";
 import { capabilitySchema, parseCapabilities } from "./capabilities";
 import type { CommitteeRoleRow } from "./committee-memberships";
 
-// Catálogo editable de cargos dentro del comité (ADR-029): sembrado por la migración 0001 y, desde
-// ADR-058 (migración 0015), con cargos obligatorios y capacidades por cargo.
+// Catálogo editable de cargos dentro del comité, con cargos obligatorios y capacidades por cargo
+// (ADR-058).
 
 export const committeeRoleInputSchema = z.object({
   code: z
@@ -29,7 +29,7 @@ export const committeeRoleInputSchema = z.object({
     .array(capabilitySchema)
     .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") })
     .default([])
-    .transform((values) => parseCapabilities(values)),
+    .transform(parseCapabilities),
   sortOrder: z.coerce.number().int().min(0).max(999).default(50),
   /** Retirado del catálogo de comités (ADR-060): no se ofrece al nombrar y el roster lo traduce. */
   retired: z.boolean().default(false),

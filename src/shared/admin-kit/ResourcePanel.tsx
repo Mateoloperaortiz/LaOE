@@ -10,7 +10,7 @@ type Props = {
   children: ReactNode;
 };
 
-// La URL sigue siendo la fuente de verdad. El dialog aporta modalidad y navegación por teclado.
+// La URL es la fuente de verdad; el dialog solo aporta modalidad y navegación por teclado.
 export function ResourcePanel({ title, closeHref, closeLabel, children }: Props) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -52,9 +52,9 @@ export function ResourcePanel({ title, closeHref, closeLabel, children }: Props)
         if (target) {
           target.focus({ preventScroll: true });
         } else {
-          const title = document.querySelector<HTMLElement>("main h1");
-          title?.setAttribute("tabindex", "-1");
-          title?.focus({ preventScroll: true });
+          const pageTitle = document.querySelector<HTMLElement>("main h1");
+          pageTitle?.setAttribute("tabindex", "-1");
+          pageTitle?.focus({ preventScroll: true });
         }
       });
     };

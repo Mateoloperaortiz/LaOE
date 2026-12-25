@@ -168,8 +168,6 @@ export async function deleteMessagesFor(personId: string): Promise<number> {
   return rows.length;
 }
 
-// Registro de mensajes del admin: cada envío con su persona, canal, tipo y campaña.
-
 export interface MessageAdminRow extends MessageView {
   personId: string;
   personName: string;

@@ -8,7 +8,7 @@ import type { SudokuDifficulty } from "./sudoku-types";
 export const SUDOKU_RULES_VERSION = "9x9-sfc32-v1";
 export const SUDOKU_DIFFICULTIES = ["EASY", "MEDIUM", "HARD"] as const;
 
-/** GH Points por dificultad: sin ayudas y con ayudas. Atados a la versión de reglas, no configuración. */
+/** Puntos gamer por dificultad: sin ayudas y con ayudas. Atados a la versión de reglas, no configuración. */
 export const SUDOKU_REWARDS: Record<SudokuDifficulty, readonly [plain: number, assisted: number]> =
   {
     EASY: [2, 1],

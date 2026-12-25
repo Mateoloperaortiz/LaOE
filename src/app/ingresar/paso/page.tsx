@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: t("T-2141"), robots: { index: false }
 
 // Step-up (ADR-051): la contraseña propia antes de una acción sensible del admin; el código al
 // correo queda como alternativa.
-export default async function PasoPage({ searchParams }: PageProps<"/ingresar/paso">) {
+export default async function StepUpPage({ searchParams }: PageProps<"/ingresar/paso">) {
   const params = await searchParams;
   const next = safeNextPath(params.next, "/admin");
   const actor = await getActor();

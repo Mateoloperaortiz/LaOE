@@ -9,7 +9,7 @@ export function supportsAppleWallet() {
   return wallet?.canAddPasses() === true;
 }
 export async function presentPass(uri: string) {
-  if (!wallet || !wallet.canAddPasses()) return false;
+  if (!wallet?.canAddPasses()) return false;
   await wallet.presentPass(uri);
   return true;
 }

@@ -13,13 +13,13 @@ export const contentType = OG_CONTENT_TYPE;
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const pagina = isSlug(slug) ? await findPublicPage(slug) : null;
+  const page = isSlug(slug) ? await findPublicPage(slug) : null;
   return recordImage(
-    pagina && {
-      key: pagina.slug,
+    page && {
+      key: page.slug,
       eyebrow: t("T-036"),
-      titulo: pagina.title,
-      subtitulo: pagina.status === "PUBLISHED" ? excerpt(pagina.body, 140) : null,
+      title: page.title,
+      subtitle: page.status === "PUBLISHED" ? excerpt(page.body, 140) : null,
     },
   );
 }

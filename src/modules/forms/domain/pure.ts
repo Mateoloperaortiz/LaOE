@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { normalizePhone } from "@/modules/people";
 
-// Formularios propios sin I/O (ADR-013, ADR-037): esquema de campos y de acciones, validación de las
-// respuestas por tipo, estado de apertura y constantes del rate limit. Los textos de error viajan como
-// códigos de copy (T-853 a T-857) y los resuelve quien pinta.
+// Formularios propios sin I/O (ADR-013, ADR-037). Los textos de error viajan como códigos de copy y
+// los resuelve quien pinta.
 
 export const FIELD_TYPES = [
   "TEXT",
@@ -119,13 +118,9 @@ type AnswersResult =
   | { ok: true; answers: Record<string, AnswerValue> }
   | { ok: false; errors: Record<string, string> };
 
-const email = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
-const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const PHONE_VALUE = /^\+?[\d\s().-]{7,20}$/;
-
-function readText(raw: unknown): string {
-  return typeof raw === "string" ? raw.trim() : "";
-}
 
 function readList(raw: unknown): string[] {
   if (Array.isArray(raw)) {
@@ -134,8 +129,8 @@ function readList(raw: unknown): string[] {
   return typeof raw === "string" && raw.trim() ? [raw.trim()] : [];
 }
 
-function validDate(value: string): boolean {
-  if (!isoDate.test(value)) {
+function isValidDate(value: string): boolean {
+  if (!ISO_DATE.test(value)) {
     return false;
   }
   const parsed = new Date(`${value}T00:00:00Z`);
@@ -150,7 +145,7 @@ const REQUIRED: CheckedAnswer = { error: "T-853" };
 function checkText(field: FormField, text: string): CheckedAnswer {
   switch (field.type) {
     case "EMAIL": {
-      const parsed = email.safeParse(text);
+      const parsed = emailSchema.safeParse(text);
       return parsed.success ? { value: parsed.data } : { error: "T-854" };
     }
     case "PHONE": {
@@ -160,7 +155,7 @@ function checkText(field: FormField, text: string): CheckedAnswer {
     case "SELECT":
       return field.options?.includes(text) ? { value: text } : { error: "T-856" };
     case "DATE":
-      return validDate(text) ? { value: text } : { error: "T-857" };
+      return isValidDate(text) ? { value: text } : { error: "T-857" };
     // Un entero, para promediar en la encuesta (ADR-038).
     case "RATING":
       return /^[1-5]$/.test(text) ? { value: Number(text) } : { error: "T-1171" };
@@ -186,7 +181,7 @@ function checkAnswer(field: FormField, raw: unknown): CheckedAnswer | null {
       ? { value: [...new Set(list)] }
       : { error: "T-856" };
   }
-  const text = readText(raw);
+  const text = typeof raw === "string" ? raw.trim() : "";
   if (!text) {
     return field.required ? REQUIRED : null;
   }
@@ -216,8 +211,7 @@ export function personDataFromAnswers(answers: Record<string, AnswerValue>): {
   phone?: string;
   program?: string;
 } {
-  const phone = answers.phone;
-  const program = answers.program;
+  const { phone, program } = answers;
   return {
     ...(typeof phone === "string" && phone ? { phone } : {}),
     ...(typeof program === "string" && program ? { program } : {}),
@@ -228,7 +222,7 @@ export function personDataFromAnswers(answers: Record<string, AnswerValue>): {
 export const publicIdentitySchema = z.object({
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
-  email,
+  email: emailSchema,
 });
 
 export { answersFromFormData } from "../form-data";

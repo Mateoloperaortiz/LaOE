@@ -9,8 +9,6 @@ import { logUnavailable } from "../unavailable";
 const SLUG = /^[a-z0-9-]{2,40}$/;
 export const isCompetitionSlug = (value: string) => SLUG.test(value);
 
-/** La caché de cada respuesta: lo que existe se guarda 5 segundos, un 404 se guarda 30, un error no
- *  se guarda y la verificación previa vale un día. */
 const CACHE = {
   found: "public, max-age=5, s-maxage=5, stale-while-revalidate=30",
   notFound: "public, max-age=30, s-maxage=30",

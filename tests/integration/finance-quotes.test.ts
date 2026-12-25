@@ -35,7 +35,7 @@ const noGrants = { isAdmin: false, ledCommitteeIds: [] };
 const workspace = (personId: string, committeeId = "", sourceId = "") =>
   getQuoteWorkspace(personId, noGrants, {
     view: sourceId ? "proveedores" : "",
-    committeeId,
+    committeeIdOrSlug: committeeId,
     sourceId,
   });
 const actor = async (name: string) => ({

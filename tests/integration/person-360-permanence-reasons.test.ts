@@ -25,7 +25,9 @@ import { truncateAll } from "./db";
 // El motivo lo resuelve el dominio, con la misma regla con la que el cierre propone (ADR-128).
 
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
-const { TabPermanencia } = await import("@/app/admin/personas/[id]/_ui/TabPermanencia");
+const { PermanenceTab: TabPermanencia } = await import(
+  "@/app/admin/personas/[id]/_ui/TabPermanencia"
+);
 
 const DECISIONS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as const;
 type Decision = (typeof DECISIONS)[number];

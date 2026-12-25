@@ -10,9 +10,9 @@ import {
   loadRules,
   resultEvaluatorIds,
 } from "@/modules/permanence";
-import { Desglose } from "@/modules/permanence/components/Desglose";
+import { PermanenceBreakdown } from "@/modules/permanence/components/Desglose";
 import type { TermRow } from "@/modules/terms";
-import { Bloque } from "@/shared/admin-kit/AdminFields";
+import { AdminBlock } from "@/shared/admin-kit/AdminFields";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -27,7 +27,7 @@ type Props = {
   personId: string;
   termId: string | null;
   terms: ReadonlyArray<Pick<TermRow, "id" | "code">>;
-  accion: string;
+  action: string;
   error: string;
 };
 
@@ -35,7 +35,7 @@ type Props = {
  * El mismo desglose que ve la persona (ADR-036), en vivo mientras el término está abierto, con los
  * créditos manuales de GH y las decisiones confirmadas del cierre.
  */
-export async function TabPermanencia({ personId, termId, terms, accion, error }: Props) {
+export async function PermanenceTab({ personId, termId, terms, action, error }: Props) {
   if (!termId) {
     return <p className="text-tinta-suave">{t("T-548")}</p>;
   }
@@ -58,7 +58,7 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
   );
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
   const closed = view.term.permanenceClosedAt !== null;
-  const [resultado, , decisiones] = tList("T-829");
+  const [resultTitle, , decisionsTitle] = tList("T-829");
   const decisionLabels: Readonly<Record<string, string>> = tLabels("T-802", DECISIONS);
   const reasonLabels = tList("T-801");
   return (
@@ -72,8 +72,8 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
       >
         <input type="hidden" name="pestana" value="permanencia" />
       </TermFilter>
-      <Bloque titulo={resultado}>
-        <Desglose
+      <AdminBlock title={resultTitle}>
+        <PermanenceBreakdown
           result={view.result}
           closed={closed}
           committeeNames={committeeNames}
@@ -84,9 +84,9 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
         <p className="text-sm text-tinta-suave">
           {t("T-796", { fecha: formatDateTime(view.computedAt) })}
         </p>
-      </Bloque>
+      </AdminBlock>
       {decisions.length > 0 ? (
-        <Bloque titulo={decisiones}>
+        <AdminBlock title={decisionsTitle}>
           <ul className="flex list-none flex-col gap-2 p-0">
             {decisions.map((decision) => (
               <li key={decision.committeeId ?? "persona"} className="text-sm">
@@ -102,10 +102,10 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
               </li>
             ))}
           </ul>
-        </Bloque>
+        </AdminBlock>
       ) : null}
       <Credits personId={personId} credits={credits} canGrant={!closed && manualRules.length > 0} />
-      {accion === "credito" && !closed ? (
+      {action === "credito" && !closed ? (
         <CreditPanel
           personId={personId}
           error={error}
@@ -129,7 +129,7 @@ function Credits({
   canGrant: boolean;
 }) {
   return (
-    <Bloque titulo={tList("T-829")[3]}>
+    <AdminBlock title={tList("T-829")[3]}>
       {credits.length === 0 ? (
         <p className="text-tinta-suave">{t("T-693")}</p>
       ) : (
@@ -152,7 +152,7 @@ function Credits({
           {tList("T-785")[1]}
         </Link>
       ) : null}
-    </Bloque>
+    </AdminBlock>
   );
 }
 
@@ -165,29 +165,29 @@ function CreditPanel({
   error: string;
   rules: FilterOption[];
 }) {
-  const [titulo, reconocer] = tList("T-785");
-  const [criterio, valor, motivo] = tList("T-786");
+  const [title, grant] = tList("T-785");
+  const [criterion, value, reason] = tList("T-786");
   return (
     <PanelForm
-      title={titulo}
+      title={title}
       closeHref={personHref(personId, "permanencia")}
       action={grantCreditAction}
       hidden={{ personId }}
-      submit={reconocer}
+      submit={grant}
       warm
       intro={<ErrorNotice>{error}</ErrorNotice>}
     >
-      <SelectField id="campo-ruleId" label={criterio} name="ruleId" required options={rules} />
+      <SelectField id="campo-ruleId" label={criterion} name="ruleId" required options={rules} />
       <TextField
         id="campo-value"
-        label={valor}
+        label={value}
         name="value"
         type="number"
         step="0.5"
         min="0"
         required
       />
-      <TextAreaField id="campo-reason" label={motivo} name="reason" rows={3} required />
+      <TextAreaField id="campo-reason" label={reason} name="reason" rows={3} required />
     </PanelForm>
   );
 }

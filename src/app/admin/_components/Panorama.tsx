@@ -8,7 +8,7 @@ import { Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { pct } from "../_kit/figures";
+import { formatPercent } from "../_kit/figures";
 
 // Los panoramas por rol (ADR-169): un bloque por cada rol del actor, con numerales grandes en la
 // letra condensada. Son agregados sin nombres, salvo la dirección de un comité, que ya ve a su
@@ -47,10 +47,10 @@ function Block({ id, title, children }: { id: string; title: string; children: R
   );
 }
 
-function Cifra({ label, value, href }: { label: string; value: number | string; href?: string }) {
+function Figure({ label, value, href }: { label: string; value: number | string; href?: string }) {
   const body = (
     <>
-      <Numeral valor={value} className="panorama-cifra-valor" />
+      <Numeral value={value} className="panorama-cifra-valor" />
       <span className="panorama-cifra-label">
         <span className="sr-only">{value} </span>
         {label}
@@ -114,7 +114,7 @@ function CommitteeHealth({
             <tr key={row.committeeId} className="border-t border-borde">
               <td className="py-2 pr-3 font-semibold">{row.committeeName}</td>
               <td className="py-2 pr-3 tabular-nums">{row.members}</td>
-              <td className="py-2 pr-3 tabular-nums">{pct(row.attendance)}</td>
+              <td className="py-2 pr-3 tabular-nums">{formatPercent(row.attendance)}</td>
               <td className="py-2 pr-3 tabular-nums">{atRisk(row)}</td>
               <td className="py-2 pr-3 tabular-nums">{missingBy.get(row.committeeId) ?? 0}</td>
             </tr>
@@ -139,10 +139,10 @@ function BoardBlock({
   return (
     <Block id="panorama-junta" title={tList("T-4922")[0]}>
       <ul className="panorama-cifras">
-        <Cifra label={active} value={board.cards.active} href="/admin/junta" />
-        <Cifra label={newcomers} value={board.cards.newcomers} />
-        <Cifra label={risk} value={atRisk(board.cards)} />
-        <Cifra label={attendance} value={pct(board.cards.meetingAttendance)} />
+        <Figure label={active} value={board.cards.active} href="/admin/junta" />
+        <Figure label={newcomers} value={board.cards.newcomers} />
+        <Figure label={risk} value={atRisk(board.cards)} />
+        <Figure label={attendance} value={formatPercent(board.cards.meetingAttendance)} />
       </ul>
       {board.committees.length > 0 ? (
         <CommitteeHealth committees={board.committees} missingBy={missingBy} />
@@ -174,17 +174,17 @@ function PeopleBlock({
   return (
     <Block id="panorama-gh" title={tList("T-4922")[1]}>
       <ul className="panorama-cifras">
-        <Cifra
+        <Figure
           label={risk}
           value={board ? atRisk(board.cards) : 0}
           href="/admin/permanencia/cumplimiento"
         />
-        <Cifra
+        <Figure
           label={evaluationsLabel}
           value={evaluations}
           href="/admin/permanencia/evaluaciones"
         />
-        <Cifra label={evidence} value={reviews} href="/admin/gamificacion/revision" />
+        <Figure label={evidence} value={reviews} href="/admin/gamificacion/revision" />
       </ul>
       {mostAtRisk.length > 0 ? (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
@@ -218,9 +218,9 @@ function CommitteeBlock({
       title={t("T-4928", { comité: committee.name, rol: tList("T-4922")[2] })}
     >
       <ul className="panorama-cifras">
-        <Cifra label={members} value={row?.members ?? 0} href={href} />
-        <Cifra label={attendance} value={pct(row?.attendance ?? null)} />
-        <Cifra label={risk} value={row ? atRisk(row) : 0} href={`${href}/permanencia`} />
+        <Figure label={members} value={row?.members ?? 0} href={href} />
+        <Figure label={attendance} value={formatPercent(row?.attendance ?? null)} />
+        <Figure label={risk} value={row ? atRisk(row) : 0} href={`${href}/permanencia`} />
       </ul>
       <div className="flex flex-col gap-2">
         <h3 className="etiqueta-corta text-tinta-secundaria">{next}</h3>
@@ -246,8 +246,8 @@ function CampaignsBlock({
   return (
     <Block id="panorama-comms" title={tList("T-4922")[3]}>
       <ul className="panorama-cifras">
-        <Cifra label={active} value={campaigns.length} href="/admin/campanas" />
-        <Cifra
+        <Figure label={active} value={campaigns.length} href="/admin/campanas" />
+        <Figure
           label={daily ? left : noQuota}
           value={daily ? Math.max(0, daily.ceiling - daily.sentToday - daily.claimed) : "—"}
         />

@@ -44,7 +44,7 @@ import {
 } from "./ghpoints-plan";
 
 /** La consulta y la escritura comparten el mismo recorte del término y de las personas. */
-export async function readGhSnapshot(
+async function readGhSnapshot(
   db: Executor,
   manifest: GhManifest,
   environment: string,
@@ -60,8 +60,8 @@ export async function readGhSnapshot(
     })
     .from(term)
     .where(eq(term.code, manifest.termCode));
-  const selected = terms[0];
-  if (!selected) throw new GhImportError("No existe el término del lote");
+  const batchTerm = terms[0];
+  if (!batchTerm) throw new GhImportError("No existe el término del lote");
   const emails = [
     ...new Set(manifest.activities.flatMap((a) => a.participants.map((p) => p.email))),
   ];
@@ -94,7 +94,7 @@ export async function readGhSnapshot(
       ends_at: occasion.endsAt,
     })
     .from(occasion)
-    .where(eq(occasion.termId, selected.id));
+    .where(eq(occasion.termId, batchTerm.id));
   const checkIns = ids.length
     ? await db
         .select({
@@ -107,7 +107,7 @@ export async function readGhSnapshot(
         })
         .from(checkIn)
         .innerJoin(occasion, eq(occasion.id, checkIn.occasionId))
-        .where(and(eq(occasion.termId, selected.id), inArray(checkIn.personId, ids)))
+        .where(and(eq(occasion.termId, batchTerm.id), inArray(checkIn.personId, ids)))
     : [];
   const entries = ids.length
     ? await db
@@ -121,12 +121,12 @@ export async function readGhSnapshot(
           reversal_of_id: pointEntry.reversalOfId,
         })
         .from(pointEntry)
-        .where(and(eq(pointEntry.termId, selected.id), inArray(pointEntry.personId, ids)))
+        .where(and(eq(pointEntry.termId, batchTerm.id), inArray(pointEntry.personId, ids)))
     : [];
   const groups = await db
     .select({ id: workGroup.id, code: workGroup.code, name: workGroup.name, kind: workGroup.kind })
     .from(workGroup)
-    .where(eq(workGroup.termId, selected.id));
+    .where(eq(workGroup.termId, batchTerm.id));
   const groupMemberships = ids.length
     ? await db
         .select({
@@ -138,7 +138,7 @@ export async function readGhSnapshot(
         })
         .from(workGroupMembership)
         .innerJoin(workGroup, eq(workGroup.id, workGroupMembership.groupId))
-        .where(and(eq(workGroup.termId, selected.id), inArray(workGroupMembership.personId, ids)))
+        .where(and(eq(workGroup.termId, batchTerm.id), inArray(workGroupMembership.personId, ids)))
     : [];
   const rules = await db
     .select({
@@ -150,18 +150,18 @@ export async function readGhSnapshot(
       applies_to: permanenceRule.appliesTo,
     })
     .from(permanenceRule)
-    .where(and(eq(permanenceRule.termId, selected.id), eq(permanenceRule.scope, "GENERAL")));
+    .where(and(eq(permanenceRule.termId, batchTerm.id), eq(permanenceRule.scope, "GENERAL")));
   const [table] = await db
     .select({ lockedAt: permanenceTable.lockedAt })
     .from(permanenceTable)
-    .where(and(eq(permanenceTable.termId, selected.id), eq(permanenceTable.scope, "GENERAL")));
+    .where(and(eq(permanenceTable.termId, batchTerm.id), eq(permanenceTable.scope, "GENERAL")));
   return {
     queriedAt: new Date().toISOString(),
     environment,
-    terms: terms.map((t) => ({
-      ...t,
-      points_closed_at: t.points_closed_at?.toISOString() ?? null,
-      permanence_closed_at: t.permanence_closed_at?.toISOString() ?? null,
+    terms: terms.map((row) => ({
+      ...row,
+      points_closed_at: row.points_closed_at?.toISOString() ?? null,
+      permanence_closed_at: row.permanence_closed_at?.toISOString() ?? null,
     })),
     people: people.map((p) => ({ ...p, anonymized_at: p.anonymized_at?.toISOString() ?? null })),
     occasions: occasions.map((o) => ({
@@ -206,7 +206,7 @@ export async function requireGhImportAdmin(db: Executor, actorId: string) {
   if (!admin) throw new GhImportError("La carga necesita un ADMIN vigente");
 }
 
-export interface GhApplyOptions {
+interface GhApplyOptions {
   actorId: string;
   environment: string;
   planHash: string;
@@ -245,7 +245,6 @@ const hasChanges = (plan: GhPlan) =>
   plan.ruleChanges.some((r) => r.action === "CREATE") ||
   plan.activities.some((a) => a.rows.some((r) => ["ADD", "EVALUATE"].includes(r.evidenceAction)));
 
-/** Importación administrativa histórica. Ninguna escritura se hace durante la vista previa. */
 export async function applyGhImport(manifest: GhManifest, options: GhApplyOptions) {
   // Un script no tiene request: el ADMIN que lo corre va sin IP.
   return runCommand({ personId: options.actorId, ip: null }, async (ctx) => {

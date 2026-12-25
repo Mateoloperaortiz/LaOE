@@ -6,7 +6,7 @@ import { currentSeatAuthority, myEditionOffices } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { BudgetPanel } from "./Budget";
-export default async function Page({ searchParams }: PageProps<"/app/macroeventos">) {
+export default async function MacroeventsPage({ searchParams }: PageProps<"/app/macroeventos">) {
   const actor = await requireActor("/app/macroeventos");
   const [params, offices, authority] = await Promise.all([
     searchParams,

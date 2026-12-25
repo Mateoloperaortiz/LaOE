@@ -13,8 +13,8 @@ type Props = {
   href: string;
 };
 
-// Aviso del inicio de Mi OE para quien no tiene ningún dispositivo con notificaciones (ADR-038): se
-// oculta por dispositivo con localStorage hasta que la persona lo cierre o active el push.
+// Aviso del inicio de Mi OE para quien no tiene ningún dispositivo con notificaciones (ADR-038).
+// Cerrarlo lo oculta solo en este dispositivo, con localStorage.
 export function InstallBanner({ title, text, button, dismiss, href }: Props) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {

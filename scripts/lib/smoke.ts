@@ -34,14 +34,12 @@ export function parseSmokeOptions(args: string[]): SmokeOptions {
     },
   });
   const base = origin(values.base, "base");
-  assert(
-    /^[a-f0-9]{40}$/i.test(values["expected-sha"] ?? ""),
-    "--expected-sha exige el SHA completo del candidato",
-  );
+  const expectedSha = values["expected-sha"] ?? "";
+  assert(/^[a-f0-9]{40}$/i.test(expectedSha), "--expected-sha exige el SHA completo del candidato");
   assert(["true", "false"].includes(values.indexing ?? ""), "--indexing exige true o false");
   return {
     base,
-    expectedSha: values["expected-sha"] as string,
+    expectedSha,
     indexing: values.indexing === "true",
     bucketOrigin: origin(values["bucket-origin"], "bucket-origin"),
     canonicalBase: values["canonical-base"]

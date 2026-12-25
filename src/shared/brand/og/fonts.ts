@@ -12,9 +12,9 @@ async function fontData(file: string): Promise<ArrayBuffer> {
 }
 
 export const ogFonts = {
-  titulos: await fontData("sofia-sans-extra-condensed-900.ttf"),
-  contenido: await fontData("plus-jakarta-sans-600.ttf"),
+  display: await fontData("sofia-sans-extra-condensed-900.ttf"),
+  sans: await fontData("plus-jakarta-sans-600.ttf"),
 };
 
 /** El isotipo, tal como está en public/logos: se tinta al usarlo. */
-export const isotipoSvg = await readFile(join(process.cwd(), "public/logos/isotipo.svg"), "utf8");
+export const isotypeSvg = await readFile(join(process.cwd(), "public/logos/isotipo.svg"), "utf8");

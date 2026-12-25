@@ -9,7 +9,7 @@ import {
   FULL_VARIANT_MAX_SIDE,
   fullVariantKey,
   hasFullVariant,
-  MEDIA_TYPES,
+  isAllowedType,
   variantKey,
   variantKeysFor,
   variantName,
@@ -96,7 +96,7 @@ async function discardAfterFailure(assetId: string): Promise<void> {
 
 /** Abre el original de un medio, o lanza `ImageRejectedError` si no es una imagen que se procese. */
 async function openOriginal(asset: MediaAssetRow): Promise<Decoded> {
-  if (!(asset.contentType in MEDIA_TYPES)) {
+  if (!isAllowedType(asset.contentType)) {
     // El tipo guardado ahorra la descarga; el motivo es el del formato, como si lo dijera el contenido.
     throw new ImageRejectedError("format", asset.contentType);
   }
@@ -180,14 +180,14 @@ export async function processMedia(assetId: string, now = new Date()): Promise<P
     return await settle(asset.id, recorded, "ready");
   } catch (error) {
     if (error instanceof ImageRejectedError) {
-      const failed = await db
+      const recorded = await db
         .update(mediaAsset)
         .set({ status: "FAILED", error: error.message.slice(0, 500), updatedAt: now })
         .where(eq(mediaAsset.id, asset.id))
         .returning({ id: mediaAsset.id });
       logger.warn({ assetId, err: error }, "media.process: el objeto no es una imagen válida");
       // Un rechazo no se reintenta: si el medio ya no está, lo escrito se descarta en este intento.
-      return settle(asset.id, failed, "failed");
+      return settle(asset.id, recorded, "failed");
     }
     await discardAfterFailure(asset.id);
     throw error;

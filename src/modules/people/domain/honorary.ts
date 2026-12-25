@@ -51,9 +51,8 @@ export async function honoraryFacts(
   );
   const editions = await listEditionRefs(editionIds);
   const current = await getCurrentTerm();
-  // La prueba guardada al salir a licencia también bloquea, como en el comando (ADR-120). Con
-  // semestre vigente ya la cuenta `blockedBenefits` (ADR-123) y no se vuelve a leer; sin él no se
-  // le pregunta y se mira aparte (ADR-127).
+  // La prueba guardada al salir a licencia también bloquea, como en el comando: con semestre vigente
+  // ya la cuenta `blockedBenefits`; sin él se mira aparte.
   const benefitsBlocked = current
     ? (await blockedBenefits([personId], current.id)).has(personId)
     : await leftOnProbationOf(personId);

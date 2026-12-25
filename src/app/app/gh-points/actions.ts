@@ -8,8 +8,6 @@ import { rejectionMessage } from "@/app/_lib/action";
 import { requireMemberContext } from "@/app/_lib/actor";
 import { claimRewardAs } from "@/modules/participation";
 
-// Reclamar una recompensa por umbral (ADR-177): no gasta puntos; deja la entrega pendiente.
-
 const BACK = "/app/gh-points";
 
 export async function claimRewardAction(formData: FormData): Promise<void> {

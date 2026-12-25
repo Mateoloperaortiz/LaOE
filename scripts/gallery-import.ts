@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { GalleryImportError } from "./gallery-import-model";
 import { prepareGallery } from "./gallery-import-prepare";
@@ -13,8 +12,8 @@ Verificar comprueba colección publicada, selección, pertenencias, paginación 
 --max-photos permite un ensayo local parcial y nunca habilita la importación.
 `;
 
-function count(value: string | undefined, fallback?: number): number | undefined {
-  if (value === undefined) return fallback;
+function count(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
   const result = Number(value);
   if (!Number.isSafeInteger(result) || result < 1)
     throw new GalleryImportError("Una cantidad no es un entero positivo");
@@ -34,7 +33,7 @@ function readArguments() {
       "expected-source": { type: "string" },
       "expected-unique": { type: "string" },
       "max-photos": { type: "string" },
-      concurrency: { type: "string", default: "3" },
+      concurrency: { type: "string" },
       "actor-id": { type: "string" },
       "target-origin": { type: "string" },
       publish: { type: "boolean", default: false },
@@ -62,7 +61,7 @@ async function prepare(values: Values, output: string, concurrency: number): Pro
   const maxPhotos = count(values["max-photos"]);
   await prepareGallery({
     source,
-    output: resolve(output),
+    output,
     collection: { slug: collection, title, description },
     banner,
     concurrency,
@@ -85,7 +84,7 @@ async function importOrVerify(
   // Preparar no requiere credenciales: lo que consulta la base se carga solo acá.
   const { importGallery } = await import("./gallery-import-remote");
   await importGallery({
-    output: resolve(output),
+    output,
     actorId,
     targetOrigin,
     publish,
@@ -101,7 +100,7 @@ async function main(): Promise<void> {
     return;
   }
   const mode = positionals[0];
-  const concurrency = count(values.concurrency, 3) ?? 3;
+  const concurrency = count(values.concurrency) ?? 3;
   if (!values.output || positionals.length !== 1 || concurrency > (mode === "preparar" ? 8 : 4))
     throw new GalleryImportError(HELP);
   if (mode === "preparar") {

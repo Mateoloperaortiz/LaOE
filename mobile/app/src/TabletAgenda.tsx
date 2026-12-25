@@ -320,13 +320,13 @@ function AgendaRow({
 
 export function TabletAgenda({
   screen,
-  initialActivity,
+  initialActivityId,
   focused,
   loaded,
   actions,
 }: {
   screen: Screen;
-  initialActivity: string | null;
+  initialActivityId: string | null;
   focused: boolean;
   loaded: LoadedScreen;
   actions: ScreenActions;
@@ -337,7 +337,7 @@ export function TabletAgenda({
   const [measuredWidth, setMeasuredWidth] = useState(width);
   const pad = measuredWidth >= 720 ? 24 : 16;
   const wide = (measuredWidth - pad * 2) / Math.max(1, fontScale) >= 1000 && height >= 500;
-  const [selectedId, setSelectedId] = useState<string | null>(initialActivity);
+  const [selectedId, setSelectedId] = useState<string | null>(initialActivityId);
   const rows = rowsOf(screen, "agenda");
   const selected =
     rows.find((row) => row.href && row.id === selectedId) ?? rows.find((row) => row.href);
@@ -347,7 +347,7 @@ export function TabletAgenda({
   const header = (
     <TabletAgendaHeader
       screen={screen}
-      missing={!!initialActivity && !rows.some((row) => row.id === initialActivity)}
+      missing={!!initialActivityId && !rows.some((row) => row.id === initialActivityId)}
       loaded={loaded}
       actions={actions}
     />

@@ -37,25 +37,25 @@ function restoreBoard(run: SudokuStartedView, saved: unknown): SudokuBoard {
 }
 
 export function useSudoku(onSessionExpired: () => void) {
-  const c = useGame("sudoku", onSessionExpired);
-  const { locked } = c;
+  const controller = useGame("sudoku", onSessionExpired);
+  const { locked } = controller;
   const [difficulty, setDifficulty] = useState<SudokuDifficulty>("EASY");
   const [assisted, setAssisted] = useState(false);
   const [finished, setFinished] = useState<SudokuRunView | null>(null);
-  const run = c.day?.open;
+  const run = controller.day?.open;
   const [board, setBoard] = useSavedRun("sudoku", SUDOKU_RULES_VERSION, run, restoreBoard);
   const selected = board?.selected ?? 0;
   const pencil = board?.pencil ?? false;
   function finish(result: SudokuResult) {
     if (!result.ok) {
-      c.setMessage(t(sudokuError[result.reason]));
+      controller.setMessage(t(sudokuError[result.reason]));
       if (["INVALID_INPUT", "NOT_SOLVED", "REQUEST_CONFLICT"].includes(result.reason)) return;
     }
     const solved = result.ok && result.run.status === "SOLVED" ? result.run : null;
     clearGame("sudoku");
     setBoard(null);
     if (solved) setFinished(solved);
-    c.updateDay((day) => {
+    controller.updateDay((day) => {
       const closed = { ...day, open: null };
       if (!solved) return closed;
       const d = solved.difficulty;
@@ -67,14 +67,14 @@ export function useSudoku(onSessionExpired: () => void) {
     });
   }
   function submit(current: SudokuBoard) {
-    c.send<SudokuResult>(
+    controller.send<SudokuResult>(
       "finish",
       { runId: current.run.id, grid: current.play.values, requestId: randomUUID() },
       finish,
     );
   }
   function act(action: SudokuAction) {
-    if (!board || locked || c.day?.availability !== "AVAILABLE") return;
+    if (!board || locked || controller.day?.availability !== "AVAILABLE") return;
     const play = applySudokuAction(board.play, board.run.givens, action);
     if (!play) return;
     const next = { ...board, play, history: [...board.history.slice(-149), board.play] };
@@ -84,10 +84,10 @@ export function useSudoku(onSessionExpired: () => void) {
   }
   function undo() {
     if (!board || locked) return;
-    const prev = board.history.at(-1);
-    if (!prev) return;
-    saveGame("sudoku", board.run.id, prev);
-    setBoard({ ...board, play: prev, history: board.history.slice(0, -1) });
+    const previous = board.history.at(-1);
+    if (!previous) return;
+    saveGame("sudoku", board.run.id, previous);
+    setBoard({ ...board, play: previous, history: board.history.slice(0, -1) });
   }
   function abandon() {
     if (!board || locked) return;
@@ -97,30 +97,30 @@ export function useSudoku(onSessionExpired: () => void) {
       {
         text: confirm,
         style: "destructive",
-        onPress: () => c.send<SudokuResult>("abandon", { runId: board.run.id }, finish),
+        onPress: () => controller.send<SudokuResult>("abandon", { runId: board.run.id }, finish),
       },
     ]);
   }
   function begin() {
-    c.send<SudokuStartResult>(
+    controller.send<SudokuStartResult>(
       "start",
       { difficulty, assisted, requestId: randomUUID() },
       (result) => {
         if (!result.ok) {
-          c.setMessage(t(sudokuError[result.reason]));
+          controller.setMessage(t(sudokuError[result.reason]));
           return;
         }
         setFinished(null);
-        c.updateDay((day) => ({ ...day, open: result.run }));
+        controller.updateDay((day) => ({ ...day, open: result.run }));
       },
     );
   }
   return {
-    controller: c,
+    controller: controller,
     locked,
     run,
     board,
-    done: finished?.day === c.day?.day ? finished : null,
+    done: finished?.day === controller.day?.day ? finished : null,
     difficulty,
     setDifficulty,
     assisted,

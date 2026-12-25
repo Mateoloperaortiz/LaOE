@@ -11,8 +11,6 @@ import {
   updatePreferencesAction,
 } from "./actions";
 
-// React 19 reinicia el formulario después de resolver la acción. Estos formularios son
-// controlados: se conserva su estado también para casillas cuyo defaultChecked quedó inicial.
 const inputClass = "w-full rounded-xl border border-borde bg-fondo px-3 py-2 text-tinta";
 
 type FormState = { status: "idle" | "done" | "error"; message?: string };
@@ -54,6 +52,8 @@ function SettingsForm({
   return (
     <ActionForm
       {...form}
+      // React 19 reinicia el formulario al resolver la acción: sin esto, las casillas volverían a
+      // su valor inicial.
       onReset={(event) => event.preventDefault()}
       className="flex max-w-xl flex-col gap-4"
     >

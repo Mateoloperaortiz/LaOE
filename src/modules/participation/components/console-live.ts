@@ -20,8 +20,7 @@ export function afterPoll(previous: LiveStatus, outcome: PollOutcome): LiveStatu
 
 /**
  * ¿El QR y el código se muestran como vigentes? Tras un rechazo, no. Sin respuesta, el código vale
- * lo que le quede a su cuenta; sin código rotativo el QR no cambia, y el siguiente sondeo lo
- * intenta de nuevo, como antes.
+ * lo que le quede a su cuenta; sin código rotativo el QR no cambia y sigue valiendo.
  */
 export function showsAsCurrent(status: LiveStatus, code: { secondsLeft: number } | null): boolean {
   if (status === "live") return true;

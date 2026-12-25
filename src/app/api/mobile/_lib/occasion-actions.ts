@@ -58,8 +58,8 @@ const operations: Record<string, Operation> = {
   rotate: (who, { id }) => rotateSecretAs(who, id),
   async decide(who, { id }, v, actor) {
     if (!actor.isAdmin) throw denied();
-    const seen = z.enum(CHECK_IN_STATUSES).safeParse(v.seen),
-      decision = z.enum(["APPROVE", "REJECT", "CANCEL"]).safeParse(v.decision);
+    const seen = z.enum(CHECK_IN_STATUSES).safeParse(v.seen);
+    const decision = z.enum(["APPROVE", "REJECT", "CANCEL"]).safeParse(v.decision);
     if (!seen.success || !decision.success) throw invalid();
     await decideCheckInAs(who, {
       occasionId: id,
@@ -108,22 +108,24 @@ const operations: Record<string, Operation> = {
   pollClose: setPollStatus("CLOSED"),
 };
 
-async function execute(actor: Actor, v: Record<string, string>) {
-  const id = v.occasionId ?? "",
-    name = v.operation ?? "",
-    path = consolePath(id);
+async function operateOccasion(actor: Actor, v: Record<string, string>) {
+  const id = v.occasionId ?? "";
+  const operationName = v.operation ?? "";
+  const path = consolePath(id);
   const occasion = await fieldOccasion(actor, id);
   if (!occasion) throw denied();
-  if (name === "search") {
+  if (operationName === "search") {
     const q = v.q?.trim().slice(0, 160);
     return q ? `${path}?q=${encodeURIComponent(q)}` : path;
   }
-  if (name === "cancel") {
+  if (operationName === "cancel") {
     if (!actor.isAdmin) throw denied();
     const step = cancelStepPath(actor, occasion);
     if (step) return step;
   }
-  const operation = Object.hasOwn(operations, name) ? operations[name] : undefined;
+  const operation = Object.hasOwn(operations, operationName)
+    ? operations[operationName]
+    : undefined;
   if (!operation) throw invalid();
   await operation(await actorContext(actor), occasion, v, actor);
   revalidatePath(path);
@@ -131,5 +133,5 @@ async function execute(actor: Actor, v: Record<string, string>) {
   return path;
 }
 export const consoleActions: Record<string, MobileCommand> = {
-  "occasion.operate": { path: "/admin/campo", run: execute },
+  "occasion.operate": { path: "/admin/campo", run: operateOccasion },
 };

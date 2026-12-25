@@ -115,22 +115,19 @@ export function partitionRoleHistory(
 }
 
 export function groupRoleHistory(entries: readonly RoleHistoryEntry[]) {
-  const semesters = new Map<
-    string,
-    { termCode: string; scopes: Map<string, RoleHistoryEntry[]> }
-  >();
+  const terms = new Map<string, { termCode: string; scopes: Map<string, RoleHistoryEntry[]> }>();
   for (const entry of entries) {
-    const semester = semesters.get(entry.termId) ?? { termCode: entry.termCode, scopes: new Map() };
-    const roles = semester.scopes.get(entry.scope) ?? [];
+    const term = terms.get(entry.termId) ?? { termCode: entry.termCode, scopes: new Map() };
+    const roles = term.scopes.get(entry.scope) ?? [];
     roles.push(entry);
-    semester.scopes.set(entry.scope, roles);
-    semesters.set(entry.termId, semester);
+    term.scopes.set(entry.scope, roles);
+    terms.set(entry.termId, term);
   }
-  return [...semesters]
-    .map(([termId, semester]) => ({
+  return [...terms]
+    .map(([termId, term]) => ({
       termId,
-      termCode: semester.termCode,
-      scopes: [...semester.scopes]
+      termCode: term.termCode,
+      scopes: [...term.scopes]
         .sort(([a], [b]) => a.localeCompare(b, "es"))
         .map(([scope, items]) => ({
           scope,

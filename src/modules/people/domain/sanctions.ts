@@ -55,11 +55,7 @@ export const sanctionInputSchema = z.object({
     .transform((value) => value || null),
   occurredOn: z.iso.date(),
   /** Solo para SUSPENSION: hasta cuándo, dentro del mes siguiente (Regl. art. 59). */
-  suspendedUntil: z.iso
-    .date()
-    .nullable()
-    .default(null)
-    .transform((value) => value || null),
+  suspendedUntil: z.iso.date().nullable().default(null),
   committeeId: z
     .string()
     .trim()
@@ -109,8 +105,6 @@ function toView(row: SanctionRecord, committeeName: string | null, onKey: string
   };
 }
 
-type CommitteeSanctionScope = Extract<SanctionScope, { by: "COMMITTEE" }>;
-
 /**
  * Lo que la dirección de un comité puede sancionar: a un miembro vivo de su comité en ese término,
  * que si es ajeno se trata como inexistente, y con un tipo de los suyos.
@@ -119,7 +113,7 @@ async function assertCommitteeScope(
   exec: Executor,
   personId: string,
   kind: SanctionKind,
-  scope: CommitteeSanctionScope,
+  scope: Extract<SanctionScope, { by: "COMMITTEE" }>,
 ): Promise<void> {
   await requireRow(
     exec
@@ -169,7 +163,7 @@ async function notifyPendingSanction(
   if (deciders.length === 0) {
     return;
   }
-  const [from] = row.committeeId
+  const [issuingCommittee] = row.committeeId
     ? await ctx.tx
         .select({ name: committee.name })
         .from(committee)
@@ -179,7 +173,7 @@ async function notifyPendingSanction(
   await notifyApproval(ctx, deciders, {
     title,
     body: body
-      .replace("{comité}", from?.name ?? "")
+      .replace("{comité}", issuingCommittee?.name ?? "")
       .replace("{persona}", await personName(ctx.tx, row.personId))
       .replace("{tipo}", sanctionKindLabel(row.kind).toLowerCase()),
     url: `/admin/avales?falta=${row.id}`,
@@ -235,15 +229,8 @@ export async function recordSanction(
       .insert(sanction)
       .values({
         personId,
-        termId: input.termId,
-        committeeId: input.committeeId,
-        kind: input.kind,
-        cause: input.cause,
-        reference: input.reference,
-        occurredOn: input.occurredOn,
-        suspendedFrom: dates.suspendedFrom,
-        suspendedUntil: dates.suspendedUntil,
-        expiresOn: dates.expiresOn,
+        ...input,
+        ...dates,
         issuedById: ctx.actor.personId,
         ...decided,
       })

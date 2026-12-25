@@ -36,7 +36,7 @@ export async function readCorsRules(s3: S3Client, bucket: string): Promise<CORSR
     const current = await s3.send(new GetBucketCorsCommand({ Bucket: bucket }));
     return current.CORSRules ?? [];
   } catch (error) {
-    if ((error as { name?: string }).name === "NoSuchCORSConfiguration") {
+    if (error instanceof Error && error.name === "NoSuchCORSConfiguration") {
       return [];
     }
     throw error;

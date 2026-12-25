@@ -100,7 +100,7 @@ function startedView(row: RunRow, now: Date): SudokuStartedView {
   };
 }
 
-/** Hasta tres semillas por pedido. Medido: ninguna de 60.000 agotó sus 200 intentos. */
+/** Medido: ninguna de 60.000 semillas agotó sus 200 intentos. */
 function newBoard(difficulty: SudokuDifficulty) {
   for (let round = 0; round < SEEDS_PER_REQUEST; round += 1) {
     const seed = randomBytes(8).toString("hex");

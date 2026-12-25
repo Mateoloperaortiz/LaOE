@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { listCommitteeViability, VIABILITY_ALERTS } from "@/modules/participation";
 import { type InternalCommittee, listCommitteesMissingRequiredRoles } from "@/modules/people";
 import type { TermRow } from "@/modules/terms";
-import { Insignia, LogoComite } from "@/shared/brand";
+import { CommitteeLogo, Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
 
@@ -19,7 +19,7 @@ export async function CommitteeHeader({
   return (
     <header className="flex flex-col gap-3">
       <div className="flex items-center gap-4">
-        <LogoComite slug={committee.slug} name={committee.name} size={64} />
+        <CommitteeLogo slug={committee.slug} name={committee.name} size={64} />
         <div className="flex flex-col">
           <span className="eyebrow">{tList("T-651")[0]}</span>
           <h1 className="text-display-lg">{committee.name}</h1>
@@ -48,13 +48,13 @@ async function Viability({ committeeId, termId }: { committeeId: string; termId:
   return (
     <>
       {row.status === "ON_TRIAL" && row.trialEndsOn ? (
-        <Insignia fondo="sky">{t("T-2265", { fecha: formatDay(row.trialEndsOn) })}</Insignia>
+        <Insignia background="sky">{t("T-2265", { fecha: formatDay(row.trialEndsOn) })}</Insignia>
       ) : null}
       {alerts.length > 0 ? (
         <ul className="flex list-none flex-wrap gap-2 p-0">
           {alerts.map((alert) => (
             <li key={alert}>
-              <Insignia fondo="naranja">{labels[alert] ?? alert}</Insignia>
+              <Insignia background="naranja">{labels[alert] ?? alert}</Insignia>
             </li>
           ))}
         </ul>
@@ -78,7 +78,7 @@ async function MissingRoles({
     <ul className="flex list-none flex-wrap gap-2 p-0">
       {row.missing.map((role) => (
         <li key={role.roleCode}>
-          <Insignia fondo="naranja">
+          <Insignia background="naranja">
             {t("T-2175", { comité: committee.name, cargo: role.roleLabel })}
           </Insignia>
         </li>

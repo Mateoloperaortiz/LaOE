@@ -15,7 +15,7 @@ import { inventoryRange } from "./range";
 type InventoryContext = Awaited<ReturnType<typeof getInventoryContext>>;
 export type Reservation = Awaited<ReturnType<typeof listReservations>>[number];
 
-type MemberInventory = Awaited<ReturnType<typeof getMemberInventory>>;
+export type MemberInventory = Awaited<ReturnType<typeof getMemberInventory>>;
 export type LoanSource = MemberInventory["sources"][number];
 export type MemberLoan = Awaited<ReturnType<typeof withPendingLines>>[number];
 
@@ -51,14 +51,14 @@ async function loanSources(personId: string, available: InventoryContext["source
 export async function getMemberInventory(
   personId: string,
   context: InventoryContext,
-  desde?: string | null,
-  hasta?: string | null,
+  from?: string | null,
+  to?: string | null,
 ) {
   const day = utcToBogotaInput(new Date(Date.now() + 86_400_000)).slice(0, 10);
-  const startsAt = desde || `${day}T08:00`;
-  const endsAt = hasta || `${day}T18:00`;
+  const startsAt = from || `${day}T08:00`;
+  const endsAt = to || `${day}T18:00`;
   const range = inventoryRange(startsAt, endsAt);
-  const [items, reservations, who] = await Promise.all([
+  const [items, reservations, person] = await Promise.all([
     range
       ? getAvailability({ startsAt: range.start.toISOString(), endsAt: range.end.toISOString() })
       : [],
@@ -81,7 +81,7 @@ export async function getMemberInventory(
     endsAt,
     range,
     items,
-    hasCard: !!who?.cardUid,
+    hasCard: !!person?.cardUid,
     sources,
     ownApprovals,
     inRange,

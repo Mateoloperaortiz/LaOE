@@ -5,7 +5,7 @@ import type { Notice } from "./permanence-pure";
 // inventario (T-184 a T-188), su URL y una clave por término, persona y aviso (por comité cuando
 // aplica; por semana ISO en las evaluaciones). La asamblea obligatoria la recuerda participation.
 
-interface NoticePush {
+export interface NoticePush {
   text: string;
   url: string;
   dedupeKey: string;

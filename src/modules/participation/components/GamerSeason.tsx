@@ -3,7 +3,6 @@ import { t } from "@/shared/copy";
 import { GAMER_GAMES, type GamerProfile, type GamerStanding } from "../gamer-types";
 import { GamerPodium } from "./GamerPodium";
 
-/** El texto de cómo va el día. */
 function dayStatusCopy({ todayGames, launched }: GamerProfile) {
   if (todayGames.length === GAMER_GAMES.length) return "T-3468";
   if (launched) return todayGames.length ? "T-3414" : "T-3415";
@@ -175,7 +174,7 @@ export function GamerStreak({ profile, closed }: { profile: GamerProfile; closed
         <ul className="flex list-none flex-wrap gap-2 p-0" aria-label={t("T-3420")}>
           {profile.milestones.map((milestone) => (
             <li key={milestone.days}>
-              <Insignia fondo={milestone.reachedOn ? "amarillo" : "paper"}>
+              <Insignia background={milestone.reachedOn ? "amarillo" : "paper"}>
                 {t(milestone.reachedOn ? "T-3421" : "T-3422", { n: milestone.days })}
               </Insignia>
             </li>

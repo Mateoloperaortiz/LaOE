@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { attendedRequired, requiredTotal } from "@/modules/participation/domain/assembly-pure";
 import { type MandatoryView, mandatoryCounts, type PersonPermanence } from "@/modules/permanence";
-import { Desglose } from "@/modules/permanence/components/Desglose";
+import { PermanenceBreakdown } from "@/modules/permanence/components/Desglose";
 import { parseMandatory } from "@/modules/permanence/domain/snapshot-pure";
 import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
@@ -81,7 +81,7 @@ function shownByDesglose(mandatory: MandatoryView): string | null {
     mandatory,
   };
   const html = renderToStaticMarkup(
-    createElement(Desglose, {
+    createElement(PermanenceBreakdown, {
       result,
       closed: false,
       committeeNames: new Map(),

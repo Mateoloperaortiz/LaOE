@@ -6,7 +6,7 @@ import { useEffect } from "react";
 // Refresca la página del servidor cada pocos segundos mientras la pestaña está visible (ADR-089): la
 // pantalla del juez y la mesa de control ven la rotación nueva sin recargar a mano. Sin websockets.
 
-export function Actualizador({ intervalMs = 10_000 }: { intervalMs?: number }) {
+export function AutoRefresh({ intervalMs }: { intervalMs: number }) {
   const router = useRouter();
   useEffect(() => {
     const tick = () => {

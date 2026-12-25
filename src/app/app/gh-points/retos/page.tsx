@@ -7,16 +7,14 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { NoTerm } from "../../_ui/NoTerm";
-import { Vacio } from "../../_ui/Vacio";
+import { EmptyMessage } from "../../_ui/Vacio";
 import { PillLink } from "../_ui/PillLink";
 import { requireGamification } from "../_ui/require-gamification";
 import { CHALLENGE_FILTER_KEYS, filterChallenges } from "./challenge-filters";
 
-// Retos del miembro (ADR-067): los del semestre actual filtrados por su público y por su entrega.
-
 export const metadata: Metadata = { title: t("T-2406") };
 
-export default async function RetosPage({ searchParams }: PageProps<"/app/gh-points/retos">) {
+export default async function ChallengesPage({ searchParams }: PageProps<"/app/gh-points/retos">) {
   const actor = await requireActor("/app/gh-points/retos");
   await requireGamification();
   const search = await searchParams;
@@ -50,7 +48,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/app/gh-poi
       </nav>
 
       {cards.length === 0 ? (
-        <Vacio texto={t("T-2408")} elemento="estrella" color="text-oe-yellow" />
+        <EmptyMessage text={t("T-2408")} element="estrella" color="text-oe-yellow" />
       ) : (
         <ul className="grid list-none gap-4 p-0 sm:grid-cols-2">
           {cards.map((card) => (

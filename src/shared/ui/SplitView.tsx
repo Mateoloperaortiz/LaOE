@@ -25,7 +25,7 @@ export function SplitView({
       className={`min-w-0 ${detail ? `xl:grid xl:items-start xl:gap-4 ${COLUMNS[narrow]}` : ""} ${className}`.trim()}
     >
       <div className="min-w-0">{list}</div>
-      {detail ?? null}
+      {detail}
     </div>
   );
 }

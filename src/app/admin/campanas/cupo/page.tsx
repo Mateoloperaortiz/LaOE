@@ -59,7 +59,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/campanas/
         <p className="eyebrow">
           <Link href="/admin/campanas">{t("T-1123")}</Link>
         </p>
-        <BarraTitulo nivel="h1" color="azul" className="self-start">
+        <BarraTitulo level="h1" color="azul" className="self-start">
           {t("T-3224")}
         </BarraTitulo>
         <p className="max-w-prose text-sm text-tinta-suave">{t("T-3227")}</p>

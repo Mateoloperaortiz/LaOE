@@ -3,7 +3,7 @@ import { answerText } from "@/app/admin/_kit/answers";
 import { SelectField, TaskFields, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
-import { Dato, inputClass } from "@/shared/admin-kit/AdminFields";
+import { AdminFact, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { Insignia } from "@/shared/brand";
@@ -68,11 +68,11 @@ function CardSummary({ card }: { card: Card }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Insignia fondo={card.stageIsWon ? "amarillo" : card.stageIsLost ? "paper" : "sky"}>
+        <Insignia background={card.stageIsWon ? "amarillo" : card.stageIsLost ? "paper" : "sky"}>
           {card.stageName}
         </Insignia>
         {card.closedAt ? (
-          <Insignia fondo="paper">
+          <Insignia background="paper">
             {tList("T-981")[2].replace("{fecha}", formatDate(card.closedAt))}
           </Insignia>
         ) : null}
@@ -81,15 +81,15 @@ function CardSummary({ card }: { card: Card }) {
         ) : null}
       </div>
       <dl className="grid gap-3">
-        <Dato
-          etiqueta={t("T-1055")}
-          valor={
+        <AdminFact
+          label={t("T-1055")}
+          value={
             <Link href={card.subjectHref} className="underline">
               {card.subjectName}
             </Link>
           }
         />
-        {card.editionName ? <Dato etiqueta={tList("T-973")[2]} valor={card.editionName} /> : null}
+        {card.editionName ? <AdminFact label={tList("T-973")[2]} value={card.editionName} /> : null}
       </dl>
     </>
   );
@@ -109,10 +109,10 @@ function CardAnswers({
       <h3 className="eyebrow text-xs">{title}</h3>
       <dl className="grid gap-2">
         {form.parsedFields.map((field) => (
-          <Dato
+          <AdminFact
             key={field.key}
-            etiqueta={field.label}
-            valor={answerText(submission.answers[field.key])}
+            label={field.label}
+            value={answerText(submission.answers[field.key])}
           />
         ))}
       </dl>

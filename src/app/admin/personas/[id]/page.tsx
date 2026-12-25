@@ -31,19 +31,19 @@ import { listAllTerms, type TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { MAIN_KINDS, TABS, type Tab, TIMELINE_FILTERS, tabLabels } from "./_ui/etiquetas";
-import { Paneles } from "./_ui/Paneles";
+import { ActivePanel } from "./_ui/Paneles";
 import { PersonHeader } from "./_ui/PersonHeader";
 import { PersonTabs } from "./_ui/PersonTabs";
 import { fullName, personHref } from "./_ui/person";
-import { TabComunicaciones } from "./_ui/TabComunicaciones";
-import { TabDatos } from "./_ui/TabDatos";
-import { TabFormularios } from "./_ui/TabFormularios";
-import { TabMembresia } from "./_ui/TabMembresia";
-import { TabParticipacion } from "./_ui/TabParticipacion";
-import { TabPermanencia } from "./_ui/TabPermanencia";
-import { TabSolicitudes } from "./_ui/TabSolicitudes";
-import { RecentActivity, TabLinea, TabResumen } from "./_ui/Tabs";
-import { TabTareas } from "./_ui/TabTareas";
+import { CommunicationsTab } from "./_ui/TabComunicaciones";
+import { PersonalDataTab } from "./_ui/TabDatos";
+import { FormsTab } from "./_ui/TabFormularios";
+import { MembershipTab } from "./_ui/TabMembresia";
+import { ParticipationTab } from "./_ui/TabParticipacion";
+import { PermanenceTab } from "./_ui/TabPermanencia";
+import { RequestsTab } from "./_ui/TabSolicitudes";
+import { RecentActivity, SummaryTab, TimelineTab } from "./_ui/Tabs";
+import { TasksTab } from "./_ui/TabTareas";
 
 // Persona 360 (02-crm.md, ADR-034): UI a medida con pestañas por URL y acciones en panel lateral.
 
@@ -58,7 +58,7 @@ export async function generateMetadata({
   return { title: data ? fullName(data.person) : "" };
 }
 
-export default async function PersonaPage({
+export default async function PersonPage({
   params,
   searchParams,
 }: PageProps<"/admin/personas/[id]">) {
@@ -71,9 +71,9 @@ export default async function PersonaPage({
   }
   const requested = single(search.pestana);
   const tab = TABS.find((key) => key === requested) ?? "resumen";
-  const accion = single(search.accion);
-  if (accion === "anonimizar") {
-    requireStepUp(actor, personHref(id, tab, { accion }));
+  const action = single(search.accion);
+  if (action === "anonimizar") {
+    requireStepUp(actor, personHref(id, tab, { accion: action }));
   }
   const [my, permissions, committees, terms, tags, policy] = await Promise.all([
     getMyMembership(id),
@@ -106,12 +106,12 @@ export default async function PersonaPage({
         tags={tags}
       />
       <DoneNotice look="box">{doneText(single(search.guardado))}</DoneNotice>
-      <ErrorNotice look="box">{accion ? null : error}</ErrorNotice>
+      <ErrorNotice look="box">{action ? null : error}</ErrorNotice>
       <PersonTabs personId={id} active={tab} />
       <section aria-label={tabLabels()[tab]}>{content}</section>
-      {accion ? (
-        <Paneles
-          accion={accion}
+      {action ? (
+        <ActivePanel
+          action={action}
           frame={{ personId: id, closeHref: personHref(id, tab), error }}
           data={data}
           my={my}
@@ -126,9 +126,9 @@ export default async function PersonaPage({
   );
 }
 
-function doneText(guardado: string): string | null {
-  if (guardado === "carnet") return t("T-1213");
-  return guardado === "1" ? t("T-259") : null;
+function doneText(saved: string): string | null {
+  if (saved === "carnet") return t("T-1213");
+  return saved === "1" ? t("T-259") : null;
 }
 
 /** El término de `?semestre=`, si existe. */
@@ -155,30 +155,30 @@ async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
       return summary(view);
     case "participacion":
       return (
-        <TabParticipacion
+        <ParticipationTab
           personId={personId}
           termCodes={new Map(terms.map((item) => [item.id, item.code]))}
         />
       );
     case "permanencia":
       return (
-        <TabPermanencia
+        <PermanenceTab
           personId={personId}
           termId={(requestedTerm(terms, search) ?? my.term)?.id ?? null}
           terms={terms}
-          accion={single(search.accion)}
+          action={single(search.accion)}
           error={single(search.error)}
         />
       );
     case "formularios":
-      return <TabFormularios personId={personId} />;
+      return <FormsTab personId={personId} />;
     case "solicitudes":
-      return <TabSolicitudes personId={personId} />;
+      return <RequestsTab personId={personId} />;
     case "linea": {
       const requested = single(search.tipo);
       const filter = TIMELINE_FILTERS.find((key) => key === requested) ?? "ALL";
       return (
-        <TabLinea
+        <TimelineTab
           personId={personId}
           interactions={
             await listInteractions(personId, filter === "OTHER" ? { except: MAIN_KINDS } : filter)
@@ -189,13 +189,13 @@ async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
       );
     }
     case "membresia":
-      return <TabMembresia data={data} my={my} />;
+      return <MembershipTab data={data} my={my} />;
     case "comunicaciones":
-      return <TabComunicaciones data={data} actor={actor} />;
+      return <CommunicationsTab data={data} actor={actor} />;
     case "tareas":
-      return <TabTareas personId={personId} />;
+      return <TasksTab personId={personId} />;
     case "datos":
-      return <TabDatos data={data} policyReady={view.policyReady} />;
+      return <PersonalDataTab data={data} policyReady={view.policyReady} />;
   }
 }
 
@@ -210,14 +210,14 @@ async function summary({ actor, data, my: { term }, permissions, committeeNames 
     term && assemblyStatusFor(personId, term),
     term && listTeamParticipations([personId], term.id),
   ]);
-  const [actividad, propiedades] = tList("T-4917");
+  const [activityTitle, propertiesTitle] = tList("T-4917");
   return (
     <div className="persona-ficha">
       <div className="flex min-w-0 flex-col gap-6">
         {term ? <TeamParticipations items={teams?.get(personId) ?? []} term={term.code} /> : null}
         <section aria-labelledby="ficha-actividad" className="flex flex-col gap-3">
           <h2 id="ficha-actividad" className="text-titulo-md">
-            {actividad}
+            {activityTitle}
           </h2>
           <RecentActivity
             personId={personId}
@@ -226,8 +226,8 @@ async function summary({ actor, data, my: { term }, permissions, committeeNames 
           />
         </section>
       </div>
-      <aside aria-label={propiedades} className="persona-ficha-propiedades">
-        <TabResumen
+      <aside aria-label={propertiesTitle} className="persona-ficha-propiedades">
+        <SummaryTab
           data={data}
           permissions={permissions}
           committeeNames={committeeNames}

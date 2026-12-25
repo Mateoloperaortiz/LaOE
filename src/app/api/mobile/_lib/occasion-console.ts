@@ -41,7 +41,7 @@ type Check = Console["entries"][number]["checkIn"];
 type Survey = NonNullable<Awaited<ReturnType<typeof surveySummary>>>;
 type Polls = Awaited<ReturnType<typeof occasionLive>>["polls"];
 
-function command(
+function commandRow(
   occasionId: string,
   operation: string,
   label: string,
@@ -65,7 +65,7 @@ function decisionRow(
   fields?: MobileField[],
 ): MobileRow {
   const values = { checkInId: check.id, seen: check.status, decision };
-  return command(check.occasionId, "decide", label, values, fields, name);
+  return commandRow(check.occasionId, "decide", label, values, fields, name);
 }
 
 function summary(occasion: OccasionListRow): string {
@@ -91,7 +91,7 @@ function cancelRow(actor: Actor, occasion: OccasionListRow, cancelling: boolean)
   const step = cancelStepPath(actor, occasion);
   if (step || !cancelling)
     return link(step ?? `${consolePath(occasion.id)}?accion=cancelar`, cancel);
-  return command(
+  return commandRow(
     occasion.id,
     "cancel",
     t("T-590"),
@@ -113,15 +113,15 @@ function managementSection(
   if (status === "DRAFT")
     rows.push(
       canOpenOccasion(actor, occasion)
-        ? command(id, "open", open)
+        ? commandRow(id, "open", open)
         : textRow("requires", t("T-653")),
     );
-  if (status === "OPEN") rows.push(command(id, "close", close));
+  if (status === "OPEN") rows.push(commandRow(id, "close", close));
   if (status !== "CANCELLED")
     rows.push(
       ...(occasion.requireRotatingCode
-        ? [command(id, "rotate", rotate), command(id, "disable", disable)]
-        : [command(id, "enable", enable)]),
+        ? [commandRow(id, "rotate", rotate), commandRow(id, "disable", disable)]
+        : [commandRow(id, "enable", enable)]),
     );
   if (canRegisterByHand(actor, occasion))
     rows.push(link(`${consolePath(id)}/anfitrion`, t("T-607")));
@@ -140,7 +140,7 @@ function pendingSection(
       id: "pending",
       title: t("T-591"),
       rows: [
-        command(id, "approveAll", t("T-593")),
+        commandRow(id, "approveAll", t("T-593")),
         ...pending.flatMap((c) => {
           const name = people.get(c.personId)?.fullName;
           return [decisionRow(c, "APPROVE", approve, name), decisionRow(c, "REJECT", reject, name)];
@@ -175,9 +175,9 @@ function registerSection(
     id: "manual",
     title,
     rows: [
-      command(occasion.id, "search", t("T-250"), {}, [field("q", t("T-599"))]),
+      commandRow(occasion.id, "search", t("T-250"), {}, [field("q", t("T-599"))]),
       ...found.map((p) => ({
-        ...command(occasion.id, "register", register, { personId: p.id }, fields),
+        ...commandRow(occasion.id, "register", register, { personId: p.id }, fields),
         title: p.fullName.trim(),
       })),
       ...(q && !found.length ? [textRow("empty", t("T-600"))] : []),
@@ -225,7 +225,7 @@ function filtersSection(id: string): MobileSection {
 function registrationRows(
   actor: Actor,
   { check, name, cells }: Registration,
-  annulling: string | null,
+  annullingId: string | null,
 ): MobileRow[] {
   const record = {
     id: check.id,
@@ -239,7 +239,7 @@ function registrationRows(
   const [approve, , annul] = tList("T-592");
   if (check.status === "REJECTED") return [record, decisionRow(check, "APPROVE", approve, name)];
   if (check.status !== "APPROVED") return [record];
-  if (annulling !== check.id)
+  if (annullingId !== check.id)
     return [
       record,
       link(`${consolePath(check.occasionId)}?accion=anular&checkIn=${check.id}`, annul, name),
@@ -254,7 +254,7 @@ function pollSection(id: string, polls: Polls): MobileSection {
     id: "poll-actions",
     title,
     rows: [
-      command(id, "pollCreate", create, {}, [
+      commandRow(id, "pollCreate", create, {}, [
         field("question", question),
         field("options", options, "multiline"),
         field("secret", secret, "checkbox", false),
@@ -263,8 +263,8 @@ function pollSection(id: string, polls: Polls): MobileSection {
         .filter((p) => p.status !== "CLOSED")
         .map((p) =>
           p.status === "DRAFT"
-            ? command(id, "pollOpen", openPoll, { pollId: p.id }, [], p.question)
-            : command(id, "pollClose", closePoll, { pollId: p.id }, [], p.question),
+            ? commandRow(id, "pollOpen", openPoll, { pollId: p.id }, [], p.question)
+            : commandRow(id, "pollClose", closePoll, { pollId: p.id }, [], p.question),
         ),
     ],
   };
@@ -333,10 +333,10 @@ export async function occasionConsole(
   const operation = url.searchParams.get("accion"),
     q = url.searchParams.get("q")?.trim().slice(0, 160) ?? "",
     status = CHECK_IN_STATUSES.find((s) => s === url.searchParams.get("estado")),
-    registers = canRegisterByHand(actor, occasion);
+    canRegister = canRegisterByHand(actor, occasion);
   const [live, loaded, survey] = await Promise.all([
     occasionLive(occasion),
-    loadOccasionConsole(occasion, { q: registers ? q : "", status }),
+    loadOccasionConsole(occasion, { q: canRegister ? q : "", status }),
     occasion.status === "CLOSED" ? surveySummary(id) : null,
   ]);
   const records = registrations(loaded.entries);
@@ -344,7 +344,7 @@ export async function occasionConsole(
     subtitle = summary(occasion),
     columns = [...tList("T-595"), t("T-3577"), t("T-3581")],
     assembly = occasion.kind === "ASSEMBLY",
-    annulling = operation === "anular" ? url.searchParams.get("checkIn") : null;
+    annullingId = operation === "anular" ? url.searchParams.get("checkIn") : null;
   return {
     title,
     subtitle,
@@ -358,21 +358,21 @@ export async function occasionConsole(
       print: {
         heading: title,
         summary: subtitle,
-        columns,
+        columns: [...tList("T-595"), t("T-3577"), t("T-3581")],
         rows: records.map((r) => [r.name, ...r.cells]),
       },
     },
     sections: [
       ...managementSection(actor, occasion, operation === "cancelar"),
       ...(actor.isAdmin ? pendingSection(id, loaded) : []),
-      ...(registers ? [registerSection(occasion, q, loaded.results)] : []),
+      ...(canRegister ? [registerSection(occasion, q, loaded.results)] : []),
       ...(occasion.points ? [scoresSection(loaded)] : []),
       filtersSection(id),
       {
         id: "registrations",
         title: `${t("T-594")} · ${records.length}`,
         rows: rowsOr(
-          records.flatMap((record) => registrationRows(actor, record, annulling)),
+          records.flatMap((record) => registrationRows(actor, record, annullingId)),
           t("T-671"),
         ),
       },

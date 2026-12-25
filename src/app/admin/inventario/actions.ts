@@ -182,15 +182,15 @@ export async function referIncidentAction(formData: FormData): Promise<void> {
   );
 }
 
-export async function decideLoanAction(data: FormData) {
+export async function decideLoanAction(formData: FormData) {
   const path = "/admin/inventario/prestamos";
   const { actor } = await requireInventoryAccess(path, "MANAGE");
   await attempt(
     path,
     () =>
-      decideLoanApprovalAs(actor, formText(data, "id"), {
-        decision: z.enum(["APPROVED", "REJECTED"]).parse(formText(data, "decision")),
-        note: formText(data, "note"),
+      decideLoanApprovalAs(actor, formText(formData, "id"), {
+        decision: z.enum(["APPROVED", "REJECTED"]).parse(formText(formData, "decision")),
+        note: formText(formData, "note"),
       }),
     t("T-260"),
   );

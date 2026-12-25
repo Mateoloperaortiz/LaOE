@@ -94,13 +94,13 @@ export async function recordOnboardingEvidence(
   auto: OnboardingEvidence,
   ip: string | null,
 ): Promise<number> {
-  const [term, mine, steps] = await Promise.all([
+  const [term, membership, steps] = await Promise.all([
     getCurrentTerm(),
     getMyMembership(personId),
     requireConfig("onboarding.steps"),
   ]);
   const matching = steps.filter((step) => step.auto === auto);
-  if (!term || !mine.isNew || matching.length === 0) {
+  if (!term || !membership.isNew || matching.length === 0) {
     return 0;
   }
   let changed = 0;

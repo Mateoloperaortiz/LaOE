@@ -43,8 +43,8 @@ async function trajectorySources(personId: string): Promise<Omit<TrajectoryItem,
     listRecognitionsFor(personId),
     listAllTerms(),
   ]);
-  const termCode = new Map(terms.map((term) => [term.id, term.code]));
-  const termOrder = new Map(terms.map((term) => [term.code, term.startsOn]));
+  const termCodeById = new Map(terms.map((term) => [term.id, term.code]));
+  const startsOnByTermCode = new Map(terms.map((term) => [term.code, term.startsOn]));
   const items = [
     ...byTerm.flatMap((group) =>
       group.items.map((item) => ({
@@ -58,11 +58,13 @@ async function trajectorySources(personId: string): Promise<Omit<TrajectoryItem,
       kind: "RECOGNITION" as const,
       sourceId: item.id,
       title: item.award ? `${item.title} · ${item.award}` : item.title,
-      termCode: termCode.get(item.termId) ?? "",
+      termCode: termCodeById.get(item.termId) ?? "",
     })),
   ];
   return items.sort((a, b) =>
-    (termOrder.get(b.termCode) ?? "").localeCompare(termOrder.get(a.termCode) ?? ""),
+    (startsOnByTermCode.get(b.termCode) ?? "").localeCompare(
+      startsOnByTermCode.get(a.termCode) ?? "",
+    ),
   );
 }
 

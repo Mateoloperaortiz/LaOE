@@ -20,7 +20,7 @@ import {
 
 // La ruta o página compone sesión y consentimiento. Estas lecturas solo proyectan lo publicado.
 
-function publishedRelation(collectionId: string) {
+function inPublishedAlbum(collectionId: string) {
   return sql<boolean>`exists (
     select 1 from ${galleryAlbumPhoto}
     join ${galleryAlbum} on ${galleryAlbum.id} = ${galleryAlbumPhoto.albumId}
@@ -90,7 +90,7 @@ export async function getGalleryCollection(slug: string): Promise<GalleryCollect
             and(
               eq(galleryPhoto.id, collection.heroPhotoId),
               eq(galleryPhoto.status, "READY"),
-              publishedRelation(collection.id),
+              inPublishedAlbum(collection.id),
             ),
           )
           .limit(1)
@@ -103,7 +103,7 @@ export async function getGalleryCollection(slug: string): Promise<GalleryCollect
         and(
           eq(galleryFeaturedPhoto.collectionId, collection.id),
           eq(galleryPhoto.status, "READY"),
-          publishedRelation(collection.id),
+          inPublishedAlbum(collection.id),
         ),
       )
       .orderBy(asc(galleryFeaturedPhoto.sortOrder), asc(galleryFeaturedPhoto.id))

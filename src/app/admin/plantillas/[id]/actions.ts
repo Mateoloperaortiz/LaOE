@@ -7,9 +7,6 @@ import { cuidSchema } from "@/app/_lib/form";
 import { sendTemplateTestAs } from "@/modules/comms";
 import { requireAdminActor } from "@/modules/identity";
 
-// Vista previa de una plantilla (ADR-038): "Enviarme una prueba" manda la plantilla al correo del
-// actor por el mailer transaccional y vuelve con lo que contestó el proveedor.
-
 export async function sendTestAction(formData: FormData): Promise<void> {
   const templateId = cuidSchema.parse(formData.get("templateId"));
   const back = `/admin/plantillas/${templateId}`;

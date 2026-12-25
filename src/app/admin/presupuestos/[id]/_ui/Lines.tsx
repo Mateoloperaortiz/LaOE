@@ -25,8 +25,8 @@ function LineField({
 }
 
 function LinesForm({ budgetId, lines }: { budgetId: string; lines: BudgetSummary["rawLines"] }) {
-  const [nombre, asignadoCampo, orden] = tList("T-2203");
-  const guardarRubros = tList("T-2303")[4];
+  const [nameLabel, assignedLabel, orderLabel] = tList("T-2203");
+  const saveLabel = tList("T-2303")[4];
   const rows = [...lines, ...Array.from({ length: BLANK_LINES }, () => null)];
   return (
     <RecordForm action={setLinesAction} hidden={{ budgetId }} className="flex flex-col gap-3">
@@ -34,10 +34,14 @@ function LinesForm({ budgetId, lines }: { budgetId: string; lines: BudgetSummary
         {rows.map((line, index) => (
           <div key={line?.id ?? `nueva-${index}`} className="grid gap-2 sm:grid-cols-3">
             <input type="hidden" name={`line-${index}-id`} value={line?.id ?? ""} />
-            <LineField id={`line-${index}-name`} label={nombre} defaultValue={line?.name ?? ""} />
+            <LineField
+              id={`line-${index}-name`}
+              label={nameLabel}
+              defaultValue={line?.name ?? ""}
+            />
             <LineField
               id={`line-${index}-assigned`}
-              label={asignadoCampo}
+              label={assignedLabel}
               type="number"
               min={0}
               step="0.01"
@@ -45,7 +49,7 @@ function LinesForm({ budgetId, lines }: { budgetId: string; lines: BudgetSummary
             />
             <LineField
               id={`line-${index}-sortOrder`}
-              label={orden}
+              label={orderLabel}
               type="number"
               min={0}
               defaultValue={String(line ? line.sortOrder : index)}
@@ -53,9 +57,7 @@ function LinesForm({ budgetId, lines }: { budgetId: string; lines: BudgetSummary
           </div>
         ))}
       </div>
-      <AdminSubmitButton type="submit" className="boton-secundario self-start">
-        {guardarRubros}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-secundario self-start">{saveLabel}</AdminSubmitButton>
     </RecordForm>
   );
 }

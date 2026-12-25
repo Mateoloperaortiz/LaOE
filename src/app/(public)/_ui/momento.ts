@@ -1,33 +1,33 @@
 import { dateKeyIn } from "@/shared/lib/dates-pure";
 
 /** El momento del titular de la portada (ADR-189). */
-export type PortadaMomento =
+export type HomeMoment =
   | { tipo: "convocatoria" }
   | { tipo: "evento"; dias: number }
   | { tipo: "semestre" };
 
 /** Hasta cuántos días antes de una edición el titular de la portada es la edición. */
-const DIAS_SEMANA_DE_EVENTO = 7;
+const EVENT_WEEK_DAYS = 7;
 
 /** Días civiles, en la zona de la app, entre hoy y un instante: 0 es hoy y un negativo ya pasó. */
-export function diasHasta(instante: Date, now: Date, timeZone: string): number {
-  const dia = (fecha: Date) => Date.parse(`${dateKeyIn(timeZone, fecha)}T00:00:00Z`);
-  return Math.round((dia(instante) - dia(now)) / 86_400_000);
+export function daysUntil(instant: Date, now: Date, timeZone: string): number {
+  const dayStart = (date: Date) => Date.parse(`${dateKeyIn(timeZone, date)}T00:00:00Z`);
+  return Math.round((dayStart(instant) - dayStart(now)) / 86_400_000);
 }
 
 // La convocatoria manda: la edición sigue en «Próximo encuentro», debajo del titular.
-export function portadaMomento(input: {
-  admisionAbierta: boolean;
-  proximoInicio: Date | null;
+export function homeMoment(input: {
+  admissionOpen: boolean;
+  nextStart: Date | null;
   now: Date;
   timeZone: string;
-}): PortadaMomento {
-  if (input.admisionAbierta) {
+}): HomeMoment {
+  if (input.admissionOpen) {
     return { tipo: "convocatoria" };
   }
-  if (input.proximoInicio) {
-    const dias = diasHasta(input.proximoInicio, input.now, input.timeZone);
-    if (dias >= 0 && dias <= DIAS_SEMANA_DE_EVENTO) {
+  if (input.nextStart) {
+    const dias = daysUntil(input.nextStart, input.now, input.timeZone);
+    if (dias >= 0 && dias <= EVENT_WEEK_DAYS) {
       return { tipo: "evento", dias };
     }
   }

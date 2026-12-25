@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { LogoComite } from "@/shared/brand/LogoComite";
+import { CommitteeLogo } from "@/shared/brand/LogoComite";
 import { t } from "@/shared/copy/client";
 import { stripAccents } from "@/shared/lib/accents";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -34,7 +34,7 @@ function CommitteeCard({ item, own = false }: { item: Committee; own?: boolean }
         <div className={styles.cardHeader}>
           <div className={styles.logoPanel} data-tone={tone} aria-hidden="true">
             {item.logoKey ? (
-              <LogoComite slug={item.logoKey} name={item.name} size={88} />
+              <CommitteeLogo slug={item.logoKey} name={item.name} size={88} />
             ) : (
               <span className={styles.monogram}>{item.slug.slice(0, 3).toUpperCase()}</span>
             )}

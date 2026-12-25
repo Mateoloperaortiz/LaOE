@@ -36,9 +36,11 @@ import { truncateAll } from "./db";
 
 const { default: PermanenciaPage } = await import("@/app/app/permanencia/page");
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
-const { TabPermanencia } = await import("@/app/admin/personas/[id]/_ui/TabPermanencia");
+const { PermanenceTab: TabPermanencia } = await import(
+  "@/app/admin/personas/[id]/_ui/TabPermanencia"
+);
 const { default: CumplimientoPage } = await import("@/app/admin/permanencia/cumplimiento/page");
-const { Desglose } = await import("@/modules/permanence/components/Desglose");
+const { PermanenceBreakdown: Desglose } = await import("@/modules/permanence/components/Desglose");
 const { complianceResource } = await import("@/modules/permanence/admin");
 
 /** La cabecera «Obligatorias» del exporte de cumplimiento, la última de T-836. */

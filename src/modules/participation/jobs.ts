@@ -131,7 +131,7 @@ registerHandler("participation.auto-close", async (_payload, ctx) => {
     isAutoCloseDue(row, now, hours),
   );
   for (const row of due) {
-    await runCommand(SYSTEM_ACTOR, (tx) => closeOccasion(tx, row.id, now));
+    await runCommand(SYSTEM_ACTOR, (command) => closeOccasion(command, row.id, now));
   }
   ctx.log.info({ closed: due.length }, "cierre automático de ocasiones");
 });
@@ -172,8 +172,8 @@ registerHandler("participation.term-check", async (_payload, ctx) => {
   if (await findTermByCode(next)) {
     return;
   }
-  await runCommand(SYSTEM_ACTOR, (tx) =>
-    tx.emit(
+  await runCommand(SYSTEM_ACTOR, (command) =>
+    command.emit(
       eventOf(
         termSuccessorMissing,
         { termId: term.id, code: term.code, next, endsOn: term.endsOn },
@@ -211,8 +211,6 @@ onEvent(boardCalendarChanged, async ({ eventId }, ctx) => {
   await settleScheduleConflictsAs(SYSTEM_ACTOR, `j:${eventId}`, ctx.now);
 });
 
-// Encuesta tras la ocasión: al cerrar, una invitación por asistente aprobado y el push T-191 con la
-// URL propia de cada uno.
 onEvent(occasionClosed, async ({ occasionId }, ctx) => {
   // Representación de los comités en una asamblea cerrada (ADR-060).
   const represented = await recomputeCommitteeAssembly(occasionId);

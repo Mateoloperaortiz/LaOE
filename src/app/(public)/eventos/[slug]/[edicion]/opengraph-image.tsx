@@ -17,15 +17,15 @@ export default async function Image({
 }: {
   params: Promise<{ slug: string; edicion: string }>;
 }) {
-  const { slug, edicion: edicionSlug } = await params;
-  const edicion =
-    isSlug(slug) && isSlug(edicionSlug) ? await getPublishedEdition(slug, edicionSlug) : null;
+  const { slug, edicion: editionSlug } = await params;
+  const edition =
+    isSlug(slug) && isSlug(editionSlug) ? await getPublishedEdition(slug, editionSlug) : null;
   return recordImage(
-    edicion && {
-      key: edicion.id,
-      eyebrow: edicion.event.name,
-      titulo: edicion.name,
-      subtitulo: [formatDateRange(edicion.startsAt, edicion.endsAt), edicion.location]
+    edition && {
+      key: edition.id,
+      eyebrow: edition.event.name,
+      title: edition.name,
+      subtitle: [formatDateRange(edition.startsAt, edition.endsAt), edition.location]
         .filter(Boolean)
         .join(" · "),
     },

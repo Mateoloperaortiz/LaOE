@@ -127,7 +127,7 @@ async function meetingScreen(who: CommandActor, pollId: string) {
   };
 }
 
-function array(value: string | undefined): unknown {
+function parseJson(value: string | undefined): unknown {
   try {
     return JSON.parse(value ?? "");
   } catch {
@@ -136,7 +136,6 @@ function array(value: string | undefined): unknown {
 }
 
 const revisionOf = (v: Record<string, string>) => (v.revision === "0" ? 0 : v.revision);
-const screenPath = (pollId: string | undefined) => (pollId ? meetingPath + pollId : path);
 
 /** Un comando que vuelve a la reunión que devuelve o, si no hay, a la semana. */
 function command(
@@ -147,14 +146,14 @@ function command(
     async run(actor, values) {
       const pollId = await run(await actorContext(actor), values);
       revalidatePath(path, "layout");
-      return screenPath(pollId);
+      return pollId ? meetingPath + pollId : path;
     },
   };
 }
 
 export const availabilityActions: Record<string, MobileCommand> = {
   "availability.save": command(async (who, v) => {
-    const slots = array(v.slots);
+    const slots = parseJson(v.slots);
     if (v.pollId)
       await saveMeetingAvailabilityAs(who, { pollId: v.pollId, slots, revision: revisionOf(v) });
     else await saveAvailabilityAs(who, { termId: v.termId, slots, revision: revisionOf(v) });
@@ -173,7 +172,7 @@ export const availabilityActions: Record<string, MobileCommand> = {
       termId: v.termId,
       group: { type: v.groupType, id: v.groupId },
       title: v.title,
-      dates: array(v.dates),
+      dates: parseJson(v.dates),
       startMinute: Number(v.startMinute),
       endMinute: Number(v.endMinute),
     });

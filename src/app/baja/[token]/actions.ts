@@ -6,9 +6,8 @@ import { z } from "zod";
 import { unsubscribeByToken } from "@/modules/comms";
 import { clientIp } from "@/shared/lib/request";
 
-// Baja de campañas por correo (ADR-038): sin sesión, con el token del pie del correo; solo apaga
-// `emailCampaigns` de esa persona. No hay actor de sesión que armar con `actorContext`: la IP del
-// request se lee con la misma `clientIp` del kit y va a la auditoría (ADR-123).
+// Sin sesión no hay actor que armar con `actorContext`: la IP que va a la auditoría se lee del
+// request (ADR-123).
 
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
 

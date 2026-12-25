@@ -49,8 +49,6 @@ import { deliverSportSurfaces } from "./domain/sport-surfaces";
 import { deleteSubscriptionsFor } from "./domain/subscriptions";
 import { unlessAnonymized } from "./domain/unless-anonymized";
 
-// Handlers de comms (ADR-037, ADR-038).
-
 /**
  * Las cuentas llevan el código con que respondió el servicio de push (`deviceFailures`), nunca el
  * endpoint ni las claves del dispositivo (ADR-118).
@@ -225,12 +223,12 @@ onEvent(requestDecided, async (payload, ctx) => {
     ctx.log.warn({ personId, status }, "solicitud decidida con un estado desconocido; no se avisa");
     return;
   }
-  const [aprobó, noAprobó] = tList("T-1061");
+  const [approvedLabel, rejectedLabel] = tList("T-1061");
   const delivered = await unlessAnonymized(personId, async () => {
     const receipt = await sendEventEmail(ctx, personId, email, "T-205", {
       nombre: firstName || t("T-1056"),
       tipo: kindLabel,
-      decisión: status === "APPROVED" ? aprobó : noAprobó,
+      decisión: status === "APPROVED" ? approvedLabel : rejectedLabel,
       motivo: reason ? ` ${t("T-1062", { motivo: reason })}` : "",
     });
     return { receipt, stats: await pushRequestDecided(payload) };

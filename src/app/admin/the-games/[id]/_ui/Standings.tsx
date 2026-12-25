@@ -1,5 +1,5 @@
 import type { CompetitionRow, Standings } from "@/modules/competition";
-import { TablaEnVivo } from "@/modules/competition/components/TablaEnVivo";
+import { LiveStandings } from "@/modules/competition/components/TablaEnVivo";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HeadCells } from "../../../_kit/table";
@@ -9,7 +9,7 @@ const STANDING_SCOPES = ["overall", "day1", "day2"] as const;
 
 // Las posiciones de la edición y de cada jornada. Los puntos los calcula el servidor (ADR-089).
 
-export function Posiciones({
+export function StandingsPanel({
   context,
   standings,
   scope,
@@ -20,14 +20,14 @@ export function Posiciones({
   scope: string;
   showStandings: boolean;
 }) {
-  const [publicada, oculta] = tList("T-3202");
+  const [publishedNotice, hiddenNotice] = tList("T-3202");
   const scopes = tLabels("T-2851", STANDING_SCOPES);
   const selected = STANDING_SCOPES.find((key) => key === scope) ?? "overall";
   return (
     <Section title={tList("T-2805")[6]}>
       <div className="flex flex-col gap-3">
         <p className="max-w-prose">
-          {showStandings ? publicada : oculta}{" "}
+          {showStandings ? publishedNotice : hiddenNotice}{" "}
           <span className="text-tinta-suave">{t("T-3204")}</span>
         </p>
         <div>
@@ -82,13 +82,13 @@ export function OperationsRoom({
   competition: CompetitionRow;
   standings: Standings;
 }) {
-  const [salaTitulo, oculta] = tList("T-5006");
-  const [puntos, sinEquipos] = tList("T-5004");
+  const [title, hiddenNotice] = tList("T-5006");
+  const [pointsUnit, noTeams] = tList("T-5004");
   return (
     <section aria-labelledby="sala-de-operacion" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="sala-de-operacion" className="text-display-md">
-          {salaTitulo}
+          {title}
         </h2>
         <Link
           href={`/presentar/the-games/${competition.id}`}
@@ -98,11 +98,13 @@ export function OperationsRoom({
           {t("T-5005")}
         </Link>
       </div>
-      {competition.showStandings ? null : <p className="text-sm text-tinta-suave">{oculta}</p>}
-      <TablaEnVivo
+      {competition.showStandings ? null : (
+        <p className="text-sm text-tinta-suave">{hiddenNotice}</p>
+      )}
+      <LiveStandings
         url={`/api/the-games/${competition.id}/vivo`}
         initial={standings.overall}
-        labels={{ points: puntos, empty: sinEquipos }}
+        labels={{ points: pointsUnit, empty: noTeams }}
       />
     </section>
   );

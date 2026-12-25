@@ -33,7 +33,7 @@ type Props = {
   };
 };
 
-export function ImportarJurado({ competitionId, extraId, action, labels }: Props) {
+export function ImportJury({ competitionId, extraId, action, labels }: Props) {
   const [state, submit, pending] = useSheetAction(action, IMPORT_JURY_IDLE, (payload) => ({
     judge: formRaw(payload, "judge"),
   }));

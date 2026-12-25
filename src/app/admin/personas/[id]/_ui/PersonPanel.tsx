@@ -4,7 +4,6 @@ import { ErrorNotice } from "@/shared/ui/Notice";
 /** Lo que llevan todos los paneles: de quién es la ficha, a dónde se vuelve y el error de la action. */
 export type PanelFrame = { personId: string; closeHref: string; error: string };
 
-/** Un panel lateral de la Persona 360. */
 export function PersonPanel({
   frame,
   intro,

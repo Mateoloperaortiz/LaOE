@@ -5,28 +5,26 @@ import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { unsubscribeAction } from "./actions";
 
-// Dejar de recibir campañas (ADR-038): página pública que llega desde el pie del correo. El token
-// identifica a la persona; confirmar apaga solo las campañas por correo.
+// Se llega desde el pie de un correo de campaña (ADR-038): el token dice quién es, sin sesión.
 
 export const metadata: Metadata = { title: t("T-1103"), robots: { index: false } };
 
-const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
-
-export default async function BajaPage({ params, searchParams }: PageProps<"/baja/[token]">) {
+export default async function UnsubscribePage({
+  params,
+  searchParams,
+}: PageProps<"/baja/[token]">) {
   const { token } = await params;
-  const search = await searchParams;
-  const estado = typeof search.estado === "string" ? search.estado : "";
-  const valido =
-    TOKEN.test(token) && estado !== "invalido" && (await unsubscribeTokenExists(token));
+  const { estado: status } = await searchParams;
+  const valid = status !== "invalido" && (await unsubscribeTokenExists(token));
   return (
     <AccessPage>
       <div className="flex flex-col gap-4">
         <h1 className="text-display-lg">{t("T-1103")}</h1>
-        {!valido ? (
+        {!valid ? (
           <p className="rounded-xl bg-oe-orange px-4 py-3 font-semibold text-oe-navy">
             {t("T-1107")}
           </p>
-        ) : estado === "listo" ? (
+        ) : status === "listo" ? (
           <output className="block rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
             {t("T-1106")}
           </output>

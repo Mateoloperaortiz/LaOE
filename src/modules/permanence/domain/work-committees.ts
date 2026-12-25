@@ -28,7 +28,7 @@ export async function hasCurrentCmlMembership(
   return hasCmlMembershipInTerm(personId, termId, exec);
 }
 
-/** La composición ya resolvió el término: conserva la pertenencia viva y el estado operativo. */
+/** Pertenencia operativa al CML en ese término, sin comprobar que sea el vigente. */
 export async function hasCmlMembershipInTerm(
   personId: string,
   termId: string,
@@ -50,7 +50,7 @@ export function isCapMember(personId: string, termId: string, exec: Executor = g
 type WorkCommitteeCode = "CAP" | "CCM" | "CML" | "CAF";
 
 /** El comité de trabajo de ese código en el término. */
-export function isWorkCommittee(termId: string, code: string) {
+export function workCommitteeWhere(termId: string, code: string) {
   return and(
     eq(workGroup.termId, termId),
     eq(workGroup.kind, "WORK_COMMITTEE"),
@@ -73,7 +73,7 @@ export async function hasWorkCommitteeMembership(
     .where(
       and(
         eq(workGroupMembership.personId, personId),
-        isWorkCommittee(termId, code),
+        workCommitteeWhere(termId, code),
         isNull(workGroupMembership.leftAt),
       ),
     )
@@ -91,7 +91,7 @@ export async function listWorkCommitteeMemberIds(
     .selectDistinct({ personId: workGroupMembership.personId })
     .from(workGroupMembership)
     .innerJoin(workGroup, eq(workGroup.id, workGroupMembership.groupId))
-    .where(and(isWorkCommittee(termId, code), isNull(workGroupMembership.leftAt)))
+    .where(and(workCommitteeWhere(termId, code), isNull(workGroupMembership.leftAt)))
     .orderBy(asc(workGroupMembership.personId));
   const members: string[] = [];
   for (const { personId } of rows) {
@@ -113,7 +113,7 @@ export async function leadsWorkCommittee(
   const [row] = await exec
     .select({ id: workGroup.id })
     .from(workGroup)
-    .where(and(isWorkCommittee(termId, code), eq(workGroup.leaderPersonId, personId)))
+    .where(and(workCommitteeWhere(termId, code), eq(workGroup.leaderPersonId, personId)))
     .limit(1);
   return row !== undefined;
 }

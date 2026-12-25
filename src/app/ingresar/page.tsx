@@ -10,7 +10,7 @@ import { SignIn } from "./_ui/SignIn";
 
 export const metadata: Metadata = { title: t("T-040"), robots: { index: false } };
 
-export default async function IngresarPage({ searchParams }: PageProps<"/ingresar">) {
+export default async function LoginPage({ searchParams }: PageProps<"/ingresar">) {
   const params = await searchParams;
   const next = safeNextPath(params.next);
   if (await getActor()) {

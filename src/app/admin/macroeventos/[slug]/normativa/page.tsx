@@ -10,7 +10,7 @@ import {
   MACROEVENT_STATUSES,
 } from "@/modules/people";
 import { ElectionGuidance } from "@/modules/people/components/ElectionGuidance";
-import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels } from "@/shared/copy";
 import { APP_TIME_ZONE, dateKeyIn } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -28,7 +28,7 @@ function CutoffForm({ target }: { target: GovernanceTarget }) {
       <GovernanceForm target={target} operation="review" submit={t("T-4830")}>
         <TextField id="assemblyOn" label={t("T-4831")} name="assemblyOn" type="date" required />
         <LongText id="reviewMinutes" name="minutes" label={t("T-4833")} min={5} />
-        <Casilla id="afterElections" name="afterElections" label={t("T-4832")} />
+        <AdminCheckbox id="afterElections" name="afterElections" label={t("T-4832")} />
       </GovernanceForm>
     </section>
   );
@@ -81,7 +81,7 @@ export default async function GovernancePage({
       <ElectionGuidance />
       <section className="flex flex-col gap-3 rounded-xl border border-borde p-4">
         <h2 className="text-display-md">
-          {data.status ? statuses[data.status] : data.approved ? t("T-4851") : t("T-4814")}
+          {data.status ? statuses[data.status] : t(data.approved ? "T-4851" : "T-4814")}
         </h2>
         <p>{t("T-4815", { n: data.viability.elected.length, mínimo: data.viability.minimum })}</p>
         <p className="max-w-prose text-sm text-tinta-suave">{t("T-4816")}</p>

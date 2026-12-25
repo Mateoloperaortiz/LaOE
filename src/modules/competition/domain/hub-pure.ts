@@ -16,7 +16,7 @@ export const HUB_API_PATH = "/api/v1/the-games/hub";
 export const HUB_SESSION_MS = 12 * 60 * 60_000;
 export const HUB_MAX_FAILURES_PER_IP = 30;
 export const HUB_FAILURE_WINDOW_MS = 15 * 60_000;
-export const HUB_VERSION = 1;
+const HUB_VERSION = 1;
 /** La versión vigente de las instrucciones del hub (ADR-099). El texto vive en DÍAS (D-042);
  *  cambiarlo sube la versión en los dos repos y cada equipo vuelve a aceptar. */
 export const HUB_TERMS_VERSION = 2;
@@ -29,7 +29,7 @@ export interface HubSession {
   expiresAt: number;
 }
 
-const VERSION = "v1";
+const SESSION_VERSION = "v1";
 
 function signature(secret: string, payload: string): string {
   return createHmac("sha256", `competition-hub:${secret}`).update(payload).digest("base64url");
@@ -37,7 +37,7 @@ function signature(secret: string, payload: string): string {
 
 export function signHubSession(secret: string, session: HubSession): string {
   const payload = [
-    VERSION,
+    SESSION_VERSION,
     session.competitionId,
     session.teamId,
     session.codeIssuedAt,
@@ -54,7 +54,7 @@ export function readHubSession(
 ): HubSession | null {
   if (!token) return null;
   const parts = token.split(".");
-  if (parts.length !== 6 || parts[0] !== VERSION) return null;
+  if (parts.length !== 6 || parts[0] !== SESSION_VERSION) return null;
   const [, competitionId = "", teamId = "", issued = "", expires = "", signed = ""] = parts;
   const expected = Buffer.from(signature(secret, parts.slice(0, 5).join(".")));
   const actual = Buffer.from(signed);
@@ -142,7 +142,7 @@ export const hubStateSchema = z.object({
 });
 export type HubState = z.infer<typeof hubStateSchema>;
 
-export interface HubSource {
+interface HubSource {
   competition: { name: string; isRehearsal: boolean; allowSelfBet: boolean };
   teamId: string;
   teams: ReadonlyArray<PublicTeam & { id: string }>;

@@ -30,16 +30,16 @@ function bogotaInstant(formData: FormData, name: string): Date | string {
   return LOCAL_INPUT.test(value) ? bogotaInputToUtc(value) : value;
 }
 
-function parseChallenge(formData: FormData) {
-  let questions: unknown = [];
-  const raw = formText(formData, "questionsJson");
-  if (raw) {
-    try {
-      questions = JSON.parse(raw);
-    } catch {
-      questions = [];
-    }
+/** Las preguntas llegan como JSON; si faltan o vienen dañadas, el esquema recibe la lista vacía. */
+function parseQuestions(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return [];
   }
+}
+
+function parseChallenge(formData: FormData) {
   return challengeInputSchema.safeParse({
     kind: formText(formData, "kind"),
     title: formText(formData, "title"),
@@ -51,7 +51,7 @@ function parseChallenge(formData: FormData) {
     basePoints: formText(formData, "basePoints"),
     passPercent: formText(formData, "passPercent"),
     occasionId: formText(formData, "occasionId"),
-    questions,
+    questions: parseQuestions(formText(formData, "questionsJson")),
   });
 }
 
@@ -67,7 +67,7 @@ export async function saveChallengeAction(formData: FormData): Promise<void> {
   const back = safeBack(formText(formData, "back"), "/admin", id ? `${LIST}/${id}` : LIST);
   const actor = await requireAdminContext(back);
   const input = validInput(back, parseChallenge(formData), firstIssue);
-  const saved = await attempt(back, async () => {
+  const destination = await attempt(back, async () => {
     if (id) {
       await updateChallengeAs(actor, id, input);
       return back;
@@ -76,7 +76,7 @@ export async function saveChallengeAction(formData: FormData): Promise<void> {
     return `${LIST}/${created.id}`;
   });
   revalidatePath(LIST);
-  redirect(withQuery(saved, { guardado: "1" }));
+  redirect(withQuery(destination, { guardado: "1" }));
 }
 
 export async function publishChallengeAction(formData: FormData): Promise<void> {

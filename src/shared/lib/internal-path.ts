@@ -50,12 +50,12 @@ function hasSpaceOrControl(value: string): boolean {
   return false;
 }
 
-function under(path: string, area: string): boolean {
-  return area === "/" || path === area || path.startsWith(`${area}/`);
+function isUnder(path: string, base: string): boolean {
+  return base === "/" || path === base || path.startsWith(`${base}/`);
 }
 
 function inArea(path: string, { within, outside }: InternalPathArea): boolean {
-  return under(path, within) && !outside.some((area) => under(path, area));
+  return isUnder(path, within) && !outside.some((area) => isUnder(path, area));
 }
 
 /**

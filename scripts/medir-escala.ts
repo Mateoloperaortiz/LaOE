@@ -35,7 +35,7 @@ async function measure(name: string, read: () => Promise<unknown>): Promise<void
 const term = await getCurrentTerm();
 const [someOccasion] = await getDb().select({ id: occasion.id }).from(occasion).limit(1);
 const occasionRow = someOccasion ? await getOccasion(someOccasion.id) : null;
-const competitions = await listCompetitions();
+const [firstCompetition] = await listCompetitions();
 process.stdout.write(`Vueltas por lectura: ${rounds}; término: ${term?.code ?? "ninguno"}\n`);
 if (term) {
   // Un tablero nuevo por vuelta: cada uno guarda lo que leyó y la segunda vuelta no mediría nada.
@@ -45,7 +45,6 @@ if (occasionRow) {
   await measure("Consola en vivo (buildLiveSnapshot)", () => buildLiveSnapshot(occasionRow));
   await measure("Consultas de una asamblea (listPolls)", () => listPolls(occasionRow.id));
 }
-const firstCompetition = competitions[0];
 if (firstCompetition) {
   await measure("Tabla de The Games (listStandings)", () => listStandings(firstCompetition.id));
 }

@@ -27,7 +27,6 @@ export const INBOX_FILTER_KEYS = [
 
 export type InboxFilter = (typeof INBOX_FILTER_KEYS)[number];
 
-/** Qué tipos reúne cada filtro. */
 const INBOX_FILTERS: Record<InboxFilter, readonly InboxKind[]> = {
   cartelera: ["ANNOUNCEMENT"],
   recordatorios: ["REMINDER", "SURVEY"],
@@ -51,7 +50,7 @@ interface InboxEntry {
 }
 
 /** Un enlace del aviso solo si es un camino de la casa: nunca otro dominio. */
-function inboxHref(url: string | null | undefined): string | null {
+function inboxHref(url: string | null): string | null {
   return url?.startsWith("/") && !url.startsWith("//") ? url : null;
 }
 
@@ -85,7 +84,6 @@ export const inboxColumns = {
   createdAt: inboxItem.createdAt,
 };
 
-/** Los avisos de la persona, del más nuevo al más viejo. */
 export async function listInbox(
   personId: string,
   filter: InboxFilter | null,
@@ -97,7 +95,7 @@ export async function listInbox(
     .where(
       and(
         eq(inboxItem.personId, personId),
-        filter ? inArray(inboxItem.kind, [...INBOX_FILTERS[filter]]) : undefined,
+        filter ? inArray(inboxItem.kind, INBOX_FILTERS[filter]) : undefined,
       ),
     )
     .orderBy(desc(inboxItem.createdAt), desc(inboxItem.id))

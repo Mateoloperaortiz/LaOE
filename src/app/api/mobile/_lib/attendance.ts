@@ -1,5 +1,5 @@
 import { checkInView, resolveOccasion } from "@/app/a/[publicId]/view";
-import { cargoEnComite } from "@/app/app/_ui/PersonaTarjeta";
+import { roleInCommittee } from "@/app/app/_ui/PersonaTarjeta";
 import { passState } from "@/app/app/carnet/pass-state";
 import { type Actor, getCarnetMetadata, issueCarnet } from "@/modules/identity";
 import { boosterName, boosterOptions } from "@/modules/participation";
@@ -20,9 +20,9 @@ import {
 } from "./model";
 
 export function attendanceScreen(): MobileScreen {
-  const [, , title] = tList("T-5052"),
-    [scan, how] = tList("T-5054"),
-    [card, detail, open] = tList("T-5056");
+  const [, , title] = tList("T-5052");
+  const [scan, how] = tList("T-5054");
+  const [card, detail, open] = tList("T-5056");
   return {
     title,
     subtitle: t("T-5053"),
@@ -69,7 +69,7 @@ export async function cardScreen(actor: Actor, url: URL): Promise<MobileScreen> 
       subtitle: t("T-2042"),
       sections: [{ id: "home", rows: [link("/app", t("T-2043"))] }],
     };
-  const [mine, who, card, credential, passes] = await Promise.all([
+  const [mine, person, card, credential, passes] = await Promise.all([
     getMyMembership(actor.personId),
     getPersonRecord(actor.personId),
     issueCarnet(actor.personId),
@@ -93,9 +93,9 @@ export async function cardScreen(actor: Actor, url: URL): Promise<MobileScreen> 
         rows: [
           {
             id: "credential",
-            title: who?.fullName?.trim() || actor.name,
+            title: person?.fullName?.trim() || actor.name,
             detail:
-              mine.committees.map((i) => cargoEnComite(i, i.committeeName)).join(" · ") ||
+              mine.committees.map((i) => roleInCommittee(i, i.committeeName)).join(" · ") ||
               t("T-402"),
             qr: card.token,
             meta: dots(mine.term?.code, t("T-401", { fecha: formatDateTime(card.expiresAt) })),
@@ -158,20 +158,20 @@ function formRow(
 }
 
 export async function checkInScreen(actor: Actor, id: string, url: URL): Promise<MobileScreen> {
-  const row = await resolveOccasion(id);
-  if (!row) return { title: t("T-558"), subtitle: t("T-527"), sections: [] };
+  const occasion = await resolveOccasion(id);
+  if (!occasion) return { title: t("T-558"), subtitle: t("T-527"), sections: [] };
   const param = (name: string) => url.searchParams.get(name) ?? "";
-  const checkIn = await checkInView(actor, row, param("r"), param("b"), param("m"));
+  const checkIn = await checkInView(actor, occasion, param("r"), param("b"), param("m"));
   const { view } = checkIn;
   let rows: MobileRow[];
   if (actor.membershipStatus === "ON_LEAVE") rows = [textRow("leave", t("T-2041"))];
   else if (view.kind === "message") rows = messageRows(view.text, checkIn);
-  else rows = [formRow(row.publicId, param("c"), view, checkIn)];
+  else rows = [formRow(occasion.publicId, param("c"), view, checkIn)];
   return {
-    title: t("T-090", { "nombre de la actividad": row.title }),
+    title: t("T-090", { "nombre de la actividad": occasion.title }),
     subtitle: t("T-534"),
     sections: [
-      { id: "occasion", rows: detailRows(row, checkIn.pointsText) },
+      { id: "occasion", rows: detailRows(occasion, checkIn.pointsText) },
       { id: "check-in", rows },
     ],
   };

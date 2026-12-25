@@ -43,7 +43,7 @@ export function InlineEditCell({
   );
   const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement & HTMLSelectElement>(null);
-  const [editar, guardar, cancelar] = tList("T-4903");
+  const [editLabel, saveLabel, cancelLabel] = tList("T-4903");
 
   useEffect(() => {
     if (state.ok && state.at > 0) {
@@ -63,8 +63,8 @@ export function InlineEditCell({
           ref={trigger}
           type="button"
           className="admin-inline-trigger"
-          aria-label={`${editar}: ${field.label}`}
-          title={`${editar}: ${field.label}`}
+          aria-label={`${editLabel}: ${field.label}`}
+          title={`${editLabel}: ${field.label}`}
           onClick={() => {
             setDraft(value);
             setEditing(true);
@@ -99,10 +99,10 @@ export function InlineEditCell({
       </label>
       <InlineInput ref={input} id={inputId} field={field} value={draft} onChange={setDraft} />
       <button type="submit" disabled={pending} className="boton-primario min-h-9 px-3 py-1 text-sm">
-        {pending ? t("T-1427") : guardar}
+        {pending ? t("T-1427") : saveLabel}
       </button>
       <button type="button" onClick={cancel} className="boton-secundario min-h-9 px-3 py-1 text-sm">
-        {cancelar}
+        {cancelLabel}
       </button>
       {state.message && !state.ok ? (
         <p role="alert" className="w-full text-xs font-semibold text-oe-orange">

@@ -5,6 +5,7 @@ import { reminderTime, returnSchedule } from "../src/logistics/returnSchedule.ts
 const due = "2027-03-16T13:00:00-05:00";
 const later = "2027-03-16T15:00:00-05:00";
 const loan = { id: "prestamo-sintetico", endsAt: due };
+const extended = { ...loan, endsAt: later };
 const before = Date.parse("2027-03-16T12:00:00-05:00");
 const scheduled = new Map([[loan.id, due]]);
 test("se programa media hora antes en el instante correcto, sin depender de la zona del teléfono", () => {
@@ -28,7 +29,6 @@ test("un préstamo sin aviso elegido no se programa; seguir prestado conserva el
   });
 });
 test("corrige la fecha con el mismo identificador y cancela al devolver todos los materiales", () => {
-  const extended = { ...loan, endsAt: later };
   assert.deepEqual(returnSchedule([loan.id], [extended], scheduled, before).schedule, [extended]);
   assert.deepEqual(returnSchedule([loan.id], [], scheduled, before), {
     keep: [],
@@ -45,8 +45,5 @@ test("una fecha adelantada no dispara de inmediato ni vuelve a crear un aviso ya
   });
   assert.deepEqual(returnSchedule([loan.id], [loan], new Map(), past).schedule, []);
   // Una prórroga conocida después de la hora anterior recupera la elección personal.
-  assert.deepEqual(
-    returnSchedule([loan.id], [{ ...loan, endsAt: later }], new Map(), past).schedule,
-    [{ ...loan, endsAt: later }],
-  );
+  assert.deepEqual(returnSchedule([loan.id], [extended], new Map(), past).schedule, [extended]);
 });

@@ -21,7 +21,7 @@ import {
 } from "@/modules/finance";
 import { decideCandidacyAs, decideSanctionAs } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { AVAL_KINDS, avalParam } from "./_ui/kinds";
+import { AVAL_KINDS, approvalParam } from "./_ui/kinds";
 
 // Decidir un aval (ADR-195). El dominio comprueba que quien decide tenga el cargo; la acción solo
 // lee el formulario y vuelve a la pantalla con el aval abierto y lo que pasó.
@@ -54,14 +54,13 @@ const DECIDE = {
   ORDINARY: decideFinancialApprovalAs,
 };
 
-export async function decideAvalAction(formData: FormData): Promise<void> {
+export async function decideApprovalAction(formData: FormData): Promise<void> {
   const kind = AVAL_KINDS.find((value) => value === formText(formData, "tipo"));
   if (!kind) {
     await requireAreaContext(PAGE);
     redirect(PAGE);
   }
-  // Cada tipo de aval vuelve con su parámetro: el aval de evento y la falta por avalar (ADR-196).
-  await run(formData, avalParam(kind), (actor, id) =>
+  await run(formData, approvalParam(kind), (actor, id) =>
     DECIDE[kind](actor, id, {
       decision: z.enum(["APPROVED", "REJECTED"]).parse(formText(formData, "decision")),
       note: formText(formData, "note"),
@@ -69,10 +68,7 @@ export async function decideAvalAction(formData: FormData): Promise<void> {
   );
 }
 
-/**
- * Quien decide por la VP Financiera anula una compra aprobada sin pago, con motivo (ADR-207). El dominio
- * comprueba el cargo: ADMIN no anula por la junta.
- */
+/** Anular una compra aprobada sin pago, con motivo (ADR-207). */
 export async function revokePurchaseAction(formData: FormData): Promise<void> {
   await run(formData, "finanzas", (actor, id) =>
     revokePurchaseAs(actor, id, { note: formText(formData, "note") }),
@@ -80,7 +76,7 @@ export async function revokePurchaseAction(formData: FormData): Promise<void> {
 }
 
 /** Devolver con comentarios un aval de evento (ADR-197). */
-export async function returnAvalAction(formData: FormData): Promise<void> {
+export async function returnApprovalAction(formData: FormData): Promise<void> {
   await run(formData, "aval", (actor, id) =>
     returnEventApprovalAs(actor, id, { note: formText(formData, "note") }),
   );

@@ -159,14 +159,14 @@ export function GameHero({ row, title, open }: GameProps & { title: string }) {
           justifyContent: "flex-end",
         }}
       >
-        {[blue, yellow, orangeSoft].map((col, i) => (
+        {[blue, yellow, orangeSoft].map((color, i) => (
           <View
-            key={col}
+            key={color}
             style={{
               width: wide ? 75 : 55,
               height: [84, 100, 68][i],
               marginTop: [5, 22, 2][i],
-              backgroundColor: col,
+              backgroundColor: color,
               borderRadius: 8,
             }}
           />

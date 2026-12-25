@@ -14,7 +14,7 @@ import { saveEditionHandoverAs } from "@/modules/permanence";
 // tenga el cargo en el semestre actual.
 
 const BACK = "/app/yo/empalme";
-const ref = z.object({ committeeId: z.string().min(1), roleCode: z.string().min(1) });
+const handoverRefSchema = z.object({ committeeId: z.string().min(1), roleCode: z.string().min(1) });
 
 async function run(
   command: (actor: CommandActor) => Promise<unknown>,
@@ -27,7 +27,7 @@ async function run(
 }
 
 function handoverRef(formData: FormData) {
-  return ref.parse({
+  return handoverRefSchema.parse({
     committeeId: formData.get("committeeId"),
     roleCode: formData.get("roleCode"),
   });
@@ -49,7 +49,6 @@ export async function verifyHandoverAction(formData: FormData): Promise<void> {
   });
 }
 
-/** El empalme de un cargo en la mesa de un macroevento (ADR-197). */
 export async function saveEditionHandoverAction(formData: FormData): Promise<void> {
   await run(
     (actor) =>

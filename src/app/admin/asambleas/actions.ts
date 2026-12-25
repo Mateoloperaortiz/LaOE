@@ -12,7 +12,7 @@ import { adjustRequirementAs, recomputeCommitteeAssembly } from "@/modules/parti
 
 // Ajuste individual del requisito de asambleas (ADR-024, ADR-035): ADMIN con motivo.
 
-const schema = z.object({
+const adjustSchema = z.object({
   termId: idSchema,
   personId: idSchema,
   requiredOrdinary: z.coerce.number().int().min(0).max(10),
@@ -30,7 +30,7 @@ export async function adjustRequirementAction(formData: FormData): Promise<void>
   const actor = await requireAdminContext(back);
   const input = validInput(
     back,
-    schema.safeParse({
+    adjustSchema.safeParse({
       termId: formData.get("termId"),
       personId: formData.get("personId"),
       requiredOrdinary: formData.get("requiredOrdinary"),

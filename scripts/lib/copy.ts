@@ -18,21 +18,16 @@ interface CopyEntry {
   status: string;
 }
 
-function cleanCell(cell: string): string {
-  return cell.trim().replace(/\\\|/g, "|");
-}
-
 export function parseCopy(markdown: string): Record<string, CopyEntry> {
   const entries: Record<string, CopyEntry> = {};
   for (const line of markdown.split("\n")) {
     if (!line.startsWith("| T-")) {
       continue;
     }
-    const cells = line
+    const [code, where, text, owner, status] = line
       .slice(1, line.endsWith("|") ? -1 : undefined)
       .split(/(?<!\\)\|/)
-      .map(cleanCell);
-    const [code, where, text, owner, status] = cells;
+      .map((cell) => cell.trim().replace(/\\\|/g, "|"));
     if (!code || !where || text === undefined || !owner || !status) {
       throw new Error(`Fila de copy incompleta: ${line}`);
     }

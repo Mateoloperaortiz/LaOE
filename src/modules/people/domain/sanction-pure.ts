@@ -3,15 +3,9 @@ import { addDays } from "@/shared/lib/dates-pure";
 // Faltas y sanciones sin I/O (Regl. cap. 9 y Anexo 1; ADR-060): duraciones, vigencia, suspensión de
 // derechos y la advertencia de expulsión que el cierre convierte en propuesta.
 
-export type SanctionKind = "WARNING" | "MINOR" | "MAJOR" | "SUSPENSION" | "OFFICE_BAN";
+export const SANCTION_KINDS = ["WARNING", "MINOR", "MAJOR", "SUSPENSION", "OFFICE_BAN"] as const;
 
-export const SANCTION_KINDS = [
-  "WARNING",
-  "MINOR",
-  "MAJOR",
-  "SUSPENSION",
-  "OFFICE_BAN",
-] as const satisfies readonly SanctionKind[];
+export type SanctionKind = (typeof SANCTION_KINDS)[number];
 
 /**
  * Lo que registra la dirección de un comité (Regl. art. 70 par. 2; ADR-060): la suspensión y la
@@ -48,22 +42,14 @@ export interface SanctionLike {
   revokedAt: Date | null;
 }
 
-function fromKey(key: string): Date {
-  return new Date(`${key}T00:00:00Z`);
-}
-
-function dayKeyOf(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 export function addMonths(key: string, months: number): string {
-  const date = fromKey(key);
+  const date = new Date(`${key}T00:00:00Z`);
   const day = date.getUTCDate();
   date.setUTCDate(1);
   date.setUTCMonth(date.getUTCMonth() + months);
   const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
   date.setUTCDate(Math.min(day, lastDay));
-  return dayKeyOf(date);
+  return date.toISOString().slice(0, 10);
 }
 
 export function addYears(key: string, years: number): string {
@@ -115,18 +101,16 @@ export function isLive(item: SanctionLike, onKey: string): boolean {
 
 /** Derechos y beneficios suspendidos ese día: hasta cuándo, o nulo. */
 export function suspendedUntil(items: ReadonlyArray<SanctionLike>, onKey: string): string | null {
-  const ends = items
-    .filter(
-      (item) =>
-        isLive(item, onKey) &&
-        item.suspendedFrom !== null &&
-        item.suspendedUntil !== null &&
-        item.suspendedFrom <= onKey &&
-        onKey <= item.suspendedUntil,
-    )
-    .map((item) => item.suspendedUntil as string)
-    .sort();
-  return ends.at(-1) ?? null;
+  const ends = items.flatMap((item) =>
+    isLive(item, onKey) &&
+    item.suspendedFrom !== null &&
+    item.suspendedUntil !== null &&
+    item.suspendedFrom <= onKey &&
+    onKey <= item.suspendedUntil
+      ? [item.suspendedUntil]
+      : [],
+  );
+  return ends.sort().at(-1) ?? null;
 }
 
 /** Inhabilitado para cargos directivos ese día (Regl. art. 63 y 64). */

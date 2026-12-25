@@ -24,7 +24,7 @@ export interface CompetitionRoles {
   judgeBaseIds: string[];
 }
 
-const NONE: CompetitionRoles = { operator: false, judgeBaseIds: [] };
+const NO_ROLES: CompetitionRoles = { operator: false, judgeBaseIds: [] };
 
 /** Los roles de una persona en una competencia, leídos con `exec` (la transacción, si la hay). */
 export async function competitionRoles(
@@ -37,8 +37,8 @@ export async function competitionRoles(
     .from(competition)
     .where(eq(competition.id, competitionId))
     .limit(1);
-  if (!row) return NONE;
-  if (!(await isOperative(actor.personId, exec))) return NONE;
+  if (!row) return NO_ROLES;
+  if (!(await isOperative(actor.personId, exec))) return NO_ROLES;
   const staff = await exec
     .select({ baseId: competitionStaff.baseId })
     .from(competitionStaff)

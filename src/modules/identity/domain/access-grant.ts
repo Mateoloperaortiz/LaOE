@@ -32,12 +32,12 @@ import { createSession, destroySessionsFor } from "./session";
 
 export type AccessGrantKind = "ACTIVATION" | "RECOVERY";
 
-export interface IssueAccessGrantInput {
+interface IssueAccessGrantInput {
   personId: string;
   kind: AccessGrantKind;
 }
 
-export interface IssuedAccessGrant {
+interface IssuedAccessGrant {
   token: string;
   expiresAt: Date;
 }
@@ -95,7 +95,7 @@ export async function issueAccessGrant(
         personId: input.personId,
         kind: input.kind,
         tokenHash: hashToken(token),
-        issuedById: ctx.actor.personId,
+        issuedById: issuerId,
         expiresAt,
       })
       .returning({ id: accessGrant.id }),
@@ -110,7 +110,7 @@ export async function issueAccessGrant(
     eventOf(accessGrantIssued, {
       personId: input.personId,
       kind: input.kind,
-      issuedById: ctx.actor.personId,
+      issuedById: issuerId,
     }),
   );
   return { token, expiresAt };
@@ -203,7 +203,7 @@ export async function deleteAccessGrantsFor(
   return rows.length;
 }
 
-export interface AccessGrantReading {
+interface AccessGrantReading {
   personId: string;
   kind: AccessGrantKind;
   /** Para que quien recibe el enlace confirme que es suyo antes de escribir nada. */
@@ -235,12 +235,12 @@ export async function resolveAccessGrant(
   };
 }
 
-export type ConsumeAccessGrantResult =
+type ConsumeAccessGrantResult =
   | { ok: true; token: string; sessionId: string; expiresAt: Date; personId: string }
   | { ok: false; reason: "INVALID" }
   | { ok: false; reason: "PASSWORD"; problem: PasswordProblem };
 
-export interface ConsumeAccessGrantInput {
+interface ConsumeAccessGrantInput {
   token: string;
   password: string;
   ip: string | null;

@@ -133,8 +133,9 @@ function pendingRewards(
 
 function rewardReason(day: string, checkpoint: PanalCheckpointId | null): string {
   if (checkpoint === null) return t("T-2752", { fecha: day });
-  const meta = checkpoint === 3 ? t("T-3003") : t("T-3002", { n: checkpoint === 1 ? 5 : 10 });
-  return t("T-3010", { fecha: day, meta });
+  const checkpointLabel =
+    checkpoint === 3 ? t("T-3003") : t("T-3002", { n: checkpoint === 1 ? 5 : 10 });
+  return t("T-3010", { fecha: day, meta: checkpointLabel });
 }
 
 /** Se llama bajo locks de semestre, persona y partida; el ledger es la fuente del premio. */
@@ -214,14 +215,14 @@ export async function startPanalAs(actor: MemberActor, expectedDay: string): Pro
       expectedDay,
     });
     if (!start.ok) return { ok: false, reason: start.reason };
-    const { day, term: current } = start;
+    const { day, term } = start;
     const [existing] = await ctx.tx
       .select()
       .from(panalGame)
       .where(and(eq(panalGame.personId, actor.personId), eq(panalGame.day, day)))
       .for("update");
     if (existing) {
-      if (existing.termId !== current.id) return { ok: false, reason: "TERM_CLOSED" };
+      if (existing.termId !== term.id) return { ok: false, reason: "TERM_CLOSED" };
       const puzzle = playablePuzzle(existing);
       if (!puzzle) return { ok: false, reason: "DICTIONARY_UNAVAILABLE" };
       const saved = await gameView(existing, ctx.tx);
@@ -236,7 +237,7 @@ export async function startPanalAs(actor: MemberActor, expectedDay: string): Pro
         .insert(panalGame)
         .values({
           personId: actor.personId,
-          termId: current.id,
+          termId: term.id,
           day,
           puzzleId: puzzle.id,
           dictionaryVersion: panalDictionaryVersion(day),
@@ -248,7 +249,7 @@ export async function startPanalAs(actor: MemberActor, expectedDay: string): Pro
       action: "panal.started",
       entityType: "panal_game",
       entityId: row.id,
-      after: { day, termId: current.id, personId: actor.personId },
+      after: { day, termId: term.id, personId: actor.personId },
     });
     return { ok: true, game: await gameView(row, ctx.tx), added: false };
   });

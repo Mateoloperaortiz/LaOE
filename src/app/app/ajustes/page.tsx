@@ -34,7 +34,7 @@ const SECCIONES = [
 ] as const;
 export const metadata: Metadata = { title: t("T-418") };
 
-export default async function AjustesPage({ searchParams }: PageProps<"/app/ajustes">) {
+export default async function SettingsPage({ searchParams }: PageProps<"/app/ajustes">) {
   const actor = await requireActor("/app/ajustes");
   const params = await searchParams;
   const saved = typeof params.guardado === "string" ? params.guardado : "";

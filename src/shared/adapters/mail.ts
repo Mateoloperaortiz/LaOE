@@ -80,7 +80,7 @@ function retryAfterMs(headers: Record<string, string> | null | undefined): numbe
 }
 
 export class ConsoleTransport implements MailTransport {
-  readonly name = "console" as const;
+  readonly name = "console";
 
   async send(message: MailMessage): Promise<{ id: string | null }> {
     // El código de un OTP se imprime aquí a propósito: es la forma de entrar en local (05-acceso.md).
@@ -99,22 +99,21 @@ export class ConsoleTransport implements MailTransport {
   }
 }
 
+type SendEmail = (
+  message: CreateEmailOptions,
+  options?: CreateEmailRequestOptions,
+) => Promise<CreateEmailResponse>;
+
 export class ResendTransport implements MailTransport {
-  readonly name = "resend" as const;
-  private readonly sendEmail: (
-    message: CreateEmailOptions,
-    options?: CreateEmailRequestOptions,
-  ) => Promise<CreateEmailResponse>;
+  readonly name = "resend";
+  private readonly sendEmail: SendEmail;
   private readonly wait: (milliseconds: number) => Promise<void>;
 
   constructor(
     apiKey: string,
     private readonly from: string,
     dependencies: {
-      send?: (
-        message: CreateEmailOptions,
-        options?: CreateEmailRequestOptions,
-      ) => Promise<CreateEmailResponse>;
+      send?: SendEmail;
       wait?: (milliseconds: number) => Promise<void>;
     } = {},
   ) {
@@ -168,7 +167,7 @@ export class ResendTransport implements MailTransport {
 }
 
 export class SesTransport implements MailTransport {
-  readonly name = "ses" as const;
+  readonly name = "ses";
   private readonly client: SESv2Client;
 
   constructor(

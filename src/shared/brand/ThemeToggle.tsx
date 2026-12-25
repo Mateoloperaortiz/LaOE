@@ -4,19 +4,19 @@ import { useEffect, useState } from "react";
 import { MoonIcon } from "@/shared/ui/icons/MoonIcon";
 import { SunIcon } from "@/shared/ui/icons/SunIcon";
 
-type Tema = "light" | "dark";
+type Theme = "light" | "dark";
 
-const CLAVE = "oe-tema";
+const STORAGE_KEY = "oe-tema";
 
 type ThemeRoot = Pick<HTMLElement, "setAttribute" | "removeAttribute" | "offsetHeight">;
 
 const CHANGING_ATTR = "data-theme-changing";
 
 /**
- * Cambia el tema suspendiendo las transiciones del documento durante el recalculo de estilos,
+ * Cambia el tema suspendiendo las transiciones del documento durante el recálculo de estilos,
  * para que ningún control pase 150 ms con colores a medio camino entre claro y oscuro.
  */
-export function applyTheme(theme: Tema, root: ThemeRoot = document.documentElement): void {
+export function applyTheme(theme: Theme, root: ThemeRoot = document.documentElement): void {
   root.setAttribute(CHANGING_ATTR, "");
   try {
     root.setAttribute("data-theme", theme);
@@ -26,52 +26,52 @@ export function applyTheme(theme: Tema, root: ThemeRoot = document.documentEleme
   }
 }
 
-function temaActual(): Tema {
-  const explicito = document.documentElement.getAttribute("data-theme");
-  if (explicito === "dark" || explicito === "light") {
-    return explicito;
+function currentTheme(): Theme {
+  const chosen = document.documentElement.getAttribute("data-theme");
+  if (chosen === "dark" || chosen === "light") {
+    return chosen;
   }
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 type Props = {
   /** Etiquetas accesibles: [cambiar a oscuro, cambiar a claro]. */
-  etiquetas: [string, string];
+  labels: [string, string];
 };
 
-export function ThemeToggle({ etiquetas }: Props) {
-  const [tema, setTema] = useState<Tema | null>(null);
+export function ThemeToggle({ labels }: Props) {
+  const [theme, setTheme] = useState<Theme | null>(null);
 
   useEffect(() => {
-    setTema(temaActual());
+    setTheme(currentTheme());
     // Sin tema explícito, sigue a la preferencia del sistema si cambia.
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const alCambiar = () => setTema(temaActual());
-    media.addEventListener("change", alCambiar);
-    return () => media.removeEventListener("change", alCambiar);
+    const onChange = () => setTheme(currentTheme());
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
   }, []);
 
-  function alternar() {
-    const siguiente: Tema = temaActual() === "dark" ? "light" : "dark";
-    applyTheme(siguiente);
+  function toggle() {
+    const next: Theme = currentTheme() === "dark" ? "light" : "dark";
+    applyTheme(next);
     try {
-      localStorage.setItem(CLAVE, siguiente);
+      localStorage.setItem(STORAGE_KEY, next);
     } catch {
       // Sin almacenamiento: el tema dura mientras la página esté abierta.
     }
-    setTema(siguiente);
+    setTheme(next);
   }
 
-  const etiqueta = tema === "dark" ? etiquetas[1] : etiquetas[0];
+  const label = theme === "dark" ? labels[1] : labels[0];
   return (
     <button
       type="button"
-      onClick={alternar}
-      aria-label={etiqueta}
-      title={etiqueta}
+      onClick={toggle}
+      aria-label={label}
+      title={label}
       className="inline-flex size-11 items-center justify-center rounded-full border-2 border-titulo text-titulo transition-colors hover:bg-fondo-suave"
     >
-      {tema === "dark" ? <SunIcon size={20} /> : <MoonIcon size={20} />}
+      {theme === "dark" ? <SunIcon size={20} /> : <MoonIcon size={20} />}
     </button>
   );
 }

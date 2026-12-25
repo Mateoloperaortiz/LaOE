@@ -23,7 +23,8 @@ if (require("nspell/package.json").version !== "2.1.5") {
   throw new Error("La expansión requiere exactamente nspell 2.1.5.");
 }
 
-const sources = JSON.parse(await readFile(new URL("source-manifest.json", root), "utf8"));
+const sourcesText = await readFile(new URL("source-manifest.json", root), "utf8");
+const sources = JSON.parse(sourcesText);
 const sourceFiles = new Map();
 for (const source of sources.files) {
   const bytes = await readFile(new URL(source.file, root));
@@ -118,7 +119,7 @@ const manifest = {
   answerCount: answers.length,
   flagRemapping,
   inputs: {
-    sourceManifest: hash(await readFile(new URL("source-manifest.json", root))),
+    sourceManifest: hash(sourcesText),
     reviewedAnswers: hash(reviewedText),
     excludedAnswers: hash(excludedText),
     acceptedAdditions: hash(additionsText),

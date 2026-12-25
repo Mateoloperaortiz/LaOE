@@ -14,9 +14,13 @@ import { type JobContext, onEvent, onEvents } from "@/jobs/registry";
 import { refreshGooglePass } from "./domain/google";
 import { walletPass } from "./schema";
 
-async function queueSync(personId: string, context: JobContext, scrubApple = false): Promise<void> {
+async function queueSync(
+  personId: string,
+  context: JobContext,
+  { deleteApplePass = false } = {},
+): Promise<void> {
   await getDb().transaction(async (tx) => {
-    if (scrubApple) {
+    if (deleteApplePass) {
       await tx
         .delete(walletPass)
         .where(and(eq(walletPass.personId, personId), eq(walletPass.platform, "APPLE")));
@@ -34,13 +38,12 @@ async function queueSync(personId: string, context: JobContext, scrubApple = fal
   });
 }
 
-onEvents([committeeMembershipChanged, membershipChanged], async ({ personId }, context) => {
-  await queueSync(personId, context);
-});
-
-onEvent(carnetTokenRotated, async ({ personId }, context) => {
-  await queueSync(personId, context);
-});
+onEvents(
+  [committeeMembershipChanged, membershipChanged, carnetTokenRotated],
+  async ({ personId }, context) => {
+    await queueSync(personId, context);
+  },
+);
 
 onEvent(personUpdated, async ({ personId, fields }, context) => {
   if (fields.some((field) => ["firstName", "lastName", "preferredName"].includes(field))) {
@@ -49,12 +52,14 @@ onEvent(personUpdated, async ({ personId, fields }, context) => {
 });
 
 onEvent(personAnonymized, async ({ personId }, context) => {
-  await queueSync(personId, context, true);
+  await queueSync(personId, context, { deleteApplePass: true });
 });
 
 onEvent(walletSync, async ({ personId }) => {
   await refreshGooglePass(personId);
 });
+
+const PAGE_SIZE = 100;
 
 // Cada página encola hasta cien trabajos pequeños; el poller conserva su backoff habitual.
 // También es el programado de las 00:05, que llega sin cursor.
@@ -66,11 +71,11 @@ onEvent(walletReconcile, async (event, context) => {
       .where(
         and(
           eq(walletPass.platform, "GOOGLE"),
-          ...(event.cursor ? [gt(walletPass.id, event.cursor)] : []),
+          event.cursor ? gt(walletPass.id, event.cursor) : undefined,
         ),
       )
       .orderBy(asc(walletPass.id))
-      .limit(100);
+      .limit(PAGE_SIZE);
     for (const row of rows) {
       await enqueueEvent(
         tx,
@@ -81,12 +86,12 @@ onEvent(walletReconcile, async (event, context) => {
         ),
       );
     }
-    if (rows.length === 100) {
+    if (rows.length === PAGE_SIZE) {
       await enqueueEvent(
         tx,
         eventOf(
           walletReconcile,
-          { cursor: rows[99]?.id },
+          { cursor: rows.at(-1)?.id },
           { dedupeKey: `wallet-page:${context.id}` },
         ),
       );

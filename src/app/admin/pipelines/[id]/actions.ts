@@ -27,9 +27,6 @@ import { safeNextPath } from "@/modules/identity";
 import { admitInputSchema } from "@/modules/people";
 import { t } from "@/shared/copy";
 
-// Kanban de un pipeline (ADR-037): mover (selector o arrastre), tarjeta nueva, datos de la tarjeta,
-// notas y tareas sobre el sujeto, etapas y "dar de alta" en admisión.
-
 type Query = Record<string, string>;
 
 function back(pipelineId: string, extra: Query = {}): string {

@@ -30,14 +30,14 @@ export const metadata: Metadata = { title: t("T-2621") };
 
 type Estado = 0 | 1 | 2; // T-2623: disponible hoy · ya sumaste hoy · no disponible ahora
 
-function estadoDe({ playable, credited }: TodayGame): Estado {
+function statusOf({ playable, credited }: TodayGame): Estado {
   if (!playable) return 2;
   return credited ? 1 : 0;
 }
 
-function EstadoDeHoy({ estado }: { estado: Estado }) {
-  const fondos = ["sky", "amarillo", "paper"] as const;
-  return <Insignia fondo={fondos[estado]}>{tList("T-2623")[estado]}</Insignia>;
+function TodayStatus({ estado }: { estado: Estado }) {
+  const backgrounds = ["sky", "amarillo", "paper"] as const;
+  return <Insignia background={backgrounds[estado]}>{tList("T-2623")[estado]}</Insignia>;
 }
 
 const CATALOGUE = [
@@ -61,7 +61,7 @@ function Catalogue({ games }: { games: Awaited<ReturnType<typeof getTodayGames>>
               <div className={styles.gameCopy}>
                 <h3 className={styles.gameName}>{t(name)}</h3>
                 <p className={styles.gameDescription}>{t(summary)}</p>
-                <EstadoDeHoy estado={estadoDe(games[game])} />
+                <TodayStatus estado={statusOf(games[game])} />
               </div>
               <ArrowRightIcon />
             </Link>
@@ -72,7 +72,6 @@ function Catalogue({ games }: { games: Awaited<ReturnType<typeof getTodayGames>>
   );
 }
 
-/** El juego de color, destacado sobre el catálogo. */
 function ColorFeature({ game }: { game: TodayGame }) {
   return (
     <section className={styles.feature} aria-labelledby="color-feature-title" data-capa="marca">
@@ -87,7 +86,7 @@ function ColorFeature({ game }: { game: TodayGame }) {
         </Link>
         <p className={styles.featureNote}>{t("T-3491")}</p>
         <div className="mt-3">
-          <EstadoDeHoy estado={estadoDe(game)} />
+          <TodayStatus estado={statusOf(game)} />
         </div>
       </div>
       <div className={styles.featureArt}>
@@ -97,7 +96,7 @@ function ColorFeature({ game }: { game: TodayGame }) {
   );
 }
 
-export default async function JuegosPage({ searchParams }: PageProps<"/app/juegos">) {
+export default async function GamesPage({ searchParams }: PageProps<"/app/juegos">) {
   const actor = await requireActor("/app/juegos");
   const search = await searchParams;
   const [games, terms, current] = await Promise.all([

@@ -32,23 +32,18 @@ function House({ toggleTheme }: { toggleTheme: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [activation, setActivation] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
-  const consumed = useCallback(() => setPending(null), []);
-  const expired = useCallback(() => {
+  const clearPending = useCallback(() => setPending(null), []);
+  const clearMember = useCallback(() => {
     setMember(null);
     setError(null);
   }, []);
   useNativePush(!!member?.hasConsent, setPending);
-  const account =
-    busy || error
-      ? undefined
-      : member?.access === "MEMBER" && member.hasConsent
-        ? member.personId
-        : null;
+  const activeMemberId = member?.access === "MEMBER" && member.hasConsent ? member.personId : null;
+  const account = busy || error ? undefined : activeMemberId;
   useLoanReminderSession(account);
   const syncSports = useSportsSession(account);
   const refresh = useCallback(async () => {
-    const data = await request<Member>("/api/mobile/session");
-    setMember(data);
+    setMember(await request<Member>("/api/mobile/session"));
   }, []);
   const restore = useCallback(async () => {
     setBusy(true);
@@ -56,17 +51,17 @@ function House({ toggleTheme }: { toggleTheme: () => void }) {
     try {
       if (await hasSession()) await refresh();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) expired();
+      if (e instanceof ApiError && e.status === 401) clearMember();
       else setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
-  }, [refresh, expired]);
+  }, [refresh, clearMember]);
   useEffect(() => {
     void restore();
-    return onSessionExpired(expired);
-  }, [restore, expired]);
-  const accept = useCallback((url: string | null | undefined) => {
+    return onSessionExpired(clearMember);
+  }, [restore, clearMember]);
+  const receiveLink = useCallback((url: string | null | undefined) => {
     const target = url && verifiedDestination(url, origin);
     if (!target) return false;
     if (target.kind === "activation") {
@@ -76,10 +71,10 @@ function House({ toggleTheme }: { toggleTheme: () => void }) {
     return true;
   }, []);
   useEffect(() => {
-    void Linking.getInitialURL().then(accept);
-    const sub = Linking.addEventListener("url", ({ url }) => accept(url));
+    void Linking.getInitialURL().then(receiveLink);
+    const sub = Linking.addEventListener("url", ({ url }) => receiveLink(url));
     return () => sub.remove();
-  }, [accept]);
+  }, [receiveLink]);
   if (busy || error) return <Opening busy={busy} error={error} retry={restore} />;
   if (activation)
     return (
@@ -97,7 +92,9 @@ function House({ toggleTheme }: { toggleTheme: () => void }) {
     return (
       <Login
         onSignedIn={refresh}
-        acceptLink={(url) => verifiedDestination(url, origin)?.kind === "activation" && accept(url)}
+        acceptLink={(url) =>
+          verifiedDestination(url, origin)?.kind === "activation" && receiveLink(url)
+        }
       />
     );
   return (
@@ -106,10 +103,10 @@ function House({ toggleTheme }: { toggleTheme: () => void }) {
       key={member.email + "-" + member.hasConsent}
       member={member}
       refreshMember={refresh}
-      expired={expired}
+      onSessionExpired={clearMember}
       toggleTheme={toggleTheme}
-      pending={pending}
-      consumed={consumed}
+      pendingPath={pending}
+      onPendingOpened={clearPending}
     />
   );
 }
@@ -148,7 +145,7 @@ function Opening({
 }
 function Themed() {
   const [mode, setMode] = useState<"light" | "dark" | null>(null);
-  const appearance = useColorScheme() ?? "light";
+  const appearance = useColorScheme();
   const active = mode ?? (appearance === "dark" ? "dark" : "light");
   useEffect(() => {
     AsyncStorage.getItem("oe.appearance")

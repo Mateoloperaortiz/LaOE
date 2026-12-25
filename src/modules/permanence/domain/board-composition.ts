@@ -55,7 +55,6 @@ function committeeState(
   return holders.some((holder) => holder.personId === group.leaderPersonId) ? "OK" : "OTHER_LEADER";
 }
 
-/** Lo que falta por resolver en un cargo. */
 function seatIssues({ holders, committees }: BoardSeatRow): number {
   return (
     (holders.length === 0 ? 1 : 0) +

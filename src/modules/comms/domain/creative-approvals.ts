@@ -302,12 +302,12 @@ export async function listCreativeApprovals(filter: CreativeFilter, now = new Da
     listEditionRefs(rows.map((row) => row.editionId)),
     getPeopleByIds(rows.flatMap((row) => [row.requestedById, row.decidedById, row.publishedById])),
   ]);
-  const names = new Map(committees.map((c) => [c.id, c.name]));
+  const committeeNames = new Map(committees.map((c) => [c.id, c.name]));
   const originNames = new Map([...editions].map(([id, edition]) => [id, editionLabel(edition)]));
   return rows.map((row) => ({
     ...row,
     committeeName: row.committeeId
-      ? (names.get(row.committeeId) ?? "")
+      ? (committeeNames.get(row.committeeId) ?? "")
       : (originNames.get(row.editionId ?? "") ?? ""),
     requestedByName: people.get(row.requestedById ?? "")?.fullName,
     decidedByName: people.get(row.decidedById ?? "")?.fullName,

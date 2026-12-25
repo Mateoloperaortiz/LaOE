@@ -7,7 +7,8 @@ import { t } from "@/shared/copy";
 import { getResource } from "../../../admin/_kit/registry";
 
 // Exportes CSV de los recursos del admin (06-mapa-del-sitio.md). Con datos personales: step-up y auditoría.
-// Un exporte lleva como mucho `EXPORT_ROW_LIMIT` filas; si el listado tiene más, el archivo lo dice.
+// Un exporte lleva como mucho `EXPORT_ROW_LIMIT` filas; si el listado tiene más, la última lo dice
+// en la primera columna (ADR-118).
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +27,8 @@ function exportScreen(basePath: string, params: URLSearchParams): string {
 }
 
 export async function GET(request: Request, { params }: RouteContext<"/api/export/[tipo]">) {
-  const { tipo } = await params;
-  const resource = getResource(tipo);
+  const { tipo: resourceKey } = await params;
+  const resource = getResource(resourceKey);
   if (!resource) {
     return new Response("No existe", { status: 404 });
   }
@@ -60,12 +61,10 @@ export async function GET(request: Request, { params }: RouteContext<"/api/expor
   });
   const exported = rows.map((row) => resource.exportRow(row));
   const headers = exported[0] ? Object.keys(exported[0]) : [];
-  // El listado dice cuántas filas hay; el exporte lleva como mucho las del tope (ADR-118).
   const total = Math.max(listed, rows.length);
   if (resource.personalData) {
     await recordExport(await actorContext(actor), resource.key, { rows: rows.length, total });
   }
-  // Recortado: la última fila lo dice, en la primera columna.
   const [firstColumn] = headers;
   const notice =
     total > rows.length && firstColumn !== undefined

@@ -76,7 +76,7 @@ export function useScanSubmission({ onScan, offlineKey, messages }: Options) {
   useEffect(() => {
     if (!offlineKey) return;
     const storage = createLocalQueueStorage(offlineKey);
-    const queue = createOfflineQueueRunner({
+    const queueRunner = createOfflineQueueRunner({
       storage,
       isOnline: () => navigator.onLine,
       send: (token) => latest.current.onScan(token),
@@ -92,9 +92,9 @@ export function useScanSubmission({ onScan, offlineKey, messages }: Options) {
         setState((current) => afterFlush(current, result, uploadedText));
       },
     });
-    runner.current = queue;
+    runner.current = queueRunner;
     setPending(storage.read().length);
-    const flush = () => void queue.flush({ resetBackoff: true });
+    const flush = () => void queueRunner.flush({ resetBackoff: true });
     const onVisibility = () => {
       if (document.visibilityState === "visible") flush();
     };
@@ -104,7 +104,7 @@ export function useScanSubmission({ onScan, offlineKey, messages }: Options) {
     return () => {
       window.removeEventListener("online", flush);
       document.removeEventListener("visibilitychange", onVisibility);
-      queue.stop();
+      queueRunner.stop();
       runner.current = null;
     };
   }, [offlineKey, router]);

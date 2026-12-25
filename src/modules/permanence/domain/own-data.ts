@@ -20,45 +20,56 @@ function ownGroup({ groupId, evaluation, equivalentKind }: GroupStanding) {
   return { groupId, evaluation, equivalentKind };
 }
 
-function ownDetail(d: CriterionResult["detail"]) {
-  switch (d.type) {
+function ownDetail(detail: CriterionResult["detail"]) {
+  switch (detail.type) {
     case "CHECKIN_COUNT":
       return {
-        type: d.type,
-        attended: d.attended,
-        perUnit: d.perUnit,
-        occurred: d.occurred,
-        opportunities: d.opportunities,
+        type: detail.type,
+        attended: detail.attended,
+        perUnit: detail.perUnit,
+        occurred: detail.occurred,
+        opportunities: detail.opportunities,
       };
     case "CHECKIN_THRESHOLD":
       return {
-        type: d.type,
-        attended: d.attended,
-        minCount: d.minCount,
-        occurred: d.occurred,
-        opportunities: d.opportunities,
+        type: detail.type,
+        attended: detail.attended,
+        minCount: detail.minCount,
+        occurred: detail.occurred,
+        opportunities: detail.opportunities,
       };
     case "CHECKIN_RATE":
-      return { type: d.type, attended: d.attended, held: d.held, future: d.future, rate: d.rate };
+      return {
+        type: detail.type,
+        attended: detail.attended,
+        held: detail.held,
+        future: detail.future,
+        rate: detail.rate,
+      };
     case "GROUP_EVALUATED":
       return {
-        type: d.type,
-        goodCount: d.goodCount,
-        pendingCount: d.pendingCount,
-        tier: d.tier,
-        groups: d.groups.map(ownGroup),
+        type: detail.type,
+        goodCount: detail.goodCount,
+        pendingCount: detail.pendingCount,
+        tier: detail.tier,
+        groups: detail.groups.map(ownGroup),
       };
     case "COMPOSITE":
       return {
-        type: d.type,
-        attended: d.attended,
-        minCount: d.minCount,
-        group: d.group ? ownGroup(d.group) : null,
+        type: detail.type,
+        attended: detail.attended,
+        minCount: detail.minCount,
+        group: detail.group ? ownGroup(detail.group) : null,
       };
     case "LEADER_SCORE":
-      return { type: d.type, value: d.value, scoredAt: d.scoredAt, mandatory: d.mandatory };
+      return {
+        type: detail.type,
+        value: detail.value,
+        scoredAt: detail.scoredAt,
+        mandatory: detail.mandatory,
+      };
     case "MANUAL":
-      return { type: d.type, credited: d.credited };
+      return { type: detail.type, credited: detail.credited };
   }
 }
 
@@ -124,19 +135,19 @@ function ownSnapshot(row: StoredSnapshot) {
     general: general.success ? general.data.map(ownCriterion) : null,
     resultsAvailable: results.success,
     results: results.success
-      ? results.data.map((r) => ({
-          committeeId: r.committeeId,
-          transferredIn: r.transferredIn,
-          condition: r.condition,
-          threshold: r.threshold,
-          committeeTotal: r.committeeTotal,
-          committeeMax: r.committeeMax,
-          total: r.total,
-          remaining: r.remaining,
-          margin: r.margin,
-          state: r.state,
-          finalState: r.finalState,
-          criteria: r.criteria.map(ownCriterion),
+      ? results.data.map((result) => ({
+          committeeId: result.committeeId,
+          transferredIn: result.transferredIn,
+          condition: result.condition,
+          threshold: result.threshold,
+          committeeTotal: result.committeeTotal,
+          committeeMax: result.committeeMax,
+          total: result.total,
+          remaining: result.remaining,
+          margin: result.margin,
+          state: result.state,
+          finalState: result.finalState,
+          criteria: result.criteria.map(ownCriterion),
         }))
       : null,
     mandatoryAvailable: mandatory.success,

@@ -14,7 +14,7 @@ import { checkoutAction, recordIncidentAction, returnAction } from "./actions";
 // Entregas y devoluciones (ADR-150, ADR-191): la pantalla de campo del CML y de la VP. Sin una
 // reserva abierta, lista lo que hay por entregar o recibir; con una, abre la consola.
 
-export default async function EntregasPage({
+export default async function HandoversPage({
   searchParams,
 }: PageProps<"/admin/inventario/entregas">) {
   const { session } = await requireInventoryAccess("/admin/inventario/entregas", "OPERATE");

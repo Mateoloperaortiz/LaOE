@@ -11,7 +11,7 @@ type Props = {
   labels: { waiting: string; ready: string };
 };
 
-export function CuentaRival({ startsAt, serverNow, labels }: Props) {
+export function RivalCountdown({ startsAt, serverNow, labels }: Props) {
   const left = useCountdown(startsAt, serverNow);
   return (
     <div className="flex items-baseline justify-between gap-3 rounded-lg border-2 border-oe-orange px-3 py-2">

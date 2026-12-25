@@ -6,7 +6,7 @@ import {
   readJournalMigrations,
 } from "./migration-journal";
 
-const hosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const SQL_IDENTIFIER = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
 type QueryClient = {
@@ -68,24 +68,19 @@ export async function verifyReviewSession({
   databaseUrl,
   migrationsFolder = "drizzle",
   migrationsSchema = "drizzle",
-  migrationsTable = "__drizzle_migrations",
 }: {
   sessionRevision: string;
   currentRevision: string;
   databaseUrl: string;
   migrationsFolder?: string;
   migrationsSchema?: string;
-  migrationsTable?: string;
 }): Promise<void> {
   const journal = readJournalMigrations(migrationsFolder);
   const client = new Client({ connectionString: databaseUrl });
   let applied: AppliedMigration[];
   try {
     await client.connect();
-    applied = await readAppliedMigrationsFromClient(client, {
-      migrationsSchema,
-      migrationsTable,
-    });
+    applied = await readAppliedMigrationsFromClient(client, { migrationsSchema });
   } finally {
     await client.end().catch(() => undefined);
   }
@@ -97,12 +92,12 @@ export async function verifyReviewSession({
   });
 }
 export function reviewTarget(
-  database: string,
+  databaseName: string,
   port: number,
   source: NodeJS.ProcessEnv = process.env,
 ) {
   if (
-    !/^casa_junta_[a-f0-9]{16}$/.test(database) ||
+    !/^casa_junta_[a-f0-9]{16}$/.test(databaseName) ||
     !Number.isInteger(port) ||
     port < 1024 ||
     port > 65535
@@ -111,15 +106,15 @@ export function reviewTarget(
   const db = new URL(source.DATABASE_URL ?? "");
   const bucket = new URL(source.S3_ENDPOINT ?? "");
   if (
-    !hosts.has(db.hostname) ||
+    !LOCAL_HOSTS.has(db.hostname) ||
     !["postgres:", "postgresql:"].includes(db.protocol) ||
     db.search ||
     db.hash ||
-    !hosts.has(bucket.hostname) ||
+    !LOCAL_HOSTS.has(bucket.hostname) ||
     !["http:", "https:"].includes(bucket.protocol)
   )
     throw new Error("El ensayo necesita PostgreSQL y almacenamiento locales.");
-  db.pathname = `/${database}`;
+  db.pathname = `/${databaseName}`;
   const admin = new URL(db);
   admin.pathname = "/postgres";
   const appUrl = `http://127.0.0.1:${port}`;
@@ -131,7 +126,7 @@ export function reviewTarget(
     APP_TIMEZONE: "America/Bogota",
     TZ: "UTC",
     PUBLIC_INDEXING: "false",
-    SESSION_SECRET: createHmac("sha256", source.SESSION_SECRET).update(database).digest("hex"),
+    SESSION_SECRET: createHmac("sha256", source.SESSION_SECRET).update(databaseName).digest("hex"),
     INSTITUTIONAL_EMAIL_DOMAINS: "junta.example",
     OTP_FIXED_CODE: "",
     EMAIL_FROM: "ensayo@junta.example",

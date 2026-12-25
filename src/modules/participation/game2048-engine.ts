@@ -30,7 +30,7 @@ function nextRandom(rng: Rng): { value: number; rng: Rng } {
   const t = (((a + b) | 0) + d) | 0;
   return {
     value: t >>> 0,
-    rng: [b ^ (b >>> 9), (c + (c << 3)) | 0, (((c << 21) | (c >>> 11)) + t) | 0 | 0, (d + 1) | 0],
+    rng: [b ^ (b >>> 9), (c + (c << 3)) | 0, (((c << 21) | (c >>> 11)) + t) | 0, (d + 1) | 0],
   };
 }
 
@@ -124,9 +124,9 @@ function spawn(board: readonly number[], rng: Rng): { board: number[]; rng: Rng 
     return { board: next, rng };
   }
   const slot = nextBelow(rng, free.length);
-  const value = nextBelow(slot.rng, 10);
-  next[free[slot.value] as number] = value.value === 0 ? 4 : 2;
-  return { board: next, rng: value.rng };
+  const roll = nextBelow(slot.rng, 10);
+  next[free[slot.value] as number] = roll.value === 0 ? 4 : 2;
+  return { board: next, rng: roll.rng };
 }
 
 function isOver(board: readonly number[]): boolean {
@@ -146,10 +146,6 @@ function isOver(board: readonly number[]): boolean {
   return true;
 }
 
-function highest(board: readonly number[]): number {
-  return board.reduce((top, value) => (value > top ? value : top), 0);
-}
-
 export function isGame2048Seed(value: string): boolean {
   return GAME2048_SEED_PATTERN.test(value);
 }
@@ -167,7 +163,7 @@ export function newGame2048(seed: string): Game2048State {
     board = spawned.board;
     rng = spawned.rng;
   }
-  return { board, score: 0, maxTile: highest(board), moves: 0, over: isOver(board), rng };
+  return { board, score: 0, maxTile: Math.max(...board), moves: 0, over: isOver(board), rng };
 }
 
 /** `null` si el movimiento no mueve nada: un movimiento inerte no es un movimiento. */
@@ -183,7 +179,7 @@ export function applyGame2048Move(state: Game2048State, move: Game2048Move): Gam
   return {
     board: spawned.board,
     score: state.score + slid.gained,
-    maxTile: highest(spawned.board),
+    maxTile: Math.max(...spawned.board),
     moves: state.moves + 1,
     over: isOver(spawned.board),
     rng: spawned.rng,
@@ -209,7 +205,7 @@ export function replayGame2048(seed: string, moves: string): Game2048State | nul
   return state;
 }
 
-/** GH Points del puntaje: el umbral más alto alcanzado, 0 si no llega al primero. */
+/** Puntos gamer del puntaje: el umbral más alto alcanzado, 0 si no llega al primero. */
 export function game2048Reward(score: number): number {
   if (!Number.isInteger(score) || score < 0) {
     return 0;

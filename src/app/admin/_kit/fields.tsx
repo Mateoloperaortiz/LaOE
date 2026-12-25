@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { Campo, inputClass as campoClass } from "@/shared/admin-kit/AdminFields";
+import { AdminField, inputClass as kitInputClass } from "@/shared/admin-kit/AdminFields";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
@@ -17,9 +17,9 @@ export function TextField({
   ...input
 }: FieldProps & Omit<ComponentProps<"input">, "className">) {
   return (
-    <Campo id={id} label={label} help={help}>
-      <input id={id} {...input} className={campoClass} />
-    </Campo>
+    <AdminField id={id} label={label} help={help}>
+      <input id={id} {...input} className={kitInputClass} />
+    </AdminField>
   );
 }
 
@@ -30,9 +30,9 @@ export function TextAreaField({
   ...textarea
 }: FieldProps & Omit<ComponentProps<"textarea">, "className">) {
   return (
-    <Campo id={id} label={label} help={help}>
-      <textarea id={id} {...textarea} className={campoClass} />
-    </Campo>
+    <AdminField id={id} label={label} help={help}>
+      <textarea id={id} {...textarea} className={kitInputClass} />
+    </AdminField>
   );
 }
 
@@ -50,8 +50,8 @@ export function SelectField({
     options: readonly FilterOption[];
   }) {
   return (
-    <Campo id={id} label={label} help={help}>
-      <select id={id} {...select} className={campoClass}>
+    <AdminField id={id} label={label} help={help}>
+      <select id={id} {...select} className={kitInputClass}>
         {blank === undefined ? null : <option value="">{blank}</option>}
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -59,7 +59,7 @@ export function SelectField({
           </option>
         ))}
       </select>
-    </Campo>
+    </AdminField>
   );
 }
 

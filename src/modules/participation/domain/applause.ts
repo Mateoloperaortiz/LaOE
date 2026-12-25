@@ -12,10 +12,10 @@ import {
 } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { atHourIn } from "@/shared/lib/dates-pure";
+import { startOfTodayIn } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { applause } from "../schema";
-import { dayKeyFor, GAMIFICATION_TIMEZONE } from "./gamification-pure";
+import { GAMIFICATION_TIMEZONE } from "./gamification-pure";
 
 // Aplausos entre miembros de un comité (ADR-176): un mensaje corto a alguien del mismo comité en el
 // semestre, hasta cinco al día. Quien lo recibe siempre lo ve; en el muro solo sale si los dos tienen
@@ -55,7 +55,7 @@ export function giveApplauseAs(
     if (!members.has(fromPersonId) || !members.has(input.toPersonId)) {
       throw new DomainError(t("T-4969"), "toPersonId");
     }
-    const startOfDay = atHourIn(GAMIFICATION_TIMEZONE, dayKeyFor(now), 0);
+    const startOfDay = startOfTodayIn(GAMIFICATION_TIMEZONE, now);
     const today = await ctx.tx.$count(
       applause,
       and(eq(applause.fromPersonId, fromPersonId), gte(applause.createdAt, startOfDay)),
@@ -81,13 +81,12 @@ export function giveApplauseAs(
       entityId: row.id,
       after: { toPersonId: input.toPersonId, committeeId: input.committeeId },
     });
-    const [title, body] = [t("T-4971"), message];
     await ctx.emit(
       eventOf(notificationRequested, {
         kind: "ANNOUNCEMENT",
         recipients: [{ personId: input.toPersonId, url: "/app/yo" }],
-        title,
-        body,
+        title: t("T-4971"),
+        body: message,
         url: "/app/yo",
         tag: `aplauso-${row.id}`,
         dedupeKey: `aplauso:${row.id}`,

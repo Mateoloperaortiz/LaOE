@@ -18,10 +18,6 @@ import { Approvals, Sanction } from "./_ui/Decisions";
 import { Lines } from "./_ui/Lines";
 import { EventApprovals, Movements, Prerequests } from "./_ui/Records";
 
-// Detalle de un presupuesto (ADR-059, ADR-060): rubros, aprobaciones, apertura y cierre, sanción,
-// presolicitudes, avales (la Presidencia decide) y movimientos. ADMIN anota la aprobación de
-// Desarrollo Estudiantil y pide el aval de la VP Financiera, que lo decide en su Mesa (ADR-208).
-
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/presupuestos/[id]">): Promise<Metadata> {
@@ -48,7 +44,7 @@ function Header({ budget, totals }: Pick<BudgetSummary, "budget" | "totals">) {
           : budgetKindLabel(budget.kind)}
       </h1>
       <p className="flex flex-wrap items-center gap-2 text-sm">
-        <Insignia fondo={budget.status === "OPEN" ? "azul" : "paper"}>
+        <Insignia background={budget.status === "OPEN" ? "azul" : "paper"}>
           {budgetStatusLabel(budget.status)}
         </Insignia>
         <span>

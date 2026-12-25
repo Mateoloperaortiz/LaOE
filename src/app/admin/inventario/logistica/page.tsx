@@ -18,7 +18,7 @@ import { directorAction, grantAction } from "../actions";
 // Las direcciones logísticas y los permisos para reservar (ADR-150): la VP nombra y retira solo
 // cargos de Logística, y habilita o quita el permiso de reservar ligado a cada cargo concreto.
 
-export default async function InventarioLogisticaPage({
+export default async function InventoryLogisticsPage({
   searchParams,
 }: PageProps<"/admin/inventario/logistica">) {
   const { context } = await requireInventoryAccess("/admin/inventario/logistica", "MANAGE");
@@ -33,14 +33,15 @@ export default async function InventarioLogisticaPage({
   ]);
   const macroIds = new Set(macroevents.map((event) => event.id));
   // Una edición de macroevento cuenta si cae en un semestre actual o futuro.
-  const eligibleEditions = editions.rows.filter(
-    (edition) =>
+  const today = todayKey();
+  const openTerms = terms.filter((term) => term.endsOn >= today);
+  const eligibleEditions = editions.rows.filter((edition) => {
+    const day = dateKeyIn(APP_TIME_ZONE, edition.startsAt);
+    return (
       macroIds.has(edition.eventId) &&
-      terms.some((term) => {
-        const day = dateKeyIn(APP_TIME_ZONE, edition.startsAt);
-        return term.startsOn <= day && term.endsOn >= day && term.endsOn >= todayKey();
-      }),
-  );
+      openTerms.some((term) => term.startsOn <= day && term.endsOn >= day)
+    );
+  });
   return (
     <InventoryFrame active="logistica" managerRole={context.managerRole} query={query}>
       <DirectorForm committees={committees} editions={eligibleEditions} members={members} />

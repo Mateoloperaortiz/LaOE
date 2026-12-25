@@ -284,11 +284,8 @@ async function assertPublishable(ctx: CommandContext, row: ChallengeRow, now: Da
   }
 }
 
-export async function publishChallenge(
-  ctx: CommandContext,
-  id: string,
-  now = new Date(),
-): Promise<void> {
+export async function publishChallenge(ctx: CommandContext, id: string): Promise<void> {
+  const now = new Date();
   const row = await lockChallenge(ctx, id);
   if (row.status !== "DRAFT") {
     throw new DomainError(editorErrors[6]);
@@ -333,8 +330,8 @@ export async function cancelChallenge(
   ctx: CommandContext,
   id: string,
   reason: string,
-  now = new Date(),
 ): Promise<{ released: number; granted: number }> {
+  const now = new Date();
   const row = await lockChallenge(ctx, id);
   if (row.status === "CANCELLED") {
     throw new DomainError(t("T-676", { estado: tList("T-2511")[4] }));
@@ -348,9 +345,9 @@ export async function cancelChallenge(
     )
     .for("update");
   const autoReason = t("T-2581", { motivo: cleanReason });
-  for (const part of pending) {
-    if (part.rewardId) {
-      await releaseReward(ctx, part.rewardId, autoReason);
+  for (const participation of pending) {
+    if (participation.rewardId) {
+      await releaseReward(ctx, participation.rewardId, autoReason);
     }
     await ctx.tx
       .update(challengeParticipation)
@@ -361,13 +358,13 @@ export async function cancelChallenge(
         decidedById: ctx.actor.personId,
         updatedAt: now,
       })
-      .where(eq(challengeParticipation.id, part.id));
+      .where(eq(challengeParticipation.id, participation.id));
     await ctx.emit(
       eventOf(challengeRejected, {
-        participationId: part.id,
+        participationId: participation.id,
         challengeId: row.id,
         challengeTitle: row.title,
-        personId: part.personId,
+        personId: participation.personId,
         termId: row.termId,
         reason: autoReason,
       }),
@@ -404,22 +401,15 @@ async function countCompleted(exec: Executor, challengeId: string): Promise<numb
 }
 
 /** Si el reto ya entregó premios, cancelarlo exige step-up (la acción lo decide). */
-export async function hasGrantedRewards(
-  challengeId: string,
-  exec: Executor = getDb(),
-): Promise<boolean> {
-  return (await countCompleted(exec, challengeId)) > 0;
+export async function hasGrantedRewards(challengeId: string): Promise<boolean> {
+  return (await countCompleted(getDb(), challengeId)) > 0;
 }
 
 /** Copia un reto a un borrador nuevo: mismas condiciones y preguntas, sin participaciones. */
-export async function duplicateChallenge(
-  ctx: CommandContext,
-  id: string,
-  now = new Date(),
-): Promise<{ id: string }> {
+export async function duplicateChallenge(ctx: CommandContext, id: string): Promise<{ id: string }> {
   const row = await requireRow(ctx.tx.select().from(challenge).where(eq(challenge.id, id)));
   const questions = await questionsOf(ctx.tx, id);
-  const opensAt = new Date(Math.ceil(now.getTime() / 3_600_000) * 3_600_000);
+  const opensAt = new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000);
   const closesAt = new Date(opensAt.getTime() + (row.closesAt.getTime() - row.opensAt.getTime()));
   const created = await writtenRow(
     ctx.tx
@@ -475,10 +465,9 @@ export async function listChallengesAdmin(
     termId?: string | undefined;
     state?: ChallengeState | undefined;
     kind?: ChallengeKind | undefined;
-    now?: Date | undefined;
   },
 ): Promise<Page<ChallengeAdminRow>> {
-  const now = params.now ?? new Date();
+  const now = new Date();
   const rows = await getDb()
     .select({
       row: challenge,
@@ -557,10 +546,7 @@ export async function listParticipantRows(
   }));
 }
 
-export async function getChallengeAdmin(
-  id: string,
-  now = new Date(),
-): Promise<{
+export async function getChallengeAdmin(id: string): Promise<{
   challenge: ChallengeRow & { state: ChallengeState };
   questions: ChallengeQuestionRow[];
   occasion: {
@@ -592,11 +578,11 @@ export async function getChallengeAdmin(
           .where(eq(occasion.id, row.occasionId))
           .limit(1)
           .then((rows) => rows[0] ?? null)
-      : Promise.resolve(null),
+      : null,
     listParticipantRows(db, eq(challengeParticipation.challengeId, id)),
   ]);
   return {
-    challenge: { ...row, state: challengeState(row, now) },
+    challenge: { ...row, state: challengeState(row, new Date()) },
     questions,
     occasion: occasionRow,
     participants,
@@ -691,7 +677,7 @@ export interface MemberChallengeCard {
   campaignPercent: 0 | CampaignPercent;
   /** Fin de la campaña vigente, para el aviso "+n % hasta {fecha}". */
   campaignEndsAt: Date | null;
-  /** El booster elegido por el miembro para este reto (G-T4: todavía sin selector). */
+  /** El booster elegido por el miembro para este reto. */
   boosterKind: BoosterKind | null;
   /** base + extra entregados, solo cuando la participación está COMPLETED. */
   rewardPoints: number | null;
@@ -809,8 +795,8 @@ function toCard(
   };
 }
 
-/** Campañas activas ahora sobre los retos dados (o sus ocasiones vinculadas). */
-async function campaignPercentsFor(
+/** La campaña vigente de mayor porcentaje de cada reto, propia o de su ocasión vinculada. */
+async function activeCampaignsByChallenge(
   rows: MemberReadRow[],
   now: Date,
   exec: Executor,
@@ -908,21 +894,21 @@ export async function listChallengesForMember(
   const rows = await memberSelect(db, personId).where(
     and(eq(challenge.termId, termId), eq(challenge.status, "PUBLISHED")),
   );
-  const list = rows.filter(
+  const visible = rows.filter(
     ({ row, participation }) =>
       audienceIncludes(row, member) &&
       (participation !== null || now.getTime() - row.closesAt.getTime() <= CLOSED_VISIBLE_MS),
   );
   const [campaigns, boosters] = await Promise.all([
-    campaignPercentsFor(list, now, db),
+    activeCampaignsByChallenge(visible, now, db),
     boosterKindsFor(
       personId,
-      list.map((item) => item.row.id),
+      visible.map((item) => item.row.id),
       now,
       db,
     ),
   ]);
-  return list
+  return visible
     .map((item) => toCard(item, challengeState(item.row, now), campaigns, boosters))
     .sort((a, b) => a.closesAt.getTime() - b.closesAt.getTime());
 }
@@ -958,7 +944,7 @@ export async function getChallengeForMember(
         .orderBy(asc(challengeEvidenceFile.ordinal))
     : [];
   const [campaigns, boosters] = await Promise.all([
-    campaignPercentsFor([item], now, db),
+    activeCampaignsByChallenge([item], now, db),
     boosterKindsFor(personId, [id], now, db),
   ]);
   return {

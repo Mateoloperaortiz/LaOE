@@ -21,8 +21,8 @@ import { BoardEventList } from "./_ui/BoardEventList";
 // junta y las fechas clave de su área. Lo que nació en la casa se edita aquí; lo que viene de
 // Google Calendar, allá. ADMIN lo ve sin agendar: no decide por la junta.
 
-const [titulo] = tList("T-5115");
-export const metadata: Metadata = { title: titulo };
+const [title] = tList("T-5115");
+export const metadata: Metadata = { title: title };
 
 const DAY_MS = 86_400_000;
 
@@ -62,7 +62,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/calendari
 
   return (
     <div className="flex flex-col gap-6">
-      <ScreenHeader title={titulo} description={tList("T-5115")[1]} />
+      <ScreenHeader title={title} description={tList("T-5115")[1]} />
       <ResultBanner error={single(query.error)} result={single(query.guardado)} />
       <p className="text-sm text-tinta-secundaria">{syncText(status)}</p>
       {roles.boardSeats.length > 0 ? (

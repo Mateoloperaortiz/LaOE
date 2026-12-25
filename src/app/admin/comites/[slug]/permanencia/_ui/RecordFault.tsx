@@ -10,7 +10,13 @@ import { recordCommitteeSanctionAction } from "../actions";
 const fieldClass = "flex flex-col gap-1 text-sm";
 
 /** Anotar una falta a un miembro del comité, que queda por avalar (ADR-196). */
-export function RecordFault({ slug, members }: { slug: string; members: RosterMember[] }) {
+export function RecordCommitteeSanction({
+  slug,
+  members,
+}: {
+  slug: string;
+  members: RosterMember[];
+}) {
   const [kindField, causeField, referenceField, dateField, , , memberField] = tList("T-2230");
   const kindLabels = tLabels("T-2229", SANCTION_KINDS);
   return (

@@ -27,9 +27,9 @@ import {
   BUDGET_KINDS,
   BUDGET_STATUSES,
   type BudgetTotals,
-  canOpen,
   committedOf,
   type LineSummary,
+  openingBlocker,
   summarizeLines,
   totalsOf,
 } from "./budget-pure";
@@ -364,8 +364,10 @@ export async function approveBudget(
 ): Promise<void> {
   await lockBudget(ctx, id);
   if (input.approver === "VP_FINANCE") throw new DomainError(t("T-5163"));
-  const patch = { studentDevelopmentApprovedOn: input.on };
-  await ctx.tx.update(committeeBudget).set(patch).where(eq(committeeBudget.id, id));
+  await ctx.tx
+    .update(committeeBudget)
+    .set({ studentDevelopmentApprovedOn: input.on })
+    .where(eq(committeeBudget.id, id));
   await ctx.audit({
     action: "budget.approved",
     entityType: "committee_budget",
@@ -380,9 +382,9 @@ export async function openBudget(ctx: CommandContext, id: string): Promise<void>
     return;
   }
   const lines = await ctx.tx.$count(budgetLine, eq(budgetLine.budgetId, id));
-  const error = canOpen({ ...budget, lines });
-  if (error) {
-    throw new DomainError(t(error));
+  const blocker = openingBlocker({ ...budget, lines });
+  if (blocker) {
+    throw new DomainError(t(blocker));
   }
   await ctx.tx.update(committeeBudget).set({ status: "OPEN" }).where(eq(committeeBudget.id, id));
   await ctx.audit({
@@ -509,7 +511,6 @@ export async function getBudgetSummary(id: string): Promise<BudgetSummary | null
   const lineName = (lineId: string) => rawLines.find((line) => line.id === lineId)?.name ?? "";
   const approvalTitle = (approvalId: string | null) =>
     approvals.find((item) => item.id === approvalId)?.title ?? null;
-  // El disponible ya descuenta lo que apartan las compras aprobadas sin pago (ADR-207).
   const lines = summarizeLines(
     rawLines,
     expenses,

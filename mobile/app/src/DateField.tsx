@@ -21,7 +21,7 @@ export default function DateField({
 }) {
   const colors = useColors();
   const [draft, setDraft] = useState<Date | null>(null);
-  // Noon in the device's timezone preserves a calendar day across DST transitions.
+  // El mediodía en la hora del equipo conserva el día aunque cambie el horario de verano.
   const selected = value ? new Date(value + "T12:00:00") : null;
   function commit(day: Date) {
     onChange(civilDate(day));

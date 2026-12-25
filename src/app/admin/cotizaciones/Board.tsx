@@ -8,7 +8,7 @@ import { groupBy } from "@/shared/lib/group-by";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
-import { base } from "./access";
+import { QUOTES_PATH } from "./access";
 import { QuoteEditor } from "./QuoteEditor";
 import { Review } from "./Review";
 
@@ -41,11 +41,11 @@ function FilterSelect({
 function QuoteFilters({
   data: { access, quotes },
   filters,
-  matches,
+  matchCount,
 }: {
   data: QuoteWorkspace;
   filters: Filters;
-  matches: number;
+  matchCount: number;
 }) {
   const [committee, event, line, state, , filter, clear] = tList("T-5668");
   const stateLabels = tLabels("T-5663", QUOTE_STATES);
@@ -56,7 +56,7 @@ function QuoteFilters({
   return (
     <ActionForm
       method="get"
-      action={base}
+      action={QUOTES_PATH}
       className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4"
     >
       <FilterSelect
@@ -76,11 +76,11 @@ function QuoteFilters({
       <div className="col-span-full flex flex-wrap items-center gap-3">
         <AdminSubmitButton className="boton-secundario">{filter}</AdminSubmitButton>
         {Object.values(filters).some(Boolean) ? (
-          <Link href={base} className="inline-flex min-h-11 items-center text-sm">
+          <Link href={QUOTES_PATH} className="inline-flex min-h-11 items-center text-sm">
             {clear}
           </Link>
         ) : null}
-        <output className="text-sm font-medium sm:ml-auto">{t("T-5702", { n: matches })}</output>
+        <output className="text-sm font-medium sm:ml-auto">{t("T-5702", { n: matchCount })}</output>
       </div>
     </ActionForm>
   );
@@ -131,7 +131,7 @@ function QuoteGroup({
       </div>
       {canEdit(item) ? (
         <Link
-          href={withQuery(base, {
+          href={withQuery(QUOTES_PATH, {
             nuevo: "1",
             evento: item.eventId,
             rubro: item.lineId,
@@ -159,12 +159,12 @@ function BoardHeader({
   back,
   canSubmit,
   available,
-  own,
+  committee,
 }: {
   back: string;
   canSubmit: boolean;
   available: boolean;
-  own: QuoteWorkspace["access"]["committees"][number] | undefined;
+  committee: QuoteWorkspace["access"]["committees"][number] | undefined;
 }) {
   return (
     <>
@@ -179,8 +179,8 @@ function BoardHeader({
       {canSubmit && !available ? (
         <p className="rounded-control bg-fondo-suave p-4">{t("T-5675")}</p>
       ) : null}
-      {own?.canSubmit ? (
-        <Link className="text-sm" href={`/admin/comites/${own.slug}?area=finanzas`}>
+      {committee?.canSubmit ? (
+        <Link className="text-sm" href={`/admin/comites/${committee.slug}?area=finanzas`}>
           {t("T-5701")}
         </Link>
       ) : null}
@@ -200,7 +200,7 @@ export function QuoteBoard({ data, query }: { data: QuoteWorkspace; query: Searc
     rubro: single(query.rubro),
     estado: single(query.estado),
   };
-  const back = withQuery(base, filters);
+  const back = withQuery(QUOTES_PATH, filters);
   const canEdit = (item: Quote) =>
     options.some((o) => o.id === item.eventId && o.lines.some((l) => l.id === item.lineId));
   const editId = single(query.editar);
@@ -214,17 +214,17 @@ export function QuoteBoard({ data, query }: { data: QuoteWorkspace; query: Searc
         previous={previous}
         selected={{ committee: filters.comite, event: filters.evento, line: filters.rubro }}
         back={withQuery(back, previous ? { editar: previous.id } : { nuevo: "1" })}
-        cancel={back}
+        cancelHref={back}
       />
     );
   if (!access.committees.length && access.caf) return <p>{t("T-5695")}</p>;
   const matches = quotes.filter((item) => matchesFilters(item, filters));
-  const own = selected ?? (access.committees.length === 1 ? access.committees[0] : undefined);
+  const committee = selected ?? (access.committees.length === 1 ? access.committees[0] : undefined);
   return (
     <>
-      <BoardHeader back={back} canSubmit={canSubmit} available={available} own={own} />
+      <BoardHeader back={back} canSubmit={canSubmit} available={available} committee={committee} />
       {editId && !previous ? <Banner tone="aviso" title={t("T-5681")} /> : null}
-      <QuoteFilters key={back} data={data} filters={filters} matches={matches.length} />
+      <QuoteFilters key={back} data={data} filters={filters} matchCount={matches.length} />
       {matches.length === 0 ? <p className="text-tinta-suave">{t("T-5676")}</p> : null}
       {[...groupBy(matches, (item) => `${item.eventId}:${item.lineId}`)].map(([key, items]) => (
         <QuoteGroup

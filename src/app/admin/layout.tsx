@@ -17,8 +17,7 @@ import { operationNavigation } from "./_kit/role-navigation";
 // (ADR-035, ADR-036) y cada página que no es de su rol vuelve a exigir ADMIN.
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const roles = await requireAdminAreaRoles("/admin");
-  const [temaOscuro, temaClaro] = tList("T-034");
-  const [persona, comite, ocasion, organizacion] = tList("T-290");
+  const [person, committee, occasion, organization] = tList("T-290");
   const groups = operationNavigation(roles);
   // La paleta busca los destinos del actor en el navegador, la Mesa incluida (ADR-190).
   const destinations = [
@@ -68,15 +67,15 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
             types: {
               destination: t("T-5063"),
               action: t("T-4901"),
-              person: persona,
-              committee: comite,
-              occasion: ocasion,
-              organization: organizacion,
+              person: person,
+              committee: committee,
+              occasion: occasion,
+              organization: organization,
             },
           }}
         />
       }
-      theme={<ThemeToggle etiquetas={[temaOscuro, temaClaro]} />}
+      theme={<ThemeToggle labels={tList("T-034")} />}
       account={
         <>
           <Link href="/app">{t("T-004")}</Link>

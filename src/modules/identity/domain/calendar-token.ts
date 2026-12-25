@@ -58,11 +58,8 @@ export async function getOrCreateCalendarToken(personId: string): Promise<string
 }
 
 /** Regenera el token del actor: el enlace anterior deja de funcionar. */
-export async function rotateCalendarTokenAs(actor: Actor): Promise<string> {
-  const personId = actor.personId;
-  if (!personId) {
-    throw new Error("Sin persona");
-  }
+export async function rotateCalendarTokenAs(actor: Actor & { personId: string }): Promise<string> {
+  const { personId } = actor;
   const token = newToken();
   await runCommand(actor, async (ctx) => {
     await lockTokenHolder(ctx.tx, personId);
@@ -129,11 +126,7 @@ export async function pruneCalendarTokens(): Promise<number> {
       if (state && !state.anonymizedAt && state.status !== "INACTIVE") {
         return 0;
       }
-      const rows = await ctx.tx
-        .delete(calendarToken)
-        .where(eq(calendarToken.personId, personId))
-        .returning({ id: calendarToken.id });
-      return rows.length;
+      return deleteCalendarTokenFor(ctx.tx, personId);
     });
   }
   return deleted;

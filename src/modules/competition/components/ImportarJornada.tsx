@@ -50,7 +50,7 @@ type Props = {
   };
 };
 
-export function ImportarJornada({ competitionId, day, action, labels }: Props) {
+export function ImportDay({ competitionId, day, action, labels }: Props) {
   const [state, submit, pending] = useSheetAction(action, IMPORT_DAY_IDLE, (payload) => ({
     warnings: [],
     minutes: formRaw(payload, "plannedMinutes"),

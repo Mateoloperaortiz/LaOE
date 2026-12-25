@@ -17,13 +17,13 @@ vi.mock("@/app/admin/comites/[slug]/actions", () => ({
   updateProfileAction: vi.fn(),
 }));
 
-import { Comunicacion } from "@/app/admin/comites/[slug]/_ui/Comunicacion";
+import { CommunicationView } from "@/app/admin/comites/[slug]/_ui/Comunicacion";
 
 describe("Comunicación del comité sin verificación histórica de piezas (ADR-210)", () => {
   it("no ofrece formulario para verificar piezas externas anteriores a la migración ni conserva su texto en T-5186", () => {
     const now = new Date("2026-09-13T15:00:00Z");
     const html = renderToStaticMarkup(
-      createElement(Comunicacion, {
+      createElement(CommunicationView, {
         slug: "teatro",
         base: "/admin/comites/teatro",
         committee: {
@@ -66,9 +66,9 @@ describe("Comunicación del comité sin verificación histórica de piezas (ADR-
             publishedByName: "Autor",
           },
         ],
-        canBoard: true,
-        canProfile: false,
-        accion: "",
+        canManageBoard: true,
+        canEditProfile: false,
+        action: "",
         error: "",
       }),
     );

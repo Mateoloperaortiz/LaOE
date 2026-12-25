@@ -25,8 +25,8 @@ import { NewCardPanel } from "./_ui/NewCardPanel";
 import { StagesPanel } from "./_ui/StagesPanel";
 import { moveCardAction } from "./actions";
 
-// Kanban de un pipeline (ADR-037): columnas por etapa con tarjetas que se mueven con "Mover a…" o
-// arrastrando; paneles por URL: ?tarjeta=<id> (con &alta=1 para dar de alta), ?nueva=1 y ?etapas=1.
+// Los paneles se abren por URL (ADR-037): ?tarjeta=<id> (con &alta=1 para dar de alta), ?nueva=1 y
+// ?etapas=1.
 
 type Pipeline = NonNullable<Awaited<ReturnType<typeof getPipeline>>>;
 type Board = Awaited<ReturnType<typeof getBoard>>;
@@ -72,30 +72,30 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
     notFound();
   }
   const search: SearchParams = await searchParams;
-  const tarjetaId = single(search.tarjeta);
-  const nueva = single(search.nueva) === "1";
-  const etapas = single(search.etapas) === "1";
-  const alta = single(search.alta);
+  const cardId = single(search.tarjeta);
+  const showNewCard = single(search.nueva) === "1";
+  const showStages = single(search.etapas) === "1";
+  const showAdmission = single(search.alta) === "1";
   const error = single(search.error);
   const q = single(search.q).trim();
   const now = new Date();
 
   const policy = await getPrivacyPolicyState();
   const board = await getBoard(id);
-  const card = isRecordId(tarjetaId) ? await getCard(tarjetaId) : null;
+  const card = isRecordId(cardId) ? await getCard(cardId) : null;
   const [assignees, detail, admissionChoices] = await Promise.all([
-    card || nueva ? assigneeOptions() : [],
+    card || showNewCard ? assigneeOptions() : [],
     card ? loadCardDetail(card) : null,
-    alta === "1" ? loadAdmissionChoices(now) : null,
+    showAdmission ? loadAdmissionChoices(now) : null,
   ]);
-  const newCardChoices = nueva ? await loadNewCardChoices(q) : null;
+  const newCardChoices = showNewCard ? await loadNewCardChoices(q) : null;
 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-3">
         <PipelineHeading pipeline={pipeline} base={base} />
         <DoneNotice look="box">{doneMessage(search, board, card)}</DoneNotice>
-        <ErrorNotice look="box">{tarjetaId || nueva || etapas ? null : error}</ErrorNotice>
+        <ErrorNotice look="box">{cardId || showNewCard || showStages ? null : error}</ErrorNotice>
       </header>
 
       <Kanban
@@ -132,7 +132,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
           error={error}
         />
       ) : null}
-      {etapas ? <StagesPanel pipelineId={id} stages={board} error={error} /> : null}
+      {showStages ? <StagesPanel pipelineId={id} stages={board} error={error} /> : null}
       <span className="sr-only">{tList("T-971")[0]}</span>
     </div>
   );
@@ -152,10 +152,10 @@ function PipelineHeading({ pipeline, base }: { pipeline: Pipeline; base: string 
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-display-lg">{pipeline.name}</h1>
-        <Insignia fondo="sky">
+        <Insignia background="sky">
           {tLabels("T-964", PIPELINE_KINDS)[pipeline.kind] ?? pipeline.kind}
         </Insignia>
-        {pipeline.isArchived ? <Insignia fondo="paper">{t("T-995")}</Insignia> : null}
+        {pipeline.isArchived ? <Insignia background="paper">{t("T-995")}</Insignia> : null}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         {pipeline.isArchived ? null : (

@@ -66,7 +66,7 @@ export function CommitteeTables({
 
 function TableState({ view }: { view: TableView }) {
   const [empty, open] = tList("T-738");
-  if (view.lockedAt) return <Insignia fondo="naranja">{tList("T-715")[4]}</Insignia>;
-  if (view.rules.length === 0) return <Insignia fondo="paper">{empty}</Insignia>;
-  return <Insignia fondo="sky">{open}</Insignia>;
+  if (view.lockedAt) return <Insignia background="naranja">{tList("T-715")[4]}</Insignia>;
+  if (view.rules.length === 0) return <Insignia background="paper">{empty}</Insignia>;
+  return <Insignia background="sky">{open}</Insignia>;
 }

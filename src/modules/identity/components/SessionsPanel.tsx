@@ -17,8 +17,8 @@ type PanelState = CloseOthersState & { failed?: string };
 
 export function SessionsPanel({ buttonLabel, doneMessage, disabled }: Props) {
   const [state, action, pending] = useGuardedActionState<PanelState, FormData>(
-    async () => closeOtherSessionsAction(),
-    { done: false, closed: 0 },
+    () => closeOtherSessionsAction(),
+    { done: false },
     ({ previous, message }) => ({ ...previous, done: false, failed: message }),
   );
   return (

@@ -32,10 +32,10 @@ export async function Representation({
     listCommitteeRepresentation(termId),
   ]);
   const summary = summaries.find((row) => row.committeeId === committee.id);
-  const titular = representatives.find((item) => item.role === "TITULAR");
-  const suplente = representatives.find((item) => item.role === "SUPLENTE");
-  const [titularLabel, suplenteLabel] = tList("T-2246");
-  const [sinRepresentante] = tList("T-2257");
+  const primary = representatives.find((item) => item.role === "TITULAR");
+  const alternate = representatives.find((item) => item.role === "SUPLENTE");
+  const [primaryLabel, alternateLabel] = tList("T-2246");
+  const [noRepresentative] = tList("T-2257");
   return (
     <section
       aria-labelledby="representacion-asamblea"
@@ -45,7 +45,7 @@ export async function Representation({
         {t("T-2247")}
       </h3>
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2248")}</p>
-      {summary && summary.assemblies > 0 ? <Record representation={summary} /> : null}
+      {summary && summary.assemblies > 0 ? <RepresentationRecord representation={summary} /> : null}
       {canRoster ? (
         <RecordForm
           action={setRepresentativesAction}
@@ -55,14 +55,14 @@ export async function Representation({
           <div className="grid gap-3 sm:grid-cols-2">
             <RepresentativeSelect
               name="titular"
-              label={titularLabel}
-              current={titular}
+              label={primaryLabel}
+              current={primary}
               members={members}
             />
             <RepresentativeSelect
               name="suplente"
-              label={suplenteLabel}
-              current={suplente}
+              label={alternateLabel}
+              current={alternate}
               members={members}
             />
           </div>
@@ -72,15 +72,19 @@ export async function Representation({
         </RecordForm>
       ) : (
         <p className="text-sm">
-          {titularLabel}: {titular?.fullName ?? sinRepresentante} · {suplenteLabel}:{" "}
-          {suplente?.fullName ?? sinRepresentante}
+          {primaryLabel}: {primary?.fullName ?? noRepresentative} · {alternateLabel}:{" "}
+          {alternate?.fullName ?? noRepresentative}
         </p>
       )}
     </section>
   );
 }
 
-function Record({ representation }: { representation: CommitteeRepresentationSummary }) {
+function RepresentationRecord({
+  representation,
+}: {
+  representation: CommitteeRepresentationSummary;
+}) {
   const ladderLabels = tList("T-2250");
   return (
     <p className="text-sm">
@@ -90,7 +94,7 @@ function Record({ representation }: { representation: CommitteeRepresentationSum
         faltas: representation.unexcused,
         excusadas: representation.excused,
       })}{" "}
-      <Insignia fondo={representation.ladder === 0 ? "paper" : "naranja"}>
+      <Insignia background={representation.ladder === 0 ? "paper" : "naranja"}>
         {ladderLabels[representation.ladder]}
       </Insignia>
       {representation.excusedOverflow ? (

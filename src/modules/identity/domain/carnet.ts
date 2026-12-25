@@ -1,11 +1,11 @@
 import { getEnv } from "@/env";
 import { isOperative } from "@/modules/people";
 import {
-  CARNET_TOKEN,
   type SignedCarnet,
   signCarnet,
   verifyCarnet,
   WALLET_CARNET_PREFIX,
+  WALLET_CARNET_TOKEN,
 } from "./carnet-pure";
 import { resolveCarnetToken } from "./carnet-token";
 import { ForbiddenError } from "./errors";
@@ -24,7 +24,7 @@ type CarnetReading =
 /** Lee ambos QR: oe1 conserva su firma y vencimiento; oe2 se resuelve contra el estado vigente. */
 export async function readCarnet(token: string, now = new Date()): Promise<CarnetReading> {
   if (token.startsWith(`${WALLET_CARNET_PREFIX}.`)) {
-    if (!CARNET_TOKEN.test(token)) {
+    if (!WALLET_CARNET_TOKEN.test(token)) {
       return { ok: false, reason: "MALFORMED" };
     }
     const personId = await resolveCarnetToken(token, now);

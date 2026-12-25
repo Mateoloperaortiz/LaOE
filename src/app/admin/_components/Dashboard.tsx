@@ -103,7 +103,7 @@ function Pipelines({ boards }: { boards: Pipeline[] }) {
           <ul className="flex list-none flex-wrap gap-2 p-0">
             {board.stages.map((stage) => (
               <li key={stage.name}>
-                <Insignia fondo={stage.open > 0 ? "amarillo" : "sky"}>
+                <Insignia background={stage.open > 0 ? "amarillo" : "sky"}>
                   {stage.name} · {stage.open}
                 </Insignia>
               </li>
@@ -122,7 +122,7 @@ function AlertList({ alerts }: { alerts: ReturnType<typeof viabilityAlerts> }) {
       {alerts.map(({ id, slug, text }) => (
         <li key={id}>
           <Link href={`/admin/comites/${slug}`}>
-            <Insignia fondo="naranja">{text}</Insignia>
+            <Insignia background="naranja">{text}</Insignia>
           </Link>
         </li>
       ))}
@@ -164,12 +164,12 @@ function SystemStatus({
   return (
     <ul className="flex list-none flex-col gap-2 p-0">
       <li>
-        <Insignia fondo={deadLetters > 0 ? "naranja" : "sky"}>
+        <Insignia background={deadLetters > 0 ? "naranja" : "sky"}>
           {deadLetters > 0 ? t("T-1039", { n: deadLetters }) : t("T-1045")}
         </Insignia>
       </li>
       <li>
-        <Insignia fondo={backup.ok ? "sky" : "naranja"}>
+        <Insignia background={backup.ok ? "sky" : "naranja"}>
           {backup.lastRunAt
             ? lastBackup.replace("{fecha}", formatDate(new Date(backup.lastRunAt)))
             : noBackup}

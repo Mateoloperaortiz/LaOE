@@ -7,17 +7,17 @@ export type PhotoGroup = {
   tiles: { photo: Row; width: number; height: number }[];
 };
 
-/** Packs one justified row at a time so an album can virtualize its thumbnails. */
+/** Arma filas justificadas de a una para que el álbum pueda virtualizar sus miniaturas. */
 export function tabletPhotoRows(photos: Row[], width: number): PhotoGroup[] {
   if (width <= 0) return [];
   const targetHeight = width < 850 ? 170 : 205;
   const groups: PhotoGroup[] = [];
   let line: { photo: Row; ratio: number }[] = [];
-  let sum = 0;
+  let ratioSum = 0;
   let offset = 0;
   function finish() {
     if (!line.length) return;
-    const height = Math.min(320, (width - (line.length - 1) * gap) / sum);
+    const height = Math.min(320, (width - (line.length - 1) * gap) / ratioSum);
     groups.push({
       id: line[0].photo.id,
       offset,
@@ -25,7 +25,7 @@ export function tabletPhotoRows(photos: Row[], width: number): PhotoGroup[] {
     });
     offset += line.length;
     line = [];
-    sum = 0;
+    ratioSum = 0;
   }
   for (const photo of photos) {
     if (!photo.image || !photo.href?.startsWith("/api/fotos/")) continue;
@@ -35,9 +35,9 @@ export function tabletPhotoRows(photos: Row[], width: number): PhotoGroup[] {
       photo.imageAspectRatio > 0
         ? photo.imageAspectRatio
         : 1.5;
-    if (line.length && (sum + ratio) * targetHeight + line.length * gap > width) finish();
+    if (line.length && (ratioSum + ratio) * targetHeight + line.length * gap > width) finish();
     line.push({ photo, ratio });
-    sum += ratio;
+    ratioSum += ratio;
   }
   finish();
   return groups;

@@ -77,7 +77,7 @@ function OfficialResult({ matchup }: { matchup: MatchupView }) {
   );
 }
 
-export function Resultados({
+export function Results({
   context,
   current,
   pending,

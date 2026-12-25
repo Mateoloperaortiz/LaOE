@@ -123,7 +123,7 @@ function ContactItem({
           <Link href={`/admin/personas/${contact.personId}`} className="font-semibold underline">
             {contact.fullName}
           </Link>
-          {contact.isPrimary ? <Insignia fondo="amarillo">{t("T-958")}</Insignia> : null}
+          {contact.isPrimary ? <Insignia background="amarillo">{t("T-958")}</Insignia> : null}
         </div>
         <p className="text-sm text-tinta-suave">
           {contact.email}

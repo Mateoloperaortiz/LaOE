@@ -62,7 +62,9 @@ function Collection({ collection }: { collection: GalleryCollectionView }) {
             onKeyDown={(event) => {
               if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
               event.preventDefault();
-              chooseTab(event.key === "Home" ? 0 : event.key === "End" ? 1 : index === 0 ? 1 : 0);
+              if (event.key === "Home") chooseTab(0);
+              else if (event.key === "End") chooseTab(1);
+              else chooseTab(1 - index);
             }}
           >
             {t(name === "featured" ? "T-3274" : "T-3275")}

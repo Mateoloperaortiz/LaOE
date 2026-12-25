@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type Dispatch, type SetStateAction, useEffect, useId, useRef } from "react";
 import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
-import { APP_TIME_ZONE, atHourIn } from "@/shared/lib/dates-pure";
+import { civilNoon } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { ArrowsHorizontalIcon } from "@/shared/ui/icons/ArrowsHorizontalIcon";
 import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
@@ -406,7 +406,7 @@ export function Wordle(props: Props) {
           dateTime={initial.day}
           className="eyebrow rounded-full bg-oe-yellow px-3 py-2 text-oe-navy"
         >
-          {dayLabel(atHourIn(APP_TIME_ZONE, initial.day, 12))}
+          {dayLabel(civilNoon(initial.day))}
         </time>
       </header>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,0.65fr)] lg:gap-10">

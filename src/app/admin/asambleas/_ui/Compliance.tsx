@@ -62,7 +62,7 @@ function ComplianceRow({ row, base }: { row: AssemblyRequirement; base: string }
           : "—"}
       </td>
       <td className="py-2 pr-4">
-        <Insignia fondo={compliance.compliant ? "amarillo" : "naranja"}>
+        <Insignia background={compliance.compliant ? "amarillo" : "naranja"}>
           {compliance.compliant ? meets : failing}
         </Insignia>
       </td>

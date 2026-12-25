@@ -100,8 +100,8 @@ for (const word of allowed) {
 const wordScore = (word) =>
   (word.length === 4 ? 1 : word.length) + (signature(word).length === 7 ? 7 : 0);
 for (const config of versions) {
-  const VERSION = config.version;
-  const output = new URL(`../panal/versions/${VERSION}/`, root);
+  const { version } = config;
+  const output = new URL(`../panal/versions/${version}/`, root);
   const frequent = sourceFiles
     .get("sources/frequencywords-es-2018-50k.txt")
     .trim()
@@ -143,13 +143,13 @@ for (const config of versions) {
     const selected = options[0];
     if (selected) puzzles.push({ id: `${letters}-${selected.center}`, letters, ...selected });
   }
-  puzzles.sort((a, b) => hash(VERSION + a.id).localeCompare(hash(VERSION + b.id)));
+  puzzles.sort((a, b) => hash(version + a.id).localeCompare(hash(version + b.id)));
   if (puzzles.length < config.minimumPuzzles)
     throw new Error(`Catálogo insuficiente: ${puzzles.length}`);
   const serialize = (value) => `${JSON.stringify(value, null, 2)}\n`;
   const data = serialize(puzzles);
   const manifest = {
-    version: VERSION,
+    version,
     generator: "scripts/generate-panal-dictionary.mjs",
     engine: "nspell@2.1.5",
     puzzleCount: puzzles.length,
@@ -171,6 +171,6 @@ for (const config of versions) {
     } else await writeFile(path, content);
   }
   process.stdout.write(
-    `${check ? "Verificado" : "Generado"} ${VERSION}: ${puzzles.length} tableros.\n`,
+    `${check ? "Verificado" : "Generado"} ${version}: ${puzzles.length} tableros.\n`,
   );
 }

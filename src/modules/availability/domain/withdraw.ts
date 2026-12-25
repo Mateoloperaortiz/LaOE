@@ -6,7 +6,7 @@ import { DomainError } from "@/shared/lib/errors";
 import { meetingAvailability, weeklyAvailability } from "../schema";
 import { availabilityContext, lockOwnMembership, revisionInput } from "./access";
 
-const withdrawal = z.object({
+const withdrawalInput = z.object({
   termId: z.string().min(1).max(100),
   pollId: z.string().min(1).max(100).optional(),
   revision: revisionInput,
@@ -14,7 +14,7 @@ const withdrawal = z.object({
 
 /** Retirar los datos propios sigue permitido aunque la propuesta esté cerrada o se deje el grupo. */
 export async function withdrawAvailabilityAs(actor: Actor, input: unknown) {
-  const parsed = withdrawal.safeParse(input);
+  const parsed = withdrawalInput.safeParse(input);
   if (!parsed.success) throw new DomainError(t("T-4608"));
   return runCommand(actor, async (ctx) => {
     await lockOwnMembership(ctx);

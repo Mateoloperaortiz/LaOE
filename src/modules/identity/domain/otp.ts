@@ -29,9 +29,9 @@ import { createSession, markStepUp } from "./session";
 // responden igual para un correo de afuera: nunca se enumera el roster. Guardar un reto y probar un
 // código corren bajo un mismo candado por correo: ningún fallo cae entre contar y escribir.
 
-export type OtpPurpose = "LOGIN" | "STEP_UP";
+type OtpPurpose = "LOGIN" | "STEP_UP";
 
-export interface RequestOtpInput {
+interface RequestOtpInput {
   email: string;
   ip: string | null;
   purpose?: OtpPurpose;
@@ -87,7 +87,6 @@ export async function requestOtp(input: RequestOtpInput): Promise<void> {
   const env = getEnv();
   const now = input.now ?? new Date();
   const email = normalizeEmail(input.email);
-  // A los registros va el resumen del correo, nunca el correo que alguien tecleó (ADR-114).
   const emailDigest = emailLogDigest(env.SESSION_SECRET, email);
   const purpose = input.purpose ?? "LOGIN";
   const since = new Date(now.getTime() - OTP_WINDOW_MS);
@@ -186,7 +185,7 @@ export type VerifyOtpResult =
   | { ok: true; token: string; sessionId: string; expiresAt: Date; personId: string }
   | CodeRejection;
 
-export interface VerifyOtpInput {
+interface VerifyOtpInput {
   email: string;
   code: string;
   ip: string | null;
@@ -195,7 +194,7 @@ export interface VerifyOtpInput {
   now?: Date;
 }
 
-type CheckResult = { ok: true; email: string } | CodeRejection;
+type CheckResult = { ok: true } | CodeRejection;
 
 /**
  * Comprueba el código contra el reto vivo más reciente, contando el intento, con el candado del
@@ -208,7 +207,6 @@ async function checkChallenge(
   purpose: OtpPurpose,
   now: Date,
 ): Promise<CheckResult> {
-  const env = getEnv();
   await lockEmail(tx, email);
   const [challenge] = await tx
     .select()
@@ -238,7 +236,7 @@ async function checkChallenge(
   if (!(left >= 1)) {
     return { ok: false, reason: "LOCKED", attemptsLeft: 0 };
   }
-  if (!codeMatches(challenge.codeHash, env.SESSION_SECRET, email, code)) {
+  if (!codeMatches(challenge.codeHash, getEnv().SESSION_SECRET, email, code)) {
     await tx
       .update(otpChallenge)
       .set({ attempts: sql`${otpChallenge.attempts} + 1` })
@@ -247,7 +245,7 @@ async function checkChallenge(
     return { ok: false, reason: attemptsLeft === 0 ? "LOCKED" : "INVALID", attemptsLeft };
   }
   await tx.update(otpChallenge).set({ consumedAt: now }).where(eq(otpChallenge.id, challenge.id));
-  return { ok: true, email };
+  return { ok: true };
 }
 
 /** Verifica el código y abre la sesión en la misma transacción. */
@@ -275,7 +273,7 @@ export async function verifyOtp(input: VerifyOtpInput): Promise<VerifyOtpResult>
   });
 }
 
-export interface VerifyStepUpInput {
+interface VerifyStepUpInput {
   email: string;
   code: string;
   sessionId: string;

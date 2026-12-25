@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { DomainEvent } from "@/domain-events/define";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { type Db, getDb } from "./client";
 
@@ -21,19 +22,12 @@ export interface Actor {
 
 export const SYSTEM_ACTOR: Actor = { personId: null, ip: null };
 
-export interface AuditEntry {
+interface AuditEntry {
   action: string;
   entityType: string;
   entityId: string;
   before?: unknown;
   after?: unknown;
-}
-
-export interface DomainEvent {
-  type: string;
-  payload: Record<string, unknown>;
-  /** Con clave, un evento pendiente igual no se duplica. */
-  dedupeKey?: string;
 }
 
 export interface CommandContext {

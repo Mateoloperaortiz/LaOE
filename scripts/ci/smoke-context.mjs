@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { SHA } from "./policy.mjs";
+import { REPOSITORY } from "./promotion.mjs";
 import environments from "./smoke-environments.json" with { type: "json" };
 
 const RAILWAY = "railway-app[bot]";
@@ -19,7 +20,7 @@ export function resolveSmokeContext(deployment, status) {
 
 async function readDeploymentApi(path) {
   const repository = process.env.GITHUB_REPOSITORY;
-  assert.equal(repository, "Mateoloperaortiz/LaOE", "Repositorio de smoke incorrecto");
+  assert.equal(repository, REPOSITORY, "Repositorio de smoke incorrecto");
   const response = await fetch(`https://api.github.com/repos/${repository}/deployments${path}`, {
     headers: {
       authorization: `Bearer ${process.env.GH_TOKEN}`,

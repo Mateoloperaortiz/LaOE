@@ -10,21 +10,21 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const base = getEnv().APP_URL.replace(/\/$/, "");
   const host = new URL(base).host;
-  const ediciones = await listPublicEditionsForIcs();
+  const editions = await listPublicEditionsForIcs();
   const body = buildIcs({
     name: t("T-322"),
     prodId: "-//Organizacion Estudiantil EAFIT//Casa digital//ES",
-    events: ediciones.map((edicion) => {
-      const description = excerpt(edicion.description, 500);
+    events: editions.map((edition) => {
+      const description = excerpt(edition.description, 500);
       return {
-        uid: `${edicion.id}@${host}`,
-        summary: `${edicion.event.name} · ${edicion.name}`,
+        uid: `${edition.id}@${host}`,
+        summary: `${edition.event.name} · ${edition.name}`,
         ...(description ? { description } : {}),
-        ...(edicion.location ? { location: edicion.location } : {}),
-        url: `${base}/eventos/${edicion.event.slug}/${edicion.slug}`,
-        start: edicion.startsAt,
-        end: edicion.endsAt,
-        stamp: edicion.updatedAt,
+        ...(edition.location ? { location: edition.location } : {}),
+        url: `${base}/eventos/${edition.event.slug}/${edition.slug}`,
+        start: edition.startsAt,
+        end: edition.endsAt,
+        stamp: edition.updatedAt,
       };
     }),
   });

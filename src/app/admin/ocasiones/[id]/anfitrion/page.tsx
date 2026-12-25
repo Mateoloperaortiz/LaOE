@@ -6,7 +6,7 @@ import { loadHostMode } from "@/app/_reads/occasion-console";
 import { FoundPeople } from "@/app/admin/_kit/FoundPeople";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { getOccasion, type listCheckIns } from "@/modules/participation";
-import { LectorCarnet } from "@/modules/participation/components/LectorCarnet";
+import { QrReader } from "@/modules/participation/components/LectorCarnet";
 import { type getPeopleByIds, personNameOf, type searchMembersByName } from "@/modules/people";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
@@ -38,7 +38,7 @@ function Scanner({ occasionId }: { occasionId: string }) {
   const [rejectedTitle, dismissRejected, scannedAt] = tList("T-5222");
   return (
     <section aria-label={scan} className="flex flex-col gap-3">
-      <LectorCarnet
+      <QrReader
         labels={{
           scan,
           stop,
@@ -72,9 +72,9 @@ function SearchByName({
   q: string;
   results: Awaited<ReturnType<typeof searchMembersByName>>;
 }) {
-  const [, altaBoton] = tList("T-598");
+  const [, register] = tList("T-598");
   return (
-    <section aria-label={altaBoton} className="flex flex-col gap-3">
+    <section aria-label={register} className="flex flex-col gap-3">
       <ActionForm
         key={q}
         action={`/admin/ocasiones/${occasionId}/anfitrion`}
@@ -89,9 +89,7 @@ function SearchByName({
             className="w-full rounded-xl border-2 border-borde bg-fondo px-3 py-3 text-lg text-tinta focus:border-titulo focus:outline-none"
           />
         </label>
-        <AdminSubmitButton type="submit" className="boton-secundario min-h-12">
-          {t("T-250")}
-        </AdminSubmitButton>
+        <AdminSubmitButton className="boton-secundario min-h-12">{t("T-250")}</AdminSubmitButton>
       </ActionForm>
       <FoundPeople q={q} people={results}>
         {(item) => (
@@ -105,7 +103,7 @@ function SearchByName({
               hidden={{ occasionId, personId: item.id, back: "anfitrion" }}
               className="boton-primario min-h-12"
             >
-              {altaBoton}
+              {register}
             </RecordButton>
           </li>
         )}
@@ -170,14 +168,14 @@ function LatestList({ latest, people }: { latest: CheckIn[]; people: People }) {
   );
 }
 
-export default async function AnfitrionPage({
+export default async function HostModePage({
   params,
   searchParams,
 }: PageProps<"/admin/ocasiones/[id]/anfitrion">) {
   const { id } = await params;
   const search = await searchParams;
   const q = single(search.q).trim();
-  const registrado = single(search.nombre);
+  const registeredName = single(search.nombre);
   const found = await requireOperator(id, `/admin/ocasiones/${id}/anfitrion`);
   if (!found) notFound();
   const { actor, occasion } = found;
@@ -190,21 +188,21 @@ export default async function AnfitrionPage({
         </Link>
         <h1 className="text-display-lg">{t("T-614", { título: occasion.title })}</h1>
         <p>{t("T-615")}</p>
-        {registrado ? (
+        {registeredName ? (
           <output className="block rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
-            {t("T-602", { nombre: registrado })}
+            {t("T-602", { nombre: registeredName })}
           </output>
         ) : null}
         <ErrorNotice>{single(search.error)}</ErrorNotice>
       </header>
 
-      {!canRegister ? (
-        <p className="rounded-xl border border-borde bg-fondo px-4 py-3">{t("T-620")}</p>
-      ) : (
+      {canRegister ? (
         <>
           <Scanner occasionId={id} />
           <SearchByName occasionId={id} q={q} results={results} />
         </>
+      ) : (
+        <p className="rounded-xl border border-borde bg-fondo px-4 py-3">{t("T-620")}</p>
       )}
 
       {pending.length > 0 ? <PendingList pending={pending} people={people} /> : null}

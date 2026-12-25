@@ -17,14 +17,13 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { CampaignForm } from "./_ui/CampaignForm";
 import { cancelCampaignAction } from "./actions";
 
-// Campañas de puntos (ADR-067): GH crea una campaña por objetivo elegido sobre una ventana en hora
-// de Bogotá; la lista muestra el estado derivado de la ventana y permite cancelar.
+// Campañas de puntos (ADR-067): el estado de cada una sale de su ventana, salvo que esté cancelada.
 
 export const metadata: Metadata = { title: t("T-2532") };
 
 const STATE_INDEX = { SCHEDULED: 1, ACTIVE: 2, ENDED: 3, CANCELLED: 4 } as const;
 
-export default async function CampanasPage({
+export default async function CampaignsPage({
   searchParams,
 }: PageProps<"/admin/gamificacion/campanas">) {
   await requireAdminActor("/admin/gamificacion/campanas");

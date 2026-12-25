@@ -12,8 +12,8 @@ export function FormHeader({ view }: { view: FormView & { submissionCount: numbe
     <header className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-display-lg">{view.title}</h1>
-        <Insignia fondo={status.badge}>{status.text}</Insignia>
-        <Insignia fondo="sky">
+        <Insignia background={status.badge}>{status.text}</Insignia>
+        <Insignia background="sky">
           {view.audience === "PUBLIC" ? publicAudience : memberAudience}
         </Insignia>
       </div>

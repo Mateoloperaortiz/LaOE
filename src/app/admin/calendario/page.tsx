@@ -35,7 +35,7 @@ function rangeLabel(view: CalendarView, anchor: string, first: string, last: str
   return view === "mes" ? label(anchor) : `${label(first)} – ${label(last)}`;
 }
 
-export default async function CalendarioPage({ searchParams }: PageProps<"/admin/calendario">) {
+export default async function CalendarPage({ searchParams }: PageProps<"/admin/calendario">) {
   const roles = await requireAdminAreaRoles("/admin/calendario");
   const search = await searchParams;
   const view: CalendarView = single(search.vista) === "mes" ? "mes" : "semana";

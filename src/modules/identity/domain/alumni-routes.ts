@@ -4,7 +4,7 @@
 export const ALUMNI_HOME = "/app/egresados";
 
 const ALUMNI_ROUTES = [
-  "/app/egresados",
+  ALUMNI_HOME,
   "/app/oportunidades",
   "/app/padrinos",
   "/app/yo/trayectoria",

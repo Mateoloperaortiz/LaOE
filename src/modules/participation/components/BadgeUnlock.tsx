@@ -4,17 +4,16 @@ import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { MomentoExito } from "@/shared/brand";
 import { t, tLabels } from "@/shared/copy/client";
-import { BOOSTER_KINDS, type BoosterKind } from "../gamification-types";
+import { type BadgeFamily, BOOSTER_KINDS, type BoosterKind } from "../gamification-types";
 import { BadgeArt } from "./BadgeArt";
 
-// Diálogo de desbloqueo (ADR-067): se muestra una sola vez por logro — al cerrar o al desmontar se
-// marca `seenAt` — con una entrada animada breve solo cuando la persona no pidió movimiento
-// reducido; con movimiento reducido aparece la alternativa estática T-2499.
+// Diálogo de desbloqueo (ADR-067): se muestra una sola vez por logro, porque al cerrarlo se marca
+// `seenAt`. Con movimiento reducido no hay entrada animada y el texto es el T-2499.
 
 interface UnseenBadge {
   achievementId: string;
   name: string;
-  family: "EN_PARCHE" | "EXPLORADOR" | "RELAMPAGO" | "PALABRA_A_PALABRA" | "SPECIAL";
+  family: BadgeFamily;
   level: number;
   boosterKind: BoosterKind | null;
 }
@@ -53,13 +52,8 @@ export function BadgeUnlock({ unseen, onSeen }: Props) {
     setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }, []);
 
-  const latest = useRef({ unseen, onSeen });
-  latest.current = { unseen, onSeen };
-
   useEffect(() => {
-    if (latest.current.unseen.length === 0) {
-      return;
-    }
+    // Sin insignias nuevas no hay diálogo montado.
     const element = dialog.current;
     element?.showModal();
     return () => {
@@ -69,14 +63,13 @@ export function BadgeUnlock({ unseen, onSeen }: Props) {
         element.close();
       }
     };
-    // Una exhibición por montaje: los ids llegan resueltos del servidor y el ref los mantiene.
   }, []);
 
   if (unseen.length === 0) {
     return null;
   }
 
-  function close(navigate: boolean) {
+  function close() {
     if (!marked.current) {
       marked.current = true;
       startTransition(async () => {
@@ -90,9 +83,11 @@ export function BadgeUnlock({ unseen, onSeen }: Props) {
       });
     }
     dialog.current?.close();
-    if (navigate) {
-      router.push("/app/gh-points/coleccion");
-    }
+  }
+
+  function openCollection() {
+    close();
+    router.push("/app/gh-points/coleccion");
   }
 
   return (
@@ -101,7 +96,7 @@ export function BadgeUnlock({ unseen, onSeen }: Props) {
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
-        close(false);
+        close();
       }}
       className="m-auto w-full max-w-md rounded-[var(--radius-cartel)] border border-borde bg-fondo p-6 text-tinta shadow-2xl backdrop:bg-oe-navy/50"
     >
@@ -115,12 +110,12 @@ export function BadgeUnlock({ unseen, onSeen }: Props) {
           ))}
         </ul>
         <MomentoExito
-          tamano="md"
-          clave={`insignia:${unseen.map((item) => item.achievementId).join(",")}`}
+          size="md"
+          momentKey={`insignia:${unseen.map((item) => item.achievementId).join(",")}`}
         />
         <button
           type="button"
-          onClick={() => close(true)}
+          onClick={openCollection}
           disabled={pending}
           className="boton-primario self-start"
         >

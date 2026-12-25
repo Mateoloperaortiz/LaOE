@@ -17,7 +17,7 @@ import { quoteState } from "./quote-rules";
 
 type Access = Awaited<ReturnType<typeof quoteAccess>>;
 
-async function assignments(access: Access) {
+async function companionAssignments(access: Access) {
   if (!access.vp || !access.term) return null;
   const [rows, ids] = await Promise.all([
     getDb().select().from(financeCompanion).where(eq(financeCompanion.termId, access.term.id)),
@@ -37,7 +37,7 @@ async function assignments(access: Access) {
 }
 
 // Opciones válidas para un registro nuevo. La escritura repite el control bajo bloqueo del presupuesto.
-async function choices(access: Access) {
+async function quotableEvents(access: Access) {
   const ids = access.committees.filter((row) => row.canSubmit).map((row) => row.id);
   if (ids.length === 0) return [];
   const db = getDb();
@@ -80,9 +80,9 @@ async function choices(access: Access) {
     .filter((event) => event.lines.length > 0);
 }
 
-async function currentQuotes(access: Access, committeeId: string) {
+async function currentQuotes(access: Access, committeeIdOrSlug: string) {
   const ids = access.committees
-    .filter((c) => !committeeId || c.id === committeeId || c.slug === committeeId)
+    .filter((c) => !committeeIdOrSlug || c.id === committeeIdOrSlug || c.slug === committeeIdOrSlug)
     .map((c) => c.id);
   if (ids.length === 0) return [];
   const db = getDb();
@@ -140,7 +140,11 @@ async function currentQuotes(access: Access, committeeId: string) {
 export async function getQuoteWorkspace(
   personId: string,
   grants: QuoteGrants,
-  { view, committeeId, sourceId }: { view: string; committeeId: string; sourceId: string },
+  {
+    view,
+    committeeIdOrSlug,
+    sourceId,
+  }: { view: string; committeeIdOrSlug: string; sourceId: string },
 ) {
   const access = await quoteAccess(personId, grants);
   if (!access.allowed) return null;
@@ -149,9 +153,9 @@ export async function getQuoteWorkspace(
   const showQuotes = !suppliers && !companions;
   const db = getDb();
   const [quotes, options, team, notes, source] = await Promise.all([
-    showQuotes ? currentQuotes(access, committeeId) : [],
-    showQuotes ? choices(access) : [],
-    companions ? assignments(access) : null,
+    showQuotes ? currentQuotes(access, committeeIdOrSlug) : [],
+    showQuotes ? quotableEvents(access) : [],
+    companions ? companionAssignments(access) : null,
     suppliers
       ? db
           .select({

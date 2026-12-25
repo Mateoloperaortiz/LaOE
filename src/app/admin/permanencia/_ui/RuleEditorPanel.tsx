@@ -1,8 +1,8 @@
 import type { Rule } from "@/modules/permanence";
-import { ReglaForm } from "@/modules/permanence/components/ReglaForm";
+import { RuleForm } from "@/modules/permanence/components/ReglaForm";
 import { ResourcePanel } from "@/shared/admin-kit";
 import { t, tList } from "@/shared/copy";
-import { reglaFormLabels, reglaFormValues } from "./reglas";
+import { ruleFormLabels, ruleFormValues } from "./reglas";
 
 /** El editor de un criterio, o el de uno nuevo si no llega `rule`; lo usan GH y el comité. */
 export function RuleEditorPanel({
@@ -26,12 +26,12 @@ export function RuleEditorPanel({
       closeHref={closeHref}
       closeLabel={t("T-291")}
     >
-      <ReglaForm
+      <RuleForm
         action={action}
-        values={reglaFormValues(rule)}
+        values={ruleFormValues(rule)}
         hidden={{ ...hidden, id: rule?.id ?? "" }}
         committeeScoped={committeeScoped}
-        labels={reglaFormLabels()}
+        labels={ruleFormLabels()}
         cancelHref={closeHref}
         error={error || null}
       />

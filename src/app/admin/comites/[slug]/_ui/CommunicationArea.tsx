@@ -4,32 +4,32 @@ import { listCreativeApprovals } from "@/modules/comms";
 import { listCommitteeAnnouncements } from "@/modules/content";
 import { listMarketingDirectors } from "@/modules/people";
 import type { AreaProps } from "./area-props";
-import { Comunicacion } from "./Comunicacion";
+import { CommunicationView } from "./Comunicacion";
 
-/** Carga lo del área Comunicación; `Comunicacion` lo pinta. */
+/** Carga los datos del área; el componente que los pinta se prueba sin base. */
 export async function CommunicationArea({ access, term, search }: AreaProps) {
   const { committee } = access.roster;
-  const canBoard = access.capabilities.has("BOARD");
+  const canManageBoard = access.capabilities.has("BOARD");
   const [announcements, directors, pieces] = await Promise.all([
     listCommitteeAnnouncements(
       committee.id,
       12,
-      canBoard || (await canReadCreativeBoard(access.actor, committee.id)),
+      canManageBoard || (await canReadCreativeBoard(access.actor, committee.id)),
     ),
-    term && canBoard ? listMarketingDirectors(committee.id, term.id) : [],
-    canBoard ? listCreativeApprovals({ committeeId: committee.id }) : [],
+    term && canManageBoard ? listMarketingDirectors(committee.id, term.id) : [],
+    canManageBoard ? listCreativeApprovals({ committeeId: committee.id }) : [],
   ]);
   return (
-    <Comunicacion
+    <CommunicationView
       slug={committee.slug}
       base={`/admin/comites/${committee.slug}`}
       committee={committee}
       announcements={announcements}
       directors={directors}
       pieces={pieces}
-      canBoard={canBoard}
-      canProfile={access.capabilities.has("PROFILE")}
-      accion={single(search.accion)}
+      canManageBoard={canManageBoard}
+      canEditProfile={access.capabilities.has("PROFILE")}
+      action={single(search.accion)}
       error={single(search.error)}
     />
   );

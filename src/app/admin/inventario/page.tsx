@@ -20,16 +20,14 @@ import { INVENTORY_PATHS } from "./_ui/tabs";
 // abierto, o el alta de uno nuevo, a la derecha. Solo la VP administrativa vigente entra. ADMIN
 // llega aquí únicamente con una novedad remitida, que se lee aparte.
 
-export default async function InventarioMaterialesPage({
-  searchParams,
-}: PageProps<"/admin/inventario">) {
+export default async function InventoryItemsPage({ searchParams }: PageProps<"/admin/inventario">) {
   const query = await searchParams;
-  const incidencia = single(query.incidencia);
-  const persona = single(query.persona);
-  if (incidencia || persona) {
+  const incidentId = single(query.incidencia);
+  const personId = single(query.persona);
+  if (incidentId || personId) {
     await requireAdminActor("/admin/inventario");
-    if (!incidencia || !persona) notFound();
-    const incident = await getIncidentForReview(incidencia, persona);
+    if (!incidentId || !personId) notFound();
+    const incident = await getIncidentForReview(incidentId, personId);
     if (!incident || incident.status !== "REFERRED") notFound();
     return <ReferredIncident incident={incident} />;
   }

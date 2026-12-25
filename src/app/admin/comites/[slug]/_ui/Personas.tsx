@@ -15,11 +15,11 @@ import { AddPanel, RemovalPanel, RolesPanel } from "./RosterPanels";
  * Área Personas (ADR-058): el roster con sus cargos, agregar miembros activos con cupo y pedir a GH un
  * retiro. Los cargos de dirección solo se tocan con DIRECTION.
  */
-export function Personas({ access, term, search }: AreaProps) {
+export function PeopleArea({ access, term, search }: AreaProps) {
   const { committee, members } = access.roster;
   const { slug } = committee;
   const canDirect = access.capabilities.has("DIRECTION");
-  const accion = single(search.accion);
+  const action = single(search.accion);
   const chosen = members.find((member) => member.personId === single(search.persona));
   const frame: PanelFrame = { slug, area: "personas", error: single(search.error) };
 
@@ -42,7 +42,7 @@ export function Personas({ access, term, search }: AreaProps) {
           committee={committee}
           termId={term.id}
           members={members}
-          canRoster={access.isAdmin || access.capabilities.has("ROSTER")}
+          canRoster={access.capabilities.has("ROSTER")}
         />
       ) : null}
       {term && members.length > 0 ? (
@@ -55,7 +55,7 @@ export function Personas({ access, term, search }: AreaProps) {
       ) : (
         <p className="text-tinta-suave">{t(term ? "T-384" : "T-2140")}</p>
       )}
-      {accion === "cargos" && chosen ? (
+      {action === "cargos" && chosen ? (
         <RolesPanel
           frame={frame}
           member={chosen}
@@ -63,8 +63,8 @@ export function Personas({ access, term, search }: AreaProps) {
           canDirect={canDirect}
         />
       ) : null}
-      {accion === "retiro" && chosen ? <RemovalPanel frame={frame} member={chosen} /> : null}
-      {accion === "agregar" ? (
+      {action === "retiro" && chosen ? <RemovalPanel frame={frame} member={chosen} /> : null}
+      {action === "agregar" ? (
         <AddPanel
           frame={frame}
           committeeId={committee.id}
@@ -88,14 +88,14 @@ function RosterTable({
   isAdmin: boolean;
   actorId: string;
 }) {
-  const columnas = tList("T-2152");
+  const columns = tList("T-2152");
   return (
     <AdminTableRegion
       label={tList("T-651")[1]}
       className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
     >
       <table className="admin-data-table w-full text-left text-sm">
-        <TableHead columns={columnas} />
+        <TableHead columns={columns} />
         <tbody>
           {members.map((member) => (
             <tr
@@ -103,13 +103,13 @@ function RosterTable({
               id={`persona-${member.personId}`}
               className="border-t border-borde align-top"
             >
-              <td data-label={columnas[0]} className="px-3 py-2 font-semibold">
+              <td data-label={columns[0]} className="px-3 py-2 font-semibold">
                 {member.fullName}
               </td>
-              <td data-label={columnas[1]} className="px-3 py-2">
+              <td data-label={columns[1]} className="px-3 py-2">
                 {committeeRolesLabel(member.roles, member.roleLabel)}
               </td>
-              <td data-label={columnas[2]} className="px-3 py-2">
+              <td data-label={columns[2]} className="px-3 py-2">
                 {member.personId === actorId && !isAdmin ? (
                   <span className="text-tinta-suave">{t("T-2154")}</span>
                 ) : (

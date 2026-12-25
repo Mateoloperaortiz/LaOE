@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { duplicateError } from "@/db/errors";
 import { requireFound, requireRow, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, runCommand } from "@/db/tx";
 import { isOperative } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -75,71 +75,71 @@ export async function listPolls(
   });
 }
 
-async function createPoll(
-  ctx: CommandContext,
+export function createPollAs(
+  actor: Actor,
   input: { occasionId: string; question: string; options: string[]; secret: boolean },
 ): Promise<{ id: string }> {
-  const question = input.question.trim();
-  const options = input.options.map((option) => option.trim()).filter(Boolean);
-  if (question.length < 3) throw new DomainError(t("T-4993"), "question");
-  if (options.length < POLL_OPTIONS_MIN || options.length > POLL_OPTIONS_MAX) {
-    throw new DomainError(t("T-4994", { min: POLL_OPTIONS_MIN, max: POLL_OPTIONS_MAX }), "options");
-  }
-  const [assembly] = await ctx.tx
-    .select({ kind: occasion.kind })
-    .from(occasion)
-    .where(eq(occasion.id, input.occasionId));
-  if (assembly?.kind !== "ASSEMBLY") throw new DomainError(t("T-032"));
-  const row = await writtenRow(
-    ctx.tx
-      .insert(assemblyPoll)
-      .values({ occasionId: input.occasionId, question, options, secret: input.secret })
-      .returning({ id: assemblyPoll.id }),
-  );
-  await ctx.audit({
-    action: "assembly-poll.created",
-    entityType: "assembly_poll",
-    entityId: row.id,
-    after: { question, options, secret: input.secret },
-  });
-  return row;
-}
-
-async function setStatus(
-  ctx: CommandContext,
-  pollId: string,
-  from: AssemblyPollStatus,
-  to: AssemblyPollStatus,
-): Promise<void> {
-  try {
-    await requireRow(
+  return runCommand(actor, async (ctx) => {
+    const question = input.question.trim();
+    const options = input.options.map((option) => option.trim()).filter(Boolean);
+    if (question.length < 3) throw new DomainError(t("T-4993"), "question");
+    if (options.length < POLL_OPTIONS_MIN || options.length > POLL_OPTIONS_MAX) {
+      throw new DomainError(
+        t("T-4994", { min: POLL_OPTIONS_MIN, max: POLL_OPTIONS_MAX }),
+        "options",
+      );
+    }
+    const [assembly] = await ctx.tx
+      .select({ kind: occasion.kind })
+      .from(occasion)
+      .where(eq(occasion.id, input.occasionId));
+    if (assembly?.kind !== "ASSEMBLY") throw new DomainError(t("T-032"));
+    const row = await writtenRow(
       ctx.tx
-        .update(assemblyPoll)
-        .set({
-          status: to,
-          ...(to === "OPEN" ? { openedAt: new Date() } : { closedAt: new Date() }),
-          updatedAt: new Date(),
-        })
-        .where(and(eq(assemblyPoll.id, pollId), eq(assemblyPoll.status, from)))
+        .insert(assemblyPoll)
+        .values({ occasionId: input.occasionId, question, options, secret: input.secret })
         .returning({ id: assemblyPoll.id }),
-      t("T-4997"),
     );
-  } catch (error) {
-    throw duplicateError(error, "assembly_poll_one_open_unique", t("T-4998"));
-  }
-  await ctx.audit({
-    action: to === "OPEN" ? "assembly-poll.opened" : "assembly-poll.closed",
-    entityType: "assembly_poll",
-    entityId: pollId,
+    await ctx.audit({
+      action: "assembly-poll.created",
+      entityType: "assembly_poll",
+      entityId: row.id,
+      after: { question, options, secret: input.secret },
+    });
+    return row;
   });
 }
 
-function openPoll(ctx: CommandContext, pollId: string): Promise<void> {
-  return setStatus(ctx, pollId, "DRAFT", "OPEN");
-}
-
-function closePoll(ctx: CommandContext, pollId: string): Promise<void> {
-  return setStatus(ctx, pollId, "OPEN", "CLOSED");
+/** Abrir un borrador o cerrar una consulta abierta. */
+export function setPollStatusAs(
+  actor: Actor,
+  pollId: string,
+  to: "OPEN" | "CLOSED",
+): Promise<void> {
+  return runCommand(actor, async (ctx) => {
+    const from = to === "OPEN" ? "DRAFT" : "OPEN";
+    try {
+      await requireRow(
+        ctx.tx
+          .update(assemblyPoll)
+          .set({
+            status: to,
+            ...(to === "OPEN" ? { openedAt: new Date() } : { closedAt: new Date() }),
+            updatedAt: new Date(),
+          })
+          .where(and(eq(assemblyPoll.id, pollId), eq(assemblyPoll.status, from)))
+          .returning({ id: assemblyPoll.id }),
+        t("T-4997"),
+      );
+    } catch (error) {
+      throw duplicateError(error, "assembly_poll_one_open_unique", t("T-4998"));
+    }
+    await ctx.audit({
+      action: to === "OPEN" ? "assembly-poll.opened" : "assembly-poll.closed",
+      entityType: "assembly_poll",
+      entityId: pollId,
+    });
+  });
 }
 
 /** La asamblea de una consulta: para que la Operación compruebe el permiso de operarla. */
@@ -241,8 +241,9 @@ export async function listPollsForMember(
 export async function listPendingVotes(
   personId: string,
 ): Promise<Array<{ occasionId: string; occasionTitle: string }>> {
-  const rows = await getDb()
-    .select({ pollId: assemblyPoll.id, occasionId: occasion.id, occasionTitle: occasion.title })
+  // Una asamblea tiene a lo sumo una consulta abierta: no salen repetidas.
+  return getDb()
+    .select({ occasionId: occasion.id, occasionTitle: occasion.title })
     .from(assemblyPoll)
     .innerJoin(occasion, eq(occasion.id, assemblyPoll.occasionId))
     .innerJoin(
@@ -258,26 +259,4 @@ export async function listPendingVotes(
       and(eq(assemblyVoter.pollId, assemblyPoll.id), eq(assemblyVoter.personId, personId)),
     )
     .where(and(eq(assemblyPoll.status, "OPEN"), sql`${assemblyVoter.personId} is null`));
-  const seen = new Set<string>();
-  return rows
-    .filter((row) => (seen.has(row.occasionId) ? false : seen.add(row.occasionId)))
-    .map((row) => ({ occasionId: row.occasionId, occasionTitle: row.occasionTitle }));
-}
-
-/** Crear, abrir y cerrar desde la Operación, con el actor del request (ADR-082). */
-export function createPollAs(
-  actor: Actor,
-  input: { occasionId: string; question: string; options: string[]; secret: boolean },
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => createPoll(ctx, input));
-}
-
-export function setPollStatusAs(
-  actor: Actor,
-  pollId: string,
-  to: "OPEN" | "CLOSED",
-): Promise<void> {
-  return runCommand(actor, (ctx) =>
-    to === "OPEN" ? openPoll(ctx, pollId) : closePoll(ctx, pollId),
-  );
 }

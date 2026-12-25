@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyDraft, movement, readDraft, review } from "../src/operations/delivery.ts";
 
-const reserve = {
+const reservation = {
   scope: "actor",
   id: "reserva",
   collectorId: "responsable",
@@ -35,7 +35,7 @@ const reserve = {
   ],
 };
 test("una devolución parcial conserva unidades, cantidades, daños y la clave del mismo movimiento", () => {
-  const d = {
+  const draft = {
     ...emptyDraft("peticion"),
     scans: ["OE-U-1", "OE-U-2", "OE-I-3"],
     damaged: ["OE-U-1"],
@@ -43,7 +43,7 @@ test("una devolución parcial conserva unidades, cantidades, daños y la clave d
     damagedQuantities: { cantidad: 2 },
     note: "  Daño  ",
   };
-  const payload = movement(d, reserve);
+  const payload = movement(draft, reservation);
   assert.deepEqual(payload, {
     kind: "return",
     reservationId: "reserva",
@@ -61,20 +61,20 @@ test("una devolución parcial conserva unidades, cantidades, daños y la clave d
     ],
   });
   assert.deepEqual(
-    readDraft(JSON.parse(JSON.stringify({ ...d, pending: payload })))?.pending,
+    readDraft(JSON.parse(JSON.stringify({ ...draft, pending: payload })))?.pending,
     payload,
   );
-  assert.deepEqual(movement(d, { ...reserve, status: "CONFIRMED" }), {
+  assert.deepEqual(movement(draft, { ...reservation, status: "CONFIRMED" }), {
     kind: "checkout",
     reservationId: "reserva",
     requestId: "peticion",
     collectorId: "responsable",
-    barcodes: d.scans,
+    barcodes: draft.scans,
   });
 });
 
 test("la salida exige todas las etiquetas distintas, incluso si se repite la última", () => {
-  const checkout = { ...reserve, status: "CONFIRMED" };
+  const checkout = { ...reservation, status: "CONFIRMED" };
   const draft = { ...emptyDraft("salida"), scans: ["OE-U-1", "OE-U-2", "OE-U-1"] };
   const partial = review(draft, checkout);
   assert.equal(partial.count, 2);
@@ -85,10 +85,10 @@ test("la salida exige todas las etiquetas distintas, incluso si se repite la úl
 
 test("una devolución puede ser parcial por cantidad aunque se hayan leído todas las etiquetas pendientes", () => {
   const delivery = {
-    ...reserve,
+    ...reservation,
     items: [
-      { ...reserve.items[2], quantity: 0 },
-      { ...reserve.items[2], code: "CABLE", lineId: "otro", quantity: 4 },
+      { ...reservation.items[2], quantity: 0 },
+      { ...reservation.items[2], code: "CABLE", lineId: "otro", quantity: 4 },
     ],
   };
   const draft = { ...emptyDraft("regreso"), scans: ["CABLE"], quantities: { otro: 2 } };

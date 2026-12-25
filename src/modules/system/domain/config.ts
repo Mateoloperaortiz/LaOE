@@ -40,7 +40,7 @@ export const CONFIG = {
     probation: z.literal(0),
     transfer: z.literal(0),
   }),
-  // Fase 4 (ADR-036): ventana de evaluación antes del fin del término y días del aviso de cierre.
+  // ADR-036: ventana de evaluación antes del fin del término y días del aviso de cierre.
   "permanence.evaluationWindowDays": z.number().int().min(0),
   "permanence.warningDays": z.number().int().min(0),
   "privacy.policyVersion": z.string().min(1),
@@ -55,7 +55,7 @@ export const CONFIG = {
         .nullable(),
     }),
   ),
-  // Fase 3 (ADR-035): cortes de nivel de GH Points, ventana de check-in por defecto y cierre automático.
+  // ADR-035: cortes de nivel de GH Points, ventana de check-in por defecto y cierre automático.
   "points.levels": z.array(z.number().int().min(0)).min(1),
   "presenceStreak.launchedAt": z.string().datetime({ offset: true }),
   "checkin.defaultWindow": z.object({
@@ -63,7 +63,7 @@ export const CONFIG = {
     closesMinutesAfter: z.number().int().min(0),
   }),
   "occasions.autoCloseHours": z.number().int().min(1),
-  // Fase 6 (ADR-038): lotes de campañas, horas de los recordatorios y encuesta tras la ocasión.
+  // ADR-038: lotes de campañas, horas de los recordatorios y encuesta tras la ocasión.
   "campaigns.perMinute": z.number().int().min(1).max(200),
   // ADR-115: correos del cupo diario que una campaña no toca, y el corte que deja un rechazo por
   // cuota (`campaigns.quotaCut`). Ninguna se siembra: sin fila, el margen es un tercio del cupo y

@@ -8,8 +8,8 @@ import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { updateBrandAction } from "./actions";
 
-type RecordView = NonNullable<Awaited<ReturnType<typeof getBrandCommitment>>>;
-const entries = tLabels("T-5564", BRAND_UPDATES);
+type Commitment = NonNullable<Awaited<ReturnType<typeof getBrandCommitment>>>;
+const updateLabels = tLabels("T-5564", BRAND_UPDATES);
 const [committee, brand, , , external, signature, content, channel, due, marketing, liaison] =
   tList("T-5566");
 const [brief, free] = tList("T-5568");
@@ -31,15 +31,15 @@ const [
 const [summary, share] = tList("T-5581");
 const [contract] = tList("T-5582");
 
-function Context({ row, kind }: { row: RecordView; kind: (typeof BRAND_UPDATES)[number] }) {
+function UpdateFields({ row, kind }: { row: Commitment; kind: (typeof BRAND_UPDATES)[number] }) {
   return <HiddenFields values={{ id: row.id, revision: String(row.revision), kind }} />;
 }
 
-function NextStep({ row }: { row: RecordView }) {
+function NextStep({ row }: { row: Commitment }) {
   if (row.allowed.START)
     return (
       <form action={updateBrandAction}>
-        <Context row={row} kind="START" />
+        <UpdateFields row={row} kind="START" />
         <Button type="submit" className="max-sm:w-full">
           {start}
         </Button>
@@ -48,7 +48,7 @@ function NextStep({ row }: { row: RecordView }) {
   if (row.allowed.DELIVER)
     return (
       <form action={updateBrandAction} className="grid gap-3">
-        <Context row={row} kind="DELIVER" />
+        <UpdateFields row={row} kind="DELIVER" />
         <Field id="evidenceUrl" label={link} help={t("T-5570")}>
           <TextInput
             type="url"
@@ -80,7 +80,7 @@ function NextStep({ row }: { row: RecordView }) {
     return (
       <div className="grid gap-3">
         <form action={updateBrandAction}>
-          <Context row={row} kind="CONFIRM" />
+          <UpdateFields row={row} kind="CONFIRM" />
           <Button type="submit" className="max-sm:w-full">
             {confirm}
           </Button>
@@ -88,7 +88,7 @@ function NextStep({ row }: { row: RecordView }) {
         <details>
           <summary className="cursor-pointer py-3 font-semibold text-enlace">{changes}</summary>
           <form action={updateBrandAction} className="grid gap-3">
-            <Context row={row} kind="REQUEST_CHANGES" />
+            <UpdateFields row={row} kind="REQUEST_CHANGES" />
             <Field id="changes" label={adjustments}>
               <TextArea id="changes" name="body" maxLength={2000} required />
             </Field>
@@ -102,7 +102,7 @@ function NextStep({ row }: { row: RecordView }) {
   return null;
 }
 
-function UpdateHistory({ row }: { row: RecordView }) {
+function UpdateHistory({ row }: { row: Commitment }) {
   return (
     <section
       className="grid min-w-0 content-start gap-4 rounded-tarjeta bg-superficie p-4 sm:p-5"
@@ -110,7 +110,7 @@ function UpdateHistory({ row }: { row: RecordView }) {
     >
       <h2 id="seguimiento">{history}</h2>
       <form action={updateBrandAction} className="grid gap-2">
-        <Context row={row} kind="NOTE" />
+        <UpdateFields row={row} kind="NOTE" />
         <Field id="note" label={note}>
           <TextArea name="body" id="note" maxLength={2000} rows={2} required />
         </Field>
@@ -121,7 +121,7 @@ function UpdateHistory({ row }: { row: RecordView }) {
       <ol className="m-0 grid list-none divide-y divide-linea-tenue p-0">
         {row.history.map((entry) => (
           <li key={entry.id} className="grid gap-1 py-3">
-            <strong className="font-semibold text-titulo">{entries[entry.kind]}</strong>
+            <strong className="font-semibold text-titulo">{updateLabels[entry.kind]}</strong>
             <span className="text-secundario text-tinta-secundaria">
               {entry.author} · {formatDateTime(entry.createdAt)}
             </span>
@@ -154,7 +154,7 @@ function UpdateHistory({ row }: { row: RecordView }) {
   );
 }
 
-export function CommitmentDetail({ row, status }: { row: RecordView; status: ReactNode }) {
+export function CommitmentDetail({ row, status }: { row: Commitment; status: ReactNode }) {
   const instructions = row.freeRein ? free : row.requirements;
   const fields = [
     [due, formatDay(row.dueOn)],

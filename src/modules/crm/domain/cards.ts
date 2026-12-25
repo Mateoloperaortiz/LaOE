@@ -23,12 +23,10 @@ import { addNote, addOrganizationNote } from "./interactions";
 import { organizationNames } from "./organizations";
 import { assertInPipeline, type PipelineScope } from "./pipeline-scope";
 import { listStages } from "./pipelines";
-import { closedAtForStage } from "./pipelines-pure";
+import { closedAtForStage, type PipelineKind } from "./pipelines-pure";
 import { createTask, openTaskForReason, taskInputSchema } from "./tasks";
 
-// Tarjetas (02-crm.md, ADR-037): una persona o una organización avanzando por un pipeline. Mover es
-// un comando con interacción en el sujeto; llegar a una etapa ganada o perdida cierra la tarjeta;
-// en admisión, "dar de alta" crea la membresía y mueve la tarjeta en la misma transacción.
+// Tarjetas (02-crm.md, ADR-037): una persona o una organización avanzando por un pipeline.
 
 type CardRecord = typeof card.$inferSelect;
 
@@ -64,7 +62,7 @@ interface CardView extends CardRecord {
   editionName: string | null;
   ownerName: string | null;
   pipelineName: string;
-  pipelineKind: "ADMISSION" | "SPONSORSHIP" | "CUSTOM";
+  pipelineKind: PipelineKind;
   stageName: string;
   stageIsWon: boolean;
   stageIsLost: boolean;
@@ -96,7 +94,7 @@ function subjectOf(
   };
 }
 
-async function decorate(rows: CardRecord[]): Promise<CardView[]> {
+async function toCardViews(rows: CardRecord[]): Promise<CardView[]> {
   if (rows.length === 0) {
     return [];
   }
@@ -112,21 +110,21 @@ async function decorate(rows: CardRecord[]): Promise<CardView[]> {
       .select()
       .from(pipelineStage)
       .where(inArray(pipelineStage.id, uniqueIds(rows.map((row) => row.stageId)))),
-    rows.some((row) => row.editionId) ? listEditionOptions() : Promise.resolve([]),
+    rows.some((row) => row.editionId) ? listEditionOptions() : [],
   ]);
   const pipelineById = new Map(pipelines.map((row) => [row.id, row]));
   const stageById = new Map(stages.map((row) => [row.id, row]));
   const editionById = new Map(editions.map((row) => [row.id, row.label]));
   return rows.map((row) => {
     const stage = stageById.get(row.stageId);
-    const own = pipelineById.get(row.pipelineId);
+    const pipelineRow = pipelineById.get(row.pipelineId);
     return {
       ...row,
       ...subjectOf(row, people, organizations),
       editionName: row.editionId ? (editionById.get(row.editionId) ?? null) : null,
       ownerName: row.ownerId ? (people.get(row.ownerId)?.fullName ?? null) : null,
-      pipelineName: own?.name ?? "",
-      pipelineKind: own?.kind ?? "CUSTOM",
+      pipelineName: pipelineRow?.name ?? "",
+      pipelineKind: pipelineRow?.kind ?? "CUSTOM",
       stageName: stage?.name ?? "",
       stageIsWon: stage?.isWon ?? false,
       stageIsLost: stage?.isLost ?? false,
@@ -134,7 +132,7 @@ async function decorate(rows: CardRecord[]): Promise<CardView[]> {
   });
 }
 
-/** El tablero completo: etapas en orden con sus tarjetas, las abiertas primero por antigüedad. */
+/** El tablero completo: etapas en orden con sus tarjetas, primero la que más lleva en su etapa. */
 export async function getBoard(pipelineId: string): Promise<BoardColumn[]> {
   const [stages, rows] = await Promise.all([
     listStages(pipelineId),
@@ -144,7 +142,7 @@ export async function getBoard(pipelineId: string): Promise<BoardColumn[]> {
       .where(eq(card.pipelineId, pipelineId))
       .orderBy(asc(card.enteredStageAt)),
   ]);
-  const cards = await decorate(rows);
+  const cards = await toCardViews(rows);
   return stages.map((stage) => ({
     id: stage.id,
     name: stage.name,
@@ -157,7 +155,7 @@ export async function getBoard(pipelineId: string): Promise<BoardColumn[]> {
 
 export async function getCard(id: string): Promise<CardView | null> {
   const rows = await getDb().select().from(card).where(eq(card.id, id)).limit(1);
-  return (await decorate(rows))[0] ?? null;
+  return (await toCardViews(rows))[0] ?? null;
 }
 
 export async function listCardsByPerson(personId: string): Promise<CardView[]> {
@@ -166,7 +164,7 @@ export async function listCardsByPerson(personId: string): Promise<CardView[]> {
     .from(card)
     .where(eq(card.personId, personId))
     .orderBy(desc(card.createdAt));
-  return decorate(rows);
+  return toCardViews(rows);
 }
 
 export async function listCardsByOrganization(organizationId: string): Promise<CardView[]> {
@@ -175,7 +173,7 @@ export async function listCardsByOrganization(organizationId: string): Promise<C
     .from(card)
     .where(eq(card.organizationId, organizationId))
     .orderBy(desc(card.createdAt));
-  return decorate(rows);
+  return toCardViews(rows);
 }
 
 export interface BoardSummary {
@@ -197,22 +195,24 @@ export async function listBoardSummaries(): Promise<BoardSummary[]> {
   for (const row of rows) {
     counts.set(row.stageId, (counts.get(row.stageId) ?? 0) + 1);
   }
-  return pipelines.map((own) => ({
-    pipelineId: own.id,
-    name: own.name,
-    kind: own.kind,
+  return pipelines.map((pipelineRow) => ({
+    pipelineId: pipelineRow.id,
+    name: pipelineRow.name,
+    kind: pipelineRow.kind,
     stages: stages
-      .filter((stage) => stage.pipelineId === own.id && !stage.isWon && !stage.isLost)
+      .filter((stage) => stage.pipelineId === pipelineRow.id && isOpenStage(stage))
       .map((stage) => ({ name: stage.name, open: counts.get(stage.id) ?? 0 })),
   }));
 }
 
 async function requirePipeline(ctx: CommandContext, pipelineId: string) {
-  const own = await requireRow(ctx.tx.select().from(pipeline).where(eq(pipeline.id, pipelineId)));
-  if (own.isArchived) {
+  const pipelineRow = await requireRow(
+    ctx.tx.select().from(pipeline).where(eq(pipeline.id, pipelineId)),
+  );
+  if (pipelineRow.isArchived) {
     throw new DomainError(t("T-995"));
   }
-  return own;
+  return pipelineRow;
 }
 
 const isOpenStage = (stage: { isWon: boolean; isLost: boolean }) => !stage.isWon && !stage.isLost;
@@ -256,13 +256,13 @@ async function requireSubject(
   knownStage: string | null,
 ): Promise<{ name: string; personStage: string | null }> {
   if (input.personId) {
-    const who = await getPersonRecord(input.personId);
-    if (!who && !knownStage) {
+    const person = await getPersonRecord(input.personId);
+    if (!person && !knownStage) {
       throw new DomainError(t("T-032"), "personId");
     }
     return {
-      name: who ? `${who.firstName} ${who.lastName}`.trim() : "",
-      personStage: knownStage ?? who?.stage ?? null,
+      name: person ? `${person.firstName} ${person.lastName}`.trim() : "",
+      personStage: knownStage ?? person?.stage ?? null,
     };
   }
   if (!input.organizationId) {
@@ -294,21 +294,21 @@ async function cardTitle(
 
 async function insertCard(
   ctx: CommandContext,
-  own: typeof pipeline.$inferSelect,
+  pipelineRow: typeof pipeline.$inferSelect,
   stage: typeof pipelineStage.$inferSelect,
   input: CardInput,
   origin: SubmissionOrigin | null,
 ): Promise<{ id: string; created: boolean }> {
   const { name, personStage } = await requireSubject(ctx, input, origin?.personStage ?? null);
   const values = {
-    pipelineId: own.id,
+    pipelineId: pipelineRow.id,
     stageId: stage.id,
     personId: input.personId ?? null,
     organizationId: input.organizationId ?? null,
     editionId: input.editionId ?? null,
     submissionId: origin?.submissionId ?? null,
     ownerId: input.ownerId ?? null,
-    title: await cardTitle(input, name, own.name),
+    title: await cardTitle(input, name, pipelineRow.name),
     dueAt: input.dueAt ?? null,
     closedAt: closedAtForStage(stage),
     createdById: ctx.actor.personId,
@@ -330,7 +330,7 @@ async function insertCard(
       .limit(1);
     return { id: existing?.id ?? "", created: false };
   }
-  if (own.kind === "ADMISSION" && input.personId && personStage === "PROSPECT") {
+  if (pipelineRow.kind === "ADMISSION" && input.personId && personStage === "PROSPECT") {
     await markApplicant(ctx, input.personId);
   }
   await ctx.audit({
@@ -338,7 +338,7 @@ async function insertCard(
     entityType: "card",
     entityId: row.id,
     after: {
-      pipelineId: own.id,
+      pipelineId: pipelineRow.id,
       stageId: stage.id,
       personId: values.personId,
       organizationId: values.organizationId,
@@ -348,8 +348,8 @@ async function insertCard(
     eventOf(cardCreated, {
       actorId: ctx.actor.personId,
       cardId: row.id,
-      pipelineId: own.id,
-      pipelineName: own.name,
+      pipelineId: pipelineRow.id,
+      pipelineName: pipelineRow.name,
       stageName: stage.name,
       personId: values.personId,
       organizationId: values.organizationId,
@@ -364,9 +364,9 @@ export async function createCard(
   pipelineId: string,
   input: CardInput,
 ): Promise<{ id: string }> {
-  const own = await requirePipeline(ctx, pipelineId);
+  const pipelineRow = await requirePipeline(ctx, pipelineId);
   const stage = await firstStage(ctx, pipelineId);
-  const created = await insertCard(ctx, own, stage, input, null);
+  const created = await insertCard(ctx, pipelineRow, stage, input, null);
   return { id: created.id };
 }
 
@@ -378,14 +378,17 @@ export async function createCardFromSubmission(
   ctx: CommandContext,
   input: { pipelineId: string; submissionId: string; personId: string; personStage: string | null },
 ): Promise<{ id: string; created: boolean } | null> {
-  const [own] = await ctx.tx.select().from(pipeline).where(eq(pipeline.id, input.pipelineId));
-  if (!own || own.isArchived) {
+  const [pipelineRow] = await ctx.tx
+    .select()
+    .from(pipeline)
+    .where(eq(pipeline.id, input.pipelineId));
+  if (!pipelineRow || pipelineRow.isArchived) {
     return null;
   }
   const stage = await firstStage(ctx, input.pipelineId);
   return insertCard(
     ctx,
-    own,
+    pipelineRow,
     stage,
     { personId: input.personId },
     { submissionId: input.submissionId, personStage: input.personStage },
@@ -407,7 +410,7 @@ export async function moveCard(
   options: { knownMember?: boolean } = {},
 ): Promise<void> {
   const row = await requireCard(ctx, cardId);
-  const [own] = await ctx.tx.select().from(pipeline).where(eq(pipeline.id, row.pipelineId));
+  const [pipelineRow] = await ctx.tx.select().from(pipeline).where(eq(pipeline.id, row.pipelineId));
   // La etapa de destino se lee con candado compartido: guardar su marca de ganada o perdida espera
   // a este movimiento, y este espera a una marca sin confirmar.
   const [target] = await ctx.tx
@@ -416,13 +419,13 @@ export async function moveCard(
     .where(eq(pipelineStage.id, stageId))
     .for("share");
   const [from] = await ctx.tx.select().from(pipelineStage).where(eq(pipelineStage.id, row.stageId));
-  if (!own || !target || target.pipelineId !== row.pipelineId) {
+  if (!pipelineRow || !target || target.pipelineId !== row.pipelineId) {
     throw new DomainError(t("T-032"), "stageId");
   }
   if (target.id === row.stageId) {
     return;
   }
-  if (own.kind === "ADMISSION" && target.isWon && row.personId && !options.knownMember) {
+  if (pipelineRow.kind === "ADMISSION" && target.isWon && row.personId && !options.knownMember) {
     requireFound(
       await getMembershipRef(row.personId),
       t("T-991", { etapa: target.name }),
@@ -430,11 +433,12 @@ export async function moveCard(
     );
   }
   const now = new Date();
+  const closedAt = closedAtForStage(target, now);
   await ctx.tx
     .update(card)
-    .set({ stageId: target.id, enteredStageAt: now, closedAt: closedAtForStage(target, now) })
+    .set({ stageId: target.id, enteredStageAt: now, closedAt })
     .where(eq(card.id, cardId));
-  if (own.kind === "SPONSORSHIP" && target.isWon && row.organizationId) {
+  if (pipelineRow.kind === "SPONSORSHIP" && target.isWon && row.organizationId) {
     const name = (await organizationNames([row.organizationId], ctx.tx)).get(row.organizationId);
     await openTaskForReason(ctx, {
       reason: { type: "SPONSORSHIP_WON", cardId, organizationId: row.organizationId },
@@ -449,14 +453,14 @@ export async function moveCard(
     entityType: "card",
     entityId: cardId,
     before: { stageId: row.stageId },
-    after: { stageId: target.id, closedAt: closedAtForStage(target, now) },
+    after: { stageId: target.id, closedAt },
   });
   await ctx.emit(
     eventOf(cardMoved, {
       actorId: ctx.actor.personId,
       cardId,
-      pipelineId: own.id,
-      pipelineName: own.name,
+      pipelineId: pipelineRow.id,
+      pipelineName: pipelineRow.name,
       fromStageName: from?.name ?? "",
       stageName: target.name,
       won: target.isWon,
@@ -467,7 +471,6 @@ export async function moveCard(
   );
 }
 
-/** Se edita desde la página de su pipeline, que es obligatorio. */
 async function updateCard(
   ctx: CommandContext,
   cardId: string,
@@ -516,17 +519,16 @@ async function admitFromCard(
   scope: PipelineScope,
 ): Promise<{ membershipId: string }> {
   const row = await requireCard(ctx, cardId);
-  // ADR-122: la tarjeta de otro pipeline responde como una que no existe, antes de admitir.
   assertInPipeline(row, scope);
-  const [own] = await ctx.tx.select().from(pipeline).where(eq(pipeline.id, row.pipelineId));
-  if (!own || own.kind !== "ADMISSION" || !row.personId) {
+  const [pipelineRow] = await ctx.tx.select().from(pipeline).where(eq(pipeline.id, row.pipelineId));
+  if (!pipelineRow || pipelineRow.kind !== "ADMISSION" || !row.personId) {
     throw new DomainError(t("T-032"));
   }
   const result = await admitPerson(ctx, row.personId, input);
   const [won] = await ctx.tx
     .select()
     .from(pipelineStage)
-    .where(and(eq(pipelineStage.pipelineId, own.id), eq(pipelineStage.isWon, true)))
+    .where(and(eq(pipelineStage.pipelineId, pipelineRow.id), eq(pipelineStage.isWon, true)))
     .orderBy(asc(pipelineStage.sortOrder))
     .limit(1);
   if (won) {
@@ -606,7 +608,6 @@ export function moveCardAs(actor: Actor, cardId: string, stageId: string): Promi
   return runCommand(actor, (ctx) => moveCard(ctx, cardId, stageId));
 }
 
-/** `scope` es el pipeline de la página desde la que se edita la tarjeta. */
 export function updateCardAs(
   actor: Actor,
   cardId: string,
@@ -616,7 +617,6 @@ export function updateCardAs(
   return runCommand(actor, (ctx) => updateCard(ctx, cardId, input, scope));
 }
 
-/** `scope` es el pipeline de la página desde la que se da de alta. */
 export function admitFromCardAs(
   actor: Actor,
   cardId: string,
@@ -626,7 +626,6 @@ export function admitFromCardAs(
   return runCommand(actor, (ctx) => admitFromCard(ctx, cardId, input, scope));
 }
 
-/** `scope` es el pipeline de la página desde la que se deja la nota. */
 export function addCardNoteAs(
   actor: Actor,
   cardId: string,
@@ -636,7 +635,6 @@ export function addCardNoteAs(
   return runCommand(actor, (ctx) => addCardNote(ctx, cardId, body, scope));
 }
 
-/** `scope` es el pipeline de la página desde la que se abre la tarea. */
 export function createCardTaskAs(
   actor: Actor,
   cardId: string,

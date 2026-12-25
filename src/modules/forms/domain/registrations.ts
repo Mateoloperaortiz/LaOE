@@ -34,7 +34,7 @@ function toRow(
   };
 }
 
-/** Inscritos de una edición con nombre y correo; la búsqueda filtra por nombre o correo en la página completa. */
+/** La búsqueda y la paginación van en memoria: el nombre y el correo son de `people`. */
 export async function listRegistrations(
   params: RegistrationListParams,
 ): Promise<Page<RegistrationRow>> {
@@ -103,7 +103,7 @@ export async function listRegistrationsByPerson(
   });
 }
 
-/** Cuántos inscritos vigentes tiene cada edición (columna del admin de ediciones). */
+/** Cuántos inscritos tiene cada edición (columna del admin de ediciones). */
 export async function countRegistrationsByEdition(
   editionIds: string[],
 ): Promise<Map<string, number>> {

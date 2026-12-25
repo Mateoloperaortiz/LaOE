@@ -16,7 +16,9 @@ export const dynamic = "force-dynamic";
 // La metadata no contiene nombres ni títulos de propuestas privadas.
 export const metadata: Metadata = { title: t("T-4602"), robots: { index: false, follow: false } };
 
-export default async function MeetingPollPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function MeetingPollPage({
+  params,
+}: PageProps<"/app/disponibilidad/reuniones/[id]">) {
   const { id } = await params;
   const actor = await requireActor(`/app/disponibilidad/reuniones/${id}`);
   const data = await getMeetingPollAs({ personId: actor.personId, ip: null }, id).catch(

@@ -12,8 +12,8 @@ export const MAX_ATTEMPTS = BACKOFF_MS.length;
 
 /** Espera antes del siguiente intento dado el número de intentos ya hechos (1 tras el primer fallo). */
 export function backoffFor(attempts: number): number {
-  const index = Math.min(Math.max(attempts, 1), BACKOFF_MS.length) - 1;
-  return BACKOFF_MS[index] ?? BACKOFF_MS[BACKOFF_MS.length - 1] ?? 60_000;
+  const index = Math.min(Math.max(attempts, 1), MAX_ATTEMPTS) - 1;
+  return BACKOFF_MS[index] ?? BACKOFF_MS[0];
 }
 
 export function isDeadAfter(attempts: number): boolean {

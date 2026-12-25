@@ -22,24 +22,24 @@ import { SpecialBadgeForm } from "./_ui/SpecialBadgeForm";
 
 export const metadata: Metadata = { title: tList("T-2405")[4] };
 
-export default async function InsigniasPage({
+export default async function BadgesPage({
   searchParams,
 }: PageProps<"/admin/gamificacion/insignias">) {
   await requireAdminActor("/admin/gamificacion/insignias");
   const search = await searchParams;
   const { terms, term } = await resolveTerm(search.termId);
-  const q = single(search.q).trim();
-  const persona = single(search.persona);
+  const query = single(search.q).trim();
+  const personId = single(search.persona);
   if (!term) return <NoTerms title={tList("T-2405")[4]} />;
   const [catalog, found, boosters, challenges, occasions, revokedUsed] = await Promise.all([
     listBadgeCatalogAdmin(),
-    q ? searchPeople(q) : [],
+    query ? searchPeople(query) : [],
     listBoostersForTerm(term.id),
     listChallengesAdmin({ termId: term.id, page: 1, pageSize: 200 }),
     listOccasionsForTerm(term.id),
     listRevokedWithUsedBooster(term.id),
   ]);
-  const people = await getPeopleByIds([persona, ...boosters.map((item) => item.personId)]);
+  const people = await getPeopleByIds([personId, ...boosters.map((item) => item.personId)]);
   const [created, granted, revoked] = tList("T-2548");
 
   return (
@@ -63,12 +63,12 @@ export default async function InsigniasPage({
         <DoneNotice look="blue">{single(search.retirado) === "1" ? revoked : null}</DoneNotice>
         <ErrorNotice>{single(search.error)}</ErrorNotice>
 
-        <PersonSearch termId={term.id} query={q} found={found} selected={persona} />
-        {persona ? (
+        <PersonSearch termId={term.id} query={query} found={found} selected={personId} />
+        {personId ? (
           <GrantBoosterForm
             termId={term.id}
-            personId={persona}
-            name={people.get(persona)?.fullName.trim()}
+            personId={personId}
+            name={people.get(personId)?.fullName.trim()}
           />
         ) : null}
 

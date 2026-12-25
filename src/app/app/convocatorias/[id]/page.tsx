@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { type SearchParams, single } from "@/app/_lib/search";
+import { single } from "@/app/_lib/search";
 import { loadCall } from "@/app/_reads/calls";
 import { getCall } from "@/modules/crm";
 import { FormFields } from "@/modules/forms/components/FormFields";
@@ -15,8 +15,7 @@ import { Markdown } from "@/shared/ui/Markdown";
 import { callTerms } from "../_ui/call-terms";
 import { applyAction } from "../actions";
 
-// "Me apunto" a una convocatoria (ADR-037): la descripción, los campos del formulario si lo tiene y
-// el botón; el resultado se muestra en la lista.
+// "Me apunto" a una convocatoria (ADR-037).
 
 export async function generateMetadata({
   params,
@@ -26,7 +25,7 @@ export async function generateMetadata({
   return { title: call?.title ?? t("T-144") };
 }
 
-export default async function ConvocatoriaPage({
+export default async function CallPage({
   params,
   searchParams,
 }: PageProps<"/app/convocatorias/[id]">) {
@@ -37,13 +36,12 @@ export default async function ConvocatoriaPage({
     notFound();
   }
   const { call, group, form, policyBlocked } = loaded;
-  const search: SearchParams = await searchParams;
-  const error = single(search.error);
+  const error = single((await searchParams).error);
   const terms = callTerms(call);
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
-        <BarraTitulo nivel="h1" color="amarillo" className="self-start">
+        <BarraTitulo level="h1" color="amarillo" className="self-start">
           {call.title}
         </BarraTitulo>
         <p className="text-tinta-suave">{group}</p>

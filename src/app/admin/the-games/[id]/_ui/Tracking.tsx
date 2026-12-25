@@ -12,8 +12,8 @@ import { Section, ViewLinks } from "./shared";
 const nameList = (names: string[]) => names.join(", ") || t("T-3159");
 
 function crewLine(base: TrackerBase): string {
-  const [lider, calificador] = tList("T-3155");
-  return `${lider}: ${nameList(base.judges)} · ${calificador}: ${nameList(base.graders)}`;
+  const [leader, grader] = tList("T-3155");
+  return `${leader}: ${nameList(base.judges)} · ${grader}: ${nameList(base.graders)}`;
 }
 
 function stateLabel(state: BaseState): string {
@@ -29,7 +29,6 @@ function stateLabel(state: BaseState): string {
     .join(" · ");
 }
 
-/** Qué bases ya registraron la rotación en curso. */
 function CurrentRotation({ current }: { current: NonNullable<RecordingTracker["current"]> }) {
   return (
     <div className="flex flex-col gap-2">
@@ -131,7 +130,7 @@ function Delays({ tracker }: { tracker: RecordingTracker }) {
   );
 }
 
-export function Seguimiento({ tracker }: { tracker: RecordingTracker }) {
+export function Tracking({ tracker }: { tracker: RecordingTracker }) {
   return (
     <Section title={tList("T-2805")[11]}>
       <p className="text-tinta-suave">{t("T-3181")}</p>

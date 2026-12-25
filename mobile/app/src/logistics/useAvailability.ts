@@ -53,7 +53,7 @@ function useOwnSlots(data: AvailabilityPanelData, day: number, send: Send, reloa
           revision: data.revision,
           slots: JSON.stringify([...slots]),
         },
-        () => reload(),
+        reload,
       ),
   };
 }

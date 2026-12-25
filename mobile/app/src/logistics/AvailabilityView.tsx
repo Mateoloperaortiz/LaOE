@@ -72,7 +72,7 @@ export function AvailabilityView({
   const context = <Context data={data} open={open} />;
   const calendar = <AvailabilityCalendar data={data} state={state} />;
   const selection = <AvailabilitySelection data={data} state={state} />;
-  const closing = (
+  const footer = (
     <>
       <PollProposal data={data} state={state} />
       <ErrorText text={state.message || null} />
@@ -86,7 +86,7 @@ export function AvailabilityView({
           {calendar}
           {selection}
         </Card>
-        {closing}
+        {footer}
       </View>
     );
   const weekWidth = Math.max(560, 68 * data.days.length + 96) * Math.max(1, fontScale);
@@ -101,7 +101,7 @@ export function AvailabilityView({
           <Card>{context}</Card>
           {meetings}
           <Card>{selection}</Card>
-          {closing}
+          {footer}
         </>
       }
       second={tabletCalendar}
@@ -111,7 +111,7 @@ export function AvailabilityView({
           {meetings}
           {tabletCalendar}
           <Card>{selection}</Card>
-          {closing}
+          {footer}
         </>
       }
       firstShare={0.32}

@@ -21,9 +21,8 @@ const files = fs
   .filter((name) => /\.tsx?$/.test(name));
 const used = new Set();
 for (const file of ["../App.tsx", "../../../src/shared/sport-surface.ts", ...files]) {
-  const name = path.join(root, "src", file);
-  if (!fs.existsSync(name)) continue;
-  for (const [code] of fs.readFileSync(name, "utf8").matchAll(/T-\d+/g)) used.add(code);
+  const code = fs.readFileSync(path.join(root, "src", file), "utf8");
+  for (const [textCode] of code.matchAll(/T-\d+/g)) used.add(textCode);
 }
 const subset = Object.fromEntries(
   [...used].sort().map((code) => {
@@ -31,11 +30,13 @@ const subset = Object.fromEntries(
     return [code, catalog.get(code)];
   }),
 );
-const output = path.join(root, "src/copy.generated.json");
-const contents = `${JSON.stringify(subset, null, 2)}\n`;
-if (process.argv.includes("--check")) {
-  if (fs.readFileSync(output, "utf8") !== contents) throw new Error("Ejecuta npm run copy:sync");
-} else fs.writeFileSync(output, contents);
+function writeOrCheck(file, value) {
+  const target = path.join(root, file);
+  if (process.argv.includes("--check")) {
+    if (fs.readFileSync(target, "utf8") !== value) throw new Error("Ejecuta npm run copy:sync");
+  } else fs.writeFileSync(target, value);
+}
+writeOrCheck("src/copy.generated.json", `${JSON.stringify(subset, null, 2)}\n`);
 
 // El selector de widgets del sistema se dibuja antes de cargar JavaScript.
 const sportResources = {
@@ -44,22 +45,16 @@ const sportResources = {
   sports_empty: "T-5262",
   sports_channel: "T-5263",
 };
-function writeNative(file, value) {
-  const target = path.join(root, file);
-  if (process.argv.includes("--check")) {
-    if (fs.readFileSync(target, "utf8") !== value) throw new Error("Ejecuta npm run copy:sync");
-  } else fs.writeFileSync(target, value);
-}
 const entries = Object.entries(sportResources).map(([name, code]) => {
   const text = catalog.get(code);
   if (!text) throw new Error(`Falta ${code}`);
   return { name, code, text };
 });
-writeNative(
+writeOrCheck(
   "targets/DeportesOE/Localizable.strings",
   entries.map(({ code, text }) => `"${code}" = ${JSON.stringify(text)};`).join("\n") + "\n",
 );
-writeNative(
+writeOrCheck(
   "modules/oe-sports/android/src/main/res/values/strings.xml",
   "<resources>\n" +
     entries

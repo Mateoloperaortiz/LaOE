@@ -87,8 +87,8 @@ function MeetingPolls({
 
 export default async function AvailabilityPage({ searchParams }: PageProps<"/app/disponibilidad">) {
   const actor = await requireActor("/app/disponibilidad");
-  const params = await searchParams;
-  const raw = single(params.grupo);
+  const search = await searchParams;
+  const raw = single(search.grupo);
   const group = raw ? parseGroup(raw) : null;
   if (raw && !group) notFound();
   const data = await getAvailabilityAs(
@@ -96,7 +96,7 @@ export default async function AvailabilityPage({ searchParams }: PageProps<"/app
     group ? { group } : {},
   ).catch(notFoundOnRefusal);
   const selected = data.groups.find((item) => item.type === group?.type && item.id === group.id);
-  const days = [...tList("T-4619")];
+  const days = tList("T-4619");
   return (
     <div className={styles.page}>
       <header className={styles.intro}>

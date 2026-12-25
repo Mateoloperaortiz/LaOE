@@ -29,7 +29,7 @@ export function EvaluatorsSection({
         <ul className="flex list-none flex-wrap gap-2 p-0">
           {evaluators.map((evaluator) => (
             <li key={evaluator.personId}>
-              <Insignia fondo="amarillo">{evaluator.name}</Insignia>
+              <Insignia background="amarillo">{evaluator.name}</Insignia>
             </li>
           ))}
         </ul>

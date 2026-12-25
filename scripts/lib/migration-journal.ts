@@ -29,15 +29,15 @@ function pairJournalWithApplied(
   journal: JournalMigration[],
   applied: AppliedMigration[],
 ): { missing: JournalMigration[]; changed: JournalMigration[] } {
-  const free = new Map<number, string[]>();
+  const freeHashes = new Map<number, string[]>();
   for (const row of applied) {
-    free.set(row.createdAt, [...(free.get(row.createdAt) ?? []), row.hash]);
+    freeHashes.set(row.createdAt, [...(freeHashes.get(row.createdAt) ?? []), row.hash]);
   }
 
   // Primero las que coinciden del todo: una entrada intacta no pierde su fila con otra de su misma marca.
   const pending: JournalMigration[] = [];
   for (const entry of journal) {
-    const hashes = free.get(entry.when) ?? [];
+    const hashes = freeHashes.get(entry.when) ?? [];
     const at = hashes.indexOf(entry.hash);
     if (at >= 0) {
       hashes.splice(at, 1);
@@ -49,7 +49,7 @@ function pairJournalWithApplied(
   const missing: JournalMigration[] = [];
   const changed: JournalMigration[] = [];
   for (const entry of pending) {
-    const sameMark = free.get(entry.when)?.shift();
+    const sameMark = freeHashes.get(entry.when)?.shift();
     (sameMark === undefined ? missing : changed).push(entry);
   }
   return { missing, changed };

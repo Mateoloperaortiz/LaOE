@@ -15,5 +15,5 @@ export function publicTeamLookup(
   const byId = new Map(
     teams.map(({ id, number, name, color }) => [id, { number, name, color }] as const),
   );
-  return (id) => ({ ...(byId.get(id) ?? { number: 0, name: "", color: null }) });
+  return (id) => byId.get(id) ?? { number: 0, name: "", color: null };
 }

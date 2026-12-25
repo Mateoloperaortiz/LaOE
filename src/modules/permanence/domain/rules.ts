@@ -69,10 +69,6 @@ export function rulesWhere(ref: TableRef) {
   );
 }
 
-async function listTables(termId: string): Promise<PermanenceTableRow[]> {
-  return getDb().select().from(permanenceTable).where(eq(permanenceTable.termId, termId));
-}
-
 function tableView(
   termId: string,
   committeeId: string | null,
@@ -95,7 +91,10 @@ function tableView(
 /** Las tablas del término con sus reglas, sumas y bloqueo: la general primero, luego cada comité con reglas o bloqueo. */
 export async function listTableViews(termId: string): Promise<TableView[]> {
   const rules = await loadRules(termId);
-  const tables = await listTables(termId);
+  const tables = await getDb()
+    .select()
+    .from(permanenceTable)
+    .where(eq(permanenceTable.termId, termId));
   const committeeIds = new Set([null, ...[...rules, ...tables].map((item) => item.committeeId)]);
   return [...committeeIds].map((committeeId) =>
     tableView(
@@ -343,9 +342,8 @@ async function upsertTable(
 }
 
 async function setTableLock(ctx: CommandContext, ref: TableRef, locked: boolean): Promise<void> {
-  const now = new Date();
   await upsertTable(ctx, ref, {
-    lockedAt: locked ? now : null,
+    lockedAt: locked ? new Date() : null,
     lockedById: locked ? ctx.actor.personId : null,
   });
   await ctx.audit({

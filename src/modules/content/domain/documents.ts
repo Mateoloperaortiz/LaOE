@@ -338,8 +338,7 @@ export async function listPublishedDocuments(): Promise<PublishedDocument[]> {
     .from(document)
     .where(eq(document.status, "PUBLISHED"))
     .orderBy(asc(document.title));
-  const order = new Map(DOCUMENT_KINDS.map((kind, index) => [kind, index]));
-  return rows.sort((a, b) => (order.get(a.kind) ?? 9) - (order.get(b.kind) ?? 9));
+  return rows.sort((a, b) => DOCUMENT_KINDS.indexOf(a.kind) - DOCUMENT_KINDS.indexOf(b.kind));
 }
 
 /** El protocolo de crisis publicado más reciente, que enlaza el semáforo rojo de un aval (ADR-197). */

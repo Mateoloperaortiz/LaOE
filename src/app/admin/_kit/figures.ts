@@ -15,4 +15,4 @@ export const formatScore = (value: number) => DECIMAL.format(value);
 export const formatShare = (value: number) => PERCENT.format(value);
 
 /** «12 %» de un indicador que ya viene en porcentaje, o la raya si no hay con qué calcularlo. */
-export const pct = (value: number | null) => (value === null ? "—" : `${value} %`);
+export const formatPercent = (value: number | null) => (value === null ? "—" : `${value} %`);

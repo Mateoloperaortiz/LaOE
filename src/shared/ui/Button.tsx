@@ -42,7 +42,7 @@ const LOOK: Record<Variant, string> = {
 
 // Sobre una superficie que flota (la barra de acciones en lote, un aviso), el fondo es navy en claro y
 // azul oscuro en oscuro, con texto paper: la principal va en paper con texto navy y la secundaria es un
-// velo claro sobre la barra (R6-B).
+// velo claro sobre la barra.
 const FLOATING_LOOK: Record<Variant, string> = {
   principal:
     "bg-oe-paper text-oe-navy no-underline hover:bg-[color-mix(in_oklab,var(--color-oe-paper)_88%,var(--color-oe-navy))]",

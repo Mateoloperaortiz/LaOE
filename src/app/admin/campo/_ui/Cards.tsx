@@ -33,32 +33,32 @@ export function CardGroup({
 }
 
 export function OccasionCard({
-  occasion: item,
+  occasion,
   counts,
 }: {
   occasion: FieldDay["operable"][number];
   counts: FieldDay["counts"][number] | undefined;
 }) {
   const [, scan, open] = tList("T-4910");
-  const status = occasionStatusCell(item.status);
+  const status = occasionStatusCell(occasion.status);
   return (
     <li className="admin-campo-tarjeta">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-lg font-semibold">{item.title}</p>
-        <Insignia fondo={status.badge}>{status.text}</Insignia>
+        <p className="text-lg font-semibold">{occasion.title}</p>
+        <Insignia background={status.badge}>{status.text}</Insignia>
       </div>
       <p className="text-sm text-tinta-secundaria">
-        {formatDateRange(item.startsAt, item.endsAt)}
-        {item.location ? ` · ${item.location}` : ""}
+        {formatDateRange(occasion.startsAt, occasion.endsAt)}
+        {occasion.location ? ` · ${occasion.location}` : ""}
       </p>
       <p className="text-sm">
         {t("T-4911", { n: counts?.approved ?? 0, p: counts?.pending ?? 0 })}
       </p>
       <div className="admin-campo-acciones">
-        <Link href={`/admin/ocasiones/${item.id}/anfitrion`} className="boton-primario">
+        <Link href={`/admin/ocasiones/${occasion.id}/anfitrion`} className="boton-primario">
           {scan}
         </Link>
-        <Link href={`/admin/ocasiones/${item.id}`} className="boton-secundario">
+        <Link href={`/admin/ocasiones/${occasion.id}`} className="boton-secundario">
           {open}
         </Link>
       </div>
@@ -67,23 +67,23 @@ export function OccasionCard({
 }
 
 /** Aprobar es un toque; rechazar, o aprobar una tardía, pide motivo y se hace en la bandeja. */
-export function ExcuseCard({ excuse: row }: { excuse: FieldDay["excuses"]["rows"][number] }) {
+export function ExcuseCard({ excuse }: { excuse: FieldDay["excuses"]["rows"][number] }) {
   const [, approve, view] = tList("T-4912");
   return (
     <li className="admin-campo-tarjeta">
-      <p className="font-semibold">{row.personName}</p>
-      <p className="text-sm text-tinta-secundaria">{row.detail}</p>
+      <p className="font-semibold">{excuse.personName}</p>
+      <p className="text-sm text-tinta-secundaria">{excuse.detail}</p>
       <div className="admin-campo-acciones">
-        {isLate(row.payload) ? null : (
+        {isLate(excuse.payload) ? null : (
           <RecordButton
             action={decideRequestAction}
-            hidden={{ requestId: row.id, returnTo: "/admin/campo", decision: "APPROVED" }}
+            hidden={{ requestId: excuse.id, returnTo: "/admin/campo", decision: "APPROVED" }}
             className="boton-primario"
           >
             {approve}
           </RecordButton>
         )}
-        <Link href={`/admin/solicitudes?solicitud=${row.id}`} className="boton-secundario">
+        <Link href={`/admin/solicitudes?solicitud=${excuse.id}`} className="boton-secundario">
           {view}
         </Link>
       </div>
@@ -92,25 +92,25 @@ export function ExcuseCard({ excuse: row }: { excuse: FieldDay["excuses"]["rows"
 }
 
 export function CompetitionCard({
-  competition: item,
+  competition,
 }: {
   competition: AdminAreaRoles["competitions"][number];
 }) {
   const [, table, judge] = tList("T-4913");
-  const href = `/admin/the-games/${item.competitionId}`;
+  const href = `/admin/the-games/${competition.competitionId}`;
   return (
     <li className="admin-campo-tarjeta">
-      <p className="font-semibold">{item.name}</p>
+      <p className="font-semibold">{competition.name}</p>
       <div className="admin-campo-acciones">
-        {item.operator ? (
+        {competition.operator ? (
           <Link href={href} className="boton-primario">
             {table}
           </Link>
         ) : null}
-        {item.judgeBaseIds.length > 0 ? (
+        {competition.judgeBaseIds.length > 0 ? (
           <Link
             href={`${href}/juez`}
-            className={item.operator ? "boton-secundario" : "boton-primario"}
+            className={competition.operator ? "boton-secundario" : "boton-primario"}
           >
             {judge}
           </Link>
@@ -121,17 +121,17 @@ export function CompetitionCard({
 }
 
 /** Lo que hay que entregar o recibir hoy del inventario. */
-export function LoanCard({ loan: row }: { loan: FieldDay["porEntregar"][number] }) {
+export function LoanCard({ loan }: { loan: FieldDay["porEntregar"][number] }) {
   const [, handOver, receive] = tList("T-5070");
-  const isOut = row.status === "OUT";
+  const isOut = loan.status === "OUT";
   return (
     <li className="admin-campo-tarjeta">
-      <p className="text-lg font-semibold">{row.scopeLabel}</p>
+      <p className="text-lg font-semibold">{loan.scopeLabel}</p>
       <p className="text-sm text-tinta-secundaria">
-        {row.collectorName} · {formatDateRange(isOut ? row.endsAt : row.startsAt, null)}
+        {loan.collectorName} · {formatDateRange(isOut ? loan.endsAt : loan.startsAt, null)}
       </p>
       <div className="admin-campo-acciones">
-        <Link href={`/admin/inventario/entregas?reserva=${row.id}`} className="boton-primario">
+        <Link href={`/admin/inventario/entregas?reserva=${loan.id}`} className="boton-primario">
           {isOut ? receive : handOver}
         </Link>
       </div>

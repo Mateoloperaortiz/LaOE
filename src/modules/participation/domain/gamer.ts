@@ -71,11 +71,8 @@ function participationsOf(credits: readonly GamerCredit[]): GamerParticipation[]
   );
 }
 
-export async function loadGamerParticipations(
-  termId: string,
-  exec: Executor = getDb(),
-): Promise<GamerParticipation[]> {
-  return participationsOf(await creditRows(exec, { termId }));
+export async function loadGamerParticipations(termId: string): Promise<GamerParticipation[]> {
+  return participationsOf(await creditRows(getDb(), { termId }));
 }
 
 /** Historia propia, sin nombres ni puestos de otras personas, para Mis datos y Persona 360. */

@@ -7,7 +7,7 @@ import {
   type DocumentBlock,
   type DocumentRow,
   getMedia,
-  Imagen,
+  MediaImage,
   type MediaRow,
 } from "@/modules/content";
 import { BarraTitulo, Cartel } from "@/shared/brand";
@@ -33,9 +33,9 @@ function blocksOf(unit: ArticleRow): DocumentBlock[] {
 }
 
 export function unitTitle(unit: ArticleRow): string {
-  return unit.unitType === "SECTION"
-    ? unit.title
-    : `${t("T-397", { n: unit.number ?? "" })}${unit.title ? ` · ${unit.title}` : ""}`;
+  if (unit.unitType === "SECTION") return unit.title;
+  const article = t("T-397", { n: unit.number ?? "" });
+  return unit.title ? `${article} · ${unit.title}` : article;
 }
 
 function TableBlock({
@@ -90,7 +90,7 @@ function ImageBlock({
   return (
     <figure className="flex max-w-4xl flex-col gap-2">
       {asset?.status === "READY" ? (
-        <Imagen
+        <MediaImage
           asset={asset}
           alt={block.alt}
           sizes="(min-width: 1024px) 896px, 100vw"
@@ -196,12 +196,12 @@ export async function DocumentReader({
     <div className="flex min-w-0 flex-col gap-10" lang="es">
       {showHeader ? (
         <Cartel
-          variante="navy"
-          nivel="h1"
-          tamano="hero"
+          variant="navy"
+          level="h1"
+          size="hero"
           eyebrow={kinds[detail.document.kind] ?? detail.document.kind}
-          titulo={<span className="block hyphens-auto break-words">{detail.document.title}</span>}
-          subtitulo={t("T-395", { v: detail.document.version })}
+          title={<span className="block hyphens-auto break-words">{detail.document.title}</span>}
+          subtitle={t("T-395", { v: detail.document.version })}
         />
       ) : null}
       <div className="flex flex-wrap items-center gap-4">
@@ -218,8 +218,7 @@ export async function DocumentReader({
           <output className="block w-full text-sm font-semibold text-titulo">{t("T-3211")}</output>
         ) : null}
       </div>
-      {chapters.length === 0 ? <p>{t("T-1286")}</p> : null}
-      {chapters.length > 0 ? <ReaderIndex chapters={chapters} /> : null}
+      {chapters.length > 0 ? <ReaderIndex chapters={chapters} /> : <p>{t("T-1286")}</p>}
       {chapters.map((chapter) => (
         <section key={chapter.key} className="flex min-w-0 flex-col gap-8">
           {chapter.title ? (

@@ -33,8 +33,8 @@ export async function answerSurveyAction(
   }
   if ("errors" in result) {
     const errors: Record<string, string> = {};
-    for (const [key, code] of Object.entries(result.errors)) {
-      errors[key] = t(code as "T-853");
+    for (const [field, code] of Object.entries(result.errors)) {
+      errors[field] = t(code as "T-853");
     }
     return { done: false, state: "OPEN", errors, values: raw };
   }

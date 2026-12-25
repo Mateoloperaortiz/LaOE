@@ -160,10 +160,10 @@ export function NotificationsPanel({ vapidPublicKey, serverEndpointsKey, labels 
       if (cancelled) {
         return;
       }
-      // No basta que el navegador tenga una suscripción: «recibe» es que la casa la tenga registrada.
-      // Una huérfana (local sí, en el servidor no) cae a Activar, que con el gesto la reemplaza.
+      // Una suscripción huérfana (local sí, en el servidor no) cae a Activar, que con el gesto la
+      // reemplaza.
       const serverEndpoints = serverEndpointsKey ? serverEndpointsKey.split("\n") : [];
-      const local = registration ? await registration.pushManager.getSubscription() : null;
+      const local = await registration?.pushManager.getSubscription();
       const known = Boolean(local && serverEndpoints.includes(local.endpoint));
       const state = registration ? await checkSubscription(registration, serverEndpoints) : "none";
       if (cancelled) {

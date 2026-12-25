@@ -15,17 +15,16 @@ import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import { Reconciliation } from "./_ui/Reconciliation";
 
-// Panel de la gamificación (ADR-067): indicadores del término, enlaces rápidos y conciliación
-// histórica.
+// Panel de la gamificación (ADR-067).
 
 export const metadata: Metadata = { title: tList("T-2405")[0] };
 
-export default async function GamificacionPage({ searchParams }: PageProps<"/admin/gamificacion">) {
+export default async function GamificationPage({ searchParams }: PageProps<"/admin/gamificacion">) {
   const actor = await requireAdminActor("/admin/gamificacion");
   const search = await searchParams;
-  const accion = single(search.accion);
+  const action = single(search.accion);
   const error = single(search.error);
-  if (accion === "aplicar") {
+  if (action === "aplicar") {
     requireStepUp(actor, "/admin/gamificacion?accion=aplicar");
   }
   const [{ terms, term }, settings, runs] = await Promise.all([
@@ -35,23 +34,23 @@ export default async function GamificacionPage({ searchParams }: PageProps<"/adm
   ]);
   if (!term) return <NoTerms title={tList("T-2405")[0]} />;
   const overview = await gamificationOverview(term.id);
-  const corrida = single(search.corrida);
-  const selected = corrida ? await getReconciliationRun(corrida) : null;
+  const runId = single(search.corrida);
+  const selected = runId ? await getReconciliationRun(runId) : null;
   const [yes, no] = tList("T-2670");
   const indicators = tList("T-2555");
-  const [, retos, revision, campanas, insignias, limites] = tList("T-2404");
-  const [jobs, ledger, cierre] = tList("T-2583");
+  const [, challenges, review, campaigns, badges, limits] = tList("T-2404");
+  const [jobs, ledger, closing] = tList("T-2583");
   const sections = [
-    [`/admin/gamificacion/retos?termId=${term.id}`, retos],
-    ["/admin/gamificacion/revision", revision],
-    [`/admin/gamificacion/campanas?termId=${term.id}`, campanas],
-    [`/admin/gamificacion/insignias?termId=${term.id}`, insignias],
-    ["/admin/gamificacion/limites", limites],
+    [`/admin/gamificacion/retos?termId=${term.id}`, challenges],
+    ["/admin/gamificacion/revision", review],
+    [`/admin/gamificacion/campanas?termId=${term.id}`, campaigns],
+    [`/admin/gamificacion/insignias?termId=${term.id}`, badges],
+    ["/admin/gamificacion/limites", limits],
   ] as const;
   const related = [
     ["/admin/sistema/jobs", jobs],
     ["/admin/ledger", ledger],
-    ["/admin/cierre", cierre],
+    ["/admin/cierre", closing],
   ] as const;
   const cards: Array<[string, string]> = [
     [indicators[0], String(overview.uniqueParticipants)],
@@ -103,7 +102,7 @@ export default async function GamificacionPage({ searchParams }: PageProps<"/adm
       <Reconciliation
         runs={runs}
         selected={selected}
-        confirming={accion === "aplicar"}
+        confirming={action === "aplicar"}
         error={error === "T-260" ? t("T-260") : error}
       />
     </div>

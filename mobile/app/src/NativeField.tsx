@@ -146,7 +146,7 @@ function ChoiceField({ field, value, disabled, onChange }: FieldProps) {
   );
 }
 
-const inputs: Partial<Record<ScreenField["type"], TextInputProps>> = {
+const inputProps: Partial<Record<ScreenField["type"], TextInputProps>> = {
   multiline: { multiline: true },
   number: { keyboardType: "numeric" },
   phone: { keyboardType: "phone-pad", autoComplete: "tel" },
@@ -179,7 +179,7 @@ function TypedField({ field, value, disabled, onChange }: FieldProps) {
       secureTextEntry={false}
       multiline={false}
       keyboardType="default"
-      {...inputs[field.type]}
+      {...inputProps[field.type]}
       {...(currentPassword && { autoComplete: "current-password" })}
       style={{
         ...style,

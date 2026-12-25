@@ -12,7 +12,7 @@ import { wordleError } from "./errors";
 import { Button, type GameProps, GameWorkspace, Input, reward, Stage, styles } from "./game";
 import { useWordle, type WordleGame } from "./useWordle";
 
-const feedback = {
+const stateStyles = {
   correct: { mark: "✓", bg: brand.blue, ink: brand.navy, rank: 3 },
   present: { mark: "↔", bg: brand.yellow, ink: brand.navy, rank: 2 },
   absent: { mark: "×", bg: brand.navy, ink: brand.paper, rank: 1 },
@@ -36,7 +36,7 @@ function knownLetters(attempts: WordleGameView["attempts"]) {
     Array.from(attempt.guess).forEach((letter, i) => {
       const state = attempt.feedback[i];
       const before = known.get(letter);
-      if (state && (!before || feedback[state].rank > feedback[before].rank))
+      if (state && (!before || stateStyles[state].rank > stateStyles[before].rank))
         known.set(letter, state);
     });
   return known;
@@ -44,7 +44,7 @@ function knownLetters(attempts: WordleGameView["attempts"]) {
 
 function Tile({ letter, state }: { letter: string | undefined; state?: WordleLetterState }) {
   const colors = useColors();
-  const token = state && feedback[state];
+  const token = state && stateStyles[state];
   return (
     <View
       style={{
@@ -106,7 +106,7 @@ function Key({
   game: WordleGame;
 }) {
   const colors = useColors();
-  const token = state && feedback[state];
+  const token = state && stateStyles[state];
   return (
     <Pressable
       accessibilityRole="button"
@@ -188,12 +188,12 @@ function Legend() {
               width: 24,
               lineHeight: 24,
               textAlign: "center",
-              color: feedback[state].ink,
-              backgroundColor: feedback[state].bg,
+              color: stateStyles[state].ink,
+              backgroundColor: stateStyles[state].bg,
               borderRadius: 5,
             }}
           >
-            {feedback[state].mark}
+            {stateStyles[state].mark}
           </Text>
           <Label kind="secondary">{stateName(state)}</Label>
         </View>

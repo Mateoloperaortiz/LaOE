@@ -3,7 +3,7 @@ import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { dots, type MobileField } from "./model";
 
-const types: Record<FormField["type"], MobileField["type"]> = {
+const fieldTypes: Record<FormField["type"], MobileField["type"]> = {
   TEXT: "text",
   TEXTAREA: "multiline",
   EMAIL: "email",
@@ -20,7 +20,7 @@ export function nativeFields(fields: FormField[]): MobileField[] {
     const result: MobileField = {
       name: `f.${field.key}`,
       label: field.label,
-      type: types[field.type],
+      type: fieldTypes[field.type],
       required: field.required,
     };
     if (field.help) result.help = field.help;

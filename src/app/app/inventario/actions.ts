@@ -9,12 +9,17 @@ import { attempt, reject } from "@/app/_lib/action";
 import { formOptional, formText } from "@/app/_lib/form";
 import { refreshReservations } from "@/app/_lib/inventory-refresh";
 import { withQuery } from "@/app/_lib/search";
-import { cancelReservationAs, requestLoanApprovalAs, reserveAs } from "@/modules/inventory";
+import {
+  cancelReservationAs,
+  LOAN_PURPOSES,
+  requestLoanApprovalAs,
+  reserveAs,
+} from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { inventoryRange } from "./range";
 
-// Reservar y cancelar desde Mi OE (ADR-150, ADR-191). La disponibilidad y el permiso se vuelven a
-// comprobar en el dominio, bajo bloqueo; esta capa solo arma la entrada.
+// La disponibilidad y el permiso se comprueban en el dominio, bajo bloqueo (ADR-150); esta capa solo
+// arma la entrada.
 
 const sourceSchema = z.object({
   sourceKind: z.enum(["COMMITTEE_ASSIGNMENT", "MACROEVENT_APPOINTMENT"]),
@@ -42,13 +47,13 @@ async function materialsForm(formData: FormData) {
 
 async function finishMaterials(
   back: string,
-  guardado: string,
+  saved: string,
   command: () => Promise<unknown>,
 ): Promise<never> {
   await attempt(back, command, t("T-4357"));
   refreshReservations();
   revalidatePath("/admin/mesa");
-  redirect(withQuery(back, { guardado }));
+  redirect(withQuery(back, { guardado: saved }));
 }
 
 export async function reserveAction(formData: FormData): Promise<void> {
@@ -68,13 +73,11 @@ export async function reserveAction(formData: FormData): Promise<void> {
 
 export async function requestLoanAction(formData: FormData): Promise<void> {
   const { actor, back, source, range, lines } = await materialsForm(formData);
-  await finishMaterials(back, "solicitud", async () =>
+  await finishMaterials(back, "solicitud", () =>
     requestLoanApprovalAs(actor, {
       ...source,
       id: formText(formData, "requestKey"),
-      purpose: z
-        .enum(["COMMITTEE_EVENT", "MACROEVENT", "OTHER", "EXCEPTION"])
-        .parse(formText(formData, "purpose")),
+      purpose: z.enum(LOAN_PURPOSES).parse(formText(formData, "purpose")),
       title: formText(formData, "title"),
       startsAt: range.start.toISOString(),
       returnAt: range.end.toISOString(),

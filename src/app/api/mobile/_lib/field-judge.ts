@@ -34,8 +34,8 @@ import {
   textRow,
 } from "./model";
 
-const route = (id: string) => `/admin/the-games/${id}/juez`;
-async function staff(actor: Actor, id: string) {
+const judgePath = (id: string) => `/admin/the-games/${id}/juez`;
+async function judgeAccess(actor: Actor, id: string) {
   if (!canOperate(actor)) return null;
   const game = await getCompetition(id);
   if (!game) return null;
@@ -68,16 +68,16 @@ function confirmRow(
 
 function declareRows(
   target: { competitionId: string; matchupId: string },
-  m: MatchupView,
+  matchup: MatchupView,
   powers: JudgeMatchupPowers | undefined,
 ): MobileRow[] {
   return sides.flatMap((side) => {
-    const team = teamOf(m, side),
-      own = powers?.uses.find((u) => u.side === side),
-      available = powers?.available[side] ?? [];
+    const team = teamOf(matchup, side);
+    const own = powers?.uses.find((u) => u.side === side);
+    const available = powers?.available[side] ?? [];
     if (own) {
-      const power = powerName(own.power),
-        withdraw = t("T-3103");
+      const power = powerName(own.power);
+      const withdraw = t("T-3103");
       return [
         textRow(
           own.id,
@@ -109,19 +109,19 @@ function declareRows(
   });
 }
 
-function useRows(m: MatchupView, use: PowerUse, now: string): MobileRow[] {
+function powerUseRows(matchup: MatchupView, use: PowerUse, now: string): MobileRow[] {
   const power = powerName(use.power);
-  const title = t("T-3118", { poder: power, equipo: teamOf(m, use.side).name });
+  const title = t("T-3118", { poder: power, equipo: teamOf(matchup, use.side).name });
   if (use.state !== "ACTIVE")
     return [textRow(use.id, title, tLabels("T-3047", POWER_EFFECTS)[use.state])];
   const rows = [textRow(use.id, title)];
-  const rival = teamOf(m, use.side === "A" ? "B" : "A").name;
-  if (use.power === "LATE_START" && m.startedAt && !m.outcome)
+  const rival = teamOf(matchup, use.side === "A" ? "B" : "A").name;
+  if (use.power === "LATE_START" && matchup.startedAt && !matchup.outcome)
     rows.push({
       id: `late-${use.id}`,
       title: rival,
       timer: {
-        ends: new Date(m.startedAt.getTime() + LATE_START_SECONDS * 1000).toISOString(),
+        ends: new Date(matchup.startedAt.getTime() + LATE_START_SECONDS * 1000).toISOString(),
         now,
         left: t("T-3108", { equipo: rival }),
         done: t("T-3109", { equipo: rival }),
@@ -132,17 +132,20 @@ function useRows(m: MatchupView, use: PowerUse, now: string): MobileRow[] {
   return rows;
 }
 
-function breakdownRows(m: MatchupView): MobileRow[] {
-  const d = m.powerDetail;
-  if (!d) return [];
+function breakdownRows(matchup: MatchupView): MobileRow[] {
+  const powerDetail = matchup.powerDetail;
+  if (!powerDetail) return [];
   return [
     textRow(
       "detail",
-      t("T-3112", { cancha: outcomeLabel(m, d.sporting), oficial: outcomeLabel(m, d.official) }),
+      t("T-3112", {
+        cancha: outcomeLabel(matchup, powerDetail.sporting),
+        oficial: outcomeLabel(matchup, powerDetail.official),
+      }),
     ),
     ...sides.map((side) => {
-      const { total, base, bonus } = d.teams[side],
-        team = teamOf(m, side).name;
+      const { total, base, bonus } = powerDetail.teams[side];
+      const team = teamOf(matchup, side).name;
       return textRow(
         `score-${side}`,
         bonus > 0
@@ -155,24 +158,26 @@ function breakdownRows(m: MatchupView): MobileRow[] {
 
 function matchupSection(
   competitionId: string,
-  m: MatchupView,
+  matchup: MatchupView,
   powers: JudgeMatchupPowers | undefined,
   now: string,
 ): MobileSection {
-  const uses = powers?.uses ?? [],
-    normal = m.base.kind === "NORMAL",
-    target = { competitionId, matchupId: m.id };
-  const stage = matchupStage(m, powers);
+  const uses = powers?.uses ?? [];
+  const normal = matchup.base.kind === "NORMAL";
+  const target = { competitionId, matchupId: matchup.id };
+  const stage = matchupStage(matchup, powers);
   const rows: MobileRow[] = [
     textRow(
       "teams",
-      sides.map((side) => `${teamOf(m, side).number}. ${teamOf(m, side).name}`).join(" · "),
+      sides
+        .map((side) => `${teamOf(matchup, side).number}. ${teamOf(matchup, side).name}`)
+        .join(" · "),
       normal ? undefined : tList("T-2824")[1],
     ),
   ];
   if (stage.powers)
     rows.push(
-      ...declareRows(target, m, powers),
+      ...declareRows(target, matchup, powers),
       confirmRow(
         "start",
         { id: "start", title: t("T-3104"), detail: t("T-3105") },
@@ -181,20 +186,20 @@ function matchupSection(
       ),
     );
   else {
-    if (m.startedAt && !m.outcome)
-      rows.push(textRow("started", t("T-3107", { hora: formatTime(m.startedAt) })));
-    rows.push(...uses.flatMap((use) => useRows(m, use, now)));
+    if (matchup.startedAt && !matchup.outcome)
+      rows.push(textRow("started", t("T-3107", { hora: formatTime(matchup.startedAt) })));
+    rows.push(...uses.flatMap((use) => powerUseRows(matchup, use, now)));
   }
   if (stage.confirmFirst) rows.push(textRow("confirm-first", t("T-3201")));
   if (stage.results)
     for (const outcome of OUTCOME_BUTTON_ORDER) {
       const preview = powers?.preview?.[outcome],
-        result = outcomeLabel(m, outcome);
+        result = outcomeLabel(matchup, outcome);
       const detail = lines(
         t("T-3196", { resultado: result }),
         preview &&
           t("T-3111", {
-            resultado: outcomeLabel(m, preview.official),
+            resultado: outcomeLabel(matchup, preview.official),
             puntosA: preview.points.a,
             puntosB: preview.points.b,
           }),
@@ -207,24 +212,26 @@ function matchupSection(
         }),
       );
     }
-  if (stage.locked && m.outcome)
-    rows.push(textRow("locked", t("T-3199", { resultado: outcomeLabel(m, m.outcome) })));
-  rows.push(...breakdownRows(m));
-  return { id: m.id, title: m.base.name, rows };
+  if (stage.locked && matchup.outcome)
+    rows.push(
+      textRow("locked", t("T-3199", { resultado: outcomeLabel(matchup, matchup.outcome) })),
+    );
+  rows.push(...breakdownRows(matchup));
+  return { id: matchup.id, title: matchup.base.name, rows };
 }
 export async function judgeScreen(actor: Actor, id: string): Promise<MobileScreen | null> {
-  const access = await staff(actor, id);
+  const access = await judgeAccess(actor, id);
   if (!access) return null;
   const view = await judgeView(id, actor.personId);
   const now = new Date().toISOString();
   const [, grader, overseer, VAR] = tList("T-3155");
   const sections: MobileSection[] = [];
-  for (const b of view.bases) {
-    const crew = view.crew.get(b.id);
+  for (const base of view.bases) {
+    const crew = view.crew.get(base.id);
     if (crew)
       sections.push({
-        id: b.id,
-        title: t("T-3161", { base: b.name }),
+        id: base.id,
+        title: t("T-3161", { base: base.name }),
         rows: (
           [
             [grader, crew.GRADER],
@@ -258,14 +265,18 @@ export async function judgeScreen(actor: Actor, id: string): Promise<MobileScree
         },
       ],
     });
-    for (const m of view.currentMatchups) {
-      const section = matchupSection(id, m, view.powers.get(m.id), now),
-        nudge = view.nudges.find((n) => n.matchupId === m.id);
+    for (const matchup of view.currentMatchups) {
+      const section = matchupSection(id, matchup, view.powers.get(matchup.id), now);
+      const nudge = view.nudges.find((n) => n.matchupId === matchup.id);
       if (nudge)
         section.rows.unshift(
           textRow(
             "nudge",
-            t("T-3194", { registradas: nudge.recorded, total: nudge.total, base: m.base.name }),
+            t("T-3194", {
+              registradas: nudge.recorded,
+              total: nudge.total,
+              base: matchup.base.name,
+            }),
           ),
         );
       sections.push(section);
@@ -298,9 +309,9 @@ function command(
     path: "/admin/the-games",
     async run(actor, v) {
       const id = generatedIdSchema.parse(v.competitionId);
-      if (v.confirm !== "on" || !(await staff(actor, id))) throw denied();
+      if (v.confirm !== "on" || !(await judgeAccess(actor, id))) throw denied();
       await run(await sessionActorContext(actor), id, v, v.matchupId ?? "");
-      return route(id);
+      return judgePath(id);
     },
   };
 }
@@ -315,7 +326,7 @@ export const judgeActions: Record<string, MobileCommand> = {
   "judge.withdraw": command((actor, id, v) =>
     revertPowerUseAs(actor, id, { useId: v.useId ?? "" }),
   ),
-  "judge.start": command((actor, id, _, m) => startMatchupAs(actor, id, m)),
+  "judge.start": command((actor, id, _, matchupId) => startMatchupAs(actor, id, matchupId)),
   "judge.result": command((actor, id, v, matchupId) =>
     recordResultAs(actor, id, {
       matchupId,

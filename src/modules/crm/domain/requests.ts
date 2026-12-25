@@ -104,10 +104,10 @@ async function describeExcuse(payload: unknown, occasionId: string | null): Prom
 
 function describeLeave(payload: unknown): string {
   const parsed = REQUEST_PAYLOAD_SCHEMAS.LEAVE.safeParse(payload);
-  const [conFecha, sinFecha] = tList("T-1010");
+  const [withDate, withoutDate] = tList("T-1010");
   return parsed.success && parsed.data.until
-    ? conFecha.replace("{fecha}", formatDay(parsed.data.until))
-    : sinFecha;
+    ? withDate.replace("{fecha}", formatDay(parsed.data.until))
+    : withoutDate;
 }
 
 async function describeTransfer(payload: unknown): Promise<string> {
@@ -228,8 +228,8 @@ function assertLeaveWindow({ until }: LeavePayload): void {
   const today = todayKey();
   const error = leaveUntilError(until, today);
   if (error) {
-    const fecha = formatDay(leaveWindow(today).max);
-    throw new DomainError(t(error, { fecha }), "until");
+    const latestDate = formatDay(leaveWindow(today).max);
+    throw new DomainError(t(error, { fecha: latestDate }), "until");
   }
 }
 
@@ -257,17 +257,22 @@ async function requireExcusableOccasion(
   termId: string,
   excuse: ExcusePayload,
 ): Promise<string> {
-  const row = await findOccasion(excuse.occasionId);
-  if (!row || row.termId !== termId || row.status === "CANCELLED" || row.status === "DRAFT") {
+  const occasion = await findOccasion(excuse.occasionId);
+  if (
+    !occasion ||
+    occasion.termId !== termId ||
+    occasion.status === "CANCELLED" ||
+    occasion.status === "DRAFT"
+  ) {
     throw new DomainError(t("T-2227"), "occasionId");
   }
-  if (excuseDeadline(row.startsAt) < new Date() && !excuse.lateSubmission) {
+  if (excuseDeadline(occasion.startsAt) < new Date() && !excuse.lateSubmission) {
     throw new DomainError(t("T-2219"), "occasionId");
   }
-  if (!canRequestExcuse(await findCheckIn(row.id, personId))) {
+  if (!canRequestExcuse(await findCheckIn(occasion.id, personId))) {
     throw new DomainError(t("T-2223"), "occasionId");
   }
-  return row.id;
+  return occasion.id;
 }
 
 /** Una pendiente por persona y tipo, y una excusa pendiente por ocasión: lo cuida la base. */
@@ -631,11 +636,11 @@ export async function decideExcuseForCommitteeAs(
   if (!current || current.kind !== "EXCUSE" || !current.occasionId) {
     throw new DomainError(t("T-032"));
   }
-  const row = await findOccasion(current.occasionId);
-  if (!row || row.committeeId !== committeeId) {
+  const occasion = await findOccasion(current.occasionId);
+  if (!occasion || occasion.committeeId !== committeeId) {
     throw new DomainError(t("T-032"));
   }
-  if (input.decision === "APPROVED" && isPastDeadline(current, row)) {
+  if (input.decision === "APPROVED" && isPastDeadline(current, occasion)) {
     throw new DomainError(t("T-2337"));
   }
   await decideRequestAs(actor, requestId, input);

@@ -9,7 +9,7 @@ type Reward = Awaited<ReturnType<typeof listRewardsFor>>[number];
 
 function RewardStatus({ reward, total }: { reward: Reward; total: number }) {
   const [, claim, claimed, delivered] = tList("T-4978");
-  if (reward.claimedAt || reward.deliveredAt) {
+  if (reward.claimedAt) {
     return (
       <span className="etiqueta-corta text-tinta-secundaria">
         {reward.deliveredAt ? delivered : claimed}

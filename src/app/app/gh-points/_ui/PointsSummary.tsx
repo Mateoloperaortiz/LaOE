@@ -26,20 +26,20 @@ export function PointsSummary({
   return (
     <Cartel
       className="member-points-summary"
-      variante="amarillo"
-      nivel="h2"
-      tamano="hero"
+      variant="amarillo"
+      level="h2"
+      size="hero"
       eyebrow={term.code}
-      titulo={t("T-081", { n: total })}
-      subtitulo={
+      title={t("T-081", { n: total })}
+      subtitle={
         term.pointsClosedAt ? t("T-549", { fecha: formatDate(term.pointsClosedAt) }) : levelText
       }
-      elemento={null}
+      element={null}
     >
       {level.next === null ? (
         <div className="mt-6 flex flex-col items-start gap-2">
           <p className="font-semibold">{t("T-537").replace(/\s*¡OE OE OE!$/, "")}</p>
-          <SelloOE tamano="md" />
+          <SelloOE size="md" />
         </div>
       ) : null}
       {children}

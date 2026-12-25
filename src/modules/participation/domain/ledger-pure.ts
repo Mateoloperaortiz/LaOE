@@ -33,7 +33,6 @@ export interface Level {
 // ADR-035/0005: los semestres anteriores a la separación conservan esta escala sobre su saldo mixto.
 const HISTORICAL_LEVEL_CUTOFFS: readonly number[] = [0, 100, 250, 500, 1000];
 
-/** ADR-131: los cortes nuevos acompañan la separación de juegos, nunca el saldo mixto histórico. */
 export function levelCutoffsForTerm(
   term: { gamePointsSeparated: boolean },
   separatedCutoffs: readonly number[],
@@ -44,12 +43,10 @@ export function levelCutoffsForTerm(
 /** Nivel de un saldo según cortes crecientes (`points.levels`, etiquetas de T-082). */
 export function levelFor(total: number, cutoffs: readonly number[]): Level {
   const sorted = [...cutoffs].sort((a, b) => a - b);
-  let index = 0;
-  for (let i = 0; i < sorted.length; i += 1) {
-    if (total >= (sorted[i] ?? 0)) {
-      index = i;
-    }
-  }
+  const index = Math.max(
+    0,
+    sorted.findLastIndex((cutoff) => total >= cutoff),
+  );
   const next = sorted[index + 1] ?? null;
   return {
     index,
@@ -80,7 +77,7 @@ export function competitionRanks<T>(
   let previousRank = 0;
   sorted.forEach((row, position) => {
     const value = total(row);
-    const rank = previousTotal !== null && value === previousTotal ? previousRank : position + 1;
+    const rank = value === previousTotal ? previousRank : position + 1;
     ranked.push({ rank, total: value, row });
     previousTotal = value;
     previousRank = rank;

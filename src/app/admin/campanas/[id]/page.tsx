@@ -50,7 +50,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
   const confirming = single(search.accion) === "enviar";
   const error = single(search.error);
   const testedTo = single(search.prueba);
-  const testRejectedBy = single(search.pruebaRechazada);
+  const rejectedTo = single(search.pruebaRechazada);
   const editable = campaign.status === "DRAFT" || campaign.status === "SCHEDULED";
   if (confirming && editable) {
     requireStepUp(actor, `${base}?accion=enviar`);
@@ -69,9 +69,9 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
         {backlog && backlog.pending > 0 ? <BacklogNote backlog={backlog} /> : null}
         <DoneNotice>{savedNotice(single(search.guardado), campaign.scheduledAt)}</DoneNotice>
         <DoneNotice look="small">{testedTo ? t("T-1121", { correo: testedTo }) : null}</DoneNotice>
-        {testRejectedBy ? (
+        {rejectedTo ? (
           <p role="alert" className="text-sm font-semibold text-titulo">
-            {t("T-3250", { correo: testRejectedBy })}
+            {t("T-3250", { correo: rejectedTo })}
           </p>
         ) : null}
         {error ? <CampaignAlert>{error === "fecha" ? t("T-857") : error}</CampaignAlert> : null}

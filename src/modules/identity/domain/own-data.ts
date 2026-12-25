@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { accessGrant, calendarToken, credential, permission } from "../schema";
 
-/** Solo fechas: la consulta ni siquiera selecciona el token o el hash de la contraseña. */
+/** Solo fechas e ids: la consulta no selecciona el token ni el hash de la contraseña. */
 export async function collectOwnIdentityData(personId: string) {
   const db = getDb();
   const [calendars, credentials, permissions, grants] = await Promise.all([

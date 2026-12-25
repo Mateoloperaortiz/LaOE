@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { requireCompetitionStaff } from "@/app/_authz/competition";
 import { single } from "@/app/_lib/search";
 import { judgeView } from "@/modules/competition";
-import { Actualizador } from "@/modules/competition/components/Actualizador";
+import { AutoRefresh } from "@/modules/competition/components/Actualizador";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
@@ -25,11 +25,11 @@ function Crew({
   baseName: string;
   crew: Record<"GRADER" | "OVERSEER" | "VAR", string[]>;
 }) {
-  const [, calificador, veedores, vars] = tList("T-3155");
+  const [, grader, overseers, vars] = tList("T-3155");
   const parts = (
     [
-      [calificador, crew.GRADER],
-      [veedores, crew.OVERSEER],
+      [grader, crew.GRADER],
+      [overseers, crew.OVERSEER],
       [vars, crew.VAR],
     ] as const
   ).flatMap(([label, names]) => (names.length > 0 ? [`${label}: ${names.join(", ")}`] : []));
@@ -107,8 +107,10 @@ export default async function JudgePage({
 }: PageProps<"/admin/the-games/[id]/juez">) {
   const { id } = await params;
   const search = await searchParams;
-  const base = `/admin/the-games/${id}/juez`;
-  const { actor, competition, roles } = await requireCompetitionStaff(id, base);
+  const { actor, competition, roles } = await requireCompetitionStaff(
+    id,
+    `/admin/the-games/${id}/juez`,
+  );
   const view = await judgeView(id, actor.personId);
   const serverNow = new Date().toISOString();
   const saved = single(search.guardado);
@@ -116,7 +118,7 @@ export default async function JudgePage({
   const error = single(search.error);
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-6">
-      <Actualizador intervalMs={10_000} />
+      <AutoRefresh intervalMs={10_000} />
       <header className="flex flex-col gap-2">
         {roles.operator ? (
           <Link href={`/admin/the-games/${id}?area=resultados`} className="text-sm underline">
@@ -145,9 +147,7 @@ export default async function JudgePage({
           {t("T-3195", { n: debt.number, base: debt.baseName })}
         </p>
       ))}
-      {view.bases.length === 0 ? (
-        <p className="rounded-xl border border-borde bg-fondo px-4 py-3">{t("T-2876")}</p>
-      ) : view.current && view.currentMatchups.length > 0 ? (
+      {view.current && view.currentMatchups.length > 0 ? (
         <CurrentRotation
           competitionId={id}
           view={view}
@@ -155,7 +155,9 @@ export default async function JudgePage({
           serverNow={serverNow}
         />
       ) : (
-        <p className="rounded-xl border border-borde bg-fondo px-4 py-3">{t("T-2877")}</p>
+        <p className="rounded-xl border border-borde bg-fondo px-4 py-3">
+          {t(view.bases.length === 0 ? "T-2876" : "T-2877")}
+        </p>
       )}
       {view.nextMatchups.map((matchup) => (
         <p key={matchup.id} className="text-tinta-suave">

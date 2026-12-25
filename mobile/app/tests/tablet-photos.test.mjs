@@ -33,8 +33,8 @@ test("el álbum conserva el orden y la proporción de una página completa al ca
 });
 
 test("las fotos antiguas conservan su visor y el estado vacío no crea miniaturas", () => {
-  const old = photo("old", undefined),
-    empty = { id: "empty", title: "Aún no hay fotos" };
+  const old = photo("old", undefined);
+  const empty = { id: "empty", title: "Aún no hay fotos" };
   assert.deepEqual(tabletPhotoRows([empty], 1104), []);
   assert.deepEqual(tabletPhotoRows([old], 0), []);
   const [group] = tabletPhotoRows([empty, old], 1104);

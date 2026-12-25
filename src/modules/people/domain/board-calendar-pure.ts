@@ -62,19 +62,16 @@ export function contentFromGoogle(event: GoogleCalendarEvent): BoardEventContent
   };
   const startsAt = at(event.start);
   if (!startsAt) return null;
-  const allDay = !event.start?.dateTime && Boolean(event.start?.date);
+  const allDayDate = event.start?.dateTime ? undefined : event.start?.date;
   const endsAt =
-    at(event.end) ??
-    (allDay && event.start?.date
-      ? atHourIn(APP_TIME_ZONE, addDays(event.start.date, 1), 0)
-      : startsAt);
+    at(event.end) ?? (allDayDate ? atHourIn(APP_TIME_ZONE, addDays(allDayDate, 1), 0) : startsAt);
   return {
     title: (event.summary ?? "").trim().slice(0, 200),
     description: (event.description ?? "").slice(0, 4000),
     location: (event.location ?? "").slice(0, 300),
     startsAt,
     endsAt: endsAt < startsAt ? startsAt : endsAt,
-    allDay,
+    allDay: Boolean(allDayDate),
   };
 }
 

@@ -40,7 +40,7 @@ function Board({
               key={`${row.rank}-${row.name}`}
               className="flex items-center gap-3 rounded-xl border border-borde bg-fondo px-3 py-2"
             >
-              <Numeral valor={row.rank} className="w-10 text-display-md text-titulo" />
+              <Numeral value={row.rank} className="w-10 text-display-md text-titulo" />
               <span className="flex-1 font-semibold">{row.name}</span>
               <span className="tabular-nums">{row.value}</span>
             </li>

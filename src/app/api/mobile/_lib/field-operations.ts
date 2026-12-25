@@ -51,10 +51,10 @@ async function deliveryItems({ lines, status }: Reservation): Promise<DeliveryIt
   });
 }
 
-async function deliveries(actor: Actor, url: URL): Promise<MobileScreen | null> {
+async function deliveriesScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
   if (!(await mayDeliver(actor))) return null;
-  const reservations = await listReservations(actor.personId),
-    id = url.searchParams.get("reserva");
+  const reservations = await listReservations(actor.personId);
+  const id = url.searchParams.get("reserva");
   const selected = reservations.find((row) => row.id === id);
   const title = t("T-4301");
   if (!selected) {
@@ -114,7 +114,7 @@ export async function resolveFieldOperationScreen(
   actor: Actor,
   url: URL,
 ): Promise<MobileScreen | null> {
-  if (url.pathname === deliveryPath) return deliveries(actor, url);
+  if (url.pathname === deliveryPath) return deliveriesScreen(actor, url);
   const id = /^\/admin\/the-games\/([a-z0-9]{10,40})\/juez$/.exec(url.pathname)?.[1];
   return id ? judgeScreen(actor, id) : null;
 }

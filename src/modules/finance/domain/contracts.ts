@@ -84,10 +84,9 @@ export async function prepareContractUpload(
   if (scope.editionId) await requireEditionOfficer(owner, scope.editionId, "FINANZAS");
   const { id, slot, digest: hash, byteSize } = contractUploadSchema.parse(raw);
   const signed = await signReviewUpload(sourcePrefix(owner, scope, id, slot, hash), byteSize);
-  const key = signed.key;
   await enqueueEvent(
     getDb(),
-    eventOf(contractUploadExpires, { key }),
+    eventOf(contractUploadExpires, { key: signed.key }),
     new Date(Date.now() + 86_400_000),
   );
   return signed;
@@ -299,7 +298,7 @@ export function decideContractAs(actor: Actor, id: string, raw: BoardDecision, n
   });
 }
 
-export function contractStatusLabel(status: typeof financeContract.$inferSelect.status) {
+export function contractStatusLabel(status: Contract["status"]) {
   return tLabels("T-5173", boardApprovalStatus.enumValues)[status];
 }
 
@@ -330,8 +329,7 @@ export async function contractFileUrl(id: string, slot: ContractFileSlot, access
     })
     .from(financeContract)
     .where(eq(financeContract.id, id));
-  if (!row) return null;
-  if (!(await canRead(row, access))) return null;
+  if (!row || !(await canRead(row, access))) return null;
   const attachment = row.files[slot];
   return presignRead(filedKey(id, slot, attachment.digest), 300, attachment.name);
 }

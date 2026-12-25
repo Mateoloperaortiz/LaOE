@@ -72,7 +72,7 @@ function ClosingState({
   );
 }
 
-export default async function CierrePage({ searchParams }: PageProps<"/admin/cierre">) {
+export default async function ClosingPage({ searchParams }: PageProps<"/admin/cierre">) {
   const actor = await requireAdminActor("/admin/cierre");
   const search = await searchParams;
   const { terms, term } = await resolveTerm(search.termId);
@@ -85,7 +85,6 @@ export default async function CierrePage({ searchParams }: PageProps<"/admin/cie
     getTermStanding(term.id),
   ]);
   const [openOccasions, pendingCheckIns, members, points] = tList("T-645");
-  // Gamificación (ADR-067): lo que bloquea el cierre y las cifras del standing.
   const [pendingChallenges, reservedRewards] = tList("T-2563");
   const [challengesCompleted, boostPoints] = tList("T-2594");
   const cards: [string, number | undefined][] = [

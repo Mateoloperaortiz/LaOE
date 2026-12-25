@@ -23,7 +23,7 @@ function LabeledInput({ label, ...input }: { label: string } & ComponentProps<"i
   );
 }
 
-function Reservar({ count }: { count: number }) {
+function SubmitButton({ count }: { count: number }) {
   const { pending } = useFormStatus();
   return (
     <button
@@ -242,10 +242,8 @@ function CartItem({
   );
 }
 
-// La reserva como un carrito (ADR-191): se suma y se resta con botones grandes, y abajo queda
-// siempre cuánto llevas y el botón de reservar. La disponibilidad se vuelve a comprobar en el
-// servidor al confirmar (ADR-150).
-export function Carrito({
+// Pide el aval y no aparta nada: la disponibilidad se comprueba al reservar (ADR-150).
+export function LoanCart({
   items,
   requestKey,
   sources,
@@ -282,7 +280,7 @@ export function Carrito({
         <p aria-live="polite" className="font-semibold">
           {(total === 1 ? one : other).replace("{n}", String(total))}
         </p>
-        <Reservar count={total} />
+        <SubmitButton count={total} />
       </div>
     </form>
   );

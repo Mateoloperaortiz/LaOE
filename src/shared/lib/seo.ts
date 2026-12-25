@@ -4,7 +4,7 @@ import { t } from "@/shared/copy";
 // Metadata de una página pública (ADR-033): canonical relativo (lo resuelve metadataBase) y Open Graph
 // completo, porque Next reemplaza el objeto openGraph del layout en vez de fusionarlo.
 
-export function paginaMetadata(input: {
+export function pageMetadata(input: {
   title: string;
   description?: string | undefined;
   path: string;

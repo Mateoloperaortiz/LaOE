@@ -2,7 +2,7 @@ import type { Actor } from "@/modules/identity";
 import { getSurveyInviteForActor } from "@/modules/participation";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { FormularioEncuesta } from "./FormularioEncuesta";
+import { SurveyForm } from "./FormularioEncuesta";
 
 /** La encuesta de una ocasión, abierta por el token del push o por el id de la invitación (ADR-174). */
 export async function SurveyScreen({
@@ -12,15 +12,7 @@ export async function SurveyScreen({
   actor: Actor;
   target: { token: string } | { invite: string };
 }) {
-  // Quien está en licencia no responde encuestas.
-  const invite =
-    actor.membershipStatus === "ON_LEAVE"
-      ? null
-      : await getSurveyInviteForActor(
-          actor.personId,
-          "token" in target ? target.token : { inviteId: target.invite },
-        );
-  if (!invite) {
+  if (actor.membershipStatus === "ON_LEAVE") {
     return (
       <div className="flex flex-col gap-6">
         <h1>{t("T-1161")}</h1>
@@ -28,6 +20,10 @@ export async function SurveyScreen({
       </div>
     );
   }
+  const invite = await getSurveyInviteForActor(
+    actor.personId,
+    "token" in target ? target.token : { inviteId: target.invite },
+  );
   const title =
     invite.state === "NOT_FOUND" ? t("T-1161") : t("T-1095", { actividad: invite.occasionTitle });
   const closed = { ANSWERED: t("T-1099"), EXPIRED: t("T-1100"), NOT_FOUND: t("T-1101") };
@@ -37,7 +33,7 @@ export async function SurveyScreen({
       {invite.state === "OPEN" ? (
         <>
           <p className="max-w-prose">{t("T-1096")}</p>
-          <FormularioEncuesta {...target} fields={invite.fields} closed={closed} />
+          <SurveyForm {...target} fields={invite.fields} closed={closed} />
         </>
       ) : (
         <p className="rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">

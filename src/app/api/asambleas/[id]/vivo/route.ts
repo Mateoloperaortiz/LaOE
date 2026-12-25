@@ -23,13 +23,13 @@ export async function GET(request: Request, { params }: RouteContext<"/api/asamb
   if (!occasion || occasion.kind !== "ASSEMBLY") {
     return Response.json({ error: "no existe" }, { status: 404 });
   }
-  const vista = new URL(request.url).searchParams.get("vista");
-  if (vista === "consola" || vista === "proyector") {
+  const view = new URL(request.url).searchParams.get("vista");
+  if (view === "consola" || view === "proyector") {
     if (!(await canOperateOccasion(actor, occasion))) {
       return new Response(null, { status: 403, headers: NO_STORE });
     }
     return sseResponse(request, () =>
-      vista === "consola" ? listPolls(id, { includeDrafts: true }) : listPolls(id),
+      view === "consola" ? listPolls(id, { includeDrafts: true }) : listPolls(id),
     );
   }
   return sseResponse(request, async () => (await listPollsForMember(actor.personId, id)).polls);

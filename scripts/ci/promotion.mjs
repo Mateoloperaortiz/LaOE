@@ -113,8 +113,7 @@ export function verifyTreeEvidence(tree, run, evidence) {
 
 /**
  * Busca y verifica la evidencia; `null` cuando no hay candidata o artefacto. Una evidencia que
- * existe pero no cumple lanza, y quien llama decide ejecutar todo. Devuelve la ejecución con los
- * campos de la API para que el gate repita la misma verificación sin volver a consultar.
+ * existe pero no cumple lanza, y quien llama decide ejecutar todo.
  */
 export async function findPromotionEvidence(head, { listRuns, downloadResult, currentRunId }) {
   const run = selectEvidenceRun(head, await listRuns(head), currentRunId);

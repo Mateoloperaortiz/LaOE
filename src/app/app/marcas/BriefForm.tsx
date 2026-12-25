@@ -16,6 +16,7 @@ const [, brand, agreement, contract, external, date, title, channel, due, direct
 const [contractHint, none, contentHint] = tList("T-5567");
 const [brief, free, requirements, help] = tList("T-5568");
 const [, content, owners] = tList("T-5582");
+const [, , submit] = tList("T-5565");
 
 type Bind = (name: string) => {
   id: string;
@@ -163,7 +164,7 @@ export function BriefForm({
       </div>
       {error && <Banner title={error} tone="error" />}
       <Button type="submit" className="sm:justify-self-end" disabled={pending}>
-        {tList("T-5565")[2]}
+        {submit}
       </Button>
     </form>
   );

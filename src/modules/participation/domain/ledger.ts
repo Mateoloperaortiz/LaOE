@@ -257,7 +257,6 @@ export async function creditGame(ctx: CommandContext, input: CreditGameInput): P
   });
 }
 
-/** El bono semanal pasa por el mismo escritor del libro que asistencias, retos y juegos. */
 export async function creditPresenceBonus(
   ctx: CommandContext,
   input: {

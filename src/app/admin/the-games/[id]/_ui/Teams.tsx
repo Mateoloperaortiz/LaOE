@@ -5,9 +5,9 @@ import {
   type RegistrationCandidate,
   type TeamRow,
 } from "@/modules/competition";
-import { ImportarHoja } from "@/modules/competition/components/ImportarHoja";
-import { TarjetasCodigo } from "@/modules/competition/components/TarjetasCodigo";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
+import { ImportSheet } from "@/modules/competition/components/ImportarHoja";
+import { TeamCodeCards } from "@/modules/competition/components/TarjetasCodigo";
+import { AdminField, inputClass } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { HeadCells } from "../../../_kit/table";
@@ -30,11 +30,11 @@ function phoneLabel(phone: string): string {
   return `${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6)}`;
 }
 
-function TeamCaptains({ list }: { list: CaptainRow[] }) {
-  if (list.length === 0) return <>—</>;
+function TeamCaptains({ captains }: { captains: CaptainRow[] }) {
+  if (captains.length === 0) return <>—</>;
   return (
     <ul className="m-0 flex list-none flex-col gap-1 p-0">
-      {list.map((captain) => (
+      {captains.map((captain) => (
         <li key={captain.position}>
           <span>{captain.name}</span>
           {captain.phone ? (
@@ -64,12 +64,12 @@ function TeamTable({
   teams: TeamRow[];
   captains: CaptainRow[];
 }) {
-  const [activo, retirado] = tList("T-2812");
-  const [conCodigo, sinCodigo, bloqueado] = tList("T-2817");
-  const [retirar, reactivar] = tList("T-2822");
+  const [active, withdrawn] = tList("T-2812");
+  const [issued, noCode, locked] = tList("T-2817");
+  const [withdraw, reactivate] = tList("T-2822");
   const codeState = (team: TeamRow) => {
-    if (team.codeLocked) return bloqueado;
-    return team.hasCode ? conCodigo : sinCodigo;
+    if (team.codeLocked) return locked;
+    return team.hasCode ? issued : noCode;
   };
   return (
     <table className="admin-data-table w-full text-left text-sm">
@@ -77,7 +77,7 @@ function TeamTable({
         <tr>
           <HeadCells columns={[...tList("T-2811"), t("T-3015"), t("T-3121")]} look="bare" />
           <th scope="col" className="py-2">
-            <span className="sr-only">{retirar}</span>
+            <span className="sr-only">{withdraw}</span>
           </th>
         </tr>
       </thead>
@@ -89,10 +89,10 @@ function TeamTable({
               <TeamChip team={team} />
             </td>
             <td className="py-2 font-mono text-xs">{team.color ?? "—"}</td>
-            <td className="py-2">{team.status === "ACTIVE" ? activo : retirado}</td>
+            <td className="py-2">{team.status === "ACTIVE" ? active : withdrawn}</td>
             <td className="py-2">{codeState(team)}</td>
             <td className="py-2">
-              <TeamCaptains list={captains.filter((captain) => captain.teamId === team.id)} />
+              <TeamCaptains captains={captains.filter((captain) => captain.teamId === team.id)} />
             </td>
             <td className="py-2 text-xs">
               {team.hubTermsVersion && team.hubTermsAcceptedAt
@@ -111,7 +111,7 @@ function TeamTable({
                   status: team.status === "ACTIVE" ? "WITHDRAWN" : "ACTIVE",
                 }}
               >
-                <Submit>{team.status === "ACTIVE" ? retirar : reactivar}</Submit>
+                <Submit>{team.status === "ACTIVE" ? withdraw : reactivate}</Submit>
               </OperationForm>
             </td>
           </tr>
@@ -131,7 +131,7 @@ function CaptainsAdmin({
   captains: CaptainRow[];
   published: boolean;
 }) {
-  const [publicada, oculta] = tList("T-3030");
+  const [publishedNotice, hiddenNotice] = tList("T-3030");
   const teamCount = new Set(captains.map((captain) => captain.teamId)).size;
   return (
     <div className="flex flex-col gap-3">
@@ -140,7 +140,8 @@ function CaptainsAdmin({
         <p>{t("T-3028", { capitanes: captains.length, equipos: teamCount })}</p>
       ) : null}
       <p className="max-w-prose">
-        {published ? publicada : oculta} <span className="text-tinta-suave">{t("T-3034")}</span>
+        {published ? publishedNotice : hiddenNotice}{" "}
+        <span className="text-tinta-suave">{t("T-3034")}</span>
       </p>
       <div className="flex flex-wrap gap-3">
         <VisibilityForm
@@ -155,7 +156,7 @@ function CaptainsAdmin({
           </OperationForm>
         ) : null}
       </div>
-      <ImportarHoja
+      <ImportSheet
         id="capitanes"
         competitionId={context.competitionId}
         action={importCaptainsAction}
@@ -183,7 +184,7 @@ function PendingRegistrations({
   candidates: RegistrationCandidate[];
   nextNumber: number;
 }) {
-  const [numero, nombre] = tList("T-2811");
+  const [numberLabel, nameLabel] = tList("T-2811");
   const pending = candidates.filter((candidate) => candidate.teamId === null);
   if (pending.length === 0) return <p className="text-tinta-suave">—</p>;
   return (
@@ -198,13 +199,13 @@ function PendingRegistrations({
           >
             <TextField
               id={`cand-name-${index}`}
-              label={nombre}
+              label={nameLabel}
               name="name"
               required
               maxLength={60}
               defaultValue={candidate.teamName}
             />
-            <Campo id={`cand-number-${index}`} label={numero}>
+            <AdminField id={`cand-number-${index}`} label={numberLabel}>
               <input
                 id={`cand-number-${index}`}
                 name="number"
@@ -215,7 +216,7 @@ function PendingRegistrations({
                 className={`${inputClass} w-24`}
                 defaultValue={nextNumber + index}
               />
-            </Campo>
+            </AdminField>
             <Submit>{t("T-2815")}</Submit>
           </OperationForm>
         </li>
@@ -224,7 +225,7 @@ function PendingRegistrations({
   );
 }
 
-export function Equipos({
+export function Teams({
   context,
   teams,
   candidates,
@@ -242,7 +243,7 @@ export function Equipos({
   isAdmin: boolean;
 }) {
   const columns = tList("T-2811");
-  const [emitirFaltantes, emitirTodos] = tList("T-2818");
+  const [issueMissing, issueAll] = tList("T-2818");
   const nextNumber = Math.max(0, ...teams.map((team) => team.number)) + 1;
   const hub = hubAddress();
   return (
@@ -274,9 +275,9 @@ export function Equipos({
           defaultValue={nextNumber}
         />
         <TextField id="team-name" label={columns[1]} name="name" required maxLength={60} />
-        <Campo id="team-color" label={columns[2]}>
+        <AdminField id="team-color" label={columns[2]}>
           <input id="team-color" name="color" type="color" className={`${inputClass} h-11`} />
-        </Campo>
+        </AdminField>
         <Submit variant="primario">{t("T-2813")}</Submit>
       </OperationForm>
 
@@ -288,12 +289,12 @@ export function Equipos({
       )}
 
       <h3 className="text-titulo-md">{columns[4]}</h3>
-      <TarjetasCodigo
+      <TeamCodeCards
         competitionId={context.competitionId}
         action={issueCodesAction}
         labels={{
-          missing: emitirFaltantes,
-          all: emitirTodos,
+          missing: issueMissing,
+          all: issueAll,
           warning: t("T-2819"),
           card: t("T-2820", { n: "{n}", nombre: "{nombre}" }),
           print: t("T-2821"),

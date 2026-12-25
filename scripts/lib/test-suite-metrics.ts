@@ -5,8 +5,7 @@ import { nodesIn, parse, type TextFile } from "./ts-source";
 // está escrito a mano, cuánta siembra no pasa por la fábrica y cuántas pruebas de simultaneidad no
 // usan un ayudante que fuerce el cruce. Solo leen texto: quien llama decide qué archivos les pasa.
 
-// Las palabras con las que un título nombra una simultaneidad: las de la spec, más «al tiempo» y
-// «simultáne» sin su tilde, que entraron con el trinquete (#301) sin mover la cuenta de ese día.
+// Las palabras con las que un título nombra una simultaneidad.
 const CONCURRENCY =
   /simult[aá]ne|a la vez|al mismo tiempo|al tiempo|concurren|en paralelo|carrera/iu;
 // Una palabra entera: `person_id`, `termId` y `long-term` no nombran a `person` ni a `term`.
@@ -81,10 +80,10 @@ export function insertTargets(files: TextFile[]): { path: string; target: string
   ];
   return files.flatMap((file) =>
     patterns
-      .flatMap(([pattern, target]) =>
+      .flatMap(([pattern, targetOf]) =>
         [...file.text.matchAll(pattern)].map((match) => ({
           path: file.path,
-          target: target(match[1] ?? ""),
+          target: targetOf(match[1] ?? ""),
           line: file.text.slice(0, match.index).split("\n").length,
         })),
       )

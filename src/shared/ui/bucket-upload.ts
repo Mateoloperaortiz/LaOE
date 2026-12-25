@@ -11,7 +11,7 @@ interface PreparedUpload {
   fields: Record<string, string>;
 }
 
-/** Un POST con cuerpo JSON a una ruta de la casa: la ruta y el cuerpo que cada subidor arma con lo suyo. */
+/** Un POST con cuerpo JSON a una ruta de la casa. */
 interface JsonPost {
   url: string;
   body: Record<string, unknown>;
@@ -51,11 +51,11 @@ async function houseMessage(response: Response): Promise<string | null> {
 function stepError(
   step: "presign" | "bucket" | "confirm",
   response: Response,
-  said: string | null,
+  message: string | null,
 ): Error {
-  return said === null
+  return message === null
     ? new Error(`upload ${step}: HTTP ${response.status}`)
-    : new UploadError(said);
+    : new UploadError(message);
 }
 
 /** Los campos firmados en su orden y el archivo al final: el bucket ignora lo que venga después. */

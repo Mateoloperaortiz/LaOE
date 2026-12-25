@@ -19,8 +19,6 @@ import {
   taskInputSchema,
 } from "@/modules/crm";
 
-// Detalle de una organización (ADR-037): contactos externos, notas, tareas y etiquetas.
-
 function back(id: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/organizaciones/${id}`, extra);
 }
@@ -112,7 +110,6 @@ export async function createTaskAction(formData: FormData): Promise<void> {
 
 export async function setTagsAction(formData: FormData): Promise<void> {
   const { id, actor } = await organizationOf(formData);
-  const tagIds = formIds(formData, "tagIds");
-  await setOrganizationTagsAs(actor, id, tagIds);
+  await setOrganizationTagsAs(actor, id, formIds(formData, "tagIds"));
   done(id);
 }

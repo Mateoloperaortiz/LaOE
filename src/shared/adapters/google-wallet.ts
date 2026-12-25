@@ -63,10 +63,9 @@ async function send(url: string, init: RequestInit): Promise<Response> {
 }
 
 async function fetchAccessToken(): Promise<string> {
-  const env = getEnv();
   const issuedAt = Math.floor(Date.now() / 1000);
   const assertion = signJwt({
-    iss: env.GOOGLE_WALLET_SA_EMAIL,
+    iss: getEnv().GOOGLE_WALLET_SA_EMAIL,
     scope: SCOPE,
     aud: TOKEN_URL,
     iat: issuedAt,

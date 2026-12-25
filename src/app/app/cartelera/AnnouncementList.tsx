@@ -6,25 +6,25 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 export function AnnouncementList({ announcements }: { announcements: MemberAnnouncement[] }) {
   return (
     <ul className="grid list-none gap-3 p-0">
-      {announcements.map((anuncio) => (
+      {announcements.map((announcement) => (
         <li
-          key={anuncio.id}
+          key={announcement.id}
           className="rounded-tarjeta bg-superficie border border-superficie-borde hover:border-titulo"
         >
           <Link
-            aria-labelledby={`anuncio-${anuncio.id}`}
-            href={`/app/cartelera/${anuncio.id}`}
+            aria-labelledby={`anuncio-${announcement.id}`}
+            href={`/app/cartelera/${announcement.id}`}
             className="flex flex-col gap-2 p-4 no-underline"
           >
-            <span id={`anuncio-${anuncio.id}`} className="titulo-tarjeta">
-              {anuncio.title}
+            <span id={`anuncio-${announcement.id}`} className="titulo-tarjeta">
+              {announcement.title}
             </span>
-            <span className="text-secundario text-tinta">{excerpt(anuncio.body, 160)}</span>
+            <span className="text-secundario text-tinta">{excerpt(announcement.body, 160)}</span>
             <span className="text-sm text-tinta-secundaria">
               {[
-                anuncio.pinned ? t("T-303") : null,
-                anuncio.audience === "MEMBERS" ? t("T-380") : null,
-                t("T-313", { fecha: formatDate(anuncio.publishedAt) }),
+                announcement.pinned ? t("T-303") : null,
+                announcement.audience === "MEMBERS" ? t("T-380") : null,
+                t("T-313", { fecha: formatDate(announcement.publishedAt) }),
               ]
                 .filter((part) => part)
                 .join(" · ")}

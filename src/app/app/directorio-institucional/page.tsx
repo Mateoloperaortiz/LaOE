@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
-import { getPublicMediaRef, Imagen, type MediaRef } from "@/modules/content";
+import { getPublicMediaRef, MediaImage, type MediaRef } from "@/modules/content";
 import { listInstitutionalDirectory } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { tList } from "@/shared/copy";
@@ -12,18 +12,18 @@ import { Section } from "../_ui/Section";
 // para saber a quién le corresponde cada asunto. Lo ve toda la OE; solo trae datos de trabajo, y la
 // foto solo de quien autorizó publicarla.
 
-const [titulo] = tList("T-5141");
-export const metadata: Metadata = { title: titulo };
+const [pageTitle] = tList("T-5141");
+export const metadata: Metadata = { title: pageTitle };
 
 type Contact = Awaited<ReturnType<typeof listInstitutionalDirectory>>[number]["people"][number];
 
 function ContactCard({ contact, photo }: { contact: Contact; photo: MediaRef | null | undefined }) {
-  const [, , , , , funciones, atiende] = tList("T-5141");
+  const [, , , , , functionsLabel, handlesLabel] = tList("T-5141");
   return (
     <li className="flex gap-3 rounded-tarjeta bg-superficie p-4">
       <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full bg-oe-sky">
         {photo ? (
-          <Imagen
+          <MediaImage
             asset={photo}
             alt={contact.fullName}
             sizes="56px"
@@ -43,13 +43,13 @@ function ContactCard({ contact, photo }: { contact: Contact; photo: MediaRef | n
         <p className="m-0 text-tinta-secundaria">{contact.role}</p>
         {contact.functions ? (
           <p className="m-0">
-            <span className="font-semibold">{funciones}: </span>
+            <span className="font-semibold">{functionsLabel}: </span>
             {contact.functions}
           </p>
         ) : null}
         {contact.handles ? (
           <p className="m-0">
-            <span className="font-semibold">{atiende}: </span>
+            <span className="font-semibold">{handlesLabel}: </span>
             {contact.handles}
           </p>
         ) : null}
@@ -58,7 +58,9 @@ function ContactCard({ contact, photo }: { contact: Contact; photo: MediaRef | n
   );
 }
 
-export default async function Page({ searchParams }: PageProps<"/app/directorio-institucional">) {
+export default async function InstitutionalDirectoryPage({
+  searchParams,
+}: PageProps<"/app/directorio-institucional">) {
   await requireActor("/app/directorio-institucional");
   const query = await searchParams;
   const q = single(query.q).trim().toLowerCase();
@@ -80,14 +82,14 @@ export default async function Page({ searchParams }: PageProps<"/app/directorio-
         .map(async (id) => [id, await getPublicMediaRef(id)] as const),
     ),
   );
-  const [heading, intro, buscar, botonBuscar, vacio] = tList("T-5141");
+  const [heading, intro, searchLabel, searchButton, emptyText] = tList("T-5141");
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <PageHeader title={heading} intro={intro} />
       <form method="get" className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1">
-          <span className="etiqueta-corta">{buscar}</span>
+          <span className="etiqueta-corta">{searchLabel}</span>
           <input
             name="q"
             type="search"
@@ -96,10 +98,10 @@ export default async function Page({ searchParams }: PageProps<"/app/directorio-
           />
         </label>
         <button type="submit" className="boton-secundario min-h-11 px-4">
-          {botonBuscar}
+          {searchButton}
         </button>
       </form>
-      {shown.length === 0 ? <p className="text-tinta-secundaria">{vacio}</p> : null}
+      {shown.length === 0 ? <p className="text-tinta-secundaria">{emptyText}</p> : null}
       {shown.map((unit) => (
         <Section key={unit.id} id={`unidad-${unit.id}`} title={unit.name} gap={3}>
           <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">

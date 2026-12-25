@@ -8,7 +8,7 @@ import { formatDateTime, formatTime } from "@/shared/lib/dates";
 import { Afiche } from "../../_ui/Afiche";
 
 // La entrada propia de un inscrito (ADR-187): el enlace es el código, así que esta página no se
-// indexa. Muestra el QR que lee la puerta y, si ya entró, a qué hora.
+// indexa.
 
 export const dynamic = "force-dynamic";
 
@@ -17,18 +17,18 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function EntradaPage({ params }: PageProps<"/entrada/[codigo]">) {
-  const { codigo } = await params;
-  const ticket = await getTicket(codigo);
+export default async function TicketPage({ params }: PageProps<"/entrada/[codigo]">) {
+  const { codigo: code } = await params;
+  const ticket = await getTicket(code);
   if (!ticket) {
     notFound();
   }
-  const url = `${getEnv().APP_URL}/entrada/${codigo}`;
+  const url = `${getEnv().APP_URL}/entrada/${code}`;
   const qrSvg = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
-  const [titulo, instrucciones] = tList("T-5024");
+  const [title, instructions] = tList("T-5024");
   return (
     <>
-      <Afiche variante="amarillo" titulo={titulo} />
+      <Afiche variant="amarillo" title={title} />
       <div className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
         <section className="flex flex-col gap-2">
           <p className="text-display-md">{`${ticket.eventName} · ${ticket.editionName}`}</p>
@@ -41,7 +41,7 @@ export default async function EntradaPage({ params }: PageProps<"/entrada/[codig
             {t("T-5030", { hora: formatTime(ticket.checkedInAt) })}
           </output>
         ) : (
-          <p className="text-lg">{instrucciones}</p>
+          <p className="text-lg">{instructions}</p>
         )}
         <div
           className="w-full max-w-xs self-center rounded-[var(--radius-cartel)] bg-white p-4 [&>svg]:h-auto [&>svg]:w-full"

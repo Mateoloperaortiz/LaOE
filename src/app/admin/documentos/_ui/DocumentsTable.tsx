@@ -52,7 +52,7 @@ export function DocumentsTable({ rows, empty }: { rows: DocumentListRow[]; empty
                 ) : null}
               </td>
               <td data-label={columns[4]} className="px-4 py-3">
-                <Insignia fondo={row.status === "PUBLISHED" ? "azul" : "sky"}>
+                <Insignia background={row.status === "PUBLISHED" ? "azul" : "sky"}>
                   {row.status === "PUBLISHED" ? published : draft}
                 </Insignia>
               </td>

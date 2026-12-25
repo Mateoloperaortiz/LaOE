@@ -74,7 +74,7 @@ function NavGroup({
   open,
   rail,
   selected,
-  active,
+  activeHref,
   listId,
   onToggle,
   onNavigate,
@@ -84,7 +84,7 @@ function NavGroup({
   rail: boolean;
   /** Si la página abierta es de este espacio. */
   selected: boolean;
-  active: string | undefined;
+  activeHref: string | undefined;
   listId: string;
   onToggle: () => void;
   onNavigate: (() => void) | undefined;
@@ -118,7 +118,7 @@ function NavGroup({
             <Link
               href={item.href}
               onClick={() => onNavigate?.()}
-              aria-current={active === item.href ? "page" : undefined}
+              aria-current={activeHref === item.href ? "page" : undefined}
             >
               {item.label}
             </Link>
@@ -150,17 +150,20 @@ export function Navigation({
 }) {
   const pathname = usePathname();
   const id = useId();
-  const active = activeAdminHref(pathname, [
+  const activeHref = activeAdminHref(pathname, [
     ...(showHome ? ["/admin"] : []),
     "/admin/mesa",
     "/admin/calendario",
     ...groups.flatMap((group) => group.items.map((item) => item.href)),
   ]);
-  const activeGroup = groups.find((group) => group.items.some((item) => item.href === active))?.id;
+  const activeGroupId = groups.find((group) =>
+    group.items.some((item) => item.href === activeHref),
+  )?.id;
+  const defaultOpen = activeGroupId ?? groups[0]?.id;
   const [expanded, setExpanded] = useState<Record<string, boolean>>(
     initialOpen ? { [initialOpen]: true } : {},
   );
-  const link = { current: active, onNavigate };
+  const link = { current: activeHref, onNavigate };
   return (
     <nav aria-label={t("T-236")} className="admin-navigation">
       {showHome ? <NavLink href="/admin" icon={HomeIcon} label={t("T-4929")} {...link} /> : null}
@@ -183,18 +186,15 @@ export function Navigation({
       {rail ? null : <PinnedLists onNavigate={onNavigate} />}
       <p className="admin-nav-section">{t("T-5041")}</p>
       {groups.map((group) => {
-        const open =
-          !rail &&
-          (expanded[group.id] ??
-            (group.id === activeGroup || (!activeGroup && group === groups[0])));
+        const open = !rail && (expanded[group.id] ?? group.id === defaultOpen);
         return (
           <NavGroup
             key={group.id}
             group={group}
             open={open}
             rail={rail}
-            selected={group.id === activeGroup}
-            active={active}
+            selected={group.id === activeGroupId}
+            activeHref={activeHref}
             listId={`${id}-${group.id}`}
             onToggle={() =>
               rail ? onOpenSpace?.(group.id) : setExpanded({ ...expanded, [group.id]: !open })

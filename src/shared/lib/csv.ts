@@ -13,7 +13,7 @@ export function parseCsv(text: string): string[][] {
   let cell = "";
   let quoted = false;
   for (let index = 0; index < source.length; index += 1) {
-    const char = source[index] as string;
+    const char = source.charAt(index);
     if (quoted) {
       if (char !== '"') {
         cell += char;

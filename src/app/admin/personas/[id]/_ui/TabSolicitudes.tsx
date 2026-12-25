@@ -1,15 +1,15 @@
 import { RequestBadge } from "@/app/_ui/status-badges";
 import { listRequestsByPerson } from "@/modules/crm";
-import { Bloque } from "@/shared/admin-kit/AdminFields";
+import { AdminBlock } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 
 /** Las solicitudes de la persona con la decisión de GH; decidir abre la bandeja (ADR-037). */
-export async function TabSolicitudes({ personId }: { personId: string }) {
+export async function RequestsTab({ personId }: { personId: string }) {
   const requests = await listRequestsByPerson(personId);
   return (
-    <Bloque titulo={t("T-138")}>
+    <AdminBlock title={t("T-138")}>
       {requests.length === 0 ? (
         <p className="text-tinta-suave">{t("T-1052")}</p>
       ) : (
@@ -41,6 +41,6 @@ export async function TabSolicitudes({ personId }: { personId: string }) {
           ))}
         </ul>
       )}
-    </Bloque>
+    </AdminBlock>
   );
 }

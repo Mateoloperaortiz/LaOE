@@ -56,18 +56,15 @@ export function PublicHeader({ destinations }: { destinations: Destination[] }) 
     dialog.current?.close();
   }
 
-  function navigation(mobile: boolean) {
+  function navigation(className: string, onNavigate?: () => void) {
     return (
-      <nav
-        aria-label={t("T-1540")}
-        className={mobile ? "portal-mobile-links" : "portal-desktop-links"}
-      >
+      <nav aria-label={t("T-1540")} className={className}>
         {destinations.map(({ name, href }) => (
           <Link
             key={href}
             href={href}
             aria-current={href === active ? "page" : undefined}
-            {...(mobile ? { onNavigate: closeMenu } : {})}
+            {...(onNavigate ? { onNavigate } : {})}
             className="portal-nav-link"
           >
             {name}
@@ -83,7 +80,7 @@ export function PublicHeader({ destinations }: { destinations: Destination[] }) 
         <Link href="/" className="portal-logo text-titulo" aria-label={destinations[0]?.name}>
           <LogoOE height={64} />
         </Link>
-        {navigation(false)}
+        {navigation("portal-desktop-links")}
         <div className="portal-header-actions">
           <Link
             href="/ingresar"
@@ -94,7 +91,7 @@ export function PublicHeader({ destinations }: { destinations: Destination[] }) 
             <span className="portal-member-full">{t("T-004")}</span>
           </Link>
           <span className="portal-desktop-theme">
-            <ThemeToggle etiquetas={themes} />
+            <ThemeToggle labels={themes} />
           </span>
           <button
             ref={trigger}
@@ -131,12 +128,12 @@ export function PublicHeader({ destinations }: { destinations: Destination[] }) 
             {t("T-1542")}
           </button>
         </div>
-        {navigation(true)}
+        {navigation("portal-mobile-links", closeMenu)}
         <div className="portal-menu-footer">
           <Link href="/ingresar" className="boton-secundario" onNavigate={closeMenu}>
             {t("T-004")}
           </Link>
-          <ThemeToggle etiquetas={themes} />
+          <ThemeToggle labels={themes} />
         </div>
       </dialog>
     </header>

@@ -29,15 +29,15 @@ export function useDismissibleMenus() {
   useEffect(() => {
     const openMenu = () => tools.current?.querySelector<HTMLDetailsElement>("details[open]");
     function closeOutside(event: Event) {
-      const open = openMenu();
-      if (open && event.target instanceof Node && !open.contains(event.target)) open.open = false;
+      const menu = openMenu();
+      if (menu && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
     }
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      const open = openMenu();
-      if (!open) return;
-      open.open = false;
-      open.querySelector("summary")?.focus();
+      const menu = openMenu();
+      if (!menu) return;
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
     }
     document.addEventListener("pointerdown", closeOutside);
     document.addEventListener("focusin", closeOutside);

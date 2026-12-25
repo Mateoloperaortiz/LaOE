@@ -6,7 +6,7 @@ import { casaOrigin, localRoute, signedStorageUrl } from "./routes";
 
 export const origin = casaOrigin(process.env.EXPO_PUBLIC_CASA_ORIGIN);
 const sessionKey = "oe.session." + origin.replace(/[^A-Za-z0-9.-]/g, "_");
-const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+const keychainOptions = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 let cookie: string | null = null;
 let restoration: Promise<void> | undefined;
 const listeners = new Set<() => void>();
@@ -18,7 +18,7 @@ export function onSessionExpired(callback: () => void) {
   };
 }
 function restore() {
-  restoration ??= SecureStore.getItemAsync(sessionKey, options)
+  restoration ??= SecureStore.getItemAsync(sessionKey, keychainOptions)
     .then((value) => {
       cookie = value;
     })
@@ -31,7 +31,7 @@ function restore() {
 const sessionHeader = () => (cookie ? { Cookie: "oe_sesion=" + cookie } : undefined);
 async function forget() {
   cookie = null;
-  await SecureStore.deleteItemAsync(sessionKey, options);
+  await SecureStore.deleteItemAsync(sessionKey, keychainOptions);
 }
 export class ApiError extends Error {
   constructor(
@@ -67,8 +67,8 @@ async function keepSession(res: Response, remember: boolean) {
     res.headers.get("set-cookie") ?? "",
   )?.[1];
   if (!token) throw new Error(t("T-033"));
-  if (remember) await SecureStore.setItemAsync(sessionKey, token, options);
-  else await SecureStore.deleteItemAsync(sessionKey, options);
+  if (remember) await SecureStore.setItemAsync(sessionKey, token, keychainOptions);
+  else await SecureStore.deleteItemAsync(sessionKey, keychainOptions);
   cookie = token;
 }
 const failureText = { GET: "T-033", POST: "T-3252", DELETE: "T-3263" } as const;
@@ -96,7 +96,7 @@ export async function request<T>(
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: "error",
-      // Both native transports disable their cookie jar for "omit". Only our Keychain/Keystore cookie travels.
+      // Con "omit" los dos transportes nativos apagan su propio almacén de cookies: solo viaja la del llavero.
       credentials: "omit",
       signal: controller.signal,
     });
@@ -167,11 +167,8 @@ export function login(
     body: {
       method,
       email,
-      ...(method === "password"
-        ? { password: secret, remember }
-        : method === "code"
-          ? { code: secret, remember }
-          : {}),
+      ...(method === "password" && { password: secret, remember }),
+      ...(method === "code" && { code: secret, remember }),
     },
     remember: method === "requestCode" ? undefined : remember,
   });
@@ -225,7 +222,7 @@ const extensions: Record<string, string> = {
   "image/png": "png",
 };
 
-/** Resolve private downloads on our origin, then open a signed URL without forwarding credentials. */
+/** Pide la descarga a la casa con la sesión; si responde con una URL firmada, la abre sin credenciales. */
 export async function openFile(path: string) {
   if (!localRoute(path) || !downloads.test(path)) throw new Error(t("T-032"));
   await restore();

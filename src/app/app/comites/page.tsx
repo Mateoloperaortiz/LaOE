@@ -4,13 +4,13 @@ import { excerpt } from "@/modules/content";
 import { requireActor } from "@/modules/identity";
 import { getMyMembership, listInternalCommittees, myCandidacies } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { cargoEnComite } from "../_ui/PersonaTarjeta";
+import { roleInCommittee } from "../_ui/PersonaTarjeta";
 import { Candidacies } from "./_ui/Candidacies";
 import { CommitteeDirectory } from "./CommitteeDirectory";
 
 export const metadata: Metadata = { title: t("T-309") };
 
-export default async function ComitesInternosPage({ searchParams }: PageProps<"/app/comites">) {
+export default async function CommitteesPage({ searchParams }: PageProps<"/app/comites">) {
   const actor = await requireActor("/app/comites");
   const [mine, all, candidacies, query] = await Promise.all([
     getMyMembership(actor.personId),
@@ -28,7 +28,7 @@ export default async function ComitesInternosPage({ searchParams }: PageProps<"/
           slug: item.committeeSlug,
           name: item.committeeName,
           logoKey: byId.get(item.committeeId)?.logoKey ?? null,
-          summary: cargoEnComite(item, item.committeeName),
+          summary: roleInCommittee(item, item.committeeName),
         }))}
         others={all
           .filter((item) => !mineIds.has(item.id))

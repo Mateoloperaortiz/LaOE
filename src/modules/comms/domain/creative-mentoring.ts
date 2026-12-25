@@ -35,6 +35,9 @@ export async function marketingAttribution(
   };
 }
 
+/** Las primeras publicaciones del semestre de cada dirección que acompaña el CCM. */
+const MENTORED_PIECES = 3;
+
 // Se cuenta por persona y comité, no por nombramiento: pasar de titular a codirección en el mismo
 // comité abre otro nombramiento y no reinicia las tres primeras.
 function rankedFeed(exec: Executor, termId: string) {
@@ -75,7 +78,7 @@ async function mentoringRows(personId: string, now: Date, exec: Executor, pieceI
     .from(feed)
     .where(
       and(
-        lte(feed.position, 3),
+        lte(feed.position, MENTORED_PIECES),
         seesAll ? undefined : eq(feed.directorId, personId),
         pieceId ? eq(feed.id, pieceId) : undefined,
       ),
@@ -111,7 +114,7 @@ export async function notifyPublishedForMentoring(ctx: CommandContext, pieceId: 
   if (!piece?.termId) return;
   const feed = rankedFeed(ctx.tx, piece.termId);
   const [ranked] = await ctx.tx.select().from(feed).where(eq(feed.id, pieceId));
-  if (!ranked || ranked.position > 3) return;
+  if (!ranked || ranked.position > MENTORED_PIECES) return;
   await notifyMentoring(
     ctx,
     ranked,

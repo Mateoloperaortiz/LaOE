@@ -28,7 +28,7 @@ const STATUS_STYLE: Record<MemberChallengeStatus, "amarillo" | "naranja" | "sky"
   EXPIRED: "naranja",
 };
 
-export interface ChallengeCardData {
+interface ChallengeCardData {
   title: string;
   kind: ChallengeKind;
   audience: ChallengeAudience;
@@ -60,7 +60,7 @@ function Tags({ card }: { card: ChallengeCardData }) {
         {tLabels("T-2511", CHALLENGE_STATES)[card.state] ?? card.state}
       </span>
       {card.status ? (
-        <Insignia fondo={STATUS_STYLE[card.status]}>
+        <Insignia background={STATUS_STYLE[card.status]}>
           {tLabels("T-2410", MEMBER_CHALLENGE_STATES)[card.status] ?? card.status}
         </Insignia>
       ) : null}

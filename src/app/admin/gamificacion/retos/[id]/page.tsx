@@ -23,21 +23,20 @@ import {
   TriviaQuestions,
 } from "./_ui/ChallengeSections";
 
-// Detalle de un reto (ADR-067): editor con campos congelados tras publicar, vista previa de
-// miembro, acciones de ciclo de vida y la tabla de participantes con revisión.
+// Detalle de un reto (ADR-067).
 
 export const metadata: Metadata = { title: tList("T-2405")[1] };
 
-export default async function RetoPage({
+export default async function ChallengePage({
   params,
   searchParams,
 }: PageProps<"/admin/gamificacion/retos/[id]">) {
   const { id } = await params;
-  const actor = await requireAdminActor(`/admin/gamificacion/retos/${id}`);
-  const search = await searchParams;
-  const accion = single(search.accion);
-  const participationId = single(search.participationId);
   const back = `/admin/gamificacion/retos/${id}`;
+  const actor = await requireAdminActor(back);
+  const search = await searchParams;
+  const action = single(search.accion);
+  const participationId = single(search.participationId);
 
   const [detail, settings] = await Promise.all([getChallengeAdmin(id), loadGamificationSettings()]);
   if (!detail) {
@@ -46,12 +45,12 @@ export default async function RetoPage({
   // Un comité desactivado después de publicar el reto sigue visible en su audiencia.
   const committees = await listCommitteesForSelection(detail.challenge.audienceCommitteeIds);
   const { challenge, participants } = detail;
-  const granted = challenge.status !== "CANCELLED" ? await hasGrantedRewards(id) : false;
-  if (accion === "cancelar" && granted) {
+  const granted = challenge.status !== "CANCELLED" && (await hasGrantedRewards(id));
+  if (action === "cancelar" && granted) {
     requireStepUp(actor, `${back}?accion=cancelar`);
   }
   // Anular un premio entregado también exige step-up: se reautentica antes de abrir el panel.
-  if (accion === "anular" && participationId) {
+  if (action === "anular" && participationId) {
     requireStepUp(actor, `${back}?accion=anular&participationId=${participationId}`);
   }
   const occasions = await listOccasionsForTerm(challenge.termId, ["DRAFT", "OPEN"]);
@@ -88,8 +87,8 @@ export default async function RetoPage({
 
       {/* La `key` cierra un panel y abre otro al cambiar de acción: el motivo escrito no se hereda. */}
       <ActionPanel
-        key={accion}
-        action={accion}
+        key={action}
+        action={action}
         challenge={challenge}
         participationId={participationId}
         granted={granted}

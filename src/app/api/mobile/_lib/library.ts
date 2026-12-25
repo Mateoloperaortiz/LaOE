@@ -20,6 +20,7 @@ import {
   actionRow,
   dots,
   emptySection,
+  filteredPath,
   link,
   type MobileCommand,
   type MobileRow,
@@ -29,15 +30,12 @@ import {
   textRow,
 } from "./model";
 
-const documents = "/app/normativa",
-  photos = "/app/fotos";
+const documentsPath = "/app/normativa";
+const photosPath = "/app/fotos";
 export const libraryActions: Record<string, MobileCommand> = {
   "library.search": {
-    path: documents,
-    async run(_, values) {
-      const q = values.q?.trim() ?? "";
-      return q ? `${documents}?${new URLSearchParams({ q })}` : documents;
-    },
+    path: documentsPath,
+    run: async (_, values) => filteredPath(documentsPath, { q: values.q?.trim() ?? "" }),
   },
 };
 export async function libraryScreen(url: URL): Promise<MobileScreen> {
@@ -64,7 +62,7 @@ export async function libraryScreen(url: URL): Promise<MobileScreen> {
       rows: rowsOr(
         hits.map((h) =>
           link(
-            `${documents}/${h.documentId}?articulo=${encodeURIComponent(h.articleKey)}`,
+            `${documentsPath}/${h.documentId}?articulo=${encodeURIComponent(h.articleKey)}`,
             `${h.documentTitle} · ${h.unitType === "SECTION" ? h.title : t("T-397", { n: h.number ?? "" })}`,
             h.headline.replaceAll(HIGHLIGHT.start, "").replaceAll(HIGHLIGHT.end, ""),
           ),
@@ -77,7 +75,7 @@ export async function libraryScreen(url: URL): Promise<MobileScreen> {
     id: "documents",
     rows: rowsOr(
       docs.map((d) => ({
-        ...link(`${documents}/${d.id}`, d.title, t("T-395", { v: d.version })),
+        ...link(`${documentsPath}/${d.id}`, d.title, t("T-395", { v: d.version })),
         meta: kinds[d.kind],
       })),
       t("T-393"),
@@ -110,15 +108,15 @@ export async function documentScreen(
   if (!data) return null;
   const who = await actorContext(actor);
   after(() => recordOnboardingEvidence(who.personId, "NORMATIVA_READ", who.ip));
-  const { document, articles } = data,
-    base = `${documents}/${id}`,
-    selected = url.searchParams.get("articulo") ?? url.hash.slice(1);
+  const { document, articles } = data;
+  const base = `${documentsPath}/${id}`;
+  const selected = url.searchParams.get("articulo") ?? url.hash.slice(1);
   const hrefOf = (a: ArticleRow) => `${base}?articulo=${encodeURIComponent(a.articleKey)}`;
-  const index = articles.findIndex((a) => a.articleKey === selected),
-    item = articles[index],
-    prev = articles[index - 1],
-    next = articles[index + 1],
-    [back, forward] = tList("T-258");
+  const index = articles.findIndex((a) => a.articleKey === selected);
+  const item = articles[index];
+  const prev = articles[index - 1];
+  const next = articles[index + 1];
+  const [back, forward] = tList("T-258");
   if (item)
     return {
       title: unitTitle(item),
@@ -208,7 +206,7 @@ export async function galleryScreen(): Promise<MobileScreen> {
         id: "albums",
         title: t("T-3281"),
         rows: collection.albums.map((a) => ({
-          ...link(`${photos}/${collection.slug}/${a.slug}`, a.title, a.caption),
+          ...link(`${photosPath}/${collection.slug}/${a.slug}`, a.title, a.caption),
           image: a.cover ? `/api/fotos/${a.cover.id}?w=480` : undefined,
           meta: t("T-3282", { n: a.photoCount }),
         })),
@@ -224,8 +222,8 @@ export async function albumScreen(
   const page = Number(url.searchParams.get("pagina") ?? "1");
   const album = await getGalleryAlbum(collectionSlug, slug, { page, pageSize: 48 });
   if (!album) return null;
-  const [prev, next] = tList("T-258"),
-    base = `${photos}/${collectionSlug}/${slug}?pagina=`;
+  const [prev, next] = tList("T-258");
+  const base = `${photosPath}/${collectionSlug}/${slug}?pagina=`;
   return {
     title: album.title,
     album: {

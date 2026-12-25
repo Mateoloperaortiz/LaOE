@@ -6,13 +6,16 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
 import { buttonClass } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/States";
-import { Carrito } from "./_ui/Carrito";
+import { LoanCart } from "./_ui/Carrito";
 import { LoanCard } from "./_ui/LoanCard";
 import { ReservationCard } from "./_ui/ReservationCard";
 import { requestLoanAction } from "./actions";
-import { getMemberInventory, type Reservation, withPendingLines } from "./member-inventory";
-
-// El inventario en Mi OE (ADR-150, ADR-191), pensado para el celular.
+import {
+  getMemberInventory,
+  type MemberInventory,
+  type Reservation,
+  withPendingLines,
+} from "./member-inventory";
 
 function RangeForm({ startsAt, endsAt }: { startsAt: string; endsAt: string }) {
   return (
@@ -42,11 +45,7 @@ function RangeForm({ startsAt, endsAt }: { startsAt: string; endsAt: string }) {
   );
 }
 
-function AvailableItems({
-  items,
-}: {
-  items: Awaited<ReturnType<typeof getMemberInventory>>["items"];
-}) {
+function AvailableItems({ items }: { items: MemberInventory["items"] }) {
   return (
     <>
       <ul className="flex list-none flex-col gap-2 p-0">
@@ -125,7 +124,7 @@ function Reservations({
   );
 }
 
-export default async function InventarioPage({ searchParams }: PageProps<"/app/inventario">) {
+export default async function InventoryPage({ searchParams }: PageProps<"/app/inventario">) {
   const { session, context } = await requireInventoryAccess("/app/inventario");
   const query = await searchParams;
   const inventory = await getMemberInventory(
@@ -161,7 +160,7 @@ export default async function InventarioPage({ searchParams }: PageProps<"/app/i
         {!range ? null : items.length === 0 ? (
           <EmptyState title={t("T-4358")} />
         ) : context.canReserve && sources.length > 0 ? (
-          <Carrito
+          <LoanCart
             action={requestLoanAction}
             requestKey={createId()}
             items={items}

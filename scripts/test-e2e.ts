@@ -9,9 +9,9 @@ import { allowCorsOrigin, bucketClient } from "./lib/bucket-cors";
 // corrida va contra el build, como el CI; con filtro, contra dev.
 const plan = planE2eServer(process.env, process.argv.slice(2));
 Object.assign(process.env, createE2eEnvironment(process.env), { E2E_SERVER: plan.server });
-const url = assertOwnedDatabase(process.env.DATABASE_URL ?? "");
-const name = url.pathname.slice(1);
-const adminUrl = new URL(url);
+const databaseUrl = assertOwnedDatabase(process.env.DATABASE_URL ?? "");
+const databaseName = databaseUrl.pathname.slice(1);
+const adminUrl = new URL(databaseUrl);
 adminUrl.pathname = "/postgres";
 const admin = new Client({ connectionString: adminUrl.toString() });
 let created = false;
@@ -58,20 +58,19 @@ try {
   if (!process.argv.includes("--list")) {
     await admin.connect();
     await allowBrowserOrigin();
-    await admin.query(`CREATE DATABASE "${name}"`);
+    await admin.query(`CREATE DATABASE "${databaseName}"`);
     created = true;
-    const seeded = await run([
+    const seedExitCode = await run([
       "--conditions=react-server",
       "--import",
       "tsx",
       "scripts/db-reset.ts",
     ]);
-    if (seeded !== 0) throw new Error("No se pudo preparar la base desechable E2E");
+    if (seedExitCode !== 0) throw new Error("No se pudo preparar la base desechable E2E");
     if (plan.compile) {
-      // El mismo `npm run build` del CI, con el origen de esta corrida. Lo de `next dev` vive en
-      // `.next/dev` y no se toca. Si falla, su salida ya quedó a la vista y no hay qué probar.
-      const built = await run(["run", "build"], "npm", e2eBuildEnvironment(process.env));
-      if (built !== 0) throw new Error("No se pudo compilar el build para la E2E");
+      // Lo de `next dev` vive en `.next/dev`: compilar acá no lo toca.
+      const buildExitCode = await run(["run", "build"], "npm", e2eBuildEnvironment(process.env));
+      if (buildExitCode !== 0) throw new Error("No se pudo compilar el build para la E2E");
     }
   }
   process.exitCode = await run([
@@ -81,6 +80,6 @@ try {
     ...process.argv.slice(2),
   ]);
 } finally {
-  if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+  if (created) await admin.query(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
   await admin.end();
 }

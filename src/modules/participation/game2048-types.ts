@@ -3,7 +3,7 @@
 import type { DailyGameDenial, DailyGameToday } from "./daily-game-types";
 
 export type Game2048Move = "U" | "D" | "L" | "R";
-export type Game2048Status = "IN_PROGRESS" | "FINISHED" | "EXPIRED";
+type Game2048Status = "IN_PROGRESS" | "FINISHED" | "EXPIRED";
 
 /** Estado de una partida en curso. Lo calculan igual el navegador y el servidor. */
 export interface Game2048State {

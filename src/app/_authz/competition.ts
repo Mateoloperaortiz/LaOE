@@ -22,7 +22,10 @@ interface CompetitionAccess {
   commandActor: () => Promise<CompetitionActor>;
 }
 
-async function access(competitionId: string, returnTo: string): Promise<CompetitionAccess> {
+async function competitionAccess(
+  competitionId: string,
+  returnTo: string,
+): Promise<CompetitionAccess> {
   const actor = await requireActor(returnTo);
   const competition = await getCompetition(competitionId);
   if (!competition) notFound();
@@ -46,7 +49,7 @@ export async function requireCompetitionOperator(
   competitionId: string,
   returnTo: string,
 ): Promise<CompetitionAccess> {
-  const result = await access(competitionId, returnTo);
+  const result = await competitionAccess(competitionId, returnTo);
   if (!result.roles.operator) {
     redirect(
       result.roles.judgeBaseIds.length > 0 ? `/admin/the-games/${competitionId}/juez` : "/admin",
@@ -60,7 +63,7 @@ export async function requireCompetitionStaff(
   competitionId: string,
   returnTo: string,
 ): Promise<CompetitionAccess> {
-  const result = await access(competitionId, returnTo);
+  const result = await competitionAccess(competitionId, returnTo);
   if (!result.roles.operator && result.roles.judgeBaseIds.length === 0) redirect("/admin");
   return result;
 }

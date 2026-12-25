@@ -3,8 +3,7 @@
 
 import { addDays, calendarOverlap } from "@/shared/lib/dates-pure";
 
-const CALENDAR_VIEWS = ["semana", "mes"] as const;
-export type CalendarView = (typeof CALENDAR_VIEWS)[number];
+export type CalendarView = "semana" | "mes";
 
 export const CALENDAR_LAYERS = [
   "ACTIVITY",
@@ -85,12 +84,8 @@ export function overlappingIds(
 ): Set<string> {
   const sorted = [...items].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   const ids = new Set<string>();
-  for (let i = 0; i < sorted.length; i += 1) {
-    const a = sorted[i];
-    if (!a) continue;
-    for (let j = i + 1; j < sorted.length; j += 1) {
-      const b = sorted[j];
-      if (!b) continue;
+  for (const [index, a] of sorted.entries()) {
+    for (const b of sorted.slice(index + 1)) {
       if (!calendarOverlap(a, b)) break;
       ids.add(a.id);
       ids.add(b.id);

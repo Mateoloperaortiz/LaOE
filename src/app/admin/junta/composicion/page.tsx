@@ -95,12 +95,14 @@ function SeatRow({ seat }: { seat: Seat }) {
   );
 }
 
-export default async function Page({ searchParams }: PageProps<"/admin/junta/composicion">) {
+export default async function BoardCompositionPage({
+  searchParams,
+}: PageProps<"/admin/junta/composicion">) {
   await requireAdminActor("/admin/junta/composicion");
   const search = await searchParams;
   const { terms, term } = await resolveTerm(search.termId);
   const [heading, intro] = tList("T-5078");
-  const [, , unaCosa, variasCosas, alDia, sembrar] = tList("T-5081");
+  const [, , oneIssue, manyIssues, upToDate, seedMissing] = tList("T-5081");
   if (!term) {
     return <ScreenHeader title={heading} description={t("T-827")} />;
   }
@@ -115,15 +117,15 @@ export default async function Page({ searchParams }: PageProps<"/admin/junta/com
         actions={<TermFilter action="/admin/junta/composicion" term={term} terms={terms} />}
       />
       {issues === 0 ? (
-        <Banner tone="exito" title={alDia} />
+        <Banner tone="exito" title={upToDate} />
       ) : (
         <Banner
           tone="aviso"
-          title={issues === 1 ? unaCosa : variasCosas.replace("{n}", String(issues))}
+          title={issues === 1 ? oneIssue : manyIssues.replace("{n}", String(issues))}
         >
           {missing ? (
             <Link href="/admin/permanencia/grupos" className="underline">
-              {sembrar}
+              {seedMissing}
             </Link>
           ) : null}
         </Banner>

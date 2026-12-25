@@ -446,11 +446,11 @@ export async function countPendingGamification(
   exec: Executor,
 ): Promise<{ pendingParticipations: number; reservedRewards: number }> {
   const pendingParticipations = await countTermParticipations(exec, termId, "PENDING");
-  const reserved = await exec.$count(
+  const reservedRewards = await exec.$count(
     reward,
     and(eq(reward.termId, termId), eq(reward.status, "RESERVED")),
   );
-  return { pendingParticipations, reservedRewards: reserved };
+  return { pendingParticipations, reservedRewards };
 }
 
 /** Premios de la persona para "Mis datos" (ADR-034), del más reciente al más viejo. */

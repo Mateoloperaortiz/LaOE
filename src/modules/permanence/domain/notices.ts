@@ -11,7 +11,7 @@ import { workGroup, workGroupEvaluator } from "../schema";
 import { countPendingFor } from "./evaluations";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
 import { loadCommitteeNames } from "./names";
-import { noticePush } from "./notices-push-pure";
+import { type NoticePush, noticePush } from "./notices-push-pure";
 import { computePerson, type Notice, noticesFor } from "./permanence-pure";
 
 // Avisos de permanencia por push (ADR-038): el programado `notices` calcula cada día los avisos de
@@ -35,14 +35,10 @@ function withReadableDate(notice: Notice): Notice {
   if (typeof fecha !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
     return notice;
   }
-  const readable = formatDay(fecha);
-  return { ...notice, values: { ...notice.values, fecha: readable } };
+  return { ...notice, values: { ...notice.values, fecha: formatDay(fecha) } };
 }
 
-async function enqueuePush(
-  personId: string,
-  push: NonNullable<ReturnType<typeof noticePush>>,
-): Promise<void> {
+async function enqueuePush(personId: string, push: NoticePush): Promise<void> {
   const { url, dedupeKey } = push;
   const { title, body } = splitTitleBody(push.text);
   await enqueueEvent(

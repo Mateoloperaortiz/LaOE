@@ -4,9 +4,9 @@ import { getEnv } from "@/env";
 import type { PushOutcome, PushPayload } from "./pusher";
 
 export type NativePlatform = "ios" | "android";
-const oauth = "https://oauth2.googleapis.com/token";
-const timeout = 10_000;
-const topicCache: {
+const TOKEN_URL = "https://oauth2.googleapis.com/token";
+const TIMEOUT_MS = 10_000;
+const tokenCache: {
   apple?: { token: string; until: number };
   google?: { token: string; until: number };
 } = {};
@@ -26,40 +26,40 @@ export function nativePushConfigured(): Record<NativePlatform, boolean> {
     android: Boolean(env.FCM_PROJECT_ID && env.FCM_CLIENT_EMAIL && env.FCM_KEY_BASE64),
   };
 }
-function jwt(alg: "ES256" | "RS256", key: string, claims: object, kid?: string) {
+function signJwt(alg: "ES256" | "RS256", key: string, claims: object, kid?: string) {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const body = `${encode({ alg, typ: "JWT", ...(kid ? { kid } : {}) })}.${encode(claims)}`;
   return `${body}.${sign("sha256", Buffer.from(body), { key: Buffer.from(key, "base64"), dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
 }
 function appleToken() {
-  if (topicCache.apple && topicCache.apple.until > Date.now()) return topicCache.apple.token;
+  if (tokenCache.apple && tokenCache.apple.until > Date.now()) return tokenCache.apple.token;
   const env = getEnv();
   if (!env.APNS_KEY_BASE64 || !env.APNS_KEY_ID || !env.APNS_TEAM_ID)
     throw new Error("APNs sin configurar");
-  const token = jwt(
+  const token = signJwt(
     "ES256",
     env.APNS_KEY_BASE64,
     { iss: env.APNS_TEAM_ID, iat: Math.floor(Date.now() / 1000) },
     env.APNS_KEY_ID,
   );
-  topicCache.apple = { token, until: Date.now() + 45 * 60_000 };
+  tokenCache.apple = { token, until: Date.now() + 45 * 60_000 };
   return token;
 }
-async function newGoogleToken() {
-  const env = getEnv(),
-    iat = Math.floor(Date.now() / 1000);
+async function newGoogleToken(): Promise<string> {
+  const env = getEnv();
+  const iat = Math.floor(Date.now() / 1000);
   if (!env.FCM_KEY_BASE64 || !env.FCM_CLIENT_EMAIL) throw new Error("FCM sin configurar");
-  const assertion = jwt("RS256", env.FCM_KEY_BASE64, {
+  const assertion = signJwt("RS256", env.FCM_KEY_BASE64, {
     iss: env.FCM_CLIENT_EMAIL,
     scope: "https://www.googleapis.com/auth/firebase.messaging",
-    aud: oauth,
+    aud: TOKEN_URL,
     iat,
     exp: iat + 3600,
   });
-  const reply = await fetch(oauth, {
+  const reply = await fetch(TOKEN_URL, {
     method: "POST",
     redirect: "error",
-    signal: AbortSignal.timeout(timeout),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
     body: new URLSearchParams({
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
       assertion,
@@ -74,14 +74,14 @@ async function newGoogleToken() {
     data.expires_in <= 0
   )
     throw new Error("Autorización FCM inválida");
-  topicCache.google = {
+  tokenCache.google = {
     token: data.access_token,
     until: Date.now() + (data.expires_in - 60) * 1000,
   };
-  return data.access_token as string;
+  return data.access_token;
 }
 async function googleToken() {
-  if (topicCache.google && topicCache.google.until > Date.now()) return topicCache.google.token;
+  if (tokenCache.google && tokenCache.google.until > Date.now()) return tokenCache.google.token;
   refreshing ??= newGoogleToken().finally(() => {
     refreshing = undefined;
   });
@@ -96,9 +96,14 @@ function outcome(provider: string, statusCode: number, reason: string): PushOutc
       : reason === "UNREGISTERED";
   return { ok: false, gone, statusCode, error: `${provider} rechazó el envío` };
 }
-async function apple(token: string, body: object, live = false): Promise<PushOutcome> {
-  const env = getEnv(),
-    auth = appleToken();
+async function sendToApple(
+  token: string,
+  body: object,
+  pushType: "alert" | "liveactivity",
+): Promise<PushOutcome> {
+  const env = getEnv();
+  const auth = appleToken();
+  const live = pushType === "liveactivity";
   const origin =
     env.APNS_ENVIRONMENT === "production"
       ? "https://api.push.apple.com"
@@ -121,18 +126,18 @@ async function apple(token: string, body: object, live = false): Promise<PushOut
       ":method": "POST",
       ":path": `/3/device/${token}`,
       "apns-topic": live ? `${env.APNS_BUNDLE_ID}.push-type.liveactivity` : env.APNS_BUNDLE_ID,
-      "apns-push-type": live ? "liveactivity" : "alert",
+      "apns-push-type": pushType,
       "apns-priority": "10",
       "apns-expiration": String(Math.floor(Date.now() / 1000) + (live ? 300 : 3600)),
       authorization: `bearer ${auth}`,
     });
-    const timer = setTimeout(() => stream.destroy(new Error("Tiempo de espera APNs")), timeout);
+    const timer = setTimeout(() => stream.destroy(new Error("Tiempo de espera APNs")), TIMEOUT_MS);
     stream.once("close", () => {
       clearTimeout(timer);
       reject(new Error("APNs cerró la conexión antes de completar la respuesta"));
     });
-    let status = 0,
-      reply = "";
+    let status = 0;
+    let reply = "";
     stream.once("response", (headers) => {
       status = Number(headers[":status"]);
     });
@@ -150,25 +155,25 @@ async function apple(token: string, body: object, live = false): Promise<PushOut
       try {
         reason = JSON.parse(reply).reason ?? "";
       } catch {}
-      if (reason === "ExpiredProviderToken") delete topicCache.apple;
+      if (reason === "ExpiredProviderToken") delete tokenCache.apple;
       resolve(outcome("APNs", status, reason));
     });
     stream.end(JSON.stringify(body));
   });
 }
-async function google(message: object): Promise<PushOutcome> {
+async function sendToGoogle(message: object): Promise<PushOutcome> {
   const auth = await googleToken();
   const reply = await fetch(
     `https://fcm.googleapis.com/v1/projects/${getEnv().FCM_PROJECT_ID}/messages:send`,
     {
       method: "POST",
       redirect: "error",
-      signal: AbortSignal.timeout(timeout),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { Authorization: `Bearer ${auth}`, "Content-Type": "application/json" },
       body: JSON.stringify({ message }),
     },
   );
-  if (reply.status === 401) delete topicCache.google;
+  if (reply.status === 401) delete tokenCache.google;
   if (reply.ok) {
     await reply.body?.cancel();
     return outcome("FCM", reply.status, "");
@@ -190,11 +195,15 @@ export async function sendNativePush(
     return { ok: false, gone: false, statusCode: 503, error: "Transporte push sin configurar" };
   try {
     return platform === "ios"
-      ? await apple(token, {
-          aps: { alert: { title: payload.title, body: payload.body }, sound: "default" },
-          body: { path: payload.url },
-        })
-      : await google({
+      ? await sendToApple(
+          token,
+          {
+            aps: { alert: { title: payload.title, body: payload.body }, sound: "default" },
+            body: { path: payload.url },
+          },
+          "alert",
+        )
+      : await sendToGoogle({
           token,
           notification: { title: payload.title, body: payload.body },
           data: { path: payload.url },
@@ -223,19 +232,20 @@ export function sendSportPush(
   timestamp: number,
 ): Promise<PushOutcome> {
   if (device.kind === "android")
-    return google({
+    return sendToGoogle({
       token: device.token,
       data: { kind: "oe-sport", matchId, ...state, version: String(state.version), status },
       android: { priority: "HIGH", ttl: "300s", collapse_key: matchId },
     });
   const start = device.kind === "ios-start";
+  const ongoingEvent = start ? "start" : "update";
   const end = status !== "live";
-  return apple(
+  return sendToApple(
     device.token,
     {
       aps: {
         timestamp,
-        event: end ? "end" : start ? "start" : "update",
+        event: end ? "end" : ongoingEvent,
         "content-state": state,
         ...(end
           ? { "dismissal-date": timestamp + (status === "final" ? 300 : 0) }
@@ -250,6 +260,6 @@ export function sendSportPush(
           : {}),
       },
     },
-    true,
+    "liveactivity",
   );
 }

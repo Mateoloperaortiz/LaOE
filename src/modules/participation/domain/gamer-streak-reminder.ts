@@ -1,4 +1,3 @@
-import { getDb } from "@/db/client";
 import { getEnv } from "@/env";
 import { listActiveMemberRefs } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
@@ -55,13 +54,12 @@ export async function runGamerStreakReminder(now = new Date()): Promise<GamerStr
   const { launchedAt } = await getGamificationLaunch();
   const launched = launchedAt !== null && Date.parse(launchedAt) <= now.getTime();
   if (!launched) return empty;
-  const db = getDb();
-  const term = await findTermContaining(day, db);
+  const term = await findTermContaining(day);
   if (!term || term.pointsClosedAt) return empty;
 
   const [members, participations] = await Promise.all([
     listActiveMemberRefs(true),
-    loadGamerParticipations(term.id, db),
+    loadGamerParticipations(term.id),
   ]);
   const { withWildcard, wildcardUsed } = atRiskOfLosing(members, participations, term, day);
   const notification = {

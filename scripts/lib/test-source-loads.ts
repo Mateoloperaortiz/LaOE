@@ -105,7 +105,7 @@ function memberUse(use: ts.Identifier): "named" | "whole" | null {
   ) {
     return null;
   }
-  // Con resto (`const { GET,...otros } = ruta`) knip tampoco sigue. Con una clave calculada
+  // Con resto (`const { GET, ...otros } = ruta`) knip tampoco sigue. Con una clave calculada
   // (`const { [metodo]: x } = ruta`) sí sigue, pero la prueba no nombra lo que toma.
   const rest = parent.name.elements.some((element) => element.dotDotDotToken);
   return rest || !namesItsKeys(parent.name) ? "whole" : "named";

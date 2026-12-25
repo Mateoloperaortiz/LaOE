@@ -16,16 +16,16 @@ import {
   listLeaderScores,
   listSnapshots,
 } from "@/modules/permanence";
-import { TablaReglas } from "@/modules/permanence/components/TablaReglas";
+import { RulesTable } from "@/modules/permanence/components/TablaReglas";
 import { getCurrentTerm } from "@/modules/terms";
-import { LogoComite } from "@/shared/brand";
+import { CommitteeLogo } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { Excuses } from "./_ui/Excuses";
 import { MemberProgress } from "./_ui/MemberProgress";
 import { MonthlyRecognition, RecognizePanel } from "./_ui/MonthlyRecognition";
-import { RecordFault } from "./_ui/RecordFault";
+import { RecordCommitteeSanction } from "./_ui/RecordFault";
 import { ScorePanel, Scores } from "./_ui/Scores";
 import {
   applyCommitteeTemplateAction,
@@ -33,9 +33,6 @@ import {
   deleteCommitteeRuleAction,
   saveCommitteeRuleAction,
 } from "./actions";
-
-// Permanencia del comité para su líder (ADR-026, ADR-036): su tabla dentro del nominal, los puntajes
-// de sus criterios con observación, el destacado del mes y el progreso de sus miembros.
 
 export async function generateMetadata({
   params,
@@ -45,7 +42,7 @@ export async function generateMetadata({
   return { title: t("T-818", { comité: roster?.committee.name ?? slug }) };
 }
 
-export default async function PermanenciaComitePage({
+export default async function CommitteePermanencePage({
   params,
   searchParams,
 }: PageProps<"/admin/comites/[slug]/permanencia">) {
@@ -81,17 +78,17 @@ export default async function PermanenciaComitePage({
   );
 
   // Los paneles solo abren un criterio y una persona de esta tabla (ADR-072).
-  const accion = single(search.accion);
-  const regla = single(search.regla);
+  const action = single(search.accion);
+  const ruleId = single(search.regla);
   const editing =
-    accion === "editar" ? (view.rules.find((rule) => rule.id === regla) ?? null) : null;
-  const scoredRule = scoreRules.find((rule) => rule.id === regla);
+    action === "editar" ? (view.rules.find((rule) => rule.id === ruleId) ?? null) : null;
+  const scoredRule = scoreRules.find((rule) => rule.id === ruleId);
   const chosen = members.find((member) => member.personId === single(search.persona));
 
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-center gap-4">
-        <LogoComite slug={committee.logoKey ?? committee.slug} name={committee.name} size={64} />
+        <CommitteeLogo slug={committee.logoKey ?? committee.slug} name={committee.name} size={64} />
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-818", { comité: committee.name })}</h1>
           <p className="max-w-prose text-tinta-suave">{t("T-739", { nominal })}</p>
@@ -105,7 +102,7 @@ export default async function PermanenciaComitePage({
       <DoneNotice look="box">{excuseMessage(single(search.excusa))}</DoneNotice>
 
       <Excuses slug={slug} excuses={excuses} />
-      <RecordFault slug={slug} members={members} />
+      <RecordCommitteeSanction slug={slug} members={members} />
 
       {locked ? (
         <p className="rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
@@ -113,8 +110,8 @@ export default async function PermanenciaComitePage({
         </p>
       ) : null}
 
-      <TablaReglas
-        titulo={tList("T-819")[0]}
+      <RulesTable
+        title={tList("T-819")[0]}
         nominal={nominal}
         sums={view.sums}
         deviates={deviatesFromNominal(view.sums.veterans, nominal)}
@@ -124,7 +121,7 @@ export default async function PermanenciaComitePage({
         editHref={locked ? null : (id) => `${base}?accion=editar&regla=${id}`}
         deleteAction={locked ? null : deleteCommitteeRuleAction}
         deleteHidden={{ slug }}
-        acciones={
+        actions={
           locked ? null : <TableActions slug={slug} base={base} empty={view.rules.length === 0} />
         }
       />
@@ -139,7 +136,7 @@ export default async function PermanenciaComitePage({
       />
       <MemberProgress members={members} results={results} />
 
-      {accion === "puntaje" && chosen && scoredRule ? (
+      {action === "puntaje" && chosen && scoredRule ? (
         <ScorePanel
           slug={slug}
           closeHref={base}
@@ -149,11 +146,11 @@ export default async function PermanenciaComitePage({
         />
       ) : null}
 
-      {accion === "destacado" && !closed ? (
+      {action === "destacado" && !closed ? (
         <RecognizePanel slug={slug} closeHref={base} members={members} />
       ) : null}
 
-      {!locked && (accion === "nueva" || editing) ? (
+      {!locked && (action === "nueva" || editing) ? (
         <RuleEditorPanel
           rule={editing}
           action={saveCommitteeRuleAction}
@@ -171,8 +168,8 @@ export default async function PermanenciaComitePage({
 function doneMessage(search: SearchParams, person: RosterMember | undefined): string | null {
   if (single(search.guardado) !== "1") return null;
   if (single(search.sancion) === "1") return t("T-5095");
-  const referencia = single(search.referencia);
-  if (referencia) return t("T-735", { n: referencia });
+  const templateRuleCount = single(search.referencia);
+  if (templateRuleCount) return t("T-735", { n: templateRuleCount });
   const recognized = {
     nombre: person?.fullName ?? "",
     mes: monthName(Number(single(search.mes)) || null),

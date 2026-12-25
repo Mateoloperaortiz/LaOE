@@ -25,7 +25,7 @@ import { decidesAs, holdsPresidency } from "./seats";
 // Roles del área de administración (ADR-036, ADR-058, ADR-089). `identity` no conoce grupos ni
 // cargos, así que la composición vive aquí y no en un guard del módulo.
 
-export interface CommitteeAccessRef {
+interface CommitteeAccessRef {
   committee: CommitteeRef;
   /** Unión de las capacidades: todas para el líder técnico, las de sus cargos para la dirección. */
   capabilities: CommitteeCapability[];
@@ -47,7 +47,7 @@ export interface AdminAreaRoles {
   operatesInventory: boolean;
   /** La Presidencia y quien está en el CAP leen la bitácora del CAP (ADR-197). */
   readsCapLog: boolean;
-  isCafMember?: boolean;
+  isCafMember: boolean;
   /** Quien lidera el Athletic en el semestre maneja sus pronósticos. */
   leadsAthletic: boolean;
   /** Semestre ya consultado para componer navegación sin repetir la lectura. */
@@ -71,6 +71,7 @@ const NO_ROLES: Omit<AdminAreaRoles, "actor"> = {
   boardSeats: [],
   operatesInventory: false,
   readsCapLog: false,
+  isCafMember: false,
   leadsAthletic: false,
   currentTermId: null,
   ledCommittees: [],
@@ -116,7 +117,7 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
   const managesInventory = decidesAs({ boardSeats }, "VP_ADMIN");
   const operatesInventory = managesInventory || (await inActiveTerm(hasCmlMembershipInTerm));
   const readsCapLog = holdsPresidency({ boardSeats }) || (await inActiveTerm(isCapMember));
-  const caf = await inActiveTerm(isCafMember);
+  const inCaf = await inActiveTerm(isCafMember);
   const leadsAthletic = await inActiveTerm((person, termId) =>
     leadsWorkCommittee(person, termId, "ATHLETIC"),
   );
@@ -145,7 +146,7 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
     boardSeats,
     operatesInventory,
     readsCapLog,
-    isCafMember: caf,
+    isCafMember: inCaf,
     leadsAthletic,
     currentTermId: term?.id ?? null,
     ledCommittees,
@@ -159,7 +160,7 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
       boardSeats.length > 0 ||
       operatesInventory ||
       readsCapLog ||
-      caf ||
+      inCaf ||
       leadsAthletic ||
       committees.length > 0 ||
       groups.leads.length > 0 ||

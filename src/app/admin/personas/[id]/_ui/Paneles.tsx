@@ -15,7 +15,7 @@ import { AnonymizePanel, EditPanel, NotePanel, TagsPanel, TaskPanel } from "./Pe
 import { liveMembership } from "./person";
 
 type Props = {
-  accion: string;
+  action: string;
   frame: PanelFrame;
   data: Person360;
   my: MyMembershipView;
@@ -28,8 +28,8 @@ type Props = {
 };
 
 /** El panel lateral que pide `accion`, o nada si no aplica a esta persona. */
-export function Paneles({
-  accion,
+export function ActivePanel({
+  action,
   frame,
   data,
   my,
@@ -41,7 +41,7 @@ export function Paneles({
 }: Props) {
   const { person, membership } = data;
   const live = liveMembership(data);
-  switch (accion) {
+  switch (action) {
     case "editar":
       return <EditPanel frame={frame} person={person} />;
     case "estado":

@@ -4,9 +4,6 @@ import { listTermRoster } from "@/modules/people";
 import { occasion } from "../schema";
 import type { OccasionRow } from "./occasions";
 
-// La agenda de una persona (ADR-038): las ocasiones del término que le tocan, para el ICS personal.
-// No incluye borradores ni canceladas.
-
 interface PersonAgendaContext {
   personId: string;
   termId: string;
@@ -15,8 +12,8 @@ interface PersonAgendaContext {
 }
 
 /**
- * Ocasiones abiertas o cerradas del término que son generales (sin comité), asambleas, o de los
- * comités vivos de la persona; las de solo nuevos únicamente si la persona es nueva.
+ * La agenda del ICS personal (ADR-038): ocasiones abiertas o cerradas del término que son generales
+ * (sin comité) o de los comités vivos de la persona; las de solo nuevos, únicamente si es nueva.
  */
 export async function listAgendaForPerson(context: PersonAgendaContext): Promise<OccasionRow[]> {
   const roster = await listTermRoster(context.termId, [context.personId]);

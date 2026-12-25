@@ -286,11 +286,16 @@ async function setCommitteeDirector(
   now: Date,
 ): Promise<{ changed: boolean }> {
   const current = await getCurrentTerm(now, ctx.tx);
-  const [group] = await ctx.tx
+  const [committeeRow] = await ctx.tx
     .select({ status: committee.status })
     .from(committee)
     .where(eq(committee.id, scope.committeeId));
-  if (!current || scope.termId !== current.id || !group || group.status === "INACTIVE")
+  if (
+    !current ||
+    scope.termId !== current.id ||
+    !committeeRow ||
+    committeeRow.status === "INACTIVE"
+  )
     throw new DomainError(t("T-4108"));
   const entry = await requireLiveMembership(ctx.tx, input.personId, scope);
   if (input.assigned && memberStatus !== "ACTIVE") throw new DomainError(t("T-2173"), "personId");

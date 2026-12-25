@@ -11,7 +11,7 @@ function AssemblyRow({
   item: AssemblyStatus["assemblies"][number];
 }) {
   const kindLabels = tLabels("T-546", ASSEMBLY_KINDS);
-  const [signedLabel, pending, missedLabel] = tList("T-547");
+  const [signedLabel, pendingLabel, missedLabel] = tList("T-547");
   const signed = status === "APPROVED";
   const missed = !signed && occasion.checkInClosesAt < new Date();
   return (
@@ -26,10 +26,10 @@ function AssemblyRow({
       </span>
       {missed ? (
         // Naranja sobre fondo claro no da contraste AA en texto pequeño: va como insignia.
-        <Insignia fondo="naranja">{missedLabel}</Insignia>
+        <Insignia background="naranja">{missedLabel}</Insignia>
       ) : (
         <span className={`text-sm font-semibold ${signed ? "" : "text-tinta-suave"}`}>
-          {signed ? signedLabel : pending}
+          {signed ? signedLabel : pendingLabel}
         </span>
       )}
     </li>

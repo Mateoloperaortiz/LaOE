@@ -40,37 +40,37 @@ function restoreTiles(run: Game2048StartedView, saved: unknown): LiveTiles {
 }
 
 export function useTiles(onSessionExpired: () => void) {
-  const c = useGame("2048", onSessionExpired);
-  const { locked } = c;
+  const controller = useGame("2048", onSessionExpired);
+  const { locked } = controller;
   const [finished, setFinished] = useState<Game2048RunView | null>(null);
-  const run = c.day?.open;
+  const run = controller.day?.open;
   const [live, setLive] = useSavedRun("2048", GAME2048_RULES_VERSION, run, restoreTiles);
   function finish(board: LiveTiles) {
-    c.send<Game2048Result>(
+    controller.send<Game2048Result>(
       "finish",
       { runId: board.run.id, moves: board.moves, requestId: randomUUID() },
       (result) => {
         clearGame("2048");
         setLive(null);
-        c.updateDay((day) => ({
+        controller.updateDay((day) => ({
           ...day,
           open: null,
           best: result.ok ? Math.max(day.best, result.run.score) : day.best,
           credited: result.ok && result.run.points > 0 ? result.run : day.credited,
         }));
         if (result.ok) setFinished(result.run);
-        else c.setMessage(t(tilesError[result.reason]));
+        else controller.setMessage(t(tilesError[result.reason]));
       },
     );
   }
   function begin() {
-    c.send<Game2048StartResult>("start", { requestId: randomUUID() }, (result) => {
+    controller.send<Game2048StartResult>("start", { requestId: randomUUID() }, (result) => {
       if (!result.ok) {
-        c.setMessage(t(tilesError[result.reason]));
+        controller.setMessage(t(tilesError[result.reason]));
         return;
       }
       setFinished(null);
-      c.updateDay((day) => ({ ...day, open: result.run }));
+      controller.updateDay((day) => ({ ...day, open: result.run }));
       if (result.run.rulesVersion === GAME2048_RULES_VERSION) {
         setLive({
           run: result.run,
@@ -82,7 +82,7 @@ export function useTiles(onSessionExpired: () => void) {
     });
   }
   function move(direction: Game2048Move) {
-    if (!live || live.resuming || locked || c.day?.availability !== "AVAILABLE") return;
+    if (!live || live.resuming || locked || controller.day?.availability !== "AVAILABLE") return;
     const state = applyGame2048Move(live.state, direction);
     if (!state) return;
     const next = { ...live, state, moves: live.moves + direction };
@@ -96,11 +96,11 @@ export function useTiles(onSessionExpired: () => void) {
     if (game2048Finished(live.state)) finish(live);
   }
   return {
-    controller: c,
+    controller: controller,
     locked,
     run,
     live,
-    done: finished?.day === c.day?.day ? finished : null,
+    done: finished?.day === controller.day?.day ? finished : null,
     playing: !!live && !live.resuming && !locked,
     begin,
     resume,

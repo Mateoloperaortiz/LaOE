@@ -16,9 +16,8 @@ import {
 } from "@/modules/people";
 import { recordIdSchema } from "@/shared/lib/record-id";
 
-// Mesa directiva de una edición (ADR-060): ADMIN registra el resultado de la elección de la
-// Asamblea; el cargo queda en el término que contiene la fecha de la edición, y si ese término
-// todavía no existe no se nombra (ADR-118).
+// El cargo queda en el término que contiene la fecha de la edición; si todavía no existe, no se
+// nombra (ADR-118).
 
 const addSchema = z.object({
   eventId: recordIdSchema,

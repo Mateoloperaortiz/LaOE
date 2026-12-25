@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SelectField } from "@/app/admin/_kit/fields";
 import { memberOptions } from "@/app/admin/_kit/members";
 import type { BaseRow, StaffRow, SupportRow } from "@/modules/competition";
-import { ImportarPersonal } from "@/modules/competition/components/ImportarPersonal";
+import { ImportStaff } from "@/modules/competition/components/ImportarPersonal";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { importStaffAction } from "../actions";
@@ -19,7 +19,6 @@ type StaffTables = {
   withPassword: ReadonlySet<string>;
 };
 
-/** Una persona del personal con su botón para quitarla. */
 function RemovablePerson({
   context,
   name,
@@ -63,7 +62,6 @@ function Role({ label, children }: { label: string; children: ReactNode[] }) {
   );
 }
 
-/** Una base con sus líderes y su apoyo por función. */
 function BaseCrew({
   context,
   base,
@@ -77,10 +75,10 @@ function BaseCrew({
   helpers: SupportRow[];
   withPassword: ReadonlySet<string>;
 }) {
-  const [lider, calificador, veedores, vars] = tList("T-3155");
+  const [leader, grader, overseers, vars] = tList("T-3155");
   const supportRoles = [
-    ["GRADER", calificador],
-    ["OVERSEER", veedores],
+    ["GRADER", grader],
+    ["OVERSEER", overseers],
     ["VAR", vars],
   ] as const;
   return (
@@ -92,7 +90,7 @@ function BaseCrew({
         ) : null}
       </p>
       <dl className="m-0 grid grid-cols-1 gap-2 sm:grid-cols-[8rem_1fr]">
-        <Role label={lider}>
+        <Role label={leader}>
           {leaders
             .filter((row) => row.baseId === base.id)
             .map((row) => (
@@ -140,11 +138,11 @@ function DayStaff({
 }) {
   const days = tList("T-3048");
   const dayBases = bases.filter((item) => item.day === day);
-  const ids = new Set(dayBases.map((item) => item.id));
+  const baseIds = new Set(dayBases.map((item) => item.id));
   const leaders = staff.filter(
-    (row) => row.role === "JUDGE" && row.baseId !== null && ids.has(row.baseId),
+    (row) => row.role === "JUDGE" && row.baseId !== null && baseIds.has(row.baseId),
   );
-  const helpers = support.filter((row) => ids.has(row.baseId));
+  const helpers = support.filter((row) => baseIds.has(row.baseId));
   if (leaders.length === 0 && helpers.length === 0) return null;
   const withoutPassword = new Set(
     leaders.filter((row) => !withPassword.has(row.personId)).map((row) => row.personId),
@@ -185,7 +183,7 @@ function DayStaff({
   );
 }
 
-export function Personal({
+export function Staff({
   context,
   tables,
   members,
@@ -200,13 +198,13 @@ export function Personal({
   isAdmin: boolean;
 }) {
   const { staff, support, bases } = tables;
-  const [operador, juez] = tList("T-2827");
-  const [persona, rol, base] = tList("T-2829");
+  const [operator, judge] = tList("T-2827");
+  const [person, role, base] = tList("T-2829");
   const operators = staff.filter((row) => row.role === "OPERATOR");
   return (
     <Section title={tList("T-2805")[3]}>
       {canImport ? (
-        <ImportarPersonal
+        <ImportStaff
           competitionId={context.competitionId}
           action={importStaffAction}
           labels={{
@@ -224,9 +222,9 @@ export function Personal({
           }}
         />
       ) : null}
-      {staff.length > 0 || support.length > 0 ? null : (
+      {staff.length === 0 && support.length === 0 ? (
         <p className="text-tinta-suave">{t("T-2887")}</p>
-      )}
+      ) : null}
       {operators.length > 0 ? (
         <section className="flex flex-col gap-2">
           <h3 className="font-semibold">{t("T-3154")}</h3>
@@ -253,7 +251,7 @@ export function Personal({
       >
         <SelectField
           id="staff-person"
-          label={persona}
+          label={person}
           name="personId"
           required
           blank="—"
@@ -261,12 +259,12 @@ export function Personal({
         />
         <SelectField
           id="staff-role"
-          label={rol}
+          label={role}
           name="role"
           defaultValue="JUDGE"
           options={[
-            { value: "JUDGE", label: juez },
-            { value: "OPERATOR", label: operador },
+            { value: "JUDGE", label: judge },
+            { value: "OPERATOR", label: operator },
           ]}
         />
         <SelectField

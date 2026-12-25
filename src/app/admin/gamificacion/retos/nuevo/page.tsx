@@ -18,7 +18,7 @@ import { saveChallengeAction } from "../actions";
 
 export const metadata: Metadata = { title: t("T-2503") };
 
-export default async function NuevoRetoPage({
+export default async function NewChallengePage({
   searchParams,
 }: PageProps<"/admin/gamificacion/retos/nuevo">) {
   await requireAdminActor("/admin/gamificacion/retos/nuevo");

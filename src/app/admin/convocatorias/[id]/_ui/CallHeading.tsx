@@ -30,8 +30,8 @@ export function CallHeading({
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-display-lg">{call.title}</h1>
-        <Insignia fondo={status.badge}>{status.text}</Insignia>
-        <Insignia fondo="sky">
+        <Insignia background={status.badge}>{status.text}</Insignia>
+        <Insignia background="sky">
           {tLabels("T-1018", CALL_SELECTIONS)[call.selection] ?? call.selection}
         </Insignia>
       </div>

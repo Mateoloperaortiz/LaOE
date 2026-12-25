@@ -37,17 +37,7 @@ export const BOARD_APPOINTMENT_KINDS: readonly AppointmentKind[] = APPOINTMENT_K
 
 export const appointmentInputSchema = z
   .object({
-    kind: z.enum([
-      "PRESIDENT",
-      "VP_GH",
-      "VP_PUBLIC_RELATIONS",
-      "VP_ADMIN",
-      "VP_FINANCE",
-      "VP_COMMUNICATIONS",
-      "GH_HEAD",
-      "GH_DIRECTOR",
-      "OTHER",
-    ]),
+    kind: z.enum(APPOINTMENT_KINDS).exclude(["MACROEVENT_DIRECTOR"]),
     termId: z.string().trim().min(1),
     committeeId: z.string().trim().min(1).optional(),
     title: z.string().trim().max(80).optional(),
@@ -398,10 +388,15 @@ export async function addMacroeventDirector(
     throw new DomainError(t("T-2351"), "roleCode");
   }
   await lockMacroeventGovernance(ctx.tx, edition.eventId);
-  const [titularTomado, codireccionTomada, soloActivos, yaEnLaMesa] = tList("T-2271");
+  const [
+    holderTakenMessage,
+    coDirectionTakenMessage,
+    activeOnlyMessage,
+    alreadyOnMacroeventBoardMessage,
+  ] = tList("T-2271");
   const member = await getMembershipRef(input.personId, ctx.tx);
   if (member?.status !== "ACTIVE") {
-    throw new DomainError(soloActivos);
+    throw new DomainError(activeOnlyMessage);
   }
   const current = await ctx.tx
     .select({
@@ -412,12 +407,12 @@ export async function addMacroeventDirector(
     .from(appointment)
     .where(eq(appointment.editionId, input.editionId));
   if (current.some((row) => row.personId === input.personId)) {
-    throw new DomainError(yaEnLaMesa);
+    throw new DomainError(alreadyOnMacroeventBoardMessage);
   }
   if (
     current.some((row) => row.roleCode === input.roleCode && row.coDirector === input.coDirector)
   ) {
-    throw new DomainError(input.coDirector ? codireccionTomada : titularTomado);
+    throw new DomainError(input.coDirector ? coDirectionTakenMessage : holderTakenMessage);
   }
   await assertNoInhabilities(ctx, {
     personId: input.personId,

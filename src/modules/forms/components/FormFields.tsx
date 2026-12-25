@@ -14,10 +14,6 @@ interface FieldLabels {
 const defaultInputClass =
   "w-full rounded-xl border border-borde bg-fondo px-3 py-2 text-base text-tinta focus:outline-none focus:ring-2 focus:ring-oe-blue";
 
-function readString(value: unknown): string {
-  return typeof value === "string" ? value : "";
-}
-
 function RatingScale({
   id,
   name,
@@ -245,7 +241,7 @@ function FieldItem({
         name={name}
         className={inputClass}
         required={field.required}
-        defaultValue={readString(value)}
+        defaultValue={typeof value === "string" ? value : ""}
         aria-describedby={describedBy}
         aria-invalid={invalid}
       />

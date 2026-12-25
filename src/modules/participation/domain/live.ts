@@ -15,7 +15,6 @@ import { rotatingCodeAt, secondsUntilRotation } from "./rotating-code-pure";
 // Contador en vivo de la consola (ADR-035): un JSON que el cliente pide cada pocos segundos, con el
 // QR regenerado en servidor para que embeba el código rotativo vigente.
 
-/** Cuántos registros recientes lista la consola. */
 const RECENT_SHOWN = 10;
 
 interface LiveCheckIn {
@@ -46,7 +45,6 @@ export function checkInLink(publicId: string, code: string | null): string {
   return url.toString();
 }
 
-/** Lo que el snapshot toma de la ocasión. */
 type LiveOccasion = Pick<
   OccasionRow,
   "id" | "publicId" | "status" | "requireRotatingCode" | "rotatingSecret"

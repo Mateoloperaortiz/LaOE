@@ -22,7 +22,8 @@ interface Audience {
 
 async function loadAudience(termId: string): Promise<Audience> {
   const [members, roster] = await Promise.all([listActiveMemberRefs(true), listTermRoster(termId)]);
-  const eligible = new Set(members.filter((item) => !item.anonymized).map((item) => item.personId));
+  const reachable = members.filter((item) => !item.anonymized);
+  const eligible = new Set(reachable.map((item) => item.personId));
   const byCommittee = new Map<string, Set<string>>();
   for (const row of roster) {
     if (row.leftAt !== null || !eligible.has(row.personId)) {
@@ -34,8 +35,8 @@ async function loadAudience(termId: string): Promise<Audience> {
   }
   return {
     all: [...eligible],
-    newMembers: members
-      .filter((item) => !item.anonymized && item.firstTermId === termId)
+    newMembers: reachable
+      .filter((item) => item.firstTermId === termId)
       .map((item) => item.personId),
     byCommittee,
   };
@@ -49,20 +50,20 @@ function audienceFor(occasion: OccasionRow, audience: Audience): string[] {
 }
 
 function textFor(due: DueReminder, occasion: OccasionRow, committeeName: string): string {
-  const hora = formatTime(occasion.startsAt);
-  const lugar = occasion.location;
+  const time = formatTime(occasion.startsAt);
+  const location = occasion.location;
   switch (due.slot) {
     case "TODAY":
       return t("T-182", {
         actividad: occasion.title,
-        hora,
-        lugar,
+        hora: time,
+        lugar: location,
         apertura: formatTime(occasion.checkInOpensAt),
       });
     case "MEETING_EVE":
-      return t("T-193", { comité: committeeName || occasion.title, hora, lugar });
+      return t("T-193", { comité: committeeName || occasion.title, hora: time, lugar: location });
     default:
-      return t("T-183", { día: formatDate(occasion.startsAt), hora, lugar });
+      return t("T-183", { día: formatDate(occasion.startsAt), hora: time, lugar: location });
   }
 }
 

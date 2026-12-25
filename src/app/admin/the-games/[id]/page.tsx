@@ -27,7 +27,7 @@ import {
   THE_GAMES_ROLE_CODE,
   validateSchedule,
 } from "@/modules/competition";
-import { Actualizador } from "@/modules/competition/components/Actualizador";
+import { AutoRefresh } from "@/modules/competition/components/Actualizador";
 import { listFormOptions } from "@/modules/forms";
 import { type Actor, listPeopleWithPassword } from "@/modules/identity";
 import { isMacroeventDirector, listActiveMemberRefs } from "@/modules/people";
@@ -35,17 +35,17 @@ import { SectionNav } from "@/shared/admin-kit/SectionNav";
 import { t, tLabels } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
-import { Anuncios, Apuestas } from "./_ui/Community";
+import { Announcements, Markets } from "./_ui/Community";
 import { Extras } from "./_ui/Extras";
-import { Poderes } from "./_ui/Powers";
-import { Resultados } from "./_ui/Results";
-import { Rotaciones } from "./_ui/Rotations";
-import { Bases, Resumen } from "./_ui/Setup";
-import { Personal } from "./_ui/Staff";
-import { OperationsRoom, Posiciones } from "./_ui/Standings";
+import { Powers } from "./_ui/Powers";
+import { Results } from "./_ui/Results";
+import { Rotations } from "./_ui/Rotations";
+import { Bases, Summary } from "./_ui/Setup";
+import { Staff } from "./_ui/Staff";
+import { OperationsRoom, StandingsPanel } from "./_ui/Standings";
 import type { PanelContext } from "./_ui/shared";
-import { Equipos } from "./_ui/Teams";
-import { Seguimiento } from "./_ui/Tracking";
+import { Teams } from "./_ui/Teams";
+import { Tracking } from "./_ui/Tracking";
 
 // Panel del operador de The Games (ADR-089, ADR-091): una pestaña por área, como la ficha de un
 // macroevento. Solo se leen los datos de la pestaña abierta. Seguimiento va de última (ADR-105).
@@ -89,7 +89,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
       listFormOptions(),
     ]);
     return (
-      <Resumen
+      <Summary
         context={context}
         competition={competition}
         counts={{ teams: teams.length, bases: bases.length, rotations: rotations.length }}
@@ -105,7 +105,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
       listCaptains(id),
     ]);
     return (
-      <Equipos
+      <Teams
         context={context}
         teams={teams}
         candidates={candidates}
@@ -118,7 +118,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
   },
   bases: async ({ id, context }) => <Bases context={context} bases={await listBases(id)} />,
   personal: async ({ id, actor, competition, context }) => {
-    const [staff, support, bases, members, director] = await Promise.all([
+    const [staff, support, bases, members, isDirector] = await Promise.all([
       listStaff(id),
       listSupport(id),
       listBases(id),
@@ -132,11 +132,11 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
       ...new Set(staff.filter((row) => row.role === "JUDGE").map((row) => row.personId)),
     ]);
     return (
-      <Personal
+      <Staff
         context={context}
         tables={{ staff, support, bases, withPassword }}
         members={selectableMembers(members)}
-        canImport={actor.isAdmin || director}
+        canImport={actor.isAdmin || isDirector}
         isAdmin={actor.isAdmin}
       />
     );
@@ -151,7 +151,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
       rotationId ? getRotation(id, rotationId) : null,
     ]);
     return (
-      <Rotaciones
+      <Rotations
         context={context}
         rotations={rotations}
         selected={selected}
@@ -169,8 +169,8 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
     ]);
     return (
       <>
-        <Actualizador intervalMs={15_000} />
-        <Resultados context={context} current={current} pending={pending} serverNow={serverNow} />
+        <AutoRefresh intervalMs={15_000} />
+        <Results context={context} current={current} pending={pending} serverNow={serverNow} />
       </>
     );
   },
@@ -179,7 +179,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
     return (
       <>
         <OperationsRoom competition={competition} standings={standings} />
-        <Posiciones
+        <StandingsPanel
           context={context}
           standings={standings}
           scope={single(search.alcance)}
@@ -197,7 +197,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
     return <Extras context={context} extras={extras} teams={teams} ledger={ledger} />;
   },
   anuncios: async ({ id, context }) => (
-    <Anuncios context={context} announcements={await listAnnouncements(id)} />
+    <Announcements context={context} announcements={await listAnnouncements(id)} />
   ),
   apuestas: async ({ id, competition, context }) => {
     const [markets, teams, balances] = await Promise.all([
@@ -206,7 +206,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
       creditBalances(id),
     ]);
     return (
-      <Apuestas
+      <Markets
         context={context}
         competition={competition}
         markets={markets}
@@ -215,16 +215,14 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
       />
     );
   },
-  poderes: async ({ id, context }) => (
-    <Poderes context={context} board={await listPowerBoard(id)} />
-  ),
+  poderes: async ({ id, context }) => <Powers context={context} board={await listPowerBoard(id)} />,
   seguimiento: async ({ id, search }) => {
-    const jornada = single(search.jornada);
-    const day = jornada === "1" ? 1 : jornada === "2" ? 2 : null;
+    const requestedDay = single(search.jornada);
+    const day = ([1, 2] as const).find((value) => String(value) === requestedDay) ?? null;
     return (
       <>
-        <Actualizador intervalMs={15_000} />
-        <Seguimiento tracker={await getRecordingTracker(id, day)} />
+        <AutoRefresh intervalMs={15_000} />
+        <Tracking tracker={await getRecordingTracker(id, day)} />
       </>
     );
   },
@@ -249,6 +247,7 @@ export default async function CompetitionPage({
   }));
   const serverNow = new Date().toISOString();
   const statusLabel = tLabels("T-2804", COMPETITION_STATUSES)[competition.status];
+  const notice = single(search.aviso);
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -265,9 +264,9 @@ export default async function CompetitionPage({
       {single(search.guardado) === "1" ? (
         <output className="rounded-xl border border-borde px-4 py-3">{t("T-259")}</output>
       ) : null}
-      {single(search.aviso) ? (
+      {notice ? (
         <output className="rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
-          {single(search.aviso)}
+          {notice}
         </output>
       ) : null}
       <ErrorNotice look="small">{single(search.error)}</ErrorNotice>

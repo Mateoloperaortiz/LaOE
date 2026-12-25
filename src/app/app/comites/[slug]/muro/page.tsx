@@ -16,7 +16,7 @@ import { ApplauseForm } from "./_ui/ApplauseForm";
 
 export const metadata: Metadata = { title: tList("T-4972")[3] };
 
-export default async function MuroPage({
+export default async function CommitteeWallPage({
   params,
   searchParams,
 }: PageProps<"/app/comites/[slug]/muro">) {
@@ -49,7 +49,7 @@ export default async function MuroPage({
             {goals.map((goal) => (
               <li key={goal.id} className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4">
                 <GoalProgress goal={goal} />
-                {goal.done ? <MomentoExito clave={`meta:${goal.id}`} tamano="md" /> : null}
+                {goal.done ? <MomentoExito momentKey={`meta:${goal.id}`} size="md" /> : null}
               </li>
             ))}
           </ul>

@@ -4,8 +4,8 @@ import { t, tLabels } from "@/shared/copy";
 import { mediaUrl } from "@/shared/lib/media";
 import { initials } from "./initials";
 
-// Tarjeta de una persona en el directorio y en los comités internos: nombre, foto con consentimiento
-// (o iniciales), comités con cargo y cargos de junta. Nunca correos ni celulares.
+// La tarjeta de una persona en el directorio y en los comités internos: nunca lleva correos ni
+// celulares, y la foto solo con consentimiento.
 
 const STATUS_CODES = [
   "ACTIVE",
@@ -14,12 +14,12 @@ const STATUS_CODES = [
   "INACTIVE",
 ] as const satisfies readonly MembershipStatus[];
 
-export function estadoEtiqueta(status: MembershipStatus): string {
+export function statusLabel(status: MembershipStatus): string {
   return tLabels("T-381", STATUS_CODES)[status] ?? status;
 }
 
 /** "{cargos} de {comité}" (T-370): todos los cargos vivos, con codirección; Miembro si no hay ninguno. */
-export function cargoEnComite(
+export function roleInCommittee(
   item: { roleLabel: string; roles: readonly RoleView[] },
   committeeName: string,
 ): string {
@@ -43,7 +43,7 @@ function BadgeList({
     <ul aria-label={label} className="flex list-none flex-wrap gap-2 p-0">
       {items.map((item) => (
         <li key={item}>
-          <Insignia fondo={color}>{item}</Insignia>
+          <Insignia background={color}>{item}</Insignia>
         </li>
       ))}
     </ul>
@@ -51,12 +51,12 @@ function BadgeList({
 }
 
 type Props = {
-  nombre: string;
-  fotoId: string | null;
-  estado: MembershipStatus;
+  name: string;
+  photoId: string | null;
+  status: MembershipStatus;
   /** Líneas ya formateadas, por ejemplo "General de A3". */
-  comites: string[];
-  cargos: string[];
+  committees: string[];
+  appointments: string[];
   equipos?: string[];
   /** Reconocimientos publicados ("Destacado de agosto"), solo con consentimiento de directorio. */
   insignias?: string[];
@@ -64,24 +64,24 @@ type Props = {
   destacadas?: string[];
 };
 
-export function PersonaTarjeta({
-  nombre,
-  fotoId,
-  estado,
-  comites,
-  cargos,
-  equipos = [],
-  insignias = [],
-  destacadas = [],
+export function PersonCard({
+  name,
+  photoId,
+  status,
+  committees,
+  appointments,
+  equipos: teams = [],
+  insignias: recognitions = [],
+  destacadas: featuredBadges = [],
 }: Props) {
   return (
     <article className="member-directory-card flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">
       <div className="flex items-center gap-4">
-        {fotoId ? (
+        {photoId ? (
           // biome-ignore lint/performance/noImgElement: ADR-022, los bytes no atraviesan la app
           <img
-            src={mediaUrl(fotoId, 480)}
-            alt={t("T-388", { nombre })}
+            src={mediaUrl(photoId, 480)}
+            alt={t("T-388", { nombre: name })}
             width={56}
             height={56}
             loading="lazy"
@@ -92,35 +92,35 @@ export function PersonaTarjeta({
             aria-hidden="true"
             className="flex size-14 shrink-0 items-center justify-center rounded-full bg-oe-blue-soft font-bold text-oe-navy"
           >
-            {initials(nombre)}
+            {initials(name)}
           </span>
         )}
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="text-display-md leading-tight">{nombre}</h3>
-          {estado !== "ACTIVE" ? (
+          <h3 className="text-display-md leading-tight">{name}</h3>
+          {status !== "ACTIVE" ? (
             <span>
-              <Insignia fondo="amarillo">{estadoEtiqueta(estado)}</Insignia>
+              <Insignia background="amarillo">{statusLabel(status)}</Insignia>
             </span>
           ) : null}
         </div>
       </div>
-      <BadgeList items={comites} color="sky" />
-      <BadgeList items={insignias} color="naranja" />
-      <BadgeList items={destacadas} color="azul" label={t("T-2502")} />
-      {equipos.length ? (
+      <BadgeList items={committees} color="sky" />
+      <BadgeList items={recognitions} color="naranja" />
+      <BadgeList items={featuredBadges} color="azul" label={t("T-2502")} />
+      {teams.length ? (
         <div className="flex flex-col gap-1">
           <p className="eyebrow text-xs text-tinta-suave">{t("T-2383")}</p>
           <ul className="m-0 list-none space-y-1 p-0 text-sm">
-            {equipos.map((line) => (
+            {teams.map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
         </div>
       ) : null}
-      {cargos.length > 0 ? (
+      {appointments.length > 0 ? (
         <div className="flex flex-col gap-1">
           <p className="eyebrow text-xs text-tinta-suave">{t("T-374")}</p>
-          <BadgeList items={cargos} color="amarillo" />
+          <BadgeList items={appointments} color="amarillo" />
         </div>
       ) : null}
     </article>

@@ -29,7 +29,7 @@ export function initialEntryStatus(
   if (selection === "MANUAL") {
     return "APPLIED";
   }
-  return capacity === null || accepted < capacity ? "ACCEPTED" : "WAITLISTED";
+  return hasRoom(capacity, accepted) ? "ACCEPTED" : "WAITLISTED";
 }
 
 /** Aceptar a alguien exige cupo libre (T-1024); sin cupo fijo siempre hay lugar. */

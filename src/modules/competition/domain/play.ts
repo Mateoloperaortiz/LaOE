@@ -74,14 +74,14 @@ async function buildRounds(
   ctx: CommandContext,
   competitionId: string,
   { day, rotations }: { day: Day; rotations: number },
-  n: number,
+  baseCount: number,
 ): Promise<SeedPairing[][]> {
   try {
-    if (day === 1) return dayOneRounds(n, rotations);
-    const dayOne = (await dayRotations(ctx, competitionId, 1)).length;
-    return dayTwoRounds(n, Math.min(Math.max(dayOne, 1), n), rotations);
+    if (day === 1) return dayOneRounds(baseCount, rotations);
+    const dayOneRotations = (await dayRotations(ctx, competitionId, 1)).length;
+    return dayTwoRounds(baseCount, Math.min(Math.max(dayOneRotations, 1), baseCount), rotations);
   } catch {
-    throw new DomainError(t("T-2893", { bases: n, dia: day }));
+    throw new DomainError(t("T-2893", { bases: baseCount, dia: day }));
   }
 }
 
@@ -114,19 +114,24 @@ export async function generateDaySchedule(
       and(eq(competitionBase.competitionId, competitionId), eq(competitionBase.day, input.day)),
     )
     .orderBy(asc(competitionBase.orderIndex));
-  const n = bases.length;
-  if (n < 3 || n % 2 === 0 || teams.length !== 2 * n || input.rotations > n) {
+  const baseCount = bases.length;
+  if (
+    baseCount < 3 ||
+    baseCount % 2 === 0 ||
+    teams.length !== 2 * baseCount ||
+    input.rotations > baseCount
+  ) {
     throw new DomainError(
       t("T-2770", {
         dia: input.day,
-        equipos: 2 * Math.max(n, 1),
-        bases: n,
+        equipos: 2 * Math.max(baseCount, 1),
+        bases: baseCount,
         hayEquipos: teams.length,
-        hayBases: n,
+        hayBases: baseCount,
       }),
     );
   }
-  const seeds = await buildRounds(ctx, competitionId, input, n);
+  const seeds = await buildRounds(ctx, competitionId, input, baseCount);
   let matchups = 0;
   for (const [index, round] of seeds.entries()) {
     const rotation = await writtenRow(
@@ -346,9 +351,10 @@ export async function startRotation(
   if (rotation.status === "ACTIVE") return;
   const active = await activeRotation(ctx, competitionId);
   if (active) throw new DomainError(t("T-2773"));
-  const startsAt = rotation.status === "CLOSED" && rotation.startsAt ? rotation.startsAt : now;
+  const reopening = rotation.status === "CLOSED";
+  const startsAt = reopening && rotation.startsAt ? rotation.startsAt : now;
   const endsAt =
-    rotation.status === "CLOSED" && rotation.endsAt && rotation.endsAt > now
+    reopening && rotation.endsAt && rotation.endsAt > now
       ? rotation.endsAt
       : new Date(now.getTime() + rotation.plannedSeconds * 1000);
   await ctx.tx
@@ -362,8 +368,7 @@ export async function startRotation(
     })
     .where(eq(competitionRotation.id, rotationId));
   await ctx.audit({
-    action:
-      rotation.status === "CLOSED" ? "competition.rotation.reopen" : "competition.rotation.start",
+    action: reopening ? "competition.rotation.reopen" : "competition.rotation.start",
     entityType: "competition_rotation",
     entityId: rotationId,
     after: { startsAt, endsAt },

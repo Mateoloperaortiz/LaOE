@@ -42,8 +42,8 @@ export default async function LedgerPage({ searchParams }: PageProps<"/admin/led
     q: single(search.q).trim(),
   };
   const { personId, termId, kind, q } = query;
-  const accion = single(search.accion);
-  const entrada = single(search.entrada);
+  const action = single(search.accion);
+  const entryId = single(search.entrada);
   const page = pageOf(search);
 
   const [terms, found, ledger] = await Promise.all([
@@ -65,8 +65,9 @@ export default async function LedgerPage({ searchParams }: PageProps<"/admin/led
   const totalPages = Math.max(1, Math.ceil(ledger.total / PAGE_SIZE));
   const hrefFor = ledgerLinks(query, page);
   const backHref = hrefFor({});
-  if (page > totalPages) redirect(hrefFor({ pagina: String(totalPages), accion, entrada }));
-  const toReverse = entrada ? ledger.rows.find((row) => row.id === entrada) : undefined;
+  if (page > totalPages)
+    redirect(hrefFor({ pagina: String(totalPages), accion: action, entrada: entryId }));
+  const toReverse = ledger.rows.find((row) => row.id === entryId);
   const error = single(search.error);
 
   return (
@@ -85,7 +86,7 @@ export default async function LedgerPage({ searchParams }: PageProps<"/admin/led
         totalPages={totalPages}
         hrefFor={(n) => hrefFor({ pagina: String(n) })}
       />
-      {accion === "ajustar" && personId ? (
+      {action === "ajustar" && personId ? (
         <AdjustPanel
           person={{ id: personId, name: nameOf(personId) }}
           termId={termId}
@@ -93,7 +94,7 @@ export default async function LedgerPage({ searchParams }: PageProps<"/admin/led
           back={backHref}
         />
       ) : null}
-      {accion === "revertir" && toReverse ? (
+      {action === "revertir" && toReverse ? (
         <ReversePanel entry={toReverse} name={nameOf(toReverse.personId)} back={backHref} />
       ) : null}
     </div>

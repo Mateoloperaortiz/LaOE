@@ -18,14 +18,14 @@ export default async function Page({ searchParams }: PageProps<"/admin/permanenc
   await requireAdminActor("/admin/permanencia/grupos");
   const search = await searchParams;
   const { term } = await resolveTerm(search.termId);
-  const sembrados = single(search.sembrados);
+  const createdCount = single(search.sembrados);
   return (
     <div className="flex flex-col gap-8">
       <ResourcePage resource={workGroupsResource} searchParams={search} />
       {term ? (
         <section className="flex flex-wrap items-center gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
           <DoneNotice look="box">
-            {sembrados ? t("T-756", { n: sembrados, término: single(search.termino) }) : null}
+            {createdCount ? t("T-756", { n: createdCount, término: single(search.termino) }) : null}
           </DoneNotice>
           <RecordForm
             action={seedWorkCommitteesAction}

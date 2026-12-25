@@ -19,7 +19,7 @@ vi.mock("@/modules/content", () => ({
   Imagen: ({ alt }: { alt: string }) => createElement("img", { alt }),
 }));
 
-const { PortadaTitular } = await import("@/app/(public)/_ui/PortadaTitular");
+const { HomeHero: PortadaTitular } = await import("@/app/(public)/_ui/PortadaTitular");
 
 const nextEdition = {
   id: "edicion-sintetica",
@@ -50,10 +50,10 @@ function text(html: string, opening: string): string {
 describe("PortadaTitular", () => {
   it("con la convocatoria abierta invita a postularse y dice hasta cuándo", () => {
     const html = draw({
-      momento: { tipo: "convocatoria" },
-      admision: { slug: "admision-sintetica", closesAt: new Date("2026-03-20T23:00:00Z") },
-      proximo: nextEdition,
-      portadaProximo: null,
+      moment: { tipo: "convocatoria" },
+      admission: { slug: "admision-sintetica", closesAt: new Date("2026-03-20T23:00:00Z") },
+      nextEdition: nextEdition,
+      nextCover: null,
     });
     expect(text(html, "h1")).toBe(t("T-025"));
     expect(html).toContain('href="/f/admision-sintetica"');
@@ -65,10 +65,10 @@ describe("PortadaTitular", () => {
 
   it("sin fecha de cierre no promete una", () => {
     const html = draw({
-      momento: { tipo: "convocatoria" },
-      admision: { slug: "admision-sintetica", closesAt: null },
-      proximo: null,
-      portadaProximo: null,
+      moment: { tipo: "convocatoria" },
+      admission: { slug: "admision-sintetica", closesAt: null },
+      nextEdition: null,
+      nextCover: null,
     });
     const [, closesAt] = tList("T-5034");
     expect(html).not.toContain(closesAt.split(" {")[0]);
@@ -77,10 +77,10 @@ describe("PortadaTitular", () => {
   it("en semana de evento el titular es la edición, con su enlace y cuánto falta", () => {
     const [missing, diasEafit, missingOne, day, isDay, today] = tList("T-5036");
     const html = draw({
-      momento: { tipo: "evento", dias: 3 },
-      admision: null,
-      proximo: nextEdition,
-      portadaProximo: null,
+      moment: { tipo: "evento", dias: 3 },
+      admission: null,
+      nextEdition: nextEdition,
+      nextCover: null,
     });
     expect(text(html, "h1")).toBe("Edición sintética");
     expect(html).toContain('href="/eventos/evento-sintetico/sintetica"');
@@ -89,27 +89,27 @@ describe("PortadaTitular", () => {
     expect(text(html, 'p class="portal-sello-redondo"')).toBe(`${missing} 3 ${diasEafit}`);
 
     const tomorrow = draw({
-      momento: { tipo: "evento", dias: 1 },
-      admision: null,
-      proximo: nextEdition,
-      portadaProximo: null,
+      moment: { tipo: "evento", dias: 1 },
+      admission: null,
+      nextEdition: nextEdition,
+      nextCover: null,
     });
     expect(text(tomorrow, 'p class="portal-sello-redondo"')).toBe(`${missingOne} 1 ${day}`);
     const now = draw({
-      momento: { tipo: "evento", dias: 0 },
-      admision: null,
-      proximo: nextEdition,
-      portadaProximo: null,
+      moment: { tipo: "evento", dias: 0 },
+      admission: null,
+      nextEdition: nextEdition,
+      nextCover: null,
     });
     expect(text(now, 'p class="portal-sello-redondo"')).toBe(`${isDay} ${today}`);
   });
 
   it("el resto del semestre muestra el lema y lleva a cómo unirse", () => {
     const html = draw({
-      momento: { tipo: "semestre" },
-      admision: null,
-      proximo: nextEdition,
-      portadaProximo: null,
+      moment: { tipo: "semestre" },
+      admission: null,
+      nextEdition: nextEdition,
+      nextCover: null,
     });
     expect(text(html, "h1")).toBe(t("T-002"));
     expect(html).toContain('href="/unirse"');

@@ -56,7 +56,7 @@ type Viewer = {
 
 const arrived = (at: Date) => ({ kind: "arrived" as const, at });
 
-const avalItem = (
+const approvalItem = (
   row: { id: string; requestedAt: Date },
   title: string,
   detail: string | null,
@@ -119,7 +119,7 @@ async function itemsIf<Row>(
 }
 
 /** Lo que decide cada cargo de la junta (ADR-195), con los eventos de más riesgo de primeros. */
-async function avalesSection({ roles, now }: Viewer): Promise<DeskSection[]> {
+async function approvalsSection({ roles, now }: Viewer): Promise<DeskSection[]> {
   const personId = roles.actor.personId;
   const president = decidesAs(roles, "PRESIDENT");
   const gh = decidesAs(roles, "VP_GH");
@@ -129,13 +129,13 @@ async function avalesSection({ roles, now }: Viewer): Promise<DeskSection[]> {
       president,
       async () => (await listEventApprovals({ status: "PENDING" })).toSorted(byRisk),
       (row) => ({
-        ...avalItem(row, row.title, row.committeeName, `/admin/avales?aval=${row.id}`),
+        ...approvalItem(row, row.title, row.committeeName, `/admin/avales?aval=${row.id}`),
         risk: row.riskLevel,
       }),
     ),
     finance ? pendingEditionReviews(personId, now) : [],
     itemsIf(finance, pendingFinancialApprovals, (row) =>
-      avalItem(
+      approvalItem(
         row,
         proposalTitle(row.proposal),
         row.committeeName,
@@ -145,18 +145,18 @@ async function avalesSection({ roles, now }: Viewer): Promise<DeskSection[]> {
     itemsIf(
       finance || president,
       () => listContracts({ pendingOnly: true }),
-      (row) => avalItem(row, row.title, row.scopeName, `/admin/avales?contrato=${row.id}`),
+      (row) => approvalItem(row, row.title, row.scopeName, `/admin/avales?contrato=${row.id}`),
     ),
     itemsIf(
       roles.managesInventory,
       () => spaceBookingsFor(personId, true),
-      (row) => avalItem(row, row.name, row.scopeLabel, `/app/coordinacion#${row.id}`),
+      (row) => approvalItem(row, row.name, row.scopeLabel, `/app/coordinacion#${row.id}`),
     ),
     itemsIf(
       decidesAs(roles, "VP_GH", "VP_ADMIN"),
       () => reportedConflictsFor(personId, true),
       (row) =>
-        avalItem(
+        approvalItem(
           row,
           `${row.firstTitle} · ${row.secondTitle}`,
           row.attempts,
@@ -166,18 +166,19 @@ async function avalesSection({ roles, now }: Viewer): Promise<DeskSection[]> {
     itemsIf(
       roles.managesInventory,
       () => listLoanApprovals({ pendingOnly: true }),
-      (row) => avalItem(row, row.title, row.scopeLabel, `/admin/inventario/prestamos#${row.id}`),
+      (row) =>
+        approvalItem(row, row.title, row.scopeLabel, `/admin/inventario/prestamos#${row.id}`),
     ),
     itemsIf(
       decidesAs(roles, "VP_COMMUNICATIONS"),
       () => listCreativeApprovals({ pendingOnly: true }),
-      (row) => avalItem(row, row.title, row.committeeName, `/admin/avales?pieza=${row.id}`),
+      (row) => approvalItem(row, row.title, row.committeeName, `/admin/avales?pieza=${row.id}`),
     ),
     itemsIf(
       gh,
       () => pendingCandidacies(now),
       (row) =>
-        avalItem(
+        approvalItem(
           row,
           row.personName,
           `${row.roleLabel} · ${row.committeeName}`,
@@ -355,7 +356,7 @@ export const loadDesk = cache(async (): Promise<Desk> => {
   const viewer = { roles, term: await getCurrentTerm(), now: new Date() };
   const sections = await Promise.all([
     tasksSection(viewer),
-    avalesSection(viewer),
+    approvalsSection(viewer),
     requestsSection(viewer),
     excusesSection(viewer),
     reviewsSection(viewer),

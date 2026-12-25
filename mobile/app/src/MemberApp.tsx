@@ -60,15 +60,15 @@ function tabsFor(access: Member["access"]): Tab[] {
 type NavigationActions = {
   refreshSidePane: () => void;
   syncSports: () => void;
-  open: (p: string) => void;
+  open: (path: string) => void;
   refreshMember: () => Promise<void>;
   logout: () => Promise<void>;
-  expired: () => void;
+  onSessionExpired: () => void;
 };
 const Actions = createContext<NavigationActions | null>(null);
 const gamePaths = ["wordle", "panal", "2048", "sudoku", "color"] as const;
 function Destination({ route }: NativeStackScreenProps<StackParams, keyof StackParams>) {
-  const { open, refreshMember, logout, expired, syncSports, refreshSidePane } =
+  const { open, refreshMember, logout, onSessionExpired, syncSports, refreshSidePane } =
     useContext(Actions)!;
   const focused = useIsFocused();
   const { width, height } = useWindowDimensions();
@@ -81,7 +81,7 @@ function Destination({ route }: NativeStackScreenProps<StackParams, keyof StackP
         {sport ? (
           <SportsScreen key={path} id={sport[1]} focused={focused} open={open} sync={syncSports} />
         ) : game ? (
-          <GameScreen game={game} onSessionExpired={expired} />
+          <GameScreen game={game} onSessionExpired={onSessionExpired} />
         ) : (
           <ScreenView
             key={path}
@@ -102,18 +102,18 @@ export function MemberApp({
   syncSports,
   member,
   refreshMember,
-  expired,
+  onSessionExpired,
   toggleTheme,
-  pending,
-  consumed,
+  pendingPath,
+  onPendingOpened,
 }: {
   syncSports: () => void;
   member: Member;
   refreshMember: () => Promise<void>;
-  expired: () => void;
+  onSessionExpired: () => void;
   toggleTheme: () => void;
-  pending: string | null;
-  consumed: () => void;
+  pendingPath: string | null;
+  onPendingOpened: () => void;
 }) {
   const c = useColors();
   const { width, height, fontScale } = useWindowDimensions();
@@ -123,20 +123,20 @@ export function MemberApp({
   const { navigation, root, path, choose, open, onStateChange } = useMemberNavigation(tabs, start);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (ready && pending && member.hasConsent) {
-      open(pending);
-      consumed();
+    if (ready && pendingPath && member.hasConsent) {
+      open(pendingPath);
+      onPendingOpened();
     }
-  }, [ready, pending, member.hasConsent, open, consumed]);
+  }, [ready, pendingPath, member.hasConsent, open, onPendingOpened]);
   const logout = useCallback(async () => {
     await request("/api/mobile/session", { method: "DELETE" });
-    expired();
-  }, [expired]);
+    onSessionExpired();
+  }, [onSessionExpired]);
   const sidePaneRefresh = useRef<(() => void) | null>(null);
   const refreshSidePane = useCallback(() => sidePaneRefresh.current?.(), []);
-  const actions = useMemo(
-    () => ({ open, refreshMember, logout, expired, syncSports, refreshSidePane }),
-    [open, refreshMember, logout, expired, syncSports, refreshSidePane],
+  const actions = useMemo<NavigationActions>(
+    () => ({ open, refreshMember, logout, onSessionExpired, syncSports, refreshSidePane }),
+    [open, refreshMember, logout, onSessionExpired, syncSports, refreshSidePane],
   );
   const split = tablet && member.hasConsent && showsContextPane(root, path, width, fontScale);
   return (

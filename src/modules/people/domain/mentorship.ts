@@ -80,14 +80,8 @@ function isNewcomer(standing: Standing | null, termId: string): boolean {
 /** Un veterano que participa o un egresado con acceso. */
 function canMentor(standing: Standing | null, termId: string): boolean {
   if (!standing) return false;
-  const access = signInAccess(standing);
-  if (access === "ALUMNI") return true;
+  if (signInAccess(standing) === "ALUMNI") return true;
   return canParticipate(standing.status) && standing.firstTermId !== termId;
-}
-
-async function requireTermId(): Promise<string> {
-  const current = requireFound(await getCurrentTerm(), t("T-5013"));
-  return current.id;
 }
 
 async function displayName(exec: Executor, personId: string): Promise<string> {
@@ -104,10 +98,8 @@ async function notifyPair(
   mentorshipId: string,
   { menteeId, mentorId }: MentorshipInput,
 ): Promise<void> {
-  const [menteeName, mentorName] = await Promise.all([
-    displayName(ctx.tx, menteeId),
-    displayName(ctx.tx, mentorId),
-  ]);
+  const menteeName = await displayName(ctx.tx, menteeId);
+  const mentorName = await displayName(ctx.tx, mentorId);
   const notices = [
     { personId: menteeId, other: mentorName, text: tList("T-5014") },
     { personId: mentorId, other: menteeName, text: tList("T-5015") },
@@ -136,7 +128,7 @@ export async function assignMentor(
   ctx: CommandContext,
   input: MentorshipInput,
 ): Promise<{ id: string }> {
-  const termId = await requireTermId();
+  const { id: termId } = requireFound(await getCurrentTerm(), t("T-5013"));
   if (input.menteeId === input.mentorId) throw new DomainError(t("T-5011"));
   await ctx.tx.execute(
     sql`select pg_advisory_xact_lock(hashtext(${`mentorship:${input.mentorId}`}))`,
@@ -286,7 +278,7 @@ export async function listMentorshipOptions(): Promise<{
       ),
     )
     .orderBy(asc(person.fullName), asc(person.id));
-  const [, , , , egresado] = tList("T-5016");
+  const [, , , , alumniLabel] = tList("T-5016");
   const mentees = rows
     .filter((row) => isNewcomer(row, current.id))
     .map((row) => ({ value: row.id, label: row.name ?? "" }));
@@ -294,7 +286,8 @@ export async function listMentorshipOptions(): Promise<{
     .filter((row) => canMentor(row, current.id))
     .map((row) => ({
       value: row.id,
-      label: signInAccess(row) === "ALUMNI" ? `${row.name ?? ""} · ${egresado}` : (row.name ?? ""),
+      label:
+        signInAccess(row) === "ALUMNI" ? `${row.name ?? ""} · ${alumniLabel}` : (row.name ?? ""),
     }));
   return { mentees, mentors };
 }

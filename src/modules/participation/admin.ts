@@ -91,8 +91,8 @@ import { occasionApproval, sportScoreMode } from "./schema";
 // Recurso del admin para las ocasiones (ADR-017, ADR-035): listado con filtros y acciones Abrir y
 // Cerrar; la consola y el modo anfitrión son pantallas a medida.
 
-const [plural, singular] = tList("T-562");
-const fieldLabels = tList("T-563");
+const [occasionsPlural, occasionsSingular] = tList("T-562");
+const occasionFieldLabels = tList("T-563");
 const kindLabels = tLabels("T-564", OCCASION_KINDS);
 const assemblyLabels = tLabels("T-565", ASSEMBLY_KINDS);
 const categoryLabels = tLabels("T-566", OCCASION_CATEGORIES);
@@ -100,7 +100,7 @@ const approvalLabels = tLabels("T-567", occasionApproval.enumValues);
 const statusLabels = tLabels("T-568", OCCASION_STATUSES);
 const [openLabel, closeLabel, consoleLabel] = tList("T-569");
 const filterLabels = tList("T-570");
-const columnLabels = tList("T-571");
+const occasionColumnLabels = tList("T-571");
 const shortCategoryLabels = tLabels("T-521", OCCASION_CATEGORIES);
 const shortKindLabels = tList("T-522");
 
@@ -200,7 +200,7 @@ async function termFilter(label: string): Promise<FilterDefinition> {
   return { key: "termId", label, options: termOptions(await listAllTerms()) };
 }
 
-async function filters(): Promise<FilterDefinition[]> {
+async function occasionFilters(): Promise<FilterDefinition[]> {
   const [term, committees] = await Promise.all([termFilter(filterLabels[0]), listAllCommittees()]);
   return [
     term,
@@ -213,13 +213,13 @@ async function filters(): Promise<FilterDefinition[]> {
 const scoreModeLabels = tLabels("T-5251", sportScoreMode.enumValues);
 export const sportScoreModeOptions = optionsOf(sportScoreMode.enumValues, scoreModeLabels);
 
-async function fields(): Promise<FieldDefinition[]> {
+async function occasionFields(): Promise<FieldDefinition[]> {
   const [committees, editions, surveys] = await Promise.all([
     listCommitteesForSelection(),
     listEditionOptions(),
     listSurveyFormOptions(),
   ]);
-  const label = (index: number) => fieldLabels[index] ?? "";
+  const label = (index: number) => occasionFieldLabels[index] ?? "";
   return [
     { name: "title", label: label(0), type: "text", required: true },
     { name: "kind", label: label(1), type: "select", required: true, options: kindOptions },
@@ -283,13 +283,13 @@ async function fields(): Promise<FieldDefinition[]> {
 
 export const occasionsResource: ResourceDefinition<OccasionListRow, OccasionInput> = {
   key: "ocasiones",
-  names: { plural, singular },
+  names: { plural: occasionsPlural, singular: occasionsSingular },
   basePath: "/admin/ocasiones",
   columns: [
-    { key: "title", label: columnLabels[0], render: (row) => row.title },
+    { key: "title", label: occasionColumnLabels[0], render: (row) => row.title },
     {
       key: "kind",
-      label: columnLabels[1],
+      label: occasionColumnLabels[1],
       render: (row) =>
         row.kind === "ASSEMBLY" && isShortNotice(row.createdAt, row.startsAt)
           ? { text: `${occasionKindLabel(row)} · ${t("T-2319")}`, badge: "naranja" as const }
@@ -297,30 +297,30 @@ export const occasionsResource: ResourceDefinition<OccasionListRow, OccasionInpu
     },
     {
       key: "startsAt",
-      label: columnLabels[2],
+      label: occasionColumnLabels[2],
       render: (row) => formatDateTime(row.startsAt),
     },
     {
       key: "window",
-      label: columnLabels[3],
+      label: occasionColumnLabels[3],
       render: (row) => formatDateRange(row.checkInOpensAt, row.checkInClosesAt),
     },
-    { key: "points", label: columnLabels[4], render: (row) => row.points },
+    { key: "points", label: occasionColumnLabels[4], render: (row) => row.points },
     {
       key: "status",
-      label: columnLabels[5],
+      label: occasionColumnLabels[5],
       render: (row) => occasionStatusCell(row.status),
     },
-    { key: "approvedCount", label: columnLabels[6], render: (row) => row.approvedCount },
+    { key: "approvedCount", label: occasionColumnLabels[6], render: (row) => row.approvedCount },
     {
       key: "console",
       label: consoleLabel,
       render: (row) => ({ text: consoleLabel, href: `/admin/ocasiones/${row.id}` }),
     },
   ],
-  filters,
+  filters: occasionFilters,
   schema: occasionInputSchema,
-  fields,
+  fields: occasionFields,
   list: (params) =>
     listOccasions({
       ...params,
@@ -366,7 +366,7 @@ export const occasionsResource: ResourceDefinition<OccasionListRow, OccasionInpu
   ],
   runRowAction: async (actor, actionKey, id) => {
     if (actionKey === "open") {
-      // El kit es de ADMIN: sus acciones pasan por `requireAdminForAction` (src/app/admin/_kit).
+      // El kit exige ADMIN antes de llegar acá (src/app/admin/_kit/actions.ts).
       await openOccasionAs(actor, id, { isAdmin: true });
     } else if (actionKey === "close") {
       await closeOccasionAs(actor, id);
@@ -420,7 +420,7 @@ export const checkInsResource: ResourceDefinition<CheckInExportRow, Empty> = {
   columns: [{ key: "personName", label: tList("T-595")[0], render: (row) => row.personName }],
   filters: async () => [
     await termFilter(filterLabels[0]),
-    { key: "occasionId", label: singular, options: [] },
+    { key: "occasionId", label: occasionsSingular, options: [] },
   ],
   list: (params) =>
     listCheckInsForExport({
@@ -445,7 +445,7 @@ export const checkInsResource: ResourceDefinition<CheckInExportRow, Empty> = {
 };
 
 const [ledgerPlural, ledgerSingular] = tList("T-663");
-const kindLabelsForLedger = tLabels("T-085", POINT_ENTRY_KINDS);
+const ledgerKindLabels = tLabels("T-085", POINT_ENTRY_KINDS);
 
 interface LedgerExportRow extends LedgerListRow {
   personName: string;
@@ -464,7 +464,7 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
     {
       key: "kind",
       label: tList("T-624")[2],
-      options: optionsOf(POINT_ENTRY_KINDS, kindLabelsForLedger),
+      options: optionsOf(POINT_ENTRY_KINDS, ledgerKindLabels),
     },
   ],
   list: async (params) => {
@@ -494,7 +494,7 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
     nombre: row.personName,
     correo: row.email,
     semestre: row.termCode,
-    movimiento: kindLabelsForLedger[row.kind] ?? row.kind,
+    movimiento: ledgerKindLabels[row.kind] ?? row.kind,
     competencia: row.account === "GH" ? t("T-080") : t("T-3400"),
     puntos: row.points,
     motivo: row.reason,
@@ -535,7 +535,7 @@ export const rankingsResource: ResourceDefinition<RankingExportRow, Empty> = {
     if (!term) {
       return { rows: [], total: 0 };
     }
-    const termCode = new Map(terms.map((item) => [item.id, item.code]));
+    const termCodeById = new Map(terms.map((item) => [item.id, item.code]));
     const boards: Board[] =
       params.filters.board === "NEW" || params.filters.board === "VETERAN"
         ? [params.filters.board]
@@ -550,7 +550,7 @@ export const rankingsResource: ResourceDefinition<RankingExportRow, Empty> = {
           rank: item.rank,
           board,
           name: item.row.anonymized ? t("T-223") : item.row.name,
-          firstTermCode: termCode.get(item.row.firstTermId) ?? "",
+          firstTermCode: termCodeById.get(item.row.firstTermId) ?? "",
           total: item.total,
         });
       }
@@ -579,7 +579,7 @@ interface GamerRankingExportRow {
   termCode: string;
 }
 
-/** Exporte propio del premio Más gamer; conserva el step-up y la auditoría del admin kit. */
+/** Exporte del premio Más gamer. */
 export const gamerRankingsResource: ResourceDefinition<GamerRankingExportRow, Empty> = {
   key: "gamer-rankings",
   names: { plural: t("T-3425"), singular: t("T-3400") },
@@ -590,10 +590,9 @@ export const gamerRankingsResource: ResourceDefinition<GamerRankingExportRow, Em
     const { term } = await exportTerm(params.filters.termId);
     if (!term) return { rows: [], total: 0 };
     const standing = term.pointsClosedAt ? await getTermStanding(term.id) : null;
+    const frozen = standing?.stats.gamerRankingMetric ? standing.topGamer : [];
     const ranking = term.pointsClosedAt
-      ? standing?.stats.gamerRankingMetric
-        ? standing.topGamer
-        : []
+      ? frozen
       : await rankGamerFromMembers(getDb(), term.id, await listActiveMemberRefs(true));
     const rows = ranking.map((item) => ({
       id: item.personId,
@@ -653,9 +652,6 @@ export const assembliesResource: ResourceDefinition<AssemblyExportRow, Empty> = 
   }),
 };
 
-// Export de participaciones en retos (ADR-067, cabeceras T-2570): lleva datos personales, así que
-// pide step-up y audita como los demás exportes.
-
 export const challengeParticipationsResource: ResourceDefinition<
   ChallengeParticipationExportRow,
   Empty
@@ -692,8 +688,6 @@ export const challengeParticipationsResource: ResourceDefinition<
     decidido: row.decidedAt ? row.decidedAt.toISOString() : null,
   }),
 };
-
-// Export de insignias: una fila por logro; datos personales → step-up.
 
 const achievementColumns = tList("T-2571");
 
@@ -735,7 +729,7 @@ export const achievementsResource: ResourceDefinition<AchievementExportRow, Empt
 const [aliasesPlural, aliasesSingular] = tList("T-658");
 const aliasColumns = tList("T-659");
 
-export const aliasInputSchema = z.object({
+const aliasInputSchema = z.object({
   path: z.string().trim().min(3).max(60),
   targetId: z.string().trim().min(1),
 });
@@ -811,16 +805,16 @@ export const aliasesResource: ResourceDefinition<AliasRow, AliasInput> = {
 const [goalsPlural, goalsSingular] = tList("T-4986");
 const goalLabels = tList("T-4987");
 const goalMetricLabels = tLabels("T-4977", COLLECTIVE_GOAL_METRICS);
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export const goalInputSchema = z
+const goalInputSchema = z
   .object({
     title: z.string().trim().min(2).max(120),
     metric: z.enum(COLLECTIVE_GOAL_METRICS),
     target: z.coerce.number().int().min(1).max(1_000_000),
     committeeId: z.string().trim().min(1).optional(),
-    startsOn: z.string().regex(DAY),
-    endsOn: z.string().regex(DAY),
+    startsOn: z.string().regex(DAY_PATTERN),
+    endsOn: z.string().regex(DAY_PATTERN),
   })
   .refine((input) => input.endsOn >= input.startsOn, { path: ["endsOn"] });
 
@@ -892,7 +886,7 @@ export const collectiveGoalsResource: ResourceDefinition<CollectiveGoalRow, Goal
 const [rewardsPlural, rewardsSingular] = tList("T-4988");
 const rewardLabels = tList("T-4989");
 
-export const rewardInputSchema = z.object({
+const rewardInputSchema = z.object({
   termId: z.string().trim().min(1),
   points: z.coerce.number().int().min(1).max(100_000),
   title: z.string().trim().min(2).max(80),

@@ -2,12 +2,12 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { enterHubAs, getHubState } from "@/modules/competition";
 import { t } from "@/shared/copy";
+import { ipFromHeaders } from "@/shared/lib/request";
 import { logUnavailable } from "../../unavailable";
 import {
   clearSessionCookie,
   hubJson,
   hubPreflight,
-  requestIp,
   setSessionCookie,
   writeAllowed,
 } from "../shared";
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (!body.success) return hubJson(request, METHODS, { error: t("T-3036") }, 400);
   try {
     const result = await enterHubAs(
-      { personId: null, ip: requestIp(request) },
+      { personId: null, ip: ipFromHeaders(request.headers) },
       body.data.code,
       body.data.accept ?? null,
     );

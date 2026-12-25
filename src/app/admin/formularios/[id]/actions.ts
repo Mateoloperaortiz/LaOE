@@ -58,9 +58,9 @@ export async function saveFieldAction(formData: FormData): Promise<void> {
     options: formLines(formData, "options"),
   };
   const current = view.parsedFields;
-  const index = original ? current.findIndex((item) => item.key === original) : -1;
-  const next =
-    index >= 0 ? current.map((item, i) => (i === index ? field : item)) : [...current, field];
+  const next = current.some((item) => item.key === original)
+    ? current.map((item) => (item.key === original ? field : item))
+    : [...current, field];
   await finish(formId, "campos", () => setFormFieldsAs(actor, formId, next), panel);
 }
 
@@ -81,10 +81,7 @@ export async function moveFieldAction(formData: FormData): Promise<void> {
   if (index < 0 || target < 0 || target >= fields.length) {
     redirect(back(formId));
   }
-  const [moved] = fields.splice(index, 1);
-  if (moved) {
-    fields.splice(target, 0, moved);
-  }
+  fields.splice(target, 0, ...fields.splice(index, 1));
   await finish(formId, "campos", () => setFormFieldsAs(actor, formId, fields));
 }
 

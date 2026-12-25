@@ -24,6 +24,7 @@ import {
   powerNotices,
   resolvePowers,
 } from "./powers-pure";
+import type { Day } from "./schedule-pure";
 import { type BaseKind, OUTCOMES, type Outcome } from "./scoring-pure";
 
 // Lecturas de los poderes de The Games (ADR-098): la pantalla del líder de base, el panel de Poderes y
@@ -67,11 +68,10 @@ export function activePowerUses(exec: Executor, rotationId: string, teamIds: str
 
 /** El efecto de cada uso en el resultado vigente de su base, si ya lo hay. */
 async function effectsOf(uses: ReadonlyArray<{ rotationId: string }>) {
-  const db = getDb();
   const rotationIds = [...new Set(uses.map((use) => use.rotationId))];
   const effects = new Map<string, PowerEffect>();
   if (rotationIds.length === 0) return effects;
-  const results = await db
+  const results = await getDb()
     .select({ detail: competitionResult.powerDetail })
     .from(competitionResult)
     .innerJoin(competitionMatchup, eq(competitionMatchup.id, competitionResult.matchupId))
@@ -195,7 +195,7 @@ export async function judgePowers(
 export interface PowerBoardGrant {
   id: string;
   power: Power;
-  day: 1 | 2;
+  day: Day;
   status: "ASSIGNED" | "DELIVERED" | "VOIDED";
   state: GrantState;
   deliveredAt: Date | null;
@@ -292,7 +292,7 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
   const finished = await finishedDaysOf(competitionId);
   const active = uses.filter((use) => use.status === "ACTIVE");
   const effects = await effectsOf(active);
-  const activeUse = new Set(active.map((use) => use.grantId));
+  const usedGrantIds = new Set(active.map((use) => use.grantId));
   const teamById = new Map(teams.map((team) => [team.id, team]));
   const board = teams.map((team): PowerBoardTeam => {
     const own = grants
@@ -303,7 +303,7 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
           power: grant.power,
           day: grant.day === 2 ? 2 : 1,
           status: grant.status,
-          state: grantState(grant, activeUse.has(grant.id), finished),
+          state: grantState(grant, usedGrantIds.has(grant.id), finished),
           deliveredAt: grant.deliveredAt,
           voidReason: grant.voidReason,
         }),
@@ -340,7 +340,7 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
 
 interface TeamPower {
   power: Power;
-  day: 1 | 2;
+  day: Day;
   status: Exclude<GrantState, "VOIDED">;
   use: {
     rotation: number;

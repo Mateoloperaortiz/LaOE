@@ -26,11 +26,10 @@ export async function POST(request: Request) {
     return mobileJson({ kind: grant.kind, name: grant.name });
   }
   if (data.confirmation !== data.password) return mobileJson({ error: t("T-2109") }, 422);
-  const ip = ipFromHeaders(request.headers);
   const result = await consumeAccessGrant({
     token: data.token,
     password: data.password,
-    ip,
+    ip: ipFromHeaders(request.headers),
     userAgent: request.headers.get("user-agent"),
   });
   if (!result.ok) {

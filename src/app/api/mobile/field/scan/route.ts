@@ -13,9 +13,9 @@ const input = z.object({
 });
 export async function POST(request: Request) {
   if (!mobileWriteAllowed(request)) return mobileJson({ error: t("T-412") }, 403);
-  const data = input.safeParse(await request.json().catch(() => null));
-  if (!data.success) return mobileJson({ error: t("T-618") }, 400);
-  const { occasionId, operatorId, token, queued } = data.data;
+  const parsed = input.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return mobileJson({ error: t("T-618") }, 400);
+  const { occasionId, operatorId, token, queued } = parsed.data;
   const path = `/admin/ocasiones/${occasionId}/anfitrion`;
   const actor = await mobileActor(path);
   if (actor instanceof Response) return actor;

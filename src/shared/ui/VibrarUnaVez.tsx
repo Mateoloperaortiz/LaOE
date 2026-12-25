@@ -8,12 +8,12 @@ import { useEffect } from "react";
 
 const PATTERN = [40, 60, 40];
 
-export function VibrarUnaVez({ clave }: { clave: string }) {
+export function VibrateOnce({ momentKey }: { momentKey: string }) {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       return;
     }
-    const key = `momento:${clave}`;
+    const key = `momento:${momentKey}`;
     try {
       if (window.localStorage.getItem(key) !== null) {
         return;
@@ -23,6 +23,6 @@ export function VibrarUnaVez({ clave }: { clave: string }) {
       return;
     }
     navigator.vibrate?.(PATTERN);
-  }, [clave]);
+  }, [momentKey]);
   return null;
 }

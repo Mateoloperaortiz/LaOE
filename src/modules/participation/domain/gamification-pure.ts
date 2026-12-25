@@ -3,6 +3,7 @@ import {
   addDays,
   atHourIn,
   dateKeyIn,
+  daysBetween,
   zonedInputToUtc,
 } from "@/shared/lib/dates-pure";
 import type {
@@ -20,6 +21,7 @@ import type {
   RewardCaps,
 } from "../gamification-types";
 import { ELIGIBLE_STATUSES, type MembershipRef } from "./check-in-pure";
+import { leagueWeekOf } from "./league-pure";
 import type { OccasionCategory, OccasionKind } from "./occasion-pure";
 
 // Reglas puras de la gamificación (ADR-067): sin I/O. Las claves de día y semana usan el día civil
@@ -53,9 +55,7 @@ export function computeReward(input: {
   const extraGranted = Math.min(extraRequested, remaining - baseGranted);
   const campaignOnly = Math.floor((input.base * input.campaignPercent) / 100);
   const personalConsumed = input.personalPercent > 0 && extraGranted > campaignOnly;
-  const capped = baseCounts
-    ? baseGranted < input.base || extraGranted < extraRequested
-    : extraGranted < extraRequested;
+  const capped = extraGranted < extraRequested || (baseCounts && baseGranted < input.base);
   return {
     base: input.base,
     personalPercent: input.personalPercent,
@@ -74,8 +74,7 @@ export function boosterPercent(kind: BoosterKind): 50 | 100 {
 
 /**
  * "AAAA-MM-DD" del día civil de `at` en la zona dada. Es el único cálculo del día de la
- * gamificación: la clave de los topes diarios y el `day` de las partidas de los cuatro juegos
- * (ADR-119).
+ * gamificación: la clave de los topes diarios y el `day` de las partidas (ADR-119).
  */
 export function dayKeyFor(at: Date, timeZone = GAMIFICATION_TIMEZONE): string {
   return dateKeyIn(timeZone, at);
@@ -90,8 +89,7 @@ export const GAMES_FIRST_DAY = "2026-09-18";
  * devuelve 0.
  */
 export function gameEditionFor(day: string): number {
-  const ms = Date.parse(`${day}T00:00:00Z`) - Date.parse(`${GAMES_FIRST_DAY}T00:00:00Z`);
-  return ms < 0 ? 0 : Math.round(ms / 86_400_000) + 1;
+  return Math.max(0, daysBetween(GAMES_FIRST_DAY, day) + 1);
 }
 
 /**
@@ -104,9 +102,7 @@ export function nextDayAt(day: string, timeZone = GAMIFICATION_TIMEZONE): string
 
 /** Lunes de la semana local que contiene `at`, como "AAAA-MM-DD". */
 export function weekKeyFor(at: Date, timeZone = GAMIFICATION_TIMEZONE): string {
-  const day = dateKeyIn(timeZone, at);
-  const back = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
-  return addDays(day, -back);
+  return leagueWeekOf(dateKeyIn(timeZone, at));
 }
 
 /** Estado visible del reto: `SCHEDULED` antes de abrir, `CLOSED` desde `closesAt`. */
@@ -166,10 +162,7 @@ export function gradeTrivia(
   passPercent: number,
 ): { score: number; total: number; passed: boolean } {
   const total = correct.length;
-  let score = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (answers[i] === correct[i]) score += 1;
-  }
+  const score = correct.filter((answer, index) => answers[index] === answer).length;
   return { score, total, passed: score * 100 >= passPercent * total };
 }
 

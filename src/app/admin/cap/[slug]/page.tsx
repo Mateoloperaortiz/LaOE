@@ -19,8 +19,8 @@ import { saveCapEntryAction } from "../actions";
 // La bitácora de un comité (ADR-197): el plan del mes y una nota por reunión, que escribe su
 // acompañante del CAP (o la Presidencia), y la historia. La leen la Presidencia y el CAP.
 
-const textos = tList("T-5130");
-export const metadata: Metadata = { title: textos[0] };
+const texts = tList("T-5130");
+export const metadata: Metadata = { title: texts[0] };
 
 export default async function Page({ params, searchParams }: PageProps<"/admin/cap/[slug]">) {
   const { slug } = await params;
@@ -42,17 +42,17 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
   const month = todayKey().slice(0, 7);
   const plan = log.find((entry) => entry.kind === "CAP_PLAN" && entry.month === month);
 
-  const [planTitulo, guardarPlan, reunionTitulo, fechaReunion, guardarNota, historia, vacio] =
+  const [planTitle, savePlan, meetingTitle, meetingDate, saveNote, history, empty] =
     tList("T-5132");
 
   return (
     <div className="flex flex-col gap-6">
       <ScreenHeader
         title={committee.name}
-        description={`${textos[5]}: ${personName(names, companionId)}`}
+        description={`${texts[5]}: ${personName(names, companionId)}`}
       />
       <p className="text-sm">
-        <Link href="/admin/cap">{textos[6]}</Link>
+        <Link href="/admin/cap">{texts[6]}</Link>
       </p>
       <ResultBanner query={query} />
 
@@ -60,8 +60,8 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
         <div className="grid gap-6 lg:grid-cols-2">
           <EntryForm
             id="plan"
-            title={planTitulo.replace("{mes}", month)}
-            submit={guardarPlan}
+            title={planTitle.replace("{mes}", month)}
+            submit={savePlan}
             action={saveCapEntryAction}
             target={{ slug: committee.slug, committeeId: committee.id, kind: "CAP_PLAN", month }}
             questions={planQuestions}
@@ -69,20 +69,20 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
           />
           <EntryForm
             id="reunion"
-            title={reunionTitulo}
-            submit={guardarNota}
+            title={meetingTitle}
+            submit={saveNote}
             action={saveCapEntryAction}
             target={{ slug: committee.slug, committeeId: committee.id, kind: "CAP_MEETING" }}
             questions={meetingQuestions}
-            dateLabel={fechaReunion}
+            dateLabel={meetingDate}
           />
         </div>
       ) : null}
 
       <History
         id="bitacora-historia"
-        title={historia}
-        empty={vacio}
+        title={history}
+        empty={empty}
         labels={tList("T-5133")}
         log={log}
         names={names}

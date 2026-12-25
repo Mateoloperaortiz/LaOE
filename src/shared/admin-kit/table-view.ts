@@ -21,7 +21,7 @@ export function visibleColumnKeys(
   raw: string | string[] | undefined,
   keys: readonly string[],
 ): string[] | null {
-  const values = (Array.isArray(raw) ? raw : raw ? [raw] : []).flatMap((item) => item.split(","));
+  const values = [raw ?? ""].flat().flatMap((item) => item.split(","));
   const wanted = new Set(values.map((item) => item.trim()).filter(Boolean));
   const visible = keys.filter((key) => wanted.has(key));
   return visible.length === 0 || visible.length === keys.length ? null : visible;

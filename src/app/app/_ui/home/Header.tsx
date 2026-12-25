@@ -34,7 +34,7 @@ export function Header({
           {term ? ` · ${term.code}` : null}
         </p>
       </div>
-      <Elemento tipo="bucle" className="member-home-art" />
+      <Elemento kind="bucle" className="member-home-art" />
       <div className="member-home-utilities">
         <Link
           href="/app/avisos"

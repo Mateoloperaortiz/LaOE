@@ -35,14 +35,16 @@ interface AgendaEntry {
   stamp: Date;
 }
 
-/** Corta un Markdown a `max` caracteres de texto plano para la descripción del evento. */
-function plain(markdown: string, max = 500): string {
+const DESCRIPTION_MAX = 500;
+
+/** El Markdown en texto plano y cortado, para la descripción del evento. */
+function plain(markdown: string): string {
   const text = markdown
     .replace(/[#*_>`]/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
-  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+  return text.length > DESCRIPTION_MAX ? `${text.slice(0, DESCRIPTION_MAX - 1).trimEnd()}…` : text;
 }
 
 export function agendaEntries(

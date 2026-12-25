@@ -7,9 +7,9 @@ import { SUDOKU_DIFFICULTIES } from "../src/modules/participation/sudoku-engine"
 import { percentile } from "./lib/percentile";
 import { sha256 } from "./lib/sha256";
 
-// Medición del generador del Sudoku (ADR-078): las constantes salen de medir, no de estimar. Uso:
-// node --import tsx scripts/sudoku-bench.ts [semillas por dificultad] [muestras de unicidad] Las
-// semillas salen de un contador, así dos corridas miden lo mismo.
+// Medición del generador del Sudoku (ADR-078). Las semillas salen de un contador, así dos corridas
+// miden lo mismo.
+// Uso: node --import tsx scripts/sudoku-bench.ts [semillas por dificultad] [muestras de unicidad]
 
 const seeds = Number(process.argv[2] ?? 2000);
 const uniquenessSamples = Number(process.argv[3] ?? 300);

@@ -16,15 +16,15 @@ export const metadata: Metadata = {
 
 const PUBLIC_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
-export default async function VerificarPage({ params }: PageProps<"/verificar/[id]">) {
+export default async function VerifyCredentialPage({ params }: PageProps<"/verificar/[id]">) {
   const { id } = await params;
   const found = PUBLIC_ID.test(id) ? await getPublicCredential(id) : null;
   if (!found) notFound();
-  const [titulo, semestre, emitidaPor, publicadaEl, comprobacion] = tList("T-4951");
+  const [title, termLabel, issuedByLabel, publishedOnLabel, verificationNote] = tList("T-4951");
   if (found.revoked) {
     return (
       <>
-        <Afiche variante="paper" titulo={titulo} />
+        <Afiche variant="paper" title={title} />
         <div className="mx-auto flex max-w-xl flex-col gap-4 px-4 py-8 sm:py-12">
           <p>{t("T-4952")}</p>
         </div>
@@ -33,19 +33,19 @@ export default async function VerificarPage({ params }: PageProps<"/verificar/[i
   }
   return (
     <>
-      <Afiche variante="navy" eyebrow={<span>{titulo}</span>} titulo={found.personName} />
+      <Afiche variant="navy" eyebrow={<span>{title}</span>} title={found.personName} />
       <div className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-8 sm:py-12">
         <p className="text-xl font-semibold">{found.title}</p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-          <dt className="font-semibold">{semestre}</dt>
+          <dt className="font-semibold">{termLabel}</dt>
           <dd>{found.termCode}</dd>
-          <dt className="font-semibold">{emitidaPor}</dt>
+          <dt className="font-semibold">{issuedByLabel}</dt>
           <dd>{t("T-001")}</dd>
-          <dt className="font-semibold">{publicadaEl}</dt>
+          <dt className="font-semibold">{publishedOnLabel}</dt>
           <dd>{formatDate(found.publishedAt)}</dd>
         </dl>
-        <p className="text-sm text-tinta-suave">{comprobacion}</p>
-        <SelloOE tamano="md" />
+        <p className="text-sm text-tinta-suave">{verificationNote}</p>
+        <SelloOE size="md" />
       </div>
     </>
   );

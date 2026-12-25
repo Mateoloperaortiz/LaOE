@@ -222,12 +222,12 @@ async function applyPlan(
         ),
       );
   }
-  const row = { competitionId, createdById: actor.personId };
+  const common = { competitionId, createdById: actor.personId };
   const judges = add
     .filter((item) => item.role === "LEADER")
-    .map(({ personId, baseId }) => ({ ...row, personId, role: "JUDGE" as const, baseId }));
+    .map(({ personId, baseId }) => ({ ...common, personId, role: "JUDGE" as const, baseId }));
   const support = add.flatMap(({ personId, baseId, role }) =>
-    role === "LEADER" ? [] : [{ ...row, personId, baseId, role }],
+    role === "LEADER" ? [] : [{ ...common, personId, baseId, role }],
   );
   try {
     if (judges.length > 0) await ctx.tx.insert(competitionStaff).values(judges);
@@ -274,9 +274,8 @@ export async function importStaffSheet(
     .filter((base) => base.day === day)
     .sort((a, b) => a.orderIndex - b.orderIndex);
   if (dayBases.length === 0) return blocked([t("T-3153", { dia: dayName(day) })]);
-  const parsed = parseStaffSheet(input.text, day, bases, directory);
-  if (!parsed.rows) return blocked(parsed.problems.map((problem) => describeProblem(problem, day)));
-  const { rows } = parsed;
+  const { rows, problems } = parseStaffSheet(input.text, day, bases, directory);
+  if (!rows) return blocked(problems.map((problem) => describeProblem(problem, day)));
 
   const dayBaseIds = dayBases.map((base) => base.id);
   const current = await currentDayStaff(ctx, competitionId, dayBaseIds);
@@ -315,7 +314,6 @@ export async function importStaffSheet(
   return saved;
 }
 
-/** Los jueces y el apoyo vigentes de las bases de una jornada. */
 async function currentDayStaff(
   ctx: CommandContext,
   competitionId: string,
@@ -373,12 +371,7 @@ async function buildPreview(
   ctx: CommandContext,
   competitionId: string,
   day: Day,
-  dayBases: ReadonlyArray<{
-    id: string;
-    name: string;
-    location: string | null;
-    orderIndex: number;
-  }>,
+  dayBases: ReadonlyArray<{ id: string; name: string; location: string | null }>,
   rows: readonly ParsedStaffRow[],
   removed: readonly CurrentStaffRow[],
 ): Promise<NonNullable<ImportStaffResult["preview"]>> {

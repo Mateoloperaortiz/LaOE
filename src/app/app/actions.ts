@@ -8,8 +8,6 @@ import { requireMemberContext } from "@/app/_lib/actor";
 import { markOnboardingStepAs } from "@/modules/crm";
 import { DomainError } from "@/shared/lib/errors";
 
-// Acciones del inicio de Mi OE: marcar un paso del onboarding como hecho.
-
 const stepSchema = z.object({
   termId: z.string().trim().min(1),
   stepKey: z.string().trim().min(1).max(40),

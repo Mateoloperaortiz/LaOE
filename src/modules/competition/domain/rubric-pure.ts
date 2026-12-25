@@ -11,8 +11,7 @@ export interface RubricCriterion {
   weight: number;
 }
 
-/** La rúbrica de The Challenge que entregó la OE. Los pesos suman 85: el total se lleva a 100 y se
- *  multiplica por 10. */
+/** La rúbrica de The Challenge que entregó la OE. Los pesos suman 85. */
 export const THE_CHALLENGE_RUBRIC: { criteria: readonly RubricCriterion[]; scale: number } = {
   criteria: [
     { name: "Impacto y originalidad", weight: 20 },
@@ -24,8 +23,7 @@ export const THE_CHALLENGE_RUBRIC: { criteria: readonly RubricCriterion[]; scale
   scale: 10,
 };
 
-const RUBRIC_LEVELS = ["EXCELLENT", "GOOD", "FAIR", "TO_IMPROVE"] as const;
-export type RubricLevel = (typeof RUBRIC_LEVELS)[number];
+export type RubricLevel = "EXCELLENT" | "GOOD" | "FAIR" | "TO_IMPROVE";
 
 /** El total de 0 a 100, o `null` si falta calificar algún criterio. `scores[i]` es del criterio i. */
 export function rubricTotal(

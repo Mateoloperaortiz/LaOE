@@ -9,7 +9,7 @@ import { CommitteePanel, type PanelFrame } from "./CommitteePanel";
 export function NewOccasionPanel({ frame }: { frame: PanelFrame }) {
   const labels = tList("T-563");
   const categoryLabels = tLabels("T-566", OCCASION_CATEGORIES);
-  const [automatica, manual] = tList("T-567");
+  const [automatic, manual] = tList("T-567");
   return (
     <CommitteePanel frame={frame} title={tList("T-652")[0]} action={proposeOccasionAction}>
       <LabeledField label={labels[0]}>
@@ -42,7 +42,7 @@ export function NewOccasionPanel({ frame }: { frame: PanelFrame }) {
       </LabeledField>
       <LabeledField label={labels[12]}>
         <select name="approval" defaultValue="AUTO" className={inputClass}>
-          <option value="AUTO">{automatica}</option>
+          <option value="AUTO">{automatic}</option>
           <option value="MANUAL">{manual}</option>
         </select>
       </LabeledField>
@@ -55,11 +55,11 @@ export function NewOccasionPanel({ frame }: { frame: PanelFrame }) {
 
 /** Lo propio de un partido del Athletic. */
 function MatchFields() {
-  const [deporte, rival, marcador] = tList("T-5250");
+  const [sport, rival, scoreMode] = tList("T-5250");
   return (
     <div className="mt-2 grid gap-3">
       <label className="flex flex-col gap-1">
-        {deporte}
+        {sport}
         <input name="sport" maxLength={80} className={inputClass} />
       </label>
       <label className="flex flex-col gap-1">
@@ -67,7 +67,7 @@ function MatchFields() {
         <input name="opponent" maxLength={120} className={inputClass} />
       </label>
       <label className="flex flex-col gap-1">
-        {marcador}
+        {scoreMode}
         <select name="scoreMode" defaultValue="points" className={inputClass}>
           {sportScoreModeOptions.map(({ value, label }) => (
             <option key={value} value={value}>
@@ -81,25 +81,25 @@ function MatchFields() {
 }
 
 export function SeriesPanel({ frame }: { frame: PanelFrame }) {
-  const crearSerie = tList("T-652")[1];
-  const [titulo, , hora, duracion, lugar, primera] = tList("T-654");
+  const createSeries = tList("T-652")[1];
+  const [title, , time, duration, location, firstDate] = tList("T-654");
   return (
     <CommitteePanel
       frame={frame}
-      title={crearSerie}
-      submit={crearSerie}
+      title={createSeries}
+      submit={createSeries}
       action={createSeriesAction}
     >
-      <LabeledField label={titulo}>
+      <LabeledField label={title}>
         <input name="title" required className={inputClass} />
       </LabeledField>
-      <LabeledField label={primera}>
+      <LabeledField label={firstDate}>
         <input name="firstDate" type="date" required className={inputClass} />
       </LabeledField>
-      <LabeledField label={hora}>
+      <LabeledField label={time}>
         <input name="time" type="time" required defaultValue="18:00" className={inputClass} />
       </LabeledField>
-      <LabeledField label={duracion}>
+      <LabeledField label={duration}>
         <input
           name="durationMinutes"
           type="number"
@@ -109,7 +109,7 @@ export function SeriesPanel({ frame }: { frame: PanelFrame }) {
           className={inputClass}
         />
       </LabeledField>
-      <LabeledField label={lugar}>
+      <LabeledField label={location}>
         <input name="location" className={inputClass} />
       </LabeledField>
     </CommitteePanel>

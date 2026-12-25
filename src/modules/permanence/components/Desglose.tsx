@@ -8,7 +8,7 @@ import {
   mandatoryCounts,
   type PersonPermanence,
 } from "@/modules/permanence";
-import { Insignia, Progreso } from "@/shared/brand";
+import { Insignia, ProgressBar } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { groupTexts, progressText, stateText } from "./criterion-text";
@@ -196,7 +196,11 @@ function CriteriaList({
               ) : null}
             </span>
           </div>
-          <Progreso valor={criterion.achieved} maximo={criterion.weight} nombre={criterion.label} />
+          <ProgressBar
+            value={criterion.achieved}
+            maximum={criterion.weight}
+            name={criterion.label}
+          />
           <div className="text-sm">
             <CriterionDetailText criterion={criterion} personNames={personNames} closed={closed} />
           </div>
@@ -215,14 +219,14 @@ function InductionStatus({ induction }: { induction: MandatoryView["induction"] 
   const open = induction.pending ? pending : missed;
   return (
     <p className="text-sm">
-      <Insignia fondo={settled ? "sky" : "naranja"}>
+      <Insignia background={settled ? "sky" : "naranja"}>
         {title} · {settled ? done : open}
       </Insignia>
     </p>
   );
 }
 
-function Obligatorias({ mandatory, closed }: { mandatory: MandatoryView; closed: boolean }) {
+function MandatoryAttendance({ mandatory, closed }: { mandatory: MandatoryView; closed: boolean }) {
   const kinds = tLabels("T-546", ASSEMBLY_KINDS);
   const assemblyLabel = (kind: MandatoryView["missing"][number]) => kinds[kind] ?? kind;
   const { attended, total } = mandatoryCounts(mandatory);
@@ -249,7 +253,7 @@ function Obligatorias({ mandatory, closed }: { mandatory: MandatoryView; closed:
           ))}
       {mandatory.lost.map((kind) => (
         <p key={kind} className="text-sm">
-          <Insignia fondo="naranja">{t("T-694", { asamblea: assemblyLabel(kind) })}</Insignia>
+          <Insignia background="naranja">{t("T-694", { asamblea: assemblyLabel(kind) })}</Insignia>
         </p>
       ))}
       {next ? (
@@ -273,26 +277,28 @@ function ProjectedCommittee({
   committee: string;
   closed: boolean;
 }) {
-  const { total, threshold: umbral } = item;
+  const { total, threshold } = item;
   const n = Math.round(total);
   return (
     <>
       <div>
-        <Insignia fondo={total >= umbral || item.state === "EN_CAMINO" ? "azul" : "naranja"}>
+        <Insignia
+          background={total >= threshold || item.state === "EN_CAMINO" ? "azul" : "naranja"}
+        >
           {tLabels("T-791", COMPLIANCE_STATES)[item.state] ?? item.state}
         </Insignia>
       </div>
       <h3 className="text-display-md">{t("T-113", { comité: committee, n })}</h3>
       <p className="text-sm">
-        {t("T-704", { umbral })} ·{" "}
+        {t("T-704", { umbral: threshold })} ·{" "}
         {t("T-705", { g: result.generalTotal, comité: committee, c: item.committeeTotal })}
       </p>
-      <Progreso
-        valor={total}
-        maximo={Math.max(umbral, result.generalMax + item.committeeMax, 1)}
-        umbral={umbral}
-        nombre={committee}
-        etiqueta={t("T-706", { n, umbral })}
+      <ProgressBar
+        value={total}
+        maximum={Math.max(threshold, result.generalMax + item.committeeMax, 1)}
+        threshold={threshold}
+        name={committee}
+        valueText={t("T-706", { n, umbral: threshold })}
       />
       <p>{stateText(item, committee, closed)}</p>
     </>
@@ -321,7 +327,7 @@ function UnprojectedCommittee({
   );
 }
 
-export function Desglose({
+export function PermanenceBreakdown({
   result,
   closed,
   committeeNames,
@@ -330,10 +336,12 @@ export function Desglose({
   voice,
 }: Props) {
   if (!result.evaluated) {
-    const estado = tLabels("T-381", MEMBER_STATUSES)[result.status] ?? result.status;
+    const statusLabel = tLabels("T-381", MEMBER_STATUSES)[result.status] ?? result.status;
     return (
       <p className="text-tinta-suave">
-        {voice === "self" ? t("T-680", { estado }) : t("T-830", { estado })}
+        {voice === "self"
+          ? t("T-680", { estado: statusLabel })
+          : t("T-830", { estado: statusLabel })}
       </p>
     );
   }
@@ -351,7 +359,7 @@ export function Desglose({
             className="flex flex-col gap-3 rounded-2xl border border-borde bg-fondo p-5"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <Insignia fondo={item.condition === "ACTIVE" ? "sky" : "amarillo"}>
+              <Insignia background={item.condition === "ACTIVE" ? "sky" : "amarillo"}>
                 {tLabels("T-792", CONDITIONS)[item.condition] ?? item.condition}
               </Insignia>
             </div>
@@ -379,7 +387,7 @@ export function Desglose({
         {generalMissing && (closed || committees.length === 0) ? (
           <p className="text-tinta-suave">{t("T-678")}</p>
         ) : null}
-        <Obligatorias mandatory={result.mandatory} closed={closed} />
+        <MandatoryAttendance mandatory={result.mandatory} closed={closed} />
       </section>
 
       {committees

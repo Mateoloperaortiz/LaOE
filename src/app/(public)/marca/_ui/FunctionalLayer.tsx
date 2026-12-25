@@ -7,8 +7,8 @@ import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { Surface } from "@/shared/ui/Surface";
 import { Sample } from "./Sample";
 
-// Capa funcional (ADR-158, ADR-163): los neutros de las dos, cada uno con su nombre debajo.
-const NEUTROS = [
+// Los neutros de la capa funcional (ADR-158, ADR-163).
+const NEUTRALS = [
   ["superficie", "bg-superficie"],
   ["relleno", "bg-relleno"],
   ["panel", "bg-panel"],
@@ -19,12 +19,12 @@ const NEUTROS = [
   ["tinta-sobre-fondo", "bg-tinta-sobre-fondo"],
 ] as const;
 // Filas ficticias de una tabla de la Operación en densidad de escritorio (ADR-161).
-const PERSONAS_DEMO = [
+const DEMO_PEOPLE = [
   ["Valeria Ochoa Restrepo", "GEMIS", "Activa", "exito"],
   ["Santiago Restrepo Zapata", "A3 · GEMIS", "En prueba", "aviso"],
   ["Juliana Zapata Arango", "GEMIS", "En licencia", "info"],
 ] as const;
-const ESCALA = [
+const TYPE_SCALE = [
   ["Título de pantalla · 28/34 · 600", "titulo-pantalla"],
   ["Sección · 20/26 · 600", "titulo-seccion"],
   ["Título de tarjeta · 16/22 · 600", "titulo-tarjeta"],
@@ -104,11 +104,11 @@ function OperationSample() {
         </div>
         <Surface variant="plana" className="overflow-hidden">
           <ul className="list-none divide-y divide-linea-tenue p-0">
-            {PERSONAS_DEMO.map(([nombre, comite, estado, tono]) => (
-              <li key={nombre} className="flex h-10 items-center gap-3 px-3">
-                <span className="flex-1 truncate font-semibold">{nombre}</span>
-                <span className="text-secundario text-tinta-secundaria">{comite}</span>
-                <Badge tone={tono}>{estado}</Badge>
+            {DEMO_PEOPLE.map(([name, committee, status, tone]) => (
+              <li key={name} className="flex h-10 items-center gap-3 px-3">
+                <span className="flex-1 truncate font-semibold">{name}</span>
+                <span className="text-secundario text-tinta-secundaria">{committee}</span>
+                <Badge tone={tone}>{status}</Badge>
               </li>
             ))}
           </ul>
@@ -148,9 +148,9 @@ export function FunctionalLayer() {
         quedan para los momentos de marca, como los de arriba.
       </p>
       <div className="flex flex-col gap-3">
-        {ESCALA.map(([texto, clase]) => (
-          <p key={clase} className={clase}>
-            {texto}
+        {TYPE_SCALE.map(([text, className]) => (
+          <p key={className} className={className}>
+            {text}
           </p>
         ))}
         <p className="flex items-baseline gap-3">
@@ -161,10 +161,10 @@ export function FunctionalLayer() {
         </p>
       </div>
       <ul className="grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4">
-        {NEUTROS.map(([nombre, clase]) => (
-          <li key={nombre} className="flex flex-col gap-2">
-            <span className={`block h-12 rounded-lg border border-linea ${clase}`} />
-            <code className="text-xs">{nombre}</code>
+        {NEUTRALS.map(([name, className]) => (
+          <li key={name} className="flex flex-col gap-2">
+            <span className={`block h-12 rounded-lg border border-linea ${className}`} />
+            <code className="text-xs">{name}</code>
           </li>
         ))}
       </ul>

@@ -14,12 +14,13 @@ export default async function MarketingPage({ searchParams }: PageProps<"/app/me
     communicationsTrainingFor(actor.personId),
   ]);
   const query = await searchParams;
+  const error = single(query.error);
   const [title, , , observations, submit, empty] = tList("T-5186");
   const [position, prompt, saved] = tList("T-5188");
   return (
     <div className="grid gap-5">
       <h1 className="titulo-pantalla">{title}</h1>
-      {single(query.error) && <p role="alert">{single(query.error)}</p>}
+      {error && <p role="alert">{error}</p>}
       {single(query.guardado) && <output>{saved}</output>}
       {training && (
         <Training

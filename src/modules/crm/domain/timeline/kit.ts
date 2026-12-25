@@ -14,7 +14,7 @@ export interface TimelineLabels {
   partialAttendanceText?: string;
   /** El nombre de cada tipo de booster de T-2451, por valor (ADR-067); los usa booster.granted. */
   boosterNames?: Readonly<Record<string, string>>;
-  /** Los textos de permanencia de T-832, en orden (fase 4; los dos últimos, ADR-056). */
+  /** Los textos de permanencia de T-832, en orden. */
   permanenceTexts: string[];
   /** Los textos de admisión, aliados y contactos de T-1046, en orden. */
   crmTexts: string[];
@@ -46,7 +46,7 @@ export interface TimelineLookup {
 
 export interface TimelineEntry {
   personId: string | null;
-  /** Sujeto alternativo desde la fase 5: una organización (notas y tarjetas de patrocinio). */
+  /** Sujeto alternativo: una organización (notas y tarjetas de patrocinio). */
   organizationId: string | null;
   actorId: string | null;
   kind: InteractionKind;
@@ -54,7 +54,7 @@ export interface TimelineEntry {
   metadata: Record<string, unknown>;
 }
 
-/** Lo que decide una regla; el sujeto, el actor y el tipo del evento los pone `summarize`. */
+/** Lo que decide una regla; el sujeto, el actor y el tipo del evento los pone `entryFor`. */
 export interface TimelineDraft {
   kind: InteractionKind;
   summary: string;

@@ -55,12 +55,13 @@ const INDEX = /^src\/modules\/([^/]+)\/index\.ts$/;
 
 /** El archivo del repo al que apunta un import, sin extensión ni `/index`; `null` si es un paquete. */
 function resolved(from: string, specifier: string): string | null {
+  if (!specifier.startsWith("@/") && !specifier.startsWith(".")) {
+    return null;
+  }
   const path = specifier.startsWith("@/")
     ? `src/${specifier.slice(2)}`
-    : specifier.startsWith(".")
-      ? posix.join(posix.dirname(from), specifier)
-      : null;
-  return path === null ? null : path.replace(/\.(ts|tsx|mts)$/, "").replace(/\/index$/, "");
+    : posix.join(posix.dirname(from), specifier);
+  return path.replace(/\.(ts|tsx|mts)$/, "").replace(/\/index$/, "");
 }
 
 /** El módulo cuyo `index.ts` nombra el import: por el alias, con `/index` o por una ruta relativa. */
@@ -244,13 +245,11 @@ function returnedBy(fn: ts.Expression | undefined): (ts.Expression | undefined)[
   return returned.length > 0 ? returned : null;
 }
 
-type MockFactory = ts.ArrowFunction | ts.FunctionExpression;
-
 /** Dónde se lee la fábrica de un `vi.mock`: su archivo, el módulo que simula y los archivos que hay. */
 interface MockSite {
   source: ts.SourceFile;
   module: string;
-  factory: MockFactory;
+  factory: ts.ArrowFunction | ts.FunctionExpression;
   files: ReadonlyMap<string, TextFile>;
 }
 
@@ -348,8 +347,11 @@ function keysOfAll(
   site: MockSite,
   hops = 0,
 ): string[] | null {
-  const keys = expressions?.map((expression) => keysOf(expression, site, hops)) ?? [null];
-  return keys.some((names) => names === null) ? null : keys.flatMap((names) => names ?? []);
+  if (!expressions) {
+    return null;
+  }
+  const keys = expressions.map((expression) => keysOf(expression, site, hops));
+  return keys.every((names) => names !== null) ? keys.flat() : null;
 }
 
 /** Los nombres que sobrescribe la fábrica de un `vi.mock`; sin fábrica, el automock no nombra ninguno. */

@@ -43,7 +43,7 @@ export function MonthlyRecognition({
         <ul className="flex list-none flex-wrap gap-2 p-0">
           {recognitions.map((item) => (
             <li key={item.id}>
-              <Insignia fondo={item.announcementId ? "amarillo" : "paper"}>
+              <Insignia background={item.announcementId ? "amarillo" : "paper"}>
                 {monthName(item.month)} ·{" "}
                 {members.find((member) => member.personId === item.personId)?.fullName ??
                   item.title}

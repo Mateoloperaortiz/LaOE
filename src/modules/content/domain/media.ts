@@ -33,14 +33,11 @@ import {
   uploadKey,
 } from "./media-pure";
 
-export type { UploadScope };
-
 // Medios (ADR-022, ADR-033): subida directa prefirmada, confirmación, y entrega por redirección.
 
 export type MediaRow = typeof mediaAsset.$inferSelect;
 
 const visibilitySchema = z.enum(["PUBLIC", "PRIVATE"]).default("PUBLIC");
-// "media" es la subida del admin; "photo" la foto propia de un miembro (ADR-034).
 const purposeSchema = z.enum(["media", "photo"]).default("media");
 
 export const prepareUploadSchema = z.object({
@@ -51,7 +48,7 @@ export const prepareUploadSchema = z.object({
   purpose: purposeSchema,
 });
 
-// `purpose` es opcional al llamar (los subidores viejos no lo mandan): sin él es una subida del admin.
+// Sin `purpose` es una subida del admin.
 type PrepareUploadInput = Omit<z.infer<typeof prepareUploadSchema>, "purpose"> & {
   purpose?: "media" | "photo";
 };
@@ -103,9 +100,9 @@ export async function prepareUpload(
   if (photo && !owner) {
     throw new DomainError(t("T-363"), "file");
   }
-  const rejected = uploadRejection(input.contentType, input.byteSize, photo);
-  if (rejected) {
-    throw rejected;
+  const rejection = uploadRejection(input.contentType, input.byteSize, photo);
+  if (rejection) {
+    throw rejection;
   }
   const key =
     photo && owner
@@ -147,11 +144,11 @@ async function requireLivingOwner(
   owner: UploadOwnerCheck,
 ): Promise<void> {
   const personId = ctx.actor.personId;
-  const who = personId ? await owner.lockOwner(ctx.tx, personId) : null;
-  if (who !== null && typeof who?.anonymized !== "boolean") {
+  const person = personId ? await owner.lockOwner(ctx.tx, personId) : null;
+  if (person !== null && typeof person?.anonymized !== "boolean") {
     throw new Error("La comprobación del dueño de la foto respondió algo que no se reconoce");
   }
-  if (who === null || who.anonymized) {
+  if (person === null || person.anonymized) {
     await deleteObject(key);
     throw new DomainError(t("T-363"), "file");
   }
@@ -186,10 +183,10 @@ export async function confirmUpload(
     throw new DomainError(t("T-363"), "file");
   }
   const contentType = info.contentType ?? "";
-  const rejected = uploadRejection(contentType, info.byteSize, photo);
-  if (rejected) {
+  const rejection = uploadRejection(contentType, info.byteSize, photo);
+  if (rejection) {
     await deleteObject(input.key);
-    throw rejected;
+    throw rejection;
   }
   if (photo) {
     await requireLivingOwner(ctx, input.key, owner);
@@ -312,8 +309,8 @@ export async function listReadyPublicMedia(): Promise<Array<{ id: string; label:
  * bucket falla nada se confirma y el reintento empieza de nuevo.
  */
 export async function deletePhotosFor(personId: string): Promise<number> {
-  return getDb().transaction(async (db) => {
-    const photos = await db
+  return getDb().transaction(async (tx) => {
+    const photos = await tx
       .select({
         id: mediaAsset.id,
         objectKey: mediaAsset.objectKey,
@@ -331,7 +328,7 @@ export async function deletePhotosFor(personId: string): Promise<number> {
         await deleteObject(key);
       }
     }
-    await db.delete(mediaAsset).where(
+    await tx.delete(mediaAsset).where(
       inArray(
         mediaAsset.id,
         photos.map((photo) => photo.id),

@@ -1,6 +1,5 @@
-// Quitar acentos (ADR-122, ADR-123): descomponer el texto (NFD) y sacarle las marcas. Es la única
-// escritura de ese paso fuera de `competition`, que queda quieto. Lo que cada sitio hace después
-// (mayúsculas, minúsculas, espacios, recorte) es suyo y sigue en él.
+// Quitar acentos (ADR-122, ADR-123). Es la única escritura de ese paso, salvo la de `competition`.
+// Lo que cada sitio hace después (mayúsculas, minúsculas, espacios, recorte) es suyo.
 
 /**
  * Lo que Unicode clasifica como marca, también fuera del bloque de los acentos del español. Un

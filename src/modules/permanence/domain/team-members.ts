@@ -51,8 +51,10 @@ export async function saveMacroeventMemberAs(
 ) {
   if (!editor.isAdmin || !actor.personId) throw new DomainError(t("T-768"));
   const input = teamMemberInputSchema.parse(raw);
-  const joining = await loadAddMembersContext([input.personId]);
-  const evaluation = input.credit ? await loadEvaluationContext(actor, groupId, editor) : null;
+  const joinContext = await loadAddMembersContext([input.personId]);
+  const evaluationContext = input.credit
+    ? await loadEvaluationContext(actor, groupId, editor)
+    : null;
   return runCommand(actor, async (ctx) => {
     await ctx.tx.execute(
       sql`select pg_advisory_xact_lock(hashtext(${`team-member:${groupId}:${input.personId}`}))`,
@@ -65,7 +67,7 @@ export async function saveMacroeventMemberAs(
     const [before] = await ctx.tx.select().from(workGroupMembership).where(match);
     // Entrar y volver van por el mismo camino que en las demás pantallas (ADR-116, ADR-119).
     if (!before || before.leftAt) {
-      await addMembers(ctx, groupId, [input.personId], joining);
+      await addMembers(ctx, groupId, [input.personId], joinContext);
     }
     const saved = await requireRow(
       ctx.tx
@@ -83,11 +85,11 @@ export async function saveMacroeventMemberAs(
         : null,
       after: { areas: input.areas, rejoined: !!before?.leftAt },
     });
-    if (evaluation)
+    if (evaluationContext)
       await evaluate(
         ctx,
         { groupId, personId: input.personId, evaluation: "GOOD", note: "" },
-        evaluation,
+        evaluationContext,
       );
     await requestRecompute(ctx, termId, input.personId);
   });
@@ -130,11 +132,11 @@ export async function listTeamParticipations(
     listMacroevents(),
   ]);
   const participations = rows.flatMap((row) => {
-    const kind = row.kind === "GT_MACROEVENT" ? "GT" : row.kind === "GAP_OE" ? "GAP OE" : "GAP";
+    const prefix = row.kind === "GT_MACROEVENT" ? "GT" : row.kind === "GAP_OE" ? "GAP OE" : "GAP";
     const eventName = events.find((event) => event.id === row.eventId)?.name ?? row.name;
     const labels = row.areas.length
-      ? row.areas.map((area) => `${kind} · ${teamAreaLabel(area)} · ${eventName}`)
-      : [`${kind} · ${eventName}`];
+      ? row.areas.map((area) => `${prefix} · ${teamAreaLabel(area)} · ${eventName}`)
+      : [`${prefix} · ${eventName}`];
     return labels.map((label) => ({ ...row, label }));
   });
   return groupBy(

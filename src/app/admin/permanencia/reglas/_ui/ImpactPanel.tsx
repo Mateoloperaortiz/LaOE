@@ -9,9 +9,9 @@ export function ImpactPanel({ impact, closeHref }: { impact: Impact; closeHref: 
   const [title, people, onTrack, atRisk, short, average] = tList("T-737");
   const figures: Array<[string, number | string]> = [
     [people, impact.people],
-    [onTrack, impact.enCamino],
-    [atRisk, impact.enRiesgo],
-    [short, impact.noAlcanza],
+    [onTrack, impact.onTrack],
+    [atRisk, impact.atRisk],
+    [short, impact.outOfReach],
     [average, `${impact.average} %`],
   ];
   return (

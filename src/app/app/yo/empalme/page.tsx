@@ -15,30 +15,30 @@ import { EditionHandover } from "./_ui/EditionHandover";
 
 export const metadata: Metadata = { title: tList("T-4954")[0] };
 
-export default async function EmpalmePage({ searchParams }: PageProps<"/app/yo/empalme">) {
+export default async function HandoverPage({ searchParams }: PageProps<"/app/yo/empalme">) {
   const actor = await requireActor("/app/yo/empalme");
   const search = await searchParams;
-  const [docs, macro] = await Promise.all([
+  const [docs, editionHandovers] = await Promise.all([
     listHandoverDocsFor(actor.personId),
     myEditionHandovers(actor.personId),
   ]);
-  const [macroTitulo, , , , entregado] = tList("T-5139");
-  const [titulo, intro, vacio] = tList("T-4954");
+  const [editionsTitle, , , , deliveredText] = tList("T-5139");
+  const [title, intro, emptyText] = tList("T-4954");
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <PageHeader title={titulo} intro={intro} />
+      <PageHeader title={title} intro={intro} />
       <DoneNotice>{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
-      <DoneNotice>{single(search.entregado) === "1" ? entregado : null}</DoneNotice>
+      <DoneNotice>{single(search.entregado) === "1" ? deliveredText : null}</DoneNotice>
       <ErrorNotice>{single(search.error)}</ErrorNotice>
-      {docs.length === 0 && macro.length === 0 ? (
-        <p className="text-tinta-secundaria">{vacio}</p>
+      {docs.length === 0 && editionHandovers.length === 0 ? (
+        <p className="text-tinta-secundaria">{emptyText}</p>
       ) : null}
       {docs.map((doc) => (
         <CommitteeHandover key={`${doc.committeeId}-${doc.roleCode}`} doc={doc} />
       ))}
-      {macro.length > 0 ? (
-        <Section id="empalme-macro" title={macroTitulo} gap={4}>
-          {macro.map((item) => (
+      {editionHandovers.length > 0 ? (
+        <Section id="empalme-macro" title={editionsTitle} gap={4}>
+          {editionHandovers.map((item) => (
             <EditionHandover key={`${item.editionId}-${item.roleCode}`} handover={item} />
           ))}
         </Section>

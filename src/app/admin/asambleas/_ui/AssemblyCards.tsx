@@ -17,7 +17,7 @@ type Assembly = Awaited<ReturnType<typeof listTermAssemblies>>[number];
 type Representation = Awaited<ReturnType<typeof listAssemblyRepresentation>>;
 
 function AssemblyCard({
-  assembly: item,
+  assembly,
   termId,
   representation,
 }: {
@@ -26,24 +26,26 @@ function AssemblyCard({
   representation: Representation;
 }) {
   const kindLabels = tLabels("T-546", ASSEMBLY_KINDS);
-  const status = occasionStatusCell(item.status);
-  const { represented = 0, total = 0 } = representation.get(item.id) ?? {};
+  const status = occasionStatusCell(assembly.status);
+  const { represented = 0, total = 0 } = representation.get(assembly.id) ?? {};
   return (
     <li className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
       <span className="flex flex-wrap gap-2">
-        <Insignia fondo="naranja">{kindLabels[item.assemblyKind ?? "ORDINARY"] ?? ""}</Insignia>
-        <Insignia fondo={status.badge}>{status.text}</Insignia>
+        <Insignia background="naranja">
+          {kindLabels[assembly.assemblyKind ?? "ORDINARY"] ?? ""}
+        </Insignia>
+        <Insignia background={status.badge}>{status.text}</Insignia>
       </span>
-      <Link href={`/admin/ocasiones/${item.id}`} className="text-display-md">
-        {item.title}
+      <Link href={`/admin/ocasiones/${assembly.id}`} className="text-display-md">
+        {assembly.title}
       </Link>
-      <span className="text-sm text-tinta-suave">{formatDateTime(item.startsAt)}</span>
-      {item.status === "CLOSED" ? (
+      <span className="text-sm text-tinta-suave">{formatDateTime(assembly.startsAt)}</span>
+      {assembly.status === "CLOSED" ? (
         <ActionForm
           action={recomputeRepresentationAction}
           className="flex flex-wrap items-center gap-2 text-sm"
         >
-          <HiddenFields values={{ occasionId: item.id, termId }} />
+          <HiddenFields values={{ occasionId: assembly.id, termId }} />
           <span className="text-tinta-suave">{t("T-2252", { n: represented, m: total })}</span>
           <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-xs">
             {t("T-2254")}

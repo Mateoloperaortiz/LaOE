@@ -69,7 +69,7 @@ function fieldLabels(): Readonly<Record<string, string>> {
   });
 }
 
-function labels(): TimelineLabels {
+function timelineLabels(): TimelineLabels {
   return {
     texts: tList("T-458"),
     participationTexts: tList("T-667"),
@@ -92,7 +92,7 @@ function labels(): TimelineLabels {
   };
 }
 
-async function timeline(rule: TimelineRule, payload: unknown, ctx: { id: string }) {
+async function recordTimelineEntry(rule: TimelineRule, payload: unknown, ctx: { id: string }) {
   const [termCodes, committees, roles] = await Promise.all([
     termCodesById(),
     listAllCommittees(),
@@ -100,7 +100,7 @@ async function timeline(rule: TimelineRule, payload: unknown, ctx: { id: string 
   ]);
   const committeeById = new Map(committees.map((item) => [item.id, item.name]));
   const roleByCode = new Map(roles.map((item) => [item.code, item.label]));
-  const entry = entryFor(rule, payload, labels(), {
+  const entry = entryFor(rule, payload, timelineLabels(), {
     termCode: (id) => termCodes.get(id) ?? "",
     committeeName: (id) => committeeById.get(id) ?? "",
     roleLabel: (code) => roleByCode.get(code) ?? code,
@@ -118,7 +118,7 @@ async function fullNameOf(personId: string): Promise<string> {
 // Una regla por tipo de evento, cada una con su contrato: `onEvent` valida el payload antes de contarlo.
 for (const rule of TIMELINE_RULES) {
   onEvent(rule.definition, async (payload, ctx) => {
-    const written = await timeline(rule, payload, ctx);
+    const written = await recordTimelineEntry(rule, payload, ctx);
     ctx.log.debug({ written }, "línea de tiempo");
   });
 }
@@ -156,10 +156,10 @@ onEvent(inventoryIncidentReferred, async ({ incidentId, personId, actorId }, ctx
 // La solicitud de eliminación (ADR-034): una tarea sin asignar que ven todos los ADMIN, con vencimiento a
 // `privacy.deletionDays` días hábiles.
 onEvent(personDeletionRequested, async ({ personId }, ctx) => {
-  const nombre = await fullNameOf(personId);
+  const name = await fullNameOf(personId);
   const opened = await openTaskForReasonAs(SYSTEM_ACTOR, {
     reason: { type: "DELETION_REQUEST", personId },
-    title: t("T-464", { nombre }),
+    title: t("T-464", { nombre: name }),
     assigneeId: null,
     due: { businessDays: "privacy.deletionDays" },
     requestedById: personId,
@@ -171,7 +171,7 @@ onEvent(personDeletionRequested, async ({ personId }, ctx) => {
 // vencimiento de las solicitudes, una por persona y comité. La pertenencia no se toca: GH decide desde
 // la Persona 360.
 onEvent(committeeRemovalRequested, async (event, ctx) => {
-  const [nombre, committees] = await Promise.all([fullNameOf(event.personId), listAllCommittees()]);
+  const [name, committees] = await Promise.all([fullNameOf(event.personId), listAllCommittees()]);
   const opened = await openTaskForReasonAs(SYSTEM_ACTOR, {
     reason: {
       type: "COMMITTEE_REMOVAL",
@@ -179,7 +179,7 @@ onEvent(committeeRemovalRequested, async (event, ctx) => {
       committeeId: event.committeeId,
     },
     title: t("T-2170", {
-      nombre,
+      nombre: name,
       comité: committees.find((item) => item.id === event.committeeId)?.name ?? "",
       motivo: event.reason || "—",
     }),
@@ -194,11 +194,11 @@ onEvent(committeeRemovalRequested, async (event, ctx) => {
 // GH con el vencimiento de las solicitudes, una por persona y convocatoria, con el motivo que dio
 // permanence. La inscripción no se toca: GH decide qué hacer con ella.
 onEvent(groupAdmissionFailed, async (event, ctx) => {
-  const nombre = await fullNameOf(event.personId);
+  const name = await fullNameOf(event.personId);
   const opened = await openTaskForReasonAs(SYSTEM_ACTOR, {
     reason: { type: "GROUP_ADMISSION_FAILED", personId: event.personId, callId: event.callId },
     title: t("T-3217", {
-      nombre,
+      nombre: name,
       convocatoria: event.callTitle,
       motivo: event.reason,
     }),
@@ -259,13 +259,15 @@ onEvent(submissionReceived, async ({ submissionId, personId, actorId, actions },
   }
   const who = await getPersonRecord(personId);
   // Un trabajo no tiene request: actúa a nombre de quien envió la respuesta, sin IP.
-  const result = await runCommand(actorId ? { personId: actorId, ip: null } : SYSTEM_ACTOR, (tx) =>
-    createCardFromSubmission(tx, {
-      pipelineId,
-      submissionId,
-      personId,
-      personStage: who?.stage ?? null,
-    }),
+  const result = await runCommand(
+    actorId ? { personId: actorId, ip: null } : SYSTEM_ACTOR,
+    (command) =>
+      createCardFromSubmission(command, {
+        pipelineId,
+        submissionId,
+        personId,
+        personStage: who?.stage ?? null,
+      }),
   );
   ctx.log.info(
     { submissionId, cardId: result?.id ?? null, created: result?.created ?? false },

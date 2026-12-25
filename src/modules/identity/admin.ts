@@ -18,7 +18,7 @@ import {
 const [plural, singular] = tList("T-263");
 const codeLabels = tLabels("T-289", PERMISSION_CODES);
 const codeOptions = optionsOf(PERMISSION_CODES, codeLabels);
-const [grantedAt, grantedBy] = tList("T-295");
+const [grantedAtLabel, grantedByLabel] = tList("T-295");
 
 async function fields(): Promise<FieldDefinition[]> {
   const committees = await listCommitteesForSelection();
@@ -55,8 +55,8 @@ export const permissionsResource: ResourceDefinition<PermissionRow, PermissionIn
       }),
     },
     { key: "committee", label: t("T-271"), render: (row) => row.committeeName },
-    { key: "grantedAt", label: grantedAt, render: (row) => formatDateTime(row.grantedAt) },
-    { key: "grantedBy", label: grantedBy, render: (row) => row.grantedByName },
+    { key: "grantedAt", label: grantedAtLabel, render: (row) => formatDateTime(row.grantedAt) },
+    { key: "grantedBy", label: grantedByLabel, render: (row) => row.grantedByName },
   ],
   filters: [
     {

@@ -7,7 +7,7 @@ import "./presentar.css";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default function PresentarLayout({ children }: LayoutProps<"/presentar">) {
+export default function PresentationLayout({ children }: LayoutProps<"/presentar">) {
   return (
     <main className="presentacion" data-capa="marca">
       {children}

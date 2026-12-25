@@ -106,7 +106,7 @@ export async function budgetApprovalHistory(
 }
 
 /** El presupuesto ya está tomado. Un doble envío de la misma propuesta conserva su solicitud. */
-async function request(
+async function findOrSubmitApproval(
   ctx: CommandContext,
   budget: Budget,
   proposal: Exclude<BudgetProposal, { kind: "PURCHASE" }>,
@@ -176,7 +176,7 @@ export function requestTransferAs(
 ) {
   return runCommand(actor, async (ctx) => {
     const { budget, proposal } = await validateTransfer(ctx, input, scope, now);
-    return request(ctx, budget, proposal, now);
+    return findOrSubmitApproval(ctx, budget, proposal, now);
   });
 }
 
@@ -198,7 +198,7 @@ export function requestBudgetApprovalAs(
       .orderBy(asc(budgetLine.sortOrder), asc(budgetLine.id));
     if (!lines.length) throw new DomainError(t("T-2291"));
     const presented = { submittedOn: budget.submittedOn, notes: budget.notes, lines };
-    return request(
+    return findOrSubmitApproval(
       ctx,
       budget,
       budget.kind === "EXTRAORDINARY"
@@ -238,17 +238,22 @@ async function postTransfer(
   ctx: CommandContext,
   budget: Budget,
   row: Approval,
-  p: TransferProposal,
+  proposal: TransferProposal,
   now: Date,
 ): Promise<string> {
-  await validateTransfer(ctx, { budgetId: budget.id, ...p }, { committeeId: row.committeeId }, now);
+  await validateTransfer(
+    ctx,
+    { budgetId: budget.id, ...proposal },
+    { committeeId: row.committeeId },
+    now,
+  );
   const values = {
     budgetId: budget.id,
-    fromLineId: p.fromLineId,
-    toLineId: p.toLineId,
-    approvalId: p.approvalId,
-    amount: p.amount,
-    reason: p.reason,
+    fromLineId: proposal.fromLineId,
+    toLineId: proposal.toLineId,
+    approvalId: proposal.approvalId,
+    amount: proposal.amount,
+    reason: proposal.reason,
     registeredById: ctx.actor.personId,
     createdAt: now,
   };

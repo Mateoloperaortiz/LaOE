@@ -96,7 +96,7 @@ function providerErrorText(error: unknown): string {
   return withoutAddresses(error instanceof Error ? error.message : String(error));
 }
 
-function failed(transport: MailTransport, error: unknown): SendReceipt {
+function failedReceipt(transport: MailTransport, error: unknown): SendReceipt {
   return {
     status: "FAILED",
     provider: transport.name,
@@ -163,7 +163,7 @@ async function recordAttempt(
 async function attemptWithOverflow(mail: MailMessage, now: Date): Promise<SendReceipt> {
   const { primary, overflow } = getTransports();
   if (!overflow) {
-    return attempt(primary, mail).catch((error) => failed(primary, error));
+    return attempt(primary, mail).catch((error) => failedReceipt(primary, error));
   }
   const route = chooseRoute(
     await sentTodayVia(primary.name, now),
@@ -175,7 +175,7 @@ async function attemptWithOverflow(mail: MailMessage, now: Date): Promise<SendRe
       return await attempt(primary, mail);
     } catch (error) {
       if (!(error instanceof QuotaExceededError)) {
-        return failed(primary, error);
+        return failedReceipt(primary, error);
       }
       logger.warn(
         { error: providerErrorText(error) },
@@ -183,7 +183,7 @@ async function attemptWithOverflow(mail: MailMessage, now: Date): Promise<SendRe
       );
     }
   }
-  return attempt(overflow, mail).catch((error) => failed(overflow, error));
+  return attempt(overflow, mail).catch((error) => failedReceipt(overflow, error));
 }
 
 interface TransactionalOptions {
@@ -390,7 +390,7 @@ export async function sendCampaignEmail(
         retryAfterMs: error.retryAfterMs,
       };
     }
-    receipt = failed(transport, error);
+    receipt = failedReceipt(transport, error);
   }
   const sentAt = receipt.status === "SENT" ? now : null;
   const messageId = await recordAttempt(email, receipt, dedupeKey, sentAt);

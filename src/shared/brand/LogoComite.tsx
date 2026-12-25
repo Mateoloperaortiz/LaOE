@@ -6,8 +6,8 @@ type Props = {
   className?: string;
 };
 
-// Los 27 logos de comités son SVG monocromos: se tintan con currentColor y se alinean a la izquierda.
-export function LogoComite({ slug, name, size = 64, className = "" }: Props) {
+// Los logos de comités son SVG monocromos: se tintan con currentColor y se alinean a la izquierda.
+export function CommitteeLogo({ slug, name, size = 64, className = "" }: Props) {
   const url = `/logos/committees/${slug}.svg`;
   return (
     <span

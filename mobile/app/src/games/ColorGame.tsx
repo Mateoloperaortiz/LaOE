@@ -10,10 +10,12 @@ import { Button, type GameProps, GameWorkspace, reward, Stage } from "./game";
 import { type ColorGameState, useColorGame } from "./useColorGame";
 
 const channels = ["h", "s", "l"] as const;
-const format = new Intl.NumberFormat("es-CO", {
+const oneDecimal = new Intl.NumberFormat("es-CO", {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 });
+const swatchHeight = isTabletDevice ? { small: 92, full: 235 } : { small: 66, full: 160 };
+
 function Swatch({ color, label, small }: { color: HslColor; label: string; small?: boolean }) {
   const colors = useColors();
   return (
@@ -23,7 +25,7 @@ function Swatch({ color, label, small }: { color: HslColor; label: string; small
         accessibilityRole="image"
         accessibilityLabel={label}
         style={{
-          height: small ? (isTabletDevice ? 92 : 66) : isTabletDevice ? 235 : 160,
+          height: small ? swatchHeight.small : swatchHeight.full,
           borderRadius: 16,
           borderWidth: 1,
           borderColor: colors.line,
@@ -47,11 +49,13 @@ function RunSummary({ run }: { run: ColorRunView }) {
   return (
     <>
       <Label kind="section">{t("T-3514")}</Label>
-      <Label>{t("T-3526", { n: format.format(run.average ?? 0) })}</Label>
+      <Label>{t("T-3526", { n: oneDecimal.format(run.average ?? 0) })}</Label>
       <Label>{run.points > 0 ? t("T-3523", { premio: reward(run.points) }) : t("T-3548")}</Label>
       {run.results.map((result) => (
         <View key={result.round} style={{ gap: 6 }}>
-          <Label>{t("T-3536", { ronda: result.round, n: format.format(result.accuracy) })}</Label>
+          <Label>
+            {t("T-3536", { ronda: result.round, n: oneDecimal.format(result.accuracy) })}
+          </Label>
           <Comparison result={result} />
         </View>
       ))}
@@ -145,7 +149,7 @@ function PhaseControls({ game }: { game: ColorGameState }) {
     case "result":
       return (
         <>
-          <Label>{t("T-3511", { n: format.format(phase.last.accuracy) })}</Label>
+          <Label>{t("T-3511", { n: oneDecimal.format(phase.last.accuracy) })}</Label>
           <Button
             label={t("T-3513")}
             disabled={locked}

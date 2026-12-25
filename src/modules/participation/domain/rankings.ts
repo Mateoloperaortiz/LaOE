@@ -126,15 +126,11 @@ export function peopleBoards(termId: string): PeopleBoards {
  * El cierre conserva criterio, componentes y puestos. Una foto antigua sigue representando sólo
  * participación; un término cerrado sin foto no se reconstruye con la población de hoy.
  */
-export async function rankCommittees(
-  termId: string,
-  exec: Executor = getDb(),
-  live?: ReadonlySet<string>,
-): Promise<Ranked<CommitteeScore>[]> {
-  const term = await getTerm(termId, exec);
+export async function rankCommittees(termId: string): Promise<Ranked<CommitteeScore>[]> {
+  const term = await getTerm(termId);
   if (!term) return [];
   if (term.pointsClosedAt) {
-    const [standing] = await exec
+    const [standing] = await getDb()
       .select({ rows: termStanding.topCommittees })
       .from(termStanding)
       .where(eq(termStanding.termId, termId))
@@ -145,21 +141,23 @@ export async function rankCommittees(
       row,
     }));
   }
-  return rankCurrentCommittees(term, exec, live);
+  return rankCurrentCommittees(term, getDb());
 }
 
 /** Miembros activos de cada comité en el instante evaluado. */
 async function committeePopulation(
   termId: string,
   exec: Executor,
-  live: ReadonlySet<string> | undefined,
+  liveCommitteeIds: ReadonlySet<string> | undefined,
   at: Date,
 ): Promise<Map<string, Set<string>>> {
   const members = await listTermCommitteeMembers(termId, exec, {
-    liveCommitteesOnly: live === undefined,
+    liveCommitteesOnly: liveCommitteeIds === undefined,
   });
   return eligibleByCommittee(
-    live ? members.filter((member) => live.has(member.committeeId)) : members,
+    liveCommitteeIds
+      ? members.filter((member) => liveCommitteeIds.has(member.committeeId))
+      : members,
     at,
   );
 }
@@ -207,7 +205,7 @@ async function committeeRates(
 export async function rankCurrentCommittees(
   term: TermRow,
   exec: Executor,
-  live?: ReadonlySet<string>,
+  liveCommitteeIds?: ReadonlySet<string>,
   now = new Date(),
 ): Promise<Ranked<CommitteeScore>[]> {
   const effectiveAt = new Date(
@@ -216,7 +214,7 @@ export async function rankCurrentCommittees(
       Math.min(now.getTime(), new Date(`${term.endsOn}T23:59:59.999-05:00`).getTime()),
     ),
   );
-  const population = await committeePopulation(term.id, exec, live, effectiveAt);
+  const population = await committeePopulation(term.id, exec, liveCommitteeIds, effectiveAt);
   if (population.size === 0) return [];
   const people = [...new Set([...population.values()].flatMap((members) => [...members]))];
   const ghTotals = await totalsFor(exec, term.id, people, strictGhPointCondition);

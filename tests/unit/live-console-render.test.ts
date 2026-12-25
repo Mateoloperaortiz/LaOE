@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { liveConsoleLabels } from "@/modules/participation/admin";
-import { ConsolaEnVivo, type LiveData } from "@/modules/participation/components/ConsolaEnVivo";
+import { LiveConsole, type LiveData } from "@/modules/participation/components/ConsolaEnVivo";
 import { tList } from "@/shared/copy";
 
 // Lo que la consola en vivo de una ocasión dibuja con las etiquetas que le llegan por props
@@ -22,7 +22,7 @@ function entry(id: string, source: string, status: string): Recent {
 /** La consola como la dibuja `src/app/admin/ocasiones/[id]/page.tsx`, con esos registros. */
 function consoleHtml(recent: Recent[]): string {
   return renderToStaticMarkup(
-    createElement(ConsolaEnVivo, {
+    createElement(LiveConsole, {
       occasionId: "00000000-0000-4000-8000-000000000000",
       initial: {
         status: "OPEN",

@@ -3,7 +3,7 @@ import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { Section } from "../../_ui/Section";
-import { Vacio } from "../../_ui/Vacio";
+import { EmptyMessage } from "../../_ui/Vacio";
 
 export function Movements({ entries }: { entries: Awaited<ReturnType<typeof listEntriesFor>> }) {
   const kindLabels = tLabels("T-085", POINT_ENTRY_KINDS);
@@ -11,7 +11,7 @@ export function Movements({ entries }: { entries: Awaited<ReturnType<typeof list
   return (
     <Section id="movimientos" title={t("T-538")} gap={4} display>
       {entries.length === 0 ? (
-        <Vacio texto={t("T-086")} elemento="estrella" color="text-oe-yellow" />
+        <EmptyMessage text={t("T-086")} element="estrella" color="text-oe-yellow" />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -32,7 +32,7 @@ export function Movements({ entries }: { entries: Awaited<ReturnType<typeof list
                   </td>
                   <td className="py-2 text-right font-semibold tabular-nums">
                     {entry.points < 0 ? (
-                      <Insignia fondo="naranja">{entry.points}</Insignia>
+                      <Insignia background="naranja">{entry.points}</Insignia>
                     ) : (
                       `+${entry.points}`
                     )}

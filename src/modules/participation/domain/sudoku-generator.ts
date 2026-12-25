@@ -430,8 +430,8 @@ export function generateSudoku(
     }
 
     const givens = dig(solved.grid, pairs, tier, FLOOR[difficulty]);
-    const graded = boardFrom(givens);
-    if (solveBoard(graded, tier) === tier && graded.empty === 0) {
+    // `dig` solo deja tableros que salen con `tier`; falta que de verdad exijan esa técnica.
+    if (solveBoard(boardFrom(givens), tier) === tier) {
       return { givens: givens.join(""), solution: solved.grid.join(""), attempts: attempt };
     }
   }

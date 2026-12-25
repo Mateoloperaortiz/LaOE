@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
 import { exportLimitNotice } from "@/app/admin/_kit/export-limit-notice";
-import { pct } from "@/app/admin/_kit/figures";
+import { formatPercent } from "@/app/admin/_kit/figures";
 import { Section } from "@/app/admin/_kit/Section";
 import { StatCard } from "@/app/admin/_kit/StatCard";
 import { PlainTable } from "@/app/admin/_kit/table";
@@ -36,11 +36,11 @@ function Cards({ cards }: { cards: Indicators["cards"] }) {
     <dl className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
       <StatCard label={active} value={cards.active} />
       <StatCard label={newcomers} value={cards.newcomers} />
-      <StatCard label={retention} value={pct(cards.retention)} />
+      <StatCard label={retention} value={formatPercent(cards.retention)} />
       <StatCard label={onTrack} value={cards.enCamino} />
       <StatCard label={atRisk} value={cards.enRiesgo} />
       <StatCard label={outOfReach} value={cards.noAlcanza} />
-      <StatCard label={attendance} value={pct(cards.meetingAttendance)} />
+      <StatCard label={attendance} value={formatPercent(cards.meetingAttendance)} />
       <StatCard label={integrations} value={cards.integrations} />
       <StatCard label={assemblies} value={cards.assemblies} />
     </dl>
@@ -55,7 +55,7 @@ function Retention({ rows, title }: { rows: Indicators["retention"]; title: stri
           <td className="py-2 pr-3 font-semibold">{row.termCode}</td>
           <td className={cellClass}>{row.withCommittee}</td>
           <td className={cellClass}>{row.continued ?? "—"}</td>
-          <td className={cellClass}>{pct(row.retention)}</td>
+          <td className={cellClass}>{formatPercent(row.retention)}</td>
           <td className={cellClass}>{row.newcomers}</td>
         </tr>
       ))}
@@ -91,7 +91,7 @@ function CommitteeTable({ rows, title }: { rows: Indicators["committees"]; title
           <td className={cellClass}>{item.enRiesgo}</td>
           <td className={cellClass}>{item.noAlcanza}</td>
           <td className={cellClass}>{item.meetings}</td>
-          <td className={cellClass}>{pct(item.attendance)}</td>
+          <td className={cellClass}>{formatPercent(item.attendance)}</td>
         </tr>
       ))}
     </PlainTable>
@@ -120,7 +120,7 @@ function OccasionStats({ label, stats }: { label: string; stats: Indicators["int
   );
 }
 
-export default async function JuntaPage({ searchParams }: PageProps<"/admin/junta">) {
+export default async function BoardPage({ searchParams }: PageProps<"/admin/junta">) {
   await requireBoardActor("/admin/junta");
   const search = await searchParams;
   const { terms, term } = await resolveTerm(search.termId);
@@ -133,7 +133,7 @@ export default async function JuntaPage({ searchParams }: PageProps<"/admin/junt
       </div>
     );
   }
-  const [retention, newcomers, committees, atRisk, occasions] = tList("T-824");
+  const [retention, newcomers, permanence, meetings, occasions] = tList("T-824");
   const [, , , , , , , integrations, assemblies] = tList("T-823");
   const empty =
     data.retention.every((row) => row.withCommittee === 0) && data.committees.length === 0;
@@ -173,8 +173,8 @@ export default async function JuntaPage({ searchParams }: PageProps<"/admin/junt
       <Section id="nuevos" title={newcomers}>
         <Newcomers committees={data.committees} />
       </Section>
-      <Section id="comites" title={`${committees} · ${atRisk}`}>
-        <CommitteeTable rows={data.committees} title={committees} />
+      <Section id="comites" title={`${permanence} · ${meetings}`}>
+        <CommitteeTable rows={data.committees} title={permanence} />
       </Section>
       <Section id="ocasiones" title={occasions}>
         <dl className="grid gap-4 sm:grid-cols-2">

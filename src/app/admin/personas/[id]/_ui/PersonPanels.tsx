@@ -1,4 +1,4 @@
-import { type InteractionView, listInteractions } from "@/modules/crm";
+import { listInteractions } from "@/modules/crm";
 import { assigneeOptions } from "@/modules/crm/admin";
 import { DOCUMENT_TYPE_CODES, listAllTags } from "@/modules/people";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
@@ -17,30 +17,30 @@ import {
 import { type PanelFrame, PersonPanel } from "./PersonPanel";
 import { fullName, type Person } from "./person";
 
-// Los paneles de la ficha que no tocan la membresía: datos, anonimizar, nota, tarea y etiquetas.
+// Los paneles de la ficha que no tocan la membresía.
 
 export function EditPanel({ frame, person }: { frame: PanelFrame; person: Person }) {
-  const campos = tList("T-427");
-  const [estudiante, externo] = tList("T-428");
+  const labels = tList("T-427");
+  const [student, external] = tList("T-428");
   return (
     <PersonPanel frame={frame} title={tList("T-433")[0]} action={updatePersonAction}>
       <TextField
         id="campo-firstName"
-        label={campos[0]}
+        label={labels[0]}
         name="firstName"
         defaultValue={person.firstName}
         required
       />
       <TextField
         id="campo-lastName"
-        label={campos[1]}
+        label={labels[1]}
         name="lastName"
         defaultValue={person.lastName}
         required
       />
       <TextField
         id="campo-email"
-        label={campos[2]}
+        label={labels[2]}
         help={t("T-512")}
         name="email"
         type="email"
@@ -49,36 +49,36 @@ export function EditPanel({ frame, person }: { frame: PanelFrame; person: Person
       />
       <SelectField
         id="campo-kind"
-        label={campos[7]}
+        label={labels[7]}
         name="kind"
         defaultValue={person.kind}
         options={[
-          { value: "STUDENT", label: estudiante },
-          { value: "EXTERNAL", label: externo },
+          { value: "STUDENT", label: student },
+          { value: "EXTERNAL", label: external },
         ]}
       />
       <TextField
         id="campo-preferredName"
-        label={campos[3]}
+        label={labels[3]}
         name="preferredName"
         defaultValue={person.preferredName ?? ""}
       />
       <TextField
         id="campo-phone"
-        label={campos[4]}
+        label={labels[4]}
         name="phone"
         defaultValue={person.phone ?? ""}
       />
       <TextField
         id="campo-personalEmail"
-        label={campos[5]}
+        label={labels[5]}
         name="personalEmail"
         type="email"
         defaultValue={person.personalEmail ?? ""}
       />
       <TextField
         id="campo-program"
-        label={campos[6]}
+        label={labels[6]}
         name="program"
         defaultValue={person.program ?? ""}
       />
@@ -153,7 +153,7 @@ export function AnonymizePanel({
 
 /** Con `noteId` edita esa nota; sin él, o si ya no está, escribe una nueva. */
 export async function NotePanel({ frame, noteId }: { frame: PanelFrame; noteId: string }) {
-  const note: InteractionView | undefined = noteId
+  const note = noteId
     ? (await listInteractions(frame.personId, "NOTE")).find((item) => item.id === noteId)
     : undefined;
   const title = tList("T-433")[5];
@@ -180,28 +180,28 @@ export async function NotePanel({ frame, noteId }: { frame: PanelFrame; noteId: 
 
 export async function TaskPanel({ frame }: { frame: PanelFrame }) {
   const assignees = await assigneeOptions();
-  const [titulo, responsable, vence, , , tipo] = tList("T-459");
-  const [general, eliminacion] = tList("T-461");
+  const [title, assignee, due, , , kind] = tList("T-459");
+  const [general, deletion] = tList("T-461");
   return (
     <PersonPanel frame={frame} title={tList("T-433")[6]} action={createTaskAction}>
-      <TextField id="campo-title" label={titulo} name="title" required />
+      <TextField id="campo-title" label={title} name="title" required />
       <SelectField
         id="campo-assigneeId"
-        label={responsable}
+        label={assignee}
         name="assigneeId"
         defaultValue=""
         blank="—"
         options={assignees}
       />
-      <TextField id="campo-dueAt" label={vence} name="dueAt" type="datetime-local" />
+      <TextField id="campo-dueAt" label={due} name="dueAt" type="datetime-local" />
       <SelectField
         id="campo-kind-tarea"
-        label={tipo}
+        label={kind}
         name="kind"
         defaultValue="GENERAL"
         options={[
           { value: "GENERAL", label: general },
-          { value: "DELETION_REQUEST", label: eliminacion },
+          { value: "DELETION_REQUEST", label: deletion },
         ]}
       />
     </PersonPanel>

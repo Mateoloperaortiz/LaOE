@@ -36,10 +36,11 @@ export async function POST(request: Request) {
     );
     return Response.json({ error: "Suscripción inválida" }, { status: 400 });
   }
-  const who = await actorContext(actor);
-  let result: { id: string; created: boolean };
+  const commandActor = await actorContext(actor);
   try {
-    result = await saveSubscriptionAs(who, parsed.data, await userAgent());
+    const result = await saveSubscriptionAs(commandActor, parsed.data, await userAgent());
+    after(() => recordOnboardingEvidence(commandActor.personId, "PUSH_ENABLED", commandActor.ip));
+    return Response.json(result, { headers: NO_STORE });
   } catch (error) {
     if (error instanceof DomainError) {
       const status = error instanceof SubscriptionTakenError ? 409 : 400;
@@ -51,8 +52,6 @@ export async function POST(request: Request) {
     }
     throw error;
   }
-  after(() => recordOnboardingEvidence(who.personId, "PUSH_ENABLED", who.ip));
-  return Response.json(result, { headers: NO_STORE });
 }
 
 const removeSchema = z.object({ endpoint: z.url().max(2000) });
@@ -62,8 +61,6 @@ export async function DELETE(request: Request) {
   if (actor instanceof Response) return actor;
   const input = await readBody(request, removeSchema);
   if (input instanceof Response) return input;
-  const removed = await removeSubscriptionAs(await actorContext(actor), {
-    endpoint: input.endpoint,
-  });
+  const removed = await removeSubscriptionAs(await actorContext(actor), input);
   return Response.json({ removed }, { headers: NO_STORE });
 }

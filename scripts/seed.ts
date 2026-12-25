@@ -42,8 +42,8 @@ import {
   personByEmail,
   seedAttendance,
 } from "./lib/seed-common";
-import { seedFase5 } from "./lib/seed-fase5";
-import { seedFase6 } from "./lib/seed-fase6";
+import { seedPhase5 } from "./lib/seed-fase5";
+import { seedPhase6 } from "./lib/seed-fase6";
 import { seedGamification } from "./lib/seed-gamificacion";
 import { seedTheGames } from "./lib/seed-the-games";
 
@@ -213,8 +213,8 @@ function statusFor(index: number): Status {
 }
 
 async function seedPeople(
-  previous: string,
-  current: string,
+  previousTermId: string,
+  currentTermId: string,
   committees: Committee[],
 ): Promise<void> {
   const generalsAssigned = new Set<string>();
@@ -243,12 +243,12 @@ async function seedPeople(
       .values({
         personId: who.id,
         status,
-        firstTermId: isNew ? current : previous,
+        firstTermId: isNew ? currentTermId : previousTermId,
         ...(status === "INACTIVE"
           ? {
               endedAt: new Date(`${2023 + (index % 4)}-06-10T05:00:00Z`),
               endReason: "RESIGNATION" as const,
-              lastTermId: previous,
+              lastTermId: previousTermId,
             }
           : {}),
       })
@@ -265,7 +265,7 @@ async function seedPeople(
       await seedCommitteeMembership({
         personId: who.id,
         committeeId: target.id,
-        termId: current,
+        termId: currentTermId,
         roleCode,
         joinedAt: new Date("2026-07-13T05:00:00Z"),
         leftAt: null,
@@ -297,7 +297,7 @@ async function seedCommitteeMembership(values: {
 }
 
 // Egresados sintéticos de varios años, con comités en el término anterior, para la galería (ADR-030).
-async function seedAlumni(previous: string, committees: Committee[]): Promise<void> {
+async function seedAlumni(previousTermId: string, committees: Committee[]): Promise<void> {
   for (let index = 41; index <= 48; index += 1) {
     const firstName = FIRST_NAMES[(index * 3) % FIRST_NAMES.length] ?? "Persona";
     const lastName = LAST_NAMES[(index * 5) % LAST_NAMES.length] ?? "Sintética";
@@ -319,8 +319,8 @@ async function seedAlumni(previous: string, committees: Committee[]): Promise<vo
       .values({
         personId: who.id,
         status: "INACTIVE",
-        firstTermId: previous,
-        lastTermId: previous,
+        firstTermId: previousTermId,
+        lastTermId: previousTermId,
         endedAt: new Date(`${2022 + (index % 4)}-06-15T05:00:00Z`),
         endReason: index % 2 === 0 ? "GRADUATION" : "RESIGNATION",
       })
@@ -332,7 +332,7 @@ async function seedAlumni(previous: string, committees: Committee[]): Promise<vo
       await seedCommitteeMembership({
         personId: who.id,
         committeeId: target.id,
-        termId: previous,
+        termId: previousTermId,
         roleCode,
         joinedAt: new Date("2026-01-19T05:00:00Z"),
         leftAt: new Date("2026-06-06T05:00:00Z"),
@@ -383,7 +383,7 @@ const APPOINTMENTS = [
 
 type AppointmentKind = (typeof APPOINTMENTS)[number][1];
 
-async function seedAppointments(current: string): Promise<void> {
+async function seedAppointments(currentTermId: string): Promise<void> {
   for (const [n, kind] of APPOINTMENTS) {
     const who = await personByEmail(db, demoEmail(n));
     if (!who) continue;
@@ -394,15 +394,16 @@ async function seedAppointments(current: string): Promise<void> {
         and(
           eq(appointment.personId, who.id),
           eq(appointment.kind, kind),
-          eq(appointment.termId, current),
+          eq(appointment.termId, currentTermId),
         ),
       )
       .limit(1);
-    if (!existing) await db.insert(appointment).values({ personId: who.id, kind, termId: current });
+    if (!existing)
+      await db.insert(appointment).values({ personId: who.id, kind, termId: currentTermId });
   }
 }
 
-async function seedAdmin(previous: string, committees: Committee[]): Promise<void> {
+async function seedAdmin(previousTermId: string, committees: Committee[]): Promise<void> {
   const [admin] = await db
     .insert(person)
     .values({
@@ -417,7 +418,7 @@ async function seedAdmin(previous: string, committees: Committee[]): Promise<voi
   if (!admin) return;
   await db
     .insert(membership)
-    .values({ personId: admin.id, status: "ACTIVE", firstTermId: previous })
+    .values({ personId: admin.id, status: "ACTIVE", firstTermId: previousTermId })
     .onConflictDoNothing();
   await db.insert(permission).values({ personId: admin.id, code: "ADMIN" }).onConflictDoNothing();
   // Dos líderes: los Generales de los dos primeros comités.
@@ -445,7 +446,7 @@ async function seedAdmin(previous: string, committees: Committee[]): Promise<voi
 
 // Tablas de permanencia de referencia: la general de 2026-2 y la de A3, idempotentes por clave; GH
 // las ajusta desde /admin/permanencia/reglas.
-async function seedPermanenceRules(current: string, committees: Committee[]): Promise<void> {
+async function seedPermanenceRules(currentTermId: string, committees: Committee[]): Promise<void> {
   const a3 = committees.find((item) => item.slug === "a3");
   const rows = [
     ...referenceGeneralRules(3).map((rule) => ({ committeeId: null, rule })),
@@ -455,7 +456,7 @@ async function seedPermanenceRules(current: string, committees: Committee[]): Pr
     await db
       .insert(permanenceRule)
       .values({
-        termId: current,
+        termId: currentTermId,
         scope: committeeId ? "COMMITTEE" : "GENERAL",
         committeeId,
         ...ruleInputSchema.parse(rule),
@@ -466,12 +467,12 @@ async function seedPermanenceRules(current: string, committees: Committee[]): Pr
 
 // Condiciones de permanencia sintéticas (ADR-027): una persona en periodo de prueba y una transferencia
 // interna, para ver los umbrales 80 y 70 en Mi OE y en cumplimiento; y el recompute del término.
-async function seedPermanenceConditions(current: string): Promise<void> {
+async function seedPermanenceConditions(currentTermId: string): Promise<void> {
   const probation = await personByEmail(db, demoEmail(17));
   if (probation) {
     await db
       .insert(membershipTerm)
-      .values({ personId: probation.id, termId: current, probation: true, reason: "Semilla" })
+      .values({ personId: probation.id, termId: currentTermId, probation: true, reason: "Semilla" })
       .onConflictDoNothing();
   }
   const transferred = await personByEmail(db, demoEmail(18));
@@ -482,7 +483,7 @@ async function seedPermanenceConditions(current: string): Promise<void> {
       .where(
         and(
           eq(committeeMembership.personId, transferred.id),
-          eq(committeeMembership.termId, current),
+          eq(committeeMembership.termId, currentTermId),
         ),
       )
       .limit(1);
@@ -495,7 +496,11 @@ async function seedPermanenceConditions(current: string): Promise<void> {
   }
   await enqueueEvent(
     db,
-    eventOf(permanenceRecompute, { termId: current }, { dedupeKey: `permanence:${current}:*` }),
+    eventOf(
+      permanenceRecompute,
+      { termId: currentTermId },
+      { dedupeKey: `permanence:${currentTermId}:*` },
+    ),
   );
 }
 
@@ -624,24 +629,24 @@ const WORK_GROUPS: Array<{
   },
 ];
 
-async function seedWorkGroups(current: string): Promise<void> {
+async function seedWorkGroups(currentTermId: string): Promise<void> {
   const appointed = await db
     .select({ kind: appointment.kind, personId: appointment.personId })
     .from(appointment)
-    .where(eq(appointment.termId, current));
+    .where(eq(appointment.termId, currentTermId));
   const holderOf = (kind: AppointmentKind | null) =>
     appointed.find((row) => row.kind === kind)?.personId ?? null;
   for (const { code, name, kind, leader, evaluator, members } of WORK_GROUPS) {
     const [existing] = await db
       .select({ id: workGroup.id })
       .from(workGroup)
-      .where(and(eq(workGroup.termId, current), eq(workGroup.name, name)))
+      .where(and(eq(workGroup.termId, currentTermId), eq(workGroup.name, name)))
       .limit(1);
     const [group] = existing
       ? [existing]
       : await db
           .insert(workGroup)
-          .values({ termId: current, kind, name, code, leaderPersonId: holderOf(leader) })
+          .values({ termId: currentTermId, kind, name, code, leaderPersonId: holderOf(leader) })
           .returning({ id: workGroup.id });
     if (!group) continue;
     const evaluatorId = evaluator ? (await personByEmail(db, demoEmail(evaluator)))?.id : null;
@@ -671,13 +676,13 @@ async function seedWorkGroups(current: string): Promise<void> {
 }
 
 // Un destacado del mes sintético en A3 con su anuncio en la cartelera del comité.
-async function seedRecognition(current: string, committees: Committee[]): Promise<void> {
+async function seedRecognition(currentTermId: string, committees: Committee[]): Promise<void> {
   const a3 = committees.find((item) => item.slug === "a3");
   if (!a3) return;
   const [existing] = await db
     .select({ id: recognition.id })
     .from(recognition)
-    .where(and(eq(recognition.termId, current), eq(recognition.committeeId, a3.id)))
+    .where(and(eq(recognition.termId, currentTermId), eq(recognition.committeeId, a3.id)))
     .limit(1);
   if (existing) return;
   // Cualquier miembro sintético de A3 este semestre (el seed reparte los comités por índice).
@@ -688,7 +693,7 @@ async function seedRecognition(current: string, committees: Committee[]): Promis
     .where(
       and(
         eq(committeeMembership.committeeId, a3.id),
-        eq(committeeMembership.termId, current),
+        eq(committeeMembership.termId, currentTermId),
         eq(person.source, "SEED"),
       ),
     )
@@ -697,7 +702,7 @@ async function seedRecognition(current: string, committees: Committee[]): Promis
   if (!who) return;
   const name = `${who.firstName} ${who.lastName}`;
   const title = `Destacado de agosto: ${name}`;
-  const [ann] = await db
+  const [createdAnnouncement] = await db
     .insert(announcement)
     .values({
       title,
@@ -711,10 +716,10 @@ async function seedRecognition(current: string, committees: Committee[]): Promis
     personId: who.id,
     kind: "MEMBER_OF_MONTH",
     committeeId: a3.id,
-    termId: current,
+    termId: currentTermId,
     month: 8,
     title,
-    announcementId: ann?.id ?? null,
+    announcementId: createdAnnouncement?.id ?? null,
   });
 }
 
@@ -863,9 +868,9 @@ function demoOccasions(
   ];
 }
 
-async function seedOccasions(current: string, committees: Committee[]): Promise<void> {
+async function seedOccasions(currentTermId: string, committees: Committee[]): Promise<void> {
   for (const row of demoOccasions(committees[0]?.id ?? null)) {
-    const values = { termId: current, approval: "AUTO" as const, ...row };
+    const values = { termId: currentTermId, approval: "AUTO" as const, ...row };
     await db
       .insert(occasion)
       .values(values)
@@ -882,7 +887,7 @@ async function seedOccasions(current: string, committees: Committee[]): Promise<
   await seedAttendance(
     db,
     closed,
-    current,
+    currentTermId,
     attendees.map((who, index) => ({
       personId: who.id,
       source: index % 3 === 0 ? "HOST" : "SELF_QR",
@@ -902,24 +907,24 @@ try {
     });
   const [policy] = await db.select().from(pointSeparationPolicy);
   if (!policy) throw new Error("Falta la frontera de GH Points y Juegos");
-  const previous = await seedTerm(PREVIOUS_TERM, policy.firstTermCode);
-  const current = await seedTerm(CURRENT_TERM, policy.firstTermCode);
+  const previousTermId = await seedTerm(PREVIOUS_TERM, policy.firstTermCode);
+  const currentTermId = await seedTerm(CURRENT_TERM, policy.firstTermCode);
   const committees = await seedCommittees();
-  await seedPeople(previous, current, committees);
-  await seedAlumni(previous, committees);
-  await seedAdmin(previous, committees);
+  await seedPeople(previousTermId, currentTermId, committees);
+  await seedAlumni(previousTermId, committees);
+  await seedAdmin(previousTermId, committees);
   await seedConsents();
-  await seedAppointments(current);
-  await seedPermanenceRules(current, committees);
-  await seedWorkGroups(current);
-  await seedRecognition(current, committees);
-  await seedPermanenceConditions(current);
+  await seedAppointments(currentTermId);
+  await seedPermanenceRules(currentTermId, committees);
+  await seedWorkGroups(currentTermId);
+  await seedRecognition(currentTermId, committees);
+  await seedPermanenceConditions(currentTermId);
   await seedAnnouncements();
   await seedEditions(committees.slice(0, 2));
-  await seedOccasions(current, committees);
-  await seedFase5(db, current);
-  await seedFase6(db, current);
-  await seedGamification(db, current);
+  await seedOccasions(currentTermId, committees);
+  await seedPhase5(db, currentTermId);
+  await seedPhase6(db, currentTermId);
+  await seedGamification(db, currentTermId);
   await seedTheGames(db);
   const [people] = await db.select({ n: count() }).from(person).where(eq(person.source, "SEED"));
   const [admins] = await db

@@ -7,6 +7,8 @@ import {
   adjustRotationTimerAs,
   advanceRotationAs,
   assignStaffAs,
+  BASE_KINDS,
+  COMPETITION_STATUSES,
   type CompetitionActor,
   cancelMarketAs,
   clearCaptainsAs,
@@ -119,8 +121,8 @@ export const OPERATIONS = {
     });
   },
   status: async (actor, id, form) => {
-    const status = z.enum(["DRAFT", "LIVE", "FINISHED", "ARCHIVED"]);
-    await setCompetitionStatusAs(actor, id, status.parse(formText(form, "status")));
+    const status = z.enum(COMPETITION_STATUSES).parse(formText(form, "status"));
+    await setCompetitionStatusAs(actor, id, status);
   },
   "create-team": async (actor, id, form) => {
     await createTeamAs(actor, id, {
@@ -131,8 +133,8 @@ export const OPERATIONS = {
     });
   },
   "team-status": async (actor, id, form) => {
-    const status = z.enum(["ACTIVE", "WITHDRAWN"]);
-    await setTeamStatusAs(actor, id, idOf(form, "teamId"), status.parse(formText(form, "status")));
+    const status = z.enum(["ACTIVE", "WITHDRAWN"]).parse(formText(form, "status"));
+    await setTeamStatusAs(actor, id, idOf(form, "teamId"), status);
   },
   "captains-visibility": async (actor, id, form) => {
     await setCaptainsVisibilityAs(actor, id, formText(form, "visible") === "1");
@@ -149,7 +151,7 @@ export const OPERATIONS = {
       // La pantalla cuenta desde 1; el dominio, desde 0.
       orderIndex: numeric(form, "orderIndex") - 1,
       name: formText(form, "name"),
-      kind: z.enum(["NORMAL", "MACRO"]).parse(formText(form, "kind")),
+      kind: z.enum(BASE_KINDS).parse(formText(form, "kind")),
       location: nullable(form, "location"),
     });
   },

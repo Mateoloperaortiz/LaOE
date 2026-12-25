@@ -15,7 +15,6 @@ export interface ScheduleEntry {
 }
 
 export const SCHEDULE: ScheduleEntry[] = [
-  // Es el único programado que también está en el catálogo: el mismo evento se encadena con cursor.
   { name: "wallet", cron: "5 0 * * *", events: [walletReconcile.type] },
   { name: "campaigns", cron: "* * * * *", events: ["comms.campaign-tick"] },
   {
@@ -28,7 +27,7 @@ export const SCHEDULE: ScheduleEntry[] = [
       presenceStreakReconcile.type,
     ],
   },
-  // Aviso diario del Wordle (ADR-074): cuatro horas después de que empiece el día del juego.
+  // Aviso diario del Wordle (ADR-074).
   { name: "wordle", cron: "0 9 * * *", events: ["participation.wordle-reminder"] },
   // Racha gamer opcional (ADR-131): su preferencia es independiente del Wordle de la mañana.
   { name: "gamer-streak", cron: "0 20 * * *", events: [gamerStreakReminder.type] },

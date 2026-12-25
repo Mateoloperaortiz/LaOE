@@ -16,7 +16,7 @@ export const creativeUploadExpires = defineEvent(
 // (ADR-038). Por eso el contrato vive con quien lo atiende y `kind` es un enumerado: un tipo que
 // comms no conoce es un error de quien pide.
 
-export const NOTIFICATION_KINDS = [
+const NOTIFICATION_KINDS = [
   "ANNOUNCEMENT",
   "POINTS",
   "REMINDER",

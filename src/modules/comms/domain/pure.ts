@@ -193,8 +193,6 @@ export function withoutAddresses(text: string): string {
   return text.replace(/\S*(?:@|%40)\S*/gi, ADDRESS_MARK);
 }
 
-// Bus de notificaciones: un evento, destinatarios, textos y clave de deduplicación.
-
 // El contrato del pedido vive en la capa neutral de eventos (ADR-084): lo emiten otros módulos.
 export {
   NOTIFICATION_MAX_RECIPIENTS,

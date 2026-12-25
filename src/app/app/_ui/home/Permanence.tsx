@@ -1,7 +1,7 @@
 import { ProjectionPending } from "@/modules/permanence/components/Desglose";
 import { hasProjection, visibleNotices } from "@/modules/permanence/components/projection";
 import { TeamParticipations } from "@/modules/permanence/components/TeamParticipations";
-import { Progreso } from "@/shared/brand";
+import { ProgressBar } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
@@ -73,12 +73,12 @@ function CommitteeProgress({
       <span className="font-semibold text-titulo">
         {t("T-064", { comité: committee, n: Math.round(result.total), umbral: result.threshold })}
       </span>
-      <Progreso
-        valor={result.total}
-        maximo={Math.max(result.threshold, view.result.generalMax + result.committeeMax, 1)}
-        umbral={result.threshold}
-        nombre={committee}
-        etiqueta={t("T-706", { n: Math.round(result.total), umbral: result.threshold })}
+      <ProgressBar
+        value={result.total}
+        maximum={Math.max(result.threshold, view.result.generalMax + result.committeeMax, 1)}
+        threshold={result.threshold}
+        name={committee}
+        valueText={t("T-706", { n: Math.round(result.total), umbral: result.threshold })}
       />
     </li>
   );

@@ -1,1 +1,1 @@
-export { OG_CONTENT_TYPE, OG_SIZE, ogResponse, varianteDe } from "./CartelOG";
+export { OG_CONTENT_TYPE, OG_SIZE, ogResponse, variantFor } from "./CartelOG";

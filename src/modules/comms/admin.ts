@@ -10,11 +10,11 @@ import {
   type CampaignInput,
   type CampaignListRow,
   campaignInputSchema,
-  createCampaign,
+  createCampaignAs,
   getCampaign,
   listCampaignOptions,
   listCampaigns,
-  updateCampaign,
+  updateCampaignAs,
 } from "./domain/campaigns";
 import { listMessages, type MessageAdminRow } from "./domain/messages";
 import {
@@ -35,13 +35,13 @@ import {
 const emptySchema = z.object({});
 type Empty = z.infer<typeof emptySchema>;
 
-const [mensajesPlural] = tList("T-1142");
-const [colFecha, colPersona, colCanal, colTipo, colAsunto, colEstado, colProveedor, colCampaña] =
+const [messagesPlural] = tList("T-1142");
+const [colDate, colPerson, colChannel, colKind, colSubject, colStatus, colProvider, colCampaign] =
   tList("T-1144");
-const [fCanal, fTipo, fEstado, fCampaña] = tList("T-1148");
+const [filterChannel, filterKind, filterStatus, filterCampaign] = tList("T-1148");
 
 const CHANNELS = ["EMAIL", "PUSH"] as const;
-export const MESSAGE_KINDS = [
+const MESSAGE_KINDS = [
   "TRANSACTIONAL",
   "ANNOUNCEMENT",
   "POINTS",
@@ -77,17 +77,17 @@ function providerLabel(provider: string): string {
 
 export const messagesResource: ResourceDefinition<MessageAdminRow, Empty> = {
   key: "mensajes",
-  names: { plural: mensajesPlural, singular: mensajesPlural },
+  names: { plural: messagesPlural, singular: messagesPlural },
   basePath: "/admin/mensajes",
   columns: [
     {
       key: "createdAt",
-      label: colFecha,
+      label: colDate,
       render: (row) => formatDateTime(row.sentAt ?? row.createdAt),
     },
     {
       key: "person",
-      label: colPersona,
+      label: colPerson,
       render: (row) => ({
         text: row.personName || row.email,
         href: `/admin/personas/${row.personId}`,
@@ -95,44 +95,44 @@ export const messagesResource: ResourceDefinition<MessageAdminRow, Empty> = {
     },
     {
       key: "channel",
-      label: colCanal,
+      label: colChannel,
       render: (row) => ({
         text: channelLabel(row.channel),
         badge: row.channel === "PUSH" ? "amarillo" : "sky",
       }),
     },
-    { key: "kind", label: colTipo, render: (row) => kindLabel(row.kind) },
-    { key: "subject", label: colAsunto, render: (row) => row.subject },
+    { key: "kind", label: colKind, render: (row) => kindLabel(row.kind) },
+    { key: "subject", label: colSubject, render: (row) => row.subject },
     {
       key: "status",
-      label: colEstado,
+      label: colStatus,
       render: (row) => ({
         text: statusLabel(row.status),
         badge: row.status === "SENT" ? "azul" : "naranja",
       }),
     },
-    { key: "provider", label: colProveedor, render: (row) => providerLabel(row.provider) },
-    { key: "campaign", label: colCampaña, render: (row) => row.campaignName ?? null },
+    { key: "provider", label: colProvider, render: (row) => providerLabel(row.provider) },
+    { key: "campaign", label: colCampaign, render: (row) => row.campaignName },
   ],
   filters: async () => [
     {
       key: "channel",
-      label: fCanal,
+      label: filterChannel,
       options: optionsOf(CHANNELS, channelLabels),
     },
     {
       key: "kind",
-      label: fTipo,
+      label: filterKind,
       options: optionsOf(MESSAGE_KINDS, kindLabels),
     },
     {
       key: "status",
-      label: fEstado,
+      label: filterStatus,
       options: optionsOf(STATUSES, statusLabels),
     },
     {
       key: "campaignId",
-      label: fCampaña,
+      label: filterCampaign,
       options: namedOptions(await listCampaignOptions()),
     },
   ],
@@ -163,11 +163,9 @@ export const messagesResource: ResourceDefinition<MessageAdminRow, Empty> = {
   }),
 };
 
-// Plantillas de correo: identificador, nombre, asunto y cuerpo Markdown; el nombre enlaza a la
-// vista previa con "Enviarme una prueba".
-
-const [plantillasPlural] = tList("T-1115");
-const [tColIdentificador, tColNombre, tColAsunto, tColActualizada] = tList("T-1116");
+const [templatesPlural] = tList("T-1115");
+const [templateColSlug, templateColName, templateColSubject, templateColUpdatedAt] =
+  tList("T-1116");
 const [fieldSlug, fieldName, fieldSubject, fieldBody] = tList("T-1117");
 
 const templateFields: FieldDefinition[] = [
@@ -186,19 +184,19 @@ const templateFields: FieldDefinition[] = [
 
 export const templatesResource: ResourceDefinition<TemplateRow, TemplateInput> = {
   key: "plantillas",
-  names: { plural: plantillasPlural, singular: plantillasPlural },
+  names: { plural: templatesPlural, singular: templatesPlural },
   basePath: "/admin/plantillas",
   columns: [
-    { key: "slug", label: tColIdentificador, render: (row) => row.slug },
+    { key: "slug", label: templateColSlug, render: (row) => row.slug },
     {
       key: "name",
-      label: tColNombre,
+      label: templateColName,
       render: (row) => ({ text: row.name, href: `/admin/plantillas/${row.id}` }),
     },
-    { key: "subject", label: tColAsunto, render: (row) => row.subject },
+    { key: "subject", label: templateColSubject, render: (row) => row.subject },
     {
       key: "updatedAt",
-      label: tColActualizada,
+      label: templateColUpdatedAt,
       render: (row) => formatDateTime(row.updatedAt),
     },
   ],
@@ -223,11 +221,16 @@ export const templatesResource: ResourceDefinition<TemplateRow, TemplateInput> =
   }),
 };
 
-// Campañas: nombre, plantilla y segmento; el nombre enlaza al detalle a medida.
-
-const [campañasPlural] = tList("T-1123");
-const [cNombre, cPlantilla, cSegmento, cEstado, cProgramada, cEnviados] = tList("T-1125");
-const [fNombre, fPlantilla, fSegmento] = tList("T-1126");
+const [campaignsPlural] = tList("T-1123");
+const [
+  campaignColName,
+  campaignColTemplate,
+  campaignColSegment,
+  campaignColStatus,
+  campaignColScheduledAt,
+  campaignColSent,
+] = tList("T-1125");
+const [campaignFieldName, campaignFieldTemplate, campaignFieldSegment] = tList("T-1126");
 const campaignStatusLabels: Readonly<Record<string, string>> = tLabels("T-1127", CAMPAIGN_STATUSES);
 
 export function campaignStatusLabel(status: string): string {
@@ -266,19 +269,19 @@ function campaignBadge(status: string): "sky" | "amarillo" | "naranja" | "azul" 
 
 export const campaignsResource: ResourceDefinition<CampaignListRow, CampaignInput> = {
   key: "campanas",
-  names: { plural: campañasPlural, singular: campañasPlural },
+  names: { plural: campaignsPlural, singular: campaignsPlural },
   basePath: "/admin/campanas",
   columns: [
     {
       key: "name",
-      label: cNombre,
+      label: campaignColName,
       render: (row) => ({ text: row.name, href: `/admin/campanas/${row.id}` }),
     },
-    { key: "template", label: cPlantilla, render: (row) => row.templateName },
-    { key: "segment", label: cSegmento, render: (row) => row.segmentName },
+    { key: "template", label: campaignColTemplate, render: (row) => row.templateName },
+    { key: "segment", label: campaignColSegment, render: (row) => row.segmentName },
     {
       key: "status",
-      label: cEstado,
+      label: campaignColStatus,
       render: (row) => ({
         text: campaignStatusLabel(row.status),
         badge: campaignBadge(row.status),
@@ -286,35 +289,35 @@ export const campaignsResource: ResourceDefinition<CampaignListRow, CampaignInpu
     },
     {
       key: "scheduledAt",
-      label: cProgramada,
+      label: campaignColScheduledAt,
       render: (row) => (row.scheduledAt ? formatDateTime(row.scheduledAt) : null),
     },
     {
       key: "sent",
-      label: cEnviados,
+      label: campaignColSent,
       render: (row) => (row.status === "DRAFT" ? null : `${row.sentCount} / ${row.totalCount}`),
     },
   ],
   filters: [
     {
       key: "status",
-      label: cEstado,
+      label: campaignColStatus,
       options: optionsOf(CAMPAIGN_STATUSES, campaignStatusLabels),
     },
   ],
   schema: campaignInputSchema,
   fields: async () => [
-    { name: "name", label: fNombre, type: "text", required: true },
+    { name: "name", label: campaignFieldName, type: "text", required: true },
     {
       name: "templateId",
-      label: fPlantilla,
+      label: campaignFieldTemplate,
       type: "select",
       required: true,
       options: namedOptions(await listTemplateOptions()),
     },
     {
       name: "segmentId",
-      label: fSegmento,
+      label: campaignFieldSegment,
       type: "select",
       required: true,
       options: namedOptions(await listAllSegments()),
@@ -323,8 +326,8 @@ export const campaignsResource: ResourceDefinition<CampaignListRow, CampaignInpu
   list: ({ filters, ...params }) => listCampaigns({ ...params, status: filters.status }),
   get: getCampaign,
   toFormValues: (row) => ({ name: row.name, templateId: row.templateId, segmentId: row.segmentId }),
-  create: (actor, input) => runCommand(actor, (ctx) => createCampaign(ctx, input)),
-  update: (actor, id, input) => runCommand(actor, (ctx) => updateCampaign(ctx, id, input)),
+  create: createCampaignAs,
+  update: updateCampaignAs,
   personalData: false,
   exportRow: (row) => ({
     nombre: row.name,

@@ -61,10 +61,10 @@ const LIST_METHODS = new Set([
   "reverse",
 ]);
 /** Las funciones del catálogo: reciben una lista o un código y no emparejan por su cuenta. */
-const CATALOG = new Set(["t", "tList", "tLabels", "pairCopyLabels", "labelsFromProps"]);
-const RECORDS = new Set(["tLabels", "labelsFromProps"]);
+const CATALOG_FUNCTIONS = new Set(["t", "tList", "tLabels", "pairCopyLabels", "labelsFromProps"]);
+const RECORD_FUNCTIONS = new Set(["tLabels", "labelsFromProps"]);
 /** Hasta dónde se sigue una variable que guarda otra. */
-const DEPTH = 4;
+const MAX_DEPTH = 4;
 
 type Origin = "literal" | "search" | "stored" | "traversal" | "positions" | "param" | "other";
 
@@ -399,7 +399,11 @@ function callOrigins(call: ts.CallExpression, depth: number): Trace {
     return traced("search", { receivers: [compact(callee.expression.getText())] });
   }
   const fn = ts.isIdentifier(callee) ? functionOf(declarationOf(callee)) : undefined;
-  if (fn && depth < DEPTH && returnsOf(fn).some((value) => searches(originsOf(value, depth + 1)))) {
+  if (
+    fn &&
+    depth < MAX_DEPTH &&
+    returnsOf(fn).some((value) => searches(originsOf(value, depth + 1)))
+  ) {
     return traced("stored", { receivers: ["?"] });
   }
   // Una búsqueda envuelta en otra llamada (`Math.max(0, ORDER.indexOf(valor))`) sigue siendo la
@@ -427,7 +431,7 @@ function nameOrigins(name: ts.Identifier, depth: number): Trace {
     !declaration ||
     !ts.isVariableDeclaration(declaration) ||
     functionOf(declaration) ||
-    depth >= DEPTH
+    depth >= MAX_DEPTH
   ) {
     return traced("other");
   }
@@ -438,15 +442,6 @@ function nameOrigins(name: ts.Identifier, depth: number): Trace {
     return searches(inner) ? traced("stored", { receivers: inner.receivers }) : inner;
   });
   return merged(values.length === 0 || stepped ? [traced("other"), ...traces] : traces);
-}
-
-function called(expression: ts.Expression, names: ReadonlySet<string>): boolean {
-  const node = unwrap(expression);
-  return (
-    ts.isCallExpression(node) &&
-    ts.isIdentifier(node.expression) &&
-    names.has(importedName(node.expression))
-  );
 }
 
 function isArrayFrom(callee: ts.Expression): boolean {
@@ -478,7 +473,7 @@ function holdsLabelList(holder: ts.Expression, key: string, depth: number): bool
 /** Si la expresión es una lista del catálogo de textos, hasta donde se puede seguir en el archivo. */
 function isLabelList(expression: ts.Expression, depth = 0): boolean {
   const node = unwrap(expression);
-  if (depth > DEPTH) {
+  if (depth > MAX_DEPTH) {
     return false;
   }
   if (ts.isCallExpression(node)) {
@@ -549,7 +544,12 @@ function namesLabelList(name: ts.Identifier, depth: number): boolean {
 function isLabelRecord(expression: ts.Expression): boolean {
   const node = unwrap(expression);
   const value = ts.isIdentifier(node) ? storedValue(node) : node;
-  return !!value && called(value, RECORDS);
+  return (
+    !!value &&
+    ts.isCallExpression(value) &&
+    ts.isIdentifier(value.expression) &&
+    RECORD_FUNCTIONS.has(importedName(value.expression))
+  );
 }
 
 /** La lista de la que sale otra con un método que devuelve otra lista, con `[...x]` o con `Array.from(x)`. */
@@ -584,7 +584,7 @@ function arrivesByParameter(expression: ts.Expression, depth = 0): boolean {
   while (ts.isPropertyAccessExpression(node)) {
     node = listBase(node.expression);
   }
-  if (!ts.isIdentifier(node) || depth > DEPTH) {
+  if (!ts.isIdentifier(node) || depth > MAX_DEPTH) {
     return false;
   }
   let owner = declarationOf(node);
@@ -627,7 +627,7 @@ function onlyLiteral(origins: ReadonlySet<Origin>): boolean {
  */
 function pairsByItself(callee: ts.Expression): boolean {
   if (ts.isIdentifier(callee)) {
-    return !CATALOG.has(importedName(callee));
+    return !CATALOG_FUNCTIONS.has(importedName(callee));
   }
   return ts.isPropertyAccessExpression(callee) && !isArrayFrom(callee);
 }
@@ -650,10 +650,6 @@ function privateHelper(helper: ts.SignatureDeclaration): ts.Node | undefined {
     : named;
 }
 
-function callsIn(source: ts.SourceFile): ts.CallExpression[] {
-  return [...nodesIn(source)].filter(ts.isCallExpression);
-}
-
 type FoundRead = [node: ts.Node, form: PositionalForm];
 
 /**
@@ -671,7 +667,8 @@ function readsThroughHelper(
     return [[access, "computedIndex"]];
   }
   const position = parameter.parent.parameters.indexOf(parameter);
-  return callsIn(access.getSourceFile()).flatMap((call): FoundRead[] => {
+  const calls = [...nodesIn(access.getSourceFile())].filter(ts.isCallExpression);
+  return calls.flatMap((call): FoundRead[] => {
     const argument = call.arguments[position];
     if (
       !argument ||
@@ -803,7 +800,7 @@ function writtenValues(expression: ts.Expression, depth = 0): string[] | null {
     }
     return values;
   }
-  if (!ts.isIdentifier(node) || depth > DEPTH) {
+  if (!ts.isIdentifier(node) || depth > MAX_DEPTH) {
     return null;
   }
   const stored = storedValue(node);
@@ -816,7 +813,7 @@ function writtenValues(expression: ts.Expression, depth = 0): string[] | null {
  */
 function declaredOrder(expression: ts.Expression, depth = 0): string {
   const node = unwrap(expression);
-  if (ts.isIdentifier(node) && depth <= DEPTH) {
+  if (ts.isIdentifier(node) && depth <= MAX_DEPTH) {
     const declaration = declarationOf(node);
     if (declaration && ts.isImportSpecifier(declaration) && declaration.propertyName) {
       return declaration.propertyName.text;

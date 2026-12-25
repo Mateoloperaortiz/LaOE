@@ -6,14 +6,14 @@ import {
   type RoleHistoryEntry,
 } from "@/modules/people";
 import { RoleHistoryList } from "@/modules/people/components/RoleHistoryList";
-import { Bloque } from "@/shared/admin-kit/AdminFields";
+import { AdminBlock } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { removeAppointmentAction } from "../actions";
 import { PanelLink } from "./PanelLink";
 import { liveMembership, personHref } from "./person";
 
-export function Cargos({ data, my }: { data: Person360; my: MyMembershipView }) {
+export function RoleHistory({ data, my }: { data: Person360; my: MyMembershipView }) {
   const { current, past, upcoming } = partitionRoleHistory(
     data.roleHistory,
     my.term,
@@ -37,7 +37,7 @@ export function Cargos({ data, my }: { data: Person360; my: MyMembershipView }) 
     ) : null;
   return (
     <>
-      <Bloque titulo={t("T-374")}>
+      <AdminBlock title={t("T-374")}>
         <PanelLink href={personHref(data.person.id, "membresia", { accion: "cargo" })}>
           {add}
         </PanelLink>
@@ -46,19 +46,19 @@ export function Cargos({ data, my }: { data: Person360; my: MyMembershipView }) 
         ) : (
           <p className="text-sm text-tinta-suave">{t("T-2396")}</p>
         )}
-      </Bloque>
+      </AdminBlock>
       {upcoming.length ? (
-        <Bloque titulo={t("T-2397")}>
+        <AdminBlock title={t("T-2397")}>
           <RoleHistoryList entries={upcoming} actions={actions} />
-        </Bloque>
+        </AdminBlock>
       ) : null}
-      <Bloque titulo={tList("T-443")[2]}>
+      <AdminBlock title={tList("T-443")[2]}>
         {past.length ? (
           <RoleHistoryList entries={past} actions={actions} />
         ) : (
           <p className="text-sm text-tinta-suave">{t("T-2400")}</p>
         )}
-      </Bloque>
+      </AdminBlock>
     </>
   );
 }

@@ -2,6 +2,9 @@
 export const SLOTS_PER_DAY = 48;
 export const WEEK_SLOTS = 7 * SLOTS_PER_DAY;
 
+/** Cuántas fechas admite una propuesta de reunión. */
+export const MAX_POLL_DATES = 14;
+
 /** El minuto del día en que empieza el bloque. */
 export function minuteOf(slot: number): number {
   return (slot % SLOTS_PER_DAY) * 30;

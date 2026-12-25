@@ -42,7 +42,7 @@ import {
   rubricTotal,
   THE_CHALLENGE_RUBRIC,
 } from "./rubric-pure";
-import { extraDelta } from "./scoring-pure";
+import { BASE_KINDS, extraDelta } from "./scoring-pure";
 
 // Preparación de The Games (ADR-089): la competencia, sus equipos y códigos, bases, personal,
 // anuncios, competencias extra y ajustes. Cada comando recibe el alcance `competitionId` y relee
@@ -59,9 +59,8 @@ const competitionInputSchema = z.object({
   name: z.string().trim().min(2).max(80),
   isRehearsal: z.coerce.boolean().default(false),
 });
-export type CompetitionInput = z.input<typeof competitionInputSchema>;
+type CompetitionInput = z.input<typeof competitionInputSchema>;
 
-/** Solo ADMIN crea competencias. */
 export async function createCompetition(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -95,7 +94,7 @@ const competitionSettingsSchema = z.object({
   startingCredits: z.coerce.number().int().min(0).max(1_000_000).nullable().default(null),
   allowSelfBet: z.coerce.boolean().default(false),
 });
-export type CompetitionSettingsInput = z.input<typeof competitionSettingsSchema>;
+type CompetitionSettingsInput = z.input<typeof competitionSettingsSchema>;
 
 export async function updateCompetitionSettings(
   ctx: CommandContext,
@@ -196,9 +195,9 @@ const teamInputSchema = z.object({
     .default(null),
   submissionId: idField.nullable().default(null),
 });
-export type TeamInput = z.input<typeof teamInputSchema>;
+type TeamInput = z.input<typeof teamInputSchema>;
 
-function teamConflict(error: unknown, input: z.infer<typeof teamInputSchema>): never {
+function teamConflict(error: unknown, input: { number: number; name: string }): never {
   if (isUniqueViolation(error, "competition_team_number_unique")) {
     throw new DomainError(t("T-2766", { n: input.number }), "number");
   }
@@ -246,7 +245,7 @@ export async function createTeam(
 }
 
 const teamUpdateSchema = teamInputSchema.omit({ submissionId: true });
-export type TeamUpdateInput = z.input<typeof teamUpdateSchema>;
+type TeamUpdateInput = z.input<typeof teamUpdateSchema>;
 
 export async function updateTeam(
   ctx: CommandContext,
@@ -261,7 +260,7 @@ export async function updateTeam(
   try {
     await ctx.tx.update(competitionTeam).set(input).where(eq(competitionTeam.id, teamId));
   } catch (error) {
-    teamConflict(error, { ...input, submissionId: null });
+    teamConflict(error, input);
   }
   await ctx.audit({
     action: "competition.team.update",
@@ -315,7 +314,7 @@ export async function issueTeamCodes(
       and(
         eq(competitionTeam.competitionId, competitionId),
         eq(competitionTeam.status, "ACTIVE"),
-        ...(onlyMissing ? [isNull(competitionTeam.codeHash)] : []),
+        onlyMissing ? isNull(competitionTeam.codeHash) : undefined,
       ),
     )
     .orderBy(competitionTeam.number);
@@ -350,10 +349,10 @@ const baseInputSchema = z.object({
   day: dayField,
   orderIndex: z.coerce.number().int().min(0).max(99),
   name: z.string().trim().min(1).max(60),
-  kind: z.enum(["NORMAL", "MACRO"]).default("NORMAL"),
+  kind: z.enum(BASE_KINDS).default("NORMAL"),
   location: z.string().trim().max(120).nullable().default(null),
 });
-export type BaseInput = z.input<typeof baseInputSchema>;
+type BaseInput = z.input<typeof baseInputSchema>;
 
 /** Una base con enfrentamientos no cambia de jornada, y una con poderes registrados no pasa a inflable
  *  (ADR-098): cambiaría el efecto de lo que ya se declaró. */
@@ -443,7 +442,7 @@ const staffInputSchema = z.object({
   role: z.enum(["OPERATOR", "JUDGE"]),
   baseId: idField.nullable().default(null),
 });
-export type StaffInput = z.input<typeof staffInputSchema>;
+type StaffInput = z.input<typeof staffInputSchema>;
 
 /** Los operadores los asignan ADMIN o la Dirección; a los jueces, cualquier operador. */
 export async function assignStaff(
@@ -557,7 +556,7 @@ const announcementInputSchema = z.object({
   message: z.string().trim().min(1).max(280),
   level: z.enum(["INFO", "WARNING", "URGENT"]).default("INFO"),
 });
-export type AnnouncementInput = z.input<typeof announcementInputSchema>;
+type AnnouncementInput = z.input<typeof announcementInputSchema>;
 
 export async function createAnnouncement(
   ctx: CommandContext,
@@ -616,7 +615,7 @@ const extraInputSchema = z.object({
   /** Puntos directos, o la rúbrica de The Challenge: 5 criterios y total × 10. */
   kind: z.enum(EXTRA_KINDS).default("DIRECT"),
 });
-export type ExtraInput = z.input<typeof extraInputSchema>;
+type ExtraInput = z.input<typeof extraInputSchema>;
 
 export async function createExtra(
   ctx: CommandContext,
@@ -712,7 +711,7 @@ const extraPointsSchema = z.object({
   teamId: idField,
   total: z.coerce.number().int().min(-100_000).max(100_000),
 });
-export type ExtraPointsInput = z.input<typeof extraPointsSchema>;
+type ExtraPointsInput = z.input<typeof extraPointsSchema>;
 
 /** Los puntos de un equipo en una extra de puntos directos. Repetir la orden no suma dos veces. */
 export async function setExtraPoints(
@@ -744,7 +743,7 @@ const rubricScoresSchema = z.object({
   /** Una nota por criterio, en el orden de la rúbrica. */
   scores: z.array(z.coerce.number()).max(20),
 });
-export type RubricScoresInput = z.input<typeof rubricScoresSchema>;
+type RubricScoresInput = z.input<typeof rubricScoresSchema>;
 
 /** Las notas consolidadas de un equipo; sus puntos son el total por la escala. Hacen falta todas, y
  *  volver a guardar las mismas no suma dos veces. */
@@ -808,7 +807,7 @@ const adjustmentInputSchema = z.object({
     .refine((value) => value !== 0),
   reason: z.string().trim().min(2).max(200),
 });
-export type AdjustmentInput = z.input<typeof adjustmentInputSchema>;
+type AdjustmentInput = z.input<typeof adjustmentInputSchema>;
 
 /** Un ajuste manual con motivo; nunca se edita una fila del libro (ADR-007). */
 export async function addAdjustment(

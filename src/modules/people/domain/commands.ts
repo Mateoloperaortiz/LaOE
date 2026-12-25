@@ -192,25 +192,24 @@ export function leaveCommitteeAs(
   return runCommand(actor, (ctx) => leaveCommittee(ctx, personId, committeeId, termId, reason));
 }
 
-// La dirección del comité (ADR-058): comandos con eje comité; `who` dice si el actor es ADMIN o
-// líder técnico, porque `people` no conoce `Permission`.
+// La dirección del comité (ADR-058): `rosterActor` dice si el actor es ADMIN o líder técnico.
 
 export function addCommitteeMemberAs(
   actor: Actor,
   scope: RosterScope,
-  who: RosterActorContext,
+  rosterActor: RosterActorContext,
   input: RosterChangeInput,
 ): Promise<{ membershipId: string; revived: boolean }> {
-  return runCommand(actor, (ctx) => addCommitteeMember(ctx, scope, who, input));
+  return runCommand(actor, (ctx) => addCommitteeMember(ctx, scope, rosterActor, input));
 }
 
 export function setMemberRolesAs(
   actor: Actor,
   scope: RosterScope,
-  who: RosterActorContext,
+  rosterActor: RosterActorContext,
   input: RosterChangeInput,
 ): Promise<{ changed: boolean }> {
-  return runCommand(actor, (ctx) => setMemberRoles(ctx, scope, who, input));
+  return runCommand(actor, (ctx) => setMemberRoles(ctx, scope, rosterActor, input));
 }
 
 export function updateCommitteeProfileAs(
@@ -224,10 +223,10 @@ export function updateCommitteeProfileAs(
 export function requestCommitteeRemovalAs(
   actor: Actor,
   scope: RosterScope,
-  who: RosterActorContext,
+  rosterActor: RosterActorContext,
   input: RemovalRequestInput,
 ): Promise<void> {
-  return runCommand(actor, (ctx) => requestCommitteeRemoval(ctx, scope, who, input));
+  return runCommand(actor, (ctx) => requestCommitteeRemoval(ctx, scope, rosterActor, input));
 }
 
 // Faltas y sanciones (ADR-196). `scope` dice desde dónde se registra o se anula y es obligatorio

@@ -8,7 +8,7 @@ import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { meetingAvailability, meetingPoll } from "../schema";
-import { minuteOf, SLOTS_PER_DAY, sortedSlots } from "../slots";
+import { MAX_POLL_DATES, minuteOf, SLOTS_PER_DAY, sortedSlots } from "../slots";
 import type { AvailabilityGroup } from "../types";
 import {
   availabilityContext,
@@ -20,14 +20,12 @@ import {
 } from "./access";
 import { compareAvailability } from "./comparison";
 
-const MAX_DATES = 14;
-
 const pollInput = z
   .object({
     termId: z.string().min(1).max(100),
     group: z.object({ type: z.enum(["COMMITTEE", "WORK_GROUP"]), id: z.string().min(1).max(100) }),
     title: z.string().trim().min(2).max(120),
-    dates: z.array(z.iso.date()).min(1).max(MAX_DATES),
+    dates: z.array(z.iso.date()).min(1).max(MAX_POLL_DATES),
     startMinute: z.number().int().min(0).max(1410).multipleOf(30),
     endMinute: z.number().int().min(30).max(1440).multipleOf(30),
   })
@@ -35,7 +33,7 @@ const pollInput = z
 
 const responseInput = z.object({
   pollId: z.string().min(1).max(100),
-  slots: slotsInput(MAX_DATES * SLOTS_PER_DAY),
+  slots: slotsInput(MAX_POLL_DATES * SLOTS_PER_DAY),
   revision: revisionInput,
 });
 

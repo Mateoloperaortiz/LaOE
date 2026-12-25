@@ -20,10 +20,10 @@ import { EmptyState, ErrorState, LoadingState } from "@/shared/ui/States";
 import { Surface } from "@/shared/ui/Surface";
 import { WorkTable, type WorkTableDensity } from "@/shared/ui/WorkTable";
 
-// Componentes de trabajo en el muestrario, con datos ficticios y cadenas fijas como el resto de /marca. La URL lleva el estado: densidad, orden, registro abierto y hoja.
+// Datos ficticios y cadenas fijas, como el resto de /marca. La URL lleva el estado.
 
 /** id, nombre, comités, membresía, si activó su cuenta y su permanencia. */
-const PERSONAS = (
+const PEOPLE = (
   [
     ["valeria", "Valeria Ochoa Restrepo", "GEMIS", "Activa", true, 62],
     ["santiago", "Santiago Restrepo Zapata", "A3 · GEMIS", "Activo", true, 81],
@@ -32,16 +32,16 @@ const PERSONAS = (
     ["mariana", "Mariana López", "Visión", "Activa", true, 74],
     ["samuel", "Samuel Arango", "Pixel", "Activo", false, 20],
   ] as const
-).map(([id, nombre, comites, membresia, activada, permanencia]) => ({
+).map(([id, name, committees, membership, activated, permanence]) => ({
   id,
-  nombre,
-  comites,
-  membresia,
-  activada,
-  permanencia,
+  name,
+  committees,
+  membership,
+  activated,
+  permanence,
 }));
 
-type Persona = (typeof PERSONAS)[number];
+type DemoPerson = (typeof PEOPLE)[number];
 
 export type WorkParams = {
   densidad?: string;
@@ -51,7 +51,7 @@ export type WorkParams = {
   hoja?: string;
 };
 
-function href(
+function demoHref(
   params: WorkParams,
   change: Partial<Record<keyof WorkParams, string | null>>,
 ): string {
@@ -74,7 +74,7 @@ function DensityNav({ params, density }: { params: WorkParams; density: WorkTabl
       ).map(([value, label]) => (
         <AppLink
           key={value}
-          href={href(params, { densidad: value === "compacta" ? value : null })}
+          href={demoHref(params, { densidad: value === "compacta" ? value : null })}
           scroll={false}
           aria-current={density === value ? "true" : undefined}
           className={chipClass({ area: "operacion", selected: density === value })}
@@ -92,27 +92,27 @@ function ActivationBadge({ activated }: { activated: boolean }) {
   );
 }
 
-function PersonDetail({ persona, closeHref }: { persona: Persona; closeHref: string }) {
+function PersonDetail({ person, closeHref }: { person: DemoPerson; closeHref: string }) {
   return (
     <DetailPanel
-      title={persona.nombre}
+      title={person.name}
       eyebrow="Vista rápida"
       closeHref={closeHref}
       closeLabel="Cerrar la vista rápida"
     >
       <div className="flex flex-wrap gap-1.5">
-        <ActivationBadge activated={persona.activada} />
-        <Badge>{persona.membresia}</Badge>
+        <ActivationBadge activated={person.activated} />
+        <Badge>{person.membership}</Badge>
       </div>
       <dl className="m-0 grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-0.5">
           <dt className="text-etiqueta text-tinta-secundaria">Comités</dt>
-          <dd className="m-0 font-medium">{persona.comites}</dd>
+          <dd className="m-0 font-medium">{person.committees}</dd>
         </div>
         <div className="flex flex-col gap-0.5">
           <dt className="text-etiqueta text-tinta-secundaria">Permanencia</dt>
           <dd className="m-0 font-medium">
-            {persona.permanencia === null ? "—" : `${persona.permanencia} % de 70 %`}
+            {person.permanence === null ? "—" : `${person.permanence} % de 70 %`}
           </dd>
         </div>
       </dl>
@@ -136,19 +136,19 @@ function PersonDetail({ persona, closeHref }: { persona: Persona; closeHref: str
 
 function TableSample({ params }: { params: WorkParams }) {
   const density: WorkTableDensity = params.densidad === "compacta" ? "compacta" : "comoda";
-  const orden = params.orden === "permanencia" ? "permanencia" : "nombre";
+  const sortKey = params.orden === "permanencia" ? "permanencia" : "nombre";
   const dir: "asc" | "desc" = params.dir === "desc" ? "desc" : "asc";
-  const sorted = [...PERSONAS].sort((a, b) => {
+  const sorted = [...PEOPLE].sort((a, b) => {
     const value =
-      orden === "nombre"
-        ? a.nombre.localeCompare(b.nombre, "es")
-        : (a.permanencia ?? -1) - (b.permanencia ?? -1);
+      sortKey === "nombre"
+        ? a.name.localeCompare(b.name, "es")
+        : (a.permanence ?? -1) - (b.permanence ?? -1);
     return dir === "asc" ? value : -value;
   });
-  const abierta = PERSONAS.find((persona) => persona.id === params.registro) ?? null;
+  const openPerson = PEOPLE.find((person) => person.id === params.registro);
   const sortFor = (key: "nombre" | "permanencia") => ({
-    href: href(params, { orden: key, dir: orden === key && dir === "asc" ? "desc" : "asc" }),
-    direction: orden === key ? dir : null,
+    href: demoHref(params, { orden: key, dir: sortKey === key && dir === "asc" ? "desc" : "asc" }),
+    direction: sortKey === key ? dir : null,
   });
 
   return (
@@ -161,7 +161,7 @@ function TableSample({ params }: { params: WorkParams }) {
           trail={[{ label: "Operación" }, { label: "Personas" }]}
           trailLabel="Ruta"
           title="Miembros · 2026-2"
-          description={`${PERSONAS.length} personas en esta vista · J y K para moverte, X para marcar`}
+          description={`${PEOPLE.length} personas en esta vista · J y K para moverte, X para marcar`}
           actions={<DensityNav params={params} density={density} />}
         />
         <ListShortcuts>
@@ -185,24 +185,24 @@ function TableSample({ params }: { params: WorkParams }) {
                       sort: sortFor("permanencia"),
                     },
                   ]}
-                  rows={sorted.map((persona) => ({
-                    id: persona.id,
-                    current: persona.id === abierta?.id,
-                    selectLabel: `Seleccionar a ${persona.nombre}`,
+                  rows={sorted.map((person) => ({
+                    id: person.id,
+                    current: person.id === openPerson?.id,
+                    selectLabel: `Seleccionar a ${person.name}`,
                     cells: {
                       nombre: (
                         <AppLink
-                          href={href(params, { registro: persona.id })}
+                          href={demoHref(params, { registro: person.id })}
                           scroll={false}
                           className="font-semibold text-tinta no-underline hover:underline"
                         >
-                          {persona.nombre}
+                          {person.name}
                         </AppLink>
                       ),
-                      comites: persona.comites,
-                      membresia: persona.membresia,
-                      activacion: <ActivationBadge activated={persona.activada} />,
-                      permanencia: persona.permanencia === null ? "—" : `${persona.permanencia} %`,
+                      comites: person.committees,
+                      membresia: person.membership,
+                      activacion: <ActivationBadge activated={person.activated} />,
+                      permanencia: person.permanence === null ? "—" : `${person.permanence} %`,
                     },
                   }))}
                 />
@@ -221,8 +221,11 @@ function TableSample({ params }: { params: WorkParams }) {
               </div>
             }
             detail={
-              abierta ? (
-                <PersonDetail persona={abierta} closeHref={href(params, { registro: null })} />
+              openPerson ? (
+                <PersonDetail
+                  person={openPerson}
+                  closeHref={demoHref(params, { registro: null })}
+                />
               ) : null
             }
           />
@@ -339,13 +342,13 @@ function AttendanceSheet({ closeHref }: { closeHref: string }) {
           "Escanear el QR de la reunión",
           "Escribir el código de 6 dígitos",
           "Mostrar mi carnet al anfitrión",
-        ].map((opcion) => (
-          <li key={opcion}>
+        ].map((option) => (
+          <li key={option}>
             <button
               type="button"
               className="flex min-h-14 w-full items-center justify-between gap-3 rounded-control bg-relleno px-4 text-left font-semibold text-titulo"
             >
-              {opcion}
+              {option}
               <ChevronRightIcon size={18} />
             </button>
           </li>
@@ -359,10 +362,10 @@ export function WorkComponents({ params }: { params: WorkParams }) {
   return (
     <div className="flex flex-col gap-4">
       <TableSample params={params} />
-      <FieldsSample sheetHref={href(params, { hoja: "asistencia" })} />
+      <FieldsSample sheetHref={demoHref(params, { hoja: "asistencia" })} />
       <StatesSample />
       {params.hoja === "asistencia" ? (
-        <AttendanceSheet closeHref={href(params, { hoja: null })} />
+        <AttendanceSheet closeHref={demoHref(params, { hoja: null })} />
       ) : null}
     </div>
   );

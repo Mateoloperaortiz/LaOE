@@ -88,8 +88,8 @@ async function withNames(rows: Array<typeof task.$inferSelect>): Promise<TaskRow
     cardId: row.cardId,
     createdAt: row.createdAt,
     completedAt: row.completedAt,
-    inventoryIncidentId: row.reasonKey?.startsWith("INVENTORY_INCIDENT:incident:")
-      ? row.reasonKey.slice("INVENTORY_INCIDENT:incident:".length)
+    inventoryIncidentId: row.reasonKey?.startsWith(INCIDENT_KEY_PREFIX)
+      ? row.reasonKey.slice(INCIDENT_KEY_PREFIX.length)
       : null,
   }));
 }
@@ -190,6 +190,9 @@ export interface ReasonTaskInput {
   now?: Date;
 }
 
+/** De esta clave se saca también la novedad que enlaza la lista de tareas. */
+const INCIDENT_KEY_PREFIX = "INVENTORY_INCIDENT:incident:";
+
 interface ReasonSpec {
   /** La clave que se guarda en `task.reasonKey`: el motivo y su sujeto. */
   key: string;
@@ -198,8 +201,8 @@ interface ReasonSpec {
   organizationId: string | null;
   cardId: string | null;
   /**
-   * Cómo reconocía ese sitio su tarea abierta antes de que existiera la clave. Solo se aplica a las
-   * tareas sin clave, que son las anteriores a la regla, para no duplicarles la suya.
+   * Cómo se reconoce la tarea abierta del mismo motivo entre las que no tienen clave, que son
+   * anteriores a ella: así no se abre otra.
    */
   legacy: SQL | undefined;
 }
@@ -279,7 +282,7 @@ function reasonSpec(reason: TaskReason, title: string): ReasonSpec {
     case "INVENTORY_INCIDENT":
       return {
         ...none,
-        key: `${reason.type}:incident:${requireId(reason.type, reason.incidentId)}`,
+        key: `${INCIDENT_KEY_PREFIX}${requireId(reason.type, reason.incidentId)}`,
         kind: "INVENTORY_INCIDENT",
         personId: requireId(reason.type, reason.personId),
       };
@@ -347,7 +350,8 @@ export async function openTaskForReason(
   await ctx.tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`task:${spec.key}`}, 0))`,
   );
-  const findOpen = (where: SQL | undefined) =>
+  // Una novedad de inventario tiene una sola tarea, aunque ya esté completada.
+  const findExisting = (where: SQL | undefined) =>
     ctx.tx
       .select({ id: task.id })
       .from(task)
@@ -359,10 +363,9 @@ export async function openTaskForReason(
       )
       .orderBy(asc(task.createdAt), asc(task.id))
       .limit(1);
-  let [existing] = await findOpen(eq(task.reasonKey, spec.key));
+  let [existing] = await findExisting(eq(task.reasonKey, spec.key));
   if (!existing && spec.legacy) {
-    // Las tareas anteriores a la clave se reconocen con la regla vieja de su motivo.
-    [existing] = await findOpen(and(isNull(task.reasonKey), spec.legacy));
+    [existing] = await findExisting(and(isNull(task.reasonKey), spec.legacy));
   }
   if (existing) {
     return { id: existing.id, created: false };

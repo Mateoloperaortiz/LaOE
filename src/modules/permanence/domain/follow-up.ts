@@ -16,7 +16,7 @@ import {
   workGroupMembership,
 } from "../schema";
 import { FOLLOW_UP_KINDS, type FollowUpKind } from "./follow-up-pure";
-import { isCapMember, isWorkCommittee } from "./work-committees";
+import { isCapMember, workCommitteeWhere } from "./work-committees";
 
 // La bitácora de la Presidencia (ADR-197). En el CAP, cada comité del semestre tiene un
 // acompañante, que guarda el plan del mes y una nota por reunión; las leen la Presidencia y el CAP.
@@ -72,8 +72,7 @@ export async function assertPresidency(ctx: CommandContext): Promise<void> {
 }
 
 export async function currentTermId(): Promise<string> {
-  const term = requireFound(await getCurrentTerm());
-  return term.id;
+  return requireFound(await getCurrentTerm()).id;
 }
 
 // --- Plantillas ---
@@ -163,7 +162,7 @@ export async function listCapMembers(termId: string): Promise<string[]> {
     .selectDistinct({ personId: workGroupMembership.personId })
     .from(workGroupMembership)
     .innerJoin(workGroup, eq(workGroup.id, workGroupMembership.groupId))
-    .where(and(isWorkCommittee(termId, "CAP"), isNull(workGroupMembership.leftAt)));
+    .where(and(workCommitteeWhere(termId, "CAP"), isNull(workGroupMembership.leftAt)));
   return rows.map((row) => row.personId);
 }
 
@@ -319,7 +318,7 @@ async function saveCapEntry(
   return saveLogEntry(ctx, { kind, termId, committeeId, answers }, input, now);
 }
 
-export async function listCommitteeLog(committeeId: string): Promise<FollowUpEntryRow[]> {
+export function listCommitteeLog(committeeId: string): Promise<FollowUpEntryRow[]> {
   return listLog({ committeeId }, ["CAP_PLAN", "CAP_MEETING"]);
 }
 

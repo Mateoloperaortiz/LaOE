@@ -25,15 +25,16 @@ import {
   type ElectionRecord,
   electionRecordSchema,
   electionRecordValid,
+  evidence,
   macroeventViability,
   type ReactivationInput,
   reactivationInputSchema,
   reactivationValid,
+  yearSchema,
 } from "./macroevent-governance-pure";
 import { lockMacroeventGovernance } from "./macroevent-lock";
 
 const today = () => dateKeyIn(APP_TIME_ZONE, new Date());
-const yearSchema = z.number().int().min(2026).max(2100);
 
 async function requireMacroevent(eventId: string, exec: Executor) {
   const event = await getEventRef(eventId, exec);
@@ -199,7 +200,7 @@ export function reviewMacroeventAs(
         eventId: z.string().min(1),
         year: yearSchema,
         assemblyOn: z.iso.date(),
-        minutes: z.string().trim().min(5).max(2000),
+        minutes: evidence,
         afterElections: z.literal(true),
       })
       .parse(raw);
@@ -310,8 +311,8 @@ export function decideMacroeventReactivationAs(
         eventId: z.string().min(1),
         proposalId: z.string().min(1),
         approved: z.boolean(),
-        decisionMinutes: z.string().trim().min(5).max(2000),
-        assemblyNotice: z.string().trim().min(5).max(2000),
+        decisionMinutes: evidence,
+        assemblyNotice: evidence,
       })
       .parse(raw);
     await lockMacroeventGovernance(ctx.tx, input.eventId);

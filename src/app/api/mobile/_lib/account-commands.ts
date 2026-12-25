@@ -31,13 +31,13 @@ import type { MobileCommand } from "./model";
 import { stepDestination, stepReturnKey } from "./step-return";
 
 const base = "/app/ajustes";
-const sessions = `${base}/sesiones`;
-const privacy = `${base}/privacidad`;
-const verify = `${base}/verificar`;
-const notifications = `${base}/notificaciones`;
-const consent = `${base}/consentimientos`;
-const data = `${base}/mis-datos`;
-const calendar = `${base}/calendario`;
+const sessionsPath = `${base}/sesiones`;
+const privacyPath = `${base}/privacidad`;
+const verifyPath = `${base}/verificar`;
+const notificationsPath = `${base}/notificaciones`;
+const consentPath = `${base}/consentimientos`;
+const ownDataPath = `${base}/mis-datos`;
+const calendarPath = `${base}/calendario`;
 const optionalPurpose = z.enum(["COMMUNICATIONS", "DIRECTORY_PHOTO", "MEMORIAL"]);
 export const preferenceNames = [
   "pushAnnouncements",
@@ -63,25 +63,25 @@ export const accountActions: Record<string, MobileCommand> = {
     },
   },
   "settings.sessions.close": {
-    path: sessions,
+    path: sessionsPath,
     async run(actor) {
       await closeOtherSessions(actor);
-      return sessions;
+      return sessionsPath;
     },
   },
   "settings.password": {
-    path: sessions,
+    path: sessionsPath,
     async run(actor, v) {
       const exists = await hasPassword(actor.personId);
-      if (!exists && !hasRecentStepUp(actor)) return `${verify}?volver=sesiones`;
+      if (!exists && !hasRecentStepUp(actor)) return `${verifyPath}?volver=sesiones`;
       if (!v.password) throw invalid();
       if (v.password !== v.confirmation) throw new DomainError(t("T-2109"));
-      const who = await getPersonRecord(actor.personId);
+      const person = await getPersonRecord(actor.personId);
       const { ip } = await actorContext(actor);
       const result = await setOwnPassword({
         personId: actor.personId,
         email: actor.email,
-        names: [who?.firstName ?? "", who?.lastName ?? ""],
+        names: [person?.firstName ?? "", person?.lastName ?? ""],
         current: v.current ?? "",
         password: v.password,
         keepSessionId: actor.sessionId,
@@ -92,11 +92,11 @@ export const accountActions: Record<string, MobileCommand> = {
         if (result.reason === "CURRENT") throw new DomainError(t("T-2115"));
         throw new DomainError(t(result.problem === "SHORT" ? "T-2108" : "T-2110"));
       }
-      return sessions;
+      return sessionsPath;
     },
   },
   "settings.step.password": {
-    path: verify,
+    path: verifyPath,
     async run(actor, v) {
       if (!v.stepUpPassword) throw invalid();
       const { ip } = await actorContext(actor);
@@ -111,15 +111,15 @@ export const accountActions: Record<string, MobileCommand> = {
     },
   },
   "settings.step.request": {
-    path: verify,
+    path: verifyPath,
     async run(actor, v) {
       const { ip } = await actorContext(actor);
       await requestOtp({ email: actor.email, ip, purpose: "STEP_UP" });
-      return `${verify}?codigo=1&volver=${stepReturnKey(v.volver)}`;
+      return `${verifyPath}?codigo=1&volver=${stepReturnKey(v.volver)}`;
     },
   },
   "settings.step.code": {
-    path: verify,
+    path: verifyPath,
     async run(actor, v) {
       if (!v.code || !/^\d{6}$/.test(v.code)) throw new DomainError(t("T-048"));
       const result = await verifyStepUp({
@@ -136,18 +136,18 @@ export const accountActions: Record<string, MobileCommand> = {
       return stepDestination(v.volver);
     },
   },
-  "settings.photo": commandAt(data, async (who, v) => {
+  "settings.photo": commandAt(ownDataPath, async (who, v) => {
     const assetId = cuidSchema.safeParse(v.assetId).data;
     if (!assetId) throw invalid();
     await setOwnPhotoAs(who, assetId);
   }),
-  "settings.photo.remove": commandAt(data, (who) => setOwnPhotoAs(who, null)),
-  "settings.device.remove": commandAt(notifications, async (who, v) => {
+  "settings.photo.remove": commandAt(ownDataPath, (who) => setOwnPhotoAs(who, null)),
+  "settings.device.remove": commandAt(notificationsPath, async (who, v) => {
     const id = cuidSchema.safeParse(v.id).data;
     if (!id) throw invalid();
     await removeSubscriptionAs(who, { id });
   }),
-  "settings.preferences": commandAt(notifications, (who, v) =>
+  "settings.preferences": commandAt(notificationsPath, (who, v) =>
     updatePreferencesAs(who, {
       pushAnnouncements: checked(v.pushAnnouncements),
       pushPoints: checked(v.pushPoints),
@@ -157,14 +157,14 @@ export const accountActions: Record<string, MobileCommand> = {
       pushGamerStreak: checked(v.pushGamerStreak),
     }),
   ),
-  "settings.social": commandAt(notifications, (who, v) =>
+  "settings.social": commandAt(notificationsPath, (who, v) =>
     setSocialVisibleAs(who, checked(v.visible)),
   ),
-  "settings.calendar.rotate": commandAt(calendar, async (who, _, actor) => {
+  "settings.calendar.rotate": commandAt(calendarPath, async (who, _, actor) => {
     if (!canParticipate(actor.membershipStatus)) throw denied();
     await rotateCalendarTokenAs(who);
   }),
-  "settings.consent": commandAt(consent, async (who, v, actor) => {
+  "settings.consent": commandAt(consentPath, async (who, v, actor) => {
     const parsed = optionalPurpose.safeParse(v.purpose);
     if (!parsed.success || (v.intent !== "grant" && v.intent !== "revoke")) throw invalid();
     if (v.intent === "grant") {
@@ -178,7 +178,7 @@ export const accountActions: Record<string, MobileCommand> = {
       }
     } else await revokeConsentAs(who, actor.personId, parsed.data);
   }),
-  "settings.deletion": commandAt(privacy, async (who, v) => {
+  "settings.deletion": commandAt(privacyPath, async (who, v) => {
     if (v.confirmed !== "1") throw invalid();
     await requestDeletionAs(who);
   }),

@@ -12,7 +12,7 @@ import { t, tLabels } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
-import { Vacio } from "../_ui/Vacio";
+import { EmptyMessage } from "../_ui/Vacio";
 
 // Normativa (ADR-034): los documentos publicados y un buscador sobre sus artículos.
 
@@ -63,7 +63,7 @@ function SearchHit({ hit }: { hit: Awaited<ReturnType<typeof searchArticles>>[nu
   );
 }
 
-export default async function NormativaPage({ searchParams }: PageProps<"/app/normativa">) {
+export default async function DocumentsPage({ searchParams }: PageProps<"/app/normativa">) {
   await requireActor("/app/normativa");
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim() : "";
@@ -72,7 +72,6 @@ export default async function NormativaPage({ searchParams }: PageProps<"/app/no
     q ? searchArticles(q) : [],
   ]);
   const kinds = tLabels("T-394", DOCUMENT_KINDS);
-  const kindLabel = (kind: (typeof DOCUMENT_KINDS)[number]) => kinds[kind] ?? kind;
   return (
     <div className="flex flex-col gap-10">
       <header className="flex flex-col gap-3">
@@ -93,7 +92,7 @@ export default async function NormativaPage({ searchParams }: PageProps<"/app/no
       {q ? (
         <BarSection id="resultados" color="amarillo" title={t("T-391", { q })}>
           {hits.length === 0 ? (
-            <Vacio texto={t("T-392")} elemento="asterisco" color="text-oe-navy" />
+            <EmptyMessage text={t("T-392")} element="asterisco" color="text-oe-navy" />
           ) : (
             <ol className="flex list-none flex-col gap-3 p-0">
               {hits.map((hit) => (
@@ -104,18 +103,18 @@ export default async function NormativaPage({ searchParams }: PageProps<"/app/no
         </BarSection>
       ) : null}
       {documents.length === 0 ? (
-        <Vacio texto={t("T-393")} elemento="estrella" color="text-oe-yellow" />
+        <EmptyMessage text={t("T-393")} element="estrella" color="text-oe-yellow" />
       ) : (
         <ul className="grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
           {documents.map((item, index) => (
             <li key={item.id}>
               <Link href={`/app/normativa/${item.id}`} className="block no-underline">
                 <Cartel
-                  variante={feedVariant(index)}
-                  nivel="h2"
-                  eyebrow={kindLabel(item.kind)}
-                  titulo={<span className="block break-words">{item.title}</span>}
-                  subtitulo={t("T-395", { v: item.version })}
+                  variant={feedVariant(index)}
+                  level="h2"
+                  eyebrow={kinds[item.kind] ?? item.kind}
+                  title={<span className="block break-words">{item.title}</span>}
+                  subtitle={t("T-395", { v: item.version })}
                 />
               </Link>
             </li>

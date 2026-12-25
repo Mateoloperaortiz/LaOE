@@ -189,9 +189,6 @@
     max-width: 100%;
     margin-top: 0;
   }
-  .featureText {
-    font-size: 0.875rem;
-  }
   .catalogue {
     grid-template-columns: minmax(0, 1fr);
   }

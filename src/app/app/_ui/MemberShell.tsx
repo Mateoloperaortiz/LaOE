@@ -56,14 +56,14 @@ export function MemberShell({
   welcome: { title: string; text: string; button: string };
 }) {
   const pathname = usePathname();
-  const active = (tab: Tab) =>
+  const isActive = (tab: Tab) =>
     tab.href === "/app"
       ? pathname === "/app" || tab.also?.some((href) => isUnder(pathname, href))
       : [tab.href, ...(tab.also ?? [])].some((href) => isUnder(pathname, href));
   // Cada pestaña es un lugar: al cambiar de pestaña el contenido se funde. La clave es la pestaña y
   // no la ruta, así que entrar más hondo en la misma pestaña, refrescar tras una acción o cambiar
   // un filtro no anima nada.
-  const section = tabs.find(active)?.href ?? pathname;
+  const section = tabs.find(isActive)?.href ?? pathname;
   return (
     <div className="member-shell fondo-sobrio" data-capa="funcional">
       <a className="member-skip-link" href="#member-content">
@@ -80,10 +80,10 @@ export function MemberShell({
               <Link
                 key={tab.href}
                 href={tab.href}
-                aria-current={active(tab) ? "page" : undefined}
+                aria-current={isActive(tab) ? "page" : undefined}
                 data-central={tab.central ? "true" : undefined}
               >
-                <span className="member-tab-icon">{active(tab) ? tab.iconActive : tab.icon}</span>
+                <span className="member-tab-icon">{isActive(tab) ? tab.iconActive : tab.icon}</span>
                 <span>{tab.label}</span>
               </Link>
             ))}

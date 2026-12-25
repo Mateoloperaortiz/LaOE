@@ -6,7 +6,7 @@ import {
   type MarketView,
   type TeamRow,
 } from "@/modules/competition";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
+import { AdminField, inputClass } from "@/shared/admin-kit/AdminFields";
 import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -25,14 +25,14 @@ import {
 
 const ANNOUNCEMENT_LEVELS = ["INFO", "WARNING", "URGENT"] as const;
 
-export function Anuncios({
+export function Announcements({
   context,
   announcements,
 }: {
   context: PanelContext;
   announcements: AnnouncementRow[];
 }) {
-  const [ocultar, mostrar] = tList("T-2862");
+  const [hideLabel, showLabel] = tList("T-2862");
   const levels = tLabels("T-2860", ANNOUNCEMENT_LEVELS);
   return (
     <Section title={tList("T-2805")[8]}>
@@ -78,7 +78,7 @@ export function Anuncios({
                 operation="announcement-active"
                 hidden={{ announcementId: item.id, active: item.active ? "false" : "true" }}
               >
-                <Submit>{item.active ? ocultar : mostrar}</Submit>
+                <Submit>{item.active ? hideLabel : showLabel}</Submit>
               </OperationForm>
             </li>
           ))}
@@ -89,16 +89,16 @@ export function Anuncios({
 }
 
 function CreateMarket({ context, teams }: { context: PanelContext; teams: TeamRow[] }) {
-  const [titulo, equiposLabel, cierra] = tList("T-2866");
+  const [titleLabel, teamsLabel, closesAtLabel] = tList("T-2866");
   return (
     <OperationForm
       context={context}
       operation="create-market"
       className="flex max-w-3xl flex-col gap-3"
     >
-      <TextField id="market-title" label={titulo} name="title" required maxLength={120} />
+      <TextField id="market-title" label={titleLabel} name="title" required maxLength={120} />
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-semibold">{equiposLabel}</legend>
+        <legend className="text-sm font-semibold">{teamsLabel}</legend>
         <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">
           {teams.map((team) => (
             <label key={team.id} className="flex min-h-10 items-center gap-2 text-sm">
@@ -113,14 +113,14 @@ function CreateMarket({ context, teams }: { context: PanelContext; teams: TeamRo
           ))}
         </div>
       </fieldset>
-      <Campo id="market-closes" label={cierra}>
+      <AdminField id="market-closes" label={closesAtLabel}>
         <input
           id="market-closes"
           name="closesAt"
           type="datetime-local"
           className={`${inputClass} w-64`}
         />
-      </Campo>
+      </AdminField>
       <div>
         <Submit variant="primario">{t("T-2865")}</Submit>
       </div>
@@ -140,7 +140,7 @@ function PlaceBet({
   options: TeamRow[];
   teams: TeamRow[];
 }) {
-  const [apuesta, codigo, porQuien, puntos] = tList("T-2871");
+  const [teamLabel, codeLabel, pickLabel, stakeLabel] = tList("T-2871");
   return (
     <OperationForm
       context={context}
@@ -150,12 +150,12 @@ function PlaceBet({
     >
       <SelectField
         id={`bet-team-${market.id}`}
-        label={apuesta}
+        label={teamLabel}
         name="teamId"
         required
         options={teamOptions(teams)}
       />
-      <Campo id={`bet-code-${market.id}`} label={codigo}>
+      <AdminField id={`bet-code-${market.id}`} label={codeLabel}>
         <input
           id={`bet-code-${market.id}`}
           name="code"
@@ -165,17 +165,17 @@ function PlaceBet({
           spellCheck={false}
           className={`${inputClass} font-mono uppercase`}
         />
-      </Campo>
+      </AdminField>
       <SelectField
         id={`bet-pick-${market.id}`}
-        label={porQuien}
+        label={pickLabel}
         name="pickTeamId"
         required
         options={teamOptions(options)}
       />
       <TextField
         id={`bet-stake-${market.id}`}
-        label={puntos}
+        label={stakeLabel}
         name="stake"
         type="number"
         min={1}
@@ -198,7 +198,7 @@ function Market({
   bettingEnabled: boolean;
 }) {
   const states = tLabels("T-2867", MARKET_STATUSES);
-  const [abrir, cerrar, cancelar] = tList("T-2868");
+  const [openLabel, closeLabel, cancelLabel] = tList("T-2868");
   const pool = [...market.pools.values()].reduce((sum, value) => sum + value, 0);
   const options = market.options.flatMap((id) => teams.find((team) => team.id === id) ?? []);
   const hidden = { marketId: market.id };
@@ -226,17 +226,17 @@ function Market({
       <div className="flex flex-wrap gap-2">
         {market.status === "DRAFT" ? (
           <OperationForm context={context} operation="market-open" hidden={hidden}>
-            <Submit variant="primario">{abrir}</Submit>
+            <Submit variant="primario">{openLabel}</Submit>
           </OperationForm>
         ) : null}
         {market.status === "OPEN" ? (
           <OperationForm context={context} operation="market-close" hidden={hidden}>
-            <Submit>{cerrar}</Submit>
+            <Submit>{closeLabel}</Submit>
           </OperationForm>
         ) : null}
         {running || market.status === "DRAFT" ? (
           <OperationForm context={context} operation="market-cancel" hidden={hidden}>
-            <Submit variant="calido">{cancelar}</Submit>
+            <Submit variant="calido">{cancelLabel}</Submit>
           </OperationForm>
         ) : null}
       </div>
@@ -264,7 +264,7 @@ function Market({
   );
 }
 
-export function Apuestas({
+export function Markets({
   context,
   competition,
   markets,

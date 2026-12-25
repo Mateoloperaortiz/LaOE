@@ -161,7 +161,7 @@ export async function isNewAfterReturn(
   );
 }
 
-/** Solo un nombramiento nuevo necesita aval. Editar el roster conserva los cargos anteriores a A3. */
+/** Solo un nombramiento nuevo necesita aval: los cargos que ya se tenían (`held`) no lo piden. */
 export async function lacksCandidacyApproval(
   exec: Executor,
   personId: string,
@@ -279,9 +279,9 @@ export async function leadershipRolesOf(
     .select({ code: committeeRole.code })
     .from(committeeRole)
     .where(and(inArray(committeeRole.code, codes), eq(committeeRole.isLeadership, true)));
-  const set = new Set(leadership.map((row) => row.code));
+  const leadershipCodes = new Set(leadership.map((row) => row.code));
   return roles
-    .filter((role) => set.has(role.roleCode))
+    .filter((role) => leadershipCodes.has(role.roleCode))
     .map((role) => ({
       kind: "COMMITTEE" as const,
       scopeId: committeeId,

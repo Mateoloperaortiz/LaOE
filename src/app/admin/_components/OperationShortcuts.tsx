@@ -74,7 +74,7 @@ function useOperationKeys(spaces: ShortcutSpace[], map: RefObject<HTMLDialogElem
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat) return;
       const command = operationCommand(event, focusPlace(), pendingGo.current !== null);
-      if (pendingGo.current !== null && command?.kind !== "go") clearGo();
+      clearGo();
       if (!command) return;
       switch (command.kind) {
         case "map":
@@ -82,11 +82,9 @@ function useOperationKeys(spaces: ShortcutSpace[], map: RefObject<HTMLDialogElem
           map.current?.showModal();
           return;
         case "go-prefix":
-          clearGo();
           pendingGo.current = window.setTimeout(clearGo, GO_WINDOW_MS);
           return;
         case "go": {
-          clearGo();
           const space = spacesRef.current.find((item) => item.key === command.key);
           if (!space) return;
           event.preventDefault();
@@ -108,21 +106,21 @@ function useOperationKeys(spaces: ShortcutSpace[], map: RefObject<HTMLDialogElem
 export function OperationShortcuts({ spaces }: { spaces: ShortcutSpace[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const keys = tList("T-4896");
+  const labels = tList("T-4896");
   const [mapTitle, spacesTitle, thenLabel] = tList("T-4895");
   useOperationKeys(spaces, dialog);
 
-  const rows: [string, string | undefined][] = [
-    ["⌘K", keys[0]],
-    ["?", keys[1]],
-    ["C", keys[2]],
-    ["/", keys[3]],
-    ["J · K", keys[4]],
-    ["Enter", keys[5]],
-    ["Esc", keys[6]],
-    ["X", keys[7]],
-    ["E", keys[8]],
-    ["⌘Enter", keys[9]],
+  const rows: [string, string][] = [
+    ["⌘K", labels[0]],
+    ["?", labels[1]],
+    ["C", labels[2]],
+    ["/", labels[3]],
+    ["J · K", labels[4]],
+    ["Enter", labels[5]],
+    ["Esc", labels[6]],
+    ["X", labels[7]],
+    ["E", labels[8]],
+    ["⌘Enter", labels[9]],
   ];
   return (
     <dialog

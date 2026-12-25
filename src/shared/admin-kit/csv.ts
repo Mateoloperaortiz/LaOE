@@ -24,5 +24,5 @@ export function toCsv(
   for (const row of rows) {
     lines.push(keys.map((key) => quote(neutralizeCell(row[key]))).join(","));
   }
-  return `﻿${lines.join("\r\n")}\r\n`;
+  return `\ufeff${lines.join("\r\n")}\r\n`;
 }

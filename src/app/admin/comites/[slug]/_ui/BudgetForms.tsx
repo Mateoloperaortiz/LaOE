@@ -64,36 +64,36 @@ export function PrerequestForm({
   budgetId: string;
   months: string[];
 }) {
-  const [titulo, mes, notas, registrar] = tList("T-2298");
+  const [title, month, notes, submit] = tList("T-2298");
   return (
-    <BudgetForm slug={slug} budgetId={budgetId} title={titulo} action={submitPrerequestAction}>
+    <BudgetForm slug={slug} budgetId={budgetId} title={title} action={submitPrerequestAction}>
       <p className="text-xs text-tinta-suave">{months.join(" · ") || "—"}</p>
       <TextField
         id={`presol-${budgetId}-month`}
-        label={mes}
+        label={month}
         name="month"
         type="month"
         required
         defaultValue={todayKey().slice(0, 7)}
       />
-      <TextField id={`presol-${budgetId}-notes`} label={notas} name="notes" />
+      <TextField id={`presol-${budgetId}-notes`} label={notes} name="notes" />
       <AdminSubmitButton type="submit" className="boton-secundario self-start">
-        {registrar}
+        {submit}
       </AdminSubmitButton>
     </BudgetForm>
   );
 }
 
 export function PurchaseForm({ slug, budget, lines, approvals }: MovementProps) {
-  const [fecha, rubro, monto, descripcion] = tList("T-2194");
-  const [aval, proveedor, sinAval] = tList("T-2307");
+  const [date, line, amount, description] = tList("T-2194");
+  const [approval, supplier, noApproval] = tList("T-2307");
   const prefix = `gasto-${budget.id}`;
   return (
     <BudgetForm slug={slug} budgetId={budget.id} title={t("T-2192")} action={requestPurchaseAction}>
       <input type="hidden" name="requestId" value={createId()} />
       <TextField
         id={`compra-${budget.id}-plannedOn`}
-        label={fecha}
+        label={date}
         name="plannedOn"
         type="date"
         required
@@ -101,27 +101,27 @@ export function PurchaseForm({ slug, budget, lines, approvals }: MovementProps) 
       />
       <SelectField
         id={`${prefix}-lineId`}
-        label={rubro}
+        label={line}
         name="lineId"
         required
         options={namedOptions(lines)}
       />
       <TextField
         id={`${prefix}-amount`}
-        label={monto}
+        label={amount}
         name="amount"
         type="number"
         min="0.01"
         step="0.01"
         required
       />
-      <TextField id={`${prefix}-description`} label={descripcion} name="description" required />
-      <TextField id={`${prefix}-supplier`} label={proveedor} name="supplier" />
+      <TextField id={`${prefix}-description`} label={description} name="description" required />
+      <TextField id={`${prefix}-supplier`} label={supplier} name="supplier" />
       <SelectField
         id={`${prefix}-approvalId`}
-        label={aval}
+        label={approval}
         name="approvalId"
-        blank={sinAval}
+        blank={noApproval}
         options={approvalOptions(budget, approvals)}
       />
       <AdminSubmitButton type="submit" className="boton-primario self-start">
@@ -133,7 +133,7 @@ export function PurchaseForm({ slug, budget, lines, approvals }: MovementProps) 
 
 /** El traslado exige el aval de un evento que todavía no pasó. */
 export function TransferForm({ slug, budget, lines, approvals }: MovementProps) {
-  const [desde, hacia, monto, motivo] = tList("T-2195");
+  const [fromLine, toLine, amount, reason] = tList("T-2195");
   const today = todayKey();
   const upcoming = approvals.filter((item) => item.eventOn > today);
   const prefix = `traslado-${budget.id}`;
@@ -141,28 +141,28 @@ export function TransferForm({ slug, budget, lines, approvals }: MovementProps) 
     <BudgetForm slug={slug} budgetId={budget.id} title={t("T-2193")} action={requestTransferAction}>
       <SelectField
         id={`${prefix}-fromLineId`}
-        label={desde}
+        label={fromLine}
         name="fromLineId"
         required
         options={namedOptions(lines)}
       />
       <SelectField
         id={`${prefix}-toLineId`}
-        label={hacia}
+        label={toLine}
         name="toLineId"
         required
         options={namedOptions(lines)}
       />
       <TextField
         id={`${prefix}-amount`}
-        label={monto}
+        label={amount}
         name="amount"
         type="number"
         min={1}
         step="0.01"
         required
       />
-      <TextField id={`${prefix}-reason`} label={motivo} name="reason" required />
+      <TextField id={`${prefix}-reason`} label={reason} name="reason" required />
       <SelectField
         id={`${prefix}-approvalId`}
         label={t("T-2334")}

@@ -5,8 +5,8 @@ import { ContactItem, publicContacts } from "./_ui/ContactItem";
 import { PublicHeader } from "./_ui/PublicHeader";
 import "./portal.css";
 
-// Cabecera y pie del portal público. La navegación es T-038.
-const RUTAS: Record<string, string> = {
+// A dónde lleva cada nombre de la navegación (T-038).
+const PATHS: Record<string, string> = {
   Inicio: "/",
   "La OE": "/la-oe",
   Cartelera: "/cartelera",
@@ -16,7 +16,7 @@ const RUTAS: Record<string, string> = {
 };
 
 export default function PublicLayout({ children }: LayoutProps<"/">) {
-  const enlaces = tList("T-038").filter((nombre) => nombre in RUTAS);
+  const enlaces = tList("T-038").filter((nombre) => nombre in PATHS);
   return (
     // El portal es capa de marca (ADR-158): conserva la línea gráfica del manual y lo declara.
     <div className="portal-shell" data-capa="marca">
@@ -26,7 +26,7 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
       >
         {t("T-035")}
       </a>
-      <PublicHeader destinations={enlaces.map((name) => ({ name, href: RUTAS[name] ?? "/" }))} />
+      <PublicHeader destinations={enlaces.map((name) => ({ name, href: PATHS[name] ?? "/" }))} />
       <main id="contenido" tabIndex={-1} className="flex-1">
         {children}
       </main>

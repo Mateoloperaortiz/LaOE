@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { type SearchParams, single } from "@/app/_lib/search";
+import { single } from "@/app/_lib/search";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import {
   getOrganization,
@@ -24,8 +24,7 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { LinkContact, NewContactForm, NoteForm, TagsForm, TaskForm } from "./_ui/PanelForms";
 import { CardsSection, ContactsSection, TasksSection, TimelineSection } from "./_ui/Sections";
 
-// Detalle de una organización (ADR-037): contactos externos, línea de tiempo con notas, tareas y
-// tarjetas de patrocinio. Paneles por URL (?accion=contacto|vincular|nota|tarea|etiquetas).
+// Detalle de una organización (ADR-037); el panel abierto va en la URL, en `?accion=`.
 
 type Organization = NonNullable<Awaited<ReturnType<typeof getOrganization>>>;
 
@@ -48,8 +47,8 @@ export default async function Page({
   if (!organization) {
     notFound();
   }
-  const search: SearchParams = await searchParams;
-  const accion = single(search.accion);
+  const search = await searchParams;
+  const action = single(search.accion);
   const error = single(search.error);
   const q = single(search.q).trim();
   const [contacts, interactions, tasks, tagIds, tags, assignees, candidates, cards] =
@@ -59,8 +58,8 @@ export default async function Page({
       listTasks({ q: "", organizationId: id, page: 1, pageSize: 50 }),
       listOrganizationTagIds(id),
       listAllTags(),
-      accion === "tarea" ? assigneeOptions() : [],
-      accion === "vincular" && q ? searchPeople(q) : [],
+      action === "tarea" ? assigneeOptions() : [],
+      action === "vincular" && q ? searchPeople(q) : [],
       listCardsByOrganization(id),
     ]);
 
@@ -69,7 +68,7 @@ export default async function Page({
       <header className="flex flex-col gap-3">
         <OrganizationHeading organization={organization} />
         <DoneNotice look="box">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
-        <ErrorNotice look="box">{error && !accion ? error : null}</ErrorNotice>
+        <ErrorNotice look="box">{error && !action ? error : null}</ErrorNotice>
         {organization.notes.trim() ? <Markdown source={organization.notes} /> : null}
       </header>
 
@@ -80,15 +79,15 @@ export default async function Page({
         <CardsSection cards={cards} />
       </div>
 
-      {accion ? (
-        <RecordPanel title={panelTitle(accion)} closeHref={base} error={error}>
-          {accion === "contacto" ? <NewContactForm organizationId={id} /> : null}
-          {accion === "vincular" ? (
+      {action ? (
+        <RecordPanel title={panelTitle(action)} closeHref={base} error={error}>
+          {action === "contacto" ? <NewContactForm organizationId={id} /> : null}
+          {action === "vincular" ? (
             <LinkContact organizationId={id} q={q} candidates={candidates} />
           ) : null}
-          {accion === "nota" ? <NoteForm organizationId={id} /> : null}
-          {accion === "tarea" ? <TaskForm organizationId={id} assignees={assignees} /> : null}
-          {accion === "etiquetas" ? (
+          {action === "nota" ? <NoteForm organizationId={id} /> : null}
+          {action === "tarea" ? <TaskForm organizationId={id} assignees={assignees} /> : null}
+          {action === "etiquetas" ? (
             <TagsForm organizationId={id} tags={tags} selected={tagIds} />
           ) : null}
         </RecordPanel>
@@ -97,8 +96,8 @@ export default async function Page({
   );
 }
 
-function panelTitle(accion: string): string {
-  switch (accion) {
+function panelTitle(action: string): string {
+  switch (action) {
     case "contacto":
       return tList("T-954")[0];
     case "vincular":
@@ -119,11 +118,11 @@ function OrganizationHeading({ organization }: { organization: Organization }) {
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-display-lg">{organization.name}</h1>
-        <Insignia fondo="sky">
+        <Insignia background="sky">
           {tLabels("T-949", ORGANIZATION_KINDS)[organization.kind] ?? organization.kind}
         </Insignia>
         {organization.tagNames.map((tag) => (
-          <Insignia key={tag} fondo="paper">
+          <Insignia key={tag} background="paper">
             {tag}
           </Insignia>
         ))}

@@ -6,7 +6,7 @@ import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
-import { base, financeAccess } from "./access";
+import { financeAccess, QUOTES_PATH } from "./access";
 import { QuoteBoard } from "./Board";
 import { Companions, Suppliers } from "./Directory";
 
@@ -19,20 +19,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const sourceId = single(query.desde);
   const data = await getQuoteWorkspace(actor.personId, grants, {
     view,
-    committeeId: single(query.comite),
+    committeeIdOrSlug: single(query.comite),
     sourceId,
   });
   if (!data) redirect("/admin");
   const [title, suppliers, companions] = tList("T-5662");
   const tabs = [
-    { label: title, href: base, active: !data.team && view !== "proveedores" },
+    { label: title, href: QUOTES_PATH, active: !data.team && view !== "proveedores" },
     {
       label: suppliers,
-      href: withQuery(base, { vista: "proveedores" }),
+      href: withQuery(QUOTES_PATH, { vista: "proveedores" }),
       active: view === "proveedores",
     },
     ...(data.access.vp
-      ? [{ label: companions, href: withQuery(base, { vista: "caf" }), active: Boolean(data.team) }]
+      ? [
+          {
+            label: companions,
+            href: withQuery(QUOTES_PATH, { vista: "caf" }),
+            active: Boolean(data.team),
+          },
+        ]
       : []),
   ];
   const [quote, review, supplier, companion] = tList("T-5697");

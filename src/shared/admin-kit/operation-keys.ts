@@ -59,15 +59,11 @@ export function operationCommand(
   if (pendingGo) {
     return Object.values(SPACE_KEYS).includes(key) ? { kind: "go", key } : null;
   }
-  switch (event.key) {
+  switch (key) {
     case "?":
       return { kind: "map" };
     case "/":
       return { kind: "search" };
-    default:
-      break;
-  }
-  switch (key) {
     case "g":
       return { kind: "go-prefix" };
     case "c":

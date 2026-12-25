@@ -177,7 +177,7 @@ function Outcome({ state }: { state: ScanState }) {
 }
 
 /** La cámara, la foto y el envío de lo leído. */
-function useCardReader({ labels, onScan, offlineKey }: Props) {
+function useQrReader({ labels, onScan, offlineKey }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [camera] = useState(() => createCamera<MediaStream>());
@@ -232,7 +232,7 @@ function useCardReader({ labels, onScan, offlineKey }: Props) {
     });
   }
 
-  async function fromFile(file: File) {
+  async function handlePhoto(file: File) {
     const target = canvas.current;
     if (!target) return;
     const photo = await readPhoto(
@@ -251,7 +251,7 @@ function useCardReader({ labels, onScan, offlineKey }: Props) {
     queue,
     video,
     canvas,
-    fromFile,
+    fromFile: handlePhoto,
     start: () => void startOnce(start, camera.stop),
     stop() {
       camera.stop();
@@ -260,9 +260,9 @@ function useCardReader({ labels, onScan, offlineKey }: Props) {
   };
 }
 
-export function LectorCarnet(props: Props) {
+export function QrReader(props: Props) {
   const { labels } = props;
-  const { queue, video, canvas, fromFile, start, stop } = useCardReader(props);
+  const { queue, video, canvas, fromFile, start, stop } = useQrReader(props);
   const { state } = queue;
   return (
     <div className="flex flex-col gap-4">

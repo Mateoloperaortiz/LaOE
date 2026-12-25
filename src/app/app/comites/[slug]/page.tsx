@@ -9,8 +9,8 @@ import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
-import { cargoEnComite, PersonaTarjeta } from "../../_ui/PersonaTarjeta";
-import { Vacio } from "../../_ui/Vacio";
+import { PersonCard, roleInCommittee } from "../../_ui/PersonaTarjeta";
+import { EmptyMessage } from "../../_ui/Vacio";
 
 // Comité interno (06-mapa-del-sitio.md): presentación, contacto y quiénes están este semestre, con la
 // dirección primero. Sin correos ni celulares.
@@ -23,7 +23,7 @@ export async function generateMetadata({
   return { title: roster?.committee.name ?? t("T-309") };
 }
 
-export default async function ComiteInternoPage({ params }: PageProps<"/app/comites/[slug]">) {
+export default async function CommitteePage({ params }: PageProps<"/app/comites/[slug]">) {
   const { slug } = await params;
   const actor = await requireActor(`/app/comites/${slug}`);
   const loaded = await loadCommittee(actor, slug);
@@ -32,13 +32,13 @@ export default async function ComiteInternoPage({ params }: PageProps<"/app/comi
   return (
     <div className="flex flex-col gap-10">
       <Cartel
-        variante="azul"
-        nivel="h1"
-        tamano="hero"
-        titulo={committee.name}
-        isotipo={!committee.logoKey}
+        variant="azul"
+        level="h1"
+        size="hero"
+        title={committee.name}
+        isotype={!committee.logoKey}
         {...(committee.logoKey
-          ? { comite: { slug: committee.logoKey, name: committee.name } }
+          ? { committee: { slug: committee.logoKey, name: committee.name } }
           : {})}
         {...(term ? { eyebrow: term.code } : {})}
       />
@@ -60,9 +60,7 @@ export default async function ComiteInternoPage({ params }: PageProps<"/app/comi
                 <Link href={`/app/cartelera/${item.id}`} className="font-semibold">
                   {item.title}
                 </Link>
-                {item.publishedAt ? (
-                  <span className="text-sm text-tinta-suave">{formatDate(item.publishedAt)}</span>
-                ) : null}
+                <span className="text-sm text-tinta-suave">{formatDate(item.publishedAt)}</span>
               </li>
             ))}
           </ul>
@@ -70,17 +68,17 @@ export default async function ComiteInternoPage({ params }: PageProps<"/app/comi
       </BarSection>
       <BarSection id="roster" color="amarillo" title={t("T-383")}>
         {members.length === 0 ? (
-          <Vacio texto={t("T-384")} elemento="asterisco" color="text-oe-navy" />
+          <EmptyMessage text={t("T-384")} element="asterisco" color="text-oe-navy" />
         ) : (
           <ul className="grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
             {members.map((member) => (
               <li key={member.personId}>
-                <PersonaTarjeta
-                  nombre={member.fullName}
-                  fotoId={member.photoAssetId}
-                  estado={member.status}
-                  comites={[cargoEnComite(member, committee.name)]}
-                  cargos={[]}
+                <PersonCard
+                  name={member.fullName}
+                  photoId={member.photoAssetId}
+                  status={member.status}
+                  committees={[roleInCommittee(member, committee.name)]}
+                  appointments={[]}
                   insignias={badgesOf(member.personId)}
                 />
               </li>

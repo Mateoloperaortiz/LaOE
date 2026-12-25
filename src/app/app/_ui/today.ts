@@ -10,8 +10,8 @@ import { getPersonRecord } from "@/modules/people";
 import { listGroupIdsOf, listGroupRefs } from "@/modules/permanence";
 import { sortTodo, type TodoItem } from "./today-items";
 
-// «Te toca» de «Hoy» (ADR-160): lo pendiente de varios módulos en una sola lista. Solo lee: cada
-// elemento lleva a su pantalla de siempre. Los pasos de bienvenida los pinta la página con su botón.
+// «Te toca» de «Hoy» (ADR-160): lo pendiente de varios módulos en una sola lista. Los pasos de
+// bienvenida no están aquí: se marcan en la misma página, con su botón.
 
 export async function loadTodo(
   personId: string,
@@ -130,8 +130,8 @@ async function voteItems(personId: string, now: Date): Promise<TodoItem[]> {
 
 /** El UID del carnet: sin registrarlo no puede retirar materiales del inventario (ADR-150). */
 async function cardItems(personId: string): Promise<TodoItem[]> {
-  const who = await getPersonRecord(personId);
-  if (!who || who.cardUid) return [];
+  const person = await getPersonRecord(personId);
+  if (!person || person.cardUid) return [];
   return [{ id: "carnet", kind: "card", subject: "", href: "/app/ajustes#cardUid", due: null }];
 }
 

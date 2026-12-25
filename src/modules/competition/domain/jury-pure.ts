@@ -30,7 +30,7 @@ interface JuryRow {
 }
 
 /** Una celda con un número: entero o con decimales, con punto o coma. */
-function numeric(cell: string): number | undefined {
+function cellNumber(cell: string): number | undefined {
   const value = cell.trim().replace(",", ".");
   return /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : undefined;
 }
@@ -45,7 +45,7 @@ function readJuryRow(
   const [first = "", ...rest] = cells.map(cleanTeamName);
   if (first === "" || teamKey(first).startsWith("promedio")) return null;
   const numbers = rest.flatMap((cell) => {
-    const value = numeric(cell);
+    const value = cellNumber(cell);
     return value === undefined ? [] : [{ cell, value }];
   });
   const team = resolveTeam(first, teams);

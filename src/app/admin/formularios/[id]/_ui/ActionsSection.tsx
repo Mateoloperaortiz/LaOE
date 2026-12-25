@@ -4,7 +4,7 @@ import type { listPipelineOptions } from "@/modules/crm";
 import type { listEditionOptions } from "@/modules/events";
 import type { FormView } from "@/modules/forms";
 import type { TagRow } from "@/modules/people";
-import { Bloque, Casilla } from "@/shared/admin-kit/AdminFields";
+import { AdminBlock, AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { labeledOptions, namedOptions } from "@/shared/admin-kit/options";
@@ -30,13 +30,13 @@ export function ActionsSection({
       <h2 id="acciones" className="text-display-md">
         {t("T-919")}
       </h2>
-      <Bloque titulo={t("T-919")}>
+      <AdminBlock title={t("T-919")}>
         <RecordForm
           action={saveActionsAction}
           hidden={{ formId: view.id }}
           className="flex flex-col gap-4"
         >
-          <Casilla
+          <AdminCheckbox
             id="createPerson"
             name="createPerson"
             label={createPerson}
@@ -69,7 +69,7 @@ export function ActionsSection({
             {t("T-253")}
           </AdminSubmitButton>
         </RecordForm>
-      </Bloque>
+      </AdminBlock>
     </section>
   );
 }

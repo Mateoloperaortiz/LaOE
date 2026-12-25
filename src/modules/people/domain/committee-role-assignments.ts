@@ -199,16 +199,12 @@ async function openRoles(
   }
 }
 
-/**
- * Deja los cargos vivos de la pertenencia como dice la lista: cierra los que sobran y abre los nuevos.
- * Valida que el cargo exista y que solo los de dirección lleven codirección; una violación de los
- * índices únicos (un titular y una codirección por cargo, comité y término) se traduce a T-452.
- */
+/** Deja los cargos vivos de la pertenencia como dice la lista: cierra los que sobran y abre los nuevos. */
 export async function replaceRoles(
   exec: Executor,
   membership: MembershipRef,
   roles: RoleAssignmentInput[],
-  now = new Date(),
+  now: Date,
 ): Promise<RolesChange> {
   const wanted = normalizeRoles(roles);
   const catalog = await readRoleCatalog(exec);
@@ -252,11 +248,7 @@ export async function replaceRoles(
 }
 
 /** Cierra todos los cargos vivos de la pertenencia (al cerrar la pertenencia). */
-export async function endRoles(
-  exec: Executor,
-  membershipId: string,
-  now = new Date(),
-): Promise<void> {
+export async function endRoles(exec: Executor, membershipId: string, now: Date): Promise<void> {
   await exec
     .update(committeeRoleAssignment)
     .set({ endedAt: now })
@@ -273,7 +265,7 @@ export async function endRoles(
 export async function endRolesForPerson(
   exec: Executor,
   personId: string,
-  now = new Date(),
+  now: Date,
 ): Promise<void> {
   const live = await exec
     .select({ membershipId: committeeRoleAssignment.membershipId })

@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Imagen } from "@/modules/content/components/Imagen";
+import { MediaImage } from "@/modules/content/components/Imagen";
 import {
   confirmablePurpose,
   DELIVERY,
@@ -106,10 +106,10 @@ describe("medios (reglas puras)", () => {
     const asset = { id: "abc", width: 1200, height: 800 };
     const ladder = { w480: { width: 480 }, w960: { width: 960 } };
     const before = renderToStaticMarkup(
-      createElement(Imagen, { asset: { ...asset, variants: ladder }, alt: "Portada" }),
+      createElement(MediaImage, { asset: { ...asset, variants: ladder }, alt: "Portada" }),
     );
     const after = renderToStaticMarkup(
-      createElement(Imagen, {
+      createElement(MediaImage, {
         asset: { ...asset, variants: { full: { width: 1200 }, ...ladder } },
         alt: "Portada",
       }),
@@ -119,7 +119,7 @@ describe("medios (reglas puras)", () => {
     expect(after).toContain('srcSet="/api/media/abc?w=480 480w, /api/media/abc?w=960 960w"');
     // Una imagen chica, que solo tiene la completa, se pide sin ancho y sin srcset, como antes.
     const small = renderToStaticMarkup(
-      createElement(Imagen, {
+      createElement(MediaImage, {
         asset: { id: "abc", width: 300, height: 200, variants: { full: { width: 300 } } },
         alt: "Chica",
       }),

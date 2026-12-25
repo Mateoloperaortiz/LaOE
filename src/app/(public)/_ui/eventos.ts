@@ -2,23 +2,21 @@ import { getPublicMediaRef, type MediaRef } from "@/modules/content";
 import type { PublicEdition, PublicEvent } from "@/modules/events";
 
 /** La portada publicada de un evento o de una edición. */
-export function portadaDe({ coverAssetId }: { coverAssetId: string | null }) {
+export function coverOf({ coverAssetId }: { coverAssetId: string | null }) {
   return coverAssetId ? getPublicMediaRef(coverAssetId) : null;
 }
 
-export type EventoConPortada = PublicEvent & { portada: MediaRef | null };
+export type EventWithCover = PublicEvent & { cover: MediaRef | null };
 
-export function conPortadas(eventos: PublicEvent[]): Promise<EventoConPortada[]> {
-  return Promise.all(
-    eventos.map(async (evento) => ({ ...evento, portada: await portadaDe(evento) })),
-  );
+export function withCovers(events: PublicEvent[]): Promise<EventWithCover[]> {
+  return Promise.all(events.map(async (event) => ({ ...event, cover: await coverOf(event) })));
 }
 
-export function rutaEdicion(edicion: PublicEdition): string {
-  return `/eventos/${edicion.event.slug}/${edicion.slug}`;
+export function editionPath(edition: PublicEdition): string {
+  return `/eventos/${edition.event.slug}/${edition.slug}`;
 }
 
 /** Ya pasó cuando terminó (o empezó, si no tiene fin). */
-export function edicionPasada(edicion: PublicEdition, now: Date): boolean {
-  return (edicion.endsAt ?? edicion.startsAt).getTime() < now.getTime();
+export function isPastEdition(edition: PublicEdition, now: Date): boolean {
+  return (edition.endsAt ?? edition.startsAt).getTime() < now.getTime();
 }

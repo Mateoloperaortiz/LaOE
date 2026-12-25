@@ -9,7 +9,7 @@ import {
 } from "@/modules/people";
 import { statusLabel } from "@/modules/people/admin";
 import { listWorkCommitteeTermIds } from "@/modules/permanence";
-import { Bloque } from "@/shared/admin-kit/AdminFields";
+import { AdminBlock } from "@/shared/admin-kit/AdminFields";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDate, formatDateTime, formatDay } from "@/shared/lib/dates";
@@ -17,12 +17,12 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
 import { MinusIcon } from "@/shared/ui/icons/MinusIcon";
 import { TransferIcon } from "@/shared/ui/icons/TransferIcon";
-import { Cargos } from "./Cargos";
+import { RoleHistory } from "./Cargos";
 import { PanelLink } from "./PanelLink";
 import { liveMembership, personHref } from "./person";
-import { Sanciones } from "./Sanciones";
+import { Sanctions } from "./Sanciones";
 
-export async function TabMembresia({ data, my }: { data: Person360; my: MyMembershipView }) {
+export async function MembershipTab({ data, my }: { data: Person360; my: MyMembershipView }) {
   const personId = data.person.id;
   const [facts, workCommitteeTermIds, recognitions] = await Promise.all([
     honoraryFacts(personId),
@@ -33,7 +33,7 @@ export async function TabMembresia({ data, my }: { data: Person360; my: MyMember
     <div className="grid gap-4 lg:grid-cols-2">
       <StatusHistory data={data} />
       <TermCommittees data={data} my={my} />
-      <Cargos data={data} my={my} />
+      <RoleHistory data={data} my={my} />
       <Condition data={data} />
       <Honorary honorary={honoraryEligibility({ ...facts, workCommitteeTermIds })} />
       <Recognitions
@@ -41,14 +41,14 @@ export async function TabMembresia({ data, my }: { data: Person360; my: MyMember
         recognitions={recognitions}
         canAward={liveMembership(data) !== null}
       />
-      <Sanciones sanctions={data.sanctions} />
+      <Sanctions sanctions={data.sanctions} />
     </div>
   );
 }
 
 function StatusHistory({ data: { membership, events } }: { data: Person360 }) {
   return (
-    <Bloque titulo={tList("T-443")[0]}>
+    <AdminBlock title={tList("T-443")[0]}>
       {membership?.status === "ON_LEAVE" && membership.leaveUntil ? (
         <p className="text-sm font-semibold">
           {t("T-2280", {
@@ -73,14 +73,14 @@ function StatusHistory({ data: { membership, events } }: { data: Person360 }) {
           ))}
         </ol>
       )}
-    </Bloque>
+    </AdminBlock>
   );
 }
 
 function TermCommittees({ data, my }: { data: Person360; my: MyMembershipView }) {
   const personId = data.person.id;
   return (
-    <Bloque titulo={tList("T-443")[1]}>
+    <AdminBlock title={tList("T-443")[1]}>
       {!data.membership && data.person.kind === "STUDENT" ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-tinta-suave">{t("T-1053")}</p>
@@ -106,7 +106,9 @@ function TermCommittees({ data, my }: { data: Person360; my: MyMembershipView })
             <ul className="flex list-none flex-wrap gap-2 p-0">
               {group.items.map((item) => (
                 <li key={item.id}>
-                  <Insignia fondo={item.leftAt ? "paper" : item.isLeadership ? "naranja" : "sky"}>
+                  <Insignia
+                    background={item.leftAt ? "paper" : item.isLeadership ? "naranja" : "sky"}
+                  >
                     {item.committeeName} · {committeeRolesLabel(item.roles, item.roleLabel)}
                     {item.transferredIn ? <TransferIcon label={t("T-2672")} /> : null}
                     {item.leftAt ? ` · ${formatDate(item.leftAt)}` : ""}
@@ -117,17 +119,16 @@ function TermCommittees({ data, my }: { data: Person360; my: MyMembershipView })
           </div>
         ))
       )}
-    </Bloque>
+    </AdminBlock>
   );
 }
 
 /** La condición de cada semestre (ADR-056): prueba, reporte como veterano y verificación académica. */
 function Condition({ data }: { data: Person360 }) {
-  const personId = data.person.id;
   return (
-    <Bloque titulo={tList("T-443")[3]}>
+    <AdminBlock title={tList("T-443")[3]}>
       {liveMembership(data) ? (
-        <PanelLink href={personHref(personId, "membresia", { accion: "condicion" })}>
+        <PanelLink href={personHref(data.person.id, "membresia", { accion: "condicion" })}>
           {t("T-2142")}
         </PanelLink>
       ) : null}
@@ -137,14 +138,16 @@ function Condition({ data }: { data: Person360 }) {
         <ul className="flex list-none flex-col gap-1 p-0 text-sm">
           {data.probation.map((item) => (
             <li key={`${item.termId}:${item.committeeId ?? ""}`}>
-              {item.probation ? <Insignia fondo="naranja">{tList("T-449")[0]}</Insignia> : null}
-              {item.reportAsVeteran ? <Insignia fondo="sky">{t("T-2262")}</Insignia> : null}
-              {item.resumedNew && !item.reportAsVeteran ? (
-                <Insignia fondo="sky">{t("T-2333")}</Insignia>
+              {item.probation ? (
+                <Insignia background="naranja">{tList("T-449")[0]}</Insignia>
               ) : null}
-              {item.resumedTransfer ? <Insignia fondo="sky">{t("T-2335")}</Insignia> : null}
+              {item.reportAsVeteran ? <Insignia background="sky">{t("T-2262")}</Insignia> : null}
+              {item.resumedNew && !item.reportAsVeteran ? (
+                <Insignia background="sky">{t("T-2333")}</Insignia>
+              ) : null}
+              {item.resumedTransfer ? <Insignia background="sky">{t("T-2335")}</Insignia> : null}
               {item.academicVerifiedOn ? (
-                <Insignia fondo="paper">
+                <Insignia background="paper">
                   {t("T-2314", {
                     fecha: formatDay(item.academicVerifiedOn),
                   })}
@@ -157,32 +160,32 @@ function Condition({ data }: { data: Person360 }) {
           ))}
         </ul>
       )}
-    </Bloque>
+    </AdminBlock>
   );
 }
 
 function Honorary({ honorary }: { honorary: HonoraryEligibility }) {
-  const [titulo, ayuda] = tList("T-2315");
+  const [title, help] = tList("T-2315");
   const requisitos = tList("T-2316");
-  const [, elegible, noElegible] = tList("T-2317");
-  const [cumple, noCumple] = tList("T-2671");
+  const [, eligible, notEligible] = tList("T-2317");
+  const [met, notMet] = tList("T-2671");
   return (
-    <Bloque titulo={titulo}>
-      <p className="text-sm text-tinta-suave">{ayuda}</p>
+    <AdminBlock title={title}>
+      <p className="text-sm text-tinta-suave">{help}</p>
       <p className="text-sm font-semibold">
         {t("T-2317", { n: honorary.metCount, m: honorary.items.length }).split(" · ")[0]}{" "}
-        <Insignia fondo={honorary.eligible ? "azul" : "paper"}>
-          {honorary.eligible ? elegible : noElegible}
+        <Insignia background={honorary.eligible ? "azul" : "paper"}>
+          {honorary.eligible ? eligible : notEligible}
         </Insignia>
       </p>
       <ul className="flex list-none flex-col gap-1 p-0 text-sm">
         {honorary.items.map((item, index) => (
           <li key={item.code} className="flex items-center gap-2">
-            <Insignia fondo={item.met ? "azul" : "paper"}>
+            <Insignia background={item.met ? "azul" : "paper"}>
               {item.met ? (
-                <CheckIcon label={cumple} stroke={2.5} />
+                <CheckIcon label={met} stroke={2.5} />
               ) : (
-                <MinusIcon label={noCumple} stroke={2.5} />
+                <MinusIcon label={notMet} stroke={2.5} />
               )}
             </Insignia>
             <span>
@@ -191,7 +194,7 @@ function Honorary({ honorary }: { honorary: HonoraryEligibility }) {
           </li>
         ))}
       </ul>
-    </Bloque>
+    </AdminBlock>
   );
 }
 
@@ -204,17 +207,17 @@ function Recognitions({
   recognitions: RecognitionView[];
   canAward: boolean;
 }) {
-  const [titulo, vacio, destacado, otro, premio] = tList("T-2322");
-  const kinds = { MEMBER_OF_MONTH: destacado, OE_AWARD: premio, OTHER: otro };
+  const [title, empty, memberOfMonth, other, award] = tList("T-2322");
+  const kinds = { MEMBER_OF_MONTH: memberOfMonth, OE_AWARD: award, OTHER: other };
   return (
-    <Bloque titulo={titulo}>
+    <AdminBlock title={title}>
       {canAward ? (
         <PanelLink href={personHref(personId, "membresia", { accion: "premio" })}>
           {tList("T-2321")[4]}
         </PanelLink>
       ) : null}
       {recognitions.length === 0 ? (
-        <p className="text-sm text-tinta-suave">{vacio}</p>
+        <p className="text-sm text-tinta-suave">{empty}</p>
       ) : (
         <ul className="flex list-none flex-col gap-1 p-0 text-sm">
           {recognitions.map((item) => (
@@ -225,6 +228,6 @@ function Recognitions({
           ))}
         </ul>
       )}
-    </Bloque>
+    </AdminBlock>
   );
 }

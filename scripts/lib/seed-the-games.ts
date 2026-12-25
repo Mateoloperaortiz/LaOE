@@ -54,16 +54,16 @@ interface RehearsalInput {
   slug: string;
   name: string;
   rotationsPerDay?: number;
-  operatorId?: string | null;
+  operatorId?: string | undefined;
   /** El juez i va a la base 1 de la jornada i+1. */
   judgeIds?: ReadonlyArray<string | undefined>;
   /** Dos capitanes sintéticos por equipo, publicados; el ensayo de producción no los lleva. */
   captains?: boolean;
 }
 
-async function createTeams(actor: CompetitionActor, id: string): Promise<void> {
+async function createTeams(actor: CompetitionActor, competitionId: string): Promise<void> {
   for (const number of TEAMS) {
-    await createTeamAs(actor, id, {
+    await createTeamAs(actor, competitionId, {
       number,
       name: `Equipo de ensayo ${number}`,
       color: COLORS[number % COLORS.length] ?? null,
@@ -82,42 +82,46 @@ const captainsSheet = () =>
   }).join("\n");
 
 /** Las quince bases de una jornada, en orden. */
-async function createDayBases(actor: CompetitionActor, id: string, day: 1 | 2): Promise<string[]> {
-  const ids: string[] = [];
+async function createDayBases(
+  actor: CompetitionActor,
+  competitionId: string,
+  day: 1 | 2,
+): Promise<string[]> {
+  const baseIds: string[] = [];
   for (let orderIndex = 0; orderIndex < 15; orderIndex++) {
     const macro = MACRO_ORDERS.has(orderIndex);
-    const base = await saveBaseAs(actor, id, null, {
+    const base = await saveBaseAs(actor, competitionId, null, {
       day,
       orderIndex,
       name: `${macro ? "Inflable" : "Base"} ${orderIndex + 1}`,
       kind: macro ? "MACRO" : "NORMAL",
     });
-    ids.push(base.id);
+    baseIds.push(base.id);
   }
-  return ids;
+  return baseIds;
 }
 
 /** El reparto de poderes, pegado como la hoja de los líderes: 5 tarjetas por equipo, 3/2 en los
  *  impares y 2/3 en los pares, con los tipos rotando. */
 const powerGrantsSheet = () =>
   TEAMS.flatMap((number) => {
-    const thursday = number % 2 === 1 ? 3 : 2;
+    const thursdayCards = number % 2 === 1 ? 3 : 2;
     return [0, 1, 2, 3, 4].map((card) => {
       const power = POWER_TYPES[(number + card) % POWER_TYPES.length];
-      return `${number}\t${power}\t${card < thursday ? "jueves" : "viernes"}`;
+      return `${number}\t${power}\t${card < thursdayCards ? "jueves" : "viernes"}`;
     });
   }).join("\n");
 
 /** Un mercado abierto sobre el primer inflable que viene. */
-async function openFirstMarket(actor: CompetitionActor, id: string): Promise<void> {
-  const { next } = await getLiveRotations(id);
-  const inflable = next?.matchups.find((matchup) => matchup.base.kind === "MACRO");
-  if (!inflable) return;
-  const market = await createMarketAs(actor, id, {
-    title: `¿Quién gana ${inflable.base.name} en la rotación 1?`,
-    teamIds: [inflable.teamA.id, inflable.teamB.id],
+async function openFirstMarket(actor: CompetitionActor, competitionId: string): Promise<void> {
+  const { next } = await getLiveRotations(competitionId);
+  const macroMatchup = next?.matchups.find((matchup) => matchup.base.kind === "MACRO");
+  if (!macroMatchup) return;
+  const market = await createMarketAs(actor, competitionId, {
+    title: `¿Quién gana ${macroMatchup.base.name} en la rotación 1?`,
+    teamIds: [macroMatchup.teamA.id, macroMatchup.teamB.id],
   });
-  await setMarketOpenAs(actor, id, market.id, true);
+  await setMarketOpenAs(actor, competitionId, market.id, true);
 }
 
 /** Arma una competencia de ensayo completa y en vivo, con los comandos del dominio. Devuelve su id y
@@ -202,8 +206,8 @@ export async function seedTheGames(
     actor: { personId: admin.id, isAdmin: true, ip: null },
     slug: THE_GAMES_REHEARSAL_SLUG,
     name: "Ensayo de The Games",
-    rotationsPerDay: options.rotationsPerDay ?? 15,
-    operatorId: operatorId ?? null,
+    ...options,
+    operatorId,
     judgeIds: [judgeOne, judgeTwo],
     captains: true,
   });

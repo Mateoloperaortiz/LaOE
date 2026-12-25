@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { PanelSolicitud } from "@/app/admin/solicitudes/_ui/PanelSolicitud";
+import { RequestPanel } from "@/app/admin/solicitudes/_ui/PanelSolicitud";
 import type { RequestView } from "@/modules/crm";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { elements } from "../helpers/react-tree";
@@ -32,7 +32,7 @@ const excuse: RequestView = {
 
 describe("el formulario con el que GH aprueba una excusa", () => {
   it("permite enviar el motivo de una aprobación fuera de plazo en la misma decisión", () => {
-    const tree = PanelSolicitud({
+    const tree = RequestPanel({
       request: excuse,
       closeHref: "/admin/solicitudes",
       returnTo: "/admin/solicitudes?solicitud=solicitud-sintetica",

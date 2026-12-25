@@ -77,15 +77,18 @@ function nameOf(person: NonNullable<Awaited<ReturnType<typeof getPersonRecord>>>
 export async function assertCollector(
   tx: Tx,
   collectorId: string,
-  sourceRef: { requesterId: string; committeeId: string | null; termId: string },
-  requireUid: boolean,
+  {
+    requesterId,
+    committeeId,
+    termId,
+  }: { requesterId: string; committeeId: string | null; termId: string },
+  { requireUid }: { requireUid: boolean },
 ): Promise<string> {
   const [operative, person] = await Promise.all([
     isOperative(collectorId, tx),
     getPersonRecord(collectorId, tx),
   ]);
   if (!person || !operative) throw new DomainError(t("T-4204"));
-  const { committeeId, termId, requesterId } = sourceRef;
   const allowed = committeeId
     ? await isInInternalRoster(tx, collectorId, { committeeId, termId })
     : collectorId === requesterId;
@@ -169,7 +172,8 @@ export async function reserve(ctx: CommandContext, raw: ReserveInput): Promise<{
   if (startsAt >= endsAt || endsAt <= new Date()) throw new DomainError(t("T-4201"));
   if (new Set(input.lines.map((line) => line.itemId)).size !== input.lines.length)
     throw new DomainError(t("T-4202"));
-  // Revocar y reservar comparten el ciclo del destinatario y este lock de la fuente.
+  // Ordena las reservas de una misma fuente. Revocar el permiso no toma este candado: se ordena con
+  // reservar por el ciclo de membresía de quien reserva.
   await ctx.tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`inventory-source:${input.sourceKind}:${input.sourceId}`}, 0))`,
   );
@@ -179,7 +183,7 @@ export async function reserve(ctx: CommandContext, raw: ReserveInput): Promise<{
     ctx.tx,
     collectorId,
     { requesterId: actorId, committeeId: source.committeeId, termId: source.termId },
-    false,
+    { requireUid: false },
   );
   const requester = requireFound(await getPersonRecord(actorId, ctx.tx));
   const items = await lockItems(

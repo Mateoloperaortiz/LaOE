@@ -19,8 +19,8 @@ type Outcome = Awaited<ReturnType<typeof submitHostScan>>;
 const refused = (error: unknown): error is ApiError =>
   error instanceof ApiError && error.status < 500;
 
-export const countText = (code: string, index: number, n: number) =>
-  tList(code)[index].replace("{n}", String(n));
+export const countText = (code: string, index: number, count: number) =>
+  tList(code)[index].replace("{n}", String(count));
 
 function rejectionText(message: string, at: number) {
   const hour = new Intl.DateTimeFormat("es-CO", {
@@ -75,7 +75,7 @@ export function useHostReader({ operatorId, occasionId }: HostPanelData, reload:
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState<ScanResult | null>(null);
   const [rejected, setRejected] = useState<{ id: number; message: string }[]>([]);
-  const connect = useRef<null | {
+  const activeReader = useRef<null | {
     scan: (token: string) => Promise<void>;
     flush: () => Promise<void>;
   }>(null);
@@ -103,12 +103,12 @@ export function useHostReader({ operatorId, occasionId }: HostPanelData, reload:
         storage.store,
         (token) => send(token, true),
         abort.signal,
-        (r, at) => {
-          if (r.ok) {
+        (result, at) => {
+          if (result.ok) {
             successful++;
-            setFeedback(r);
+            setFeedback(result);
           } else {
-            const item = { id: ++rejectionId.current, message: rejectionText(r.message, at) };
+            const item = { id: ++rejectionId.current, message: rejectionText(result.message, at) };
             setRejected((old) => [...old, item].slice(-300));
           }
           setPending((n) => Math.max(0, n - 1));
@@ -173,7 +173,7 @@ export function useHostReader({ operatorId, occasionId }: HostPanelData, reload:
         storage = await hostStorage(JSON.stringify([origin, operatorId, occasionId]));
         const list = await changeQueue(storage.id, storage.store.read);
         if (!active()) return;
-        connect.current = { scan, flush };
+        activeReader.current = { scan, flush };
         setReady(true);
         setPending(list.length);
         void flush();
@@ -190,16 +190,16 @@ export function useHostReader({ operatorId, occasionId }: HostPanelData, reload:
       abort.abort();
       retry.cancel();
       unsubscribe();
-      connect.current = null;
+      activeReader.current = null;
     };
   }, [occasionId, operatorId, focused]);
   return {
     scan(token: string) {
-      if (!connect.current) return false;
-      void connect.current.scan(token);
+      if (!activeReader.current) return false;
+      void activeReader.current.scan(token);
       return true;
     },
-    flush: () => void connect.current?.flush(),
+    flush: () => void activeReader.current?.flush(),
     enabled: ready && !sending,
     pending,
     working,

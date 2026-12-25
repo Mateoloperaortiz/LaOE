@@ -61,14 +61,12 @@ export function hourIn(timeZone: string, at: Date): number {
   return Number(zonedParts(timeZone, at)("hour"));
 }
 
-/** Medianoche de hoy en la zona dada, como instante UTC. Colombia no tiene horario de verano. */
+/** Medianoche de hoy en la zona dada, como instante UTC. */
 export function startOfTodayIn(timeZone: string, now = new Date()): Date {
-  const local = new Date(`${dateKeyIn(timeZone, now)}T00:00:00Z`);
-  // Desfase de la zona en ese momento: diferencia entre la hora local y la UTC del mismo instante.
-  const offsetMinutes = zoneOffsetMinutes(timeZone, local);
-  return new Date(local.getTime() - offsetMinutes * 60_000);
+  return atHourIn(timeZone, dateKeyIn(timeZone, now), 0);
 }
 
+/** Desfase de la zona en ese instante: su hora local menos la UTC. */
 function zoneOffsetMinutes(timeZone: string, at: Date): number {
   const part = zonedParts(timeZone, at);
   const asUtc = Date.UTC(

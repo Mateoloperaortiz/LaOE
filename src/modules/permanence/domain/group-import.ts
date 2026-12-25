@@ -8,14 +8,14 @@ import { parseGroupCsv } from "./groups-pure";
 
 // Importación de miembros a un grupo desde un CSV de correos.
 
-export interface ImportPreviewRow {
+interface ImportPreviewRow {
   email: string;
   personId: string | null;
   name: string;
   outcome: "ADD" | "ALREADY" | "INACTIVE" | "UNKNOWN";
 }
 
-export interface ImportPreview {
+interface ImportPreview {
   rows: ImportPreviewRow[];
   add: number;
   already: number;
@@ -54,12 +54,12 @@ export async function previewMemberImport(
     if (!person) {
       return { email, personId: null, name: "", outcome: "UNKNOWN" };
     }
-    const joinable = person.status === "ACTIVE" ? "ADD" : "INACTIVE";
+    const outcomeIfAbsent = person.status === "ACTIVE" ? "ADD" : "INACTIVE";
     return {
       email,
       personId: person.id,
       name: person.fullName,
-      outcome: current.has(person.id) ? "ALREADY" : joinable,
+      outcome: current.has(person.id) ? "ALREADY" : outcomeIfAbsent,
     };
   });
   return withCounts(rows);

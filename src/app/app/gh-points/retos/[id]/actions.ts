@@ -9,6 +9,7 @@ import {
   type ChallengeSubmitReply,
   discardEvidenceUploadAs,
   EVIDENCE_KEY_PATTERN,
+  EVIDENCE_MAX_FILES,
   type SubmitResult,
   submitEvidenceAs,
   submitTriviaAs,
@@ -16,8 +17,7 @@ import {
 import { DomainError } from "@/shared/lib/errors";
 import { generatedIdSchema } from "@/shared/lib/record-id";
 
-// Entregas del miembro (ADR-067): validación zod, sesión propia y respuesta serializable sin filas
-// de la base. El requestId hace el replay idempotente.
+// El `requestId` hace idempotente repetir una entrega (ADR-067).
 
 const triviaSchema = z.object({
   challengeId: generatedIdSchema,
@@ -29,7 +29,7 @@ const evidenceSchema = z.object({
   challengeId: generatedIdSchema,
   requestId: z.string().uuid(),
   text: z.string().max(4_000),
-  keys: z.array(z.string().regex(EVIDENCE_KEY_PATTERN)).max(3),
+  keys: z.array(z.string().regex(EVIDENCE_KEY_PATTERN)).max(EVIDENCE_MAX_FILES),
 });
 
 const discardSchema = z.object({ key: z.string().regex(EVIDENCE_KEY_PATTERN) });
@@ -38,17 +38,17 @@ function toReply(result: SubmitResult): ChallengeSubmitReply {
   if (!result.ok) {
     return { ok: false, reason: result.reason };
   }
-  const { status, reason } = result.participation;
+  const { status, reason, score, answers } = result.participation;
   const reply: ChallengeSubmitReply = {
     ok: true,
     status: status === "ANNULLED" ? "PENDING" : status,
     reason,
   };
-  if (result.participation.score !== null) {
-    reply.score = result.participation.score;
+  if (score !== null) {
+    reply.score = score;
   }
-  if (result.participation.answers) {
-    reply.total = result.participation.answers.length;
+  if (answers) {
+    reply.total = answers.length;
   }
   if (result.reward) {
     reply.points = result.reward.baseGranted + result.reward.extraPoints;

@@ -10,7 +10,7 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice } from "@/shared/ui/Notice";
 import { PageHeader } from "../_ui/PageHeader";
-import { cargoEnComite } from "../_ui/PersonaTarjeta";
+import { roleInCommittee } from "../_ui/PersonaTarjeta";
 import { Wallets } from "./_ui/Wallets";
 
 // Carnet (ADR-034): un QR con el token firmado de 24 horas, que lee la consola del anfitrión.
@@ -46,8 +46,8 @@ export default async function CarnetPage({ searchParams }: PageProps<"/app/carne
     margin: 4,
     errorCorrectionLevel: "M",
   });
-  const [organizacion] = tList("T-220");
-  const comites = mine.committees.map((item) => cargoEnComite(item, item.committeeName));
+  const [organization] = tList("T-220");
+  const committees = mine.committees.map((item) => roleInCommittee(item, item.committeeName));
   return (
     <div className="member-carnet mx-auto flex max-w-2xl flex-col gap-4">
       <PageHeader title={t("T-131")} intro={t("T-132")} />
@@ -65,11 +65,11 @@ export default async function CarnetPage({ searchParams }: PageProps<"/app/carne
           </figcaption>
         </figure>
         <div className="member-ticket-info">
-          <Elemento tipo="destello" className="size-9 text-oe-yellow" />
+          <Elemento kind="destello" className="size-9 text-oe-yellow" />
           <h2 id="member-name">{who?.fullName?.trim() || actor.name}</h2>
-          <p>{comites.length > 0 ? comites.join(" · ") : t("T-402")}</p>
+          <p>{committees.length > 0 ? committees.join(" · ") : t("T-402")}</p>
           <p className="text-sm">
-            {organizacion}
+            {organization}
             {mine.term ? ` · ${mine.term.code}` : null}
           </p>
         </div>

@@ -26,15 +26,15 @@ const APPROVAL_FILL = {
 
 /** El estado de un aval de evento en `Insignia`, que lleva otros colores que `APPROVAL_TONE`. */
 export function EventApprovalBadge({ status }: { status: keyof typeof APPROVAL_FILL }) {
-  return <Insignia fondo={APPROVAL_FILL[status]}>{approvalStatusLabel(status)}</Insignia>;
+  return <Insignia background={APPROVAL_FILL[status]}>{approvalStatusLabel(status)}</Insignia>;
 }
 
 const RISK_TONE = { GREEN: "exito", YELLOW: "aviso", RED: "error" } as const;
 
-export function RiesgoBadge({ level }: { level: RiskLevel | null }) {
+export function RiskBadge({ level }: { level: RiskLevel | null }) {
   if (!level) {
-    const [, , sinSemaforo] = tList("T-5103");
-    return <span className="text-tinta-secundaria">{sinSemaforo}</span>;
+    const [, , noRiskLevel] = tList("T-5103");
+    return <span className="text-tinta-secundaria">{noRiskLevel}</span>;
   }
   return (
     <Badge tone={RISK_TONE[level]} className="whitespace-nowrap">
@@ -44,17 +44,17 @@ export function RiesgoBadge({ level }: { level: RiskLevel | null }) {
 }
 
 /** El rojo enlaza el protocolo de crisis publicado en la Normativa. */
-export function RiesgoRojo({ protocol }: { protocol: { id: string } | null }) {
-  const [titulo, texto, enlace, sinProtocolo] = tList("T-5105");
+export function RedRiskNotice({ protocol }: { protocol: { id: string } | null }) {
+  const [title, text, linkLabel, noProtocol] = tList("T-5105");
   return (
-    <Banner tone="aviso" title={titulo}>
-      <p>{texto}</p>
+    <Banner tone="aviso" title={title}>
+      <p>{text}</p>
       {protocol ? (
         <p>
-          <Link href={`/app/normativa/${protocol.id}`}>{enlace}</Link>
+          <Link href={`/app/normativa/${protocol.id}`}>{linkLabel}</Link>
         </p>
       ) : (
-        <p>{sinProtocolo}</p>
+        <p>{noProtocol}</p>
       )}
     </Banner>
   );
@@ -72,7 +72,7 @@ function entryHeading(entry: Entry): string {
 }
 
 /** La historia del aval, de la versión 1 a lo último, con quién hizo cada paso. */
-export function AvalHistoria({
+export function EventApprovalHistory({
   entries,
   names,
   headingId,
@@ -81,12 +81,12 @@ export function AvalHistoria({
   names: Map<string, string>;
   headingId: string;
 }) {
-  const [titulo] = tList("T-5108");
-  const [, porQue] = tList("T-5103");
+  const [title] = tList("T-5108");
+  const [, whyLabel] = tList("T-5103");
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <h3 id={headingId} className="text-sm font-semibold">
-        {titulo}
+        {title}
       </h3>
       <ol className="m-0 flex list-none flex-col gap-3 p-0 text-sm">
         {entries.map((entry) => {
@@ -105,10 +105,10 @@ export function AvalHistoria({
                   </p>
                   {entry.riskLevel ? (
                     <p className="m-0 flex flex-wrap items-center gap-2">
-                      <RiesgoBadge level={entry.riskLevel} />
+                      <RiskBadge level={entry.riskLevel} />
                       {entry.riskJustification ? (
                         <span>
-                          <span className="text-tinta-secundaria">{porQue}: </span>
+                          <span className="text-tinta-secundaria">{whyLabel}: </span>
                           {entry.riskJustification}
                         </span>
                       ) : null}

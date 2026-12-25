@@ -46,8 +46,8 @@ import {
   textRow,
 } from "./model";
 
-const path = "/app/coordinacion",
-  marketing = "/app/mercadeo";
+const path = "/app/coordinacion";
+const marketingPath = "/app/mercadeo";
 function action(
   id: string,
   label: string,
@@ -63,23 +63,23 @@ function action(
 }
 export async function marketingScreen(actor: Actor): Promise<MobileScreen> {
   const { pieces, canComment } = await creativeMentoringFor(actor.personId);
-  const [title, , , notes, submit, empty] = tList("T-5186"),
-    [position, prompt] = tList("T-5188");
+  const [title, , , notes, submit, empty] = tList("T-5186");
+  const [position, prompt] = tList("T-5188");
   return {
     title,
     sections: pieces.length
-      ? pieces.map((p) => ({
-          id: p.id,
-          title: p.title,
+      ? pieces.map((piece) => ({
+          id: piece.id,
+          title: piece.title,
           rows: [
             {
-              ...link(`/api/piezas/${p.id}`, p.fileName, p.directorName),
+              ...link(`/api/piezas/${piece.id}`, piece.fileName, piece.directorName),
               meta: dots(
-                position.replace("{n}", String(p.position)),
-                p.publishedAt && formatDateTime(p.publishedAt),
+                position.replace("{n}", String(piece.position)),
+                piece.publishedAt && formatDateTime(piece.publishedAt),
               ),
             },
-            ...p.notes.map((note) => ({
+            ...piece.notes.map((note) => ({
               id: note.id,
               title: note.author ?? notes,
               detail: note.body,
@@ -90,7 +90,7 @@ export async function marketingScreen(actor: Actor): Promise<MobileScreen> {
                   actionRow("feedback", notes, {
                     id: "marketing.feedback",
                     label: submit,
-                    values: { id: createId(), piece: p.id },
+                    values: { id: createId(), piece: piece.id },
                     fields: [field("body", prompt, "multiline")],
                   }),
                 ]
@@ -106,18 +106,18 @@ type Booking = Spaces["bookings"][number];
 const period = (range: { startsAt: Date; endsAt: Date }) =>
   `${formatDateTime(range.startsAt)} – ${formatDateTime(range.endsAt)}`;
 
-function catalogSection(day: string, spaces: Spaces["spaces"]): MobileSection {
+function catalogSection(weekStart: string, spaces: Spaces["spaces"]): MobileSection {
   const [title, name, add, retire, restore, available, retired] = tList("T-5196");
   return {
     id: "catalog",
     title,
     rows: [
-      action("space.add", add, { fecha: day }, [field("name", name)]),
+      action("space.add", add, { fecha: weekStart }, [field("name", name)]),
       ...spaces.map((s) => ({
         ...action("space.active", s.active ? retire : restore, {
           id: s.id,
           active: s.active ? "0" : "1",
-          fecha: day,
+          fecha: weekStart,
         }),
         title: s.name,
         meta: s.active ? available : retired,
@@ -150,30 +150,30 @@ function requestSection(day: string, { offered, sources }: Spaces): MobileSectio
   ];
 }
 
-function bookingRow(b: Booking): MobileRow {
+function bookingRow(booking: Booking): MobileRow {
   const releases = tLabels("T-5206", SPACE_BOOKING_RELEASES);
   return {
-    id: b.id,
-    title: `${b.name} · ${b.release ? releases[b.release] : boardApprovalLabel(b.status)}`,
-    meta: `${b.scopeLabel} · ${b.requesterName}`,
+    id: booking.id,
+    title: `${booking.name} · ${booking.release ? releases[booking.release] : boardApprovalLabel(booking.status)}`,
+    meta: `${booking.scopeLabel} · ${booking.requesterName}`,
     detail: lines(
-      period(b),
-      b.purpose,
-      b.decidedAt &&
+      period(booking),
+      booking.purpose,
+      booking.decidedAt &&
         dots(
-          b.decidedByName,
-          boardSeatLabel("VP_ADMIN", b.decidedAs),
-          formatDateTime(b.decidedAt),
-          b.decisionNote,
+          booking.decidedByName,
+          boardSeatLabel("VP_ADMIN", booking.decidedAs),
+          formatDateTime(booking.decidedAt),
+          booking.decisionNote,
         ),
-      b.releasedAt &&
-        b.release &&
+      booking.releasedAt &&
+        booking.release &&
         dots(
-          releases[b.release],
-          b.releasedByName,
-          b.release === "REVOKED" && boardSeatLabel("VP_ADMIN", b.releasedAs),
-          formatDateTime(b.releasedAt),
-          b.releaseNote,
+          releases[booking.release],
+          booking.releasedByName,
+          booking.release === "REVOKED" && boardSeatLabel("VP_ADMIN", booking.releasedAs),
+          formatDateTime(booking.releasedAt),
+          booking.releaseNote,
         ),
     ),
   };
@@ -228,31 +228,35 @@ function spaceSections(actor: Actor, day: string, loaded: Spaces): MobileSection
 
 type Conflict = Awaited<ReturnType<typeof reportedConflictsFor>>[number];
 
-function conflictRow(r: Conflict, day: string): MobileRow {
+function conflictRow(conflict: Conflict, weekStart: string): MobileRow {
   const [, , , , , , , prompt, save, pending, resolved] = tList("T-5195"),
     [closed, closedText] = tList("T-5210");
-  const settled = r.resolvedById ? resolved : closed;
+  const settled = conflict.resolvedById ? resolved : closed;
   const resolution =
-    r.resolvedAt &&
-    (r.resolvedById
+    conflict.resolvedAt &&
+    (conflict.resolvedById
       ? dots(
-          r.resolvedByName,
-          boardSeatLabel(r.seat, r.resolvedAs),
-          formatDateTime(r.resolvedAt),
-          r.resolution,
+          conflict.resolvedByName,
+          boardSeatLabel(conflict.seat, conflict.resolvedAs),
+          formatDateTime(conflict.resolvedAt),
+          conflict.resolution,
         )
-      : `${closedText} · ${formatDateTime(r.resolvedAt)}`);
+      : `${closedText} · ${formatDateTime(conflict.resolvedAt)}`);
   return {
-    id: r.id,
-    title: `${r.firstTitle} · ${r.secondTitle}`,
-    meta: [r.resolvedAt ? settled : pending, boardSeatLabel(r.seat), period(r)].join(" · "),
-    detail: lines(`${r.requesterName} · ${r.attempts}`, resolution),
+    id: conflict.id,
+    title: `${conflict.firstTitle} · ${conflict.secondTitle}`,
+    meta: [
+      conflict.resolvedAt ? settled : pending,
+      boardSeatLabel(conflict.seat),
+      period(conflict),
+    ].join(" · "),
+    detail: lines(`${conflict.requesterName} · ${conflict.attempts}`, resolution),
     action:
-      !r.resolvedAt && r.canResolve
+      !conflict.resolvedAt && conflict.canResolve
         ? {
             id: "coordination.resolve",
             label: save,
-            values: { id: r.id, fecha: day },
+            values: { id: conflict.id, fecha: weekStart },
             fields: [field("resolution", prompt, "multiline")],
           }
         : undefined,
@@ -313,13 +317,13 @@ function command(
   };
 }
 export const coordinationActions: Record<string, MobileCommand> = {
-  "marketing.feedback": commandAt(marketing, async (who, v) => {
+  "marketing.feedback": commandAt(marketingPath, async (who, v) => {
     await leaveCreativeFeedbackAs(who, {
       id: v.id ?? "",
       pieceId: v.piece ?? "",
       body: v.body ?? "",
     });
-    revalidatePath(marketing);
+    revalidatePath(marketingPath);
   }),
   "coordination.week": {
     path,

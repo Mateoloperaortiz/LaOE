@@ -330,10 +330,10 @@ function integrationShard([spec]) {
   );
 }
 
-function saveDurations(name, generated, what) {
+function saveDurations(name, generated, filesLabel) {
   writeJson(new URL(`./${name}`, import.meta.url), generated);
   print(
-    `Duraciones de ${Object.keys(generated.files).length} ${what} desde las ejecuciones ${sourceRuns(generated)}.`,
+    `Duraciones de ${Object.keys(generated.files).length} ${filesLabel} desde las ejecuciones ${sourceRuns(generated)}.`,
   );
 }
 

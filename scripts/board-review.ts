@@ -17,7 +17,11 @@ const sessionSchema = z.object({
 type ReviewSession = z.infer<typeof sessionSchema>;
 const help =
   "Usa junta:ensayo -- preparar [carpeta privada de sesiones] [puerto] o junta:ensayo -- abrir <carpeta de la sesión>.";
-async function runNode(args: string[], env: NodeJS.ProcessEnv, server = false) {
+async function runNode(
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  { server = false }: { server?: boolean } = {},
+) {
   const child = spawn(process.execPath, args, { env, stdio: "inherit" });
   let stopping = false;
   const stop = () => {
@@ -46,12 +50,12 @@ function currentRevision(): string {
 async function prepare(parent: string, port: number) {
   const database = `casa_junta_${randomBytes(8).toString("hex")}`;
   const target = reviewTarget(database, port);
-  const root = await realpath("."),
-    requested = resolve(parent);
+  const root = await realpath(".");
+  const requested = resolve(parent);
   await mkdir(requested, { recursive: true, mode: 0o700 });
-  const base = await realpath(requested),
-    distance = relative(root, base);
-  if (!isAbsolute(distance) && !(distance === ".." || distance.startsWith(`..${sep}`)))
+  const base = await realpath(requested);
+  const distance = relative(root, base);
+  if (!isAbsolute(distance) && distance !== ".." && !distance.startsWith(`..${sep}`))
     throw new Error("Elige una carpeta privada fuera del checkout para los accesos.");
   const revision = currentRevision();
   const dir = await mkdtemp(join(base, "junta-"));
@@ -78,11 +82,7 @@ async function prepare(parent: string, port: number) {
       { flag: "wx", mode: 0o600 },
     );
     process.stdout.write(
-      "Sesión preparada en " +
-        dir +
-        "\nOrigen local " +
-        target.appUrl +
-        "\nEl acta y los accesos están en esa carpeta.\n",
+      `Sesión preparada en ${dir}\nOrigen local ${target.appUrl}\nEl acta y los accesos están en esa carpeta.\n`,
     );
   } catch (error) {
     // El nombre es aleatorio y solo se retira la base que este intento llegó a crear.
@@ -137,7 +137,7 @@ async function openReview(dir: string) {
         HOSTNAME: "127.0.0.1",
         PORT: String(session.port),
       },
-      true,
+      { server: true },
     );
   } finally {
     await rm(serverDir, { recursive: true, force: true });

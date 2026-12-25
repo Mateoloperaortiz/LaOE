@@ -139,9 +139,9 @@ function doneText({ searchParams }: URL): string | null {
 }
 
 export async function requestsScreen(actor: Actor, url: URL): Promise<MobileScreen> {
-  const slug = url.searchParams.get("tipo") ?? "",
-    kind = Object.hasOwn(requestTypes, slug) ? requestTypes[slug] : undefined,
-    done = doneText(url);
+  const slug = url.searchParams.get("tipo") ?? "";
+  const kind = Object.hasOwn(requestTypes, slug) ? requestTypes[slug] : undefined;
+  const done = doneText(url);
   const options = await requestOptions(actor.personId, kind);
   return {
     title: t("T-138"),

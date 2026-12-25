@@ -12,9 +12,7 @@ export const metadata: Metadata = { title: t("T-3270") };
 
 export default async function AlbumPage({
   params,
-}: {
-  params: Promise<{ collectionSlug: string; albumSlug: string }>;
-}) {
+}: PageProps<"/app/fotos/[collectionSlug]/[albumSlug]">) {
   const { collectionSlug, albumSlug } = await params;
   const path = `/app/fotos/${encodeURIComponent(collectionSlug)}/${encodeURIComponent(albumSlug)}`;
   const actor = await requireActor(path);

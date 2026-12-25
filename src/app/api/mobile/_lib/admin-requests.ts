@@ -31,21 +31,21 @@ import {
   textRow,
 } from "./model";
 
-const path = "/admin/solicitudes",
-  size = 25;
+const path = "/admin/solicitudes";
+const size = 25;
 const href = (values: Record<string, string>) => filteredPath(path, values);
 const allowed = (actor: Actor) => canOperate(actor) && actor.isAdmin;
 type AdminRequest = NonNullable<Awaited<ReturnType<typeof getRequest>>>;
 
-async function selectedRequest(id: string | null, task: string | null) {
+async function selectedRequest(id: string | null, taskId: string | null) {
   if (id && isRecordId(id)) return getRequest(id);
-  return task && isRecordId(task) ? getRequestByTask(task) : null;
+  return taskId && isRecordId(taskId) ? getRequestByTask(taskId) : null;
 }
 
 function decisionRows(
-  r: AdminRequest,
+  request: AdminRequest,
   nextTerm: string | null,
-  list: Record<string, string>,
+  filters: Record<string, string>,
 ): MobileRow[] {
   const [approve, reject] = tList("T-1001");
   const decide = (
@@ -57,19 +57,19 @@ function decisionRows(
     actionRow(id, label, {
       id: "admin.request.decide",
       label,
-      values: { requestId: r.id, ...list, decision },
+      values: { requestId: request.id, ...filters, decision },
       fields,
     });
   return [
-    textRow("effect", approvalEffect(r, nextTerm)),
-    ...(r.kind === "TRANSFER" && nextTerm
+    textRow("effect", approvalEffect(request, nextTerm)),
+    ...(request.kind === "TRANSFER" && nextTerm
       ? [textRow("term", t("T-1014", { término: nextTerm }))]
       : []),
     decide(
       "approve",
       approve,
       "APPROVED",
-      r.kind === "EXCUSE"
+      request.kind === "EXCUSE"
         ? [{ name: "reason", label: t("T-3596"), help: t("T-3597"), type: "multiline" }]
         : [],
     ),
@@ -78,36 +78,41 @@ function decisionRows(
 }
 
 function selectedSection(
-  r: AdminRequest,
+  request: AdminRequest,
   nextTerm: string | null,
-  list: Record<string, string>,
+  filters: Record<string, string>,
 ): MobileSection {
   const [who, , detail, requestedAt, status, decided] = tList("T-998");
-  const { reason, evidence } = r.payload;
+  const { reason, evidence } = request.payload;
   const rows = [
-    link(`/admin/personas/${r.personId}`, who, r.personName),
-    textRow("detail", detail, r.detail),
-    textRow("date", requestedAt, formatDateTime(r.createdAt)),
-    textRow("status", status, r.statusLabel),
+    link(`/admin/personas/${request.personId}`, who, request.personName),
+    textRow("detail", detail, request.detail),
+    textRow("date", requestedAt, formatDateTime(request.createdAt)),
+    textRow("status", status, request.statusLabel),
   ];
-  if (r.decidedByName)
+  if (request.decidedByName)
     rows.push(
       textRow(
         "decided",
         decided,
-        dots(r.decidedByName, r.decidedAt && formatDateTime(r.decidedAt)),
+        dots(request.decidedByName, request.decidedAt && formatDateTime(request.decidedAt)),
       ),
     );
-  if (r.reason) rows.push(textRow("why", t("T-1002"), r.reason));
+  if (request.reason) rows.push(textRow("why", t("T-1002"), request.reason));
   if (typeof reason === "string") rows.push(textRow("reason", t("T-880"), reason));
   if (typeof evidence === "string" && evidence)
     rows.push(textRow("evidence", tList("T-2218")[2], evidence));
-  if (r.status === "PENDING") rows.push(...decisionRows(r, nextTerm, list));
+  if (request.status === "PENDING") rows.push(...decisionRows(request, nextTerm, filters));
   else rows.push(textRow("finished", t("T-1007")));
-  return { id: "selected", title: `${r.kindLabel} · ${r.personName}`, style: "feature", rows };
+  return {
+    id: "selected",
+    title: `${request.kindLabel} · ${request.personName}`,
+    style: "feature",
+    rows,
+  };
 }
 
-function filterSections(list: Record<string, string>): MobileSection[] {
+function filterSections(filters: Record<string, string>): MobileSection[] {
   const [, kindTitle, , , statusTitle] = tList("T-998");
   const statuses = [
     "PENDING",
@@ -116,20 +121,20 @@ function filterSections(list: Record<string, string>): MobileSection[] {
     "WITHDRAWN",
     "ALL",
   ] as const satisfies readonly [...typeof REQUEST_STATUSES, "ALL"];
-  const labels = tLabels("T-999", statuses),
-    kinds = tLabels("T-1057", REQUEST_KINDS);
+  const labels = tLabels("T-999", statuses);
+  const kinds = tLabels("T-1057", REQUEST_KINDS);
   return [
     {
       id: "status",
       title: statusTitle,
-      rows: statuses.map((s) => link(href({ ...list, estado: s, pagina: "" }), labels[s])),
+      rows: statuses.map((s) => link(href({ ...filters, estado: s, pagina: "" }), labels[s])),
     },
     {
       id: "kind",
       title: kindTitle,
       rows: [
-        link(href({ ...list, tipo: "", pagina: "" }), labels.ALL),
-        ...REQUEST_KINDS.map((k) => link(href({ ...list, tipo: k, pagina: "" }), kinds[k])),
+        link(href({ ...filters, tipo: "", pagina: "" }), labels.ALL),
+        ...REQUEST_KINDS.map((k) => link(href({ ...filters, tipo: k, pagina: "" }), kinds[k])),
       ],
     },
   ];
@@ -137,12 +142,12 @@ function filterSections(list: Record<string, string>): MobileSection[] {
 
 export async function adminRequests(actor: Actor, url: URL): Promise<MobileScreen | null> {
   if (!allowed(actor)) return null;
-  const q = url.searchParams;
-  const status = q.get("estado") || "PENDING",
-    kind = q.get("tipo") ?? "",
-    selectedId = q.get("solicitud"),
-    task = q.get("tarea"),
-    page = Math.max(1, Math.min(100000, Math.trunc(Number(q.get("pagina"))) || 1));
+  const params = url.searchParams;
+  const status = params.get("estado") || "PENDING";
+  const kind = params.get("tipo") ?? "";
+  const selectedId = params.get("solicitud");
+  const taskId = params.get("tarea");
+  const page = Math.max(1, Math.min(100000, Math.trunc(Number(params.get("pagina"))) || 1));
   const [requests, selected, term] = await Promise.all([
     listRequests({
       status: status === "ALL" ? undefined : status,
@@ -150,15 +155,15 @@ export async function adminRequests(actor: Actor, url: URL): Promise<MobileScree
       page,
       pageSize: size,
     }),
-    selectedRequest(selectedId, task),
+    selectedRequest(selectedId, taskId),
     getCurrentTerm(),
   ]);
-  if ((selectedId || task) && !selected) return null;
-  const list = { estado: status, tipo: kind, pagina: page === 1 ? "" : String(page) };
+  if ((selectedId || taskId) && !selected) return null;
+  const filters = { estado: status, tipo: kind, pagina: page === 1 ? "" : String(page) };
   const pages = Math.max(1, Math.ceil(requests.total / size));
   const rows = requests.rows.map((r) => ({
     ...link(
-      href({ ...list, solicitud: r.id }),
+      href({ ...filters, solicitud: r.id }),
       r.personName,
       dots(r.kindLabel, r.detail, formatDateTime(r.createdAt), r.decidedByName),
     ),
@@ -167,18 +172,18 @@ export async function adminRequests(actor: Actor, url: URL): Promise<MobileScree
   return {
     title: t("T-997"),
     sections: [
-      ...(selected ? [selectedSection(selected, term && nextTermCode(term.code), list)] : []),
-      ...filterSections(list),
+      ...(selected ? [selectedSection(selected, term && nextTermCode(term.code), filters)] : []),
+      ...filterSections(filters),
       {
         id: "list",
         title: t("T-257", { n: page, total: pages }),
         rows: [
           ...rowsOr(rows, t("T-1000")),
-          ...pageLinks(page, pages, (n) => href({ ...list, pagina: String(n) })),
+          ...pageLinks(page, pages, (n) => href({ ...filters, pagina: String(n) })),
         ],
       },
     ],
-    ...(selected ? { links: [{ id: "close", href: href(list), title: t("T-291") }] } : {}),
+    ...(selected ? { links: [{ id: "close", href: href(filters), title: t("T-291") }] } : {}),
   };
 }
 export const adminRequestActions: Record<string, MobileCommand> = {

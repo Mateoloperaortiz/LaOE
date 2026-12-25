@@ -32,10 +32,10 @@ import {
 // que lo sostiene. Tener permiso técnico para administrar la cartelera no asigna una marca.
 async function assignments(personId: string, termId: string, exec: Executor) {
   if (!(await isOperative(personId, exec))) return [];
-  const roles = await listMyCommitteeCapabilities(personId, termId, exec);
-  if (!roles.length) return [];
+  const directed = await listMyCommitteeCapabilities(personId, termId, exec);
+  if (!directed.length) return [];
   const ids = await listCommitteeIdsForPersonInTerm(personId, termId, exec);
-  return roles.flatMap(({ committee, roles }) => {
+  return directed.flatMap(({ committee, roles }) => {
     const marketing = roles.some((row) => row.roleCode === "MERCADEO");
     const liaison = roles.some((row) => row.roleCode === "RELACIONES_PUBLICAS");
     return ids.includes(committee.id) && (marketing || liaison)
@@ -142,7 +142,7 @@ export async function brandFormFor(personId: string, committeeId: string, now = 
   );
   if (!committee) return null;
   const ids = await listScopeDirectorIds(term.id, [`c:${committeeId}`]);
-  const [contracts, names, roles] = await Promise.all([
+  const [contracts, names, directors] = await Promise.all([
     signedContracts(committeeId),
     getPeopleByIds(ids),
     Promise.all(
@@ -153,7 +153,7 @@ export async function brandFormFor(personId: string, committeeId: string, now = 
     ),
   ]);
   const options = (role: BrandRole) =>
-    roles.flatMap((row) => {
+    directors.flatMap((row) => {
       const name = names.get(row.id)?.fullName;
       return row.role?.[role] && name ? [{ id: row.id, name }] : [];
     });
@@ -250,7 +250,7 @@ export async function createBrandCommitmentAs(actor: Actor, raw: unknown, now = 
   const signedOn = contractId
     ? await contractSignedOn(actor.personId, committeeId, contractId, now)
     : input.signedOn;
-  const date = checkBrief(input, signedOn, todayKey(now));
+  const checkedSignedOn = checkBrief(input, signedOn, todayKey(now));
   return runCommand(actor, async (ctx) => {
     const term = await getCurrentTerm(now, ctx.tx);
     if (!actor.personId || !term) throw new DomainError(t("T-5573"));
@@ -268,7 +268,7 @@ export async function createBrandCommitmentAs(actor: Actor, raw: unknown, now = 
         .insert(brandCommitment)
         .values({
           ...input,
-          signedOn: date,
+          signedOn: checkedSignedOn,
           termId: term.id,
           createdById: actor.personId,
           requirements: input.requirements || null,

@@ -9,10 +9,7 @@ import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { answerSurveyAction } from "./actions";
 import { initialSurveyState, type SurveyFormState } from "./state";
 
-// La encuesta en el navegador (ADR-038): controles nativos y errores por campo. Al terminar muestra
-// el gracias; si la invitación cambió de estado, lo dice.
-
-interface FormularioEncuestaProps {
+interface SurveyFormProps {
   /** El token del enlace, o el id de la invitación cuando se abre con la sesión (ADR-174). */
   token?: string;
   invite?: string;
@@ -24,7 +21,7 @@ interface FormularioEncuestaProps {
 const inputClass =
   "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-base text-tinta focus:border-titulo focus:outline-none";
 
-export function FormularioEncuesta(props: FormularioEncuestaProps) {
+export function SurveyForm(props: SurveyFormProps) {
   const [state, action, pending] = useGuardedActionState<SurveyFormState, FormData>(
     answerSurveyAction,
     initialSurveyState,

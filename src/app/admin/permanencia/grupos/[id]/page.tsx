@@ -5,7 +5,7 @@ import { single } from "@/app/_lib/search";
 import { GroupKindBadge } from "@/app/admin/permanencia/_ui/groups";
 import { searchMembersByName } from "@/modules/people";
 import { getGroupDetail } from "@/modules/permanence";
-import { ImportadorGrupo } from "@/modules/permanence/components/ImportadorGrupo";
+import { GroupImporter } from "@/modules/permanence/components/ImportadorGrupo";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
@@ -17,7 +17,7 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { EvaluatorsSection } from "./_ui/Evaluators";
 import { Candidates, MembersTable } from "./_ui/Members";
 import { importAction } from "./actions";
-import { altaNotice } from "./alta";
+import { addMemberNotice } from "./alta";
 
 // Detalle de un grupo de trabajo (ADR-036): miembros por nombre o por CSV, evaluadores (solo ADMIN)
 // y el estado de cada evaluación. El líder del grupo lo opera sin ver correos.
@@ -30,7 +30,7 @@ export async function generateMetadata({
   return { title: detail?.group.name ?? tList("T-742")[1] };
 }
 
-export default async function GrupoPage({
+export default async function WorkGroupPage({
   params,
   searchParams,
 }: PageProps<"/admin/permanencia/grupos/[id]">) {
@@ -56,13 +56,13 @@ export default async function GrupoPage({
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <GroupKindBadge kind={group.kind} />
-          {group.code ? <Insignia fondo="paper">{group.code}</Insignia> : null}
+          {group.code ? <Insignia background="paper">{group.code}</Insignia> : null}
         </div>
         <h1 className="text-display-lg">{group.name}</h1>
         <p className="text-tinta-suave">
           {tList("T-744")[3]}: {detail.leaderName || t("T-757")}
         </p>
-        <DoneNotice look="box">{altaNotice(single(search.alta)) || saved}</DoneNotice>
+        <DoneNotice look="box">{addMemberNotice(single(search.alta)) || saved}</DoneNotice>
         <ErrorNotice>{single(search.error)}</ErrorNotice>
         <div className="flex flex-wrap gap-4">
           {isAdmin ? (
@@ -104,7 +104,7 @@ export default async function GrupoPage({
         <h2 id="importar" className="text-display-md">
           {importTitle}
         </h2>
-        <ImportadorGrupo
+        <GroupImporter
           groupId={id}
           action={importAction}
           labels={{

@@ -28,15 +28,15 @@ import { SplitView } from "@/shared/ui/SplitView";
 import { ContractDetails } from "../_kit/ContractDetails";
 import { CreativeDetails } from "../_kit/CreativeDetails";
 import { ResultBanner } from "../_kit/ResultBanner";
-import { AvalList } from "./_ui/AvalList";
-import { AvalPanel } from "./_ui/AvalPanel";
+import { ApprovalList } from "./_ui/AvalList";
+import { ApprovalPanel } from "./_ui/AvalPanel";
 import { Decision } from "./_ui/Decision";
 import { EventDetail } from "./_ui/EventDetail";
 import { FinancialDetail } from "./_ui/FinancialDetail";
 import { CandidacyDetail, SanctionDetail } from "./_ui/GhDetails";
-import { avalParam } from "./_ui/kinds";
+import { approvalParam } from "./_ui/kinds";
 import {
-  type AvalRow,
+  type ApprovalRow,
   candidacyRow,
   contractRow,
   creativeRow,
@@ -48,15 +48,15 @@ import {
 // Los avales de la junta (ADR-195): cada cargo ve lo que le toca decidir y ADMIN ve todo sin
 // decidir, porque no decide por la junta.
 
-const [titulo] = tList("T-5083");
-export const metadata: Metadata = { title: titulo };
+const [title] = tList("T-5083");
+export const metadata: Metadata = { title: title };
 
 const isPending = (row: { status: string }) => row.status === "PENDING";
 const isDecided = (row: { status: string }) => !isPending(row);
 const RECENT = 10;
 
 /** Los avales que ve el actor, por tipo; lo de un cargo que no tiene no se consulta. */
-async function loadAvales(roles: AdminAreaRoles) {
+async function loadApprovals(roles: AdminAreaRoles) {
   const sees = (...seats: BoardSeat[]) => roles.isAdmin || decidesAs(roles, ...seats);
   const [events, sanctions, candidacies, finance, unpaid, contracts, creatives] = await Promise.all(
     [
@@ -80,24 +80,24 @@ async function loadAvales(roles: AdminAreaRoles) {
   };
 }
 
-type Avales = Awaited<ReturnType<typeof loadAvales>>;
+type Approvals = Awaited<ReturnType<typeof loadApprovals>>;
 
 /** Lo abierto (los eventos, del riesgo más alto al más bajo) y lo decidido hace poco. */
-function splitRows(avales: Avales) {
-  const openEvents = avales.events
+function splitRows(approvals: Approvals) {
+  const openEvents = approvals.events
     .filter((row) => row.status === "PENDING" || row.status === "RETURNED")
     .sort(byRisk);
-  const decidedEvents = avales.events.filter(
+  const decidedEvents = approvals.events.filter(
     (row) => row.status === "APPROVED" || row.status === "REJECTED",
   );
-  const financial = avales.financial.map(financialRow);
-  const contracts = avales.contracts.map(contractRow);
-  const creatives = avales.creatives.map(creativeRow);
+  const financial = approvals.financial.map(financialRow);
+  const contracts = approvals.contracts.map(contractRow);
+  const creatives = approvals.creatives.map(creativeRow);
   return {
-    openEvents: openEvents.length,
+    hasOpenEvents: openEvents.length > 0,
     open: [
-      ...avales.sanctions.map(sanctionRow),
-      ...avales.candidacies.map(candidacyRow),
+      ...approvals.sanctions.map(sanctionRow),
+      ...approvals.candidacies.map(candidacyRow),
       ...financial.filter(isPending),
       ...contracts.filter(isPending),
       ...creatives.filter(isPending),
@@ -113,18 +113,18 @@ function splitRows(avales: Avales) {
 }
 
 /** El aval que pide la dirección, con lo que su ficha muestra además de la fila. */
-async function loadSelection(avales: Avales, query: SearchParams, roles: AdminAreaRoles) {
-  const selected = <T extends { id: string }>(rows: T[], param: ReturnType<typeof avalParam>) =>
+async function loadSelection(approvals: Approvals, query: SearchParams, roles: AdminAreaRoles) {
+  const selected = <T extends { id: string }>(rows: T[], param: ReturnType<typeof approvalParam>) =>
     rows.find((row) => row.id === single(query[param]));
-  const eventId = selected(avales.events, "aval")?.id;
+  const eventId = selected(approvals.events, "aval")?.id;
   const [event, protocol] = eventId
     ? await Promise.all([getEventApprovalDetail(eventId), findPublishedCrisisProtocol()])
     : [null, null];
-  const sanction = selected(avales.sanctions, "falta");
-  const candidacy = selected(avales.candidacies, "postulacion");
-  const financial = selected(avales.financial, "finanzas");
-  const contract = selected(avales.contracts, "contrato");
-  const creative = selected(avales.creatives, "pieza");
+  const sanction = selected(approvals.sanctions, "falta");
+  const candidacy = selected(approvals.candidacies, "postulacion");
+  const financial = selected(approvals.financial, "finanzas");
+  const contract = selected(approvals.contracts, "contrato");
+  const creative = selected(approvals.creatives, "pieza");
   const rubric =
     decidesAs(roles, "VP_GH") && (candidacy || sanction)
       ? await getGhReviewRubric(roles.actor.personId, candidacy ? "CANDIDACY" : "SANCTION")
@@ -148,7 +148,7 @@ async function loadSelection(avales: Avales, query: SearchParams, roles: AdminAr
 }
 
 /** La ficha del aval elegido, si hay; quien no lo decide la ve sin botones. */
-function avalDetail(
+function approvalDetail(
   selection: Awaited<ReturnType<typeof loadSelection>>,
   roles: AdminAreaRoles,
   notice: ReactNode,
@@ -158,7 +158,7 @@ function avalDetail(
   if (event) {
     return (
       <EventDetail
-        aval={event}
+        approval={event}
         protocol={protocol}
         names={names}
         canDecide={decidesAs(roles, "PRESIDENT")}
@@ -168,7 +168,7 @@ function avalDetail(
   }
   if (creative) {
     return (
-      <AvalPanel kind="CREATIVE" title={creative.title} notice={notice}>
+      <ApprovalPanel kind="CREATIVE" title={creative.title} notice={notice}>
         <CreativeDetails piece={creative} />
         {isPending(creative) && (
           <Decision
@@ -178,12 +178,12 @@ function avalDetail(
             seat="VP_COMMUNICATIONS"
           />
         )}
-      </AvalPanel>
+      </ApprovalPanel>
     );
   }
   if (contract) {
     return (
-      <AvalPanel kind="CONTRACT" title={contract.title} notice={notice}>
+      <ApprovalPanel kind="CONTRACT" title={contract.title} notice={notice}>
         <ContractDetails row={contract} />
         {isPending(contract) &&
           (decidesAs(roles, "VP_FINANCE", "PRESIDENT") ? (
@@ -191,13 +191,13 @@ function avalDetail(
           ) : (
             <p>{t("T-5176")}</p>
           ))}
-      </AvalPanel>
+      </ApprovalPanel>
     );
   }
   if (financial) {
     return (
       <FinancialDetail
-        aval={financial}
+        approval={financial}
         requestedBy={names.get(financial.requestedById ?? "")}
         canDecide={decidesAs(roles, "VP_FINANCE")}
         notice={notice}
@@ -205,8 +205,8 @@ function avalDetail(
     );
   }
   const gh = { rubric, canDecide: decidesAs(roles, "VP_GH"), notice };
-  if (candidacy) return <CandidacyDetail aval={candidacy} {...gh} />;
-  if (sanction) return <SanctionDetail aval={sanction} {...gh} />;
+  if (candidacy) return <CandidacyDetail approval={candidacy} {...gh} />;
+  if (sanction) return <SanctionDetail approval={sanction} {...gh} />;
   return null;
 }
 
@@ -214,16 +214,16 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
   const roles = await requireAdminAreaRoles("/admin/avales");
   if (!roles.isAdmin && roles.boardSeats.length === 0) redirect("/admin");
   const query = await searchParams;
-  const avales = await loadAvales(roles);
-  const selection = await loadSelection(avales, query, roles);
-  const { open, openEvents, recent } = splitRows(avales);
-  const isSelected = (row: AvalRow) => single(query[avalParam(row.kind)]) === row.id;
+  const approvals = await loadApprovals(roles);
+  const selection = await loadSelection(approvals, query, roles);
+  const { open, hasOpenEvents, recent } = splitRows(approvals);
+  const isSelected = (row: ApprovalRow) => single(query[approvalParam(row.kind)]) === row.id;
   const notice = <ResultBanner query={query} />;
-  const detail = avalDetail(selection, roles, notice);
+  const detail = approvalDetail(selection, roles, notice);
 
   return (
     <div className="flex flex-col gap-6">
-      <ScreenHeader title={titulo} description={openEvents > 0 ? t("T-5505") : undefined} />
+      <ScreenHeader title={title} description={hasOpenEvents ? t("T-5505") : undefined} />
       {(roles.isAdmin || decidesAs(roles, "VP_FINANCE")) && (
         <Link href="/app/macroeventos?revision=1" className="text-enlace underline self-start">
           {t("T-6042")}
@@ -235,9 +235,9 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
         className="admin-approvals"
         list={
           <div className="flex flex-col gap-6">
-            <AvalList caption={t("T-5500")} rows={open} isSelected={isSelected} />
+            <ApprovalList caption={t("T-5500")} rows={open} isSelected={isSelected} />
             {recent.length > 0 ? (
-              <AvalList caption={tList("T-5086")[6]} rows={recent} isSelected={isSelected} />
+              <ApprovalList caption={tList("T-5086")[6]} rows={recent} isSelected={isSelected} />
             ) : null}
           </div>
         }

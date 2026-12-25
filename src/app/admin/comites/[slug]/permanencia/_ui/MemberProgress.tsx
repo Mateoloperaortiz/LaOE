@@ -54,7 +54,9 @@ function ResultCells({ result }: { result: CommitteeResult | undefined }) {
         {`${Math.round(result.total)} / ${result.threshold}`}
       </td>
       <td className="py-2 pr-3">
-        <Insignia fondo={complianceTone(result.state)}>{stateLabels[result.state] ?? ""}</Insignia>
+        <Insignia background={complianceTone(result.state)}>
+          {stateLabels[result.state] ?? ""}
+        </Insignia>
       </td>
     </>
   );

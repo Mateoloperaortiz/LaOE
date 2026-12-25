@@ -18,9 +18,9 @@ const importJuryInputSchema = z.object({
   judge: idField.max(MAX_JUDGE_NAME),
   text: z.string().max(MAX_JURY_TEXT),
 });
-export type ImportJuryInput = z.input<typeof importJuryInputSchema>;
+type ImportJuryInput = z.input<typeof importJuryInputSchema>;
 
-export interface ImportJuryResult {
+interface ImportJuryResult {
   saved: boolean;
   /** Bloquean: no se guardó nada. */
   errors: string[];
@@ -76,9 +76,7 @@ export async function importJuryScores(
   raw: ImportJuryInput,
 ): Promise<ImportJuryResult> {
   await openCompetition(ctx, actor, competitionId);
-  if (typeof raw.text === "string" && raw.text.length > MAX_JURY_TEXT) {
-    throw new DomainError(t("T-3172"), "text");
-  }
+  if (raw.text.length > MAX_JURY_TEXT) throw new DomainError(t("T-3172"), "text");
   const parsed = importJuryInputSchema.safeParse(raw);
   if (!parsed.success) throw new DomainError(t("T-3173"), "judge");
   const input = parsed.data;
@@ -116,7 +114,7 @@ const removeJuryInputSchema = z.object({
   extraId: idField,
   judge: idField.max(MAX_JUDGE_NAME),
 });
-export type RemoveJuryInput = z.input<typeof removeJuryInputSchema>;
+type RemoveJuryInput = z.input<typeof removeJuryInputSchema>;
 
 /** Quita todas las notas de un jurado en una extra, por si se cargó mal. */
 export async function removeJuryScores(

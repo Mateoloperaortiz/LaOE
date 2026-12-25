@@ -62,10 +62,10 @@ async function registerInEdition(
   ctx: CommandContext,
   target: { editionId: string; personId: string; submissionId: string },
 ): Promise<string | null> {
-  const entry = newTicket();
+  const ticket = newTicket();
   const inserted = await ctx.tx
     .insert(editionRegistration)
-    .values({ ...target, ticketHash: entry.hash })
+    .values({ ...target, ticketHash: ticket.hash })
     .onConflictDoNothing({
       target: [editionRegistration.editionId, editionRegistration.personId],
     })
@@ -83,7 +83,7 @@ async function registerInEdition(
       submissionId: target.submissionId,
     }),
   );
-  return entry.code;
+  return ticket.code;
 }
 
 /**
@@ -347,8 +347,8 @@ async function lockedRejection(
   if (!locked) {
     return rejected("CLOSED");
   }
-  const current = await ctx.tx.$count(formSubmission, eq(formSubmission.formId, formId));
-  const state = formOpenState(locked, current, now);
+  const submissionCount = await ctx.tx.$count(formSubmission, eq(formSubmission.formId, formId));
+  const state = formOpenState(locked, submissionCount, now);
   if (state !== "OPEN") {
     return rejected(state);
   }

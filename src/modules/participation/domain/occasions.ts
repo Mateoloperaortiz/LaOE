@@ -24,6 +24,7 @@ import {
   canOpenOccasion,
   canTransitionOccasion,
   defaultWindow,
+  OCCASION_CATEGORIES,
   OCCASION_STATUSES,
   type OccasionStatus,
   type WindowConfig,
@@ -49,17 +50,7 @@ export const occasionInputSchema = z
     title: z.string().trim().min(2).max(120),
     kind: z.enum(occasionKind.enumValues).default("ACTIVITY"),
     assemblyKind: z.enum(ASSEMBLY_KINDS).optional(),
-    category: z
-      .enum([
-        "INTEGRATION",
-        "ATHLETIC_MATCH",
-        "COMMITTEE_MEETING",
-        "TALK",
-        "WORKSHOP",
-        "SOCIAL",
-        "OTHER",
-      ])
-      .default("OTHER"),
+    category: z.enum(OCCASION_CATEGORIES).exclude(["INDUCTION"]).default("OTHER"),
     newMembersOnly: z.boolean().default(false),
     sport: z.string().trim().max(80).optional(),
     opponent: z.string().trim().max(120).optional(),
@@ -153,7 +144,7 @@ function toValues(input: OccasionInput, context: OccasionContext) {
   };
 }
 
-type Values = ReturnType<typeof toValues>;
+type OccasionValues = ReturnType<typeof toValues>;
 
 /** Campos que se congelan al abrir. */
 const FROZEN_FIELDS = [
@@ -178,7 +169,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /** Lo que la edición escribe: todo en borrador; después, solo lo que no se congeló al abrir. */
-function editedValues(before: OccasionRow, values: Values): Partial<OccasionRow> {
+function editedValues(before: OccasionRow, values: OccasionValues): Partial<OccasionRow> {
   if (before.status === "DRAFT") {
     return values.requireRotatingCode && !before.rotatingSecret
       ? { ...values, rotatingSecret: newRotatingSecret() }
@@ -199,7 +190,7 @@ const isPublishedMatch = (row: OccasionRow) =>
 async function syncEditedMatch(
   ctx: CommandContext,
   before: OccasionRow,
-  values: Values,
+  values: OccasionValues,
 ): Promise<void> {
   if (!isPublishedMatch(before) || before.status === "CANCELLED") {
     return;
@@ -480,8 +471,6 @@ export async function rotateSecret(ctx: CommandContext, id: string): Promise<voi
   });
 }
 
-// Lecturas.
-
 interface OccasionListParams extends PageRequest {
   q: string;
   termId?: string | undefined;
@@ -497,7 +486,7 @@ export interface OccasionListRow extends OccasionRow {
 }
 
 // SQL crudo con la tabla exterior calificada: dentro de una plantilla `sql` las columnas salen sin
-// calificar y `"id"` resolvería al id de `ci` (lección de la fase 1).
+// calificar y `"id"` resolvería al id de `ci`.
 const approvedCount = sql<number>`(
   select count(*)::int from check_in ci
   where ci.occasion_id = occasion.id and ci.status = 'APPROVED' and ci.attendance_extent = 'FULL'
@@ -623,13 +612,13 @@ const occasionRefColumns = {
 };
 
 /** Búsqueda por similitud sobre el título, para la paleta ⌘K. */
-export async function searchOccasions(q: string, limit = 8): Promise<OccasionRef[]> {
+export async function searchOccasions(q: string): Promise<OccasionRef[]> {
   return getDb()
     .select(occasionRefColumns)
     .from(occasion)
     .where(or(sql`similarity(${occasion.title}, ${q}) > 0.2`, ilike(occasion.title, `%${q}%`)))
     .orderBy(sql`similarity(${occasion.title}, ${q}) desc`, asc(occasion.startsAt))
-    .limit(limit);
+    .limit(8);
 }
 
 /** Ocasiones abiertas del término cuya ventana no venció, de la más próxima a la más lejana (agenda de Mi OE). */
@@ -716,36 +705,35 @@ export async function createOccasionSeries(
       continue;
     }
     const window = defaultWindow(startsAt, context.window);
-    const [row] = await ctx.tx
-      .insert(occasion)
-      .values({
-        publicId: newPublicId(),
-        termId: context.termId,
-        kind: "ACTIVITY",
-        category: "COMMITTEE_MEETING",
-        title: input.title,
-        location: input.location,
-        startsAt,
-        endsAt: new Date(startsAt.getTime() + input.durationMinutes * 60_000),
-        checkInOpensAt: window.checkInOpensAt,
-        checkInClosesAt: window.checkInClosesAt,
-        points: 0,
-        approval: "AUTO",
-        committeeId: input.committeeId,
-        status: "OPEN",
-        openedAt: new Date(),
-        createdById: ctx.actor.personId,
-      })
-      .returning({ id: occasion.id });
-    if (row) {
-      created += 1;
-      await ctx.audit({
-        action: "occasion.created",
-        entityType: "occasion",
-        entityId: row.id,
-        after: { series: true, committeeId: input.committeeId, startsAt: startsAt.toISOString() },
-      });
-    }
+    const row = await writtenRow(
+      ctx.tx
+        .insert(occasion)
+        .values({
+          publicId: newPublicId(),
+          termId: context.termId,
+          kind: "ACTIVITY",
+          category: "COMMITTEE_MEETING",
+          title: input.title,
+          location: input.location,
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + input.durationMinutes * 60_000),
+          ...window,
+          points: 0,
+          approval: "AUTO",
+          committeeId: input.committeeId,
+          status: "OPEN",
+          openedAt: new Date(),
+          createdById: ctx.actor.personId,
+        })
+        .returning({ id: occasion.id }),
+    );
+    created += 1;
+    await ctx.audit({
+      action: "occasion.created",
+      entityType: "occasion",
+      entityId: row.id,
+      after: { series: true, committeeId: input.committeeId, startsAt: startsAt.toISOString() },
+    });
   }
   return { created, skipped: dates.length - created, lastStartsAt: dates.at(-1) ?? null };
 }

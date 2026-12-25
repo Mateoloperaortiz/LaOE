@@ -15,7 +15,7 @@ export function SignIn({ title, children }: { title: string; children: ReactNode
           <ArrowLeftIcon />
           {t("T-5554")}
         </Link>
-        <ThemeToggle etiquetas={tList("T-034")} />
+        <ThemeToggle labels={tList("T-034")} />
       </div>
       <div className="sign-in-content">
         <div className="sign-in-heading">

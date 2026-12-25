@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: t("T-2101"), robots: { index: false }
 
 // Enlace de un solo uso que emite la junta (ADR-051). Ruta pública, fuera de /app como
 // /autorizacion, porque quien llega todavía no tiene sesión.
-export default async function ActivarPage({ params }: PageProps<"/activar/[token]">) {
+export default async function ActivatePage({ params }: PageProps<"/activar/[token]">) {
   const { token } = await params;
   const grant = await resolveAccessGrant(token);
 

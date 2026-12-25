@@ -130,7 +130,7 @@ export default async function MacroeventPage({
   const search = await searchParams;
   const event = (await listMacroevents()).find((row) => row.slug === slug);
   if (!event) notFound();
-  const [{ terms, term }, editionsResult, roles, active] = await Promise.all([
+  const [{ terms, term }, editionsResult, roles, activeMembers] = await Promise.all([
     resolveTerm(search.termId),
     listEditions({ q: "", eventId: event.id, page: 1, pageSize: 1000 }),
     listMacroeventRoles(event.slug),
@@ -142,20 +142,20 @@ export default async function MacroeventPage({
   const area = MACROEVENT_TABS.find((tab) => tab === single(search.area)) ?? "mesa";
   const context = { slug, termId: term.id, area, editionId: edition?.id ?? "" };
   const base = `/admin/macroeventos/${slug}`;
-  const href = (target: string, editionId = edition?.id ?? "") =>
-    `${base}?${new URLSearchParams({ termId: term.id, area: target, ...(editionId ? { editionId } : {}) })}`;
+  const areaHref = (targetArea: string, editionId = context.editionId) =>
+    `${base}?${new URLSearchParams({ termId: term.id, area: targetArea, ...(editionId ? { editionId } : {}) })}`;
   const tabLabels = tLabels("T-2375", MACROEVENT_TABS);
   const options = MACROEVENT_TABS.map((value) => ({
     value,
     label: tabLabels[value] ?? "",
-    href: href(value),
+    href: areaHref(value),
   }));
   const [board, group] = await Promise.all([
     edition ? listMacroeventBoard(edition.id) : [],
     findMacroeventGroup(event.id, term.id, area === "gap" ? "GAP" : "GT_MACROEVENT"),
   ]);
   const detail = group ? await getGroupDetail(group.id) : null;
-  const members = selectableMembers(active);
+  const members = selectableMembers(activeMembers);
   const editionsHref = `/admin/eventos/${event.id}/ediciones`;
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -164,7 +164,7 @@ export default async function MacroeventPage({
           {t("T-2344")}
         </Link>
         <h1 className="text-display-lg">{event.name}</h1>
-        <Link href={`/admin/macroeventos/${slug}/normativa`} className="self-start underline">
+        <Link href={`${base}/normativa`} className="self-start underline">
           {t("T-4800")}
         </Link>
         <p className="max-w-prose text-tinta-suave">{t("T-2345")}</p>
@@ -206,7 +206,7 @@ export default async function MacroeventPage({
         <Editions
           editions={editions}
           editionsHref={editionsHref}
-          boardHref={(editionId) => href("mesa", editionId)}
+          boardHref={(editionId) => areaHref("mesa", editionId)}
         />
       ) : null}
     </div>

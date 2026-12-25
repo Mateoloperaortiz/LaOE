@@ -5,11 +5,11 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
-import { APPROVAL_TONE, RiesgoBadge } from "../../_kit/aval";
-import { AVAL_KINDS, avalParam } from "./kinds";
-import type { AvalRow } from "./rows";
+import { APPROVAL_TONE, RiskBadge } from "../../_kit/aval";
+import { AVAL_KINDS, approvalParam } from "./kinds";
+import type { ApprovalRow } from "./rows";
 
-export function StatusBadge({ status, label }: { status: AvalRow["status"]; label: string }) {
+export function StatusBadge({ status, label }: { status: ApprovalRow["status"]; label: string }) {
   return (
     <Badge tone={APPROVAL_TONE[status]} className="whitespace-nowrap">
       {label}
@@ -17,14 +17,14 @@ export function StatusBadge({ status, label }: { status: AvalRow["status"]; labe
   );
 }
 
-export function AvalList({
+export function ApprovalList({
   caption,
   rows,
   isSelected,
 }: {
   caption: string;
-  rows: AvalRow[];
-  isSelected: (row: AvalRow) => boolean;
+  rows: ApprovalRow[];
+  isSelected: (row: ApprovalRow) => boolean;
 }) {
   const kinds = tLabels("T-5084", AVAL_KINDS);
   const [subject, kind, , date, status, risk] = tList("T-5101");
@@ -51,7 +51,7 @@ export function AvalList({
           cells: {
             que: (
               <Link
-                href={withQuery("/admin/avales", { [avalParam(row.kind)]: row.id })}
+                href={withQuery("/admin/avales", { [approvalParam(row.kind)]: row.id })}
                 scroll={false}
                 className="admin-approval-link font-semibold text-enlace underline-offset-4 hover:underline"
               >
@@ -62,7 +62,7 @@ export function AvalList({
             comite: row.committee,
             fecha: formatDay(row.date),
             estado: <StatusBadge status={row.status} label={row.statusLabel} />,
-            riesgo: row.risk === undefined ? "—" : <RiesgoBadge level={row.risk} />,
+            riesgo: row.risk === undefined ? "—" : <RiskBadge level={row.risk} />,
           },
         }))}
         empty={<EmptyState title={tList("T-5086")[5]} />}

@@ -29,6 +29,13 @@ interface BackupStatus {
   message: string;
 }
 
+function backupMessage(lastRunAt: string | null, ok: boolean): string {
+  if (!lastRunAt) return "Todavía no hay ninguna copia externa registrada";
+  return ok
+    ? "La última copia externa tiene menos de 35 días"
+    : "La última copia externa tiene más de 35 días";
+}
+
 /** Lee la marca del servicio backup sin esperar la caché ni el control diario persistido. */
 export async function getBackupStatus(now = new Date()): Promise<BackupStatus> {
   const [row] = await getDb()
@@ -41,12 +48,8 @@ export async function getBackupStatus(now = new Date()): Promise<BackupStatus> {
   return {
     ok,
     checkedAt: now.toISOString(),
-    lastRunAt: lastRunAt ?? null,
-    message: lastRunAt
-      ? ok
-        ? "La última copia externa tiene menos de 35 días"
-        : "La última copia externa tiene más de 35 días"
-      : "Todavía no hay ninguna copia externa registrada",
+    lastRunAt,
+    message: backupMessage(lastRunAt, ok),
   };
 }
 

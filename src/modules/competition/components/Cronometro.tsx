@@ -11,7 +11,7 @@ type Props = {
   className?: string;
 };
 
-export function Cronometro({ endsAt, serverNow, labels, className }: Props) {
+export function Countdown({ endsAt, serverNow, labels, className }: Props) {
   const left = useCountdown(endsAt, serverNow);
   return (
     <p className={className} aria-live="off">

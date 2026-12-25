@@ -201,12 +201,10 @@ export async function syncConsent(
 export async function revokeAllConsents(
   ctx: CommandContext,
   personId: string,
-  now = new Date(),
-): Promise<number> {
-  const revoked = await ctx.tx
+  now: Date,
+): Promise<void> {
+  await ctx.tx
     .update(consent)
     .set({ revokedAt: now })
-    .where(and(eq(consent.personId, personId), isNull(consent.revokedAt)))
-    .returning({ id: consent.id });
-  return revoked.length;
+    .where(and(eq(consent.personId, personId), isNull(consent.revokedAt)));
 }

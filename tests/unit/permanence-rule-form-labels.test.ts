@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reglaFormLabels } from "@/app/admin/permanencia/_ui/reglas";
+import { ruleFormLabels } from "@/app/admin/permanencia/_ui/reglas";
 import { tList } from "@/shared/copy";
 
 // Las opciones que el formulario de reglas de permanencia arma con un orden escrito en su archivo
@@ -15,7 +15,7 @@ function options(code: Parameters<typeof tList>[0], values: readonly string[]) {
 
 describe("las opciones del formulario de reglas de permanencia", () => {
   it("cada una de las siete categorías lleva la pieza de T-566 de su posición", () => {
-    expect(reglaFormLabels().categories).toEqual(
+    expect(ruleFormLabels().categories).toEqual(
       options("T-566", [
         "INTEGRATION",
         "ATHLETIC_MATCH",
@@ -30,7 +30,7 @@ describe("las opciones del formulario de reglas de permanencia", () => {
 
   it("no ofrece INDUCTION, la octava pieza de T-566", () => {
     const list: readonly string[] = tList("T-566");
-    const { categories } = reglaFormLabels();
+    const { categories } = ruleFormLabels();
 
     expect(list).toHaveLength(8);
     expect(categories.map((option) => option.value)).not.toContain("INDUCTION");
@@ -38,7 +38,7 @@ describe("las opciones del formulario de reglas de permanencia", () => {
   });
 
   it("el tipo de ocasión, los dos filtros y el modo de un grupo llevan la pieza de su posición", () => {
-    const labels = reglaFormLabels();
+    const labels = ruleFormLabels();
 
     expect(labels.kinds).toEqual(options("T-564", ["ACTIVITY", "ASSEMBLY", "EDITION_SESSION"]));
     expect(labels.newMembersFilters).toEqual(options("T-721", ["ANY", "ONLY", "EXCLUDE"]));

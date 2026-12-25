@@ -47,7 +47,7 @@ function conditionLabel(condition: ComplianceRow["condition"]): string {
   return condition ? (tLabels("T-792", CONDITIONS)[condition] ?? condition) : "";
 }
 
-const [title] = [tList("T-788")[0]];
+const [title] = tList("T-788");
 
 export const complianceResource: ResourceDefinition<ComplianceRow, Empty> = {
   key: "permanencia",
@@ -77,36 +77,36 @@ export const complianceResource: ResourceDefinition<ComplianceRow, Empty> = {
   personalData: true,
   exportRow: (row) => {
     const [
-      nombre,
-      apellido,
-      correo,
-      condicion,
-      comite,
-      general,
-      delComite,
-      total,
-      umbral,
-      estado,
-      obligatorias,
+      firstNameHeader,
+      lastNameHeader,
+      emailHeader,
+      conditionHeader,
+      committeeHeader,
+      generalTotalHeader,
+      committeeTotalHeader,
+      totalHeader,
+      thresholdHeader,
+      stateHeader,
+      mandatoryHeader,
     ] = tList("T-836");
     const [firstName, ...rest] = row.personName.split(" ");
     return {
-      [nombre]: firstName ?? "",
-      [apellido]: rest.join(" "),
-      [correo]: row.email,
-      [condicion]: conditionLabel(row.condition),
-      [comite]: row.committeeName,
-      [general]: row.generalTotal,
-      [delComite]: row.committeeTotal,
-      [total]: row.total,
-      [umbral]: row.threshold,
-      [estado]: stateLabel(row.state),
-      [obligatorias]: `${row.mandatoryAttended} de ${row.mandatoryTotal}`,
+      [firstNameHeader]: firstName ?? "",
+      [lastNameHeader]: rest.join(" "),
+      [emailHeader]: row.email,
+      [conditionHeader]: conditionLabel(row.condition),
+      [committeeHeader]: row.committeeName,
+      [generalTotalHeader]: row.generalTotal,
+      [committeeTotalHeader]: row.committeeTotal,
+      [totalHeader]: row.total,
+      [thresholdHeader]: row.threshold,
+      [stateHeader]: stateLabel(row.state),
+      [mandatoryHeader]: `${row.mandatoryAttended} de ${row.mandatoryTotal}`,
     };
   },
 };
 
-// ── Grupos de trabajo (F4-T4) ───────────────────────────────────────────────────────────────
+// ── Grupos de trabajo ───────────────────────────────────────────────────────────────
 
 const [groupsPlural, groupsSingular] = tList("T-742");
 const groupFieldLabels = tList("T-743");
@@ -127,49 +127,47 @@ const groupFormSchema = z.object({
 });
 type GroupForm = z.infer<typeof groupFormSchema>;
 
-async function toGroupInput(form: GroupForm): Promise<GroupInput> {
+async function toGroupInput({ leaderEmail, ...group }: GroupForm): Promise<GroupInput> {
   let leaderPersonId: string | undefined;
-  if (form.leaderEmail) {
-    const found = await findMembersByEmails([form.leaderEmail]);
-    const leader = found.get(form.leaderEmail);
+  if (leaderEmail) {
+    const found = await findMembersByEmails([leaderEmail]);
+    const leader = found.get(leaderEmail);
     if (!leader) {
       throw new DomainError(t("T-032"), "leaderEmail");
     }
     leaderPersonId = leader.id;
   }
-  return groupInputSchema.parse({
-    termId: form.termId,
-    kind: form.kind,
-    name: form.name,
-    code: form.code,
-    editionId: form.editionId,
-    leaderPersonId,
-  });
+  return groupInputSchema.parse({ ...group, leaderPersonId });
 }
 
 async function groupFields(): Promise<FieldDefinition[]> {
   const [terms, editions] = await Promise.all([listAllTerms(), listEditionOptions()]);
-  const label = (index: number) => groupFieldLabels[index] ?? "";
   return [
     {
       name: "termId",
-      label: label(0),
+      label: groupFieldLabels[0],
       type: "select",
       required: true,
       lockedOnEdit: true,
       options: termOptions(terms),
     },
-    { name: "kind", label: label(1), type: "select", required: true, options: kindOptions },
-    { name: "name", label: label(2), type: "text", required: true },
-    { name: "code", label: label(3), type: "text" },
+    {
+      name: "kind",
+      label: groupFieldLabels[1],
+      type: "select",
+      required: true,
+      options: kindOptions,
+    },
+    { name: "name", label: groupFieldLabels[2], type: "text", required: true },
+    { name: "code", label: groupFieldLabels[3], type: "text" },
     {
       name: "editionId",
-      label: label(4),
+      label: groupFieldLabels[4],
       type: "select",
       emptyOption: t("T-583"),
       options: labeledOptions(editions),
     },
-    { name: "leaderEmail", label: label(6), type: "email", emptyOption: t("T-840") },
+    { name: "leaderEmail", label: groupFieldLabels[6], type: "email", emptyOption: t("T-840") },
   ];
 }
 
@@ -256,7 +254,7 @@ export const workGroupsResource: ResourceDefinition<GroupListRow, GroupForm> = {
   }),
 };
 
-// ── Junta (F4-T8) ───────────────────────────────────────────────────────────────────────────
+// ── Junta ───────────────────────────────────────────────────────────────────────────
 
 const [boardTitle] = tList("T-821");
 const boardHeaders = tList("T-837");

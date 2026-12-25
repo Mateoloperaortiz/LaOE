@@ -1,5 +1,10 @@
-// Las negativas del dominio se muestran con el mismo catálogo que en Mi OE.
+import type { ColorDenial } from "@domain/participation/color-types";
+import type { Game2048Denial } from "@domain/participation/game2048-types";
+import type { PanalDenial } from "@domain/participation/panal-types";
+import type { SudokuDenial } from "@domain/participation/sudoku-types";
 import type { WordleDenial } from "@domain/participation/wordle-types";
+
+// Las negativas del dominio se muestran con el mismo catálogo que en Mi OE.
 export const wordleError: Record<WordleDenial, string> = {
   INVALID_INPUT: "T-1243",
   NOT_FOUND: "T-1255",
@@ -15,7 +20,6 @@ export const wordleError: Record<WordleDenial, string> = {
   REQUEST_CONFLICT: "T-1255",
 };
 
-import type { PanalDenial } from "@domain/participation/panal-types";
 export const panalError: Record<PanalDenial, string> = {
   INVALID_INPUT: "T-2756",
   NOT_FOUND: "T-2755",
@@ -30,7 +34,6 @@ export const panalError: Record<PanalDenial, string> = {
   UNKNOWN_WORD: "T-2749",
 };
 
-import type { Game2048Denial } from "@domain/participation/game2048-types";
 export const tilesError: Record<Game2048Denial, string> = {
   INVALID_INPUT: "T-2660",
   INVALID_MOVES: "T-2661",
@@ -43,7 +46,6 @@ export const tilesError: Record<Game2048Denial, string> = {
   REQUEST_CONFLICT: "T-2660",
 };
 
-import type { SudokuDenial } from "@domain/participation/sudoku-types";
 export const sudokuError: Record<SudokuDenial, string> = {
   INVALID_INPUT: "T-2717",
   NOT_FOUND: "T-2717",
@@ -57,7 +59,6 @@ export const sudokuError: Record<SudokuDenial, string> = {
   REQUEST_CONFLICT: "T-2717",
 };
 
-import type { ColorDenial } from "@domain/participation/color-types";
 export const colorError: Record<ColorDenial, string> = {
   INVALID_INPUT: "T-3543",
   NOT_FOUND: "T-3543",

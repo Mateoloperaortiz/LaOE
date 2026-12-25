@@ -40,7 +40,7 @@ function purgeUpTo(state: WalletMemberState | null): Date | undefined {
  * candado del ciclo de membresía en la misma transacción. Sin membresía se cierran. Devuelve `null`
  * si las conservó.
  */
-function closeSessionsUnlessSignedIn(personId: string): Promise<number | null> {
+function closeSessionsUnlessSignInStatus(personId: string): Promise<number | null> {
   return runCommand(SYSTEM_ACTOR, async ({ tx }) => {
     const state = await lockMembershipCycle(tx, personId);
     if (state && SIGN_IN_STATUSES.includes(state.status)) {
@@ -53,7 +53,7 @@ function closeSessionsUnlessSignedIn(personId: string): Promise<number | null> {
 onEvent(membershipChanged, async ({ personId, to }, ctx) => {
   // Un estado que este código no conozca tampoco conserva la sesión: ante la duda, se cierra.
   if (!SIGN_IN_STATUSES.some((status) => status === to)) {
-    const sessions = await closeSessionsUnlessSignedIn(personId);
+    const sessions = await closeSessionsUnlessSignInStatus(personId);
     if (sessions === null) {
       ctx.log.info(
         { personId },
@@ -63,35 +63,36 @@ onEvent(membershipChanged, async ({ personId, to }, ctx) => {
       ctx.log.info({ personId, sessions }, "sesiones cerradas por cambio de estado");
     }
   }
-  if (to === "INACTIVE") {
-    // El carnet lleva época: solo se borran los de una anterior a la vigente, así que un evento
-    // atrasado no toca el de quien volvió. Toma por su cuenta el candado del ciclo de membresía y por
-    // eso va aparte, antes de lo demás.
-    await deleteCarnetTokenFor(personId);
-    // Lo demás no lleva época. Se borra solo si la baja sigue vigente, y se comprueba con el
-    // candado tomado y en la misma transacción que borra.
-    const purged = await purgeIfMembershipEnded(personId, async (command) => {
-      // El enlace del calendario es una capacidad en claro: no queda dormida esperando un reingreso
-      // (ADR-116).
-      const calendarTokens = await deleteCalendarTokenFor(command.tx, personId);
-      // Quien sale no vuelve a entrar con lo de antes: su contraseña y sus enlaces dejan de tener
-      // para qué existir y no son historia institucional (ADR-030, ADR-051). Un egresado vuelve con
-      // un enlace nuevo de la junta, y lo nuevo no se toca.
-      const upTo = purgeUpTo(await getWalletMemberState(command.tx, personId));
-      const credentials = await deleteCredentialFor(command.tx, personId, upTo);
-      const grants = await deleteAccessGrantsFor(command.tx, personId, upTo);
-      const permissions = await revokeAllPermissionsFor(command, personId);
-      return { calendarTokens, credentials, grants, ...permissions };
-    });
-    if (!purged) {
-      ctx.log.info({ personId }, "baja atrasada: la persona ya volvió y conserva su acceso");
-      return;
-    }
-    const { keptLastAdmin, ...retired } = purged;
-    ctx.log.info({ personId, ...retired }, "credencial retirada por baja");
-    if (keptLastAdmin) {
-      ctx.log.warn({ personId }, "la persona dada de baja es el último ADMIN: conserva el permiso");
-    }
+  if (to !== "INACTIVE") {
+    return;
+  }
+  // El carnet lleva época: solo se borran los de una anterior a la vigente, así que un evento
+  // atrasado no toca el de quien volvió. Toma por su cuenta el candado del ciclo de membresía y por
+  // eso va aparte, antes de lo demás.
+  await deleteCarnetTokenFor(personId);
+  // Lo demás no lleva época. Se borra solo si la baja sigue vigente, y se comprueba con el
+  // candado tomado y en la misma transacción que borra.
+  const purged = await purgeIfMembershipEnded(personId, async (command) => {
+    // El enlace del calendario es una capacidad en claro: no queda dormida esperando un reingreso
+    // (ADR-116).
+    const calendarTokens = await deleteCalendarTokenFor(command.tx, personId);
+    // Quien sale no vuelve a entrar con lo de antes: su contraseña y sus enlaces dejan de tener
+    // para qué existir y no son historia institucional (ADR-030, ADR-051). Un egresado vuelve con
+    // un enlace nuevo de la junta, y lo nuevo no se toca.
+    const upTo = purgeUpTo(await getWalletMemberState(command.tx, personId));
+    const credentials = await deleteCredentialFor(command.tx, personId, upTo);
+    const grants = await deleteAccessGrantsFor(command.tx, personId, upTo);
+    const permissions = await revokeAllPermissionsFor(command, personId);
+    return { calendarTokens, credentials, grants, ...permissions };
+  });
+  if (!purged) {
+    ctx.log.info({ personId }, "baja atrasada: la persona ya volvió y conserva su acceso");
+    return;
+  }
+  const { keptLastAdmin, ...retired } = purged;
+  ctx.log.info({ personId, ...retired }, "credencial retirada por baja");
+  if (keptLastAdmin) {
+    ctx.log.warn({ personId }, "la persona dada de baja es el último ADMIN: conserva el permiso");
   }
 });
 

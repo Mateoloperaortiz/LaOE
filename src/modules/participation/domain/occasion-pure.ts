@@ -21,10 +21,10 @@ export type OccasionCategory = (typeof OCCASION_CATEGORIES)[number];
 export type OccasionStatus = (typeof OCCASION_STATUSES)[number];
 
 /** Una asamblea citada con menos de tres días hábiles (Regl. art. 15 par. 1; ADR-060). */
-export function isShortNotice(createdAt: Date, startsAt: Date, businessDays = 3): boolean {
+export function isShortNotice(createdAt: Date, startsAt: Date): boolean {
   let cursor = new Date(createdAt);
   let counted = 0;
-  while (counted < businessDays) {
+  while (counted < 3) {
     cursor = new Date(cursor.getTime() + 24 * 60 * 60_000);
     const day = cursor.getUTCDay();
     if (day !== 0 && day !== 6) {

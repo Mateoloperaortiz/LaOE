@@ -9,26 +9,26 @@ import {
 } from "@/modules/events";
 import { listPublishedCommittees } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
-import { paginaMetadata } from "@/shared/lib/seo";
+import { pageMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
 import { AnnouncementGrid } from "./_ui/AnnouncementGrid";
-import { EventosLista } from "./_ui/EventosLista";
-import { conPortadas, portadaDe, rutaEdicion } from "./_ui/eventos";
-import { portadaMomento } from "./_ui/momento";
-import { PortadaTitular } from "./_ui/PortadaTitular";
-import { findOpenAdmission, PortalCierre } from "./_ui/PortalCierre";
-import { ProximoEncuentro } from "./_ui/ProximoEncuentro";
+import { EventList } from "./_ui/EventosLista";
+import { coverOf, editionPath, withCovers } from "./_ui/eventos";
+import { homeMoment } from "./_ui/momento";
+import { HomeHero } from "./_ui/PortadaTitular";
+import { findOpenAdmission, PortalClosing } from "./_ui/PortalCierre";
+import { NextEdition } from "./_ui/ProximoEncuentro";
 
 export const metadata: Metadata = {
-  ...paginaMetadata({ title: t("T-002"), description: t("T-003"), path: "/" }),
+  ...pageMetadata({ title: t("T-002"), description: t("T-003"), path: "/" }),
   // El inicio conserva el nombre del sitio como título de pestaña; el titular va a Open Graph.
   title: { absolute: t("T-001") },
 };
 
-type Comite = Awaited<ReturnType<typeof listPublishedCommittees>>[number];
+type Committee = Awaited<ReturnType<typeof listPublishedCommittees>>[number];
 
-function FranjaComites({ comites }: { comites: Comite[] }) {
+function CommitteeStrip({ committees }: { committees: Committee[] }) {
   return (
     <section
       aria-label={t("T-309")}
@@ -43,9 +43,9 @@ function FranjaComites({ comites }: { comites: Comite[] }) {
           </Link>
         </div>
         <ul>
-          {comites.map((comite) => (
-            <li key={comite.slug}>
-              <Link href={`/comites/${comite.slug}`}>{comite.name}</Link>
+          {committees.map((committee) => (
+            <li key={committee.slug}>
+              <Link href={`/comites/${committee.slug}`}>{committee.name}</Link>
             </li>
           ))}
         </ul>
@@ -54,19 +54,26 @@ function FranjaComites({ comites }: { comites: Comite[] }) {
   );
 }
 
-function Cifras() {
-  const [anio, desdeAnio, cuantosComites, deComites, cuantosEventos, deEventos] = tList("T-5037");
-  const cifras = [
-    [anio, desdeAnio],
-    [cuantosComites, deComites],
-    [cuantosEventos, deEventos],
+function KeyFigures() {
+  const [
+    foundingYear,
+    foundingYearLabel,
+    committeeCount,
+    committeeCountLabel,
+    eventCount,
+    eventCountLabel,
+  ] = tList("T-5037");
+  const figures = [
+    [foundingYear, foundingYearLabel],
+    [committeeCount, committeeCountLabel],
+    [eventCount, eventCountLabel],
   ];
   return (
     <ul aria-label={t("T-5038")} className="portal-cifras">
-      {cifras.map(([cifra, rotulo]) => (
-        <li key={rotulo}>
-          <span className="portal-cifra">{cifra}</span>
-          <span>{rotulo}</span>
+      {figures.map(([figure, label]) => (
+        <li key={label}>
+          <span className="portal-cifra">{figure}</span>
+          <span>{label}</span>
         </li>
       ))}
     </ul>
@@ -75,61 +82,64 @@ function Cifras() {
 
 // Inicio (ADR-189).
 export default async function HomePage() {
-  const [anuncios, eventos, proximas, proximo, admision, comites] = await Promise.all([
-    listPublicAnnouncements(3),
-    listPublishedEvents(),
-    findNextPublicEditions(),
-    findNextPublicEdition(),
-    findOpenAdmission(),
-    listPublishedCommittees(),
-  ]);
-  const momento = portadaMomento({
-    admisionAbierta: Boolean(admision),
-    proximoInicio: proximo?.startsAt ?? null,
+  const [announcements, events, nextEditions, nextEdition, admission, committees] =
+    await Promise.all([
+      listPublicAnnouncements(3),
+      listPublishedEvents(),
+      findNextPublicEditions(),
+      findNextPublicEdition(),
+      findOpenAdmission(),
+      listPublishedCommittees(),
+    ]);
+  const moment = homeMoment({
+    admissionOpen: Boolean(admission),
+    nextStart: nextEdition?.startsAt ?? null,
     now: new Date(),
     timeZone: getEnv().APP_TIMEZONE,
   });
-  const [conPortada, portadaProximo] = await Promise.all([
-    conPortadas(eventos),
-    proximo ? portadaDe(proximo) : null,
+  const [eventsWithCover, nextEditionCover] = await Promise.all([
+    withCovers(events),
+    nextEdition ? coverOf(nextEdition) : null,
   ]);
   return (
     <>
-      <PortadaTitular
-        momento={momento}
-        admision={admision}
-        proximo={proximo}
-        portadaProximo={portadaProximo}
+      <HomeHero
+        moment={moment}
+        admission={admission}
+        nextEdition={nextEdition}
+        nextCover={nextEditionCover}
       />
-      {comites.length > 0 ? <FranjaComites comites={comites} /> : null}
+      {committees.length > 0 ? <CommitteeStrip committees={committees} /> : null}
       <div className="portal-home mx-auto flex max-w-6xl flex-col px-4 sm:px-6">
-        <Cifras />
+        <KeyFigures />
 
-        {proximo && momento.tipo !== "evento" ? (
-          <ProximoEncuentro edicion={proximo} portada={portadaProximo} />
+        {nextEdition && moment.tipo !== "evento" ? (
+          <NextEdition edition={nextEdition} cover={nextEditionCover} />
         ) : null}
 
         <BarSection id="macroeventos" color="azul" title={t("T-006")} gap={8}>
           <p className="max-w-prose text-lg">{t("T-014")}</p>
-          <EventosLista eventos={conPortada} proximas={proximas} />
+          <EventList events={eventsWithCover} nextEditions={nextEditions} />
           <Link href="/eventos" className="boton-secundario self-start">
             {t("T-317")}
           </Link>
         </BarSection>
 
         <BarSection id="cartelera" color="amarillo" title={t("T-007")} gap={8}>
-          <AnnouncementGrid anuncios={anuncios} colorOffset={1} />
-          {anuncios.length > 0 ? (
+          <AnnouncementGrid announcements={announcements} colorOffset={1} />
+          {announcements.length > 0 ? (
             <Link href="/cartelera" className="boton-secundario self-start">
               {t("T-316")}
             </Link>
           ) : null}
         </BarSection>
       </div>
-      <PortalCierre
-        admision={admision}
-        lema={momento.tipo === "convocatoria"}
-        {...(momento.tipo === "evento" && proximo ? { evento: rutaEdicion(proximo) } : {})}
+      <PortalClosing
+        admission={admission}
+        showMotto={moment.tipo === "convocatoria"}
+        {...(moment.tipo === "evento" && nextEdition
+          ? { eventPath: editionPath(nextEdition) }
+          : {})}
       />
     </>
   );

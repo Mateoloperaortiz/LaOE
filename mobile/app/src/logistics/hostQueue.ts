@@ -12,12 +12,11 @@ export function looksLikeCarnet(value: string) {
     /^oe2\.[A-Za-z0-9_-]{32,64}$/.test(value)
   );
 }
-// Every mutation reads the last committed list. Independent components can reopen an occasion while
-// an earlier write finishes, so the lock is scoped to the durable account/occasion namespace.
+// Cada cambio lee la última lista guardada. Otro componente puede reabrir la ocasión mientras termina
+// una escritura anterior, así que el candado es por cuenta y ocasión, no por componente.
 const locks = new Map<string, Promise<unknown>>();
 export function changeQueue<T>(id: string, operation: () => Promise<T>): Promise<T> {
-  const pending = locks.get(id);
-  const next = (pending ?? Promise.resolve()).catch(() => undefined).then(operation);
+  const next = (locks.get(id) ?? Promise.resolve()).catch(() => undefined).then(operation);
   locks.set(id, next);
   const release = () => {
     if (locks.get(id) === next) locks.delete(id);
@@ -71,13 +70,13 @@ export async function flushQueue(
 ) {
   let count = 0;
   while (!signal.aborted) {
-    // Serialize including the request to avoid two copies of a mounted screen sending the same head.
+    // El envío va dentro del candado: dos pantallas montadas no mandan la misma lectura.
     const didSend = await changeQueue(id, async () => {
       const list = await store.read();
       const entry = list[0];
       if (signal.aborted || !entry) return false;
       const result = await send(entry.token);
-      // Once a server result exists, commit it even when navigation interrupted the component.
+      // Con respuesta de la casa se guarda aunque la persona ya haya salido de la pantalla.
       await store.write(list.slice(1));
       if (!signal.aborted) notify(result, entry.at);
       return true;

@@ -33,7 +33,7 @@ function useReader({
   formats,
   station,
 }: ReaderOptions & Required<Pick<ReaderOptions, "formats">>) {
-  const [permission, ask] = useCameraPermissions();
+  const [permission, requestPermission] = useCameraPermissions();
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const handled = useRef(false);
@@ -50,18 +50,18 @@ function useReader({
   }, [focused]);
   useEffect(() => {
     mounted.current = true;
-    const sub = AppState.addEventListener("change", (state) => {
+    const subscription = AppState.addEventListener("change", (state) => {
       if (state !== "active") setVisible(false);
     });
     return () => {
       mounted.current = false;
-      sub.remove();
+      subscription.remove();
     };
   }, []);
   async function start() {
     setError(null);
     try {
-      const allowed = permission?.granted || (await ask()).granted;
+      const allowed = permission?.granted || (await requestPermission()).granted;
       if (!mounted.current || !canScan.current) return;
       if (!allowed) {
         setError(labels.cameraError);
@@ -84,12 +84,11 @@ function useReader({
       setError(accept(value) ? null : labels.invalid);
       return;
     }
-    handled.current = true;
     if (!accept(value)) {
-      handled.current = false;
       setError(labels.invalid);
       return;
     }
+    handled.current = true;
     setVisible(false);
     setError(null);
   }

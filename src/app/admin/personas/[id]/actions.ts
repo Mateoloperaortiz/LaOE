@@ -62,14 +62,13 @@ import type { Tab } from "./_ui/etiquetas";
 import { MAX_COMMITTEES, personHref } from "./_ui/person";
 
 // Acciones de la Persona 360 (ADR-034): viven en src/app porque componen identity con people y crm.
-// Cada una exige ADMIN, parsea con Zod y vuelve a la ficha con `guardado=1` o con el error del dominio.
 
 /** El panel de la ficha desde el que se envió el formulario; `back` es la dirección que lo reabre. */
 type Panel = { id: string; tab: Tab; back: string };
 
 /** Sin `accion`, la pestaña sola. */
-function panelOf(id: string, tab: Tab, accion: string): Panel {
-  return { id, tab, back: personHref(id, tab, { accion }) };
+function panelOf(id: string, tab: Tab, action: string): Panel {
+  return { id, tab, back: personHref(id, tab, { accion: action }) };
 }
 
 /** El motivo con el que la junta registra una excepción a las inhabilidades, si lo hay. */
@@ -82,10 +81,10 @@ function override(formData: FormData): { reason: string } | undefined {
 async function personForm(
   formData: FormData,
   tab: Tab,
-  accion = "",
+  action = "",
 ): Promise<{ panel: Panel; admin: CommandActor }> {
   const id = idSchema.parse(formData.get("personId"));
-  return { panel: panelOf(id, tab, accion), admin: await requireAdminContext(personHref(id, tab)) };
+  return { panel: panelOf(id, tab, action), admin: await requireAdminContext(personHref(id, tab)) };
 }
 
 /** Corre el comando y vuelve a la pestaña; un DomainError vuelve al panel con su mensaje. */
@@ -151,7 +150,6 @@ export async function endMembershipAction(formData: FormData): Promise<void> {
     panel.back,
     endMembershipSchema.safeParse({
       endReason: formText(formData, "endReason"),
-      note: formOptional(formData, "note"),
       memorialConsent: formChecked(formData, "memorialConsent"),
       contactConsent: formChecked(formData, "contactConsent"),
       personalEmail: formOptional(formData, "personalEmail"),
@@ -256,7 +254,7 @@ export async function addAppointmentAction(formData: FormData): Promise<void> {
     try {
       await grantPermissionAs(admin, { email: who.email, code: "BOARD" });
     } catch (error) {
-      // Ya tenía el permiso: el cargo quedó igual.
+      // El cargo ya quedó: que el permiso se rechace (lo usual es que ya lo tenga) no lo deshace.
       if (!(error instanceof DomainError)) throw error;
     }
   });

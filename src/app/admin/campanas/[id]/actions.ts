@@ -59,11 +59,10 @@ export async function cancelAction(formData: FormData): Promise<void> {
 export async function sendTestFromCampaignAction(formData: FormData): Promise<void> {
   const id = cuidSchema.parse(formData.get("campaignId"));
   const templateId = cuidSchema.parse(formData.get("templateId"));
-  const actor = await actorContext(await requireAdminActor(back(id)));
+  const actor = await requireAdminContext(back(id));
   const result = await sendTemplateTestAs(actor, templateId);
   if (!result) {
     redirect(back(id));
   }
-  // La pantalla dice lo que contestó el proveedor (ADR-118).
   redirect(back(id, result.sent ? { prueba: result.to } : { pruebaRechazada: result.to }));
 }

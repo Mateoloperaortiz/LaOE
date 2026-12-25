@@ -5,7 +5,6 @@ import {
   eq,
   getTableColumns,
   gte,
-  ilike,
   inArray,
   lt,
   or,
@@ -17,6 +16,7 @@ import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { duplicateError } from "@/db/errors";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -113,12 +113,10 @@ const listColumns = {
 };
 
 export async function listEditions(params: EditionListParams): Promise<Page<EditionListRow>> {
-  // Un filtro que no es del catálogo no filtra.
-  const publication = PUBLICATION_STATUSES.find((value) => value === params.publicationStatus);
   const where = and(
-    params.q ? ilike(eventEdition.name, `%${params.q}%`) : undefined,
-    params.eventId ? eq(eventEdition.eventId, params.eventId) : undefined,
-    publication && eq(eventEdition.publicationStatus, publication),
+    containsText(params.q, eventEdition.name),
+    filterBy(eventEdition.eventId, params.eventId),
+    filterBy(eventEdition.publicationStatus, params.publicationStatus),
   );
   const { rows, total } = await readPage(
     params,
@@ -132,12 +130,7 @@ export async function listEditions(params: EditionListParams): Promise<Page<Edit
   };
 }
 
-interface CalendarEdition {
-  id: string;
-  eventId: string;
-  name: string;
-  eventName: string;
-  startsAt: Date;
+interface CalendarEdition extends EditionRef {
   endsAt: Date | null;
 }
 

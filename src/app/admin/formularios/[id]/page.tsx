@@ -14,8 +14,7 @@ import { FieldPanel } from "./_ui/FieldPanel";
 import { FieldsSection } from "./_ui/FieldsSection";
 import { FormHeader } from "./_ui/FormHeader";
 
-// Constructor de un formulario (ADR-037): campos tipados con orden y panel por URL, acciones de
-// cada respuesta y enlace público. Los datos generales se editan en el listado del kit.
+// Constructor de un formulario (ADR-037). Los datos generales se editan en el listado del kit.
 
 export async function generateMetadata({
   params,
@@ -37,6 +36,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/f
   const saved = single(search.guardado);
   const error = single(search.error);
   const [fieldsSaved, actionsSaved] = tList("T-933");
+  const doneText = saved === "campos" ? fieldsSaved : actionsSaved;
   const [pipelines, editions, tags] = await Promise.all([
     listPipelineOptions(),
     listEditionOptions(),
@@ -46,10 +46,8 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/f
   return (
     <div className="flex flex-col gap-8">
       <FormHeader view={view} />
-      <DoneNotice look="box">
-        {saved ? (saved === "campos" ? fieldsSaved : actionsSaved) : null}
-      </DoneNotice>
-      <ErrorNotice look="box">{error && !fieldKey ? error : null}</ErrorNotice>
+      <DoneNotice look="box">{saved ? doneText : null}</DoneNotice>
+      <ErrorNotice look="box">{fieldKey ? null : error}</ErrorNotice>
       <FieldsSection view={view} />
       <ActionsSection view={view} pipelines={pipelines} editions={editions} tags={tags} />
       {fieldKey ? (

@@ -14,13 +14,13 @@ export const contentType = OG_CONTENT_TYPE;
 
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const anuncio = isGeneratedId(id) ? await getPublicAnnouncement(id) : null;
+  const announcement = isGeneratedId(id) ? await getPublicAnnouncement(id) : null;
   return recordImage(
-    anuncio && {
-      key: anuncio.id,
-      eyebrow: `${t("T-301")} · ${formatDate(anuncio.publishedAt)}`,
-      titulo: anuncio.title,
-      subtitulo: excerpt(anuncio.body, 140),
+    announcement && {
+      key: announcement.id,
+      eyebrow: `${t("T-301")} · ${formatDate(announcement.publishedAt)}`,
+      title: announcement.title,
+      subtitle: excerpt(announcement.body, 140),
     },
   );
 }

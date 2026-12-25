@@ -60,9 +60,7 @@ export function EditionHandover({
               />
             </label>
           ))}
-          <AdminSubmitButton type="submit" className="boton-primario self-start">
-            {submit}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-primario self-start">{submit}</AdminSubmitButton>
         </ActionForm>
       )}
     </article>

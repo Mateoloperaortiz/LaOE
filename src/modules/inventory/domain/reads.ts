@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { requireFound } from "@/db/rows";
 import type { Executor } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -34,10 +35,11 @@ const unitView = ({ id, barcode, state }: typeof inventoryUnit.$inferSelect) => 
   state,
 });
 
-export async function readCatalog(exec: Executor = getDb()): Promise<InventoryItemView[]> {
+export async function readCatalog(): Promise<InventoryItemView[]> {
+  const db = getDb();
   const [items, units] = await Promise.all([
-    exec.select().from(inventoryItem).orderBy(asc(inventoryItem.name)),
-    exec.select().from(inventoryUnit).orderBy(asc(inventoryUnit.barcode)),
+    db.select().from(inventoryItem).orderBy(asc(inventoryItem.name)),
+    db.select().from(inventoryUnit).orderBy(asc(inventoryUnit.barcode)),
   ]);
   return items.map((item) => ({
     ...item,
@@ -94,10 +96,7 @@ export async function busyUnitIds(
   );
 }
 
-export async function getAvailability(
-  input: { startsAt: string; endsAt: string },
-  exec: Executor = getDb(),
-) {
+export async function getAvailability(input: { startsAt: string; endsAt: string }) {
   const startsAt = new Date(input.startsAt);
   const endsAt = new Date(input.endsAt);
   if (
@@ -106,14 +105,13 @@ export async function getAvailability(
     startsAt >= endsAt
   )
     throw new DomainError(t("T-4201"));
-  const catalog = await readCatalog(exec);
+  const db = getDb();
+  const catalog = await readCatalog();
   return Promise.all(
     catalog.map(async (item) => {
-      const rows = await allocationsFor(item.id, exec);
+      const rows = await allocationsFor(item.id, db);
       const busy =
-        item.mode === "UNIT"
-          ? await busyUnitIds(item.id, startsAt, endsAt, exec)
-          : new Set<string>();
+        item.mode === "UNIT" ? await busyUnitIds(item.id, startsAt, endsAt, db) : new Set<string>();
       const available =
         item.mode === "UNIT"
           ? item.units.filter((unit) => unit.state === "AVAILABLE" && !busy.has(unit.id)).length
@@ -123,17 +121,15 @@ export async function getAvailability(
   );
 }
 
-export async function listReservations(
-  personId: string,
-  exec: Executor = getDb(),
-): Promise<InventoryReservationView[]> {
-  const access = await getInventoryContext(personId, exec);
+export async function listReservations(personId: string): Promise<InventoryReservationView[]> {
+  const db = getDb();
+  const access = await getInventoryContext(personId);
   const [reservations, lines, assignments, items, units] = await Promise.all([
-    exec.select().from(inventoryReservation).orderBy(asc(inventoryReservation.startsAt)),
-    exec.select().from(inventoryReservationLine),
-    exec.select().from(inventoryReservationUnit),
-    exec.select().from(inventoryItem),
-    exec.select().from(inventoryUnit),
+    db.select().from(inventoryReservation).orderBy(asc(inventoryReservation.startsAt)),
+    db.select().from(inventoryReservationLine),
+    db.select().from(inventoryReservationUnit),
+    db.select().from(inventoryItem),
+    db.select().from(inventoryUnit),
   ]);
   const now = new Date();
   const conflicts = conflictedReservationIds(reservations, lines, assignments, items, units, now);
@@ -147,8 +143,7 @@ export async function listReservations(
     lines: lines
       .filter((line) => line.reservationId === reservation.id)
       .map((line) => {
-        const item = items.find((entry) => entry.id === line.itemId);
-        if (!item) throw new DomainError(t("T-032"));
+        const item = requireFound(items.find((entry) => entry.id === line.itemId));
         const ids = assignments
           .filter((entry) => entry.lineId === line.id && !entry.returnedAt && !entry.lostAt)
           .map((entry) => entry.unitId);
@@ -171,8 +166,8 @@ export async function listReservations(
  * Lo que una persona tiene vivo en el inventario, como quien reservó o quien recoge: lo lee «Hoy»
  * sin calcular permisos ni leer el semestre (ADR-191).
  */
-export async function listMyLiveReservations(personId: string, exec: Executor = getDb()) {
-  return exec
+export async function listMyLiveReservations(personId: string) {
+  return getDb()
     .select({
       id: inventoryReservation.id,
       status: inventoryReservation.status,
@@ -209,13 +204,10 @@ function incidentView({
   };
 }
 
-export async function listIncidents(
-  personId: string,
-  exec: Executor = getDb(),
-): Promise<InventoryIncidentView[]> {
-  const access = await getInventoryContext(personId, exec);
+export async function listIncidents(personId: string): Promise<InventoryIncidentView[]> {
+  const access = await getInventoryContext(personId);
   if (!access.canOperate) throw new DomainError(t("T-4200"));
-  const rows = await exec
+  const rows = await getDb()
     .select({ incident: inventoryIncident, reservation: inventoryReservation })
     .from(inventoryIncident)
     .innerJoin(inventoryReservation, eq(inventoryReservation.id, inventoryIncident.reservationId));
@@ -226,9 +218,8 @@ export async function listIncidents(
 export async function getIncidentForReview(
   incidentId: string,
   personId: string,
-  exec: Executor = getDb(),
 ): Promise<InventoryIncidentView | null> {
-  const [row] = await exec
+  const [row] = await getDb()
     .select({ incident: inventoryIncident, reservation: inventoryReservation })
     .from(inventoryIncident)
     .innerJoin(inventoryReservation, eq(inventoryReservation.id, inventoryIncident.reservationId))
@@ -237,13 +228,14 @@ export async function getIncidentForReview(
 }
 
 /** Proyección propia para Mis datos: nunca incluye notas ni identificadores de otras personas. */
-export async function exportOwnInventoryData(personId: string, exec: Executor = getDb()) {
+export async function exportOwnInventoryData(personId: string) {
+  const db = getDb();
   const own = or(
     eq(inventoryReservation.requesterId, personId),
     eq(inventoryReservation.collectorId, personId),
   );
   const [rows, inventoryMovements, inventoryIncidents] = await Promise.all([
-    exec
+    db
       .select({
         id: inventoryReservation.id,
         requesterId: inventoryReservation.requesterId,
@@ -265,7 +257,7 @@ export async function exportOwnInventoryData(personId: string, exec: Executor = 
       .where(own)
       .orderBy(asc(inventoryReservation.id), asc(inventoryReservationLine.id))
       .limit(OWN_DATA_QUERY_LIMIT),
-    exec
+    db
       .select({
         id: inventoryMovement.id,
         reservationId: inventoryMovement.reservationId,
@@ -277,7 +269,7 @@ export async function exportOwnInventoryData(personId: string, exec: Executor = 
       .where(own)
       .orderBy(asc(inventoryMovement.id))
       .limit(OWN_DATA_QUERY_LIMIT),
-    exec
+    db
       .select({
         id: inventoryIncident.id,
         reservationId: inventoryIncident.reservationId,

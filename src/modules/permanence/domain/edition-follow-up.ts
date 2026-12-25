@@ -76,17 +76,14 @@ async function saveEditionHandover(
   ctx: CommandContext,
   raw: HandoverInput,
 ): Promise<{ id: string }> {
-  const input = handoverInputSchema.parse(raw);
-  const mine =
+  const { editionId, roleCode, ...input } = handoverInputSchema.parse(raw);
+  const holdsRole =
     ctx.actor.personId !== null &&
-    (await isMacroeventDirector(ctx.actor.personId, input.editionId, input.roleCode, ctx.tx));
-  if (!mine) throw new DomainError(guard(1));
-  await assertOpen(ctx, input.editionId);
-  const { editionId, roleCode } = input;
-  const answers = answersTo(
-    await templateQuestions("EDITION_HANDOVER", roleCode, ctx.tx),
-    input.answers,
-  );
+    (await isMacroeventDirector(ctx.actor.personId, editionId, roleCode, ctx.tx));
+  if (!holdsRole) throw new DomainError(guard(1));
+  await assertOpen(ctx, editionId);
+  const questions = await templateQuestions("EDITION_HANDOVER", roleCode, ctx.tx);
+  const answers = answersTo(questions, input.answers);
   const before = await handoverOf(editionId, roleCode, ctx.tx);
   if (before) {
     const changes = { answers, occurredOn: todayKey() };
@@ -154,7 +151,7 @@ async function closeEditionFollowUp(ctx: CommandContext, editionId: string): Pro
   });
 }
 
-export async function editionLog(editionId: string): Promise<FollowUpEntryRow[]> {
+export function editionLog(editionId: string): Promise<FollowUpEntryRow[]> {
   return listLog({ editionId }, ["EDITION_PLAN", "EDITION_MEETING"]);
 }
 
@@ -232,7 +229,7 @@ interface MyEditionHandover {
  */
 export async function myEditionHandovers(personId: string): Promise<MyEditionHandover[]> {
   const seats = await listMyMacroeventSeats(personId);
-  const labels = await listEditionRefs(seats.map((seat) => seat.editionId));
+  const editionRefs = await listEditionRefs(seats.map((seat) => seat.editionId));
   return Promise.all(
     seats.map(async (seat) => {
       const [questions, own, closure, previous] = await Promise.all([
@@ -241,7 +238,7 @@ export async function myEditionHandovers(personId: string): Promise<MyEditionHan
         editionClosure(seat.editionId),
         previousEditionOf(seat.editionId),
       ]);
-      const ref = labels.get(seat.editionId);
+      const ref = editionRefs.get(seat.editionId);
       return {
         ...seat,
         editionLabel: ref ? editionLabel(ref) : "",

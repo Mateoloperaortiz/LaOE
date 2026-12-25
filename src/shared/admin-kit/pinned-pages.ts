@@ -44,13 +44,9 @@ export function resolvePageLabel({
 }): string {
   const fromHeading = heading?.trim();
   if (fromHeading) return fromHeading;
-  const normalizedTitle = title.trim();
-  const normalizedPrevious = previousTitle?.trim();
-  if (normalizedTitle && normalizedTitle !== normalizedPrevious) {
-    const fromTitle = labelFromTitle(normalizedTitle);
-    if (fromTitle) return fromTitle;
-  }
-  return href;
+  const currentTitle = title.trim();
+  const isStale = currentTitle === previousTitle?.trim();
+  return currentTitle && !isStale ? labelFromTitle(currentTitle) : href;
 }
 
 export function parsePinned(raw: string | null): PinnedPage[] {

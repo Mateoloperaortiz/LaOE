@@ -18,25 +18,25 @@ import {
   sendQuoteAs,
 } from "@/modules/finance";
 import { t } from "@/shared/copy";
-import { base, financeAccess } from "./access";
+import { financeAccess, QUOTES_PATH } from "./access";
 
 async function run(
   form: FormData,
-  success: string,
+  successPath: string,
   code: string,
   invalid: string,
   work: () => Promise<unknown>,
 ) {
-  const back = safeBack(formText(form, "back"), base, base);
+  const back = safeBack(formText(form, "back"), QUOTES_PATH, QUOTES_PATH);
   await attempt(back, work, invalid);
-  revalidatePath(base);
-  redirect(withQuery(success, { guardado: code }));
+  revalidatePath(QUOTES_PATH);
+  redirect(withQuery(successPath, { guardado: code }));
 }
 
 export async function sendQuoteAction(requestId: string, form: FormData) {
   const { actor, grants } = await financeAccess();
   const committeeId = formText(form, "committeeId");
-  await run(form, withQuery(base, { comite: committeeId }), "quote", t("T-5698"), async () =>
+  await run(form, withQuery(QUOTES_PATH, { comite: committeeId }), "quote", t("T-5698"), async () =>
     sendQuoteAs(
       await actorContext(actor),
       {
@@ -57,19 +57,24 @@ export async function sendQuoteAction(requestId: string, form: FormData) {
 
 export async function reviewQuoteAction(form: FormData) {
   const { actor } = await financeAccess();
-  await run(form, safeBack(formText(form, "back"), base, base), "review", t("T-5714"), async () =>
-    reviewQuoteAs(await actorContext(actor), {
-      committeeId: formText(form, "committeeId"),
-      quoteId: formText(form, "quoteId"),
-      feedback: z.enum(QUOTE_FEEDBACK).parse(formText(form, "feedback")),
-      note: formText(form, "note"),
-    }),
+  await run(
+    form,
+    safeBack(formText(form, "back"), QUOTES_PATH, QUOTES_PATH),
+    "review",
+    t("T-5714"),
+    async () =>
+      reviewQuoteAs(await actorContext(actor), {
+        committeeId: formText(form, "committeeId"),
+        quoteId: formText(form, "quoteId"),
+        feedback: z.enum(QUOTE_FEEDBACK).parse(formText(form, "feedback")),
+        note: formText(form, "note"),
+      }),
   );
 }
 
 export async function assignCompanionAction(form: FormData) {
   const { actor } = await financeAccess();
-  await run(form, withQuery(base, { vista: "caf" }), "companion", t("T-5696"), async () =>
+  await run(form, withQuery(QUOTES_PATH, { vista: "caf" }), "companion", t("T-5696"), async () =>
     assignFinanceCompanionAs(
       await actorContext(actor),
       formText(form, "committeeId"),
@@ -80,15 +85,20 @@ export async function assignCompanionAction(form: FormData) {
 
 export async function supplierNoteAction(requestId: string, form: FormData) {
   const { actor } = await financeAccess();
-  await run(form, withQuery(base, { vista: "proveedores" }), "supplier", t("T-5713"), async () =>
-    recordSupplierNoteAs(await actorContext(actor), {
-      requestId,
-      supplier: formText(form, "supplier"),
-      service: formText(form, "service"),
-      occurredOn: formText(form, "occurredOn"),
-      aspect: z.enum(SUPPLIER_ASPECTS).parse(formText(form, "aspect")),
-      experience: z.enum(SUPPLIER_EXPERIENCES).parse(formText(form, "experience")),
-      note: formText(form, "note"),
-    }),
+  await run(
+    form,
+    withQuery(QUOTES_PATH, { vista: "proveedores" }),
+    "supplier",
+    t("T-5713"),
+    async () =>
+      recordSupplierNoteAs(await actorContext(actor), {
+        requestId,
+        supplier: formText(form, "supplier"),
+        service: formText(form, "service"),
+        occurredOn: formText(form, "occurredOn"),
+        aspect: z.enum(SUPPLIER_ASPECTS).parse(formText(form, "aspect")),
+        experience: z.enum(SUPPLIER_EXPERIENCES).parse(formText(form, "experience")),
+        note: formText(form, "note"),
+      }),
   );
 }

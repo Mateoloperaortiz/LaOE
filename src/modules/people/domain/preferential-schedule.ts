@@ -144,6 +144,7 @@ export async function listPreferentialSchedule(termId: string): Promise<Preferen
 }
 
 export function preferentialKindLabel(kind: PreferentialRow["kind"]): string {
-  const [, , , , , junta, mesa, macro] = tList("T-2323");
-  return kind === "BOARD" ? junta : kind === "COMMITTEE" ? mesa : macro;
+  const [, , , , , board, committeeDirection, macroevent] = tList("T-2323");
+  if (kind === "BOARD") return board;
+  return kind === "COMMITTEE" ? committeeDirection : macroevent;
 }

@@ -1,8 +1,7 @@
 import { t } from "@/shared/copy";
 import type { BoosterKind } from "../gamification-types";
 
-// Desglose del premio de un reto completado (ADR-067): base + extra cuando hubo booster o campaña,
-// aviso de tope y la rama de "booster no consumido" (de G-T4, ya cableada).
+// Desglose del premio de un reto completado (ADR-067).
 
 interface RewardBreakdownData {
   base: number;

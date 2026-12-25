@@ -22,8 +22,7 @@ import { StarIcon } from "@/shared/ui/icons/StarIcon";
 import { UsersGroupIcon } from "@/shared/ui/icons/UsersGroupIcon";
 import { Section } from "../_ui/Section";
 
-// «Yo» (ADR-160): solo enlaces, cada destino conserva su pantalla. El de la Operación sale para quien
-// tiene un rol (ADR-049).
+// «Yo» (ADR-160). El enlace a la Operación sale para quien tiene un rol (ADR-049).
 
 export const metadata: Metadata = { title: tList("T-5052")[4] };
 
@@ -75,7 +74,7 @@ function Group({
   );
 }
 
-export default async function YoPage() {
+export default async function MePage() {
   const actor = await requireActor("/app/yo");
   const [mine, roles, achievements, applause, canAccessBrands, offices] = await Promise.all([
     getMyMembership(actor.personId),
@@ -85,27 +84,27 @@ export default async function YoPage() {
     canAccessBrandCommitments(actor.personId),
     myEditionOffices(actor.personId),
   ]);
-  const [trayectoria, empalme, semestre] = tList("T-4953");
+  const [trajectoryLabel, handoverLabel, semesterLabel] = tList("T-4953");
   const hasMacroevents =
     offices.length > 0 ||
     roles.isAdmin ||
     roles.boardSeats.some((row) => row.seat === "VP_FINANCE");
-  const saldo = mine.term ? await balanceFor(actor.personId, mine.term.id) : null;
+  const balance = mine.term ? await balanceFor(actor.personId, mine.term.id) : null;
   const [
     ,
     ,
-    comites,
-    personas,
-    egresados,
-    ghPoints,
-    permanencia,
-    solicitudes,
-    convocatorias,
-    normativa,
-    carnet,
-    ajustes,
+    committeesLabel,
+    peopleLabel,
+    alumniLabel,
+    ghPointsLabel,
+    permanenceLabel,
+    requestsLabel,
+    callsLabel,
+    regulationsLabel,
+    carnetLabel,
+    settingsLabel,
     ,
-    fotos,
+    photosLabel,
   ] = tList("T-061");
   return (
     <div className="flex flex-col gap-6">
@@ -118,7 +117,7 @@ export default async function YoPage() {
         </div>
         <Link href="/app/ajustes" className="boton-secundario inline-flex gap-2 items-center">
           <AdjustmentsIcon size={18} />
-          {ajustes}
+          {settingsLabel}
         </Link>
       </header>
       <div className="member-directory">
@@ -127,10 +126,10 @@ export default async function YoPage() {
           title={t("T-5300")}
           icon={<ClipboardCheckIcon size={22} />}
           rows={[
-            { href: "/app/solicitudes", label: solicitudes },
-            { href: "/app/convocatorias", label: convocatorias },
+            { href: "/app/solicitudes", label: requestsLabel },
+            { href: "/app/convocatorias", label: callsLabel },
             { href: "/app/oportunidades", label: tList("T-5008")[1] },
-            { href: "/app/normativa", label: normativa },
+            { href: "/app/normativa", label: regulationsLabel },
           ]}
         />
         <Group
@@ -140,13 +139,13 @@ export default async function YoPage() {
           rows={[
             {
               href: "/app/gh-points",
-              label: ghPoints,
-              detail: saldo === null ? undefined : t("T-5057", { n: saldo }),
+              label: ghPointsLabel,
+              detail: balance === null ? undefined : t("T-5057", { n: balance }),
             },
-            { href: "/app/permanencia", label: permanencia },
-            { href: "/app/yo/trayectoria", label: trayectoria },
-            { href: "/app/yo/empalme", label: empalme },
-            { href: "/app/semestre", label: semestre },
+            { href: "/app/permanencia", label: permanenceLabel },
+            { href: "/app/yo/trayectoria", label: trajectoryLabel },
+            { href: "/app/yo/empalme", label: handoverLabel },
+            { href: "/app/semestre", label: semesterLabel },
             { href: "/app/pronosticos", label: tList("T-5150")[0] },
           ]}
         />
@@ -168,16 +167,16 @@ export default async function YoPage() {
           icon={<UsersGroupIcon size={22} />}
           title={t("T-1664")}
           rows={[
-            { href: "/app/comites", label: comites },
-            { href: "/app/personas", label: personas },
-            { href: "/app/egresados", label: egresados },
+            { href: "/app/comites", label: committeesLabel },
+            { href: "/app/personas", label: peopleLabel },
+            { href: "/app/egresados", label: alumniLabel },
             { href: "/app/padrinos", label: tList("T-5008")[2] },
             ...mine.committees.map((item) => ({
               href: `/app/comites/${item.committeeSlug}/muro`,
               label: t("T-4967", { comité: item.committeeName }),
             })),
             { href: "/app/directorio-institucional", label: tList("T-5141")[0] },
-            { href: "/app/fotos", label: fotos },
+            { href: "/app/fotos", label: photosLabel },
           ]}
         />
         <Group
@@ -185,7 +184,7 @@ export default async function YoPage() {
           icon={<IdIcon size={22} />}
           title={t("T-1666")}
           rows={[
-            { href: "/app/carnet", label: carnet },
+            { href: "/app/carnet", label: carnetLabel },
             { href: "/app/avisos", label: tList("T-4889")[0] },
             ...(roles.any ? [{ href: "/admin", label: t("T-236") }] : []),
           ]}

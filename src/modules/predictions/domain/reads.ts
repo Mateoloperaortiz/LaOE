@@ -82,9 +82,10 @@ async function marketsFor(occasionIds: string[]): Promise<Map<string, MarketView
       .innerJoin(predictionTicket, eq(predictionTicket.id, predictionPick.ticketId))
       .where(inArray(predictionPick.marketId, ids)),
   ]);
-  const legs = new Map<string, number>();
-  for (const pick of picks) legs.set(pick.ticketId, (legs.get(pick.ticketId) ?? 0) + 1);
-  const singles = picks.filter((pick) => legs.get(pick.ticketId) === 1);
+  const legsByTicket = new Map<string, number>();
+  for (const pick of picks)
+    legsByTicket.set(pick.ticketId, (legsByTicket.get(pick.ticketId) ?? 0) + 1);
+  const singles = picks.filter((pick) => legsByTicket.get(pick.ticketId) === 1);
   return groupBy(
     markets,
     (market) => market.occasionId,
@@ -159,7 +160,7 @@ interface MyPredictions {
 /** Lo que ve una persona en Mi OE: dónde puede pronosticar y lo que ya pronosticó. */
 export async function myPredictions(personId: string, now = new Date()): Promise<MyPredictions> {
   const term = await getCurrentTerm();
-  const [all, cap, balance, tickets] = await Promise.all([
+  const [allMatches, cap, balance, tickets] = await Promise.all([
     listPredictionMatches(now),
     getMatchCap(),
     term ? balanceFor(personId, term.id) : 0,
@@ -171,7 +172,7 @@ export async function myPredictions(personId: string, now = new Date()): Promise
       .limit(50),
   ]);
   const upcoming: Array<MatchView & { spent: number }> = [];
-  for (const match of all) {
+  for (const match of allMatches) {
     if (match.startsAt <= now || !match.markets.some((market) => market.status === "OPEN"))
       continue;
     if (!(await isRegistered(match.id, personId))) continue;

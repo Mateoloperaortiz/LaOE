@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { type SearchParams, single } from "@/app/_lib/search";
+import { single } from "@/app/_lib/search";
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { memberOptions, selectableMembers } from "@/app/admin/_kit/members";
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
@@ -7,7 +7,7 @@ import { TableHead } from "@/app/admin/_kit/table";
 import { editionLabel } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import { listActiveMemberRefs, listMacroeventBoard, listMacroeventRoles } from "@/modules/people";
-import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { codedOptions } from "@/shared/admin-kit/options";
@@ -24,9 +24,9 @@ import { addDirectorAction, removeDirectorAction } from "./actions";
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/eventos/[id]/ediciones/[edicionId]/mesa">): Promise<Metadata> {
-  const { edicionId } = await params;
-  const edicion = await findEdition(edicionId);
-  return { title: edicion ? `${t("T-2266")} · ${edicion.name}` : t("T-2266") };
+  const { edicionId: editionId } = await params;
+  const edition = await findEdition(editionId);
+  return { title: edition ? `${t("T-2266")} · ${edition.name}` : t("T-2266") };
 }
 
 function BoardTable({
@@ -38,16 +38,16 @@ function BoardTable({
   editionId: string;
   board: Awaited<ReturnType<typeof listMacroeventBoard>>;
 }) {
-  const [cargo, persona, , quitar] = tList("T-2270");
+  const [roleLabel, personLabel, , remove] = tList("T-2270");
   return (
     <AdminTableRegion
       label={t("T-2266")}
       className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
     >
       <table className="admin-data-table w-full text-left text-sm">
-        <TableHead columns={[cargo, persona]}>
+        <TableHead columns={[roleLabel, personLabel]}>
           <th scope="col" className="px-3 py-2">
-            <span className="sr-only">{quitar}</span>
+            <span className="sr-only">{remove}</span>
           </th>
         </TableHead>
         <tbody>
@@ -55,7 +55,7 @@ function BoardTable({
             <tr key={row.id} className="border-t border-borde">
               <td className="px-3 py-2">
                 {row.roleLabel}{" "}
-                {row.coDirector ? <Insignia fondo="paper">{t("T-2153")}</Insignia> : null}
+                {row.coDirector ? <Insignia background="paper">{t("T-2153")}</Insignia> : null}
               </td>
               <td className="px-3 py-2">
                 <Link href={`/admin/personas/${row.personId}`} className="underline">
@@ -68,7 +68,7 @@ function BoardTable({
                   hidden={{ eventId, editionId, appointmentId: row.id }}
                   className="boton-secundario min-h-8 px-3 py-1 text-xs"
                 >
-                  {quitar}
+                  {remove}
                 </RecordButton>
               </td>
             </tr>
@@ -90,8 +90,8 @@ function AddDirectorForm({
   roles: Awaited<ReturnType<typeof listMacroeventRoles>>;
   members: Awaited<ReturnType<typeof listActiveMemberRefs>>;
 }) {
-  const [cargo, persona, agregar] = tList("T-2270");
-  const [excepcion, excepcionAyuda] = tList("T-2283");
+  const [roleLabel, personLabel, add] = tList("T-2270");
+  const [exception, exceptionHelp] = tList("T-2283");
   return (
     <RecordForm
       action={addDirectorAction}
@@ -100,7 +100,7 @@ function AddDirectorForm({
     >
       <SelectField
         id="mesa-roleCode"
-        label={cargo}
+        label={roleLabel}
         name="roleCode"
         required
         blank="—"
@@ -109,23 +109,21 @@ function AddDirectorForm({
       />
       <SelectField
         id="mesa-personId"
-        label={persona}
+        label={personLabel}
         name="personId"
         required
         blank="—"
         options={memberOptions(members)}
         defaultValue=""
       />
-      <Casilla id="mesa-coDirector" name="coDirector" label={t("T-2153")} />
+      <AdminCheckbox id="mesa-coDirector" name="coDirector" label={t("T-2153")} />
       <TextField
         id="mesa-overrideReason"
-        label={excepcion}
-        help={excepcionAyuda}
+        label={exception}
+        help={exceptionHelp}
         name="overrideReason"
       />
-      <AdminSubmitButton type="submit" className="boton-primario self-start">
-        {agregar}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-primario self-start">{add}</AdminSubmitButton>
     </RecordForm>
   );
 }
@@ -134,15 +132,14 @@ export default async function Page({
   params,
   searchParams,
 }: PageProps<"/admin/eventos/[id]/ediciones/[edicionId]/mesa">) {
-  const { id, edicionId } = await params;
-  const edicion = await requireEdition(id, edicionId);
-  const base = `/admin/eventos/${id}/ediciones/${edicion.id}/mesa`;
-  await requireAdminActor(base);
-  const search: SearchParams = await searchParams;
+  const { id, edicionId: editionId } = await params;
+  const edition = await requireEdition(id, editionId);
+  await requireAdminActor(`/admin/eventos/${id}/ediciones/${edition.id}/mesa`);
+  const search = await searchParams;
   const error = single(search.error);
   const [board, roles, members] = await Promise.all([
-    listMacroeventBoard(edicion.id),
-    listMacroeventRoles(edicion.eventSlug),
+    listMacroeventBoard(edition.id),
+    listMacroeventRoles(edition.eventSlug),
     listActiveMemberRefs(),
   ]);
 
@@ -150,12 +147,12 @@ export default async function Page({
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-2">
         <Link href={`/admin/eventos/${id}/ediciones`} className="text-sm underline">
-          {t("T-318", { evento: edicion.eventName })}
+          {t("T-318", { evento: edition.eventName })}
         </Link>
         <h1 className="text-display-lg">
-          {t("T-2266")} · {editionLabel(edicion)}
+          {t("T-2266")} · {editionLabel(edition)}
         </h1>
-        <p className="text-sm text-tinta-suave">{formatDateTime(edicion.startsAt)}</p>
+        <p className="text-sm text-tinta-suave">{formatDateTime(edition.startsAt)}</p>
         <p className="max-w-prose text-sm text-tinta-suave">{t("T-2267")}</p>
       </header>
       {error ? (
@@ -171,11 +168,11 @@ export default async function Page({
       {board.length === 0 ? (
         <p className="text-tinta-suave">{t("T-2272")}</p>
       ) : (
-        <BoardTable eventId={id} editionId={edicion.id} board={board} />
+        <BoardTable eventId={id} editionId={edition.id} board={board} />
       )}
       <AddDirectorForm
         eventId={id}
-        editionId={edicion.id}
+        editionId={edition.id}
         roles={roles}
         members={selectableMembers(members)}
       />

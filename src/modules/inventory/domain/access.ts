@@ -38,7 +38,7 @@ export async function getInventoryContext(
     ? await listLogisticsSources(canManage ? undefined : personId, exec)
     : [];
   const grants = await exec.select().from(inventoryGrant).where(isNull(inventoryGrant.revokedAt));
-  const result = sources.map((source) => ({
+  const sourceViews = sources.map((source) => ({
     ...source,
     granted: grants.some(
       (grant) =>
@@ -51,10 +51,9 @@ export async function getInventoryContext(
     canManage,
     managerRole,
     canOperate: canManage || isCml,
-    isCml,
-    canReserve: result.some((source) => source.personId === personId && source.granted),
+    canReserve: sourceViews.some((source) => source.personId === personId && source.granted),
     termId: current?.id ?? null,
-    sources: result,
+    sources: sourceViews,
   };
 }
 

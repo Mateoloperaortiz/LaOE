@@ -31,8 +31,8 @@ import {
 } from "../schema";
 import { liveMembershipIn } from "./committees";
 
-// Segmentos: filtros guardados que alimentan exportes y, después, campañas (02-crm.md). El filtro se
-// valida con Zod al leer; se evalúa en SQL sobre el término actual.
+// Segmentos: filtros guardados que alimentan exportes y campañas (02-crm.md). El filtro se valida con
+// Zod al leer; se evalúa en SQL sobre el término actual.
 
 const stageSchema = z.enum(["PROSPECT", "APPLICANT", "MEMBER", "ALUMNI"]);
 const statusSchema = z.enum(["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"]);
@@ -216,16 +216,11 @@ export async function listAllSegments(): Promise<Array<{ id: string; name: strin
     .orderBy(asc(segment.name));
 }
 
-function split(input: SegmentInput): { name: string; filter: SegmentFilter } {
-  const { name, ...filter } = input;
-  return { name, filter };
-}
-
 export async function createSegment(
   ctx: CommandContext,
   input: SegmentInput,
 ): Promise<{ id: string }> {
-  const { name, filter } = split(input);
+  const { name, ...filter } = input;
   const row = await writtenRow(
     ctx.tx
       .insert(segment)
@@ -247,7 +242,7 @@ export async function updateSegment(
   input: SegmentInput,
 ): Promise<void> {
   const before = await requireRow(ctx.tx.select().from(segment).where(eq(segment.id, id)));
-  const { name, filter } = split(input);
+  const { name, ...filter } = input;
   await ctx.tx.update(segment).set({ name, filter }).where(eq(segment.id, id));
   await ctx.audit({
     action: "segment.updated",

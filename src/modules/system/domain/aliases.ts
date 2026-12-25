@@ -22,7 +22,7 @@ export async function resolveAlias(path: string): Promise<LegacyAliasRow | null>
 
 export async function createAlias(
   ctx: CommandContext,
-  input: { path: string; targetId: string; targetType?: string },
+  input: { path: string; targetId: string },
 ): Promise<{ id: string }> {
   const path = input.path.trim();
   if (!ALIAS_PATH.test(path)) {
@@ -31,7 +31,7 @@ export async function createAlias(
   const row = await writtenRow(
     ctx.tx
       .insert(legacyAlias)
-      .values({ path, targetId: input.targetId, targetType: input.targetType ?? "OCCASION" })
+      .values({ path, targetId: input.targetId, targetType: "OCCASION" })
       .returning({ id: legacyAlias.id })
       .catch(onDuplicate("legacy_alias_path_unique", t("T-660"), "path")),
   );

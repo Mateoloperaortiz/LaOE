@@ -11,16 +11,16 @@ const BADGE_SOURCE = "public/logos/isotipo.svg";
 const OUT = "public/icons";
 const NAVY = { r: 0, g: 31, b: 62, alpha: 1 };
 
-async function isotipo(source: string, size: number): Promise<Buffer> {
+async function rasterize(source: string, size: number): Promise<Buffer> {
   return sharp(source, { density: 600 })
     .resize(size, size, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png()
     .toBuffer();
 }
 
-async function icon(size: number, innerRatio: number, file: string): Promise<void> {
+async function writeIcon(size: number, innerRatio: number, file: string): Promise<void> {
   const inner = Math.round(size * innerRatio);
-  const art = await isotipo(ICON_SOURCE, inner);
+  const art = await rasterize(ICON_SOURCE, inner);
   await sharp({ create: { width: size, height: size, channels: 4, background: NAVY } })
     .composite([{ input: art, gravity: "centre" }])
     .png({ compressionLevel: 9 })
@@ -28,8 +28,8 @@ async function icon(size: number, innerRatio: number, file: string): Promise<voi
 }
 
 /** Silueta monocroma: la tinta del isotipo en blanco, todo lo demás transparente. */
-async function badge(size: number, file: string): Promise<void> {
-  const art = await isotipo(BADGE_SOURCE, size);
+async function writeBadge(size: number, file: string): Promise<void> {
+  const art = await rasterize(BADGE_SOURCE, size);
   const { data, info } = await sharp(art).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const out = Buffer.alloc(data.length);
   for (let i = 0; i < data.length; i += 4) {
@@ -47,9 +47,9 @@ async function badge(size: number, file: string): Promise<void> {
 }
 
 mkdirSync(OUT, { recursive: true });
-await icon(192, 0.8, "icon-192.png");
-await icon(512, 0.8, "icon-512.png");
-await icon(512, 0.6, "icon-512-maskable.png");
-await icon(180, 0.78, "apple-touch-icon.png");
-await badge(96, "badge-96.png");
+await writeIcon(192, 0.8, "icon-192.png");
+await writeIcon(512, 0.8, "icon-512.png");
+await writeIcon(512, 0.6, "icon-512-maskable.png");
+await writeIcon(180, 0.78, "apple-touch-icon.png");
+await writeBadge(96, "badge-96.png");
 process.stdout.write(`iconos escritos en ${OUT}\n`);

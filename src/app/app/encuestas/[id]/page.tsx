@@ -8,7 +8,7 @@ import { SurveyScreen } from "../../encuesta/[token]/SurveyScreen";
 
 export const metadata: Metadata = { title: t("T-1161"), robots: { index: false } };
 
-export default async function EncuestaPorIdPage({ params }: PageProps<"/app/encuestas/[id]">) {
+export default async function SurveyByIdPage({ params }: PageProps<"/app/encuestas/[id]">) {
   const { id } = await params;
   const actor = await requireActor(`/app/encuestas/${id}`);
   return <SurveyScreen actor={actor} target={{ invite: id }} />;

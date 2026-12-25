@@ -5,7 +5,7 @@ import type { AvailabilityGroup, PollActionState } from "@/modules/availability"
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
-import { minutesBetween } from "../slots";
+import { MAX_POLL_DATES, minutesBetween } from "../slots";
 import styles from "./availability.module.css";
 import { TimeSelect } from "./TimeSelect";
 
@@ -114,6 +114,8 @@ function PollDates({
   setDates: (dates: string[]) => void;
 }) {
   const [date, setDate] = useState("");
+  const canAdd =
+    date >= min && date <= max && dates.length < MAX_POLL_DATES && !dates.includes(date);
   return (
     <>
       <div className={styles.toolbar}>
@@ -131,7 +133,7 @@ function PollDates({
         <button
           type="button"
           className="boton-secundario"
-          disabled={!date || date < min || date > max || dates.length >= 14 || dates.includes(date)}
+          disabled={!canAdd}
           onClick={() => {
             setDates([...dates, date].sort());
             setDate("");

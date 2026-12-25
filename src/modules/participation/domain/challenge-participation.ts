@@ -29,6 +29,7 @@ import {
   listParticipantRows,
   type ParticipationRow,
 } from "./challenges";
+import { EVIDENCE_MAX_FILES } from "./evidence";
 import { audienceIncludes, challengeState, gradeTrivia } from "./gamification-pure";
 import { lockTermIfOpen } from "./locks";
 import type { GamificationSettings, MemberContext } from "./member-context";
@@ -53,12 +54,8 @@ import {
 // queda pendiente con el premio reservado hasta la revisión de GH; el reto presencial sigue el
 // ciclo del check-in de su ocasión. `requestId` absorbe los reintentos.
 
-export type { ParticipationRow } from "./challenges";
-
-// Tipo local (no importar de./check-ins: sería un ciclo, check-ins llama a applyPresentialCheckIn).
+// El tipo sale del esquema y no de check-ins.ts: ese módulo llega a este por check-in-transition.ts.
 type CheckInRow = typeof checkIn.$inferSelect;
-
-export type { SubmitDenial };
 
 export type SubmitResult =
   | {
@@ -76,8 +73,8 @@ interface SubmitContext extends RewardBoosts {
 }
 
 /**
- * Señal para el wrapper: el unique (reto, persona) decidió el duplicado. El de (reto, requestId) ya
- * no cruza personas, porque el `requestId` se guarda con la suya (ADR-118).
+ * Señal para el wrapper: el unique (reto, persona) decidió el duplicado. El de (reto, requestId) no
+ * cruza personas, porque el `requestId` se guarda con la suya (ADR-118).
  */
 export class ChallengeAlreadySubmitted extends Error {
   constructor() {
@@ -486,7 +483,7 @@ export async function submitEvidence(
   if (
     text.length < EVIDENCE_TEXT_MIN ||
     text.length > EVIDENCE_TEXT_MAX ||
-    input.files.length > 3
+    input.files.length > EVIDENCE_MAX_FILES
   ) {
     return { ok: false, reason: "INVALID_INPUT" };
   }
@@ -558,7 +555,7 @@ export async function applyPresentialCheckIn(
   { settings }: { settings: GamificationSettings },
 ): Promise<void> {
   const now = input.now ?? new Date();
-  const actividad = input.occasion.title;
+  const occasionTitle = input.occasion.title;
   const rows = await ctx.tx
     .select()
     .from(challenge)
@@ -570,12 +567,12 @@ export async function applyPresentialCheckIn(
     switch (input.outcome) {
       case "REJECTED":
         if (existing?.status === "PENDING") {
-          const reason = input.rejectionReason ?? t("T-2579", { actividad });
+          const reason = input.rejectionReason ?? t("T-2579", { actividad: occasionTitle });
           await rejectPending(ctx, row, existing, reason, now);
         }
         break;
       case "CANCELLED": {
-        const reason = t("T-2580", { actividad, motivo: input.reason ?? "" });
+        const reason = t("T-2580", { actividad: occasionTitle, motivo: input.reason ?? "" });
         if (existing?.status === "COMPLETED") {
           await annulCompleted(ctx, row, existing, reason, now);
         } else if (existing?.status === "PENDING") {
@@ -777,8 +774,7 @@ export async function reviewParticipation(
   const now = input.now ?? new Date();
   const participation = await lockForDecision(ctx, input.participationId, "PENDING");
   const row = await challengeForShare(ctx, participation.challengeId);
-  // La revisión decide entregas de evidencia, las de su bandeja: la guarda del envío. La presencial
-  // pendiente la decide su asistencia; acá se trata como inexistente.
+  // La presencial pendiente la decide su asistencia: acá se trata como inexistente.
   if (row?.kind !== "EVIDENCE") {
     throw new DomainError(t("T-032"));
   }
@@ -841,8 +837,6 @@ export async function annulParticipation(
   });
 }
 
-// Lecturas.
-
 interface PendingReviewRow extends AdminParticipantRow {
   challenge: { id: string; title: string; kind: ChallengeRow["kind"] };
 }
@@ -882,7 +876,7 @@ export async function listPendingReviews(
     challenge: byId.get(row.participation.challengeId) ?? {
       id: row.participation.challengeId,
       title: "",
-      kind: "EVIDENCE" as const,
+      kind: "EVIDENCE",
     },
   }));
 }

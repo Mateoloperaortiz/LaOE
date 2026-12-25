@@ -201,14 +201,14 @@ export function rotateSecretAs(actor: Actor, id: string): Promise<void> {
   return runCommand(actor, (ctx) => rotateSecret(ctx, id));
 }
 
-export async function adjustPointsAs(
+export function adjustPointsAs(
   actor: Actor & { personId: string },
   input: { personId: string; termId: string; points: number; reason: string },
 ): Promise<{ id: string }> {
   return runCommand(actor, (ctx) => adjustPoints(ctx, input));
 }
 
-export async function reverseEntryAs(
+export function reverseEntryAs(
   actor: Actor & { personId: string },
   entryId: string,
   reason: string,

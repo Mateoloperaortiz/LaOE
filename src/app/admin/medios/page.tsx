@@ -15,7 +15,7 @@ import {
   readLibraryQuery,
 } from "../_kit/UploadLibrary";
 
-// Medios: UI a medida (ADR-017): subidor directo al bucket y listado con el estado de cada medio.
+// Pantalla a medida y no un recurso del kit (ADR-017): el archivo sube directo al bucket.
 
 const [plural] = tList("T-334");
 
@@ -62,7 +62,7 @@ function columns(): Column<MediaRow>[] {
   ];
 }
 
-export default async function MediosPage({ searchParams }: PageProps<"/admin/medios">) {
+export default async function MediaPage({ searchParams }: PageProps<"/admin/medios">) {
   await requireAdminActor(BASE);
   const params = await searchParams;
   const { q, page } = readLibraryQuery(params);

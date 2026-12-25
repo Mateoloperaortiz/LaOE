@@ -30,7 +30,7 @@ export function startScanLoop({ read, onToken, intervalMs }: ScanLoopOptions): (
       return;
     }
     reading = true;
-    let token: string | null = null;
+    let token: string | null;
     try {
       token = await read();
     } catch {
@@ -150,7 +150,7 @@ export function createCamera<Stream extends VideoStream>(): {
 } {
   let stream: Stream | null = null;
   let stopPoll: (() => void) | null = null;
-  // Cada `stop` abre una tanda. El arranque guarda la suya al empezar y la compara al volver de una espera.
+  // Cada `stop` abre una tanda.
   let round = 0;
 
   function turnOff(toStop: Stream | null): void {

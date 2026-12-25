@@ -41,7 +41,7 @@ const answerSchema = z
   })
   .strict();
 const submitSchema = nextSchema.extend({
-  round: z.number().int().min(1).max(3),
+  round: z.number().int().min(1).max(COLOR_ROUNDS),
   answer: answerSchema,
 });
 const DAILY_RULES = {
@@ -287,9 +287,9 @@ async function saveResults(
       points,
       reason: t("T-3540", { fecha: day, promedio: average?.toFixed(1) ?? "" }),
     });
-  const closing = points > 0 ? "color.credited" : "color.finished";
+  const finalAction = points > 0 ? "color.credited" : "color.finished";
   await ctx.audit({
-    action: average === null ? "color.answered" : closing,
+    action: average === null ? "color.answered" : finalAction,
     entityType: "color_run",
     entityId: row.id,
     after: { personId, day, round: results.length, average, points },

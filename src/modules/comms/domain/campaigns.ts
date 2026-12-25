@@ -128,10 +128,7 @@ async function assertReferences(ctx: CommandContext, input: CampaignInput): Prom
   }
 }
 
-export async function createCampaign(
-  ctx: CommandContext,
-  input: CampaignInput,
-): Promise<{ id: string }> {
+async function createCampaign(ctx: CommandContext, input: CampaignInput): Promise<{ id: string }> {
   await assertReferences(ctx, input);
   const row = await writtenRow(
     ctx.tx
@@ -158,7 +155,7 @@ async function lockCampaign(ctx: CommandContext, id: string): Promise<CampaignRo
   return requireFound(await lockCampaignRow(ctx.tx, id));
 }
 
-export async function updateCampaign(
+async function updateCampaign(
   ctx: CommandContext,
   id: string,
   input: CampaignInput,
@@ -259,8 +256,6 @@ export function cancelCampaignAs(actor: Actor, id: string): Promise<void> {
   return runCommand(actor, (ctx) => cancelCampaign(ctx, id));
 }
 
-// Audiencia: quién recibiría hoy y por qué no.
-
 interface AudienceEstimate {
   segment: number;
   eligible: number;
@@ -313,8 +308,6 @@ export async function estimateAudience(segmentId: string): Promise<AudienceEstim
     noConsent: skippedBy("NO_CONSENT"),
   };
 }
-
-// Destinatarios para el detalle.
 
 type RecipientView = typeof campaignRecipient.$inferSelect & {
   personName: string;

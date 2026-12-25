@@ -4,7 +4,7 @@ import { formRaw } from "@/shared/lib/form-data";
 // Contratos del admin kit (ADR-017). Un módulo declara su recurso; el kit lo lista, edita y exporta.
 // El kit no conoce a los módulos: recibe estas definiciones por parámetro.
 
-export interface ListParams {
+interface ListParams {
   q: string;
   page: number;
   pageSize: number;
@@ -13,7 +13,7 @@ export interface ListParams {
   actor?: KitViewer;
 }
 
-export interface ListResult<Row> {
+interface ListResult<Row> {
   rows: Row[];
   total: number;
 }
@@ -54,7 +54,7 @@ export interface FilterDefinition {
   options: FilterOption[];
 }
 
-export type FieldType =
+type FieldType =
   | "text"
   | "textarea"
   | "number"
@@ -96,7 +96,7 @@ export interface FieldDefinition {
 }
 
 /** Quién lista o exporta: el kit solo necesita saber su id y si es ADMIN. */
-export interface KitViewer {
+interface KitViewer {
   personId: string;
   isAdmin: boolean;
 }
@@ -165,7 +165,6 @@ export interface ResourceDefinition<Row extends { id: string }, Input> {
   exportRow(row: Row): Record<string, string | number | null>;
 }
 
-// Solo las claves que existen en el inventario de textos.
 export type AnyResource = ResourceDefinition<{ id: string }, unknown>;
 
 /** Recursos por clave. Dos con la misma clave es un error de registro: el segundo taparía al primero. */
@@ -198,7 +197,7 @@ export interface FormState {
 export const EXPORT_ROW_LIMIT = 10_000;
 
 /** Separador de los valores de un multiselect dentro de `FormState.values`. */
-export const MULTI_SEPARATOR = "";
+export const MULTI_SEPARATOR = "\u001f";
 
 /** Convierte un FormData en un objeto plano según los campos: vacíos a undefined, checkbox a booleano, multiselect a lista. */
 export function formDataToInput(
@@ -265,7 +264,7 @@ export function withLockedFormValues(
 }
 
 /** Los tipos de campo que se editan en una celda de la tabla. */
-export const INLINE_FIELD_TYPES: ReadonlySet<FieldType> = new Set<FieldType>([
+const INLINE_FIELD_TYPES: ReadonlySet<FieldType> = new Set<FieldType>([
   "text",
   "number",
   "date",

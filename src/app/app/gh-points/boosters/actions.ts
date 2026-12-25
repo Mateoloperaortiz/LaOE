@@ -9,8 +9,7 @@ import { requireActorContext } from "@/app/_lib/actor";
 import { safeBack, withQuery } from "@/app/_lib/search";
 import { type BoosterTarget, setBoosterTargetAs } from "@/modules/participation";
 
-// Apuntar o soltar un booster (ADR-067): la acción traduce el objetivo del formulario
-// ("challenge:<id>" / "occasion:<id>" / vacío para soltar) y vuelve a la página de origen.
+// `target` llega como `challenge:<id>` u `occasion:<id>`; vacío suelta el booster (ADR-067).
 
 const inputSchema = z.object({
   boosterId: z.string().trim().max(80).default(""),

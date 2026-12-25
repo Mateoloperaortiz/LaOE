@@ -1,7 +1,7 @@
 import type { InteractionView } from "@/modules/crm";
 import type { ActorPermission } from "@/modules/identity";
 import type { Person360 } from "@/modules/people";
-import { Dato } from "@/shared/admin-kit/AdminFields";
+import { AdminFact } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -10,7 +10,7 @@ import { permissionLabel, TIMELINE_FILTERS, type TimelineFilterKey } from "./eti
 import { personHref } from "./person";
 
 /** Las propiedades de la ficha (ADR-169), un dato debajo del otro. */
-export function TabResumen({
+export function SummaryTab({
   data,
   permissions,
   committeeNames,
@@ -29,26 +29,39 @@ export function TabResumen({
   /** Asambleas obligatorias firmadas ("n de total"), o null sin término. */
   assemblies: string | null;
 }) {
-  const [contacto, tareas, consentimientos, permisos, puntos, asambleas] = tList("T-453");
-  const vivos = data.consents.filter((item) => item.live !== null).length;
+  const [
+    lastContactLabel,
+    tasksLabel,
+    consentsLabel,
+    permissionsLabel,
+    pointsLabel,
+    assembliesLabel,
+  ] = tList("T-453");
+  const liveConsents = data.consents.filter((item) => item.live !== null).length;
   return (
     <dl className="flex flex-col gap-4">
-      <Dato etiqueta={contacto} valor={lastContact ? formatDateTime(lastContact) : null} />
-      <Dato etiqueta={tareas} valor={openTasks} />
-      <Dato etiqueta={consentimientos} valor={`${vivos} / ${data.consents.length}`} />
-      <Dato
-        etiqueta={permisos}
-        valor={permissions.map((item) => permissionLabel(item, committeeNames)).join(", ") || null}
+      <AdminFact
+        label={lastContactLabel}
+        value={lastContact ? formatDateTime(lastContact) : null}
       />
-      <Dato etiqueta={puntos} valor={balance} />
-      <Dato etiqueta={asambleas} valor={assemblies} />
+      <AdminFact label={tasksLabel} value={openTasks} />
+      <AdminFact label={consentsLabel} value={`${liveConsents} / ${data.consents.length}`} />
+      <AdminFact
+        label={permissionsLabel}
+        value={permissions.map((item) => permissionLabel(item, committeeNames)).join(", ") || null}
+      />
+      <AdminFact label={pointsLabel} value={balance} />
+      <AdminFact label={assembliesLabel} value={assemblies} />
     </dl>
   );
 }
 
 type TimelineProps = { personId: string; interactions: InteractionView[]; actorId: string };
 
-export function TabLinea({ filter, ...timeline }: TimelineProps & { filter: TimelineFilterKey }) {
+export function TimelineTab({
+  filter,
+  ...timeline
+}: TimelineProps & { filter: TimelineFilterKey }) {
   const labels = tLabels("T-454", TIMELINE_FILTERS);
   return (
     <div className="flex flex-col gap-4">
@@ -87,7 +100,7 @@ export function RecentActivity(timeline: TimelineProps) {
 }
 
 function Timeline({ personId, interactions, actorId }: TimelineProps) {
-  const [, editar, editada] = tList("T-456");
+  const [, edit, edited] = tList("T-456");
   if (interactions.length === 0) {
     return <p className="text-tinta-suave">{t("T-457")}</p>;
   }
@@ -101,14 +114,14 @@ function Timeline({ personId, interactions, actorId }: TimelineProps) {
           <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-tinta-suave">
             <span>
               {formatDateTime(item.occurredAt)} · {item.actorName ?? t("T-515")}
-              {item.editedAt ? ` · ${editada.replace("{fecha}", formatDate(item.editedAt))}` : ""}
+              {item.editedAt ? ` · ${edited.replace("{fecha}", formatDate(item.editedAt))}` : ""}
             </span>
             {item.kind === "NOTE" && item.actorId === actorId ? (
               <Link
                 href={personHref(personId, "linea", { accion: "nota", nota: item.id })}
                 className="font-semibold"
               >
-                {editar}
+                {edit}
               </Link>
             ) : null}
           </div>

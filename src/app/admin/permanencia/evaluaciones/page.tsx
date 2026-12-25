@@ -19,7 +19,7 @@ import { evaluateAction } from "./actions";
 
 export const metadata: Metadata = { title: t("T-761") };
 
-export default async function EvaluacionesPage({
+export default async function EvaluationsPage({
   searchParams,
 }: PageProps<"/admin/permanencia/evaluaciones">) {
   const search = await searchParams;
@@ -33,9 +33,7 @@ export default async function EvaluacionesPage({
   ]);
   const window = evaluationWindow(term, config, new Date());
   const canEvaluate = isAdmin || window.open;
-  const error = single(search.error);
   const pending = groups.reduce((acc, group) => acc + group.pending, 0);
-  const opensOn = formatDay(window.opensOn);
 
   return (
     <div className="flex flex-col gap-8">
@@ -46,10 +44,10 @@ export default async function EvaluacionesPage({
           <p className="font-semibold">
             {window.open
               ? t("T-764", { n: pending })
-              : t("T-763", { término: term.code, fecha: opensOn })}
+              : t("T-763", { término: term.code, fecha: formatDay(window.opensOn) })}
           </p>
           <DoneNotice look="box">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
-          <ErrorNotice>{error === "T-260" ? t("T-260") : error}</ErrorNotice>
+          <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
         {isAdmin ? (
           <TermFilter action="/admin/permanencia/evaluaciones" term={term} terms={terms} />
@@ -68,7 +66,7 @@ export default async function EvaluacionesPage({
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-display-md">{group.name}</h2>
               <GroupKindBadge kind={group.kind} />
-              {group.pending > 0 ? <Insignia fondo="naranja">{group.pending}</Insignia> : null}
+              {group.pending > 0 ? <Insignia background="naranja">{group.pending}</Insignia> : null}
             </div>
             {group.members.length === 0 ? (
               <p className="text-tinta-suave">{t("T-844")}</p>

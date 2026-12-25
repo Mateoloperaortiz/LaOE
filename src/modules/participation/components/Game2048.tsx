@@ -57,23 +57,24 @@ const ARROWS: Record<Game2048Move, typeof ArrowUpIcon> = {
   L: ArrowLeftIcon,
   R: ArrowRightIcon,
 };
-const SWIPE = 30;
-const STORAGE = "oe-2048";
-const EMPTY: number[] = new Array(16).fill(0);
+const MIN_SWIPE_PX = 30;
+const STORAGE_KEY = "oe-2048";
+const EMPTY_BOARD: number[] = new Array(16).fill(0);
 
-// Contraste comprobado en claro y oscuro; el número de la ficha es el que informa, no el color.
-const TILES: [limit: number, className: string][] = [
-  [2, "border-oe-blue-soft bg-oe-paper text-oe-navy"],
-  [4, "border-oe-blue-soft bg-oe-cream text-oe-navy"],
-  [8, "border-oe-blue bg-oe-blue-soft text-oe-navy"],
-  [16, "border-oe-blue bg-oe-blue text-oe-navy"],
-  [32, "border-oe-sky bg-oe-sky text-oe-navy"],
-  [64, "border-oe-yellow-soft bg-oe-yellow-soft text-oe-navy"],
-  [128, "border-oe-yellow bg-oe-yellow text-oe-navy"],
-  [256, "border-oe-orange-soft bg-oe-orange-soft text-oe-navy"],
-  [512, "border-oe-orange bg-oe-orange text-oe-navy"],
-  [1024, "border-oe-navy bg-oe-navy text-oe-paper"],
-];
+// Contraste comprobado en claro y oscuro. El 0 es la casilla vacía.
+const TILES: Record<number, string> = {
+  0: "border-borde bg-fondo",
+  2: "border-oe-blue-soft bg-oe-paper text-oe-navy",
+  4: "border-oe-blue-soft bg-oe-cream text-oe-navy",
+  8: "border-oe-blue bg-oe-blue-soft text-oe-navy",
+  16: "border-oe-blue bg-oe-blue text-oe-navy",
+  32: "border-oe-sky bg-oe-sky text-oe-navy",
+  64: "border-oe-yellow-soft bg-oe-yellow-soft text-oe-navy",
+  128: "border-oe-yellow bg-oe-yellow text-oe-navy",
+  256: "border-oe-orange-soft bg-oe-orange-soft text-oe-navy",
+  512: "border-oe-orange bg-oe-orange text-oe-navy",
+  1024: "border-oe-navy bg-oe-navy text-oe-paper",
+};
 const TOP_TILE = "border-oe-yellow bg-oe-navy text-oe-yellow";
 
 const ERROR_COPY: Record<Game2048Denial, ClientCopyCode> = {
@@ -89,15 +90,14 @@ const ERROR_COPY: Record<Game2048Denial, ClientCopyCode> = {
 };
 
 function tileClass(value: number): string {
-  if (value === 0) return "border-borde bg-fondo";
-  return TILES.find(([limit]) => limit === value)?.[1] ?? TOP_TILE;
+  return TILES[value] ?? TOP_TILE;
 }
 
 type Live = { run: Game2048StartedView; state: Game2048State; moves: string };
 
 /** El motor es determinista: con la semilla y los movimientos guardados vuelve el mismo tablero. */
 function openRun(run: Game2048StartedView): Live {
-  const saved = readStoredRun(STORAGE, run.id)?.moves;
+  const saved = readStoredRun(STORAGE_KEY, run.id)?.moves;
   const moves = typeof saved === "string" ? saved : "";
   const state = replayGame2048(run.seed, moves);
   return state ? { run, state, moves } : { run, state: newGame2048(run.seed), moves: "" };
@@ -134,7 +134,7 @@ function Board({
         if (!from) return;
         const dx = event.clientX - from.x;
         const dy = event.clientY - from.y;
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE) return;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < MIN_SWIPE_PX) return;
         const horizontal = Math.abs(dx) > Math.abs(dy);
         if (horizontal) onMove(dx > 0 ? "R" : "L");
         else onMove(dy > 0 ? "D" : "U");
@@ -208,7 +208,7 @@ function useGame2048({ initial, onStart, onFinish }: Props) {
     setMessage(t(ERROR_COPY[reason]));
     if (game2048ReleasedBy(reason)) {
       setLive(null);
-      clearStoredRun(STORAGE);
+      clearStoredRun(STORAGE_KEY);
       router.refresh();
     }
   }
@@ -218,7 +218,7 @@ function useGame2048({ initial, onStart, onFinish }: Props) {
       const result = await onFinish(request);
       board.setRetry(null);
       if (!result.ok) return fail(result.reason);
-      clearStoredRun(STORAGE);
+      clearStoredRun(STORAGE_KEY);
       board.finishRun(result.run);
       router.refresh();
     }, request);
@@ -242,7 +242,7 @@ function useGame2048({ initial, onStart, onFinish }: Props) {
     const state = applyGame2048Move(live.state, direction);
     if (!state) return;
     const next = { ...live, state, moves: live.moves + direction };
-    writeStoredRun(STORAGE, { runId: live.run.id, moves: next.moves });
+    writeStoredRun(STORAGE_KEY, { runId: live.run.id, moves: next.moves });
     setLive(next);
     const text = moveText(live.state, state);
     if (text) setAnnounce(text);
@@ -312,7 +312,7 @@ export function Game2048(props: Props) {
         ) : null}
       </div>
 
-      <Board board={live?.state.board ?? EMPTY} onMove={move} />
+      <Board board={live?.state.board ?? EMPTY_BOARD} onMove={move} />
 
       {game.playing ? <ArrowPad onMove={move} /> : null}
 

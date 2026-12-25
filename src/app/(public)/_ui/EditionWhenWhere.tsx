@@ -14,14 +14,14 @@ export function EditionWhenWhere({
   dateClass?: string;
   placeClass?: string;
 }) {
-  const [cuando, donde] = tList("T-307");
+  const [when, where] = tList("T-307");
   return (
     <>
-      <dt className={labelClass}>{cuando}</dt>
+      <dt className={labelClass}>{when}</dt>
       <dd className={dateClass}>{formatDateRange(edition.startsAt, edition.endsAt)}</dd>
       {edition.location ? (
         <>
-          <dt className={labelClass}>{donde}</dt>
+          <dt className={labelClass}>{where}</dt>
           <dd className={placeClass}>{edition.location}</dd>
         </>
       ) : null}

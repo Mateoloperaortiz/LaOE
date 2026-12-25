@@ -9,8 +9,8 @@ import { brand, Label } from "../theme";
 export function FieldTimer({ timer }: { timer: Timer }) {
   const [remaining, setRemaining] = useState(() => Date.parse(timer.ends) - Date.parse(timer.now));
   useEffect(() => {
-    const offset = Date.parse(timer.now) - Date.now(),
-      end = Date.parse(timer.ends);
+    const offset = Date.parse(timer.now) - Date.now();
+    const end = Date.parse(timer.ends);
     const tick = () => setRemaining(end - (Date.now() + offset));
     let clock: ReturnType<typeof setInterval> | undefined;
     function start() {

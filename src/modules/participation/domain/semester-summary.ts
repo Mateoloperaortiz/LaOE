@@ -31,16 +31,16 @@ export async function semesterSummaryFor(
   termId: string,
 ): Promise<SemesterSummary> {
   const db = getDb();
-  const one = async (query: Promise<Array<{ n: number }>>) => (await query)[0]?.n ?? 0;
+  const readNumber = async (query: Promise<Array<{ n: number }>>) => (await query)[0]?.n ?? 0;
   const countWhere = (table: PgTable, ...conditions: SQL[]) =>
-    one(
+    readNumber(
       db
         .select({ n: count() })
         .from(table)
         .where(and(...conditions)),
     );
   const [attended, points, challenges, badges, wordle, sudoku, color, panal] = await Promise.all([
-    one(
+    readNumber(
       db
         .select({ n: count() })
         .from(checkIn)
@@ -53,7 +53,7 @@ export async function semesterSummaryFor(
           ),
         ),
     ),
-    one(
+    readNumber(
       db
         .select({ n: sql<number>`coalesce(sum(${pointEntry.points}), 0)::int` })
         .from(pointEntry)
@@ -66,7 +66,7 @@ export async function semesterSummaryFor(
           ),
         ),
     ),
-    one(
+    readNumber(
       db
         .select({ n: count() })
         .from(challengeParticipation)

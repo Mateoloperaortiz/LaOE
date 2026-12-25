@@ -10,7 +10,7 @@ import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { NoTerm } from "../_ui/NoTerm";
 import { TermForm } from "../_ui/TermForm";
-import { Vacio } from "../_ui/Vacio";
+import { EmptyMessage } from "../_ui/Vacio";
 import { AssemblyList } from "./_ui/AssemblyList";
 import { GamesInvite } from "./_ui/GamesInvite";
 import { LevelCutoffs } from "./_ui/LevelCutoffs";
@@ -22,9 +22,6 @@ import { Rewards } from "./_ui/Rewards";
 import { CommitteePodium } from "./CommitteePodium";
 import { markSeenAction } from "./coleccion/actions";
 import { unseenCards } from "./unseen-cards";
-
-// GH Points en Mi OE (06-mapa-del-sitio.md, ADR-035): saldo, nivel, movimientos y los tableros del
-// semestre (top 10 con nombres más el puesto propio).
 
 export const metadata: Metadata = { title: t("T-080") };
 
@@ -87,7 +84,6 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
 
       {points.showNextChallenge ? <NextChallenge card={points.nextChallenge} /> : null}
 
-      {/* Los juegos viven en su propia sección (ADR-075); aquí queda el camino de vuelta. */}
       <GamesInvite />
       <Movements entries={points.entries} />
       <section aria-labelledby="asambleas" className="flex flex-col gap-4">
@@ -106,7 +102,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
         {committees.length > 0 ? (
           <CommitteePodium key={term.id} entries={committees} />
         ) : people.length === 0 ? (
-          <Vacio texto={t("T-542")} elemento="bucle" color="text-oe-blue" />
+          <EmptyMessage text={t("T-542")} element="bucle" color="text-oe-blue" />
         ) : (
           <ol className="flex list-none flex-col gap-2 p-0">
             {people.map(({ rank, total, row }) => {
@@ -119,7 +115,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
                   className={`flex items-center gap-4 rounded-[var(--radius-cartel)] border border-borde p-3 ${mine ? "bg-oe-yellow-soft text-oe-navy" : "bg-fondo"}`}
                 >
                   <Numeral
-                    valor={rank}
+                    value={rank}
                     className={`w-14 text-display-md ${mine ? "text-oe-navy" : "text-titulo"}`}
                   />
                   <span className="flex-1 text-lg font-semibold">{name}</span>

@@ -10,7 +10,7 @@ import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PrintButton } from "@/shared/ui/PrintButton";
-import { AvalHistoria, RiesgoRojo } from "../../../_kit/aval";
+import { EventApprovalHistory, RedRiskNotice } from "../../../_kit/aval";
 import { Fact } from "../../../_kit/facts";
 import { DecisionFacts } from "../../_ui/DecisionFacts";
 
@@ -18,71 +18,75 @@ import { DecisionFacts } from "../../_ui/DecisionFacts";
 // el semáforo y la historia. Lo ven la Presidencia, ADMIN y quien maneja las finanzas del comité
 // que lo pidió.
 
-const [, encabezado] = tList("T-5114");
-export const metadata: Metadata = { title: encabezado };
+const [, title] = tList("T-5114");
+export const metadata: Metadata = { title: title };
 
 export default async function Page({ params }: PageProps<"/admin/avales/[id]/imprimir">) {
   const { id } = await params;
   if (!isRecordId(id)) notFound();
   const roles = await requireAdminAreaRoles(`/admin/avales/${id}/imprimir`);
-  const aval = await getEventApprovalDetail(id);
-  if (!aval) notFound();
-  const presidency = decidesAs(roles, "PRESIDENT");
-  const finance = roles.committees.some(
-    (item) => item.committee.id === aval.committeeId && item.capabilities.includes("FINANCE"),
+  const approval = await getEventApprovalDetail(id);
+  if (!approval) notFound();
+  const isPresidency = decidesAs(roles, "PRESIDENT");
+  const managesFinance = roles.committees.some(
+    (item) => item.committee.id === approval.committeeId && item.capabilities.includes("FINANCE"),
   );
-  if (!roles.isAdmin && !presidency && !finance) redirect("/admin");
+  if (!roles.isAdmin && !isPresidency && !managesFinance) redirect("/admin");
 
   const [protocol, names] = await Promise.all([
-    aval.riskLevel === "RED" ? findPublishedCrisisProtocol() : null,
+    approval.riskLevel === "RED" ? findPublishedCrisisProtocol() : null,
     personNames([
-      aval.requestedById,
-      aval.decidedById,
-      ...aval.entries.map((entry) => entry.authorId),
+      approval.requestedById,
+      approval.decidedById,
+      ...approval.entries.map((entry) => entry.authorId),
     ]),
   ]);
   const name = (personId: string | null) => names.get(personId ?? "") ?? "—";
-  const [comite, evento, fechaEvento, loPidio, estado, pedidoEl] = tList("T-5085");
-  const [, , version, loDecidio, decididoEl] = tList("T-5114");
-  const volver = tList("T-5086")[7];
+  const [committee, event, eventOn, requestedBy, status, requestedAt] = tList("T-5085");
+  const [, , version, decidedBy, decidedAt] = tList("T-5114");
+  const backLabel = tList("T-5086")[7];
   const back =
-    roles.isAdmin || presidency
-      ? `/admin/avales?aval=${aval.id}`
-      : `/admin/comites/${aval.committeeSlug}?area=finanzas`;
+    roles.isAdmin || isPresidency
+      ? `/admin/avales?aval=${approval.id}`
+      : `/admin/comites/${approval.committeeSlug}?area=finanzas`;
 
   return (
     <div data-imprime-solo className="flex flex-col gap-6">
       <div data-no-imprimir className="flex flex-wrap items-center gap-3">
-        <Link href={back}>{volver}</Link>
+        <Link href={back}>{backLabel}</Link>
         <PrintButton />
       </div>
       <article data-imprimir className="flex max-w-3xl flex-col gap-5">
         <header className="flex flex-col gap-1">
           <p className="eyebrow text-xs">
-            {encabezado} · {version.replace("{versión}", String(aval.version))}
+            {title} · {version.replace("{versión}", String(approval.version))}
           </p>
-          <h1 className="text-display-md">{aval.title}</h1>
+          <h1 className="text-display-md">{approval.title}</h1>
         </header>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <Fact label={comite}>{aval.committeeName}</Fact>
-          <Fact label={evento}>{aval.title}</Fact>
-          <Fact label={fechaEvento}>{formatDay(aval.eventOn)}</Fact>
-          <Fact label={loPidio}>{name(aval.requestedById)}</Fact>
-          <Fact label={pedidoEl}>{formatDateTime(aval.requestedAt)}</Fact>
-          <Fact label={estado}>{approvalStatusLabel(aval.status)}</Fact>
-          {aval.decidedAt ? (
+          <Fact label={committee}>{approval.committeeName}</Fact>
+          <Fact label={event}>{approval.title}</Fact>
+          <Fact label={eventOn}>{formatDay(approval.eventOn)}</Fact>
+          <Fact label={requestedBy}>{name(approval.requestedById)}</Fact>
+          <Fact label={requestedAt}>{formatDateTime(approval.requestedAt)}</Fact>
+          <Fact label={status}>{approvalStatusLabel(approval.status)}</Fact>
+          {approval.decidedAt ? (
             <>
-              <Fact label={loDecidio}>{name(aval.decidedById)}</Fact>
-              <Fact label={decididoEl}>{formatDateTime(aval.decidedAt)}</Fact>
+              <Fact label={decidedBy}>{name(approval.decidedById)}</Fact>
+              <Fact label={decidedAt}>{formatDateTime(approval.decidedAt)}</Fact>
             </>
           ) : null}
-          <DecisionFacts aval={aval} />
+          <DecisionFacts approval={approval} />
         </dl>
-        {aval.riskLevel === "RED" ? <RiesgoRojo protocol={protocol} /> : null}
-        {aval.description ? (
-          <p className="text-sm whitespace-pre-line">{aval.description}</p>
+        {approval.riskLevel === "RED" ? <RedRiskNotice protocol={protocol} /> : null}
+        {approval.description ? (
+          <p className="text-sm whitespace-pre-line">{approval.description}</p>
         ) : null}
-        <AvalHistoria entries={aval.entries} names={names} headingId="aval-historia-hoja" />
+        <EventApprovalHistory
+          entries={approval.entries}
+          names={names}
+          headingId="aval-historia-hoja"
+        />
       </article>
     </div>
   );

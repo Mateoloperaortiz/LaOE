@@ -19,12 +19,12 @@ type PurchaseActions = Partial<Record<"pay" | "withdraw" | "desist", Action | un
 
 /** El comité retira la compra pendiente o desiste de la aprobada sin pago, con motivo (ADR-207). */
 function CancelForm({ row, slug, budgetId, action, label }: FormProps & { label: string }) {
-  const motivo = tList("T-5212")[3];
+  const reasonLabel = tList("T-5212")[3];
   return (
     <RecordForm action={action} hidden={{ slug, budgetId, purchaseId: row.id }}>
       <TextField
         id={`anular-${row.id}`}
-        label={motivo}
+        label={reasonLabel}
         name="note"
         required
         minLength={2}

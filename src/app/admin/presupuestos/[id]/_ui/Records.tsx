@@ -27,7 +27,7 @@ export function Prerequests({ prerequests }: { prerequests: BudgetSummary["prere
 
 export function EventApprovals({ approvals }: { approvals: BudgetSummary["approvals"] }) {
   // El aval de evento lo decide la Presidencia por su cargo (ADR-195), no esta página.
-  const loDecide = tList("T-5086")[3].replace("{cargo}", boardSeatLabel("PRESIDENT"));
+  const decidedByText = tList("T-5086")[3].replace("{cargo}", boardSeatLabel("PRESIDENT"));
   return (
     <Section id="avales" title={tList("T-2302")[3]}>
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2301")}</p>
@@ -47,7 +47,9 @@ export function EventApprovals({ approvals }: { approvals: BudgetSummary["approv
               </p>
               {item.description ? <p className="text-tinta-suave">{item.description}</p> : null}
               {item.decisionNote ? <p>{item.decisionNote}</p> : null}
-              {item.status === "PENDING" ? <p className="text-tinta-suave">{loDecide}</p> : null}
+              {item.status === "PENDING" ? (
+                <p className="text-tinta-suave">{decidedByText}</p>
+              ) : null}
             </li>
           ))}
         </ul>

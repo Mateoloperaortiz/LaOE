@@ -9,8 +9,8 @@ type Question = Survey["questions"][number];
 function answerLabel(type: Question["type"], value: string): string {
   if (type === "RATING") {
     const [low, high] = tList("T-1102");
-    const edge = value === "1" ? low : value === "5" ? high : "";
-    return `${edge} ${value}`;
+    const edges: Record<string, string> = { "1": low, "5": high };
+    return `${edges[value] ?? ""} ${value}`;
   }
   if (type === "CHECKBOX") return tList("T-1058")[value === "true" ? 0 : 1];
   return value;
@@ -21,7 +21,7 @@ function Distribution({ question }: { question: Question }) {
     <ul className="flex list-none flex-wrap gap-2 p-0 text-sm">
       {question.distribution.map((item) => (
         <li key={item.value}>
-          <Insignia fondo="sky">
+          <Insignia background="sky">
             {answerLabel(question.type, item.value)}: {item.count}
           </Insignia>
         </li>

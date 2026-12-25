@@ -41,7 +41,7 @@ export function ComplianceCells({ row }: { row: ComplianceRow }) {
       <td className="py-2 pr-3 tabular-nums">{row.threshold || ""}</td>
       <td className="py-2 pr-3">
         {row.state ? (
-          <Insignia fondo={complianceTone(row.state)}>
+          <Insignia background={complianceTone(row.state)}>
             {stateLabels[row.state] ?? row.state}
           </Insignia>
         ) : null}

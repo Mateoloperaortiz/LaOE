@@ -82,7 +82,7 @@ export async function optionalGalleryJson<T>(
   }
 }
 
-async function galleryConcurrent<T>(
+async function forEachConcurrently<T>(
   items: readonly T[],
   concurrency: number,
   action: (item: T) => Promise<void>,
@@ -159,7 +159,7 @@ async function scanSources(sourceRoot: string, output: string): Promise<SourceEn
   const cached = new Map(previous?.entries.map((entry) => [entry.relativePath, entry]));
   const paths = await scanPaths(sourceRoot);
   const entries: SourceEntry[] = [];
-  const saveIndex = (complete: boolean) =>
+  const saveIndex = ({ complete }: { complete: boolean }) =>
     writeGalleryJson(indexPath, {
       version: GALLERY_PREPARATION_VERSION,
       sourceRoot,
@@ -172,11 +172,11 @@ async function scanSources(sourceRoot: string, output: string): Promise<SourceEn
       await scanSource(join(sourceRoot, relativePath), relativePath, cached.get(relativePath)),
     );
     if (entries.length % 100 === 0) {
-      await saveIndex(false);
+      await saveIndex({ complete: false });
       process.stdout.write(`SHA256 verificado: ${entries.length}/${paths.length}.\n`);
     }
   }
-  await saveIndex(true);
+  await saveIndex({ complete: true });
   return entries;
 }
 
@@ -426,7 +426,7 @@ async function preparePhotos(
   process.stdout.write(
     `Preparación: ${plan.uniqueCount} fotos únicas; ${plan.sourceCount - plan.uniqueCount} copias conservan sus álbumes.\n`,
   );
-  await galleryConcurrent(selected, options.concurrency, async (hash) => {
+  await forEachConcurrently(selected, options.concurrency, async (hash) => {
     const entry = groups.get(hash)?.[0];
     if (!entry) throw new GalleryImportError("Una foto del plan no tiene original");
     try {

@@ -133,9 +133,9 @@ function blocks(list: Token[], format: Format): ReactNode {
 function ListBlock({ token, format }: { token: Tokens.List; format: Format }) {
   return (
     <View style={{ gap: 6 }}>
-      {positions(token.items, (item) => item.raw).map(({ item, start: rowStart }, j) => (
+      {positions(token.items, (item) => item.raw).map(({ item, start: rowStart }, index) => (
         <View key={rowStart} style={{ flexDirection: "row", gap: 8 }}>
-          <Label>{token.ordered ? `${String(Number(token.start) + j)}.` : "•"}</Label>
+          <Label>{token.ordered ? `${Number(token.start) + index}.` : "•"}</Label>
           <View style={{ flex: 1, gap: 6 }}>{blocks(item.tokens, format)}</View>
         </View>
       ))}
@@ -149,7 +149,7 @@ function TableBlock({ token, format }: { token: Tokens.Table; format: Format }) 
       <View>
         {positions([token.header, ...token.rows], (row) =>
           row.map((cell) => cell.text).join("|"),
-        ).map(({ item: cells, start: rowStart }, j) => (
+        ).map(({ item: cells, start: rowStart }, index) => (
           <View
             key={rowStart}
             style={{ flexDirection: "row", borderBottomWidth: 1, borderColor: format.c.line }}
@@ -157,7 +157,7 @@ function TableBlock({ token, format }: { token: Tokens.Table; format: Format }) 
             {positions(cells, (cell) => cell.text).map(({ item: cell, start: cellStart }) => (
               <Label
                 key={cellStart}
-                kind={j === 0 ? "card" : "body"}
+                kind={index === 0 ? "card" : "body"}
                 style={{ width: 150, padding: 8 }}
               >
                 {inline(cell.tokens, format)}

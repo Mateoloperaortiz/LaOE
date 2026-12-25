@@ -28,15 +28,10 @@ function matchesHost(hostname: string, pattern: string): boolean {
  * solo coinciden seguro en el host sobre una dirección que no hubo que normalizar.
  */
 export function isKnownPushEndpoint(endpoint: string): boolean {
-  if (typeof endpoint !== "string") {
+  if (!URL.canParse(endpoint)) {
     return false;
   }
-  let url: URL;
-  try {
-    url = new URL(endpoint);
-  } catch {
-    return false;
-  }
+  const url = new URL(endpoint);
   if (url.href !== endpoint || url.protocol !== "https:") {
     return false;
   }

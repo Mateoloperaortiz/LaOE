@@ -1,56 +1,48 @@
 import type { rankCommittees } from "@/modules/participation";
 import { t } from "@/shared/copy";
 import type { CommitteePodiumEntry } from "./CommitteePodium";
+
+const TWO_DECIMALS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+
 export function committeeEntries(
   ranked: Awaited<ReturnType<typeof rankCommittees>>,
   names: ReadonlyMap<string, string>,
 ): CommitteePodiumEntry[] {
-  const percentage = new Intl.NumberFormat("es-CO", {
-    style: "percent",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  const difference = new Intl.NumberFormat("es-CO", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-    signDisplay: "exceptZero",
-  });
-  const decimal = new Intl.NumberFormat("es-CO", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  return ranked.slice(0, 10).map((item) => {
+  const percentage = new Intl.NumberFormat("es-CO", { ...TWO_DECIMALS, style: "percent" });
+  const difference = new Intl.NumberFormat("es-CO", { ...TWO_DECIMALS, signDisplay: "exceptZero" });
+  const decimal = new Intl.NumberFormat("es-CO", TWO_DECIMALS);
+  const decimalOrNull = (value: number | null) => (value === null ? null : decimal.format(value));
+  return ranked.slice(0, 10).map(({ rank, total, row }) => {
     // La precisión visible coincide con la usada por el dominio para asignar los puestos.
-    const raw = Math.round(item.row.rawScore * 10_000);
-    const attendance = Math.round(item.row.attendanceScore * 10_000);
-    const combined = item.row.rankingMetric === "COMBINED";
+    const raw = Math.round(row.rawScore * 10_000);
+    const attendance = Math.round(row.attendanceScore * 10_000);
+    const { ghNormalized, attendanceNormalized, policy } = row;
     return {
-      id: item.row.committeeId,
-      rank: item.rank,
-      name: item.row.name ?? names.get(item.row.committeeId) ?? "",
-      rankingMetric: item.row.rankingMetric,
-      score: combined ? decimal.format(item.total / 100) : percentage.format(item.total / 10_000),
+      id: row.committeeId,
+      rank,
+      name: row.name ?? names.get(row.committeeId) ?? "",
+      rankingMetric: row.rankingMetric,
+      score:
+        row.rankingMetric === "COMBINED"
+          ? decimal.format(total / 100)
+          : percentage.format(total / 10_000),
       rawScore: percentage.format(raw / 10_000),
       attendanceScore: percentage.format(attendance / 10_000),
       adjustment: t("T-2609", { n: difference.format((attendance - raw) / 100) }),
-      occasions: item.row.occasions,
-      ghAverage: item.row.ghAverage === null ? null : decimal.format(item.row.ghAverage),
-      ghTotal: item.row.ghTotal === null ? null : decimal.format(item.row.ghTotal),
-      activeMembers: item.row.activeMembers,
-      ghNormalized:
-        item.row.ghNormalized === null ? null : decimal.format(item.row.ghNormalized * 100),
-      attendanceNormalized:
-        item.row.attendanceNormalized === null
-          ? null
-          : decimal.format(item.row.attendanceNormalized * 100),
+      occasions: row.occasions,
+      ghAverage: decimalOrNull(row.ghAverage),
+      ghTotal: decimalOrNull(row.ghTotal),
+      activeMembers: row.activeMembers,
+      ghNormalized: decimalOrNull(ghNormalized && ghNormalized * 100),
+      attendanceNormalized: decimalOrNull(attendanceNormalized && attendanceNormalized * 100),
       ghContribution:
-        item.row.ghNormalized === null || item.row.policy === null
+        ghNormalized === null || policy === null
           ? null
-          : decimal.format(item.row.ghNormalized * item.row.policy.ghWeight * 100),
+          : decimal.format(ghNormalized * policy.ghWeight * 100),
       attendanceContribution:
-        item.row.attendanceNormalized === null || item.row.policy === null
+        attendanceNormalized === null || policy === null
           ? null
-          : decimal.format(item.row.attendanceNormalized * item.row.policy.attendanceWeight * 100),
+          : decimal.format(attendanceNormalized * policy.attendanceWeight * 100),
     };
   });
 }

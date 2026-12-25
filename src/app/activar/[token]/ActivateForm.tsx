@@ -6,7 +6,7 @@ import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { activateAction } from "./actions";
 import { initialActivateState } from "./state";
 
-const campo =
+const fieldClass =
   "rounded-xl border-2 border-borde bg-fondo px-4 py-3 text-lg text-tinta focus:border-titulo focus:outline-none";
 
 export function ActivateForm({ token }: { token: string }) {
@@ -31,7 +31,7 @@ export function ActivateForm({ token }: { token: string }) {
           required
           aria-describedby="password-hint"
           aria-invalid={state.error ? true : undefined}
-          className={campo}
+          className={fieldClass}
         />
         <p id="password-hint" className="text-sm text-tinta-suave">
           {t("T-2105")}
@@ -49,7 +49,7 @@ export function ActivateForm({ token }: { token: string }) {
           required
           aria-invalid={state.error ? true : undefined}
           aria-describedby={state.error ? "activar-error" : undefined}
-          className={campo}
+          className={fieldClass}
         />
       </div>
       {state.error ? (

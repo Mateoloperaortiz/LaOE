@@ -19,7 +19,7 @@ import { IssueGrantPanel } from "../../IssueGrantPanel";
 import { revokeCarnetAction } from "../actions";
 import { personHref } from "./person";
 
-export async function TabComunicaciones({ data, actor }: { data: Person360; actor: Actor }) {
+export async function CommunicationsTab({ data, actor }: { data: Person360; actor: Actor }) {
   const personId = data.person.id;
   const [messages, preferences, subscriptions, passes, carnet] = await Promise.all([
     listMessagesFor(personId),
@@ -59,15 +59,15 @@ function Preferences({
   devices: number;
   lastSeenAt: Date | null;
 }) {
-  const [anuncios, puntos, recordatorios, correo, wordle] = tList("T-1080");
-  const [sí, no] = tList("T-1058");
+  const [announcements, points, reminders, email, wordle] = tList("T-1080");
+  const [yes, no] = tList("T-1058");
   const flags: Array<[string, boolean]> = [
-    [anuncios, preferences.pushAnnouncements],
-    [puntos, preferences.pushPoints],
-    [recordatorios, preferences.pushReminders],
+    [announcements, preferences.pushAnnouncements],
+    [points, preferences.pushPoints],
+    [reminders, preferences.pushReminders],
     [wordle, preferences.pushWordle],
     [t("T-3451"), preferences.pushGamerStreak],
-    [correo, preferences.emailCampaigns],
+    [email, preferences.emailCampaigns],
   ];
   return (
     <section className="flex flex-col gap-3" aria-labelledby="comunicaciones-preferencias">
@@ -77,8 +77,8 @@ function Preferences({
       <ul className="flex list-none flex-wrap gap-2 p-0">
         {flags.map(([label, on]) => (
           <li key={label}>
-            <Insignia fondo={on ? "azul" : "sky"}>
-              {label}: {on ? sí : no}
+            <Insignia background={on ? "azul" : "sky"}>
+              {label}: {on ? yes : no}
             </Insignia>
           </li>
         ))}
@@ -94,14 +94,14 @@ function Preferences({
 
 /** En qué va un pase de billetera: revocado, emitido o apenas pedido. */
 function passLine(pass: WalletPassRecord): string {
-  const plataforma = pass.platform === "APPLE" ? "Apple Wallet" : "Google Wallet";
+  const platform = pass.platform === "APPLE" ? "Apple Wallet" : "Google Wallet";
   if (pass.revokedAt) {
-    return t("T-1219", { plataforma, fecha: formatDateTime(pass.revokedAt) });
+    return t("T-1219", { plataforma: platform, fecha: formatDateTime(pass.revokedAt) });
   }
   const issuedAt = pass.lastIssuedAt ?? pass.issuedAt;
   return issuedAt
-    ? t("T-1210", { plataforma, fecha: formatDateTime(issuedAt) })
-    : t("T-1217", { plataforma });
+    ? t("T-1210", { plataforma: platform, fecha: formatDateTime(issuedAt) })
+    : t("T-1217", { plataforma: platform });
 }
 
 function Wallet({
@@ -158,7 +158,7 @@ function Wallet({
 
 function Messages({ messages }: { messages: MessageView[] }) {
   const columns = tList("T-1155");
-  const [fecha, canal, tipo, asunto, estado] = columns;
+  const [date, channel, kind, subject, status] = columns;
   return (
     <section
       aria-label={t("T-1142")}
@@ -171,20 +171,20 @@ function Messages({ messages }: { messages: MessageView[] }) {
         <tbody>
           {messages.map((item) => (
             <tr key={item.id} className="border-t border-borde">
-              <td data-label={fecha} className="px-3 py-2">
+              <td data-label={date} className="px-3 py-2">
                 {formatDateTime(item.sentAt ?? item.createdAt)}
               </td>
-              <td data-label={canal} className="px-3 py-2">
+              <td data-label={channel} className="px-3 py-2">
                 {channelLabel(item.channel)}
               </td>
-              <td data-label={tipo} className="px-3 py-2">
+              <td data-label={kind} className="px-3 py-2">
                 {kindLabel(item.kind)}
               </td>
-              <td data-label={asunto} className="px-3 py-2 font-semibold">
+              <td data-label={subject} className="px-3 py-2 font-semibold">
                 {item.subject}
               </td>
-              <td data-label={estado} className="px-3 py-2">
-                <Insignia fondo={item.status === "SENT" ? "azul" : "naranja"}>
+              <td data-label={status} className="px-3 py-2">
+                <Insignia background={item.status === "SENT" ? "azul" : "naranja"}>
                   {statusLabel(item.status)}
                 </Insignia>
               </td>

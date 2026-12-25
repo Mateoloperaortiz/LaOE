@@ -37,13 +37,13 @@ export async function activatePresenceNotice24hAs(actor: Actor): Promise<Presenc
     if (previous) {
       return { effectiveAt: previous.toISOString(), activated: false, normalized: 0, unknown: 0 };
     }
-    const open = (await listAllTerms(ctx.tx))
+    const openTerms = (await listAllTerms(ctx.tx))
       .filter((row) => row.pointsClosedAt === null)
       .sort((a, b) => a.id.localeCompare(b.id));
-    for (const term of open) await lockOpenTermPoints(ctx.tx, term.id, "exclusive");
+    for (const term of openTerms) await lockOpenTermPoints(ctx.tx, term.id, "exclusive");
     // El límite provisional evita bloquear historia. La vigencia real se toma después de las filas:
     // una actividad que empieza mientras esperamos no adquiere una obligación retroactiva.
-    const candidates = open.length
+    const candidates = openTerms.length
       ? await ctx.tx
           .select({ id: occasion.id, startsAt: occasion.startsAt, openedAt: occasion.openedAt })
           .from(occasion)
@@ -51,7 +51,7 @@ export async function activatePresenceNotice24hAs(actor: Actor): Promise<Presenc
             and(
               inArray(
                 occasion.termId,
-                open.map((row) => row.id),
+                openTerms.map((row) => row.id),
               ),
               gte(occasion.startsAt, new Date()),
               inArray(occasion.status, ["OPEN", "CLOSED"]),

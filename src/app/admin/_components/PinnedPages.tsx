@@ -21,7 +21,7 @@ import { StarIcon } from "@/shared/ui/icons/StarIcon";
 // pantalla que se mira, con sus filtros, y la barra lateral muestra lo fijado y las últimas
 // visitas. Viven en el navegador: si no hay almacenamiento, no aparecen y nada más cambia.
 
-const CHANGE = "oe-operacion-fijadas";
+const CHANGE_EVENT = "oe-operacion-fijadas";
 const ALWAYS_THERE = new Set(["/admin", "/admin/mesa"]);
 
 function read(key: string): string | null {
@@ -35,17 +35,17 @@ function read(key: string): string | null {
 function write(key: string, list: PinnedPage[]): void {
   try {
     window.localStorage.setItem(key, JSON.stringify(list));
-    window.dispatchEvent(new Event(CHANGE));
+    window.dispatchEvent(new Event(CHANGE_EVENT));
   } catch {
     // Sin almacenamiento no hay favoritos: la pantalla sigue igual.
   }
 }
 
 function subscribe(onChange: () => void): () => void {
-  window.addEventListener(CHANGE, onChange);
+  window.addEventListener(CHANGE_EVENT, onChange);
   window.addEventListener("storage", onChange);
   return () => {
-    window.removeEventListener(CHANGE, onChange);
+    window.removeEventListener(CHANGE_EVENT, onChange);
     window.removeEventListener("storage", onChange);
   };
 }
@@ -59,13 +59,12 @@ function useStored(key: string): PinnedPage[] {
   return parsePinned(raw);
 }
 
-function usePreviousRouteTitle(pathname: string | null): RefObject<string | null> {
+function usePreviousRouteTitle(pathname: string): RefObject<string | null> {
   const previousTitle = useRef<string | null>(null);
   const settledPath = useRef<string | null>(null);
   const settledTitle = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!pathname) return;
     if (settledPath.current !== null && settledPath.current !== pathname) {
       previousTitle.current = settledTitle.current;
     }
@@ -77,20 +76,15 @@ function usePreviousRouteTitle(pathname: string | null): RefObject<string | null
       }
     };
     syncTitle();
-    const head = document.head;
-    if (!head || typeof MutationObserver === "undefined") return;
     const observer = new MutationObserver(syncTitle);
-    observer.observe(head, { childList: true, subtree: true, characterData: true });
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
     return () => observer.disconnect();
   }, [pathname]);
 
   return previousTitle;
 }
 
-function currentPage(
-  href = pinnableHref(window.location.pathname, window.location.search),
-  previousTitle?: string | null,
-): PinnedPage {
+function currentPage(href: string, previousTitle: string | null): PinnedPage {
   // Next puede entregar la metadata después del contenido: el encabezado visible ya pertenece a la
   // pantalla actual, y el título del documento solo sirve si no quedó de la pantalla anterior.
   const label = resolvePageLabel({
@@ -107,12 +101,11 @@ export function RecentTracker() {
   const pathname = usePathname();
   const previousTitle = usePreviousRouteTitle(pathname);
   useEffect(() => {
-    if (!pathname || ALWAYS_THERE.has(pathname)) return;
+    if (ALWAYS_THERE.has(pathname)) return;
     const timer = window.setTimeout(() => {
-      write(
-        RECENTS_KEY,
-        addRecent(parsePinned(read(RECENTS_KEY)), currentPage(undefined, previousTitle.current)),
-      );
+      const href = pinnableHref(window.location.pathname, window.location.search);
+      const page = currentPage(href, previousTitle.current);
+      write(RECENTS_KEY, addRecent(parsePinned(read(RECENTS_KEY)), page));
     }, 400);
     return () => window.clearTimeout(timer);
   }, [pathname, previousTitle]);
@@ -125,11 +118,11 @@ export function FavoriteToggle() {
   const pathname = usePathname();
   const previousTitle = usePreviousRouteTitle(pathname);
   const search = useSearchParams();
-  const [fijar, soltar] = tList("T-4898");
-  if (!pathname || ALWAYS_THERE.has(pathname)) return null;
+  const [pin, unpin] = tList("T-4898");
+  if (ALWAYS_THERE.has(pathname)) return null;
   const href = pinnableHref(pathname, search.toString());
   const pinned = favorites.some((item) => item.href === href);
-  const label = pinned ? soltar : fijar;
+  const label = pinned ? unpin : pin;
   return (
     <button
       type="button"
@@ -156,12 +149,12 @@ export function PinnedLists({ onNavigate }: { onNavigate?: (() => void) | undefi
       !favorites.some((favorite) => favorite.href === item.href) &&
       item.href.split("?")[0] !== pathname,
   );
-  const [, , favoritosTitulo, recientesTitulo] = tList("T-4898");
+  const [, , favoritesTitle, recentsTitle] = tList("T-4898");
   return (
     <>
       {[
-        { title: favoritosTitulo, items: favorites, kind: "favoritos" },
-        { title: recientesTitulo, items: recents, kind: "recientes" },
+        { title: favoritesTitle, items: favorites, kind: "favoritos" },
+        { title: recentsTitle, items: recents, kind: "recientes" },
       ].map((list) =>
         list.items.length > 0 ? (
           <div key={list.kind} className="admin-pinned" data-lista={list.kind}>

@@ -9,11 +9,8 @@ export async function listMacroevents() {
     .select({ id: event.id, slug: event.slug, name: event.name, summary: event.summary })
     .from(event)
     .where(inArray(event.slug, [...MACROEVENT_SLUGS]));
-  return rows.sort(
-    (a, b) =>
-      MACROEVENT_SLUGS.indexOf(a.slug as (typeof MACROEVENT_SLUGS)[number]) -
-      MACROEVENT_SLUGS.indexOf(b.slug as (typeof MACROEVENT_SLUGS)[number]),
-  );
+  const order: readonly string[] = MACROEVENT_SLUGS;
+  return rows.sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug));
 }
 
 export async function getEventRef(id: string, exec: Executor = getDb()) {

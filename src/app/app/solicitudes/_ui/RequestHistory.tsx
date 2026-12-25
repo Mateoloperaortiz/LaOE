@@ -1,9 +1,8 @@
 import type { listRequestsByPerson } from "@/modules/crm";
 import { t } from "@/shared/copy";
-import { Vacio } from "../../_ui/Vacio";
+import { EmptyMessage } from "../../_ui/Vacio";
 import { RequestCard } from "./RequestCard";
 
-/** Los trámites que la persona ya pidió. */
 export function RequestHistory({
   requests,
   withdrawnHref,
@@ -20,7 +19,7 @@ export function RequestHistory({
         <p className="text-sm text-tinta-suave">{t("T-1597", { n: requests.length })}</p>
       </div>
       {requests.length === 0 ? (
-        <Vacio texto={t("T-875")} />
+        <EmptyMessage text={t("T-875")} />
       ) : (
         <ul className="flex list-none flex-col gap-3 p-0">
           {requests.map((row) => (

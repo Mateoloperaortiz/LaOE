@@ -2,7 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { requireRow } from "@/db/rows";
+import { writtenRow } from "@/db/rows";
 import { type CommandContext, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { badgeUnlocked } from "@/domain-events/participation";
@@ -35,7 +35,7 @@ import { isVoluntaryOccasion } from "./gamification-pure";
 export type AchievementRow = typeof achievement.$inferSelect;
 export type BadgeRow = typeof badgeDefinition.$inferSelect;
 
-export interface BadgeFact {
+interface BadgeFact {
   at: Date;
   termId: string;
   sourceKind: "CHECKIN" | "CHALLENGE" | "WORDLE";
@@ -70,8 +70,8 @@ async function attendanceFacts(
     .innerJoin(occasion, eq(occasion.id, checkIn.occasionId))
     .where(and(eq(checkIn.personId, personId), approvedCompleteAttendanceCondition()))
     .orderBy(asc(checkIn.at));
-  const enParche: BadgeFact[] = [];
-  const explorador: BadgeFact[] = [];
+  const voluntaryFacts: BadgeFact[] = [];
+  const distinctCommitteeFacts: BadgeFact[] = [];
   const committeesSeen = new Set<string>();
   for (const row of attended.filter(isVoluntaryOccasion)) {
     const fact: BadgeFact = {
@@ -81,13 +81,13 @@ async function attendanceFacts(
       sourceRef: row.checkInId,
       label: row.label,
     };
-    enParche.push(fact);
+    voluntaryFacts.push(fact);
     if (row.committeeId && !committeesSeen.has(row.committeeId)) {
       committeesSeen.add(row.committeeId);
-      explorador.push(fact);
+      distinctCommitteeFacts.push(fact);
     }
   }
-  return { EN_PARCHE: enParche, EXPLORADOR: explorador };
+  return { EN_PARCHE: voluntaryFacts, EXPLORADOR: distinctCommitteeFacts };
 }
 
 async function challengeFacts(personId: string, exec: Executor): Promise<BadgeFact[]> {
@@ -154,7 +154,7 @@ export async function badgeFactsFor(
   };
 }
 
-export interface BadgeDelta {
+interface BadgeDelta {
   unlocked: Array<{
     achievementId: string;
     badgeId: string;
@@ -257,8 +257,8 @@ async function emitUnlocked(
 }
 
 /** El booster que daría el nivel, sin otorgarlo; el Wordle no da. */
-function expectedBoosterKind(badge: BadgeRow, historical: boolean): BoosterKind | null {
-  if (historical || badge.family === "PALABRA_A_PALABRA") {
+function expectedBoosterKind(badge: BadgeRow): BoosterKind | null {
+  if (badge.family === "PALABRA_A_PALABRA") {
     return null;
   }
   return badge.level >= 3 ? "PLUS_100" : "PLUS_50";
@@ -378,7 +378,7 @@ export async function recomputeBadgesFor(
         unlocked: allowed.map(({ definition }) => ({
           achievementId: "",
           ...badgeFields(definition),
-          boosterKind: expectedBoosterKind(definition, historical),
+          boosterKind: historical ? null : expectedBoosterKind(definition),
         })),
         revoked: revokes.map(({ id, badge }) => ({
           achievementId: id,
@@ -405,13 +405,13 @@ export async function recomputeBadgesFor(
   });
 }
 
-const specialInput = z.object({
+const specialBadgeInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(300).default(""),
   specialChallengeId: z.string().trim().min(1).nullable().default(null),
   specialOccasionId: z.string().trim().min(1).nullable().default(null),
 });
-export type SpecialBadgeInput = z.infer<typeof specialInput>;
+export type SpecialBadgeInput = z.infer<typeof specialBadgeInputSchema>;
 
 async function approvedAttendees(ctx: CommandContext, occasionId: string): Promise<string[]> {
   const rows = await ctx.tx
@@ -430,11 +430,11 @@ export async function createSpecialBadge(
   input: SpecialBadgeInput,
   context: { termId: string },
 ): Promise<{ id: string }> {
-  const parsed = specialInput.parse(input);
+  const parsed = specialBadgeInputSchema.parse(input);
   if ((parsed.specialChallengeId === null) === (parsed.specialOccasionId === null)) {
     throw new DomainError(t("T-032"));
   }
-  const row = await requireRow(
+  const row = await writtenRow(
     ctx.tx
       .insert(badgeDefinition)
       .values({
@@ -523,7 +523,7 @@ async function termOfSource(ctx: CommandContext, source: SpecialSource): Promise
  * Otorga una edición especial a cada persona, idempotente por el único parcial. Devuelve cuántos
  * logros nuevos escribió.
  */
-export async function awardSpecialBadge(
+async function awardSpecialBadge(
   ctx: CommandContext,
   badgeId: string,
   personIds: string[],
@@ -723,9 +723,9 @@ export async function markSeen(
     );
 }
 
-export interface CollectionLevel {
+interface CollectionLevel {
   badge: BadgeRow;
-  /** El logro más reciente del nivel: vivo o revocado (la UI distingue por `revokedAt`). */
+  /** El de `achievementByBadge`, vivo o revocado (la UI distingue por `revokedAt`). */
   achievement: AchievementRow | null;
   /** Título del hecho que sostiene el nivel (ocasión, reto o día del Wordle); "" si no hay. */
   origin: string;
@@ -737,7 +737,7 @@ export interface CollectionFamily {
   progress: { current: number; next: number | null; level: number };
 }
 
-export interface BadgeCollection {
+interface BadgeCollection {
   families: CollectionFamily[];
   specials: Array<{ badge: BadgeRow; achievement: AchievementRow; origin: string }>;
   featured: Array<{ achievement: AchievementRow; badge: BadgeRow }>;
@@ -750,7 +750,7 @@ export interface BadgeCollection {
   terms: string[];
 }
 
-/** El logro que representa a cada insignia: el vivo o, si no hay, el primero que se revocó. */
+/** El logro que representa a cada insignia: el vivo o, si no hay, el primero de `rows`. */
 function achievementByBadge(rows: AchievementRow[]): Map<string, AchievementRow> {
   const byBadge = new Map<string, AchievementRow>();
   for (const row of rows) {
@@ -993,8 +993,7 @@ export async function listRevokedWithUsedBooster(termId?: string): Promise<
     .orderBy(desc(achievement.revokedAt));
   const people = await getPeopleByIds(rows.map((row) => row.achievement.personId));
   return rows.map((row) => ({
-    achievement: row.achievement,
-    badge: row.badge,
+    ...row,
     personId: row.achievement.personId,
     personName: people.get(row.achievement.personId)?.fullName ?? "",
   }));

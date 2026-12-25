@@ -9,11 +9,11 @@ import { completeTaskAction } from "../actions";
 import { PanelLink } from "./PanelLink";
 import { personHref } from "./person";
 
-export async function TabTareas({ personId }: { personId: string }) {
+export async function TasksTab({ personId }: { personId: string }) {
   const { rows: tasks } = await listTasks({ q: "", personId, page: 1, pageSize: 100 });
-  const [titulo, responsable, vence, estado] = tList("T-459");
-  const [abierta, hecha] = tList("T-460");
-  const [, sinAsignar] = tList("T-463");
+  const [title, assignee, due, status] = tList("T-459");
+  const [open, done] = tList("T-460");
+  const [, unassigned] = tList("T-463");
   return (
     <div className="flex flex-col gap-4">
       <PanelLink href={personHref(personId, "tareas", { accion: "tarea" })}>
@@ -24,7 +24,7 @@ export async function TabTareas({ personId }: { personId: string }) {
       ) : (
         <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
           <table className="admin-data-table w-full text-left text-sm">
-            <TableHead columns={[titulo, responsable, vence, estado]}>
+            <TableHead columns={[title, assignee, due, status]}>
               <th scope="col" className="px-3 py-2">
                 <span className="sr-only">{t("T-462")}</span>
               </th>
@@ -32,18 +32,18 @@ export async function TabTareas({ personId }: { personId: string }) {
             <tbody>
               {tasks.map((item) => (
                 <tr key={item.id} className="border-t border-borde">
-                  <td data-label={titulo} className="px-3 py-2 font-semibold">
+                  <td data-label={title} className="px-3 py-2 font-semibold">
                     {item.title}
                   </td>
-                  <td data-label={responsable} className="px-3 py-2">
-                    {item.assigneeName ?? sinAsignar}
+                  <td data-label={assignee} className="px-3 py-2">
+                    {item.assigneeName ?? unassigned}
                   </td>
-                  <td data-label={vence} className="px-3 py-2">
+                  <td data-label={due} className="px-3 py-2">
                     {item.dueAt ? formatDateTime(item.dueAt) : "—"}
                   </td>
-                  <td data-label={estado} className="px-3 py-2">
-                    <Insignia fondo={item.status === "OPEN" ? "amarillo" : "paper"}>
-                      {item.status === "OPEN" ? abierta : hecha}
+                  <td data-label={status} className="px-3 py-2">
+                    <Insignia background={item.status === "OPEN" ? "amarillo" : "paper"}>
+                      {item.status === "OPEN" ? open : done}
                     </Insignia>
                   </td>
                   <td data-label={t("T-462")} className="px-3 py-2 text-right">

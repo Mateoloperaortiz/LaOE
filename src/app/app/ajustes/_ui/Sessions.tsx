@@ -53,7 +53,9 @@ export function Sessions({
               {formatDateTime(item.lastSeenAt)}
             </td>
             <td className="px-4 py-3 text-right">
-              {item.id === currentId ? <Insignia fondo="amarillo">{thisDevice}</Insignia> : null}
+              {item.id === currentId ? (
+                <Insignia background="amarillo">{thisDevice}</Insignia>
+              ) : null}
             </td>
           </tr>
         ))}

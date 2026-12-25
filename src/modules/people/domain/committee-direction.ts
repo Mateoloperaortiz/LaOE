@@ -353,14 +353,12 @@ export interface RosterScope {
   termId: string;
 }
 
-/** Cómo llega el actor desde `src/app`: `people` no conoce `Permission`. */
 export interface RosterActorContext {
   isAdmin: boolean;
   /** Líder técnico del comité (`COMMITTEE_LEADER`): todas las capacidades sin depender del roster. */
   allCapabilities: boolean;
 }
 
-/** Las capacidades del actor sobre el comité: ADMIN y el líder técnico las tienen todas. */
 async function capabilitiesOn(
   ctx: CommandContext,
   scope: RosterScope,
@@ -389,13 +387,6 @@ async function capabilitiesOn(
   return new Set(rows.flatMap((row) => row.capabilities));
 }
 
-async function committeeName(exec: Executor, committeeId: string): Promise<string> {
-  const row = await requireRow(
-    exec.select({ name: committee.name }).from(committee).where(eq(committee.id, committeeId)),
-  );
-  return row.name;
-}
-
 /** Resuelve las capacidades del actor sobre el comité y exige la pedida (T-2162). */
 async function requireDirection(
   ctx: CommandContext,
@@ -403,7 +394,12 @@ async function requireDirection(
   actor: RosterActorContext,
   capability: CommitteeCapability,
 ): Promise<DirectionActor> {
-  const name = await committeeName(ctx.tx, scope.committeeId);
+  const { name } = await requireRow(
+    ctx.tx
+      .select({ name: committee.name })
+      .from(committee)
+      .where(eq(committee.id, scope.committeeId)),
+  );
   const capabilities = await capabilitiesOn(ctx, scope, actor);
   if (!capabilities.has(capability)) {
     throw new DomainError(t("T-2162", { comité: name }));
@@ -516,12 +512,12 @@ export async function addCommitteeMember(
   if (existing && existing.leftAt === null) {
     throw new DomainError(t("T-2165", { nombre: who.fullName }), "personId");
   }
-  const held = await ctx.tx.$count(
+  const committeeCount = await ctx.tx.$count(
     committeeMembership,
     and(eq(committeeMembership.personId, who.id), liveMembershipIn(scope.termId)),
   );
   const max = await requireConfig("committees.max");
-  if (held >= max) {
+  if (committeeCount >= max) {
     throw new DomainError(t("T-2166", { nombre: who.fullName, max }), "personId");
   }
   await assertRolesAllowed(

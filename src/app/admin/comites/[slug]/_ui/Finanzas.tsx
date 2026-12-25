@@ -35,12 +35,12 @@ import { areaHref } from "./href";
  * Área Finanzas (ADR-059): los presupuestos del año calendario en curso, los contratos y los avales de
  * evento. Los rubros y los montos los fija la junta.
  */
-export async function Finanzas({
+export async function FinanceArea({
   committee,
-  guardado,
+  saved,
 }: {
   committee: InternalCommittee;
-  guardado: string;
+  saved: string;
 }) {
   const { slug } = committee;
   const year = Number.parseInt(todayKey().slice(0, 4), 10);
@@ -50,7 +50,7 @@ export async function Finanzas({
   ]);
   const summaries = await Promise.all(rows.map((row) => getBudgetSummary(row.id)));
   const budgets = summaries.filter((summary) => summary !== null);
-  const done = doneText(guardado);
+  const done = doneText(saved);
 
   return (
     <section aria-label={tList("T-2174")[4]} className="flex flex-col gap-8">
@@ -78,8 +78,8 @@ export async function Finanzas({
   );
 }
 
-function doneText(guardado: string): string | undefined {
-  switch (guardado) {
+function doneText(saved: string): string | undefined {
+  switch (saved) {
     case "compra":
       return t("T-2198");
     case "pago":
@@ -118,7 +118,7 @@ function Budget({
   summary: BudgetSummary;
   approvals: EventApprovalListRow[];
 }) {
-  const [tituloPresupuesto, rubrosTitulo] = tList("T-2190");
+  const [budgetLabel, linesLabel] = tList("T-2190");
   return (
     <section
       aria-labelledby={`presupuesto-${budget.id}`}
@@ -147,7 +147,7 @@ function Budget({
         desistAction={desistPurchaseAction}
         slug={slug}
       />
-      <BudgetLinesTable label={`${rubrosTitulo} ${tituloPresupuesto}`.trim()} lines={lines} />
+      <BudgetLinesTable label={`${linesLabel} ${budgetLabel}`.trim()} lines={lines} />
       {budget.status === "OPEN" ? (
         <div className="grid gap-6 lg:grid-cols-3">
           <PrerequestForm

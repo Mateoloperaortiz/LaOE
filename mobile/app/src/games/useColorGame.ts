@@ -74,32 +74,35 @@ function useWatch(key: string | null) {
 }
 
 export function useColorGame(onSessionExpired: () => void) {
-  const c = useGame("color", onSessionExpired);
+  const controller = useGame("color", onSessionExpired);
   const [revealed, setRevealed] = useState<{ key: string; color: HslColor } | null>(null);
   const [done, setDone] = useState<ColorRunView | null>(null);
   const [mix, setMix] = useState<{ round: string | null; color: HslColor }>({
     round: null,
     color: initialMix,
   });
-  const run = c.day?.open ?? (done?.day === c.day?.day ? done : null) ?? c.day?.credited;
+  const run =
+    controller.day?.open ??
+    (done?.day === controller.day?.day ? done : null) ??
+    controller.day?.credited;
   const current = run ? `${run.id}:${run.round}` : null;
   const fromServer = run?.target;
   useEffect(() => {
     if (current && fromServer) setRevealed({ key: current, color: fromServer });
   }, [current, fromServer]);
-  const target = fromServer ?? (revealed?.key === current ? revealed?.color : null) ?? null;
+  const target = fromServer ?? (revealed?.key === current ? revealed.color : null);
   const { seconds, watched } = useWatch(target ? current : null);
 
   function act(command: "start" | "next" | "submit", input: object) {
-    c.send<ColorResult>(command, { ...input, requestId: randomUUID() }, (result) => {
+    controller.send<ColorResult>(command, { ...input, requestId: randomUUID() }, (result) => {
       if (!result.ok) {
-        c.setMessage(t(colorError[result.reason]));
+        controller.setMessage(t(colorError[result.reason]));
         return;
       }
       const next = result.run;
       const finished = next.status === "FINISHED";
       setDone(finished ? next : null);
-      c.updateDay((day) => ({
+      controller.updateDay((day) => ({
         ...day,
         serverNow: result.serverNow,
         open: finished ? null : next,
@@ -107,12 +110,12 @@ export function useColorGame(onSessionExpired: () => void) {
         credited: finished && next.points > 0 ? next : day.credited,
       }));
       if (!next.target && next.watchUntil && next.results.length < next.round)
-        c.setMessage(t("T-3547"));
+        controller.setMessage(t("T-3547"));
     });
   }
   return {
-    controller: c,
-    locked: c.locked || c.day?.availability !== "AVAILABLE",
+    controller: controller,
+    locked: controller.locked || controller.day?.availability !== "AVAILABLE",
     phase: phaseOf(run, watched ? null : target),
     seconds,
     answer: mix.round === current ? mix.color : initialMix,

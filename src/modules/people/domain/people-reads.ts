@@ -91,8 +91,6 @@ export async function searchPeople(q: string, limit = 8): Promise<PersonRef[]> {
   return rows.map(named);
 }
 
-// Lecturas para participación (ADR-035): se resuelven fuera de la transacción del check-in.
-
 interface MembershipRef {
   status: MembershipStatus;
   firstTermId: string;
@@ -302,8 +300,6 @@ export async function listMemberRefsByStatus(
   }));
 }
 
-// Lecturas para permanencia (ADR-036): el roster del término con la condición de cada persona.
-
 export interface TermRosterRow {
   personId: string;
   status: MembershipStatus;
@@ -331,7 +327,7 @@ export async function listTermRoster(
   personIds?: string[],
   exec: Executor = getDb(),
 ): Promise<TermRosterRow[]> {
-  if (personIds && personIds.length === 0) {
+  if (personIds?.length === 0) {
     return [];
   }
   const personTerm = alias(membershipTerm, "person_term");
@@ -497,8 +493,6 @@ export async function listMembershipStatuses(
     .where(inArray(person.id, ids));
   return new Map(rows.map((row) => [row.id, { fullName: row.fullName ?? "", status: row.status }]));
 }
-
-// Lecturas para comunicaciones: a quién y a qué correo escribirle.
 
 interface MailingRef {
   id: string;

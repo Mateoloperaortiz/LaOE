@@ -23,7 +23,6 @@ type AssemblyRequirementRow = typeof assemblyRequirement.$inferSelect;
 
 interface TermLike {
   id: string;
-  semester: number;
   requiredOrdinaryAssemblies: number;
 }
 

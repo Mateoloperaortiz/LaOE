@@ -195,7 +195,7 @@ function StaffForm({
   );
 }
 
-export function ImportarPersonal({ competitionId, action, labels }: Props) {
+export function ImportStaff({ competitionId, action, labels }: Props) {
   const [state, submit, pending] = useSheetAction(
     action,
     IMPORT_STAFF_IDLE,

@@ -9,7 +9,7 @@ export function TeamParticipations({
   items: readonly {
     groupId: string;
     label: string;
-    evaluation: "PENDING" | "GOOD" | "INSUFFICIENT";
+    evaluation: (typeof EVALUATIONS)[number];
   }[];
   term: string;
 }) {

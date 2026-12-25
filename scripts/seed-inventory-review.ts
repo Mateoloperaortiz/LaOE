@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { open, realpath } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createId } from "@paralleldrive/cuid2";
 import { count, eq, inArray, sql } from "drizzle-orm";
@@ -91,19 +91,15 @@ const ACCOUNTS = [
 ] as const;
 
 async function accessDestination(args: string[]): Promise<string> {
-  if (args.length !== 2 || args[0] !== "--access-file" || !args[1] || !isAbsolute(args[1]))
+  const [flag, path] = args;
+  if (args.length !== 2 || flag !== "--access-file" || !path || !isAbsolute(path))
     throw new Error("Indica --access-file con una ruta absoluta privada fuera del repo.");
   const root = await realpath(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
-  const parent = await realpath(dirname(args[1]));
+  const parent = await realpath(dirname(path));
   const location = relative(root, parent);
-  if (
-    location === "" ||
-    (!location.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) &&
-      !isAbsolute(location) &&
-      location !== "..")
-  )
-    throw new Error("El archivo de accesos debe quedar fuera del repo.");
-  return resolve(parent, args[1].split(/[\\/]/).at(-1) ?? "");
+  const insideRepo = location !== ".." && !location.startsWith(`..${sep}`) && !isAbsolute(location);
+  if (insideRepo) throw new Error("El archivo de accesos debe quedar fuera del repo.");
+  return resolve(parent, path.split(/[\\/]/).at(-1) ?? "");
 }
 
 function semesterAt(day: string) {
@@ -315,7 +311,7 @@ async function seedBase(accounts: Account[], editionStart: Date): Promise<Review
     if (!termId || !firstTermId) throw new Error("Faltan semestres de revisión.");
     seedStage = "privacy";
     await seedPrivacy(tx);
-    const [group] = await tx
+    const [reviewCommittee] = await tx
       .insert(committee)
       .values({
         slug: "comite-demostracion",
@@ -324,15 +320,15 @@ async function seedBase(accounts: Account[], editionStart: Date): Promise<Review
         publicationStatus: "PUBLISHED",
       })
       .returning({ id: committee.id });
-    if (!group) throw new Error("No se pudo crear el comité ficticio.");
+    if (!reviewCommittee) throw new Error("No se pudo crear el comité ficticio.");
     seedStage = "people";
-    const place = { committeeId: group.id, termId, firstTermId, joinedAt: now };
+    const place = { committeeId: reviewCommittee.id, termId, firstTermId, joinedAt: now };
     const people = {} as ReviewBase["people"];
     for (const entry of accounts) people[entry.key] = await seedAccount(tx, entry, place);
     await seedWarehouse(tx, termId, people.vp, people.cml);
     seedStage = "macroevent";
     const editionId = await seedEdition(tx, editionStart);
-    return { people, committeeId: group.id, termId, editionId };
+    return { people, committeeId: reviewCommittee.id, termId, editionId };
   });
 }
 
@@ -416,7 +412,7 @@ async function reserveReview(
  *  transacciones de una conexión remota terminen dentro de unos milisegundos. */
 async function startReservations(ids: string[]) {
   const fixtureWindow = {
-    startsAt: new Date(Date.now() - 300000),
+    startsAt: new Date(Date.now() - 5 * 60_000),
     endsAt: new Date(Date.now() + 6 * HOUR),
   };
   await runCommand(SYSTEM_ACTOR, async (ctx) => {

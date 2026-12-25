@@ -478,9 +478,6 @@
   .heroPhoto {
     aspect-ratio: 1.7;
   }
-  .heroPhoto img {
-    object-position: 50% 42%;
-  }
   .heroPhoto figcaption {
     right: 0.625rem;
     bottom: 0.625rem;
@@ -525,7 +522,6 @@
   }
   .endnote {
     gap: 0.5rem;
-    font-size: 0.6875rem;
   }
   .viewerContent {
     padding-inline: 0.75rem;

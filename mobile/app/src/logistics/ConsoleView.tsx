@@ -47,7 +47,7 @@ function AttendanceProjection({
   close: ReactNode;
 }) {
   const { counts } = attendance.live;
-  const present = (
+  const presentCount = (
     <Label kind="title">
       {counts[0]?.value ?? 0} {t("T-5003")}
     </Label>
@@ -56,7 +56,7 @@ function AttendanceProjection({
     return (
       <>
         {code}
-        {present}
+        {presentCount}
         {close}
       </>
     );
@@ -65,7 +65,7 @@ function AttendanceProjection({
       first={code}
       second={
         <Card>
-          {present}
+          {presentCount}
           <Counts counts={counts} />
           {close}
         </Card>
@@ -118,7 +118,15 @@ function Projector({
 }
 
 /** Lado del QR: en tableta cabe en su tarjeta ya medida; en el teléfono, en la ventana. */
-function codeSize(window: number, card: number, presenting: boolean) {
+function codeSize({
+  window,
+  card,
+  presenting,
+}: {
+  window: number;
+  card: number;
+  presenting: boolean;
+}) {
   if (isTabletDevice) return Math.min(Math.max(80, (card || 256) - 68), presenting ? 380 : 256);
   return Math.max(90, Math.min(window - (presenting ? 100 : 142), presenting ? 380 : 232));
 }
@@ -139,7 +147,7 @@ export function ConsoleView({ data, reload }: { data: ConsolePanelData; reload: 
   const code = (
     <AttendanceCode
       attendance={attendance}
-      size={codeSize(width, cardWidth, false)}
+      size={codeSize({ window: width, card: cardWidth, presenting: false })}
       measure={setCardWidth}
     />
   );
@@ -155,7 +163,7 @@ export function ConsoleView({ data, reload }: { data: ConsolePanelData; reload: 
       code={
         <AttendanceCode
           attendance={attendance}
-          size={codeSize(width, projectorWidth, true)}
+          size={codeSize({ window: width, card: projectorWidth, presenting: true })}
           measure={setProjectorWidth}
         />
       }

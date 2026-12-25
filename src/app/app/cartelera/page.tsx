@@ -4,13 +4,15 @@ import { listMemberAnnouncements } from "@/modules/content";
 import { requireActor } from "@/modules/identity";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { Vacio } from "../_ui/Vacio";
+import { EmptyMessage } from "../_ui/Vacio";
 import { AnnouncementList } from "./AnnouncementList";
 
 export const metadata: Metadata = { title: t("T-301") };
 const PAGE_SIZE = 12;
 
-export default async function CarteleraPage({ searchParams }: PageProps<"/app/cartelera">) {
+export default async function MemberAnnouncementsPage({
+  searchParams,
+}: PageProps<"/app/cartelera">) {
   await requireActor("/app/cartelera");
   const requested = Number(single((await searchParams).pagina));
   const page = Number.isInteger(requested) && requested > 0 && requested <= 100000 ? requested : 1;
@@ -22,7 +24,7 @@ export default async function CarteleraPage({ searchParams }: PageProps<"/app/ca
       {rows.length ? (
         <AnnouncementList announcements={rows.slice(0, PAGE_SIZE)} />
       ) : (
-        <Vacio texto={t("T-5308")} />
+        <EmptyMessage text={t("T-5308")} />
       )}
       {page > 1 || rows.length > PAGE_SIZE ? (
         <nav className="flex justify-between gap-4" aria-label={t("T-301")}>

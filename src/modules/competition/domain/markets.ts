@@ -22,9 +22,9 @@ import { idField, inCompetition, openCompetition, writableCompetition } from "./
 import { HUB_TERMS_VERSION, HubBetError, type HubSession } from "./hub-pure";
 
 // Apuestas de The Games (ADR-091): puntos virtuales en un libro propio, cuyo saldo suma a la tabla
-// general (ADR-104), apuestas que abre el operador y registra con el código del equipo, reparto por bolsa y un
-// solo pago por apuesta. El capitán también apuesta desde el hub con su sesión (ADR-096), con el
-// mismo núcleo.
+// general. Las abre el operador y las registra con el código del equipo; el capitán también apuesta
+// desde el hub con su sesión. La bolsa se reparte entre los que aciertan y cada apuesta se paga una
+// sola vez.
 
 async function lockedMarket(ctx: CommandContext, competitionId: string, marketId: string) {
   return requireRow(
@@ -71,8 +71,8 @@ export async function grantStartingCredits(
   actor: CompetitionActor,
   competitionId: string,
 ): Promise<{ granted: number }> {
-  const row = await openCompetition(ctx, actor, competitionId);
-  if (row.startingCredits === null || row.startingCredits <= 0) {
+  const { startingCredits } = await openCompetition(ctx, actor, competitionId);
+  if (startingCredits === null || startingCredits <= 0) {
     throw new DomainError(t("T-2790"));
   }
   const teams = await ctx.tx
@@ -89,7 +89,7 @@ export async function grantStartingCredits(
         competitionId,
         teamId: team.id,
         kind: "GRANT" as const,
-        amount: row.startingCredits ?? 0,
+        amount: startingCredits,
         createdById: actor.personId,
       })),
     )
@@ -99,7 +99,7 @@ export async function grantStartingCredits(
     action: "competition.credits.grant",
     entityType: "competition",
     entityId: competitionId,
-    after: { amount: row.startingCredits, teams: inserted.length },
+    after: { amount: startingCredits, teams: inserted.length },
   });
   return { granted: inserted.length };
 }
@@ -110,7 +110,7 @@ const marketInputSchema = z.object({
   matchupId: idField.nullable().default(null),
   closesAt: z.coerce.date().nullable().default(null),
 });
-export type MarketInput = z.input<typeof marketInputSchema>;
+type MarketInput = z.input<typeof marketInputSchema>;
 
 export async function createMarket(
   ctx: CommandContext,
@@ -208,7 +208,7 @@ const betInputSchema = z.object({
   stake: z.coerce.number().int().min(1).max(1_000_000),
   code: z.string().trim().min(1).max(20),
 });
-export type BetInput = z.input<typeof betInputSchema>;
+type BetInput = z.input<typeof betInputSchema>;
 
 export type PlaceBetResult =
   | { ok: true; betId: string; balance: number }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./public-team-pure";
+import type { BaseKind, Outcome } from "./scoring-pure";
 
 // La vitrina pública de The Games (ADR-090): lo que lee dias.oeeafit.com. JSON versionado, sin datos
 // personales ni ids de persona, validado antes de salir. La única excepción son los nombres de los
@@ -8,7 +9,7 @@ import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./public-te
 
 export const SHOWCASE_VERSION = 1;
 
-const standingRow = publicTeamSchema.extend({
+const standingRowSchema = publicTeamSchema.extend({
   rank: z.number().int(),
   points: z.number().int(),
   played: z.number().int(),
@@ -17,7 +18,7 @@ const standingRow = publicTeamSchema.extend({
   losses: z.number().int(),
 });
 
-const rotation = z.object({
+const rotationSchema = z.object({
   day: z.union([z.literal(1), z.literal(2)]),
   number: z.number().int(),
   status: z.enum(["PENDING", "ACTIVE", "CLOSED"]),
@@ -49,12 +50,12 @@ export const showcaseSchema = z.object({
     days: z.object({ 1: z.iso.date().nullable(), 2: z.iso.date().nullable() }),
   }),
   standings: z.object({
-    overall: z.array(standingRow),
-    day1: z.array(standingRow),
-    day2: z.array(standingRow),
+    overall: z.array(standingRowSchema),
+    day1: z.array(standingRowSchema),
+    day2: z.array(standingRowSchema),
   }),
-  currentRotation: rotation.nullable(),
-  nextRotation: rotation.nullable(),
+  currentRotation: rotationSchema.nullable(),
+  nextRotation: rotationSchema.nullable(),
   announcements: z.array(
     z.object({
       id: z.string(),
@@ -123,12 +124,12 @@ interface ShowcaseSource {
       startsAt: Date | null;
       endsAt: Date | null;
       matchups: ReadonlyArray<{
-        base: { name: string; kind: "NORMAL" | "MACRO"; location: string | null };
+        base: { name: string; kind: BaseKind; location: string | null };
         teamA: { id: string };
         teamB: { id: string };
-        outcome: "A_WIN" | "B_WIN" | "DRAW" | null;
+        outcome: Outcome | null;
         /** Con poderes, el resultado oficial (ADR-098); la vitrina publica este. */
-        official?: "A_WIN" | "B_WIN" | "DRAW" | null;
+        official?: Outcome | null;
       }>;
     } | null
   >;

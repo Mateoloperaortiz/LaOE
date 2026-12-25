@@ -45,7 +45,7 @@ function MissingGroup({
 }
 
 function MemberActions({ context, member }: { context: MacroContext; member: Member }) {
-  const quitar = tList("T-748")[1];
+  const removeLabel = tList("T-748")[1];
   const hidden = { personId: member.personId };
   return (
     <div className="flex flex-col items-start gap-3">
@@ -104,9 +104,9 @@ function MemberActions({ context, member }: { context: MacroContext; member: Mem
         <AdminSubmitButton
           className="min-h-11 min-w-11 text-sm underline"
           type="submit"
-          aria-label={`${quitar} · ${member.name}`}
+          aria-label={`${removeLabel} · ${member.name}`}
         >
-          {quitar}
+          {removeLabel}
         </AdminSubmitButton>
       </MacroForm>
     </div>
@@ -146,10 +146,10 @@ function MemberItem({
 }
 
 function AddMemberForm({ context, members }: { context: MacroContext; members: MemberRef[] }) {
-  const agregar = tList("T-748")[0];
+  const addLabel = tList("T-748")[0];
   return (
     <MacroForm context={context} operation="add-member" className="flex max-w-xl flex-col gap-3">
-      <MemberSelect members={members} name="personId" label={agregar} />
+      <MemberSelect members={members} name="personId" label={addLabel} />
       <Areas slug={context.slug} />
       {context.area !== "gap" ? <p className="text-sm text-tinta-suave">{t("T-2378")}</p> : null}
       <label className="flex min-h-11 cursor-pointer items-center gap-3 py-2 font-semibold">
@@ -158,7 +158,7 @@ function AddMemberForm({ context, members }: { context: MacroContext; members: M
       </label>
       <p className="text-sm text-tinta-suave">{t("T-2382")}</p>
       <AdminSubmitButton className="boton-secundario self-start" type="submit">
-        {agregar}
+        {addLabel}
       </AdminSubmitButton>
     </MacroForm>
   );

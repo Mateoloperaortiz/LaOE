@@ -24,10 +24,6 @@ export interface PreferencesView extends PreferenceFlags {
   updatedAt: Date | null;
 }
 
-function newToken(): string {
-  return randomBytes(24).toString("base64url");
-}
-
 function toFlags(row: typeof notificationPreference.$inferSelect): PreferenceFlags {
   return {
     emailCampaigns: row.emailCampaigns,
@@ -61,7 +57,9 @@ export async function getPreferences(personId: string): Promise<PreferencesView>
 export async function listPreferencesFor(
   personIds: string[],
 ): Promise<Map<string, PreferenceFlags>> {
-  const result = new Map<string, PreferenceFlags>();
+  const result = new Map<string, PreferenceFlags>(
+    personIds.map((personId) => [personId, { ...DEFAULT_PREFERENCES }]),
+  );
   if (personIds.length === 0) {
     return result;
   }
@@ -71,11 +69,6 @@ export async function listPreferencesFor(
     .where(inArray(notificationPreference.personId, personIds));
   for (const row of rows) {
     result.set(row.personId, toFlags(row));
-  }
-  for (const personId of personIds) {
-    if (!result.has(personId)) {
-      result.set(personId, { ...DEFAULT_PREFERENCES });
-    }
   }
   return result;
 }
@@ -98,7 +91,7 @@ export async function ensureUnsubscribeToken(
   }
   await exec
     .insert(notificationPreference)
-    .values({ personId, unsubscribeToken: newToken() })
+    .values({ personId, unsubscribeToken: randomBytes(24).toString("base64url") })
     .onConflictDoNothing({ target: notificationPreference.personId });
   return readToken();
 }

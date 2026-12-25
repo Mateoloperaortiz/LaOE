@@ -1,7 +1,7 @@
 import type { CommitteeResult, CriterionResult } from "@/modules/permanence";
 
-// La ruta de permanencia de Mi OE (plan maestro §7, ola 2): cada criterio de un comité es una parada
-// con su estado, y la meta es el umbral. Lógica pura, para probarla sin pantalla.
+// La ruta de permanencia de Mi OE (plan maestro §7): cada criterio de un comité es una parada con su
+// estado, y la meta es el umbral.
 
 export const STOP_STATES = ["done", "progress", "todo", "closed"] as const;
 type StopState = (typeof STOP_STATES)[number];
@@ -9,10 +9,7 @@ type StopState = (typeof STOP_STATES)[number];
 /** Margen para comparar puntos con decimales sin que un redondeo cambie el estado. */
 const EPSILON = 0.005;
 
-/**
- * El estado de una parada: lograda si ya sumó todo su peso; cerrada si no lo sumó y ya no queda nada
- * por sumar; en camino si lleva algo; por hacer si no lleva nada y todavía se puede.
- */
+/** `closed` es la que no sumó todo su peso y ya no tiene de dónde sumarlo. */
 export function stopState(
   criterion: Pick<CriterionResult, "achieved" | "weight" | "remaining">,
 ): StopState {

@@ -88,10 +88,10 @@ export function useInventoryRequest(data: InventoryPanelData, reload: () => void
     reason,
     setReason,
     amounts,
-    add: (item: string, n: number, max: number) =>
+    add: (itemId: string, delta: number, max: number) =>
       setAmounts((prev) => ({
         ...prev,
-        [item]: Math.min(max, Math.max(0, (prev[item] ?? 0) + n)),
+        [itemId]: Math.min(max, Math.max(0, (prev[itemId] ?? 0) + delta)),
       })),
     total,
     filter,
@@ -123,7 +123,7 @@ export function useInventoryRequest(data: InventoryPanelData, reload: () => void
           lateReason: reason,
           lines: JSON.stringify(lines),
         },
-        () => reload(),
+        reload,
       );
     },
   };

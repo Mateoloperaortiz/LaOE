@@ -42,7 +42,7 @@ export function listMarketingDirectors(
 
 /** Direcciones elegibles para formación, incluso en codirección (ADR-222). */
 export async function marketingParticipants(termId: string, exec: Executor = getDb()) {
-  const committees = await exec
+  const committeeDirectors = await exec
     .selectDistinct({ id: person.id })
     .from(committeeRoleAssignment)
     .innerJoin(
@@ -52,7 +52,7 @@ export async function marketingParticipants(termId: string, exec: Executor = get
     .innerJoin(person, eq(person.id, committeeRoleAssignment.personId))
     .innerJoin(membership, eq(membership.personId, person.id))
     .where(directsMarketing(termId));
-  const editions = await exec
+  const macroeventDirectors = await exec
     .selectDistinct({ id: person.id })
     .from(appointment)
     .innerJoin(person, eq(person.id, appointment.personId))
@@ -65,5 +65,8 @@ export async function marketingParticipants(termId: string, exec: Executor = get
         isEligible,
       ),
     );
-  return { committee: committees.map((row) => row.id), macro: editions.map((row) => row.id) };
+  return {
+    committee: committeeDirectors.map((row) => row.id),
+    macro: macroeventDirectors.map((row) => row.id),
+  };
 }

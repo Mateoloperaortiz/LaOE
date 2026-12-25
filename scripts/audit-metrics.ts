@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { positionalLabelCounts } from "./lib/label-position-metrics";
@@ -9,7 +9,7 @@ import {
   tableNamesWritten,
   unguardedConcurrencyTests,
 } from "./lib/test-suite-metrics";
-import { nodesIn, parse } from "./lib/ts-source";
+import { nodesIn, parse, type TextFile } from "./lib/ts-source";
 
 // Línea base de la auditoría de código (docs/auditoria-codigo-2026-09-19.md, tramo V0). Solo lee: imprime
 // una tabla Markdown con las métricas que cada tramo de refactor debe mover. Se corre al cerrar un tramo
@@ -22,26 +22,14 @@ const RAW_ELEMENTS = ["input", "select", "table", "button"];
 // fuera de `tests/integration`: el conteo de insert sueltos no tiene que apartarla.
 const TEST_EMPTYING = "tests/integration/db.ts";
 
-interface SourceFile {
-  path: string;
-  text: string;
+interface SourceFile extends TextFile {
   lines: number;
 }
 
-function walk(dir: string, out: string[] = []): string[] {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) {
-      walk(full, out);
-    } else if (/\.(ts|tsx|mts)$/.test(name) && full !== GENERATED) {
-      out.push(full);
-    }
-  }
-  return out;
-}
-
 function load(dir: string): SourceFile[] {
-  return walk(dir)
+  return readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .map((name) => join(dir, name))
+    .filter((path) => /\.(ts|tsx|mts)$/.test(path) && path !== GENERATED)
     .sort()
     .map((path) => {
       const text = readFileSync(path, "utf8");

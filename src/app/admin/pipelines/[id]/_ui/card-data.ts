@@ -54,7 +54,6 @@ export async function loadCardDetail(card: Card) {
   };
 }
 
-/** A qué semestre y a qué comités se puede dar de alta. */
 export async function loadAdmissionChoices(now: Date) {
   const [committees, term] = await Promise.all([listCommitteesForSelection(), getCurrentTerm(now)]);
   return { committees, term };

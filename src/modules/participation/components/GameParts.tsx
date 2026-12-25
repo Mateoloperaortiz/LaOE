@@ -11,7 +11,7 @@ type RewardTableProps = {
 /** Tabla de premios de un juego: la condición a la izquierda y los puntos a la derecha. */
 export function RewardTable({ caption, headings, rows, className }: RewardTableProps) {
   const [conditionHeading, ...pointHeadings] = headings;
-  const cell = (column: number) =>
+  const cellClass = (column: number) =>
     `py-2 text-right ${column < pointHeadings.length - 1 ? "pr-3" : ""}`;
   return (
     <table className={className}>
@@ -22,7 +22,7 @@ export function RewardTable({ caption, headings, rows, className }: RewardTableP
             {conditionHeading}
           </th>
           {pointHeadings.map((heading, column) => (
-            <th key={heading} scope="col" className={cell(column)}>
+            <th key={heading} scope="col" className={cellClass(column)}>
               {heading}
             </th>
           ))}
@@ -39,7 +39,7 @@ export function RewardTable({ caption, headings, rows, className }: RewardTableP
             </th>
             {points.map((value, column) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: las columnas son fijas.
-              <td key={column} className={`${cell(column)} tabular-nums`}>
+              <td key={column} className={`${cellClass(column)} tabular-nums`}>
                 {value}
               </td>
             ))}
@@ -65,7 +65,6 @@ export function GameHeader({ titleId, title, description }: HeaderProps) {
 
 type RulesProps = Pick<RewardTableProps, "headings" | "rows"> & {
   title: string;
-  /** Cómo se juega. */
   howTo: string;
   /** Qué premia la casa. */
   prize: string;

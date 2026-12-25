@@ -49,22 +49,29 @@ export async function getFieldDay(roles: AdminAreaRoles) {
         pageSize: QUICK_REQUESTS,
       })
     : { rows: [], total: 0 };
-  // Entregar y recibir inventario (ADR-168, ADR-191): lo que empieza hoy o ya empezó sin
-  // entregarse, y lo que vence hoy o ya se venció sin volver.
-  const finDeHoy = new Date(`${today}T23:59:59-05:00`);
-  const inventario = roles.operatesInventory ? await listReservations(actor.personId) : [];
-  const porEntregar = inventario.filter(
-    (row) => row.status === "CONFIRMED" && row.startsAt <= finDeHoy,
+  // Lo atrasado también cuenta: lo que ya empezó sin entregarse y lo que ya se venció sin volver.
+  const endOfToday = new Date(`${today}T23:59:59-05:00`);
+  const reservations = roles.operatesInventory ? await listReservations(actor.personId) : [];
+  const toHandOver = reservations.filter(
+    (row) => row.status === "CONFIRMED" && row.startsAt <= endOfToday,
   );
-  const porRecibir = inventario.filter((row) => row.status === "OUT" && row.endsAt <= finDeHoy);
-  const openOnes = operable.filter((item) => item.status === "OPEN");
-  const onlyOpen = openOnes.length === 1 ? openOnes[0] : undefined;
+  const toReceive = reservations.filter((row) => row.status === "OUT" && row.endsAt <= endOfToday);
+  const openOccasions = operable.filter((item) => item.status === "OPEN");
+  const onlyOpen = openOccasions.length === 1 ? openOccasions[0] : undefined;
   const nothing =
     operable.length === 0 &&
     excuses.rows.length === 0 &&
     roles.competitions.length === 0 &&
-    porEntregar.length === 0 &&
-    porRecibir.length === 0;
+    toHandOver.length === 0 &&
+    toReceive.length === 0;
 
-  return { operable, counts, excuses, porEntregar, porRecibir, onlyOpen, nothing };
+  return {
+    operable,
+    counts,
+    excuses,
+    porEntregar: toHandOver,
+    porRecibir: toReceive,
+    onlyOpen,
+    nothing,
+  };
 }

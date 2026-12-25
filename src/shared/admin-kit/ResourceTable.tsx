@@ -208,17 +208,18 @@ export function ResourceTable<Row extends { id: string }>({
                   />
                 </td>
               ) : null}
-              {columns.map((column) => (
-                <td
-                  key={column.key}
-                  data-label={column.label}
-                  className={`admin-table-cell px-4 py-3 ${column.className ?? ""}`}
-                >
-                  {inlineCell?.(row, column, <Cell value={column.render(row)} />) ?? (
-                    <Cell value={column.render(row)} />
-                  )}
-                </td>
-              ))}
+              {columns.map((column) => {
+                const display = <Cell value={column.render(row)} />;
+                return (
+                  <td
+                    key={column.key}
+                    data-label={column.label}
+                    className={`admin-table-cell px-4 py-3 ${column.className ?? ""}`}
+                  >
+                    {inlineCell?.(row, column, display) ?? display}
+                  </td>
+                );
+              })}
               {hasActions ? (
                 <td data-label={t("T-1426")} className="admin-table-actions px-4 py-3">
                   <RowControls

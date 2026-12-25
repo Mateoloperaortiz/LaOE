@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
 import { loadPermanence } from "@/app/_reads/permanence";
 import { requireActor } from "@/modules/identity";
-import { Desglose } from "@/modules/permanence/components/Desglose";
+import { PermanenceBreakdown } from "@/modules/permanence/components/Desglose";
 import { hasProjection, visibleNotices } from "@/modules/permanence/components/projection";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { NoTerm } from "../_ui/NoTerm";
 import { TermForm } from "../_ui/TermForm";
-import { Vacio } from "../_ui/Vacio";
+import { EmptyMessage } from "../_ui/Vacio";
 import { History } from "./_ui/History";
 import { Notices } from "./_ui/Notices";
 import { PendingSteps } from "./_ui/PendingSteps";
-import { Ruta } from "./_ui/Ruta";
+import { PermanenceRoute } from "./_ui/Ruta";
 import { Sanctions } from "./_ui/Sanctions";
 
 // Permanencia del miembro (ADR-036): el resultado por comité se calcula en vivo mientras el semestre
@@ -20,7 +20,7 @@ import { Sanctions } from "./_ui/Sanctions";
 
 export const metadata: Metadata = { title: t("T-110") };
 
-export default async function PermanenciaPage({ searchParams }: PageProps<"/app/permanencia">) {
+export default async function PermanencePage({ searchParams }: PageProps<"/app/permanencia">) {
   const actor = await requireActor("/app/permanencia");
   const search = await searchParams;
   const loaded = await loadPermanence(actor.personId, single(search.semestre));
@@ -65,9 +65,11 @@ export default async function PermanenciaPage({ searchParams }: PageProps<"/app/
       <Sanctions sanctions={sanctions} suspendedUntil={suspendedUntil} />
       {pendingSteps.length > 0 ? <PendingSteps steps={pendingSteps} /> : null}
 
-      {projected.length > 0 ? <Ruta results={projected} committeeNames={committeeNames} /> : null}
+      {projected.length > 0 ? (
+        <PermanenceRoute results={projected} committeeNames={committeeNames} />
+      ) : null}
       {result ? (
-        <Desglose
+        <PermanenceBreakdown
           result={result}
           closed={closed}
           committeeNames={committeeNames}
@@ -76,7 +78,7 @@ export default async function PermanenciaPage({ searchParams }: PageProps<"/app/
           voice="self"
         />
       ) : (
-        <Vacio texto={t("T-548")} />
+        <EmptyMessage text={t("T-548")} />
       )}
       {history.length > 0 ? <History interactions={history} /> : null}
       <p className="text-sm text-tinta-suave">

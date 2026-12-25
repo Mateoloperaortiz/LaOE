@@ -10,6 +10,7 @@ import { actorContext, requireStepUp } from "@/app/_lib/actor";
 import { formChecked, formLines, formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import {
+  ATTENDANCE_LISTS,
   CHECK_IN_STATUSES,
   cancelOccasionAs,
   canOpenOccasion,
@@ -30,9 +31,8 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { recordHostScan } from "./scan";
 
-// Acciones de la consola y del modo anfitrión (ADR-035): viven en src/app porque componen identity
-// (actor, permisos, step-up, carnet) y participation. Aprobar, rechazar, anular y cancelar son de
-// ADMIN; abrir (solo sin puntos), cerrar, registrar y el código rotativo también del líder.
+// Quién puede qué (ADR-035): aprobar, rechazar, anular y cancelar son de ADMIN; abrir (solo sin
+// puntos), cerrar, registrar, el código rotativo y las consultas de la asamblea, también del líder.
 
 /** La pantalla a la que se vuelve: la consola, o el modo anfitrión si el formulario salió de allá. */
 function screenOf(id: string, back = ""): string {
@@ -106,7 +106,6 @@ export async function decideAction(formData: FormData): Promise<void> {
   const checkInId = idSchema.parse(formData.get("checkInId"));
   const decision = decisionSchema.parse(formData.get("decision"));
   const seenStatus = seenStatusSchema.parse(formData.get("seen"));
-  // Desde el modo anfitrión (ADR-168) la decisión vuelve allá; por defecto, a la consola.
   const screen = screenOf(id, formText(formData, "back"));
   const { context } = await adminOperator(id, screen);
   await run(
@@ -140,7 +139,7 @@ export async function approveAllAction(formData: FormData): Promise<void> {
   });
 }
 
-const attendanceChoiceSchema = z.enum(["FULL", "FIRST", "SECOND"]);
+const attendanceChoiceSchema = z.enum(["FULL", ...ATTENDANCE_LISTS]);
 
 export async function registerAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("occasionId"));
@@ -181,7 +180,7 @@ export async function rotatingAction(formData: FormData): Promise<void> {
   });
 }
 
-/** El lector del carnet (client component) llama a esta acción con el token y recibe el resultado. */
+/** La llama el lector del carnet, que muestra el resultado sin salir de la pantalla. */
 export async function scanAction(
   occasionId: string,
   token: string,
@@ -194,7 +193,6 @@ export async function scanAction(
   return result;
 }
 
-// El modo asamblea (ADR-180): quien opera la asamblea crea, abre y cierra sus consultas.
 export async function createPollAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("occasionId"));
   const screen = screenOf(id);

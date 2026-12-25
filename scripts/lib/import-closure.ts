@@ -38,9 +38,12 @@ function erasedImport(clause: ts.ImportClause | undefined): boolean {
   if (!clause) return false;
   if (clause.isTypeOnly) return true;
   const { name, namedBindings } = clause;
-  return !name && !!namedBindings && ts.isNamedImports(namedBindings)
-    ? onlyTypes(namedBindings.elements)
-    : false;
+  return (
+    !name &&
+    !!namedBindings &&
+    ts.isNamedImports(namedBindings) &&
+    onlyTypes(namedBindings.elements)
+  );
 }
 
 /** Si el compilador borra ese `export … from`. */
@@ -77,7 +80,7 @@ function runtimeSpecifiers(file: TextFile): (string | null)[] {
 function localTarget(from: string, specifier: string): string | null {
   if (specifier.startsWith("@/")) return `src/${specifier.slice(2)}`;
   if (!specifier.startsWith(".")) return null;
-  return posix.normalize(posix.join(posix.dirname(from), specifier));
+  return posix.join(posix.dirname(from), specifier);
 }
 
 /**
@@ -89,7 +92,7 @@ function localTarget(from: string, specifier: string): string | null {
 export function importClosure(
   files: TextFile[],
   entries: string[],
-  leaves: Iterable<string> = [],
+  leaves: Iterable<string>,
 ): ImportClosure {
   const byPath = new Map(files.map((file) => [file.path, file]));
   const known = new Set(leaves);

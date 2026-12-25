@@ -12,7 +12,7 @@ import { STATUS_CODES, statusLabel } from "@/modules/people/admin";
 import { ElectionGuidance } from "@/modules/people/components/ElectionGuidance";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import type { TermRow } from "@/modules/terms";
-import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
 import { namedOptions, optionsOf, termOptions } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
@@ -32,8 +32,6 @@ import { END_REASONS } from "./etiquetas";
 import { type PanelFrame, PersonPanel } from "./PersonPanel";
 import { fullName, MAX_COMMITTEES, type Person } from "./person";
 
-// Los paneles de la membresía: alta, estado, baja, reactivación, comités, condición, cargos y premios.
-
 type Membership = NonNullable<Person360["membership"]>;
 
 /** Para elegir, los comités vivos más los que la persona ya tiene (ADR-073). */
@@ -43,8 +41,8 @@ function selectableCommittees(my: MyMembershipView) {
 
 /** El motivo de una excepción de la junta a las inhabilidades. */
 function OverrideField({ id }: { id: string }) {
-  const [excepcion, ayuda] = tList("T-2283");
-  return <TextField id={id} label={excepcion} help={ayuda} name="overrideReason" />;
+  const [label, help] = tList("T-2283");
+  return <TextField id={id} label={label} help={help} name="overrideReason" />;
 }
 
 export function StatusPanel({
@@ -89,8 +87,8 @@ export function EndPanel({
   person: Person;
   policyReady: boolean;
 }) {
-  const motivos = tLabels("T-436", END_REASONS);
-  const [galeria, contacto] = tList("T-437");
+  const reasonLabels = tLabels("T-436", END_REASONS);
+  const [galleryLabel, contactLabel] = tList("T-437");
   return (
     <PersonPanel
       frame={frame}
@@ -107,18 +105,18 @@ export function EndPanel({
         required
         defaultValue=""
         blank="—"
-        options={optionsOf(END_REASONS, motivos)}
+        options={optionsOf(END_REASONS, reasonLabels)}
       />
-      <Casilla
+      <AdminCheckbox
         id="campo-memorialConsent"
         name="memorialConsent"
-        label={galeria}
+        label={galleryLabel}
         disabled={!policyReady}
       />
-      <Casilla
+      <AdminCheckbox
         id="campo-contactConsent"
         name="contactConsent"
-        label={contacto}
+        label={contactLabel}
         disabled={!policyReady}
       />
       {policyReady ? null : <PrivacyPolicyNotice admin />}
@@ -181,7 +179,7 @@ export async function AdmitPanel({
       <p className="text-sm">
         {term
           ? t("T-984", {
-              nombre: `${person.firstName} ${person.lastName}`.trim(),
+              nombre: fullName(person),
               término: term.code,
               min: 1,
               max: MAX_COMMITTEES,
@@ -218,9 +216,15 @@ export async function CommitteesPanel({
     >
       <input type="hidden" name="termId" value={term.id} />
       {rows.map((row, index) => {
-        const n = index + 1;
+        const position = index + 1;
         return (
-          <CommitteeFields key={n} n={n} row={row} committees={committeeOptions} roles={roles} />
+          <CommitteeFields
+            key={position}
+            position={position}
+            row={row}
+            committees={committeeOptions}
+            roles={roles}
+          />
         );
       })}
       <OverrideField id="campo-override-comites" />
@@ -230,57 +234,57 @@ export async function CommitteesPanel({
 
 /** Un puesto del formulario de comités. Los nombres `role{n}-CODIGO` y `co{n}-CODIGO` los lee la action. */
 function CommitteeFields({
-  n,
+  position,
   row,
   committees,
   roles,
 }: {
-  n: number;
+  position: number;
   row: MyMembershipView["committees"][number] | null;
   committees: FilterOption[];
   roles: CommitteeRoleRow[];
 }) {
-  const [comite, cargo, transferencia] = tList("T-450");
-  const mine = new Map(row?.roles.map((role) => [role.roleCode, role]));
+  const [committeeLabel, roleLabel, transferLabel] = tList("T-450");
+  const held = new Map(row?.roles.map((role) => [role.roleCode, role]));
   const offered = roles.filter(
-    (role) => role.code !== "MIEMBRO" && (!role.retired || mine.has(role.code)),
+    (role) => role.code !== "MIEMBRO" && (!role.retired || held.has(role.code)),
   );
   return (
     <fieldset className="flex flex-col gap-3 rounded-xl border border-borde p-3">
-      <legend className="eyebrow px-1 text-xs">{n}</legend>
+      <legend className="eyebrow px-1 text-xs">{position}</legend>
       <SelectField
-        id={`campo-committeeId${n}`}
-        label={comite}
-        name={`committeeId${n}`}
+        id={`campo-committeeId${position}`}
+        label={committeeLabel}
+        name={`committeeId${position}`}
         defaultValue={row?.committeeId ?? ""}
         blank="—"
         options={committees}
       />
       <fieldset className="flex flex-col gap-2">
-        <legend className="eyebrow px-1 text-xs">{cargo}</legend>
+        <legend className="eyebrow px-1 text-xs">{roleLabel}</legend>
         {offered.map((role) => (
           <div key={role.code} className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <Casilla
-              id={`campo-role${n}-${role.code}`}
-              name={`role${n}-${role.code}`}
+            <AdminCheckbox
+              id={`campo-role${position}-${role.code}`}
+              name={`role${position}-${role.code}`}
               label={role.label}
-              defaultChecked={mine.has(role.code)}
+              defaultChecked={held.has(role.code)}
             />
             {role.isLeadership ? (
-              <Casilla
-                id={`campo-co${n}-${role.code}`}
-                name={`co${n}-${role.code}`}
+              <AdminCheckbox
+                id={`campo-co${position}-${role.code}`}
+                name={`co${position}-${role.code}`}
                 label={t("T-2153")}
-                defaultChecked={mine.get(role.code)?.coDirector ?? false}
+                defaultChecked={held.get(role.code)?.coDirector ?? false}
               />
             ) : null}
           </div>
         ))}
       </fieldset>
-      <Casilla
-        id={`campo-transferredIn${n}`}
-        name={`transferredIn${n}`}
-        label={transferencia}
+      <AdminCheckbox
+        id={`campo-transferredIn${position}`}
+        name={`transferredIn${position}`}
+        label={transferLabel}
         defaultChecked={row?.transferredIn ?? false}
       />
     </fieldset>
@@ -299,7 +303,7 @@ export function ProbationPanel({
   terms: TermRow[];
   term: TermRow | null;
 }) {
-  const [enPrueba, comité] = tList("T-449");
+  const [probationLabel, committeeLabel] = tList("T-449");
   const current = data.probation.filter(
     (item) => item.termId === term?.id && item.committeeId === null,
   );
@@ -325,26 +329,26 @@ export function ProbationPanel({
       />
       <SelectField
         id="campo-committeeId-condicion"
-        label={comité}
+        label={committeeLabel}
         name="committeeId"
         defaultValue=""
         blank={t("T-2207")}
         options={[...personCommittees].map(([value, label]) => ({ value, label }))}
       />
-      <Casilla
+      <AdminCheckbox
         id="campo-probation"
         name="probation"
-        label={enPrueba}
+        label={probationLabel}
         defaultChecked={current.some((item) => item.probation)}
       />
-      <Casilla
+      <AdminCheckbox
         id="campo-reportAsVeteran"
         name="reportAsVeteran"
         label={t("T-2262")}
         help={t("T-5219")}
         defaultChecked={current.some((item) => item.reportAsVeteran)}
       />
-      <Casilla
+      <AdminCheckbox
         id="campo-academicVerified"
         name="academicVerified"
         label={t("T-2313")}
@@ -372,13 +376,13 @@ export async function AppointmentPanel({
 }) {
   const committees = await selectableCommittees(my);
   const kinds = tLabels("T-444", APPOINTMENT_KINDS);
-  const [agregar] = tList("T-447");
+  const [add] = tList("T-447");
   return (
     <PersonPanel
       frame={frame}
-      title={agregar}
+      title={add}
       action={addAppointmentAction}
-      submit={agregar}
+      submit={add}
       intro={<ElectionGuidance board />}
     >
       <SelectField
@@ -408,7 +412,7 @@ export async function AppointmentPanel({
         options={namedOptions(committees)}
       />
       <TextField id="campo-title-cargo" label={t("T-445")} name="title" />
-      <Casilla id="campo-grantBoard" name="grantBoard" label={t("T-446")} />
+      <AdminCheckbox id="campo-grantBoard" name="grantBoard" label={t("T-446")} />
       <OverrideField id="campo-override-cargo" />
     </PersonPanel>
   );
@@ -424,18 +428,18 @@ export function AwardPanel({
   my: MyMembershipView;
   terms: TermRow[];
 }) {
-  const [titulo, categoria, otorgar] = tList("T-2321");
-  const categorias = tLabels("T-2320", OE_AWARDS);
+  const [title, category, grant] = tList("T-2321");
+  const awardLabels = tLabels("T-2320", OE_AWARDS);
   return (
-    <PersonPanel frame={frame} title={titulo} action={grantAwardAction} submit={otorgar}>
+    <PersonPanel frame={frame} title={title} action={grantAwardAction} submit={grant}>
       <SelectField
         id="campo-award"
-        label={categoria}
+        label={category}
         name="award"
         required
         defaultValue=""
         blank="—"
-        options={optionsOf(OE_AWARDS, categorias)}
+        options={optionsOf(OE_AWARDS, awardLabels)}
       />
       <SelectField
         id="campo-termId-premio"

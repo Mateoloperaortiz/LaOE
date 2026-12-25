@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /** ADR-130: cada petición vuelve a autorizar; la URL del bucket nunca viaja al navegador. */
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: RouteContext<"/api/fotos/[id]">) {
   const denied = await galleryAccessDenied();
   if (denied) return denied;
   const { id } = await params;

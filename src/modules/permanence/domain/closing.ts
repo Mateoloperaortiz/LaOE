@@ -295,7 +295,7 @@ export const decisionInputSchema = z.object({
 });
 type DecisionInput = z.infer<typeof decisionInputSchema>;
 
-/** Confirmar y aplicar exigen los puntos cerrados (decisión de Mateo del 2026-09-04) y un término abierto. */
+/** Confirmar y aplicar exigen los puntos cerrados y la permanencia abierta. */
 async function requireClosable(termId: string) {
   const term = requireFound(await getTerm(termId));
   if (!term.pointsClosedAt) {

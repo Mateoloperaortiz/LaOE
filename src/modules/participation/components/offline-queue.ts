@@ -14,9 +14,7 @@ export interface QueuedScan {
   at: number;
 }
 
-export interface RejectedScan {
-  token: string;
-  at: number;
+export interface RejectedScan extends QueuedScan {
   message: string;
 }
 
@@ -85,7 +83,7 @@ export function enqueueScan(queue: QueuedScan[], token: string, at: number): Que
   return [...queue, { token, at }].slice(-OFFLINE_QUEUE_MAX);
 }
 
-/** Quita de la cola lo que ya subió. */
+/** Quita de la cola una lectura que la casa ya respondió, registrada o no. */
 export function dequeue(queue: QueuedScan[], token: string): QueuedScan[] {
   return queue.filter((item) => item.token !== token);
 }

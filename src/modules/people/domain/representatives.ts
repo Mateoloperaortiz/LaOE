@@ -77,7 +77,7 @@ export async function setRepresentative(
       .from(membership)
       .where(eq(membership.personId, input.personId))
       .for("share");
-    const [seat] = await ctx.tx
+    const [committeeMember] = await ctx.tx
       .select({ id: committeeMembership.id })
       .from(committeeMembership)
       .where(
@@ -88,7 +88,7 @@ export async function setRepresentative(
         ),
       )
       .for("share");
-    if (member?.status !== "ACTIVE" || !seat) {
+    if (member?.status !== "ACTIVE" || !committeeMember) {
       throw new DomainError(t("T-2255"), "personId");
     }
     // Una persona ocupa un solo rol: si era el otro, lo deja.

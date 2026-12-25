@@ -1,9 +1,10 @@
 import { posix } from "node:path";
 import { z } from "zod";
+import { GALLERY_HASH, GALLERY_SLUG } from "@/modules/content/domain/gallery-pure";
 
 const GALLERY_WIDTHS = [480, 960, 1600, 2400] as const;
 export const GALLERY_PREPARATION_VERSION = 1;
-const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
+const sha256 = z.string().regex(GALLERY_HASH);
 const positive = z.number().int().positive();
 
 export class GalleryImportError extends Error {}
@@ -47,7 +48,7 @@ export const preparedPhotoSchema = z.object({
 export type PreparedPhoto = z.infer<typeof preparedPhotoSchema>;
 
 const albumSchema = z.object({
-  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  slug: z.string().regex(GALLERY_SLUG),
   title: z.string().min(1),
   caption: z.string(),
   sortOrder: z.number().int().nonnegative(),
@@ -59,7 +60,7 @@ export const preparationSchema = z.object({
   version: z.literal(GALLERY_PREPARATION_VERSION),
   sourceRoot: z.string(),
   collection: z.object({
-    slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    slug: z.string().regex(GALLERY_SLUG),
     title: z.string().min(1),
     description: z.string(),
   }),
@@ -191,7 +192,7 @@ export function galleryVariantWidths(width: number): number[] {
 }
 
 export function galleryObjectKey(collection: string, hash: string, width: number): string {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(collection) || !/^[a-f0-9]{64}$/.test(hash)) {
+  if (!GALLERY_SLUG.test(collection) || !GALLERY_HASH.test(hash)) {
     throw new GalleryImportError("Colección o SHA256 inválidos para una clave privada");
   }
   return `fotos/${collection}/${hash}/w${width}.webp`;

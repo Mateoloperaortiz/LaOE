@@ -3,10 +3,9 @@ import type { CommandContext } from "@/db/tx";
 import { committeeMembership, committeeRepresentative } from "../schema";
 import { endRoles, type MembershipRef } from "./committee-role-assignments";
 
-// Cierre de una pertenencia a un comité (ADR-118): un solo sitio sella `leftAt`, cierra los cargos
-// vivos y retira la representación ante la Asamblea Directiva. Lo usan todos los caminos que
-// cierran una pertenencia: el cambio de comités, la salida por el cierre de permanencia, la baja y
-// la anonimización. No recalcula las asambleas ya cerradas.
+// Todo lo que cierra una pertenencia a un comité pasa por acá (ADR-118): sella `leftAt`, cierra los
+// cargos vivos y retira la representación ante la Asamblea Directiva. No recalcula las asambleas ya
+// cerradas.
 
 export async function closeCommitteeMembership(
   ctx: CommandContext,
@@ -24,7 +23,7 @@ export async function closeCommitteeMembership(
     entityId: row.personId,
     after: { termId: row.termId, committeeId: row.committeeId, effectiveAt: now.toISOString() },
   });
-  const retired = await ctx.tx
+  const removed = await ctx.tx
     .delete(committeeRepresentative)
     .where(
       and(
@@ -34,7 +33,7 @@ export async function closeCommitteeMembership(
       ),
     )
     .returning({ role: committeeRepresentative.role });
-  for (const { role } of retired) {
+  for (const { role } of removed) {
     // Misma acción que un nombramiento: el historial del rol se lee de corrido.
     await ctx.audit({
       action: "committee-representative.set",

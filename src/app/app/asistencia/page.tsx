@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { requireActor } from "@/modules/identity";
-import { LectorAsistencia } from "@/modules/participation/components/LectorAsistencia";
+import { CheckInReader } from "@/modules/participation/components/LectorAsistencia";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { buttonClass } from "@/shared/ui/Button";
@@ -8,7 +8,7 @@ import { IdIcon } from "@/shared/ui/icons/IdIcon";
 import { QrcodeIcon } from "@/shared/ui/icons/QrcodeIcon";
 
 // «Asistencia», el botón central de Mi OE (ADR-160): leer el QR de la ocasión, que abre la pantalla
-// de registro de siempre (`/a/<id público>`, con su código rotativo si lo pide), o mostrar el
+// de registro (`/a/<id público>`, con su código rotativo si lo pide), o mostrar el
 // carnet para que quien registra lo escanee. No lista ocasiones con enlace directo: el QR es la
 // prueba de que la persona está ahí, y saltárselo cambiaría cómo se valida un registro.
 
@@ -16,14 +16,14 @@ export const metadata: Metadata = { title: tList("T-5052")[2] };
 
 export default async function AttendancePage() {
   await requireActor("/app/asistencia");
-  const [, , asistencia] = tList("T-5052");
+  const [, , title] = tList("T-5052");
   const [qrTitle, qrText] = tList("T-5054");
   const [carnetTitle, carnetText, carnetLink] = tList("T-5056");
   const [scan, stop, upload] = tList("T-5059");
   return (
     <div className="member-attendance mx-auto grid max-w-5xl items-start gap-5 md:grid-cols-2 md:gap-7">
       <header className="flex flex-col gap-1 md:col-span-2">
-        <h1 className="titulo-pantalla">{asistencia}</h1>
+        <h1 className="titulo-pantalla">{title}</h1>
         <p className="text-tinta-secundaria">{t("T-5053")}</p>
       </header>
       <section
@@ -35,7 +35,7 @@ export default async function AttendancePage() {
           {qrTitle}
         </h2>
         <p className="text-secundario text-tinta-secundaria">{qrText}</p>
-        <LectorAsistencia
+        <CheckInReader
           labels={{
             scan,
             stop,

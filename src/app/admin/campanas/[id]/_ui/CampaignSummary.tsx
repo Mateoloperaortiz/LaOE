@@ -23,10 +23,10 @@ export function CampaignSummary({
         <Link href="/admin/campanas">{t("T-1123")}</Link>
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <BarraTitulo nivel="h1" color="azul" className="self-start">
+        <BarraTitulo level="h1" color="azul" className="self-start">
           {campaign.name}
         </BarraTitulo>
-        <Insignia fondo={campaign.status === "SENT" ? "azul" : "amarillo"}>
+        <Insignia background={campaign.status === "SENT" ? "azul" : "amarillo"}>
           {campaignStatusLabel(campaign.status)}
         </Insignia>
       </div>

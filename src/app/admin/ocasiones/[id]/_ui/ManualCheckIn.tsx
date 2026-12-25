@@ -61,9 +61,7 @@ export function ManualCheckIn({
         <LabeledField label={t("T-599")}>
           <input name="q" defaultValue={q} className={inputClass} />
         </LabeledField>
-        <AdminSubmitButton type="submit" className="boton-secundario">
-          {t("T-250")}
-        </AdminSubmitButton>
+        <AdminSubmitButton className="boton-secundario">{t("T-250")}</AdminSubmitButton>
       </ActionForm>
       <FoundPeople q={q} people={results}>
         {(item) => (
@@ -78,7 +76,7 @@ export function ManualCheckIn({
               hidden={{ occasionId: occasion.id, personId: item.id, back: "consola" }}
             >
               {isAssembly ? <AttendanceChoice /> : null}
-              <AdminSubmitButton type="submit" className="boton-primario min-h-9 px-4 py-1 text-sm">
+              <AdminSubmitButton className="boton-primario min-h-9 px-4 py-1 text-sm">
                 {register}
               </AdminSubmitButton>
             </RecordForm>

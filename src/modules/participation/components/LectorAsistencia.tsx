@@ -2,12 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { checkInPathFrom } from "@/shared/lib/occasion-public-id";
-import { LectorCarnet } from "./LectorCarnet";
+import { QrReader } from "./LectorCarnet";
 
-// El lector de «Asistencia» en Mi OE (ADR-160): lee el QR que muestra el anfitrión y abre la
-// pantalla de registro de siempre, `/a/<id público>`, en esta misma casa. No registra nada: el
-// registro, el código rotativo y sus estados siguen en esa pantalla. Un QR que no es de una ocasión
-// se rechaza con su mensaje y la cámara sigue leyendo.
+// El lector de «Asistencia» en Mi OE (ADR-160): lee el QR que muestra el anfitrión y abre su pantalla
+// de registro, `/a/<id público>`. No registra nada: el registro, el código rotativo y sus estados son
+// de esa pantalla.
 
 type Labels = {
   scan: string;
@@ -20,11 +19,11 @@ type Labels = {
   notOccasion: string;
 };
 
-export function LectorAsistencia({ labels }: { labels: Labels }) {
+export function CheckInReader({ labels }: { labels: Labels }) {
   const router = useRouter();
   const { notOccasion, ...reader } = labels;
   return (
-    <LectorCarnet
+    <QrReader
       labels={reader}
       onScan={async (token) => {
         const path = checkInPathFrom(token, window.location.origin);

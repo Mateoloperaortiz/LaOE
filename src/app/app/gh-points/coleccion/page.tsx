@@ -8,32 +8,30 @@ import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { controlClass } from "@/shared/ui/field-class";
 import { LabeledControl } from "@/shared/ui/LabeledField";
-import { Vacio } from "../../_ui/Vacio";
+import { EmptyMessage } from "../../_ui/Vacio";
 import { requireGamification } from "../_ui/require-gamification";
 import { unseenCards } from "../unseen-cards";
 import { FamilySection } from "./_ui/FamilySection";
 import { SpecialBadges } from "./_ui/SpecialBadges";
 import { markSeenAction } from "./actions";
 
-// La colección del miembro (ADR-067): cada familia con sus tres niveles, el progreso sobre toda la
-// historia, las ediciones especiales y el diálogo de desbloqueo de lo que todavía no vio. El filtro
-// por semestre limita los logros mostrados, no la cuenta.
+// El filtro por semestre limita los logros que se muestran, no el progreso (ADR-067).
 
 export const metadata: Metadata = { title: t("T-2471") };
 
-export default async function ColeccionPage({
+export default async function CollectionPage({
   searchParams,
 }: PageProps<"/app/gh-points/coleccion">) {
   const actor = await requireActor("/app/gh-points/coleccion");
   await requireGamification();
   const params = await searchParams;
-  const semester = single(params.semestre);
-  const [collection, termCode] = await Promise.all([
-    collectionFor(actor.personId, { termId: semester || null }),
+  const termId = single(params.semestre);
+  const [collection, termCodes] = await Promise.all([
+    collectionFor(actor.personId, { termId: termId || null }),
     termCodesById(),
   ]);
-  const back = `/app/gh-points/coleccion${semester ? `?semestre=${semester}` : ""}`;
-  const hasAny =
+  const back = `/app/gh-points/coleccion${termId ? `?semestre=${termId}` : ""}`;
+  const hasAchievements =
     collection.specials.length > 0 ||
     collection.families.some((family) => family.levels.some((level) => level.achievement !== null));
 
@@ -46,13 +44,13 @@ export default async function ColeccionPage({
         <p className="text-sm text-tinta-suave">{t("T-2494")}</p>
       </header>
       {collection.terms.length > 0 ? (
-        <ActionForm key={semester} method="get" className="member-filter">
+        <ActionForm key={termId} method="get" className="member-filter">
           <LabeledControl id="semestre" label={t("T-2489")}>
-            <select id="semestre" name="semestre" defaultValue={semester} className={controlClass}>
+            <select id="semestre" name="semestre" defaultValue={termId} className={controlClass}>
               <option value="">{t("T-2490")}</option>
               {collection.terms.map((id) => (
                 <option key={id} value={id}>
-                  {termCode.get(id) ?? id}
+                  {termCodes.get(id) ?? id}
                 </option>
               ))}
             </select>
@@ -67,7 +65,9 @@ export default async function ColeccionPage({
           {t("T-2493")}
         </p>
       ) : null}
-      {!hasAny ? <Vacio texto={t("T-2500")} elemento="estrella" color="text-oe-blue" /> : null}
+      {!hasAchievements ? (
+        <EmptyMessage text={t("T-2500")} element="estrella" color="text-oe-blue" />
+      ) : null}
       {collection.families.map((family) => (
         <FamilySection key={family.family} family={family} back={back} />
       ))}

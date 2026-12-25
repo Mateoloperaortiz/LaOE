@@ -59,7 +59,6 @@ function rowStyle({ row, section, first, last }: RowLine, surface: string, borde
   };
 }
 
-/** Una fila del servidor. */
 export function ScreenRow({
   line,
   reader,
@@ -93,7 +92,7 @@ export function ScreenRow({
         {row.emblem && <Emblem emblem={row.emblem} />}
         {row.avatar && row.image && <PrivateImage path={row.image} label={row.title} avatar />}
         <RowText row={row} tones={tones} titleKind={reader && !interactive ? "body" : "card"} />
-        {busy && busy === row.action?.id ? (
+        {busy === row.action?.id ? (
           <ActivityIndicator color={c.action} />
         ) : (
           interactive && <Icon name="ChevronRight" color={tones.icon} />

@@ -80,9 +80,7 @@ export function ResourceRows({
         )}
         inlineCell={(row, column, display) => {
           const fieldName = resource.inlineEdit?.[column.key];
-          const field = fieldName
-            ? inlineFields.find((item) => item.name === fieldName)
-            : undefined;
+          const field = inlineFields.find((item) => item.name === fieldName);
           if (!field) return null;
           return (
             <InlineEditCell

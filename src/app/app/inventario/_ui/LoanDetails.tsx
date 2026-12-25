@@ -7,7 +7,7 @@ export function LoanDetails({
 }: {
   row: Awaited<ReturnType<typeof listLoanApprovals>>[number];
 }) {
-  const l = tList("T-5189");
+  const labels = tList("T-5189");
   const purpose = tLabels("T-5220", LOAN_PURPOSES)[row.purpose];
   return (
     <div className="grid gap-2">
@@ -19,21 +19,21 @@ export function LoanDetails({
         {row.eventStartsOn} – {row.eventEndsOn}
       </p>
       <p>
-        {l[10]} · {formatDateTime(row.startsAt)}
+        {labels[10]} · {formatDateTime(row.startsAt)}
         <br />
         {tList("T-5194")[0]} · {formatDateTime(loanEnd(row))}
       </p>
       <p className="whitespace-pre-wrap">
-        {l[12]} · {row.minutes}
+        {labels[12]} · {row.minutes}
       </p>
       {row.supportingRecord && (
         <p>
-          {l[13]} · {row.supportingRecord}
+          {labels[13]} · {row.supportingRecord}
         </p>
       )}
       {row.lateReason && (
         <p>
-          {l[14]} · {row.lateReason}
+          {labels[14]} · {row.lateReason}
         </p>
       )}
       <ul>

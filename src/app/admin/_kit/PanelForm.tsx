@@ -26,7 +26,7 @@ export function PanelForm({
   title,
   closeHref,
   action,
-  hidden = {},
+  hidden,
   submit = t("T-253"),
   warm = false,
   disabled = false,

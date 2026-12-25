@@ -112,8 +112,6 @@ export const COMPLIANCE_STATES = [
   "NO_CUMPLE",
 ] as const;
 
-const state = z.enum(COMPLIANCE_STATES);
-
 export const committeeResultSchema: z.ZodType<CommitteeResult> = z.object({
   committeeId: z.string(),
   transferredIn: z.boolean(),
@@ -124,7 +122,7 @@ export const committeeResultSchema: z.ZodType<CommitteeResult> = z.object({
   total: z.number(),
   remaining: z.number(),
   margin: z.number(),
-  state,
+  state: z.enum(COMPLIANCE_STATES),
   finalState: z.enum(["CUMPLE", "PRUEBA", "NO_CUMPLE"]),
   criteria: z.array(criterionSchema),
 });

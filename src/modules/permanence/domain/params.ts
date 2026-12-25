@@ -45,7 +45,7 @@ const CATEGORIES = [
   "SOCIAL",
   "OTHER",
 ] as const satisfies readonly OccasionCategory[];
-const KINDS = [
+const OCCASION_KINDS = [
   "ACTIVITY",
   "ASSEMBLY",
   "EDITION_SESSION",
@@ -58,7 +58,7 @@ const RULE_KEY = /^[a-z0-9-]{2,40}$/;
 const occasionFilterSchema = z
   .object({
     category: z.enum(CATEGORIES).optional(),
-    kind: z.enum(KINDS).optional(),
+    kind: z.enum(OCCASION_KINDS).optional(),
     committee: z.enum(COMMITTEE_FILTERS).default("ANY"),
     occasionIds: z.array(z.string().min(1)).max(20).optional(),
     newMembersOnly: z.enum(NEW_MEMBERS_FILTERS).default("ANY"),
@@ -83,17 +83,17 @@ export const groupParamsSchema = z
     /** Otros tipos de grupo que también cumplen el criterio (ADR-071); un código fijo los ignora. */
     alsoCounts: z.array(z.enum(WORK_GROUP_KINDS)).max(5).default([]),
   })
-  .superRefine((p, ctx) => {
-    if (p.mode === "PER_GROUP" && !p.perGroup) {
+  .superRefine((params, ctx) => {
+    if (params.mode === "PER_GROUP" && !params.perGroup) {
       ctx.addIssue({ code: "custom", message: "per-group", path: ["perGroup"] });
     }
-    if (p.mode === "TIERS" && (!p.tiers || p.tiers.length === 0)) {
+    if (params.mode === "TIERS" && (!params.tiers || params.tiers.length === 0)) {
       ctx.addIssue({ code: "custom", message: "tiers", path: ["tiers"] });
     }
-    if (p.alsoCounts.includes(p.groupKind)) {
+    if (params.alsoCounts.includes(params.groupKind)) {
       ctx.addIssue({ code: "custom", message: "also-counts-propio", path: ["alsoCounts"] });
     }
-    if (new Set(p.alsoCounts).size !== p.alsoCounts.length) {
+    if (new Set(params.alsoCounts).size !== params.alsoCounts.length) {
       ctx.addIssue({ code: "custom", message: "also-counts-repetido", path: ["alsoCounts"] });
     }
   });
@@ -141,7 +141,7 @@ interface RuleBase {
 export type Rule = RuleBase & RuleSpec;
 
 function paramsSchemaFor(computation: Computation): z.ZodType<Record<string, unknown>> {
-  return PARAMS_SCHEMAS[computation] as unknown as z.ZodType<Record<string, unknown>>;
+  return PARAMS_SCHEMAS[computation];
 }
 
 export function parseParams(computation: Computation, raw: unknown): RuleSpec {
@@ -149,7 +149,7 @@ export function parseParams(computation: Computation, raw: unknown): RuleSpec {
   return { computation, params: parsed } as RuleSpec;
 }
 
-/** Lo que se escribe desde el editor: la clave, el peso, a quién aplica, el cálculo y sus parámetros. */
+/** Lo que se escribe desde el editor. */
 export const ruleInputSchema = z
   .object({
     key: z.string().trim().regex(RULE_KEY),

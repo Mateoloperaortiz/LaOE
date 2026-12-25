@@ -21,7 +21,8 @@ import { ADMIN_EMAIL, demoEmail, HOUR } from "./lib/seed-common";
 
 const BASE = "http://localhost:3000";
 const CODE = "123456";
-const MEMBER = demoEmail(1);
+const PUSH_TIMEOUT_MS = 90_000;
+const MEMBER_EMAIL = demoEmail(1);
 
 interface Shown {
   title: string;
@@ -47,19 +48,15 @@ async function shownNotifications(page: Page): Promise<Shown[]> {
   });
 }
 
-async function waitForNotification(
-  page: Page,
-  matches: (n: Shown) => boolean,
-  timeoutMs: number,
-): Promise<{ notification: Shown; seconds: number }> {
+async function waitForNotification(page: Page, matches: (n: Shown) => boolean): Promise<Shown> {
   const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
+  while (Date.now() - start < PUSH_TIMEOUT_MS) {
     const found = (await shownNotifications(page)).find(matches);
-    if (found) return { notification: found, seconds: (Date.now() - start) / 1000 };
+    if (found) return found;
     await page.waitForTimeout(1000);
   }
   throw new Error(
-    `sin notificación tras ${timeoutMs / 1000}s: ${JSON.stringify(await shownNotifications(page))}`,
+    `sin notificación tras ${PUSH_TIMEOUT_MS / 1000}s: ${JSON.stringify(await shownNotifications(page))}`,
   );
 }
 
@@ -70,7 +67,7 @@ function secondsSince(start: number): number {
 
 /** Entra como el miembro y activa las notificaciones del navegador en Ajustes. */
 async function activatePush(page: Page): Promise<void> {
-  await login(page, MEMBER);
+  await login(page, MEMBER_EMAIL);
   await page.goto(`${BASE}/app/ajustes`);
   await page.evaluate(() => navigator.serviceWorker.ready);
   logger.info({ permission: await page.evaluate(() => Notification.permission) }, "permiso");
@@ -91,7 +88,7 @@ async function activatePush(page: Page): Promise<void> {
     )
     .first();
   await outcome.waitFor({ timeout: 45_000 }).catch(() => {});
-  logger.info({ panel: (await outcome.textContent().catch(() => null)) ?? null }, "panel");
+  logger.info({ panel: await outcome.textContent().catch(() => null) }, "panel");
   const probe = await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.ready;
     const sub = await registration.pushManager.getSubscription();
@@ -147,26 +144,24 @@ async function checkNoticePush(
   const row = adminPage.getByRole("row", { name: /Anuncio de prueba: así se ve la cartelera/ });
   const start = Date.now();
   await row.getByRole("button", { name: "Avisar por push", exact: true }).click();
-  const { notification } = await waitForNotification(
-    memberPage,
-    (n) => /Anuncio de prueba/.test(n.title),
-    90_000,
+  const notification = await waitForNotification(memberPage, (n) =>
+    /Anuncio de prueba/.test(n.title),
   );
   logger.info({ seconds: secondsSince(start), ...notification }, "anuncio → notificación");
 }
 
 /** Una ocasión abierta con encuesta, a la que el miembro asistió y sin invitación previa. */
 async function openSurveyOccasion(db: Db, memberId: string): Promise<string> {
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, "2026-2"));
+  const [currentTerm] = await db.select({ id: term.id }).from(term).where(eq(term.code, "2026-2"));
   const [survey] = await db
     .select({ id: form.id })
     .from(form)
     .where(eq(form.slug, "encuesta-actividad"));
-  if (!current || !survey) throw new Error("falta el término o el formulario de encuesta");
+  if (!currentTerm || !survey) throw new Error("falta el término o el formulario de encuesta");
   const now = Date.now();
   const values = {
     publicId: "demopush01",
-    termId: current.id,
+    termId: currentTerm.id,
     title: "Push de prueba con encuesta",
     category: "TALK" as const,
     points: 5,
@@ -177,21 +172,21 @@ async function openSurveyOccasion(db: Db, memberId: string): Promise<string> {
     closedAt: null,
     surveyFormId: survey.id,
   };
-  const [occ] = await db
+  const [openOccasion] = await db
     .insert(occasion)
     .values(values)
     .onConflictDoUpdate({ target: occasion.publicId, set: values })
     .returning({ id: occasion.id });
-  if (!occ) throw new Error("sin ocasión");
-  await db.delete(occasionSurveyInvite).where(eq(occasionSurveyInvite.occasionId, occ.id));
+  if (!openOccasion) throw new Error("sin ocasión");
+  await db.delete(occasionSurveyInvite).where(eq(occasionSurveyInvite.occasionId, openOccasion.id));
   await db
     .delete(message)
-    .where(and(eq(message.personId, memberId), eq(message.dedupeKey, `survey:${occ.id}`)));
+    .where(and(eq(message.personId, memberId), eq(message.dedupeKey, `survey:${openOccasion.id}`)));
   await db
     .insert(checkIn)
-    .values({ occasionId: occ.id, personId: memberId, status: "APPROVED", source: "HOST" })
+    .values({ occasionId: openOccasion.id, personId: memberId, status: "APPROVED", source: "HOST" })
     .onConflictDoNothing();
-  return occ.id;
+  return openOccasion.id;
 }
 
 /** Al cerrar la ocasión llega T-191, y su URL abre la encuesta. */
@@ -199,11 +194,7 @@ async function checkSurveyPush(db: Db, memberId: string, page: Page): Promise<vo
   const occasionId = await openSurveyOccasion(db, memberId);
   const start = Date.now();
   await closeOccasionAs(SYSTEM_ACTOR, occasionId);
-  const { notification } = await waitForNotification(
-    page,
-    (n) => /Push de prueba/.test(n.title),
-    90_000,
-  );
+  const notification = await waitForNotification(page, (n) => /Push de prueba/.test(n.title));
   logger.info({ seconds: secondsSince(start), ...notification }, "encuesta → notificación");
   const url = notification.data?.url ?? "";
   await page.goto(`${BASE}${url}`);
@@ -216,7 +207,10 @@ async function checkSurveyPush(db: Db, memberId: string, page: Page): Promise<vo
 
 async function main(): Promise<void> {
   const db = getDb();
-  const [member] = await db.select({ id: person.id }).from(person).where(eq(person.email, MEMBER));
+  const [member] = await db
+    .select({ id: person.id })
+    .from(person)
+    .where(eq(person.email, MEMBER_EMAIL));
   if (!member) throw new Error("falta oe.demo.01");
   const ownSubscriptions = eq(pushSubscription.personId, member.id);
   await db.delete(pushSubscription).where(ownSubscriptions);

@@ -11,7 +11,7 @@ interface PresentationSnapshot {
   counts: Record<string, number>;
 }
 
-export function PresentacionOcasion({
+export function OccasionPresentation({
   occasionId,
   initial,
   labels,
@@ -20,19 +20,19 @@ export function PresentacionOcasion({
   initial: PresentationSnapshot;
   labels: { scan: string; registered: string };
 }) {
-  const data = useLiveData(`/api/ocasiones/${occasionId}/vivo`, initial);
-  const registered = (data.counts.APPROVED ?? 0) + (data.counts.PENDING ?? 0);
+  const snapshot = useLiveData(`/api/ocasiones/${occasionId}/vivo`, initial);
+  const registered = (snapshot.counts.APPROVED ?? 0) + (snapshot.counts.PENDING ?? 0);
   return (
     <div className="presentacion-qr">
       <div
         className="presentacion-qr-imagen"
         // El SVG lo arma el servidor con la dirección de registro (ADR-035): no trae nada del usuario.
         // biome-ignore lint/security/noDangerouslySetInnerHtml: SVG del QR generado en el servidor.
-        dangerouslySetInnerHTML={{ __html: data.qrSvg }}
+        dangerouslySetInnerHTML={{ __html: snapshot.qrSvg }}
       />
       <div className="flex flex-col gap-6">
         <p className="presentacion-titulo">{labels.scan}</p>
-        {data.code ? <p className="presentacion-codigo">{data.code.value}</p> : null}
+        {snapshot.code ? <p className="presentacion-codigo">{snapshot.code.value}</p> : null}
         <p aria-live="polite">
           <span className="presentacion-cifra">{registered}</span> {labels.registered}
         </p>

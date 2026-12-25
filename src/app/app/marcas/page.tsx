@@ -24,8 +24,8 @@ import { CommitmentDetail } from "./CommitmentDetail";
 const path = "/app/marcas";
 const labels = tLabels("T-5563", BRAND_STATUSES);
 const [create, back, , showAll, expired, empty, help] = tList("T-5565");
-const fields = tList("T-5566");
-const sections = tList("T-5582");
+const [committeeLabel] = tList("T-5566");
+const [, , , noResults] = tList("T-5582");
 const [, , choose, all, filter, any, state] = tList("T-5581");
 const tones = {
   PENDING: "neutral",
@@ -44,18 +44,18 @@ function StatusBadge({ status }: { status: Board["rows"][number]["status"] }) {
 
 function BoardFilters({
   committees,
-  committee,
+  committeeId,
   status,
 }: {
   committees: Board["committees"];
-  committee: string;
+  committeeId: string;
   status: string;
 }) {
   return (
     <form method="get" action={path} className="flex flex-wrap items-end gap-3">
       {committees.length > 1 && (
-        <Field id="comite" label={fields[0]} className="flex-1 basis-48">
-          <Select id="comite" name="comite" defaultValue={committee}>
+        <Field id="comite" label={committeeLabel} className="flex-1 basis-48">
+          <Select id="comite" name="comite" defaultValue={committeeId}>
             <option value="">{all}</option>
             {committees.map((item) => (
               <option key={item.id} value={item.id}>
@@ -78,7 +78,7 @@ function BoardFilters({
       <Button variant="secundaria" type="submit">
         {filter}
       </Button>
-      {(status || committee) && (
+      {(status || committeeId) && (
         <AppLink href={path} className={buttonClass({ variant: "enlace" })}>
           {showAll}
         </AppLink>
@@ -121,10 +121,19 @@ function CommitmentRow({ row, today }: { row: Board["rows"][number]; today: stri
   );
 }
 
-function Index({ board, committee, status }: { board: Board; committee: string; status: string }) {
+function CommitmentList({
+  board,
+  committeeId,
+  status,
+}: {
+  board: Board;
+  committeeId: string;
+  status: string;
+}) {
   const { marketing, committees } = board;
   const rows = board.rows.filter(
-    (row) => (!committee || row.committeeId === committee) && (!status || row.status === status),
+    (row) =>
+      (!committeeId || row.committeeId === committeeId) && (!status || row.status === status),
   );
   const today = todayKey();
   return (
@@ -155,11 +164,11 @@ function Index({ board, committee, status }: { board: Board; committee: string; 
         </form>
       )}
       {board.rows.length > 0 && (
-        <BoardFilters committees={committees} committee={committee} status={status} />
+        <BoardFilters committees={committees} committeeId={committeeId} status={status} />
       )}
       {rows.length === 0 ? (
         <div className="grid gap-1 rounded-tarjeta bg-superficie p-5">
-          <h2>{board.rows.length === 0 ? empty : sections[3]}</h2>
+          <h2>{board.rows.length === 0 ? empty : noResults}</h2>
           {!board.rows.length && <p className="text-tinta-secundaria">{help}</p>}
         </div>
       ) : (
@@ -179,7 +188,7 @@ export default async function BrandsPage({ searchParams }: PageProps<"/app/marca
   const actor = await requireActor(path);
   const query = await searchParams;
   const id = single(query.id);
-  const committee = single(query.nuevo);
+  const committeeId = single(query.nuevo);
   const backLink = (
     <AppLink href={path} className={buttonClass({ variant: "enlace", className: "self-start" })}>
       {back}
@@ -199,8 +208,8 @@ export default async function BrandsPage({ searchParams }: PageProps<"/app/marca
       </div>
     );
   }
-  if (committee) {
-    const options = await brandFormFor(actor.personId, committee);
+  if (committeeId) {
+    const options = await brandFormFor(actor.personId, committeeId);
     if (!options) notFound();
     return (
       <div className="flex min-w-0 flex-col gap-4">
@@ -210,7 +219,7 @@ export default async function BrandsPage({ searchParams }: PageProps<"/app/marca
           <Banner tone="aviso" title={t("T-5576")} />
         ) : (
           <BriefForm
-            key={committee}
+            key={committeeId}
             id={createId()}
             options={options}
             today={todayKey()}
@@ -222,5 +231,11 @@ export default async function BrandsPage({ searchParams }: PageProps<"/app/marca
   }
   const board = await listBrandCommitments(actor.personId);
   if (!board) notFound();
-  return <Index board={board} committee={single(query.comite)} status={single(query.estado)} />;
+  return (
+    <CommitmentList
+      board={board}
+      committeeId={single(query.comite)}
+      status={single(query.estado)}
+    />
+  );
 }

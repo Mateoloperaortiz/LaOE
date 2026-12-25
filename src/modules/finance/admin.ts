@@ -19,8 +19,8 @@ import { createBudgetAs, updateBudgetAs } from "./domain/commands";
 // los rubros, aprobaciones, apertura, cierre y sanción viven en /admin/presupuestos/[id].
 
 const [plural, singular] = tList("T-2200");
-const [comite, año, estado, notas] = tList("T-2201");
-const [tipo, actividad, presentadoEl] = tList("T-2288");
+const [committeeLabel, yearLabel, statusLabel, notesLabel] = tList("T-2201");
+const [kindLabel, titleLabel, submittedOnLabel] = tList("T-2288");
 
 const statusOptions = BUDGET_STATUSES.map((value) => ({ value, label: budgetStatusLabel(value) }));
 const kindOptions = BUDGET_KINDS.map((value) => ({ value, label: budgetKindLabel(value) }));
@@ -32,25 +32,25 @@ async function fields(): Promise<FieldDefinition[]> {
   return [
     {
       name: "committeeId",
-      label: comite,
+      label: committeeLabel,
       type: "select",
       required: true,
       lockedOnEdit: true,
       options: namedOptions(committees),
     },
-    { name: "year", label: año, type: "number", required: true, lockedOnEdit: true },
+    { name: "year", label: yearLabel, type: "number", required: true, lockedOnEdit: true },
     {
       name: "kind",
-      label: tipo,
+      label: kindLabel,
       type: "select",
       required: true,
       lockedOnEdit: true,
       options: kindOptions,
       help: t("T-2305"),
     },
-    { name: "title", label: actividad, type: "text" },
-    { name: "submittedOn", label: presentadoEl, type: "date" },
-    { name: "notes", label: notas, type: "textarea", rows: 4 },
+    { name: "title", label: titleLabel, type: "text" },
+    { name: "submittedOn", label: submittedOnLabel, type: "date" },
+    { name: "notes", label: notesLabel, type: "textarea", rows: 4 },
   ];
 }
 
@@ -59,11 +59,11 @@ export const budgetsResource: ResourceDefinition<BudgetListRow, BudgetInput> = {
   names: { plural, singular },
   basePath: "/admin/presupuestos",
   columns: [
-    { key: "committee", label: comite, render: (row) => row.committeeName },
-    { key: "year", label: año, render: (row) => row.year },
+    { key: "committee", label: committeeLabel, render: (row) => row.committeeName },
+    { key: "year", label: yearLabel, render: (row) => row.year },
     {
       key: "kind",
-      label: tipo,
+      label: kindLabel,
       render: (row) =>
         row.kind === "EXTRAORDINARY"
           ? t("T-2309", { actividad: row.title })
@@ -71,7 +71,7 @@ export const budgetsResource: ResourceDefinition<BudgetListRow, BudgetInput> = {
     },
     {
       key: "status",
-      label: estado,
+      label: statusLabel,
       render: (row) => ({ text: budgetStatusLabel(row.status), badge: STATUS_BADGE[row.status] }),
     },
     {
@@ -86,11 +86,11 @@ export const budgetsResource: ResourceDefinition<BudgetListRow, BudgetInput> = {
     },
   ],
   filters: async () => [
-    { key: "status", label: estado, options: statusOptions },
-    { key: "kind", label: tipo, options: kindOptions },
+    { key: "status", label: statusLabel, options: statusOptions },
+    { key: "kind", label: kindLabel, options: kindOptions },
     {
       key: "committeeId",
-      label: comite,
+      label: committeeLabel,
       options: namedOptions(await listAllCommittees()),
     },
   ],

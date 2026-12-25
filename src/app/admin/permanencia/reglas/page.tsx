@@ -9,7 +9,7 @@ import {
   previewImpact,
   type TableView,
 } from "@/modules/permanence";
-import { TablaReglas } from "@/modules/permanence/components/TablaReglas";
+import { RulesTable } from "@/modules/permanence/components/TablaReglas";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { RuleEditorPanel } from "../_ui/RuleEditorPanel";
@@ -19,8 +19,7 @@ import { ImpactPanel } from "./_ui/ImpactPanel";
 import { TableActions } from "./_ui/TableActions";
 import { deleteRuleAction, saveRuleAction } from "./actions";
 
-// Tablas de permanencia (ADR-036): la general de GH y las 27 de comité en una vista, con sumas
-// frente al nominal, copia, referencia, comentario, bloqueo y vista previa del impacto.
+// Tablas de permanencia (ADR-036): la general de GH y las de los comités en una vista.
 
 export const metadata: Metadata = { title: t("T-710") };
 
@@ -38,7 +37,9 @@ function emptyView(termId: string, committeeId: string | null): TableView {
   };
 }
 
-export default async function ReglasPage({ searchParams }: PageProps<"/admin/permanencia/reglas">) {
+export default async function PermanenceRulesPage({
+  searchParams,
+}: PageProps<"/admin/permanencia/reglas">) {
   await requireAdminActor("/admin/permanencia/reglas");
   const search = await searchParams;
   const [{ terms, term }, committees] = await Promise.all([
@@ -62,13 +63,13 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
     comite: committee?.slug ?? "",
   };
 
-  const accion = single(search.accion);
+  const action = single(search.accion);
   // El editor solo abre un criterio de la tabla que se muestra (ADR-072).
   const editing =
-    accion === "editar"
+    action === "editar"
       ? (view.rules.find((rule) => rule.id === single(search.regla)) ?? null)
       : null;
-  const impact = accion === "impacto" ? await previewImpact(term.id, committeeId) : null;
+  const impact = action === "impacto" ? await previewImpact(term.id, committeeId) : null;
 
   return (
     <div className="flex flex-col gap-8">
@@ -82,8 +83,8 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
         <TermFilter action="/admin/permanencia/reglas" term={term} terms={terms} />
       </header>
 
-      <TablaReglas
-        titulo={committee ? t("T-121", { comité: committee.name }) : tList("T-712")[0]}
+      <RulesTable
+        title={committee ? t("T-121", { comité: committee.name }) : tList("T-712")[0]}
         nominal={nominal}
         sums={view.sums}
         deviates={
@@ -96,7 +97,7 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
         editHref={(id) => `${base}&accion=editar&regla=${id}`}
         deleteAction={deleteRuleAction}
         deleteHidden={fields}
-        acciones={<TableActions view={view} base={base} fields={fields} />}
+        actions={<TableActions view={view} base={base} fields={fields} />}
       />
 
       <CommitteeTables
@@ -105,7 +106,7 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
         selectedId={committeeId}
       />
 
-      {accion === "nueva" || editing ? (
+      {action === "nueva" || editing ? (
         <RuleEditorPanel
           rule={editing}
           action={saveRuleAction}
@@ -116,7 +117,7 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
         />
       ) : null}
 
-      {accion === "comentar" && committee ? (
+      {action === "comentar" && committee ? (
         <CommentPanel comment={view.comment} fields={fields} closeHref={base} />
       ) : null}
 

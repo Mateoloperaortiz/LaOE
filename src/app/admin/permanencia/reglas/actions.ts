@@ -24,7 +24,7 @@ import { validRule } from "../_lib/valid-rule";
 // bloquea. Editar y borrar declaran la tabla que muestra la página; un criterio de otra responde
 // T-032 (ADR-072).
 
-function base(termId: string, committeeSlug: string): string {
+function base(termId: string, committeeSlug = ""): string {
   const query = new URLSearchParams({ termId });
   if (committeeSlug) {
     query.set("comite", committeeSlug);
@@ -112,7 +112,7 @@ export async function commentTableAction(formData: FormData): Promise<void> {
 
 export async function lockAllAction(formData: FormData): Promise<void> {
   const termId = idSchema.parse(formText(formData, "termId"));
-  const back = base(termId, "");
+  const back = base(termId);
   const actor = await requireAdminContext(back);
   const committees = await listCommitteesForSelection();
   const n = await attempt(back, () =>

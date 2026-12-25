@@ -132,7 +132,7 @@ async function publishToCommittee(
   input: RecognitionInput,
   context: RecognitionContext,
   title: string,
-  mes: string,
+  monthLabel: string,
 ): Promise<string | null> {
   if (!context.publish || !input.committeeId) {
     return null;
@@ -141,7 +141,7 @@ async function publishToCommittee(
     title,
     body:
       input.kind === "MEMBER_OF_MONTH"
-        ? t("T-784", { comité: context.committeeName, nombre: context.personName, mes })
+        ? t("T-784", { comité: context.committeeName, nombre: context.personName, mes: monthLabel })
         : title,
     audience: "MEMBERS",
     pinned: false,
@@ -160,12 +160,12 @@ async function grantRecognition(
   // llama que está en periodo de prueba o con los derechos suspendidos.
   await assertInRoster(ctx, input);
   await assertBenefitsAvailable(ctx.tx, input.personId, input.termId);
-  const mes = monthName(input.month ?? null);
-  const title = recognitionTitle(input, context.personName, mes);
+  const monthLabel = monthName(input.month ?? null);
+  const title = recognitionTitle(input, context.personName, monthLabel);
   if (!title) {
     throw new DomainError(t("T-260"), "title");
   }
-  const announcementId = await publishToCommittee(ctx, input, context, title, mes);
+  const announcementId = await publishToCommittee(ctx, input, context, title, monthLabel);
   const row = await writtenRow(
     ctx.tx
       .insert(recognition)
@@ -184,7 +184,7 @@ async function grantRecognition(
       .catch(
         onDuplicate(
           "recognition_month_unique",
-          t("T-780", { comité: context.committeeName, mes }),
+          t("T-780", { comité: context.committeeName, mes: monthLabel }),
           "month",
         ),
       ),
@@ -207,7 +207,9 @@ async function grantRecognition(
     refType: "recognition",
     refId: row.id,
     summary:
-      input.kind === "MEMBER_OF_MONTH" ? t("T-833", { mes, comité: context.committeeName }) : title,
+      input.kind === "MEMBER_OF_MONTH"
+        ? t("T-833", { mes: monthLabel, comité: context.committeeName })
+        : title,
     metadata: { event: recognitionGranted.type, recognitionId: row.id, announcementId },
   });
   // Publicado: comms manda T-192 a los miembros del comité (ADR-038).

@@ -16,7 +16,7 @@ export function GamerPodium({
     .filter((group) => group.members.length > 0);
   if (groups.length === 0) return null;
   const shared = groups.some((group) => group.members.length > 1);
-  const limited = leaderboard.length === 10 && (leaderboard.at(-1)?.rank ?? 4) <= 3;
+  const tieMayBeCut = leaderboard.length === 10 && leaderboard.every((row) => row.rank <= 3);
 
   return (
     <section aria-labelledby="gamer-podium-title" className={styles.podium} data-capa="marca">
@@ -64,7 +64,7 @@ export function GamerPodium({
           </li>
         ))}
       </ol>
-      {limited ? <p className={styles.caption}>{t("T-3551")}</p> : null}
+      {tieMayBeCut ? <p className={styles.caption}>{t("T-3551")}</p> : null}
     </section>
   );
 }

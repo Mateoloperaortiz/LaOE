@@ -17,7 +17,7 @@ export async function recordExport(
   resourceKey: string,
   counts: { rows: number; total: number },
 ): Promise<void> {
-  await runCommand({ personId: actor.personId, ip: actor.ip }, (ctx) =>
+  await runCommand(actor, (ctx) =>
     ctx.audit({
       action: "export.csv",
       entityType: "export",
@@ -30,7 +30,7 @@ export async function recordExport(
 /** "Mis datos" (ADR-034): la propia persona se lleva su paquete; queda auditado y en la línea de tiempo. */
 export async function recordSelfExport(actor: ExportActor): Promise<void> {
   const { personId } = actor;
-  await runCommand({ personId, ip: actor.ip }, async (ctx) => {
+  await runCommand(actor, async (ctx) => {
     await ctx.audit({
       action: "export.self",
       entityType: "person",

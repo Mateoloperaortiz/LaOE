@@ -27,8 +27,9 @@ import {
 } from "./budgets";
 import { type MovementScope, type PrerequestInput, submitPrerequest } from "./movements";
 
-// Comandos del módulo (ADR-003): cada uno corre en runCommand con auditoría; quién puede llamarlos lo
-// decide src/app (ADMIN para presupuestos y avales; FINANCE del comité para los movimientos).
+// Comandos del módulo (ADR-003): cada uno corre en runCommand con auditoría. src/app exige ADMIN para
+// los presupuestos y FINANCE del comité para lo que el comité pide; el cargo que revisa un aval de
+// evento lo comprueba el dominio (ADR-195).
 
 export function createBudgetAs(actor: Actor, input: BudgetInput): Promise<{ id: string }> {
   return runCommand(actor, (ctx) => createBudget(ctx, input));
@@ -66,8 +67,8 @@ export function sanctionBudgetAs(
   return runCommand(actor, (ctx) => sanctionBudget(ctx, id, input));
 }
 
-// En los tres movimientos `scope` es el comité de la página de finanzas desde la que se registran
-// (ADR-122): quien tiene FINANCE lo tiene en un comité, y el presupuesto es de ese o no existe.
+// `scope` es el comité de la página de finanzas (ADR-122): lo que es de otro comité responde como si
+// no existiera.
 
 export function submitPrerequestAs(
   actor: Actor,
@@ -84,7 +85,6 @@ export function requestEventApprovalAs(
   return runCommand(actor, (ctx) => requestEventApproval(ctx, input));
 }
 
-/** Lo decide la Presidencia por su cargo (ADR-195); el dominio lo comprueba. */
 export function decideEventApprovalAs(
   actor: Actor,
   id: string,
@@ -93,7 +93,6 @@ export function decideEventApprovalAs(
   return runCommand(actor, (ctx) => decideEventApproval(ctx, id, input));
 }
 
-/** La Presidencia lo devuelve con comentarios, sin decidir (ADR-197). */
 export function returnEventApprovalAs(
   actor: Actor,
   id: string,
@@ -102,7 +101,6 @@ export function returnEventApprovalAs(
   return runCommand(actor, (ctx) => returnEventApproval(ctx, id, input));
 }
 
-/** El comité envía la versión nueva desde su página de finanzas. */
 export function resubmitEventApprovalAs(
   actor: Actor,
   id: string,
@@ -112,7 +110,6 @@ export function resubmitEventApprovalAs(
   return runCommand(actor, (ctx) => resubmitEventApproval(ctx, id, input, scope));
 }
 
-/** La Presidencia cambia el semáforo y dice por qué. */
 export function changeEventApprovalRiskAs(
   actor: Actor,
   id: string,

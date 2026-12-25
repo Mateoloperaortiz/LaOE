@@ -37,7 +37,7 @@ export function quoteSupportUrl(raw: string): string | null {
   try {
     const url = new URL(raw);
     if (["teams.microsoft.com", "teams.cloud.microsoft"].includes(url.hostname)) {
-      if (!safeFilePath(url) || !/^\/l\/file\/[^/]+\/?$/i.test(decodeURIComponent(url.pathname)))
+      if (!hasSafeFilePath(url) || !/^\/l\/file\/[^/]+\/?$/i.test(decodeURIComponent(url.pathname)))
         return null;
       for (const [key, value] of url.searchParams) {
         if (key.toLowerCase() === "objecturl" && !isSharePointFile(new URL(value))) return null;
@@ -50,7 +50,7 @@ export function quoteSupportUrl(raw: string): string | null {
   }
 }
 
-function safeFilePath(url: URL) {
+function hasSafeFilePath(url: URL) {
   if (url.username || url.password || url.port || url.protocol !== "https:") return false;
   const path = decodeURIComponent(url.pathname);
   return !(
@@ -63,7 +63,7 @@ function safeFilePath(url: URL) {
 
 function isSharePointFile(url: URL): boolean {
   return (
-    safeFilePath(url) &&
+    hasSafeFilePath(url) &&
     /^[a-z0-9][a-z0-9-]*\.sharepoint\.com$/.test(url.hostname) &&
     /^\/(?:sites|teams|personal|:[a-z]:\/[a-z])\/[^/]+\/.+/i.test(url.pathname)
   );

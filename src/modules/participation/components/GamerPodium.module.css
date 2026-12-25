@@ -63,7 +63,6 @@
 
 .place[data-rank="3"] {
   --medal-fill: var(--color-oe-blue-soft);
-  --medal-ribbon: var(--color-oe-blue);
   --place-ink: var(--color-oe-paper);
   order: 3;
   margin-top: 3.5rem;

@@ -157,21 +157,6 @@ export async function publishAnnouncement(
   });
 }
 
-/** Título y primera línea del anuncio para el push (T-180) y la URL que abre. */
-function pushPayloadFor(row: AnnouncementRow) {
-  return {
-    announcementId: row.id,
-    title: row.title,
-    excerpt: excerpt(row.body, 120),
-    audience: row.audience,
-    committeeId: row.committeeId,
-    url:
-      row.audience === "PUBLIC" && !row.committeeId
-        ? `/cartelera/${row.id}`
-        : `/app/cartelera/${row.id}`,
-  };
-}
-
 /** Una sola vez por anuncio; `comms` lo entrega y marca el envío con `markAnnouncementPushSent`. */
 export async function requestAnnouncementPush(
   ctx: CommandContext,
@@ -192,7 +177,18 @@ export async function requestAnnouncementPush(
   await ctx.emit(
     eventOf(
       announcementPushRequested,
-      { ...pushPayloadFor(row), actorId: ctx.actor.personId },
+      {
+        announcementId: row.id,
+        title: row.title,
+        excerpt: excerpt(row.body, 120),
+        audience: row.audience,
+        committeeId: row.committeeId,
+        url:
+          row.audience === "PUBLIC" && !row.committeeId
+            ? `/cartelera/${row.id}`
+            : `/app/cartelera/${row.id}`,
+        actorId: ctx.actor.personId,
+      },
       { dedupeKey: `announcement-push:${id}` },
     ),
   );

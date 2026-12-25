@@ -63,7 +63,6 @@ export interface RecordingTracker {
   ranking: Array<DelayRow & { base: TrackerBase }>;
 }
 
-/** Las filas de una competencia que lee el seguimiento. */
 async function readTrackerRows(competitionId: string) {
   const db = getDb();
   const [rotationRows, bases, judges, graders, teams] = await Promise.all([
@@ -186,17 +185,17 @@ async function trackerBases({
 
 /** Cada enfrentamiento con su primer registro y si tiene un resultado vigente. */
 function trackingMatchups({ matchups, results }: TrackerRows) {
-  const first = new Map<string, TrackerRows["results"][number]>();
+  const firstResults = new Map<string, TrackerRows["results"][number]>();
   const recorded = new Set<string>();
   for (const row of results) {
-    if (!first.has(row.matchupId)) first.set(row.matchupId, row);
+    if (!firstResults.has(row.matchupId)) firstResults.set(row.matchupId, row);
     if (row.supersededAt === null) recorded.add(row.matchupId);
   }
   return matchups.map((matchup) => ({
     ...matchup,
     recorded: recorded.has(matchup.id),
-    firstRecordedAt: first.get(matchup.id)?.createdAt ?? null,
-    firstRecordedById: first.get(matchup.id)?.recordedById ?? null,
+    firstRecordedAt: firstResults.get(matchup.id)?.createdAt ?? null,
+    firstRecordedById: firstResults.get(matchup.id)?.recordedById ?? null,
   }));
 }
 
