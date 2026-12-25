@@ -6,7 +6,6 @@ import {
   type CompetitionActor,
   clearRouteMemo,
   clearShowcaseMemo,
-  createTeamAs,
   declarePowerAs,
   deliverPowerGrantsAs,
   enterHubAs,
@@ -42,7 +41,13 @@ import {
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
-import { gamesAdmin, gamesMember, seedTheGames } from "../factories/competition";
+import {
+  gamesAdmin,
+  gamesMember,
+  powerSheet,
+  seedTeams,
+  seedTheGames,
+} from "../factories/competition";
 import { heldThenSettled, holdTransaction, outcome } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -57,10 +62,7 @@ async function seedPowers() {
   const adminId = await seedMember("admin-poderes@example.com");
   const actor = gamesAdmin(adminId);
   const { id } = await seedTheGames(actor);
-  const teams: string[] = [];
-  for (let n = 1; n <= 6; n++) {
-    teams.push((await createTeamAs(actor, id, { number: n, name: `Equipo ${n}` })).id);
-  }
+  const teams = await seedTeams(actor, id, 6);
   const bases: string[] = [];
   for (let i = 0; i < 3; i++) {
     const { id: baseId } = await saveBaseAs(actor, id, null, {
@@ -90,17 +92,7 @@ async function seedPowers() {
   };
   const team = (n: number) => teams[n - 1] ?? "";
   const base = (n: number) => bases[n - 1] ?? "";
-  // Impares: 3 el jueves y 2 el viernes; pares: 2 y 3. Los tipos se repiten entre equipos.
-  const sheet = [1, 2, 3, 4, 5, 6]
-    .flatMap((n) => [
-      `${n}\tMultiplicador x2\tjueves`,
-      `${n}\tCambio de resultados\tjueves`,
-      n % 2 === 1 ? `${n}\tCancelar poder\tjueves` : `${n}\tx2\tviernes`,
-      `${n}\t1 min tarde\tviernes`,
-      `${n}\tUn jugador menos\tviernes`,
-    ])
-    .join("\n");
-  return { id, actor, adminId, team, base, first, second, matchupAt, sheet };
+  return { id, actor, adminId, team, base, first, second, matchupAt, sheet: powerSheet(6) };
 }
 
 /** Lo de `seedPowers` con las tarjetas del jueves repartidas y entregadas. */

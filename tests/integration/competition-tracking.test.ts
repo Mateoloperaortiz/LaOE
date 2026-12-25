@@ -4,7 +4,6 @@ import { closeDb } from "@/db/client";
 import {
   advanceRotationAs,
   assignStaffAs,
-  createTeamAs,
   generateDayScheduleAs,
   getLiveRotations,
   getRecordingTracker,
@@ -15,7 +14,7 @@ import {
 } from "@/modules/competition";
 import { seedCompetitionSupport, seedMember, seedTerm } from "../factories";
 import { memberActor } from "../factories/actor";
-import { gamesAdmin, gamesMember, seedTheGames } from "../factories/competition";
+import { gamesAdmin, gamesMember, seedTeams, seedTheGames } from "../factories/competition";
 import { truncateAll } from "./db";
 
 // El seguimiento del registro (ADR-105): la lista de la rotación en curso con el líder y el
@@ -27,9 +26,7 @@ async function seedField() {
   await seedTerm();
   const admin = gamesAdmin(await seedMember("admin-seguimiento@example.com"));
   const { id } = await seedTheGames(admin);
-  for (let n = 1; n <= 6; n++) {
-    await createTeamAs(admin, id, { number: n, name: `Equipo ${n}` });
-  }
+  await seedTeams(admin, id, 6);
   const bases: string[] = [];
   for (const [index, name] of ["A", "B", "C"].entries()) {
     const base = await saveBaseAs(admin, id, null, {
