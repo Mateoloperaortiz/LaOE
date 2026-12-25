@@ -1,101 +1,28 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "@/shared/copy/client";
-import { abrirLector, type LectorAbierto } from "./lector";
+import {
+  type Candidate,
+  type CheckoutInput,
+  candidatesOf,
+  type Draft,
+  type Line,
+  type Place,
+  type Reservation,
+  type ReturnInput,
+  returnLinesOf,
+  type UpdateDraft,
+  useDraft,
+} from "./draft";
+import { useScanner } from "./useScanner";
 
 type Result = { ok: boolean; error?: string };
-type Unit = { id: string; barcode: string };
-type Line = {
-  id: string;
-  itemId: string;
-  itemName: string;
-  barcode: string;
-  mode: "UNIT" | "QUANTITY";
-  quantity: number;
-  outstanding: number;
-  units: Unit[];
-};
-type Reservation = {
-  id: string;
-  status: "CONFIRMED" | "OUT";
-  collectorId: string;
-  lines: Line[];
-};
-type Place = { location: string; box: string };
-type CheckoutInput = {
-  reservationId: string;
-  requestId: string;
-  collectorId: string;
-  barcodes: string[];
-};
-type ReturnInput = {
-  reservationId: string;
-  requestId: string;
-  note?: string;
-  lines: Array<{
-    lineId: string;
-    quantity: number;
-    damagedQuantity: number;
-    unitIds: string[];
-    damagedUnitIds: string[];
-  }>;
-};
 
-type Candidate = {
-  code: string;
-  lineId: string;
-  unitId: string | null;
-  name: string;
-  place: Place | null;
-  quantity: number;
-};
-
-type Draft = {
-  requestId: string;
-  scans: string[];
-  damaged: string[];
-  note: string;
-  quantities: Record<string, number>;
-  damagedQuantities: Record<string, number>;
-  /** Se pidió confirmar y no llegó al servidor: se reintenta con la misma clave. */
-  pending: boolean;
-};
-
-const nuevoBorrador = (): Draft => ({
-  requestId: crypto.randomUUID(),
-  scans: [],
-  damaged: [],
-  note: "",
-  quantities: {},
-  damagedQuantities: {},
-  pending: false,
-});
-
-function leerBorrador(key: string): Draft | null {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as Draft) : null;
-  } catch {
-    return null;
-  }
-}
-
-function guardarBorrador(key: string, draft: Draft | null) {
-  try {
-    if (draft) window.localStorage.setItem(key, JSON.stringify(draft));
-    else window.localStorage.removeItem(key);
-  } catch {
-    // Sin almacenamiento la consola sigue funcionando; solo no sobrevive a una recarga.
-  }
-}
-
-// La consola de entregas y devoluciones del CML (ADR-150, ADR-191). Leer un código no mueve nada:
-// lo agrega a la lista con su ubicación y su caja, y el movimiento se guarda al confirmar, con una
-// clave que el servidor no repite. Lo que va en la lista vive también en el teléfono: si se recarga
-// la página o se cae la señal, sigue ahí, y la confirmación pendiente se vuelve a enviar sola
-// cuando vuelve la conexión.
+// La consola de entregas y devoluciones del CML (ADR-191). Leer un código no mueve nada: el
+// movimiento se guarda al confirmar, con una clave que el servidor no repite, y la confirmación que
+// se quedó sin señal vuelve a salir sola al recuperarla.
 export function ConsolaEntrega({
   reservation,
   places,
@@ -108,200 +35,96 @@ export function ConsolaEntrega({
   receive: (input: ReturnInput) => Promise<Result>;
 }) {
   const router = useRouter();
-  const key = `oe-inventario-${reservation.id}-${reservation.status}`;
-  const [draft, setDraft] = useState<Draft>(nuevoBorrador);
-  const [restored, setRestored] = useState(false);
+  const { draft, restored, update, clear } = useDraft(
+    `oe-inventario-${reservation.id}-${reservation.status}`,
+  );
   const [code, setCode] = useState("");
   const [last, setLast] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
-  const [failure, setFailure] = useState(false);
-  const [scanning, setScanning] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; failure: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
-  const video = useRef<HTMLVideoElement>(null);
-  const lector = useRef<LectorAbierto | null>(null);
+  const { video, scanning, start, stop } = useScanner(add, () => fail(t("T-4368")));
   const out = reservation.status === "OUT";
+  const candidates = candidatesOf(reservation, places);
 
-  const candidates: Candidate[] = reservation.lines.flatMap<Candidate>((line) => {
-    const place = places[line.itemId] ?? null;
-    return line.mode === "UNIT"
-      ? line.units.map((unit) => ({
-          code: unit.barcode,
-          lineId: line.id,
-          unitId: unit.id,
-          name: line.itemName,
-          place,
-          quantity: 1,
-        }))
-      : [
-          {
-            code: line.barcode,
-            lineId: line.id,
-            unitId: null,
-            name: line.itemName,
-            place,
-            quantity: out ? line.outstanding : line.quantity,
-          },
-        ];
-  });
-  const candidatesRef = useRef(candidates);
-  candidatesRef.current = candidates;
+  function fail(text: string) {
+    setNotice({ text, failure: true });
+  }
 
-  useEffect(() => {
-    const saved = leerBorrador(key);
-    if (saved && (saved.scans.length > 0 || saved.pending)) {
-      setDraft(saved);
-      setRestored(true);
-    }
-  }, [key]);
+  function add(raw: string) {
+    const value = raw.trim().toUpperCase();
+    if (!candidates.some((entry) => entry.code === value)) return fail(t("T-4371"));
+    setLast(value);
+    setCode("");
+    setNotice(draft.scans.includes(value) ? { text: t("T-4372"), failure: false } : null);
+    update((current) =>
+      current.scans.includes(value) ? current : { ...current, scans: [value, ...current.scans] },
+    );
+    if ("vibrate" in navigator) navigator.vibrate(40);
+  }
 
-  const update = useCallback(
-    (change: (current: Draft) => Draft) =>
-      setDraft((current) => {
-        const next = change(current);
-        guardarBorrador(key, next);
-        return next;
-      }),
-    [key],
-  );
-
-  const detener = useCallback(() => {
-    lector.current?.detener();
-    lector.current = null;
-    setScanning(false);
-  }, []);
-  useEffect(() => detener, [detener]);
-
-  const agregar = useCallback(
-    (raw: string) => {
-      const value = raw.trim().toUpperCase();
-      if (!candidatesRef.current.some((entry) => entry.code === value)) {
-        setFailure(true);
-        setMessage(t("T-4371"));
-        return;
-      }
-      setLast(value);
-      setCode("");
-      update((current) => {
-        if (current.scans.includes(value)) {
-          setFailure(false);
-          setMessage(t("T-4372"));
-          return current;
-        }
-        setFailure(false);
-        setMessage("");
-        return { ...current, scans: [value, ...current.scans] };
+  function send() {
+    const common = { reservationId: reservation.id, requestId: draft.requestId };
+    if (!out)
+      return checkout({
+        ...common,
+        collectorId: reservation.collectorId,
+        barcodes: draft.scans,
       });
-      if ("vibrate" in navigator) navigator.vibrate?.(40);
-    },
-    [update],
-  );
+    const note = draft.note.trim();
+    return receive({
+      ...common,
+      ...(note ? { note } : {}),
+      lines: returnLinesOf(reservation, candidates, draft),
+    });
+  }
 
-  async function escanear() {
-    detener();
-    const element = video.current;
-    if (!element) return;
-    setScanning(true);
+  function keepPending() {
+    update((current) => ({ ...current, pending: true }));
+    fail(t("T-5073"));
+  }
+
+  async function confirm() {
+    if (saving || draft.scans.length === 0) return;
+    stop();
+    if (!navigator.onLine) return keepPending();
+    setSaving(true);
+    setNotice(null);
     try {
-      lector.current = await abrirLector(element, agregar);
+      const result = await send();
+      if (result.ok) {
+        clear();
+        setLast(null);
+        setNotice({ text: t("T-4302"), failure: false });
+        router.refresh();
+      } else {
+        update((current) => ({ ...current, pending: false }));
+        fail(result.error ?? t("T-4393"));
+      }
     } catch {
-      detener();
-      setFailure(true);
-      setMessage(t("T-4368"));
+      keepPending();
+    } finally {
+      setSaving(false);
     }
   }
 
-  const confirmar = useCallback(
-    async (current: Draft) => {
-      if (saving || current.scans.length === 0) return;
-      detener();
-      if (!navigator.onLine) {
-        update((value) => ({ ...value, pending: true }));
-        setFailure(true);
-        setMessage(t("T-5073"));
-        return;
-      }
-      setSaving(true);
-      setMessage("");
-      try {
-        const result = !out
-          ? await checkout({
-              reservationId: reservation.id,
-              requestId: current.requestId,
-              collectorId: reservation.collectorId,
-              barcodes: current.scans,
-            })
-          : await receive({
-              reservationId: reservation.id,
-              requestId: current.requestId,
-              ...(current.note.trim() ? { note: current.note.trim() } : {}),
-              lines: reservation.lines.flatMap((line) => {
-                const selected = candidates.filter(
-                  (entry) => entry.lineId === line.id && current.scans.includes(entry.code),
-                );
-                if (selected.length === 0) return [];
-                const unitIds = selected.flatMap((entry) => (entry.unitId ? [entry.unitId] : []));
-                const damagedUnitIds = selected.flatMap((entry) =>
-                  entry.unitId && current.damaged.includes(entry.code) ? [entry.unitId] : [],
-                );
-                return [
-                  {
-                    lineId: line.id,
-                    quantity:
-                      line.mode === "UNIT"
-                        ? unitIds.length
-                        : (current.quantities[line.id] ?? line.outstanding),
-                    damagedQuantity:
-                      line.mode === "UNIT"
-                        ? damagedUnitIds.length
-                        : (current.damagedQuantities[line.id] ?? 0),
-                    unitIds,
-                    damagedUnitIds,
-                  },
-                ];
-              }),
-            });
-        setFailure(!result.ok);
-        if (result.ok) {
-          guardarBorrador(key, null);
-          setDraft(nuevoBorrador());
-          setRestored(false);
-          setLast(null);
-          setMessage(t("T-4302"));
-          router.refresh();
-        } else {
-          update((value) => ({ ...value, pending: false }));
-          setMessage(result.error ?? t("T-4393"));
-        }
-      } catch {
-        update((value) => ({ ...value, pending: true }));
-        setFailure(true);
-        setMessage(t("T-5073"));
-      } finally {
-        setSaving(false);
-      }
-    },
-    [candidates, checkout, detener, key, out, receive, reservation, router, saving, update],
-  );
-
-  // Cuando vuelve la señal, la confirmación pendiente sale sola, con su misma clave.
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
+  const retry = useRef(() => {});
+  retry.current = () => {
+    if (draft.pending) void confirm();
+  };
   useEffect(() => {
-    const retry = () => {
-      if (draftRef.current.pending) void confirmar(draftRef.current);
-    };
-    window.addEventListener("online", retry);
-    return () => window.removeEventListener("online", retry);
-  }, [confirmar]);
+    const onOnline = () => retry.current();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
 
-  const lastEntry = last ? candidates.find((entry) => entry.code === last) : undefined;
+  const lastEntry = candidates.find((entry) => entry.code === last);
   return (
     <div className="flex flex-col gap-4 pb-28">
       {restored ? <p className="text-sm text-tinta-secundaria">{t("T-5072")}</p> : null}
       <p className="text-sm text-tinta-secundaria">{t("T-4383")}</p>
       <div className="flex flex-wrap gap-2">
         {scanning ? (
-          <button type="button" className="boton-secundario min-h-11" onClick={detener}>
+          <button type="button" className="boton-secundario min-h-11" onClick={stop}>
             {t("T-4367")}
           </button>
         ) : (
@@ -309,7 +132,7 @@ export function ConsolaEntrega({
             type="button"
             className="boton-primario min-h-11"
             disabled={saving}
-            onClick={() => void escanear()}
+            onClick={() => void start()}
           >
             {t("T-4366")}
           </button>
@@ -324,27 +147,12 @@ export function ConsolaEntrega({
       >
         <track kind="captions" />
       </video>
-      {lastEntry ? (
-        <section
-          aria-labelledby="ultima-lectura"
-          className="flex flex-col gap-1 rounded-tarjeta bg-info-fondo p-4 text-estado-tinta"
-        >
-          <h3 id="ultima-lectura" className="text-sm">
-            {t("T-5071")}
-          </h3>
-          <p className="text-lg font-semibold">{lastEntry.name}</p>
-          {lastEntry.place ? (
-            <p className="text-lg">
-              {lastEntry.place.location} · {lastEntry.place.box}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
+      {lastEntry ? <LastScan entry={lastEntry} /> : null}
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          agregar(code);
+          add(code);
         }}
       >
         <label className="flex min-w-0 flex-1 flex-col gap-1">
@@ -374,59 +182,15 @@ export function ConsolaEntrega({
         <ul className="flex list-none flex-col gap-2 p-0">
           {draft.scans.map((value) => {
             const entry = candidates.find((candidate) => candidate.code === value);
-            if (!entry) return null;
-            return (
-              <li
+            return entry ? (
+              <ScannedItem
                 key={value}
-                className="flex items-start justify-between gap-3 rounded-tarjeta bg-superficie p-3 sombra-flota"
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold">
-                    {entry.name} · {entry.quantity}
-                  </p>
-                  {entry.place ? (
-                    <p className="text-sm">
-                      {entry.place.location} · {entry.place.box}
-                    </p>
-                  ) : null}
-                  <p className="text-xs text-tinta-secundaria">
-                    <code>{value}</code>
-                  </p>
-                  {out && entry.unitId ? (
-                    <label className="mt-1 flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={draft.damaged.includes(value)}
-                        onChange={(event) =>
-                          update((current) => ({
-                            ...current,
-                            damaged: event.target.checked
-                              ? [...current.damaged, value]
-                              : current.damaged.filter((item) => item !== value),
-                          }))
-                        }
-                      />
-                      {t("T-4379")}
-                    </label>
-                  ) : null}
-                </div>
-                <button
-                  type="button"
-                  className="boton-secundario min-h-11 shrink-0"
-                  disabled={saving}
-                  aria-label={`${t("T-4373")} ${value}`}
-                  onClick={() =>
-                    update((current) => ({
-                      ...current,
-                      scans: current.scans.filter((item) => item !== value),
-                      damaged: current.damaged.filter((item) => item !== value),
-                    }))
-                  }
-                >
-                  {t("T-4373")}
-                </button>
-              </li>
-            );
+                entry={entry}
+                damaged={out && entry.unitId ? draft.damaged.includes(value) : undefined}
+                disabled={saving}
+                update={update}
+              />
+            ) : null;
           })}
         </ul>
       </section>
@@ -434,53 +198,7 @@ export function ConsolaEntrega({
         ? reservation.lines
             .filter((line) => line.mode === "QUANTITY" && draft.scans.includes(line.barcode))
             .map((line) => (
-              <fieldset key={line.id} className="grid grid-cols-2 gap-3">
-                <legend className="col-span-2 font-semibold">
-                  {line.itemName} · {t("T-4377")}: {line.outstanding}
-                </legend>
-                <label className="flex flex-col gap-1">
-                  <span>{t("T-4378")}</span>
-                  <input
-                    type="number"
-                    min="1"
-                    max={line.outstanding}
-                    step="1"
-                    required
-                    value={draft.quantities[line.id] ?? line.outstanding}
-                    onChange={(event) =>
-                      update((current) => ({
-                        ...current,
-                        quantities: {
-                          ...current.quantities,
-                          [line.id]: Number(event.target.value),
-                        },
-                      }))
-                    }
-                    className="campo min-h-11"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span>{t("T-4379")}</span>
-                  <input
-                    type="number"
-                    min="0"
-                    max={line.outstanding}
-                    step="1"
-                    required
-                    value={draft.damagedQuantities[line.id] ?? 0}
-                    onChange={(event) =>
-                      update((current) => ({
-                        ...current,
-                        damagedQuantities: {
-                          ...current.damagedQuantities,
-                          [line.id]: Number(event.target.value),
-                        },
-                      }))
-                    }
-                    className="campo min-h-11"
-                  />
-                </label>
-              </fieldset>
+              <ReturnedQuantity key={line.id} line={line} draft={draft} update={update} />
             ))
         : null}
       {out ? (
@@ -495,14 +213,14 @@ export function ConsolaEntrega({
           />
         </label>
       ) : null}
-      {message ? (
+      {notice ? (
         <p
-          role={failure ? "alert" : "status"}
+          role={notice.failure ? "alert" : "status"}
           className={`rounded-control p-3 text-sm font-semibold ${
-            failure ? "bg-error-fondo text-error" : "bg-exito-fondo text-exito"
+            notice.failure ? "bg-error-fondo text-error" : "bg-exito-fondo text-exito"
           }`}
         >
-          {message}
+          {notice.text}
         </p>
       ) : null}
       <div className="sticky bottom-4 z-10 rounded-tarjeta bg-superficie p-3 sombra-flota">
@@ -510,11 +228,166 @@ export function ConsolaEntrega({
           type="button"
           className="boton-primario min-h-12 w-full"
           disabled={saving || draft.scans.length === 0}
-          onClick={() => void confirmar(draft)}
+          onClick={() => void confirm()}
         >
           {t(saving ? "T-4400" : out ? "T-4376" : "T-4375")}
         </button>
       </div>
     </div>
+  );
+}
+
+function PlaceLine({ place, className }: { place: Place | null; className: string }) {
+  return place ? (
+    <p className={className}>
+      {place.location} · {place.box}
+    </p>
+  ) : null;
+}
+
+function LastScan({ entry }: { entry: Candidate }) {
+  return (
+    <section
+      aria-labelledby="ultima-lectura"
+      className="flex flex-col gap-1 rounded-tarjeta bg-info-fondo p-4 text-estado-tinta"
+    >
+      <h3 id="ultima-lectura" className="text-sm">
+        {t("T-5071")}
+      </h3>
+      <p className="text-lg font-semibold">{entry.name}</p>
+      <PlaceLine place={entry.place} className="text-lg" />
+    </section>
+  );
+}
+
+// `damaged` solo llega al recibir una unidad: es lo único que se marca dañado aquí.
+function ScannedItem({
+  entry,
+  damaged,
+  disabled,
+  update,
+}: {
+  entry: Candidate;
+  damaged: boolean | undefined;
+  disabled: boolean;
+  update: UpdateDraft;
+}) {
+  const without = (codes: string[]) => codes.filter((code) => code !== entry.code);
+  return (
+    <li className="flex items-start justify-between gap-3 rounded-tarjeta bg-superficie p-3 sombra-flota">
+      <div className="min-w-0">
+        <p className="font-semibold">
+          {entry.name} · {entry.quantity}
+        </p>
+        <PlaceLine place={entry.place} className="text-sm" />
+        <p className="text-xs text-tinta-secundaria">
+          <code>{entry.code}</code>
+        </p>
+        {damaged !== undefined ? (
+          <label className="mt-1 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={damaged}
+              onChange={(event) =>
+                update((current) => ({
+                  ...current,
+                  damaged: event.target.checked
+                    ? [...current.damaged, entry.code]
+                    : without(current.damaged),
+                }))
+              }
+            />
+            {t("T-4379")}
+          </label>
+        ) : null}
+      </div>
+      <button
+        type="button"
+        className="boton-secundario min-h-11 shrink-0"
+        disabled={disabled}
+        aria-label={`${t("T-4373")} ${entry.code}`}
+        onClick={() =>
+          update((current) => ({
+            ...current,
+            scans: without(current.scans),
+            damaged: without(current.damaged),
+          }))
+        }
+      >
+        {t("T-4373")}
+      </button>
+    </li>
+  );
+}
+
+function ReturnedQuantity({
+  line,
+  draft,
+  update,
+}: {
+  line: Line;
+  draft: Draft;
+  update: UpdateDraft;
+}) {
+  return (
+    <fieldset className="grid grid-cols-2 gap-3">
+      <legend className="col-span-2 font-semibold">
+        {line.itemName} · {t("T-4377")}: {line.outstanding}
+      </legend>
+      <QuantityInput
+        label={t("T-4378")}
+        min="1"
+        max={line.outstanding}
+        value={draft.quantities[line.id] ?? line.outstanding}
+        onChange={(value) =>
+          update((current) => ({
+            ...current,
+            quantities: { ...current.quantities, [line.id]: value },
+          }))
+        }
+      />
+      <QuantityInput
+        label={t("T-4379")}
+        min="0"
+        max={line.outstanding}
+        value={draft.damagedQuantities[line.id] ?? 0}
+        onChange={(value) =>
+          update((current) => ({
+            ...current,
+            damagedQuantities: { ...current.damagedQuantities, [line.id]: value },
+          }))
+        }
+      />
+    </fieldset>
+  );
+}
+
+function QuantityInput({
+  label,
+  min,
+  max,
+  value,
+  onChange,
+}: {
+  label: string;
+  min: string;
+  max: number;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span>{label}</span>
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step="1"
+        required
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="campo min-h-11"
+      />
+    </label>
   );
 }
