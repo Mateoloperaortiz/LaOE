@@ -5,6 +5,7 @@ import {
   HIGHLIGHT,
   listPublishedDocuments,
   searchArticles,
+  unitTitle,
 } from "@/modules/content";
 import { requireActor } from "@/modules/identity";
 import { Cartel, feedVariant } from "@/shared/brand";
@@ -48,15 +49,7 @@ function SearchHit({ hit }: { hit: Awaited<ReturnType<typeof searchArticles>>[nu
         href={`/app/normativa/${hit.documentId}#${hit.articleKey}`}
         className="text-display-md break-words"
       >
-        {hit.documentTitle} ·{" "}
-        {hit.unitType === "SECTION" ? (
-          hit.title
-        ) : (
-          <>
-            {t("T-397", { n: hit.number ?? "" })}
-            {hit.title ? ` · ${hit.title}` : ""}
-          </>
-        )}
+        {hit.documentTitle} · {unitTitle(hit)}
       </Link>
       <p className="text-sm">{highlight(hit.headline)}</p>
     </li>

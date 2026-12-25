@@ -10,6 +10,7 @@ import {
   imageAssetIds,
   MediaImage,
   type MediaRow,
+  unitTitle,
 } from "@/modules/content";
 import { BarraTitulo, Cartel } from "@/shared/brand";
 import { t, tLabels } from "@/shared/copy";
@@ -31,12 +32,6 @@ type Props = {
 
 function blocksOf(unit: ArticleRow): DocumentBlock[] {
   return unit.blocks.length > 0 ? unit.blocks : [{ type: "text", text: unit.body }];
-}
-
-export function unitTitle(unit: ArticleRow): string {
-  if (unit.unitType === "SECTION") return unit.title;
-  const article = t("T-397", { n: unit.number ?? "" });
-  return unit.title ? `${article} · ${unit.title}` : article;
 }
 
 function TableBlock({

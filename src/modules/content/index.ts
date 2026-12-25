@@ -36,6 +36,7 @@ export {
   replaceArticlesAs,
   resolveDocumentRedirect,
   searchArticles,
+  unitTitle,
   unpublishDocumentAs,
 } from "./domain/documents";
 export {
