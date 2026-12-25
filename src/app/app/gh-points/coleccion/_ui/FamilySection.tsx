@@ -90,7 +90,7 @@ function LevelPiece({
   level,
   back,
 }: {
-  family: CollectionFamily;
+  family: FactFamily;
   level: CollectionFamily["levels"][number];
   back: string;
 }) {
@@ -98,7 +98,7 @@ function LevelPiece({
   return (
     <li className="flex items-start gap-4 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
       <BadgeArt
-        family={family.family}
+        family={family}
         level={badge.level}
         unlocked={achievement !== null && achievement.revokedAt === null}
         className="mt-1"
@@ -110,7 +110,7 @@ function LevelPiece({
             <Insignia fondo="amarillo">{t("T-2502")}</Insignia>
           ) : null}
         </p>
-        <LevelStatus family={family.family} level={level} back={back} />
+        <LevelStatus family={family} level={level} back={back} />
       </div>
     </li>
   );
@@ -134,7 +134,7 @@ export function FamilySection({ family, back }: { family: CollectionFamily; back
       </div>
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {family.levels.map((level) => (
-          <LevelPiece key={level.badge.id} family={family} level={level} back={back} />
+          <LevelPiece key={level.badge.id} family={family.family} level={level} back={back} />
         ))}
       </ul>
     </section>

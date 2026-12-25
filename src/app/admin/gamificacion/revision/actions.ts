@@ -17,11 +17,7 @@ import { annulParticipationAs, reviewParticipationAs } from "@/modules/participa
 const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
 function reviewBack(formData: FormData): string {
-  return safeBack(
-    formText(formData, "back") || undefined,
-    "/admin",
-    "/admin/gamificacion/revision",
-  );
+  return safeBack(formText(formData, "back"), "/admin", "/admin/gamificacion/revision");
 }
 
 export async function reviewAction(formData: FormData): Promise<void> {

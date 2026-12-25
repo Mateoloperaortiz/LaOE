@@ -59,18 +59,14 @@ function parseChallenge(formData: FormData) {
 /** El reto que se cambia y la pantalla a la que se vuelve. */
 function challengeTarget(formData: FormData) {
   const id = idSchema.parse(formData.get("id"));
-  const back = safeBack(
-    formText(formData, "back") || undefined,
-    "/admin",
-    `/admin/gamificacion/retos/${id}`,
-  );
+  const back = safeBack(formText(formData, "back"), "/admin", `/admin/gamificacion/retos/${id}`);
   return { id, back };
 }
 
 export async function saveChallengeAction(formData: FormData): Promise<void> {
   const id = formText(formData, "id");
   const back = safeBack(
-    formText(formData, "back") || undefined,
+    formText(formData, "back"),
     "/admin",
     id ? `/admin/gamificacion/retos/${id}` : "/admin/gamificacion/retos",
   );

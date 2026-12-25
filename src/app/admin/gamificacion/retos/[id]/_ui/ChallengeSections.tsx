@@ -214,9 +214,9 @@ export function ActionPanel({
   granted,
   back,
 }: {
-  action: string | undefined;
+  action: string;
   challenge: Challenge;
-  participationId: string | undefined;
+  participationId: string;
   granted: boolean;
   back: string;
 }) {
@@ -245,7 +245,8 @@ export function ActionPanel({
       </ReasonPanel>
     );
   }
-  return action === "anular" && participationId ? (
-    <AnnulPanel participationId={participationId} back={back} />
-  ) : null;
+  if (action === "anular" && participationId) {
+    return <AnnulPanel participationId={participationId} back={back} />;
+  }
+  return null;
 }
