@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, inArray, isNull, notExists, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -44,8 +44,14 @@ import {
   replaceRoles,
   roleAssignmentInputSchema,
 } from "./committee-role-assignments";
-import { type CommitteeRef, LIVE_COMMITTEE_STATUSES } from "./committees";
+import {
+  type CommitteeRef,
+  committeeRefColumns,
+  LIVE_COMMITTEE_STATUSES,
+  toCommitteeRef,
+} from "./committees";
 import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
+import { nameMatches } from "./people-reads";
 
 // La dirección del comité (ADR-058). Las guardas releen la dirección de los datos aunque la página ya
 // la haya comprobado (ADR-011). `people` no conoce `Permission`: ADMIN y el líder técnico llegan desde
@@ -68,31 +74,6 @@ const isExercisedDirection = and(
   inArray(membership.status, DIRECTION_STATUSES),
 );
 
-const refColumns = {
-  id: committee.id,
-  slug: committee.slug,
-  name: committee.name,
-  logoKey: committee.logoKey,
-  publicationStatus: committee.publicationStatus,
-};
-
-type RefRow = Pick<
-  typeof committee.$inferSelect,
-  "id" | "slug" | "name" | "logoKey" | "publicationStatus"
->;
-
-/** La referencia de una fila cuya consulta ya exigió que el comité esté vivo. */
-function liveCommitteeRef(row: RefRow): CommitteeRef {
-  return {
-    id: row.id,
-    slug: row.slug,
-    name: row.name,
-    logoKey: row.logoKey,
-    isPublished: row.publicationStatus === "PUBLISHED",
-    live: true,
-  };
-}
-
 interface DirectedCommittee {
   committee: CommitteeRef;
   roles: RoleView[];
@@ -112,7 +93,7 @@ export const listMyCommitteeCapabilities = cache(
   ): Promise<DirectedCommittee[]> => {
     const rows = await exec
       .select({
-        ...refColumns,
+        ...committeeRefColumns,
         roleCode: committeeRoleAssignment.roleCode,
         roleLabel: committeeRole.label,
         coDirector: committeeRoleAssignment.coDirector,
@@ -135,7 +116,7 @@ export const listMyCommitteeCapabilities = cache(
       let entry = byCommittee.get(row.id);
       if (!entry) {
         entry = {
-          committee: liveCommitteeRef(row),
+          committee: toCommitteeRef(row),
           roles: [],
           capabilities: [],
           isGeneral: false,
@@ -220,7 +201,7 @@ export async function listCommitteesMissingRequiredRoles(
       .where(eq(committeeRole.required, true))
       .orderBy(asc(committeeRole.sortOrder), asc(committeeRole.label)),
     db
-      .selectDistinct(refColumns)
+      .selectDistinct(committeeRefColumns)
       .from(committee)
       .innerJoin(committeeMembership, eq(committeeMembership.committeeId, committee.id))
       .where(
@@ -256,17 +237,12 @@ export async function listCommitteesMissingRequiredRoles(
       .map((role) => ({ roleCode: role.code, roleLabel: role.label }));
     if (missing.length > 0) {
       result.push({
-        committee: liveCommitteeRef(row),
+        committee: toCommitteeRef(row),
         missing,
       });
     }
   }
   return result;
-}
-
-/** Parecido del nombre (`pg_trgm`) o el texto tal cual, adentro del nombre. */
-function nameMatches(q: string) {
-  return or(sql`similarity(${person.fullName}, ${q}) > 0.2`, ilike(person.fullName, `%${q}%`));
 }
 
 /** Del más parecido al menos, y por nombre entre iguales. */
@@ -400,19 +376,26 @@ export interface RosterActorContext {
   allCapabilities: boolean;
 }
 
-async function directionOf(
-  exec: Executor,
-  personId: string,
+/** Las capacidades del actor sobre el comité: ADMIN y el líder técnico las tienen todas. */
+async function capabilitiesOn(
+  ctx: CommandContext,
   scope: RosterScope,
+  actor: RosterActorContext,
 ): Promise<Set<string>> {
-  const rows = await exec
+  if (actor.isAdmin || actor.allCapabilities) {
+    return new Set(COMMITTEE_CAPABILITIES);
+  }
+  if (!ctx.actor.personId) {
+    return new Set();
+  }
+  const rows = await ctx.tx
     .select({ capabilities: committeeRole.capabilities })
     .from(committeeRoleAssignment)
     .innerJoin(committeeRole, eq(committeeRole.code, committeeRoleAssignment.roleCode))
     .innerJoin(membership, eq(membership.personId, committeeRoleAssignment.personId))
     .where(
       and(
-        eq(committeeRoleAssignment.personId, personId),
+        eq(committeeRoleAssignment.personId, ctx.actor.personId),
         eq(committeeRoleAssignment.committeeId, scope.committeeId),
         eq(committeeRoleAssignment.termId, scope.termId),
         isLiveDirection,
@@ -441,12 +424,7 @@ async function requireDirection(
   capability: CommitteeCapability,
 ): Promise<DirectionActor> {
   const name = await committeeName(ctx.tx, scope.committeeId);
-  const capabilities =
-    actor.isAdmin || actor.allCapabilities
-      ? new Set<string>(COMMITTEE_CAPABILITIES)
-      : ctx.actor.personId
-        ? await directionOf(ctx.tx, ctx.actor.personId, scope)
-        : new Set<string>();
+  const capabilities = await capabilitiesOn(ctx, scope, actor);
   if (!capabilities.has(capability)) {
     throw new DomainError(t("T-2162", { comité: name }));
   }

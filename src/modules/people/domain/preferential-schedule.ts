@@ -43,7 +43,8 @@ function withinCommitteeCap<Row extends { committeeId: string; personId: string 
     if (seen.has(row.personId) || seen.size >= MAX_PREFERENTIAL_PER_COMMITTEE) {
       return false;
     }
-    perCommittee.set(row.committeeId, seen.add(row.personId));
+    seen.add(row.personId);
+    perCommittee.set(row.committeeId, seen);
     return true;
   });
 }

@@ -8,6 +8,7 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { scopeId } from "@/shared/lib/scope-id";
 import { committee, committeeMembership, membership, person, sanction } from "../schema";
 import {
   type BoardDecision,
@@ -19,6 +20,7 @@ import { seatDeciders } from "./board-seats";
 import { getPeopleByIds } from "./people-reads";
 import {
   COMMITTEE_SANCTION_KINDS,
+  type DerivedDates,
   deriveDates,
   expulsionWarning,
   hasOfficeBan,
@@ -136,17 +138,10 @@ async function assertCommitteeScope(
   }
 }
 
-/** Desde dónde llega el pedido, sin confiar en el tipo: lo que no se reconoce se rechaza. */
-function scopeOrigin(scope: SanctionScope): unknown {
-  return (scope as { by?: unknown } | undefined)?.by;
-}
-
-type SanctionDates = Exclude<ReturnType<typeof deriveDates>, { error: string }>;
-
 async function emitSanctionRecorded(
   ctx: CommandContext,
   row: SanctionRecord,
-  dates: SanctionDates,
+  dates: DerivedDates,
 ): Promise<void> {
   await ctx.emit(
     eventOf(sanctionRecorded, {
@@ -206,7 +201,8 @@ export async function recordSanction(
   scope: SanctionScope,
   now = new Date(),
 ): Promise<{ id: string }> {
-  const by = scopeOrigin(scope);
+  // Desde dónde llega el pedido, sin confiar en el tipo: lo que no se reconoce se rechaza.
+  const by = scopeId(scope, "by");
   if (by !== "GH" && by !== "COMMITTEE") {
     throw new DomainError(t("T-032"));
   }
@@ -352,7 +348,7 @@ export async function revokeSanction(
   scope: SanctionScope,
 ): Promise<void> {
   // El alcance de un comité y uno que no se reconoce responden igual, antes de leer nada.
-  if (scopeOrigin(scope) !== "GH") {
+  if (scopeId(scope, "by") !== "GH") {
     throw new DomainError(t("T-032"));
   }
   await requireApprovalAuthority(ctx, "VP_GH", new Date());
@@ -476,10 +472,13 @@ export async function listExpulsionWarnings(
   personIds?: string[],
   exec: Executor = getDb(),
 ): Promise<Set<string>> {
-  const live = [...(await liveSanctions(onKey, personIds, exec))];
-  return new Set(
-    live.filter(([, items]) => expulsionWarning(items, onKey)).map(([personId]) => personId),
-  );
+  const warned = new Set<string>();
+  for (const [personId, items] of await liveSanctions(onKey, personIds, exec)) {
+    if (expulsionWarning(items, onKey)) {
+      warned.add(personId);
+    }
+  }
+  return warned;
 }
 
 interface SanctionListRow extends SanctionView {

@@ -69,19 +69,17 @@ export async function findPersonByEmail(
   return row ? named(row) : null;
 }
 
+/** Parecido del nombre (`pg_trgm`) o el texto tal cual, adentro del nombre. */
+export function nameMatches(q: string) {
+  return or(sql`similarity(${person.fullName}, ${q}) > 0.2`, ilike(person.fullName, `%${q}%`));
+}
+
 /** Búsqueda por similitud (pg_trgm) sobre nombre y correo, para la paleta ⌘K y los listados. */
 export async function searchPeople(q: string, limit = 8): Promise<PersonRef[]> {
-  const pattern = `%${q}%`;
   const rows = await getDb()
     .select(refColumns)
     .from(person)
-    .where(
-      or(
-        sql`similarity(${person.fullName}, ${q}) > 0.2`,
-        ilike(person.fullName, pattern),
-        ilike(person.email, pattern),
-      ),
-    )
+    .where(or(nameMatches(q), ilike(person.email, `%${q}%`)))
     .orderBy(
       sql`greatest(similarity(${person.fullName}, ${q}), similarity(${person.email}, ${q})) desc`,
     )
@@ -222,7 +220,6 @@ interface MemberRef {
 
 /** Búsqueda por nombre sin correo, para el anfitrión y la alta manual (los líderes no ven correos). */
 export async function searchMembersByName(q: string, limit = 8): Promise<MemberRef[]> {
-  const pattern = `%${q}%`;
   const rows = await getDb()
     .select({
       id: person.id,
@@ -232,7 +229,7 @@ export async function searchMembersByName(q: string, limit = 8): Promise<MemberR
     })
     .from(person)
     .innerJoin(membership, eq(membership.personId, person.id))
-    .where(or(sql`similarity(${person.fullName}, ${q}) > 0.2`, ilike(person.fullName, pattern)))
+    .where(nameMatches(q))
     .orderBy(sql`similarity(${person.fullName}, ${q}) desc`)
     .limit(limit);
   return rows.map(named);

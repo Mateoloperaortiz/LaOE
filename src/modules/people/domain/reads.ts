@@ -1,13 +1,16 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { membership, person } from "../schema";
-import { SIGN_IN_STATUSES, type SignInAccess, signInAccess } from "./access-pure";
+import {
+  type MembershipStatus,
+  SIGN_IN_STATUSES,
+  type SignInAccess,
+  signInAccess,
+} from "./access-pure";
 
 // Lecturas explícitas que otros módulos pueden usar (ADR-001).
 
-export type MembershipStatus = (typeof membership.$inferSelect)["status"];
-
-export { SIGN_IN_STATUSES };
+export { type MembershipStatus, SIGN_IN_STATUSES };
 
 interface MemberSummary {
   personId: string;

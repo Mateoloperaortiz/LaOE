@@ -163,6 +163,43 @@ function isRoleTaken(error: unknown): boolean {
   );
 }
 
+/** Abre los cargos; una violación de los índices únicos (un titular y una codirección) es T-452. */
+async function openRoles(
+  exec: Executor,
+  membership: MembershipRef,
+  roles: RoleAssignmentInput[],
+  catalog: RoleCatalog,
+  now: Date,
+): Promise<void> {
+  // El nombre del comité se lee antes de escribir: tras una violación la transacción ya no responde.
+  const [ref] = await exec
+    .select({ name: committee.name })
+    .from(committee)
+    .where(eq(committee.id, membership.committeeId));
+  for (const role of roles) {
+    try {
+      await exec.insert(committeeRoleAssignment).values({
+        membershipId: membership.id,
+        personId: membership.personId,
+        committeeId: membership.committeeId,
+        termId: membership.termId,
+        roleCode: role.roleCode,
+        coDirector: role.coDirector,
+        startedAt: now,
+      });
+    } catch (error) {
+      if (!isRoleTaken(error)) {
+        throw error;
+      }
+      const label = catalog.get(role.roleCode)?.label ?? role.roleCode;
+      throw new DomainError(
+        t("T-452", { comité: ref?.name ?? "", cargo: assignedRoleLabel(label, role.coDirector) }),
+        "roleCode",
+      );
+    }
+  }
+}
+
 /**
  * Deja los cargos vivos de la pertenencia como dice la lista: cierra los que sobran y abre los nuevos.
  * Valida que el cargo exista y que solo los de dirección lleven codirección; una violación de los
@@ -208,35 +245,8 @@ export async function replaceRoles(
         ),
       );
   }
-  // El nombre del comité se lee antes de escribir: tras una violación la transacción ya no responde.
-  const [ref] =
-    toAdd.length > 0
-      ? await exec
-          .select({ name: committee.name })
-          .from(committee)
-          .where(eq(committee.id, membership.committeeId))
-      : [];
-  for (const role of toAdd) {
-    try {
-      await exec.insert(committeeRoleAssignment).values({
-        membershipId: membership.id,
-        personId: membership.personId,
-        committeeId: membership.committeeId,
-        termId: membership.termId,
-        roleCode: role.roleCode,
-        coDirector: role.coDirector,
-        startedAt: now,
-      });
-    } catch (error) {
-      if (!isRoleTaken(error)) {
-        throw error;
-      }
-      const label = catalog.get(role.roleCode)?.label ?? role.roleCode;
-      throw new DomainError(
-        t("T-452", { comité: ref?.name ?? "", cargo: assignedRoleLabel(label, role.coDirector) }),
-        "roleCode",
-      );
-    }
+  if (toAdd.length > 0) {
+    await openRoles(exec, membership, toAdd, catalog, now);
   }
   await syncPrincipalRole(exec, membership.id);
   return { changed: true, before, after: wanted };
