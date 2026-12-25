@@ -36,8 +36,6 @@ import {
 } from "./model";
 import { stepReturnKey } from "./step-return";
 
-export { accountActions } from "./account-commands";
-
 const base = "/app/ajustes";
 const sections = [
   "mis-datos",
@@ -252,7 +250,7 @@ async function sessionsScreen(actor: Actor): Promise<MobileScreen> {
 }
 
 function stepScreen(url: URL): MobileScreen {
-  const volver = stepReturnKey(url.searchParams.get("volver"));
+  const returnKey = stepReturnKey(url.searchParams.get("volver"));
   const code = url.searchParams.get("codigo") === "1";
   return {
     title: t("T-2141"),
@@ -265,22 +263,22 @@ function stepScreen(url: URL): MobileScreen {
               actionRow("code", t("T-238"), {
                 id: "settings.step.code",
                 label: t("T-046"),
-                values: { volver },
+                values: { volver: returnKey },
                 fields: [field("code", t("T-238"))],
               }),
-              link(`${base}/verificar?volver=${volver}`, t("T-2133")),
+              link(`${base}/verificar?volver=${returnKey}`, t("T-2133")),
             ]
           : [
               actionRow("password", t("T-2094"), {
                 id: "settings.step.password",
                 label: t("T-2095"),
-                values: { volver },
+                values: { volver: returnKey },
                 fields: [passField("stepUpPassword", t("T-2094"))],
               }),
               actionRow("send", t("T-2099"), {
                 id: "settings.step.request",
                 label: t("T-043"),
-                values: { volver },
+                values: { volver: returnKey },
               }),
             ],
       },

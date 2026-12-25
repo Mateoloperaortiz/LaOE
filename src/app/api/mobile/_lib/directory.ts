@@ -48,7 +48,7 @@ function filters(
   return { id: "search", rows: [actionRow(id, title, { id, label: t("T-250"), values, fields })] };
 }
 const logo = (key: string | null | undefined) => (key ? `/logos/committees/${key}.svg` : undefined);
-const committees = "/app/comites",
+const committeesPath = "/app/comites",
   people = "/app/personas",
   institution = "/app/directorio-institucional";
 export const directoryActions: Record<string, MobileCommand> = {
@@ -57,14 +57,14 @@ export const directoryActions: Record<string, MobileCommand> = {
     run: async (_, v) => filteredPath(people, { q: v.q ?? "", comite: v.comite ?? "" }),
   },
   "directory.committees": {
-    path: committees,
-    run: async (_, v) => filteredPath(committees, { q: v.q ?? "" }),
+    path: committeesPath,
+    run: async (_, v) => filteredPath(committeesPath, { q: v.q ?? "" }),
   },
   "directory.institution": {
     path: institution,
     run: async (_, v) => filteredPath(institution, { q: v.q ?? "" }),
   },
-  "committee.apply": commandAt(committees, (who, v) =>
+  "committee.apply": commandAt(committeesPath, (who, v) =>
     requestCandidacyAs(who, {
       termId: v.termId ?? "",
       committeeId: v.committeeId ?? "",
@@ -130,15 +130,15 @@ async function personRows({ rows, term }: Directory, showsBadges: boolean): Prom
 }
 export async function peopleScreen(url: URL): Promise<MobileScreen> {
   const q = url.searchParams.get("q")?.trim() ?? "",
-    comite = url.searchParams.get("comite") ?? "";
+    committeeId = url.searchParams.get("comite") ?? "";
   const raw = Number(url.searchParams.get("pagina") ?? "1"),
     page = Number.isSafeInteger(raw) && raw > 0 && raw < 90000000 ? raw : 1;
-  const [directory, coms, games] = await Promise.all([
-    listDirectory({ q, committeeId: comite || null, page, pageSize: 24 }),
+  const [directory, committees, games] = await Promise.all([
+    listDirectory({ q, committeeId: committeeId || null, page, pageSize: 24 }),
     listInternalCommittees(),
     loadGamificationSettings(),
   ]);
-  const values = { q, comite },
+  const values = { q, comite: committeeId },
     pages = Math.max(1, Math.ceil(directory.total / 24));
   const sections: MobileSection[] = [
     filters("directory.people", t("T-071"), values, [
@@ -149,12 +149,12 @@ export async function peopleScreen(url: URL): Promise<MobileScreen> {
         type: "select",
         options: [
           { value: "", label: t("T-373") },
-          ...coms.map((c) => ({ value: c.id, label: c.name })),
+          ...committees.map((c) => ({ value: c.id, label: c.name })),
         ],
       },
     ]),
   ];
-  const noMatches = q || comite ? "T-371" : "T-1679";
+  const noMatches = q || committeeId ? "T-371" : "T-1679";
   const rows = await personRows(directory, games.enabled);
   sections.push({
     id: "people",
@@ -227,7 +227,7 @@ export async function committeesScreen(actor: Actor, url: URL): Promise<MobileSc
       rows: rowsOr(
         mine.committees.map((c) => ({
           ...link(
-            `${committees}/${c.committeeSlug}`,
+            `${committeesPath}/${c.committeeSlug}`,
             c.committeeName,
             cargoEnComite(c, c.committeeName),
           ),
@@ -245,7 +245,7 @@ export async function committeesScreen(actor: Actor, url: URL): Promise<MobileSc
       rows: rowsOr(
         shown.map((c) => ({
           ...link(
-            `${committees}/${c.slug}`,
+            `${committeesPath}/${c.slug}`,
             c.name,
             excerpt(c.presentation ?? "", 220) || t("T-310"),
           ),
@@ -284,7 +284,7 @@ export async function committeeScreen(actor: Actor, slug: string): Promise<Mobil
         },
         ...(committee.contactUrl ? [link(committee.contactUrl, t("T-024"))] : []),
         ...(term && members.some((m) => m.personId === actor.personId)
-          ? [link(`${committees}/${slug}/muro`, t("T-4967", { comité: committee.name }))]
+          ? [link(`${committeesPath}/${slug}/muro`, t("T-4967", { comité: committee.name }))]
           : []),
       ],
     },

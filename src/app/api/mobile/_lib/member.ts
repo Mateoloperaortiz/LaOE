@@ -370,20 +370,20 @@ export async function profileScreen(actor: Actor): Promise<MobileScreen> {
   const [
     ,
     ,
-    comites,
-    personas,
-    egresados,
-    gh,
-    permanencia,
-    solicitudes,
-    convocatorias,
-    normativa,
-    carnet,
-    ajustes,
+    committees,
+    people,
+    alumni,
+    points,
+    permanence,
+    requests,
+    calls,
+    regulations,
+    card,
+    settings,
     ,
-    fotos,
+    photos,
   ] = tList("T-061");
-  const [trayectoria, empalme, semestre] = tList("T-4953");
+  const [trajectory, handover, semester] = tList("T-4953");
   const [badgeTitle, collection] = tList("T-4946");
   const [applauseTitle, empty] = tList("T-4974");
   const balance = mine.term ? await balanceFor(actor.personId, mine.term.id) : null;
@@ -417,40 +417,40 @@ export async function profileScreen(actor: Actor): Promise<MobileScreen> {
     id: "participation",
     title: t("T-1665"),
     rows: [
-      link("/app/gh-points", gh, balance !== null ? t("T-5057", { n: balance }) : undefined),
-      link("/app/permanencia", permanencia),
-      link("/app/yo/trayectoria", trayectoria),
-      link("/app/yo/empalme", empalme),
-      link("/app/semestre", semestre),
-      link("/app/solicitudes", solicitudes),
-      link("/app/convocatorias", convocatorias),
-      link("/app/carnet", carnet),
+      link("/app/gh-points", points, balance !== null ? t("T-5057", { n: balance }) : undefined),
+      link("/app/permanencia", permanence),
+      link("/app/yo/trayectoria", trajectory),
+      link("/app/yo/empalme", handover),
+      link("/app/semestre", semester),
+      link("/app/solicitudes", requests),
+      link("/app/convocatorias", calls),
+      link("/app/carnet", card),
       link("/app/pronosticos", tList("T-5150")[0]),
       link("/app/mercadeo", tList("T-5186")[0]),
       link("/app/coordinacion", tList("T-5195")[0]),
       link("/app/inventario", t("T-4300")),
-      link("/app/normativa", normativa),
+      link("/app/normativa", regulations),
     ],
   });
   sections.push({
     id: "community",
     title: t("T-1664"),
     rows: [
-      link("/app/comites", comites),
-      link("/app/personas", personas),
+      link("/app/comites", committees),
+      link("/app/personas", people),
       link("/app/disponibilidad", t("T-4600")),
-      link("/app/egresados", egresados),
+      link("/app/egresados", alumni),
       link("/app/padrinos", tList("T-5008")[2]),
       link("/app/oportunidades", tList("T-5008")[1]),
       link("/app/directorio-institucional", tList("T-5141")[0]),
-      link("/app/fotos", fotos),
+      link("/app/fotos", photos),
     ],
   });
   sections.push({
     id: "account",
     title: t("T-1666"),
     rows: [
-      link("/app/ajustes", ajustes),
+      link("/app/ajustes", settings),
       ...(roles.any ? [link("/admin/campo", tList("T-4909")[0]), link("/admin", t("T-236"))] : []),
     ],
   });
