@@ -113,7 +113,7 @@ export function BatchControls({ view: { resource, basePath, params } }: { view: 
       <label className="sr-only" htmlFor={`${form}-accion`}>
         {actionLabel}
       </label>
-      <select id={`${form}-accion`} name="lote" className="admin-input px-2">
+      <select id={`${form}-accion`} name="lote" className="px-2">
         {actions.map((action) => (
           <option key={action.key} value={action.key}>
             {action.label}

@@ -88,7 +88,7 @@ export function SavedViewsMenu({
             minLength={2}
             maxLength={60}
             placeholder={nameLabel}
-            className="admin-input px-3 py-2"
+            className="px-3 py-2"
           />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="shared" />

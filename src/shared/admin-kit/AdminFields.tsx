@@ -1,7 +1,7 @@
 import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 
 /** Los controles de `ResourceForm`; los formularios escritos a mano usan `inputClass`. */
-export const resourceInputClass = "admin-input w-full px-3 py-2.5 text-tinta";
+export const resourceInputClass = "w-full px-3 py-2.5 text-tinta";
 
 export function AdminField({
   id,
