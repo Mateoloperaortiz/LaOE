@@ -37,7 +37,7 @@ export default async function MarketingPage({ searchParams }: PageProps<"/app/me
         >
           <h2>{piece.title}</h2>
           <p>
-            {piece.directorName} · {position?.replace("{n}", String(piece.position))}
+            {piece.directorName} · {position.replace("{n}", String(piece.position))}
             {piece.publishedAt && ` · ${formatDateTime(piece.publishedAt)}`}
           </p>
           <a href={`/api/piezas/${piece.id}`} download>

@@ -15,28 +15,116 @@ export const metadata: Metadata = { title: titulo };
 
 const CONTROL = "min-h-11 rounded-xl border border-borde bg-fondo px-3";
 
+type Match = Awaited<ReturnType<typeof myPredictions>>["matches"][number];
+type PickFormProps = { match: Match; markets: Match["markets"]; remaining: number };
+
+function StakeField({ id, max }: { id: string; max: number }) {
+  return (
+    <label className="flex flex-col gap-1" htmlFor={id}>
+      <span>{tList("T-5150")[6]}</span>
+      <input
+        id={id}
+        name="stake"
+        type="number"
+        min={1}
+        max={max || undefined}
+        required
+        className={CONTROL}
+      />
+    </label>
+  );
+}
+
+function SingleForm({ match, markets, remaining }: PickFormProps) {
+  const [, , , , sencillo, , , pronosticar] = tList("T-5150");
+  return (
+    <form action={placeSingleAction} className="flex flex-col gap-2">
+      <h3 className="font-semibold">{sencillo}</h3>
+      <input type="hidden" name="occasionId" value={match.id} />
+      <label className="sr-only" htmlFor={`sencillo-${match.id}`}>
+        {sencillo}
+      </label>
+      <select id={`sencillo-${match.id}`} name="pick" required className={CONTROL}>
+        {markets.map((market) => (
+          <optgroup key={market.id} label={market.title}>
+            {market.options.map((option) => (
+              <option key={option.id} value={`${market.id}:${option.id}`}>
+                {option.label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+      <StakeField id={`sencillo-${match.id}-stake`} max={remaining} />
+      <button type="submit" className="boton-primario self-start">
+        {pronosticar}
+      </button>
+    </form>
+  );
+}
+
+function ParlayForm({ match, markets, remaining }: PickFormProps) {
+  const [, , , , , parley, , pronosticar, , , , ninguna] = tList("T-5150");
+  return (
+    <form action={placeParlayAction} className="flex flex-col gap-2">
+      <h3 className="font-semibold">{parley}</h3>
+      <input type="hidden" name="occasionId" value={match.id} />
+      {markets.map((market) => (
+        <div key={market.id} className="flex flex-col gap-1">
+          <label htmlFor={`parley-${match.id}-${market.id}`}>{market.title}</label>
+          <select
+            id={`parley-${match.id}-${market.id}`}
+            name="picks"
+            defaultValue=""
+            className={CONTROL}
+          >
+            <option value="">{ninguna}</option>
+            {market.options.map((option) => (
+              <option key={option.id} value={`${market.id}:${option.id}`}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      ))}
+      <StakeField id={`parley-${match.id}-stake`} max={remaining} />
+      <button type="submit" className="boton-secundario self-start">
+        {pronosticar}
+      </button>
+    </form>
+  );
+}
+
+function MatchCard({ match, cap }: { match: Match; cap: number }) {
+  const remaining = Math.max(cap - match.spent, 0);
+  const markets = match.markets.filter((market) => market.status === "OPEN");
+  return (
+    <section
+      aria-labelledby={`partido-${match.id}`}
+      className="flex flex-col gap-4 rounded-tarjeta bg-superficie p-4"
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id={`partido-${match.id}`} className="titulo-seccion">
+          {match.title}
+        </h2>
+        <p className="m-0 text-sm text-tinta-secundaria">
+          {formatDateTime(match.startsAt)} · {tList("T-5150")[3].replace("{n}", String(remaining))}
+        </p>
+      </div>
+      <SingleForm match={match} markets={markets} remaining={remaining} />
+      {markets.length > 1 ? (
+        <ParlayForm match={match} markets={markets} remaining={remaining} />
+      ) : null}
+    </section>
+  );
+}
+
 export default async function Page({ searchParams }: PageProps<"/app/pronosticos">) {
   const actor = await requireActor("/app/pronosticos");
   const query = await searchParams;
   const mine = await myPredictions(actor.personId);
-  const [
-    heading,
-    intro,
-    saldo,
-    teQuedan,
-    sencillo,
-    parley,
-    cuanto,
-    pronosticar,
-    tuyos,
-    vacio,
-    sinPartidos,
-    ninguna,
-    listo,
-  ] = tList("T-5150");
+  const [heading, intro, saldo, , , , , , tuyos, vacio, sinPartidos, , listo] = tList("T-5150");
   const error = single(query.error);
-  const open = (markets: (typeof mine.matches)[number]["markets"]) =>
-    markets.filter((market) => market.status === "OPEN");
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
@@ -48,98 +136,9 @@ export default async function Page({ searchParams }: PageProps<"/app/pronosticos
       <ErrorNotice>{error}</ErrorNotice>
       <DoneNotice>{!error && single(query.listo) === "1" ? listo : null}</DoneNotice>
       {mine.matches.length === 0 ? <p className="text-tinta-secundaria">{sinPartidos}</p> : null}
-      {mine.matches.map((match) => {
-        const remaining = Math.max((mine.cap ?? 0) - match.spent, 0);
-        const markets = open(match.markets);
-        return (
-          <section
-            key={match.id}
-            aria-labelledby={`partido-${match.id}`}
-            className="flex flex-col gap-4 rounded-tarjeta bg-superficie p-4"
-          >
-            <div className="flex flex-col gap-1">
-              <h2 id={`partido-${match.id}`} className="titulo-seccion">
-                {match.title}
-              </h2>
-              <p className="m-0 text-sm text-tinta-secundaria">
-                {formatDateTime(match.startsAt)} · {teQuedan.replace("{n}", String(remaining))}
-              </p>
-            </div>
-            <form action={placeSingleAction} className="flex flex-col gap-2">
-              <h3 className="font-semibold">{sencillo}</h3>
-              <input type="hidden" name="occasionId" value={match.id} />
-              <label className="sr-only" htmlFor={`sencillo-${match.id}`}>
-                {sencillo}
-              </label>
-              <select id={`sencillo-${match.id}`} name="pick" required className={CONTROL}>
-                {markets.map((market) => (
-                  <optgroup key={market.id} label={market.title}>
-                    {market.options.map((option) => (
-                      <option key={option.id} value={`${market.id}:${option.id}`}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-              <label className="flex flex-col gap-1" htmlFor={`sencillo-${match.id}-stake`}>
-                <span>{cuanto}</span>
-                <input
-                  id={`sencillo-${match.id}-stake`}
-                  name="stake"
-                  type="number"
-                  min={1}
-                  max={remaining || undefined}
-                  required
-                  className={CONTROL}
-                />
-              </label>
-              <button type="submit" className="boton-primario self-start">
-                {pronosticar}
-              </button>
-            </form>
-            {markets.length > 1 ? (
-              <form action={placeParlayAction} className="flex flex-col gap-2">
-                <h3 className="font-semibold">{parley}</h3>
-                <input type="hidden" name="occasionId" value={match.id} />
-                {markets.map((market) => (
-                  <div key={market.id} className="flex flex-col gap-1">
-                    <label htmlFor={`parley-${match.id}-${market.id}`}>{market.title}</label>
-                    <select
-                      id={`parley-${match.id}-${market.id}`}
-                      name="picks"
-                      defaultValue=""
-                      className={CONTROL}
-                    >
-                      <option value="">{ninguna}</option>
-                      {market.options.map((option) => (
-                        <option key={option.id} value={`${market.id}:${option.id}`}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ))}
-                <label className="flex flex-col gap-1" htmlFor={`parley-${match.id}-stake`}>
-                  <span>{cuanto}</span>
-                  <input
-                    id={`parley-${match.id}-stake`}
-                    name="stake"
-                    type="number"
-                    min={1}
-                    max={remaining || undefined}
-                    required
-                    className={CONTROL}
-                  />
-                </label>
-                <button type="submit" className="boton-secundario self-start">
-                  {pronosticar}
-                </button>
-              </form>
-            ) : null}
-          </section>
-        );
-      })}
+      {mine.matches.map((match) => (
+        <MatchCard key={match.id} match={match} cap={mine.cap ?? 0} />
+      ))}
       <section aria-labelledby="tus-pronosticos" className="flex flex-col gap-3">
         <h2 id="tus-pronosticos" className="titulo-seccion">
           {tuyos}

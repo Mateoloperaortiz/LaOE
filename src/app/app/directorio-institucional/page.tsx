@@ -24,7 +24,7 @@ function initials(name: string): string {
 export default async function Page({ searchParams }: PageProps<"/app/directorio-institucional">) {
   await requireActor("/app/directorio-institucional");
   const query = await searchParams;
-  const q = (single(query.q) ?? "").trim().toLowerCase();
+  const q = single(query.q).trim().toLowerCase();
   const units = await listInstitutionalDirectory({ publishedOnly: true });
   const matches = (text: string) => q.length === 0 || text.toLowerCase().includes(q);
   const shown = units
@@ -57,7 +57,7 @@ export default async function Page({ searchParams }: PageProps<"/app/directorio-
           <input
             name="q"
             type="search"
-            defaultValue={single(query.q) ?? ""}
+            defaultValue={single(query.q)}
             className="min-h-11 rounded-xl border border-borde bg-fondo px-3"
           />
         </label>

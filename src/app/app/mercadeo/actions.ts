@@ -24,7 +24,7 @@ export async function leaveFeedbackAction(form: FormData) {
       body: formText(form, "body"),
     });
   } catch (error) {
-    redirect(path + "?error=" + encodeURIComponent(rejectionMessage(error, t("T-260"))));
+    redirect(withQuery(path, { error: rejectionMessage(error, t("T-260")) }));
   }
   revalidatePath(path);
   redirect(`${path}?guardado=1`);

@@ -92,7 +92,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/app/ajustes/page.tsx": [2, 0, 0, 0],
   "src/app/app/macroeventos/[editionId]/contratos/page.tsx": [0, 0, 0, 1],
   "src/app/app/marcas/CommitmentDetail.tsx": [0, 0, 0, 1],
-  "src/app/app/marcas/page.tsx": [0, 0, 0, 3],
+  "src/app/app/marcas/page.tsx": [0, 0, 0, 2],
   "src/app/app/avisos/page.tsx": [0, 0, 0, 2],
   "src/app/app/comites/[slug]/muro/page.tsx": [0, 0, 0, 1],
   "src/app/app/convocatorias/page.tsx": [1, 0, 0, 0],
