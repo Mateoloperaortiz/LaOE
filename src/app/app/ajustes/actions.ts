@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
-import { formChecked, formRaw } from "@/app/_lib/form";
+import { cuidSchema, formChecked, formRaw } from "@/app/_lib/form";
+import { withQuery } from "@/app/_lib/search";
 import { removeSubscriptionAs, updatePreferencesAs } from "@/modules/comms";
 import {
   findPasswordHash,
@@ -34,10 +35,8 @@ import { clientIp } from "@/shared/lib/request";
 
 const requireOwnActor = () => requireSignedIn("/app/ajustes");
 
-function back(section: string, extra: Record<string, string> = {}): never {
-  const query = new URLSearchParams(extra);
-  const qs = query.toString();
-  redirect(`/app/ajustes${qs ? `?${qs}` : ""}#${section}`);
+function returnToSection(section: string, extra: Record<string, string> = {}): never {
+  redirect(withQuery(`/app/ajustes#${section}`, extra));
 }
 
 export type ContactState = {
@@ -100,11 +99,7 @@ export async function setPhotoAction(
   assetId: string | null,
 ): Promise<{ ok: boolean; error?: string }> {
   const actor = await requireOwnActor();
-  const parsed = z
-    .string()
-    .regex(/^[a-z0-9]+$/)
-    .nullable()
-    .safeParse(assetId);
+  const parsed = cuidSchema.nullable().safeParse(assetId);
   if (!parsed.success) {
     return { ok: false };
   }
@@ -129,14 +124,14 @@ export async function consentAction(formData: FormData): Promise<void> {
     intent: formRaw(formData, "intent"),
   });
   if (!parsed.success) {
-    back("consentimientos");
+    returnToSection("consentimientos");
   }
   if (parsed.data.intent === "grant") {
     try {
       await recordConsentAs(await actorContext(actor), actor.personId, parsed.data.purpose, "SELF");
     } catch (error) {
       if (error instanceof PrivacyPolicyPendingError) {
-        back("consentimientos", { error: "policy-pending" });
+        returnToSection("consentimientos", { error: "policy-pending" });
       }
       throw error;
     }
@@ -144,14 +139,14 @@ export async function consentAction(formData: FormData): Promise<void> {
     await revokeConsentAs(await actorContext(actor), actor.personId, parsed.data.purpose);
   }
   revalidatePath("/app/ajustes");
-  back("consentimientos", { guardado: "consentimientos" });
+  returnToSection("consentimientos", { guardado: "consentimientos" });
 }
 
 export async function requestDeletionAction(): Promise<void> {
   const actor = await requireOwnActor();
   await requestDeletionAs(await actorContext(actor));
   revalidatePath("/app/ajustes");
-  back("privacidad", { guardado: "privacidad" });
+  returnToSection("privacidad", { guardado: "privacidad" });
 }
 
 // Notificaciones (ADR-038, ADR-074, ADR-131): preferencias y quitar un dispositivo.
@@ -177,16 +172,13 @@ export async function updatePreferencesAction(
 
 export async function removeDeviceAction(formData: FormData): Promise<void> {
   const actor = await requireOwnActor();
-  const parsed = z
-    .string()
-    .regex(/^[a-z0-9]+$/)
-    .safeParse(formRaw(formData, "id"));
+  const parsed = cuidSchema.safeParse(formRaw(formData, "id"));
   if (parsed.success) {
     await removeSubscriptionAs(await actorContext(actor), { id: parsed.data });
   }
   revalidatePath("/app/ajustes");
   revalidatePath("/app");
-  back("notificaciones", { guardado: "dispositivo" });
+  returnToSection("notificaciones", { guardado: "dispositivo" });
 }
 
 // Calendario personal: regenerar el token invalida el enlace anterior.
@@ -195,7 +187,7 @@ export async function rotateCalendarAction(): Promise<void> {
   const actor = await requireOwnActor();
   await rotateCalendarTokenAs(await actorContext(actor));
   revalidatePath("/app/ajustes");
-  back("calendario", { guardado: "calendario" });
+  returnToSection("calendario", { guardado: "calendario" });
 }
 
 export type PasswordState = {
@@ -213,8 +205,8 @@ export async function changePasswordAction(
   formData: FormData,
 ): Promise<PasswordState> {
   const actor = await requireOwnActor();
-  const tiene = (await findPasswordHash(actor.personId)) !== null;
-  if (!tiene) {
+  const hasPassword = (await findPasswordHash(actor.personId)) !== null;
+  if (!hasPassword) {
     requireStepUp(actor, "/app/ajustes");
   }
   const current = formRaw(formData, "current");
@@ -255,5 +247,5 @@ export async function socialVisibilityAction(formData: FormData): Promise<void> 
   const visible = formChecked(formData, "socialVisible");
   await setSocialVisibleAs(await actorContext(actor), visible);
   revalidatePath("/app/ajustes");
-  back("comunidad", { guardado: visible ? "comunidad-on" : "comunidad-off" });
+  returnToSection("comunidad", { guardado: visible ? "comunidad-on" : "comunidad-off" });
 }

@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-// Lectura de FormData en las server actions (ADR-082). Una sola definición de cada regla: antes había
-// 23 copias de `text`, dos de ellas sin recortar, y la diferencia importa.
+// Lectura de FormData en las server actions (ADR-082).
 
 /** Campo de texto recortado; ausente o archivo cuenta como vacío. */
 export function formText(formData: FormData, name: string): string {
@@ -44,7 +43,10 @@ export function formLines(formData: FormData, name: string): string[] {
 /** Un id o un slug que llega de la ruta o de un campo oculto. */
 export const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
-/** Lo mismo, con el largo de un id de la base. */
+/** Un id de la base, que no lleva guiones. */
+export const cuidSchema = z.string().regex(/^[a-z0-9]+$/);
+
+/** Lo mismo que `idSchema`, con el largo de un id de la base. */
 export const recordIdSchema = z.string().regex(/^[a-z0-9-]{10,40}$/);
 
 /** El id de un registro; si no tiene la forma de uno, vuelve a `back`. */

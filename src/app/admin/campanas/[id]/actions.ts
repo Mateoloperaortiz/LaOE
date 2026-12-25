@@ -3,7 +3,6 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { attempt, reject } from "@/app/_lib/action";
 import {
   actorContext,
@@ -11,7 +10,7 @@ import {
   requireAdminContext,
   requireStepUp,
 } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { cuidSchema, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { cancelCampaignAs, scheduleCampaignAs, sendTemplateTestAs } from "@/modules/comms";
 import { requireAdminActor } from "@/modules/identity";
@@ -19,8 +18,6 @@ import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 
 // Detalle de una campaña (ADR-038): programar y enviar ahora exigen ADMIN con step-up; cancelar y
 // la prueba al propio correo solo ADMIN.
-
-const idSchema = z.string().regex(/^[a-z0-9]+$/);
 
 function back(id: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/campanas/${id}`, extra);
@@ -40,7 +37,7 @@ async function finish(id: string, saved: string, command: () => Promise<unknown>
 }
 
 export async function scheduleAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("campaignId"));
+  const id = cuidSchema.parse(formData.get("campaignId"));
   const when = formText(formData, "scheduledAt");
   const actor = await requireAdminWithStepUp(id, "programar");
   if (!LOCAL_INPUT.test(when)) reject(back(id), "fecha");
@@ -48,20 +45,20 @@ export async function scheduleAction(formData: FormData): Promise<void> {
 }
 
 export async function sendNowAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("campaignId"));
+  const id = cuidSchema.parse(formData.get("campaignId"));
   const actor = await requireAdminWithStepUp(id, "enviar");
   await finish(id, "enviando", () => scheduleCampaignAs(actor, id, new Date()));
 }
 
 export async function cancelAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("campaignId"));
+  const id = cuidSchema.parse(formData.get("campaignId"));
   const actor = await requireAdminContext(back(id));
   await finish(id, "cancelada", () => cancelCampaignAs(actor, id));
 }
 
 export async function sendTestFromCampaignAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("campaignId"));
-  const templateId = idSchema.parse(formData.get("templateId"));
+  const id = cuidSchema.parse(formData.get("campaignId"));
+  const templateId = cuidSchema.parse(formData.get("templateId"));
   const actor = await actorContext(await requireAdminActor(back(id)));
   const result = await sendTemplateTestAs(actor, templateId);
   if (!result) {
