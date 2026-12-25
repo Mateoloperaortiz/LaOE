@@ -24,16 +24,16 @@ async function capture(
 
 async function expectCarnetFits(page: Page): Promise<void> {
   const dimensions = await page.evaluate(() => {
-    const title = document.querySelector<HTMLElement>(".cartel h2");
-    const poster = document.querySelector<HTMLElement>(".cartel");
+    const title = document.querySelector<HTMLElement>(".member-ticket h2");
+    const ticket = document.querySelector<HTMLElement>(".member-ticket");
     const qr = document.querySelector<HTMLElement>("figure[data-token]");
-    if (!title || !poster || !qr) throw new Error("Falta el carnet en la captura visual");
-    const posterBounds = poster.getBoundingClientRect();
+    if (!title || !ticket || !qr) throw new Error("Falta el carnet en la captura visual");
+    const ticketBounds = ticket.getBoundingClientRect();
     const qrBounds = qr.getBoundingClientRect();
     return {
       titleOverflow: title.scrollWidth - title.clientWidth,
-      qrClippedLeft: posterBounds.left - qrBounds.left,
-      qrClippedRight: qrBounds.right - posterBounds.right,
+      qrClippedLeft: ticketBounds.left - qrBounds.left,
+      qrClippedRight: qrBounds.right - ticketBounds.right,
     };
   });
   const overflows = { pageOverflow: await pageOverflow(page), ...dimensions };
@@ -56,7 +56,7 @@ for (const width of [375, 768, 1440]) {
       await page.goto("/app/carnet");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-131"));
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      const name = page.locator(".cartel h2");
+      const name = page.locator(".member-ticket h2");
       await expect(name).toHaveText("Miembro E2E");
       const apple = page.getByRole("link", { name: t("T-1191"), exact: true });
       await expect(apple).toBeVisible();
@@ -96,7 +96,7 @@ for (const width of [375, 768, 1440]) {
         heading.textContent = fullName;
       }, syntheticLongName);
       await expect(name).toHaveText(syntheticLongName);
-      // Tras mutar fuera del viewport, dejá que Chromium vuelva a pintar la capa del cartel.
+      // Tras mutar fuera del viewport, dejá que Chromium vuelva a pintar la capa del carnet.
       await name.scrollIntoViewIfNeeded();
       await page.evaluate(
         () =>

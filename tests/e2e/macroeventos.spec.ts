@@ -13,12 +13,14 @@ test.use({ storageState: "tests/e2e/.auth/admin.json" });
 test("mesa, GT y evaluación del macroevento desde una ficha", async ({ page }) => {
   const member = await memberPerson();
   const eventId = await macroeventId("enfemenino");
-  await seedEdition(eventId, "equipo-prueba", "Edición del equipo de prueba", {
+  const editionId = await seedEdition(eventId, "equipo-prueba", "Edición del equipo de prueba", {
     startsAt: new Date(`${withinTermInput()}-05:00`),
   });
   await page.goto("/admin/macroeventos");
   await page.getByRole("link", { name: `${t("T-2346")} · EnFemenino` }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("EnFemenino");
+  // La ficha abre en la edición más nueva, que al final del semestre es una del siguiente.
+  await page.goto(`/admin/macroeventos/enfemenino?editionId=${editionId}`);
   await expect(page.getByLabel(tList("T-2270")[0], { exact: true }).locator("option")).toHaveCount(
     8,
   );

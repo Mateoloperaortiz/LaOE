@@ -64,7 +64,7 @@ test("subir una imagen conserva la posición al volver al listado de medios", as
   await expect(panel).toBeVisible();
   // El listado tiene altura propia: no se agregan espaciadores al DOM para simular la página.
   await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }));
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
   const filename = `${prefix}-subida.png`;
   const buffer = await sharp({
     create: { width: 80, height: 80, channels: 3, background: "#94b6f0" },

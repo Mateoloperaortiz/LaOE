@@ -96,8 +96,8 @@ for (const width of [360, 390, 768, 1440])
       expect(
         await page.locator(".member-topbar").evaluate((el) => el.getBoundingClientRect().height),
       ).toBeLessThanOrEqual(80);
-      const whatsNext = page.getByRole("heading", { name: tList("T-4890")[0], exact: true });
-      expect((await whatsNext.boundingBox())?.y).toBeLessThan(300);
+      const yourTurn = page.getByRole("heading", { name: tList("T-4890")[1], exact: true });
+      expect((await yourTurn.boundingBox())?.y).toBeLessThan(300);
       await page.screenshot({ path: testInfo.outputPath(`inicio-${width}-${theme}.png`) });
       // El directorio cuelga de «Yo» (ADR-160), que queda activa en sus destinos.
       const nav = page.getByRole("navigation", { name: t("T-1663"), exact: true });
