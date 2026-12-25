@@ -10,7 +10,6 @@ import { card, pipeline, pipelineStage } from "../schema";
 import { assertInPipeline, type PipelineScope } from "./pipeline-scope";
 import {
   closedAtForStage,
-  isOpenStage,
   PIPELINE_KINDS,
   type PipelineKind,
   templateStages,
@@ -212,16 +211,16 @@ async function updateStage(
     .update(pipelineStage)
     .set({ name: input.name, isWon: input.isWon, isLost: input.isLost })
     .where(eq(pipelineStage.id, stageId));
-  const closes = !isOpenStage(input);
+  const closedAt = closedAtForStage(input);
   const touched = await ctx.tx
     .update(card)
-    .set({ closedAt: closedAtForStage(input) })
+    .set({ closedAt })
     .where(
-      and(eq(card.stageId, stageId), closes ? isNull(card.closedAt) : isNotNull(card.closedAt)),
+      and(eq(card.stageId, stageId), closedAt ? isNull(card.closedAt) : isNotNull(card.closedAt)),
     )
     .returning({ id: card.id });
   const affected = touched.length;
-  const cards = closes ? { closedCards: affected } : { reopenedCards: affected };
+  const cards = closedAt ? { closedCards: affected } : { reopenedCards: affected };
   await ctx.audit({
     action: "pipeline.stage-updated",
     entityType: "pipeline",
