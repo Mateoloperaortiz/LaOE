@@ -29,11 +29,10 @@ type Labels = {
   removed: string;
 };
 
-type Props = {
+type Limits = { allowedTypes: string[]; minBytes: number; maxBytes: number };
+
+type Props = Limits & {
   currentAssetId: string | null;
-  allowedTypes: string[];
-  minBytes: number;
-  maxBytes: number;
   labels: Labels;
   onChange: (assetId: string | null) => Promise<{ ok: boolean; error?: string }>;
 };
@@ -152,30 +151,37 @@ function StatusMessage({ state, labels }: { state: State; labels: Labels }) {
   }
 }
 
-export function PhotoUploader({
-  currentAssetId,
-  allowedTypes,
-  minBytes,
-  maxBytes,
-  labels,
-  onChange,
-}: Props) {
-  const { state, setState, perform, save } = usePhotoChange(onChange, labels.errorUpload);
-  const inputId = useId();
+/** La foto elegida y todavía sin subir. */
+function useSelectedPhoto({ allowedTypes, minBytes, maxBytes }: Limits) {
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const busy = state.kind === "uploading" || state.kind === "removing";
   const isValid = (candidate: File) =>
     allowedTypes.includes(candidate.type) &&
     candidate.size <= maxBytes &&
     candidate.size >= minBytes;
-  const valid = file !== null && isValid(file);
   const preview = usePreviewUrl(file, allowedTypes);
 
   function resetFile() {
     setFile(null);
     if (input.current) input.current.value = "";
   }
+
+  return {
+    input,
+    file,
+    setFile,
+    isValid,
+    valid: file !== null && isValid(file),
+    preview,
+    resetFile,
+  };
+}
+
+export function PhotoUploader({ currentAssetId, labels, onChange, ...limits }: Props) {
+  const { state, setState, perform, save } = usePhotoChange(onChange, labels.errorUpload);
+  const inputId = useId();
+  const busy = state.kind === "uploading" || state.kind === "removing";
+  const { input, file, setFile, isValid, valid, preview, resetFile } = useSelectedPhoto(limits);
 
   async function upload() {
     if (!file) return;
@@ -215,7 +221,7 @@ export function PhotoUploader({
               ref={input}
               id={inputId}
               type="file"
-              accept={allowedTypes.join(",")}
+              accept={limits.allowedTypes.join(",")}
               aria-describedby={`${inputId}-help ${inputId}-selection`}
               aria-invalid={file && !valid ? true : undefined}
               onChange={(event) => {

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { labelsFromProps, tLabels } from "@/shared/copy/client";
+import { fillCopy } from "@/shared/copy/format";
 import { afterPoll, type LiveStatus, showsAsCurrent } from "./console-live";
 
 // Contador en vivo (ADR-035): pide el JSON de la ocasión cada pocos segundos, se pausa con la
@@ -55,10 +56,6 @@ const COUNTER_ORDER = ["APPROVED", "PENDING", "REJECTED", "CANCELLED"] as const;
 const COUNTER_LABELS = tLabels("T-585", COUNTER_ORDER);
 const ATTENDANCE_LABELS = tLabels("T-3578", ["FULL", "PARTIAL"] as const);
 const LIST_LABELS = tLabels("T-3579", ["FIRST", "SECOND"] as const);
-
-function fill(text: string, values: Record<string, string>): string {
-  return text.replace(/\{([a-z]+)\}/g, (match, key: string) => values[key] ?? match);
-}
 
 /** Cada cuánto pregunta el sondeo mientras el flujo en vivo está abierto (ADR-179). */
 const STREAMING_POLL_MS = 10_000;
@@ -180,12 +177,12 @@ function CodePanel({ live, labels }: { live: Live; labels: Labels }) {
           />
           {data.code ? (
             <p className="font-display text-display-md tabular-nums" aria-live="polite">
-              {fill(labels.code, { codigo: data.code.value, s: String(secondsLeft) })}
+              {fillCopy(labels.code, { codigo: data.code.value, s: String(secondsLeft) })}
             </p>
           ) : null}
           {/* El enlace es lo que codifica el QR y lleva el código en claro (`?c=`): se va con ellos. */}
           <p className="break-all text-center text-sm text-oe-navy/70">
-            {fill(labels.link, { url: data.link })}
+            {fillCopy(labels.link, { url: data.link })}
           </p>
         </>
       ) : (

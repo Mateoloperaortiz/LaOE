@@ -24,6 +24,23 @@ type Props = {
   onSeen: (achievementIds: string[]) => Promise<void>;
 };
 
+function UnlockedBadge({ badge, reduced }: { badge: UnseenBadge; reduced: boolean }) {
+  const booster = badge.boosterKind
+    ? (tLabels("T-2451", BOOSTER_KINDS)[badge.boosterKind] ?? badge.boosterKind)
+    : null;
+  return (
+    <li className="flex items-start gap-4">
+      <span className="badge-unlock-art">
+        <BadgeArt family={badge.family} level={badge.level} unlocked />
+      </span>
+      <div className="flex flex-col gap-1">
+        <p>{t(reduced ? "T-2499" : "T-2496", { insignia: badge.name, nivel: badge.level })}</p>
+        {booster ? <p className="text-sm text-tinta-suave">{t("T-2497", { booster })}</p> : null}
+      </div>
+    </li>
+  );
+}
+
 export function BadgeUnlock({ unseen, onSeen }: Props) {
   const router = useRouter();
   const titleId = useId();
@@ -31,7 +48,6 @@ export function BadgeUnlock({ unseen, onSeen }: Props) {
   const marked = useRef(false);
   const [pending, startTransition] = useTransition();
   const [reduced, setReduced] = useState(false);
-  const boosterNames = tLabels("T-2451", BOOSTER_KINDS);
 
   useEffect(() => {
     setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -94,29 +110,9 @@ export function BadgeUnlock({ unseen, onSeen }: Props) {
           {t("T-2495")}
         </h2>
         <ul className="m-0 flex list-none flex-col gap-4 p-0">
-          {unseen.map((item) => {
-            const booster = item.boosterKind
-              ? (boosterNames[item.boosterKind] ?? item.boosterKind)
-              : null;
-            return (
-              <li key={item.achievementId} className="flex items-start gap-4">
-                <span className="badge-unlock-art">
-                  <BadgeArt family={item.family} level={item.level} unlocked />
-                </span>
-                <div className="flex flex-col gap-1">
-                  <p>
-                    {t(reduced ? "T-2499" : "T-2496", {
-                      insignia: item.name,
-                      nivel: item.level,
-                    })}
-                  </p>
-                  {booster ? (
-                    <p className="text-sm text-tinta-suave">{t("T-2497", { booster })}</p>
-                  ) : null}
-                </div>
-              </li>
-            );
-          })}
+          {unseen.map((item) => (
+            <UnlockedBadge key={item.achievementId} badge={item} reduced={reduced} />
+          ))}
         </ul>
         <MomentoExito
           tamano="md"

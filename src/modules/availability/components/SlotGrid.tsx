@@ -25,6 +25,14 @@ type Props = GridWindow & {
   onInspect?: (slot: number) => void;
 };
 
+/** Cuántos bloques mueve el foco cada flecha: media hora arriba o abajo, un día a los lados. */
+const ARROW_STEPS: Record<string, number> = {
+  ArrowDown: 1,
+  ArrowUp: -1,
+  ArrowRight: SLOTS_PER_DAY,
+  ArrowLeft: -SLOTS_PER_DAY,
+};
+
 type Painting = {
   selected: number[];
   disabled: boolean | undefined;
@@ -103,22 +111,13 @@ export function SlotGrid({
   const rows = minutesBetween(startMinute, endMinute).slice(0, -1);
 
   function navigate(event: KeyboardEvent<HTMLButtonElement>, slot: number) {
-    const delta = {
-      ArrowDown: 1,
-      ArrowUp: -1,
-      ArrowRight: SLOTS_PER_DAY,
-      ArrowLeft: -SLOTS_PER_DAY,
-    }[event.key];
+    const delta = ARROW_STEPS[event.key];
     if (delta === undefined) return;
     event.preventDefault();
     const next = slot + delta;
-    if (
-      next < 0 ||
-      next >= days.length * SLOTS_PER_DAY ||
-      next % SLOTS_PER_DAY < startMinute / 30 ||
-      next % SLOTS_PER_DAY >= endMinute / 30
-    )
-      return;
+    const time = next % SLOTS_PER_DAY;
+    if (next < 0 || next >= days.length * SLOTS_PER_DAY) return;
+    if (time < startMinute / 30 || time >= endMinute / 30) return;
     setFocused(next);
     setDay(Math.floor(next / SLOTS_PER_DAY));
     requestAnimationFrame(() =>
