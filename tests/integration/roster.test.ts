@@ -50,6 +50,7 @@ import {
 import { copyPattern, itemPattern } from "../helpers/copy";
 import { putOnProbation, suspendMember } from "../helpers/gh";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const db = () => getDb();
@@ -301,11 +302,7 @@ describe("importación del roster", () => {
       .from(consent)
       .where(eq(consent.purpose, "MEMBERSHIP"));
     expect(consents?.n).toBe(0);
-    const [imported] = await db()
-      .select({ n: count() })
-      .from(auditLog)
-      .where(eq(auditLog.action, "person.imported"));
-    expect(imported?.n).toBe(5);
+    expect(await auditRows("person.imported")).toHaveLength(5);
 
     const second = await preview(adminId, termId, bytes);
     expect(second.counts).toEqual({ NEW: 0, CHANGED: 0, UNCHANGED: 5, ERROR: 0 });

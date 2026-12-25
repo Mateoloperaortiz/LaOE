@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
@@ -21,7 +21,6 @@ import {
 } from "@/modules/people";
 import { endMembership } from "@/modules/people/domain/membership";
 import { membership, person } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -125,11 +124,7 @@ describe("enlace de acceso", () => {
       kind: "RECOVERY",
       name: "Camila",
     });
-    const auditorias = await db()
-      .select({ action: auditLog.action })
-      .from(auditLog)
-      .where(eq(auditLog.action, "access-grant.issued"));
-    expect(auditorias).toHaveLength(2);
+    expect(await auditRows("access-grant.issued")).toHaveLength(2);
   });
 
   it("nunca guarda el token en claro", async () => {
@@ -764,14 +759,8 @@ describe("enlace de acceso", () => {
 
     /** Cuántas veces quedó dicho que ese permiso se revocó: en la auditoría y en los eventos. */
     async function revocations(permissionId: string) {
-      const audits = await db()
-        .select({ id: auditLog.id })
-        .from(auditLog)
-        .where(and(eq(auditLog.action, "permission.revoked"), eq(auditLog.entityId, permissionId)));
-      const events = await db()
-        .select({ id: outbox.id })
-        .from(outbox)
-        .where(eq(outbox.eventType, "permission.revoked"));
+      const audits = await auditRows("permission.revoked", permissionId);
+      const events = await outboxRows("permission.revoked");
       return { audits: audits.length, events: events.length };
     }
 

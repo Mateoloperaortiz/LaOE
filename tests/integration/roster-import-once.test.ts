@@ -26,6 +26,7 @@ import { DomainError } from "@/shared/lib/errors";
 import { currentTermCode, seedCommittee, seedMember, seedTerm } from "../factories";
 import { firstThenSecond, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Una importación del roster sale de la vista previa una sola vez (ADR-113) y los permisos de líder
@@ -100,11 +101,7 @@ async function statusOf(jobId: string): Promise<string | undefined> {
 
 /** Cuántas veces se reescribió el trabajo: cada escritura deja su auditoría. */
 async function rewritesOf(jobId: string): Promise<number> {
-  const [found] = await db()
-    .select({ n: count() })
-    .from(auditLog)
-    .where(and(eq(auditLog.action, "import.updated"), eq(auditLog.entityId, jobId)));
-  return found?.n ?? 0;
+  return (await auditRows("import.updated", jobId)).length;
 }
 
 /** Cómo quedó todo tras unas llamadas: quién se rechazó y con qué texto, el estado y lo aplicado. */

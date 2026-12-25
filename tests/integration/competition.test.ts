@@ -80,6 +80,7 @@ import {
 import { gamesAdmin, gamesMember, seedTheGames } from "../factories/competition";
 import { heldThenSettled, holdTransaction, outcome } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // The Games (ADR-089, ADR-091): acceso por datos, calendario de 30 equipos y 15 bases, rotaciones,
@@ -914,11 +915,8 @@ describe("The Games", () => {
           .where(eq(competitionTeam.id, e1));
         expect(accepted?.version).toBe(HUB_TERMS_VERSION);
         expect(accepted?.at).toBeInstanceOf(Date);
-        const [terms] = await getDb()
-          .select({ entityId: auditLog.entityId, ip: auditLog.ip })
-          .from(auditLog)
-          .where(eq(auditLog.action, "competition.hub.terms"));
-        expect(terms).toEqual({ entityId: e1, ip: "10.1.2.3" });
+        const [terms] = await auditRows("competition.hub.terms");
+        expect(terms).toMatchObject({ entityId: e1, ip: "10.1.2.3" });
         expect(entered.session).toMatchObject({ competitionId: id, teamId: e1 });
         expect(await getHubTeam(entered.session)).toMatchObject({
           teamId: e1,
@@ -954,15 +952,9 @@ describe("The Games", () => {
           .from(competitionBet)
           .where(eq(competitionBet.teamId, e1));
         expect(placed?.createdById).toBeNull();
-        const [audit] = await getDb()
-          .select({ after: auditLog.after, ip: auditLog.ip, actorId: auditLog.actorId })
-          .from(auditLog)
-          .where(eq(auditLog.action, "competition.bet.place"));
+        const [audit] = await auditRows("competition.bet.place");
         expect(audit).toMatchObject({ ip: "10.1.2.3", actorId: null, after: { via: "HUB" } });
-        const [entry] = await getDb()
-          .select({ ip: auditLog.ip })
-          .from(auditLog)
-          .where(eq(auditLog.action, "competition.hub.enter"));
+        const [entry] = await auditRows("competition.hub.enter");
         expect(entry?.ip).toBe("10.1.2.3");
 
         // Una apuesta cerrada ya no recibe apuestas desde el hub.
@@ -1015,10 +1007,7 @@ describe("The Games", () => {
           message: t("T-3037"),
         });
         expect((await enterHubAs(hub("10.8.8.8"), code(e1))).ok).toBe(true);
-        const failed = await getDb()
-          .select({ entityId: auditLog.entityId, after: auditLog.after })
-          .from(auditLog)
-          .where(eq(auditLog.action, "competition.hub.code-failed"));
+        const failed = await auditRows("competition.hub.code-failed");
         expect(failed).toHaveLength(HUB_MAX_FAILURES_PER_IP);
         expect(JSON.stringify(failed)).not.toContain("ZZZZ");
 
@@ -1446,10 +1435,7 @@ describe("The Games", () => {
       expect((await getCompetition(id))?.showCaptains).toBe(false);
       clearShowcaseMemo();
       expect((await getShowcase("the-games-2026"))?.captains).toEqual([]);
-      const [purge] = await getDb()
-        .select({ after: auditLog.after })
-        .from(auditLog)
-        .where(eq(auditLog.action, "competition.captains.clear"));
+      const [purge] = await auditRows("competition.captains.clear");
       expect(purge?.after).toEqual({ captains: 3, showCaptains: false, reason: "ARCHIVED" });
     });
   });

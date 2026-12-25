@@ -14,7 +14,6 @@ import {
 } from "@/modules/participation";
 import { updateOccasionAs } from "@/modules/participation/domain/commands";
 import { occasion, sportMatchFollower } from "@/modules/participation/schema";
-import { outbox } from "@/modules/system/schema";
 import { utcToBogotaInput } from "@/shared/lib/dates";
 import type { SportMatch, SportScore } from "@/shared/sport-match";
 import {
@@ -230,10 +229,7 @@ describe("partidos de los equipos de la OE", () => {
     await cancelOccasionAs(actor, id, "El encuentro se canceló en esta prueba.");
     expect((await GET(new Request(`${url}?id=${id}`))).status).toBe(404);
     expect(await getSportMatchDelivery(id)).toEqual({ match: null, followerIds: [auth.member] });
-    const events = await getDb()
-      .select({ payload: outbox.payload })
-      .from(outbox)
-      .where(eq(outbox.eventType, "sports.match-updated"));
+    const events = await outboxRows("sports.match-updated");
     expect(events.map((e) => e.payload)).toContainEqual({ matchId: id, version: 4 });
   });
 

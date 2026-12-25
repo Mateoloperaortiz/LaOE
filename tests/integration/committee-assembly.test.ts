@@ -23,7 +23,6 @@ import { endMembership } from "@/modules/people/domain/membership";
 import { setRepresentative } from "@/modules/people/domain/representatives";
 import { leaveCommittee } from "@/modules/people/domain/term-outcomes";
 import { committeeMembership } from "@/modules/people/schema";
-import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -39,6 +38,7 @@ import {
 } from "../factories";
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Representación de los comités ante la Asamblea Directiva (ADR-060): titular y suplente activos
@@ -265,10 +265,7 @@ describe("representación en la asamblea", () => {
     expect(fila).toMatchObject({ represented: false, representedById: null });
     expect(await listRepresentatives(termId, a3)).toEqual([]);
     // El retiro queda en la auditoría del comité, igual que un nombramiento.
-    const rastro = await db()
-      .select({ after: auditLog.after })
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "committee-representative.set"), eq(auditLog.entityId, a3)));
+    const rastro = await auditRows("committee-representative.set", a3);
     expect(rastro.map((row) => (row.after as { personId: string | null }).personId)).toEqual(
       expect.arrayContaining([titular, null]),
     );
@@ -390,14 +387,11 @@ describe("representación en la asamblea", () => {
     (await listRepresentatives(termId, committeeId)).map((row) => [row.role, row.personId]);
 
   /** Los retiros por cierre de pertenencia que anotó la auditoría: comité y rol. */
-  async function retirosPorCierre(): Promise<Array<[string | null, string]>> {
-    const rastro = await db()
-      .select({ committeeId: auditLog.entityId, before: auditLog.before, after: auditLog.after })
-      .from(auditLog)
-      .where(eq(auditLog.action, "committee-representative.set"));
+  async function retirosPorCierre(): Promise<Array<[string, string]>> {
+    const rastro = await auditRows("committee-representative.set");
     return rastro
       .filter((row) => (row.after as { cause?: string }).cause === "membership-closed")
-      .map((row) => [row.committeeId, (row.before as { role: string }).role]);
+      .map((row) => [row.entityId, (row.before as { role: string }).role]);
   }
 
   it.each(

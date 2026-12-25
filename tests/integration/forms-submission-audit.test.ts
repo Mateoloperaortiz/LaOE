@@ -1,11 +1,10 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { getPublicForm, submitFormAs } from "@/modules/forms";
 import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
-import { auditLog } from "@/modules/system/schema";
 import { seedForm, seedMember } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Lo que la auditoría guarda de una respuesta a un formulario. La entrada es de la entidad `form`,
@@ -23,10 +22,7 @@ async function openForm(slug: string, overrides: Parameters<typeof seedForm>[1] 
 
 /** Lo que quedó en `after` de cada `submission.received`. */
 async function receivedAudits(): Promise<unknown[]> {
-  const rows = await getDb()
-    .select({ after: auditLog.after })
-    .from(auditLog)
-    .where(eq(auditLog.action, "submission.received"));
+  const rows = await auditRows("submission.received");
   return rows.map((row) => row.after);
 }
 

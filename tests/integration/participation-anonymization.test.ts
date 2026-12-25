@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
@@ -9,12 +9,12 @@ import { findCheckIn, listCheckInsForExport, listCheckInsForPerson } from "@/mod
 import { checkIn } from "@/modules/participation/schema";
 import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { person } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { tList } from "@/shared/copy";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import { queuedForLock } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Anonimizar a una persona (ADR-030, ADR-114): su asistencia se conserva de forma anónima, pero el
@@ -41,18 +41,10 @@ function yesterday(termId: string, title: string) {
 async function excuseTraces(occasionId: string, personId: string) {
   // La auditoría de la excusa lleva el id de la asistencia (ADR-119).
   const attendance = await findCheckIn(occasionId, personId);
-  const audits = await getDb()
-    .select({ after: auditLog.after })
-    .from(auditLog)
-    .where(
-      and(eq(auditLog.action, "checkin.excused"), eq(auditLog.entityId, attendance?.id ?? "")),
-    );
-  const events = (
-    await getDb()
-      .select({ payload: outbox.payload })
-      .from(outbox)
-      .where(eq(outbox.eventType, "checkin.excused"))
-  ).filter((event) => event.payload.personId === personId);
+  const audits = await auditRows("checkin.excused", attendance?.id ?? "");
+  const events = (await outboxRows("checkin.excused")).filter(
+    (event) => event.payload.personId === personId,
+  );
   return {
     audits: audits.map((row) => (row.after as { reason: unknown }).reason),
     events: events.map((event) => event.payload.reason),

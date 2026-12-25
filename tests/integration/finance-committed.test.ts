@@ -23,7 +23,6 @@ import {
 } from "@/modules/finance/domain/commands";
 import { budgetApproval } from "@/modules/finance/schema";
 import { appointment } from "@/modules/people/schema";
-import { outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { formatExactMoney } from "@/shared/lib/money";
 import {
@@ -34,7 +33,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
-import { auditRows } from "../helpers/records";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // La compra aprobada aparta su saldo y se puede anular (ADR-207, que enmienda la regla 3 de ADR-200):
@@ -113,10 +112,7 @@ async function rowOf(id: string) {
 }
 
 async function noticesTo(personId: string) {
-  const rows = await getDb()
-    .select({ payload: outbox.payload })
-    .from(outbox)
-    .where(eq(outbox.eventType, "notification.requested"));
+  const rows = await outboxRows("notification.requested");
   return rows
     .map((row) => row.payload as { recipients: { personId: string }[]; title: string })
     .filter((payload) => payload.recipients.some((item) => item.personId === personId))

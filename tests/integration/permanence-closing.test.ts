@@ -52,6 +52,7 @@ import {
   waitingOn,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Cierre de permanencia (ADR-036): precondiciones, propuestas derivadas, motivo al cambiar,
@@ -566,12 +567,7 @@ describe("cierre de permanencia", () => {
     expect((await getTerm(termId))?.permanenceClosedAt).toBeNull();
     expect(await getDb().select({ id: term.id }).from(term)).toHaveLength(termsBefore);
     for (const snapshot of await listSnapshots(termId)) expect(snapshot.frozenAt).toBeNull();
-    expect(
-      await getDb()
-        .select({ id: outbox.id })
-        .from(outbox)
-        .where(eq(outbox.eventType, permanenceClosed.type)),
-    ).toHaveLength(0);
+    expect(await outboxRows(permanenceClosed.type)).toHaveLength(0);
     const { summary } = await listClosingRows(termId);
     expect(summary).toMatchObject({ undecided: 1, applied: 0 });
   });
@@ -654,15 +650,6 @@ describe("cierre de permanencia", () => {
     expect((await ofTerm()).filter((row) => row.frozenAt === null)).toEqual([]);
   });
 
-  /** Cuántas auditorías del cierre tiene el término. */
-  async function closingAudits(termId: string): Promise<number> {
-    const rows = await getDb()
-      .select({ id: auditLog.id })
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "term.permanence-closed"), eq(auditLog.entityId, termId)));
-    return rows.length;
-  }
-
   // ADR-118: el cierre toma la fila del término antes de leerla, como el cierre de puntos.
   it("dos cierres de permanencia a la vez sobre el término: el segundo espera la fila y recibe que ya cerró", async () => {
     const { termId } = await setup();
@@ -677,7 +664,7 @@ describe("cierre de permanencia", () => {
       during,
       second: outcome(after),
       closedAt: (await getTerm(termId))?.permanenceClosedAt?.toISOString(),
-      audits: await closingAudits(termId),
+      audits: (await auditRows("term.permanence-closed", termId)).length,
     }).toEqual({
       during: "hizo cola",
       second: expect.stringMatching(copyPattern("T-808")),
@@ -710,12 +697,8 @@ describe("cierre de permanencia", () => {
       held.release();
       await Promise.allSettled([held.done, first, second]);
     }
-    expect(await closingAudits(termId)).toBe(1);
-    const events = await getDb()
-      .select({ id: outbox.id })
-      .from(outbox)
-      .where(eq(outbox.eventType, permanenceClosed.type));
-    expect(events).toHaveLength(1);
+    expect(await auditRows("term.permanence-closed", termId)).toHaveLength(1);
+    expect(await outboxRows(permanenceClosed.type)).toHaveLength(1);
   });
 
   // DT-025: `applyDecisions` aplica cada consecuencia en su transacción y marca la decisión en otra.

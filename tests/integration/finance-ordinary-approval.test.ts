@@ -1,6 +1,5 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import {
   decideFinancialApprovalAs,
   getBudgetSummary,
@@ -15,7 +14,6 @@ import {
   setBudgetLinesAs,
   updateBudgetAs,
 } from "@/modules/finance/domain/commands";
-import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   recordVpFinanceApprovalDate,
@@ -25,7 +23,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
-import { auditRows } from "../helpers/records";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // ADMIN prepara el presupuesto ordinario y la VP Financiera decide (ADR-208, que enmienda ADR-059 y
@@ -129,10 +127,7 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
       decidedAs: "HOLDER",
       decidedAt: now,
     });
-    const notices = await getDb()
-      .select({ payload: outbox.payload })
-      .from(outbox)
-      .where(eq(outbox.eventType, "notification.requested"));
+    const notices = await outboxRows("notification.requested");
     expect(notices.map((n) => n.payload)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ recipients: [{ personId: f.vp.personId }] }),

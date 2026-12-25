@@ -16,7 +16,6 @@ import {
   getSurveyInviteForActor,
 } from "@/modules/participation";
 import { occasion, occasionSurveyInvite } from "@/modules/participation/schema";
-import { outbox } from "@/modules/system/schema";
 import {
   seedCheckIn,
   seedForm,
@@ -29,6 +28,7 @@ import { fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Las invitaciones a la encuesta toleran el reintento (ADR-118). El enlace de cada persona solo
@@ -70,10 +70,7 @@ async function acceptSurveyNotices(): Promise<void> {
 
 /** Cada destinatario de los avisos de encuesta que quedaron en el outbox, entregados o no. */
 async function surveyNotices(occasionId: string): Promise<{ personId: string; url: string }[]> {
-  const rows = await db()
-    .select({ payload: outbox.payload })
-    .from(outbox)
-    .where(eq(outbox.eventType, notificationRequested.type));
+  const rows = await outboxRows(notificationRequested.type);
   return rows
     .map((row) => notificationRequestedSchema.parse(row.payload))
     .filter((notice) => notice.kind === "SURVEY" && notice.tag === `survey-${occasionId}`)

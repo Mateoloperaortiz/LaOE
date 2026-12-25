@@ -22,7 +22,7 @@ import { card, interaction, task } from "@/modules/crm/schema";
 import { getPublicForm, submitFormAs } from "@/modules/forms";
 import { getMembershipRef, getMyMembership } from "@/modules/people";
 import { person } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -39,7 +39,7 @@ import { mailInto } from "../helpers/comms";
 import { copyPattern, itemPattern } from "../helpers/copy";
 import { heldThenSettled, holdCommand, outcome, whileHeld } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
-import { outboxRows } from "../helpers/records";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Pipelines y tarjetas (ADR-037): plantillas por tipo, un sujeto por tarjeta, mover con cierre y
@@ -167,12 +167,9 @@ describe("pipelines y tarjetas", () => {
     });
 
     expect(await closedAtOf(stray)).toBeInstanceOf(Date);
-    const audits = await getDb()
-      .select({ after: auditLog.after })
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "pipeline.stage-updated"), eq(auditLog.entityId, pipe.id)));
-    expect(audits).toEqual([
-      { after: { name: "Firmada y pagada", isWon: true, isLost: false, closedCards: 1 } },
+    const audits = await auditRows("pipeline.stage-updated", pipe.id);
+    expect(audits.map((row) => row.after)).toEqual([
+      { name: "Firmada y pagada", isWon: true, isLost: false, closedCards: 1 },
     ]);
   });
 

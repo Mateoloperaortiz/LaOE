@@ -20,7 +20,7 @@ import { addCommitteeMember } from "@/modules/people/domain/committee-direction"
 import { getMyMembership } from "@/modules/people/domain/committee-memberships";
 import { endMembership } from "@/modules/people/domain/membership";
 import { committeeMembership, committeeRoleAssignment } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -42,7 +42,7 @@ import {
   outcome,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
-import { auditRows } from "../helpers/records";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // La dirección del comité por áreas (ADR-058): capacidades derivadas de los cargos, alerta de cargos
@@ -220,10 +220,7 @@ describe("agregar, cargos y pedido de retiro", () => {
       .orderBy(desc(auditLog.at))
       .limit(1);
     expect(audit?.entityId).toBe(co);
-    const events = await db()
-      .select({ type: outbox.eventType })
-      .from(outbox)
-      .where(eq(outbox.eventType, "committee-membership.changed"));
+    const events = await outboxRows("committee-membership.changed");
     expect(events.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -430,10 +427,7 @@ describe("agregar, cargos y pedido de retiro", () => {
         ),
       );
     expect(live.every((row) => row.endedAt !== null)).toBe(true);
-    const audits = await db()
-      .select({ action: auditLog.action })
-      .from(auditLog)
-      .where(eq(auditLog.action, "committee-roles.set"));
+    const audits = await auditRows("committee-roles.set");
     expect(audits.length).toBe(3);
   });
 

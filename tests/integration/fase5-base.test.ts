@@ -36,6 +36,7 @@ import {
   seedWorkGroup,
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Fase 5, tramo 1 (ADR-037): restricciones del esquema 0007, "dar de alta" y el vínculo por correo.
@@ -135,10 +136,7 @@ describe("dar de alta", () => {
     expect(await hasLiveConsent(personId, "MEMBERSHIP")).toBe(true);
     expect(await pendingEvents("membership.changed")).toBe(1);
     expect(await pendingEvents("stage.changed")).toBe(1);
-    const [admitted] = await getDb()
-      .select({ payload: outbox.payload })
-      .from(outbox)
-      .where(eq(outbox.eventType, "person.admitted"));
+    const [admitted] = await outboxRows("person.admitted");
     expect(admitted?.payload).toMatchObject({
       personId,
       termId,

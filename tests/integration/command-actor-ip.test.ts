@@ -15,6 +15,7 @@ import { seedCall, seedCallEntry, seedMember, seedTerm } from "../factories";
 import { memberActor } from "../factories/actor";
 import { formData, settle } from "../helpers/next";
 import { drainOutbox } from "../helpers/outbox";
+import { auditActors } from "../helpers/records";
 import { seedWorkCommittees } from "../helpers/work-committees";
 import { truncateAll } from "./db";
 
@@ -58,13 +59,6 @@ vi.mock("@/modules/content", async (importOriginal) => ({
 // La página devuelve el lector sin pintarlo, y pintarlo pide las fuentes de `next/font`.
 vi.mock("@/modules/content/components/DocumentReader", () => ({ DocumentReader: () => null }));
 
-function audits(action: string) {
-  return getDb()
-    .select({ actorId: auditLog.actorId, ip: auditLog.ip })
-    .from(auditLog)
-    .where(eq(auditLog.action, action));
-}
-
 /** Una persona con el token de baja del pie de sus correos: se lo da guardar sus preferencias. */
 async function seedUnsubscribeToken(email: string): Promise<{ personId: string; token: string }> {
   const personId = await seedMember(email);
@@ -94,7 +88,7 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
     const revoked = revokeCarnetAction(formData({ confirm: "1" }));
 
     expect(await settle(revoked)).toBe("redirect:/app/carnet?guardado=carnet#billeteras");
-    expect(await audits("carnet-token.rotated")).toEqual([{ actorId: personId, ip: IP }]);
+    expect(await auditActors("carnet-token.rotated")).toEqual([{ actorId: personId, ip: IP }]);
   });
 
   it("una ruta audita con la IP del request: registrar un dispositivo para push", async () => {
@@ -111,7 +105,7 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
     );
 
     expect(response.status).toBe(200);
-    expect(await audits("push-subscription.created")).toEqual([{ actorId: personId, ip: IP }]);
+    expect(await auditActors("push-subscription.created")).toEqual([{ actorId: personId, ip: IP }]);
   });
 
   it("la evidencia automática que agenda esa ruta audita a nombre de la persona y con la IP del request", async () => {
@@ -132,8 +126,8 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
 
     // El mismo request deja dos filas, la del dispositivo y la del paso del onboarding, con la
     // misma IP: la ruta la lee antes de responder y se la entrega a lo que agenda.
-    expect(await audits("push-subscription.created")).toEqual([{ actorId: personId, ip: IP }]);
-    expect(await audits("onboarding.step-done")).toEqual([{ actorId: personId, ip: IP }]);
+    expect(await auditActors("push-subscription.created")).toEqual([{ actorId: personId, ip: IP }]);
+    expect(await auditActors("onboarding.step-done")).toEqual([{ actorId: personId, ip: IP }]);
   });
 
   it("la evidencia automática que agenda abrir un documento de la normativa audita con la IP del request", async () => {
@@ -147,7 +141,7 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
     expect(scheduled.tasks).toHaveLength(1);
     await Promise.all(scheduled.tasks.map((task) => task()));
 
-    expect(await audits("onboarding.step-done")).toEqual([{ actorId: personId, ip: IP }]);
+    expect(await auditActors("onboarding.step-done")).toEqual([{ actorId: personId, ip: IP }]);
   });
 
   it("la baja de campañas por el clic único del correo audita a nombre del dueño del token y con la IP del request", async () => {
@@ -160,7 +154,7 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
 
     expect(response.status).toBe(200);
     // Sin sesión: actúa el dueño del token, y la IP es la de quien pulsó la baja.
-    expect(await audits("notification-preference.unsubscribed")).toEqual([
+    expect(await auditActors("notification-preference.unsubscribed")).toEqual([
       { actorId: personId, ip: IP },
     ]);
   });
@@ -170,7 +164,7 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
     const confirmed = unsubscribeAction(formData({ token: token }));
 
     expect(await settle(confirmed)).toBe(`redirect:/baja/${token}?estado=listo`);
-    expect(await audits("notification-preference.unsubscribed")).toEqual([
+    expect(await auditActors("notification-preference.unsubscribed")).toEqual([
       { actorId: personId, ip: IP },
     ]);
   });

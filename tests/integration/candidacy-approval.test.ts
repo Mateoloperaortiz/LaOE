@@ -10,7 +10,6 @@ import {
   setCommitteeMembershipsAs,
 } from "@/modules/people";
 import { candidacyApproval, person } from "@/modules/people/schema";
-import { outbox } from "@/modules/system/schema";
 import { t, tLabels, tList } from "@/shared/copy";
 import {
   currentTermCode,
@@ -20,6 +19,7 @@ import {
   seedTerm,
 } from "../factories";
 import { ghActor } from "../helpers/gh";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 async function setup() {
@@ -81,11 +81,8 @@ describe("aval de postulación a la mesa", () => {
       decidedByName: decider?.fullName,
       decidedAs: "HOLDER",
     });
-    const notices = await getDb()
-      .select({ p: outbox.payload })
-      .from(outbox)
-      .where(eq(outbox.eventType, "notification.requested"));
-    expect(notices.map((r) => r.p)).toEqual(
+    const notices = await outboxRows("notification.requested");
+    expect(notices.map((row) => row.payload)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           recipients: [{ personId: gh.personId }],

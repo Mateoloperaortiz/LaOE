@@ -21,7 +21,6 @@ import {
 } from "@/modules/people";
 import { anonymizePerson } from "@/modules/people/domain/membership";
 import { person } from "@/modules/people/schema";
-import { outbox } from "@/modules/system/schema";
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { seedForm, seedMember, seedSubmission } from "../factories";
@@ -29,6 +28,7 @@ import { memberActor } from "../factories/actor";
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { noisePng, uploadAsBrowser } from "../helpers/media";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // La foto propia cuando la persona pide la eliminación de sus datos (ADR-030, ADR-116): con el
@@ -419,10 +419,7 @@ describe("la foto propia al anonimizar", () => {
   }
 
   async function processError(): Promise<string | null> {
-    const [row] = await getDb()
-      .select({ lastError: outbox.lastError })
-      .from(outbox)
-      .where(eq(outbox.eventType, mediaProcess.type));
+    const [row] = await outboxRows(mediaProcess.type);
     return row?.lastError ?? null;
   }
 

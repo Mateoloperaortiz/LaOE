@@ -34,7 +34,6 @@ import {
 } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
 import { setConfig } from "@/modules/system";
-import { auditLog } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import {
@@ -52,7 +51,7 @@ import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { itemPattern } from "../helpers/copy";
 import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
-import { auditRows, outboxRows } from "../helpers/records";
+import { auditActors, auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Colección de insignias (ADR-067): los hechos que sostienen cada familia, el desbloqueo
@@ -80,14 +79,6 @@ async function badgeOf(code: string) {
   const [row] = await db().select().from(badgeDefinition).where(eq(badgeDefinition.code, code));
   if (!row) throw new Error(`badge ${code}`);
   return row;
-}
-
-/** Quién firma cada auditoría de una acción: el actor del sistema no tiene persona ni IP. */
-async function auditSignersOf(action: string) {
-  return db()
-    .select({ actorId: auditLog.actorId, ip: auditLog.ip })
-    .from(auditLog)
-    .where(eq(auditLog.action, action));
 }
 
 async function messagesOf(personId: string) {
@@ -336,15 +327,15 @@ describe("insignias: desbloqueo y revocación", () => {
     const checkInId = await seedCheckIn((await seedOccasion(termId)).id, personId);
 
     await recomputeBadgesFor(personId, { historical: false });
-    expect(await auditSignersOf("achievement.unlocked")).toEqual([{ actorId: null, ip: null }]);
+    expect(await auditActors("achievement.unlocked")).toEqual([{ actorId: null, ip: null }]);
 
     await decideInOwnOccasion(
       { personId: adminId, ip: null },
       { checkInId, decision: "CANCEL", reason: "error de registro" },
     );
     await recomputeBadgesFor(personId, { historical: false });
-    expect(await auditSignersOf("achievement.revoked")).toEqual([{ actorId: null, ip: null }]);
-    expect(await auditSignersOf("achievement.unlocked")).toEqual([{ actorId: null, ip: null }]);
+    expect(await auditActors("achievement.revoked")).toEqual([{ actorId: null, ip: null }]);
+    expect(await auditActors("achievement.unlocked")).toEqual([{ actorId: null, ip: null }]);
   });
 });
 

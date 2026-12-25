@@ -37,6 +37,7 @@ import { decideInOwnOccasion } from "../helpers/check-ins";
 import { itemPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const db = () => getDb();
@@ -118,10 +119,7 @@ describe("check-in propio", () => {
       expect(entries?.n).toBe(500);
       expect(entries?.total).toBe(5000);
       expect(await pendingRecomputes()).toBe(1);
-      const [pending] = await db()
-        .select({ dedupeKey: outbox.dedupeKey })
-        .from(outbox)
-        .where(eq(outbox.eventType, "score.recompute"));
+      const [pending] = await outboxRows("score.recompute");
       expect(pending?.dedupeKey).toBe(`score:${id}`);
 
       // La misma ráfaga otra vez: los 500 ya estaban registrados y nada cambia.

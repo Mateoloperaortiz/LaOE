@@ -5,7 +5,6 @@ import { listCommitteeAnnouncements } from "@/modules/content";
 import { grantRecognitionAs } from "@/modules/crm";
 import { recognition } from "@/modules/crm/schema";
 import { setProbation } from "@/modules/people/domain/term-outcomes";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   seedCommittee,
@@ -14,6 +13,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // DT-146 inciso (c), ADR-122: un reconocimiento que llega con comité es de alguien que está vivo en
@@ -58,13 +58,10 @@ function onProbationIn(personId: string, committeeId: string, termId: string) {
   );
 }
 
-async function written(): Promise<{ recognitions: number; audits: number; events: number }> {
-  const db = getDb();
-  return {
-    recognitions: (await db.select({ id: recognition.id }).from(recognition)).length,
-    audits: (await db.select({ id: auditLog.id }).from(auditLog)).length,
-    events: (await db.select({ id: outbox.id }).from(outbox)).length,
-  };
+/** Lo que hay escrito: lo que no cambia si algo se rechaza. */
+async function written() {
+  const rows = await getDb().select({ id: recognition.id }).from(recognition);
+  return { recognitions: rows.length, ...(await writtenRows()) };
 }
 
 describe("el reconocimiento de un comité es de alguien de ese comité", () => {

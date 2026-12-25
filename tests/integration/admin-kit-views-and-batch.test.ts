@@ -4,11 +4,11 @@ import { batchRowAction, deleteViewAction, saveViewAction } from "@/app/admin/_k
 import { closeDb, getDb } from "@/db/client";
 import { task } from "@/modules/crm/schema";
 import { deleteSavedViewsOf, listSavedViews } from "@/modules/system/domain/saved-views";
-import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedMember, seedTask } from "../factories";
 import { adminActor } from "../factories/actor";
 import { formData, settle } from "../helpers/next";
+import { auditActors, auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Vistas guardadas y acciones en lote del kit (ADR-170): una vista es una dirección con nombre, propia
@@ -53,11 +53,7 @@ describe("vistas guardadas", () => {
     expect(result).toBe("redirect:/admin/tareas?assignee=mine&status=OPEN&vista=guardada");
     const views = await listSavedViews(owner, "/admin/tareas");
     expect(views).toMatchObject([{ name: "Abiertas mías", query: "assignee=mine&status=OPEN" }]);
-    const audits = await getDb()
-      .select({ action: auditLog.action })
-      .from(auditLog)
-      .where(eq(auditLog.action, "saved-view.created"));
-    expect(audits).toHaveLength(1);
+    expect(await auditRows("saved-view.created")).toHaveLength(1);
   });
 
   it("otra persona ve solo las compartidas y no puede borrar las ajenas", async () => {
@@ -130,11 +126,7 @@ describe("acciones en lote", () => {
       .from(task)
       .where(inArray(task.id, ids));
     expect(rows.every((row) => row.status === "DONE")).toBe(true);
-    const audits = await getDb()
-      .select({ actorId: auditLog.actorId, ip: auditLog.ip })
-      .from(auditLog)
-      .where(eq(auditLog.action, "task.completed"));
-    expect(audits).toEqual([
+    expect(await auditActors("task.completed")).toEqual([
       { actorId: adminId, ip: "203.0.113.7" },
       { actorId: adminId, ip: "203.0.113.7" },
     ]);
