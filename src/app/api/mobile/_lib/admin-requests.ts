@@ -16,6 +16,7 @@ import { DomainError } from "@/shared/lib/errors";
 import {
   dots,
   field,
+  filteredPath,
   link,
   type MobileCommand,
   type MobileField,
@@ -30,11 +31,8 @@ import {
 const path = "/admin/solicitudes",
   size = 25;
 const idPattern = /^[a-z0-9-]{10,40}$/;
+const href = (values: Record<string, string>) => filteredPath(path, values);
 const allowed = (actor: Actor) => canOperate(actor) && actor.isAdmin;
-function href(values: Record<string, string>) {
-  const params = new URLSearchParams(Object.entries(values).filter(([, v]) => v));
-  return params.size ? `${path}?${params}` : path;
-}
 type AdminRequest = NonNullable<Awaited<ReturnType<typeof getRequest>>>;
 
 async function selectedRequest(id: string | null, task: string | null) {
@@ -44,14 +42,14 @@ async function selectedRequest(id: string | null, task: string | null) {
 
 /** Qué va a pasar si se aprueba. */
 function effectText(r: AdminRequest, nextTerm: string | null): string {
-  const nombre = r.personName;
-  if (r.kind === "LEAVE") return t("T-1004", { nombre });
-  if (r.kind === "RESIGNATION") return t("T-1005", { nombre });
-  if (r.kind === "EXCUSE") return t("T-2217", { nombre, detalle: r.detail });
-  const [deja = "", entra = ""] = r.detail
+  const name = r.personName;
+  if (r.kind === "LEAVE") return t("T-1004", { nombre: name });
+  if (r.kind === "RESIGNATION") return t("T-1005", { nombre: name });
+  if (r.kind === "EXCUSE") return t("T-2217", { nombre: name, detalle: r.detail });
+  const [leaving = "", joining = ""] = r.detail
     .split(" · ")
     .map((part) => part.replace(/^[^:]*:\s*/, ""));
-  return t("T-1006", { nombre, término: nextTerm ?? "", deja, entra });
+  return t("T-1006", { nombre: name, término: nextTerm ?? "", deja: leaving, entra: joining });
 }
 
 function decisionRows(

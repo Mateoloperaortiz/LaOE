@@ -15,6 +15,7 @@ import {
   type MobileRow,
   type MobileScreen,
   rowsOr,
+  selectField,
   textRow,
 } from "./model";
 
@@ -43,20 +44,16 @@ function fieldsFor(kind: RequestKind, options: Options): MobileField[] {
   if (kind === "EXCUSE") {
     const [occasion, cause, evidence] = tList("T-2218");
     return [
-      {
-        name: "occasionId",
-        label: occasion,
-        type: "select",
-        required: true,
-        options: options.occasionOptions.map((o) => ({ value: o.id, label: o.label })),
-      },
-      {
-        name: "cause",
-        label: cause,
-        type: "select",
-        required: true,
-        options: options.causeOptions.map((o) => ({ value: o.code, label: o.label })),
-      },
+      selectField(
+        "occasionId",
+        occasion,
+        options.occasionOptions.map((o) => ({ value: o.id, label: o.label })),
+      ),
+      selectField(
+        "cause",
+        cause,
+        options.causeOptions.map((o) => ({ value: o.code, label: o.label })),
+      ),
       { name: "lateSubmission", label: t("T-2336"), type: "checkbox" },
       reason,
       { name: "evidence", label: evidence, type: "text" },
@@ -139,16 +136,16 @@ function newRequestRows(
 }
 
 function requestRow(row: Options["requests"][number]): MobileRow {
-  const { kindLabel: tipo, status, payload } = row;
+  const { kindLabel, status, payload } = row;
   return {
     id: row.id,
-    title: tipo,
+    title: kindLabel,
     meta: `${row.statusLabel} · ${formatDateTime(row.createdAt)}`,
     detail: lines(
       row.detail,
       typeof payload.reason === "string" && payload.reason,
-      status === "APPROVED" && t("T-141", { tipo }),
-      status === "REJECTED" && t("T-142", { tipo, motivo: row.reason ?? "" }),
+      status === "APPROVED" && t("T-141", { tipo: kindLabel }),
+      status === "REJECTED" && t("T-142", { tipo: kindLabel, motivo: row.reason ?? "" }),
     ),
     action:
       status === "PENDING"

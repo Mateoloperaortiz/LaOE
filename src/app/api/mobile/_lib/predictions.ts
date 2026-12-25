@@ -6,6 +6,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import {
+  emptySection,
   type MobileCommand,
   type MobileField,
   type MobileRow,
@@ -43,7 +44,7 @@ export async function predictionsScreen(actor: Actor, url: URL): Promise<MobileS
   ];
   if (url.searchParams.get("listo") === "1")
     sections.push({ id: "saved", rows: [textRow("saved", saved)] });
-  if (!mine.matches.length) sections.push({ id: "empty", rows: [textRow("empty", none)] });
+  if (!mine.matches.length) sections.push(emptySection(none));
   for (const match of mine.matches) {
     const markets = match.markets.filter((market) => market.status === "OPEN");
     const options = markets.flatMap((market) =>

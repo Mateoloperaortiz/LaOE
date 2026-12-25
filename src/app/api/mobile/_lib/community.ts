@@ -14,6 +14,7 @@ import { bogotaHourToUtc, formatDate } from "@/shared/lib/dates";
 import {
   avatar,
   dots,
+  emptySection,
   lines,
   link,
   type MobileScreen,
@@ -53,7 +54,7 @@ export async function alumniScreen(actor: Actor): Promise<MobileScreen> {
           : undefined,
     })),
   }));
-  if (!sections.length) sections.push({ id: "empty", rows: [textRow("empty", t("T-386"))] });
+  if (!sections.length) sections.push(emptySection(t("T-386")));
   return {
     title: t("T-074"),
     subtitle: lines(t("T-075"), actor.access === "ALUMNI" && t("T-5009")),
@@ -74,7 +75,7 @@ export async function mentorshipScreen(actor: Actor): Promise<MobileScreen> {
       ...(mentees.length
         ? [{ id: "mentees", title: menteesTitle, rows: mentees.map(person) }]
         : []),
-      ...(!mentor && !mentees.length ? [{ id: "empty", rows: [textRow("empty", empty)] }] : []),
+      ...(!mentor && !mentees.length ? [emptySection(empty)] : []),
     ],
   };
 }
