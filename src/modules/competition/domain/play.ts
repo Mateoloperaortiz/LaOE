@@ -18,6 +18,7 @@ import { assertCanRecordAt, type CompetitionActor } from "./access";
 import { dayField, idField, openCompetition, writableCompetition } from "./command-scope";
 import { powerName } from "./labels";
 import { type PowerUseInput, resolvePowers } from "./powers-pure";
+import { scheduleRows } from "./reads";
 import {
   type Day,
   dayOneRounds,
@@ -182,21 +183,7 @@ export async function deleteDaySchedule(
 
 /** El calendario completo como lo lee el validador. */
 export async function scheduleOf(ctx: CommandContext, competitionId: string) {
-  const rotations = await ctx.tx
-    .select()
-    .from(competitionRotation)
-    .where(eq(competitionRotation.competitionId, competitionId));
-  const matchups = rotations.length
-    ? await ctx.tx
-        .select()
-        .from(competitionMatchup)
-        .where(
-          inArray(
-            competitionMatchup.rotationId,
-            rotations.map((rotation) => rotation.id),
-          ),
-        )
-    : [];
+  const { rotations, matchups } = await scheduleRows(competitionId, ctx.tx);
   const teams = await ctx.tx
     .select({
       id: competitionTeam.id,

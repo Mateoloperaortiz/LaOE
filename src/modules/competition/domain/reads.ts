@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import type { Executor } from "@/db/tx";
 import { listSubmissions } from "@/modules/forms";
 import { getPeopleByIds } from "@/modules/people";
 import {
@@ -317,9 +318,9 @@ async function matchupsOf(rotationIds: string[]): Promise<MatchupView[]> {
     .where(inArray(competitionMatchup.rotationId, rotationIds))
     .orderBy(asc(competitionBase.orderIndex));
   const teamOf = await teamsOf(rows.map((row) => row.matchup));
-  const resultOf = await currentResults(rows.map((row) => row.matchup.id));
+  const resultByMatchup = await currentResults(rows.map((row) => row.matchup.id));
   return rows.map(({ matchup, base }) => {
-    const result = resultOf.get(matchup.id);
+    const result = resultByMatchup.get(matchup.id);
     return {
       id: matchup.id,
       rotationId: matchup.rotationId,
@@ -366,12 +367,12 @@ export async function listRouteStops(competitionId: string, teamId: string): Pro
     );
   if (rows.length === 0) return [];
   const teamOf = await teamsOf(rows.map((row) => row.matchup));
-  const resultOf = await currentResults(rows.map((row) => row.matchup.id));
+  const resultByMatchup = await currentResults(rows.map((row) => row.matchup.id));
   return toRouteStops({
     teamId,
     rotations: rows.map((row) => row.rotation),
     matchups: rows.map(({ matchup, base }) => {
-      const result = resultOf.get(matchup.id);
+      const result = resultByMatchup.get(matchup.id);
       const totals = result?.powerDetail?.teams;
       return {
         rotationId: matchup.rotationId,
@@ -480,15 +481,14 @@ export async function listPendingMatchups(competitionId: string): Promise<Matchu
   return matchups.filter((matchup) => matchup.outcome === null);
 }
 
-/** El calendario completo como lo lee el validador y los mapas de calor. */
-export async function getScheduleForValidation(competitionId: string) {
-  const db = getDb();
-  const rotations = await db
+/** Las rotaciones de una competencia con sus enfrentamientos, para el validador y los mapas de calor. */
+export async function scheduleRows(competitionId: string, exec: Executor = getDb()) {
+  const rotations = await exec
     .select()
     .from(competitionRotation)
     .where(eq(competitionRotation.competitionId, competitionId));
   const matchups = rotations.length
-    ? await db
+    ? await exec
         .select()
         .from(competitionMatchup)
         .where(
@@ -498,6 +498,12 @@ export async function getScheduleForValidation(competitionId: string) {
           ),
         )
     : [];
+  return { rotations, matchups };
+}
+
+/** El calendario completo como lo leen el validador y los mapas de calor. */
+export async function getScheduleForValidation(competitionId: string) {
+  const { rotations, matchups } = await scheduleRows(competitionId);
   const teams = await listTeams(competitionId);
   const bases = await listBases(competitionId);
   const { schedule, ...rest } = toSchedule(rotations, matchups, teams, bases);
@@ -516,10 +522,8 @@ export async function listStandings(competitionId: string): Promise<Standings> {
   const db = getDb();
   const teams = await listTeams(competitionId);
   // La general suma los puntos de apuestas mientras las apuestas estén prendidas (ADR-104).
-  const competition = await getCompetition(competitionId);
-  const credits = competition?.bettingEnabled
-    ? await standingCredits(competitionId)
-    : new Map<string, number>();
+  const betting = (await getCompetition(competitionId))?.bettingEnabled;
+  const credits = betting ? await standingCredits(competitionId) : new Map<string, number>();
   const points = await db
     .select({
       teamId: competitionPointEntry.teamId,
