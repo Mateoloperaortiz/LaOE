@@ -10,7 +10,6 @@ export {
 export { listAlumniByYear } from "./domain/alumni";
 export {
   APPOINTMENT_KINDS,
-  type AppointmentLabelInput,
   appointmentInputSchema,
   appointmentLabel,
   BOARD_APPOINTMENT_KINDS,
