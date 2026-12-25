@@ -86,10 +86,6 @@
   font-size: 0.75rem;
   color: var(--color-oe-blue-soft);
 }
-.catalogueTitle {
-  font-size: 1.25rem;
-  font-weight: 750;
-}
 .catalogue {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -108,7 +104,7 @@
   color: var(--color-titulo);
   text-decoration: none;
 }
-.gameLink:hover .gameName {
+.gameLink:hover h3 {
   text-decoration: underline;
   text-underline-offset: 0.25rem;
 }
@@ -119,10 +115,6 @@
   align-items: flex-start;
   gap: 0.4rem;
   min-width: 0;
-}
-.gameName {
-  font-size: 1.2rem;
-  font-weight: 750;
 }
 .gameDescription {
   color: var(--color-tinta-suave);

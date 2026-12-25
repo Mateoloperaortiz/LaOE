@@ -404,7 +404,7 @@
   cursor: default;
   opacity: 0.4;
 }
-.viewer :is(button, a):focus-visible {
+.viewer .viewerContent :is(button, a):focus-visible {
   outline: 3px solid var(--color-oe-yellow);
   outline-offset: 4px;
 }

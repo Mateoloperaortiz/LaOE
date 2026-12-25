@@ -30,16 +30,14 @@ function TodayStatus({ game }: { game: TodayGame }) {
 function Catalogue({ games }: { games: Record<GamerGame, TodayGame> }) {
   return (
     <section aria-labelledby="games-catalogue-title">
-      <h2 id="games-catalogue-title" className={styles.catalogueTitle}>
-        {t("T-3492")}
-      </h2>
+      <h2 id="games-catalogue-title">{t("T-3492")}</h2>
       <ul className={styles.catalogue}>
         {GAME_CATALOGUE.map(({ game, href, name, summary }) => (
           <li key={href}>
             <Link href={href} className={styles.gameLink}>
               <GamePreview game={game} />
               <div className={styles.gameCopy}>
-                <h3 className={styles.gameName}>{t(name)}</h3>
+                <h3>{t(name)}</h3>
                 <p className={styles.gameDescription}>{t(summary)}</p>
                 <TodayStatus game={games[game]} />
               </div>
