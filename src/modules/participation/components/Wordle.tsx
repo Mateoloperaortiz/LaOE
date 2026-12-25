@@ -8,7 +8,8 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { ArrowsHorizontalIcon } from "@/shared/ui/icons/ArrowsHorizontalIcon";
 import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
-import { WORDLE_MAX_ATTEMPTS, wordleReward } from "../wordle-rules";
+import { normalizeGameWord } from "../game-word";
+import { isWordleWord, WORDLE_MAX_ATTEMPTS, wordleReward } from "../wordle-rules";
 import type {
   SubmitWordleInput,
   TodayWordle,
@@ -64,13 +65,7 @@ const ERROR_COPY: Record<WordleDenial, ClientCopyCode> = {
 };
 
 function keyboardWord(value: string): string {
-  return value
-    .normalize("NFC")
-    .toUpperCase()
-    .replace(
-      /[ÁÉÍÓÚÜ]/g,
-      (letter) => ({ Á: "A", É: "E", Í: "I", Ó: "O", Ú: "U", Ü: "U" })[letter] ?? letter,
-    )
+  return normalizeGameWord(value)
     .replace(/[^A-ZÑ]/g, "")
     .slice(0, 5);
 }
@@ -327,7 +322,7 @@ function useWordleGame({ initial, onStart, onGuess }: Props) {
   function submit() {
     if (retry) return act(retry);
     if (!active || !game || busy.current) return;
-    if (!/^[A-ZÑ]{5}$/.test(draft)) return setMessage(t("T-1243"));
+    if (!isWordleWord(draft)) return setMessage(t("T-1243"));
     act({
       gameId: game.id,
       guess: draft,

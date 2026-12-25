@@ -6,9 +6,9 @@ import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
 import { APP_TIME_ZONE, atHourIn } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { normalizeGameWord } from "../game-word";
 import {
   isPanalPangram,
-  normalizePanalWord,
   PANAL_REWARD,
   panalCheckpoints,
   panalRank,
@@ -327,7 +327,7 @@ function usePanalGame({ initial, onStart, onWord }: Props) {
   function submit() {
     if (retry) return act(retry);
     if (!active || !game || !puzzle || busy.current) return;
-    const word = normalizePanalWord(draft);
+    const word = normalizeGameWord(draft);
     const error = panalWordError(word, puzzle.letters, puzzle.center);
     if (error) return setMessage(t(ERROR_COPY[error]));
     if (words.includes(word)) return setMessage(t("T-2745"));
@@ -378,7 +378,7 @@ export function Panal(props: Props) {
                   value={play.draft}
                   disabled={!editable}
                   onChange={(event) =>
-                    setDraft(normalizePanalWord(event.target.value).slice(0, MAX_DRAFT))
+                    setDraft(normalizeGameWord(event.target.value).slice(0, MAX_DRAFT))
                   }
                   autoComplete="off"
                   autoCapitalize="characters"

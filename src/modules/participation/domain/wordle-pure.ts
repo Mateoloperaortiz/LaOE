@@ -1,25 +1,8 @@
+import { isWordleWord } from "../wordle-rules";
 import type { WordleLetterState } from "../wordle-types";
 
 export const WORDLE_RULES_VERSION = "es-5x6-v1";
-export { WORDLE_MAX_ATTEMPTS, wordleReward } from "../wordle-rules";
-
-/** NFC conserva Ñ incluso si llega descompuesta; solo se omiten acentos de vocales. */
-export function normalizeWordleGuess(value: string): string {
-  return value
-    .trim()
-    .normalize("NFC")
-    .toUpperCase()
-    .replace(/[ÁÉÍÓÚÜ]/g, (letter) => {
-      return (
-        ({ Á: "A", É: "E", Í: "I", Ó: "O", Ú: "U", Ü: "U" } as Record<string, string>)[letter] ??
-        letter
-      );
-    });
-}
-
-export function isWordleWord(value: string): boolean {
-  return /^[A-ZÑ]{5}$/.test(value);
-}
+export { isWordleWord, WORDLE_MAX_ATTEMPTS, wordleReward } from "../wordle-rules";
 
 /** Primero consume coincidencias exactas; después reparte las letras que quedan. */
 export function scoreWordleGuess(guess: string, answer: string): WordleLetterState[] {

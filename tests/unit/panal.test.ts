@@ -7,10 +7,10 @@ import {
   panalPuzzleForDay,
   panalPuzzleView,
 } from "@/modules/participation/domain/panal-dictionary";
+import { normalizeGameWord } from "@/modules/participation/game-word";
 import {
   hasPanalCheckpoints,
   isPanalPangram,
-  normalizePanalWord,
   panalGeniusScore,
   panalRank,
   panalWordError,
@@ -20,9 +20,9 @@ import {
 
 describe("Panal en español", () => {
   it("normaliza tildes y diéresis sin confundir Ñ con N", () => {
-    expect(normalizePanalWord("  piN\u0303ón  ")).toBe("PIÑON");
-    expect(normalizePanalWord("pingüino")).toBe("PINGUINO");
-    expect(normalizePanalWord("año")).not.toBe(normalizePanalWord("ano"));
+    expect(normalizeGameWord("  piN\u0303ón  ")).toBe("PIÑON");
+    expect(normalizeGameWord("pingüino")).toBe("PINGUINO");
+    expect(normalizeGameWord("año")).not.toBe(normalizeGameWord("ano"));
   });
   it("valida longitud, central, alfabeto y permite repetir letras", () => {
     expect(panalWordError("CASA", "ACILORT", "A")).toBe("OUTSIDE_LETTERS");

@@ -6,10 +6,10 @@ import { type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { panalCheckpointReached, panalCompleted } from "@/domain-events/participation";
 import { t } from "@/shared/copy";
+import { normalizeGameWord } from "../game-word";
 import {
   hasPanalCheckpoints,
   isSupportedPanalRules,
-  normalizePanalWord,
   PANAL_REWARD,
   PANAL_RULES_VERSION,
   panalWordError,
@@ -259,7 +259,7 @@ export async function submitPanalWordAs(actor: MemberActor, raw: unknown): Promi
   const parsed = submitSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, reason: "INVALID_INPUT" };
   const { gameId } = parsed.data;
-  const word = normalizePanalWord(parsed.data.word);
+  const word = normalizeGameWord(parsed.data.word);
   const own = and(eq(panalGame.id, gameId), eq(panalGame.personId, actor.personId));
   const [ref] = await getDb()
     .select({ termId: panalGame.termId })

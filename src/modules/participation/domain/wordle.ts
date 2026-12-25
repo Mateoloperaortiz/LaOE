@@ -8,6 +8,7 @@ import { eventOf } from "@/domain-events/define";
 import { wordleCompleted } from "@/domain-events/participation";
 import { t } from "@/shared/copy";
 import { logger } from "@/shared/log";
+import { normalizeGameWord } from "../game-word";
 import { wordleAttempt, wordleGame } from "../schema";
 import type { SubmitWordleInput, TodayWordle, WordleGameView, WordleResult } from "../wordle-types";
 import {
@@ -31,7 +32,6 @@ import {
 } from "./wordle-dictionary";
 import {
   isWordleWord,
-  normalizeWordleGuess,
   scoreWordleGuess,
   WORDLE_MAX_ATTEMPTS,
   WORDLE_RULES_VERSION,
@@ -233,7 +233,7 @@ export async function submitWordleGuessAs(
   const parsed = submitSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, reason: "INVALID_INPUT" };
   const { gameId, requestId, expectedAttempt } = parsed.data;
-  const guess = normalizeWordleGuess(parsed.data.guess);
+  const guess = normalizeGameWord(parsed.data.guess);
   if (!isWordleWord(guess)) return { ok: false, reason: "INVALID_INPUT" };
   const own = and(eq(wordleGame.id, gameId), eq(wordleGame.personId, actor.personId));
   // Solo localiza el semestre. La propiedad y el estado vuelven a comprobarse bajo lock.

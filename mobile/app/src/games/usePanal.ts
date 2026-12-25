@@ -1,9 +1,5 @@
-import {
-  isPanalPangram,
-  normalizePanalWord,
-  panalWordError,
-  panalWordScore,
-} from "@domain/participation/panal-engine";
+import { normalizeGameWord } from "@domain/participation/game-word";
+import { isPanalPangram, panalWordError, panalWordScore } from "@domain/participation/panal-engine";
 import type { PanalResult } from "@domain/participation/panal-types";
 import { useEffect, useState } from "react";
 import { t } from "../copy";
@@ -48,7 +44,7 @@ export function usePanal(onSessionExpired: () => void) {
   }
   function submit() {
     if (!game || !puzzle || !active) return;
-    const word = normalizePanalWord(draft);
+    const word = normalizeGameWord(draft);
     const error = panalWordError(word, puzzle.letters, puzzle.center);
     if (error) {
       c.setMessage(t(panalError[error]));
@@ -74,7 +70,7 @@ export function usePanal(onSessionExpired: () => void) {
     locked: c.locked,
     active,
     draft,
-    write: (value: string) => setDraft(normalizePanalWord(value).slice(0, 32)),
+    write: (value: string) => setDraft(normalizeGameWord(value).slice(0, 32)),
     add: (letter: string) => setDraft((value) => (value + letter).slice(0, 32)),
     erase: () => setDraft(draft.slice(0, -1)),
     outer,
