@@ -38,8 +38,8 @@ export {
   openInboxItem,
 } from "./domain/inbox";
 export {
-  communicationsTrainingFor,
-  recordMarketingCheckinAs,
+  marketingTrainingFor,
+  recordMarketingMeetingAs,
   recordTrainingAs,
 } from "./domain/marketing-training";
 export { listMessagesFor, type MessageView } from "./domain/messages";

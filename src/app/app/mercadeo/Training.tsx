@@ -1,4 +1,4 @@
-import type { communicationsTrainingFor } from "@/modules/comms";
+import type { marketingTrainingFor } from "@/modules/comms";
 import { t, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
 import { addDays } from "@/shared/lib/dates-pure";
@@ -7,7 +7,7 @@ import { recordTrainingAction } from "./actions";
 const [addWorkshop, topicLabel, workshopDay, saveWorkshop, complete] = tList("T-5865");
 const [meetings, meetingDay, agreement, saveMeeting, nextMeeting, noMeetings] = tList("T-5866");
 
-type TrainingData = NonNullable<Awaited<ReturnType<typeof communicationsTrainingFor>>>;
+type TrainingData = NonNullable<Awaited<ReturnType<typeof marketingTrainingFor>>>;
 
 type Participant = TrainingData["participants"][number];
 type Topic = { label: string; number: number };

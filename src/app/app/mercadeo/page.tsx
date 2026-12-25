@@ -1,6 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import { single } from "@/app/_lib/search";
-import { communicationsTrainingFor, creativeMentoringFor } from "@/modules/comms";
+import { creativeMentoringFor, marketingTrainingFor } from "@/modules/comms";
 import { requireActor } from "@/modules/identity";
 import { tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -11,7 +11,7 @@ export default async function MarketingPage({ searchParams }: PageProps<"/app/me
   const actor = await requireActor("/app/mercadeo");
   const [{ pieces, canComment }, training] = await Promise.all([
     creativeMentoringFor(actor.personId),
-    communicationsTrainingFor(actor.personId),
+    marketingTrainingFor(actor.personId),
   ]);
   const query = await searchParams;
   const error = single(query.error);

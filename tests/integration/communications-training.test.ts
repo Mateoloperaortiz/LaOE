@@ -1,10 +1,6 @@
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
-import {
-  communicationsTrainingFor,
-  recordMarketingCheckinAs,
-  recordTrainingAs,
-} from "@/modules/comms";
+import { marketingTrainingFor, recordMarketingMeetingAs, recordTrainingAs } from "@/modules/comms";
 import {
   seedAppointment,
   seedCommittee,
@@ -41,7 +37,7 @@ async function participants() {
 }
 it("solo la VP acredita los cinco talleres del año, cada participante ve su propio progreso", async () => {
   const { vp, member, director, marketing } = await participants();
-  const overview = await communicationsTrainingFor(vp, now);
+  const overview = await marketingTrainingFor(vp, now);
   expect(overview?.participants.map((row) => row.id).sort()).toEqual(
     [member, director, marketing].sort(),
   );
@@ -52,10 +48,10 @@ it("solo la VP acredita los cinco talleres del año, cada participante ve su pro
   await expect(recordTrainingAs(actor, { ...entry, day: "2026-09-14" }, now)).rejects.toThrow();
   for (let i = 1; i <= 5; i++) await recordTrainingAs(actor, { ...entry, workshop: i }, now);
   await recordTrainingAs(actor, entry, now);
-  const mine = await communicationsTrainingFor(director, now);
+  const mine = await marketingTrainingFor(director, now);
   expect(mine?.participants).toHaveLength(1);
   expect(mine?.participants[0]?.completed).toHaveLength(5);
-  expect((await communicationsTrainingFor(marketing, now))?.participants[0]?.completed).toEqual([]);
+  expect((await marketingTrainingFor(marketing, now))?.participants[0]?.completed).toEqual([]);
 });
 it("los acuerdos quincenales solo los consultan la VP y la dirección de macroevento implicada", async () => {
   const { vp, member, director, marketing } = await participants();
@@ -66,23 +62,21 @@ it("los acuerdos quincenales solo los consultan la VP y la dirección de macroev
   };
   const actor = { personId: vp, ip: null };
   await expect(
-    recordMarketingCheckinAs(actor, { ...entry, personId: marketing }, now),
+    recordMarketingMeetingAs(actor, { ...entry, personId: marketing }, now),
   ).rejects.toThrow();
   await expect(
-    recordMarketingCheckinAs({ personId: member, ip: null }, entry, now),
+    recordMarketingMeetingAs({ personId: member, ip: null }, entry, now),
   ).rejects.toThrow();
   await expect(
-    recordMarketingCheckinAs(actor, { ...entry, day: "2026-01-12" }, now),
+    recordMarketingMeetingAs(actor, { ...entry, day: "2026-01-12" }, now),
   ).rejects.toThrow();
-  await recordMarketingCheckinAs(actor, entry, now);
+  await recordMarketingMeetingAs(actor, entry, now);
   await expect(
-    recordMarketingCheckinAs(actor, { ...entry, agreement: "Otro" }, now),
+    recordMarketingMeetingAs(actor, { ...entry, agreement: "Otro" }, now),
   ).rejects.toThrow();
-  expect((await communicationsTrainingFor(director, now))?.participants[0]?.meetings).toEqual([
+  expect((await marketingTrainingFor(director, now))?.participants[0]?.meetings).toEqual([
     { day: entry.day, agreement: entry.agreement },
   ]);
-  expect((await communicationsTrainingFor(member, now))?.participants[0]?.meetings).toEqual([]);
-  expect(
-    await communicationsTrainingFor(await seedMember("sin-cargo@junta.example"), now),
-  ).toBeNull();
+  expect((await marketingTrainingFor(member, now))?.participants[0]?.meetings).toEqual([]);
+  expect(await marketingTrainingFor(await seedMember("sin-cargo@junta.example"), now)).toBeNull();
 });
