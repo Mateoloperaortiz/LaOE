@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
 import { containsText, filterBy } from "@/db/filters";
-import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
+import { countOf, type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { asCommand, type CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { bogotaDateTime } from "@/shared/lib/date-input";
@@ -82,9 +82,7 @@ function toView<Row extends FormRecord>(row: Row): Row & FormView {
   };
 }
 
-// La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
-const submissionCount =
-  sql<number>`(select count(*) from form_submission fs where fs.form_id = form.id)`.mapWith(Number);
+const submissionCount = countOf(formSubmission, eq(formSubmission.formId, form.id));
 
 const listColumns = { ...getTableColumns(form), submissionCount };
 

@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull, not, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { resembles } from "@/db/filters";
+import { countOf } from "@/db/rows";
 import { committeeMembership, membership, person } from "../schema";
 import { liveCommitteeMembershipIn } from "./committees";
 import { inCommittee } from "./persons";
@@ -32,12 +33,10 @@ export async function searchEligibleMembers(
       id: person.id,
       fullName: person.fullName,
       preferredName: person.preferredName,
-      committeeCount: sql<number>`(
-        select count(*) from ${committeeMembership}
-        where ${committeeMembership.personId} = ${person.id}
-          and ${committeeMembership.termId} = ${termId}
-          and ${committeeMembership.leftAt} is null
-      )`.mapWith(Number),
+      committeeCount: countOf(
+        committeeMembership,
+        and(eq(committeeMembership.personId, person.id), liveCommitteeMembershipIn(termId)),
+      ),
     })
     .from(person)
     .innerJoin(membership, eq(membership.personId, person.id))

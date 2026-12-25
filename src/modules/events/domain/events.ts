@@ -1,10 +1,10 @@
-import { and, asc, eq, getTableColumns, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { duplicateError } from "@/db/errors";
 import { containsText, filterBy } from "@/db/filters";
-import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
+import { countOf, type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { generatedIdSchema } from "@/shared/lib/record-id";
@@ -56,15 +56,12 @@ export async function listEvents(params: EventListParams): Promise<Page<EventLis
     filterBy(event.publicationStatus, params.publicationStatus),
   );
   const db = getDb();
-  // Dentro de una plantilla sql Drizzle no califica las columnas y el "id" se resolvería contra
-  // event_edition: se escriben los identificadores completos.
-  const editionCount = sql<number>`(select count(*)::int from ${eventEdition} where ${sql.identifier("event_edition")}.${sql.identifier("event_id")} = ${sql.identifier("event")}.${sql.identifier("id")})`;
   return readPage(
     params,
     db
       .select({
         ...getTableColumns(event),
-        editionCount,
+        editionCount: countOf(eventEdition, eq(eventEdition.eventId, event.id)),
       })
       .from(event)
       .where(where)

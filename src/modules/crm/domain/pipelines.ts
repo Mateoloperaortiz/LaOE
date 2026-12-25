@@ -2,7 +2,7 @@ import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, sql } from "dri
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { containsText, filterBy } from "@/db/filters";
-import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
+import { countOf, type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, asCommand, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -46,11 +46,7 @@ interface PipelineListParams extends PageRequest {
   archived?: string | undefined;
 }
 
-// La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
-const openCards =
-  sql<number>`(select count(*) from card c where c.pipeline_id = pipeline.id and c.closed_at is null)`.mapWith(
-    Number,
-  );
+const openCards = countOf(card, and(eq(card.pipelineId, pipeline.id), isNull(card.closedAt)));
 const listColumns = { ...getTableColumns(pipeline), openCards };
 
 /** Ids de los pipelines de admisión activos: `/unirse` busca con ellos la convocatoria abierta. */

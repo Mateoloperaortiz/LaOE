@@ -3,7 +3,7 @@ import { and, asc, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { containsText } from "@/db/filters";
-import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
+import { countOf, type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { asCommand, type CommandContext } from "@/db/tx";
 import { deleteObject, getObject, headObject, presignRead } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
@@ -129,13 +129,12 @@ export interface DocumentListRow extends DocumentRow {
   unitCount: number;
 }
 
-// Con alias explícitos: dentro de un `sql` Drizzle no califica las columnas y `"id"` sería el del artículo.
-const articleCount = sql<number>`(
-  select count(*)::int from document_article da where da.document_id = document.id and da.unit_type = 'ARTICLE'
-)`;
-const unitCount = sql<number>`(
-  select count(*)::int from document_article da where da.document_id = document.id
-)`;
+const unitsOfDocument = eq(documentArticle.documentId, document.id);
+const articleCount = countOf(
+  documentArticle,
+  and(unitsOfDocument, eq(documentArticle.unitType, "ARTICLE")),
+);
+const unitCount = countOf(documentArticle, unitsOfDocument);
 const listColumns = { ...getTableColumns(document), articleCount, unitCount };
 
 export async function listDocuments(

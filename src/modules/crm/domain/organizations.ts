@@ -4,6 +4,7 @@ import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
 import { containsText, filterBy, resembles } from "@/db/filters";
 import {
+  countOf,
   type Page,
   type PageRequest,
   readPage,
@@ -72,11 +73,10 @@ interface OrganizationListParams extends PageRequest {
   tagId?: string | undefined;
 }
 
-// La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
-const contactCount =
-  sql<number>`(select count(*) from organization_contact oc where oc.organization_id = organization.id)`.mapWith(
-    Number,
-  );
+const contactCount = countOf(
+  organizationContact,
+  eq(organizationContact.organizationId, organization.id),
+);
 const listColumns = { ...getTableColumns(organization), contactCount };
 
 export async function organizationNames(

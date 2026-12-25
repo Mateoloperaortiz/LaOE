@@ -1,9 +1,10 @@
 import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { containsText, resembles } from "@/db/filters";
-import { type Page, type PageRequest, readPage } from "@/db/rows";
+import { countOf, type Page, type PageRequest, readPage } from "@/db/rows";
 import type { Executor } from "@/db/tx";
-import { occasion, occasionKind } from "../schema";
+import { checkIn, occasion, occasionKind } from "../schema";
+import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import { OCCASION_STATUSES, type OccasionStatus } from "./occasion-pure";
 
 // Lecturas de ocasiones (ADR-006, ADR-035). Las cruzadas (término, comités, ediciones) se resuelven
@@ -25,12 +26,10 @@ export interface OccasionListRow extends OccasionRow {
   approvedCount: number;
 }
 
-// SQL crudo con la tabla exterior calificada: dentro de una plantilla `sql` las columnas salen sin
-// calificar y `"id"` resolvería al id de `ci`.
-const approvedCount = sql<number>`(
-  select count(*)::int from check_in ci
-  where ci.occasion_id = occasion.id and ci.status = 'APPROVED' and ci.attendance_extent = 'FULL'
-)`;
+const approvedCount = countOf(
+  checkIn,
+  and(eq(checkIn.occasionId, occasion.id), approvedCompleteAttendanceCondition()),
+);
 
 function listConditions(params: OccasionListParams) {
   const kind = occasionKind.enumValues.find((value) => value === params.kind);
