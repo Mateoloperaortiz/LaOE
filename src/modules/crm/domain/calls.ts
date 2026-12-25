@@ -153,9 +153,9 @@ export async function listCallEntries(callId: string): Promise<CallEntryView[]> 
 export async function listMyEntries(
   personId: string,
 ): Promise<Array<CallEntryRecord & { callTitle: string; groupId: string }>> {
-  const rows = await getDb()
+  return getDb()
     .select({
-      entry: internalCallEntry,
+      ...getTableColumns(internalCallEntry),
       callTitle: internalCall.title,
       groupId: internalCall.groupId,
     })
@@ -163,7 +163,6 @@ export async function listMyEntries(
     .innerJoin(internalCall, eq(internalCall.id, internalCallEntry.callId))
     .where(eq(internalCallEntry.personId, personId))
     .orderBy(desc(internalCallEntry.createdAt));
-  return rows.map((row) => ({ ...row.entry, callTitle: row.callTitle, groupId: row.groupId }));
 }
 
 function toValues(input: CallInput) {
@@ -171,17 +170,18 @@ function toValues(input: CallInput) {
 }
 
 export async function createCall(ctx: CommandContext, input: CallInput): Promise<{ id: string }> {
+  const values = toValues(input);
   const row = await writtenRow(
     ctx.tx
       .insert(internalCall)
-      .values({ ...toValues(input), createdById: ctx.actor.personId })
+      .values({ ...values, createdById: ctx.actor.personId })
       .returning({ id: internalCall.id }),
   );
   await ctx.audit({
     action: "call.created",
     entityType: "internal_call",
     entityId: row.id,
-    after: toValues(input),
+    after: values,
   });
   if (input.status === "OPEN") {
     await emitCallOpened(ctx, row.id, input);
