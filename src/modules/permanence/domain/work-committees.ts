@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { type Actor, type Executor, runCommand } from "@/db/tx";
 import { type BoardSeat, isOperative, listAppointmentsForTerm } from "@/modules/people";
 import { workGroup, workGroupMembership } from "../schema";
 import { createGroup } from "./groups";
@@ -25,31 +25,27 @@ export const WORK_COMMITTEES = [
 export type WorkCommitteeCode = (typeof WORK_COMMITTEES)[number]["code"];
 
 /** Siembra los comités de trabajo que falten en el término; devuelve cuántos creó. */
-async function seedWorkCommittees(
-  ctx: CommandContext,
-  termId: string,
-  appointments: ReadonlyArray<{ personId: string; kind: string }>,
-): Promise<number> {
-  const existing = await ctx.tx
-    .select({ code: workGroup.code })
-    .from(workGroup)
-    .where(and(eq(workGroup.termId, termId), eq(workGroup.kind, "WORK_COMMITTEE")));
-  const missing = WORK_COMMITTEES.filter(({ code }) => !existing.some((row) => row.code === code));
-  for (const { code, name, leaderKind } of missing) {
-    await createGroup(ctx, {
-      termId,
-      kind: "WORK_COMMITTEE",
-      name,
-      code,
-      leaderPersonId: appointments.find((item) => item.kind === leaderKind)?.personId,
-    });
-  }
-  return missing.length;
-}
-
 export async function seedWorkCommitteesAs(actor: Actor, termId: string): Promise<number> {
   const appointments = await listAppointmentsForTerm(termId);
-  return runCommand(actor, (ctx) => seedWorkCommittees(ctx, termId, appointments));
+  return runCommand(actor, async (ctx) => {
+    const existing = await ctx.tx
+      .select({ code: workGroup.code })
+      .from(workGroup)
+      .where(and(eq(workGroup.termId, termId), eq(workGroup.kind, "WORK_COMMITTEE")));
+    const missing = WORK_COMMITTEES.filter(
+      ({ code }) => !existing.some((row) => row.code === code),
+    );
+    for (const { code, name, leaderKind } of missing) {
+      await createGroup(ctx, {
+        termId,
+        kind: "WORK_COMMITTEE",
+        name,
+        code,
+        leaderPersonId: appointments.find((item) => item.kind === leaderKind)?.personId,
+      });
+    }
+    return missing.length;
+  });
 }
 
 /** Términos en los que la persona perteneció a un comité de trabajo (Regl. art. 23.5; ADR-060). */
