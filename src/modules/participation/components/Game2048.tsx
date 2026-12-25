@@ -201,10 +201,7 @@ type Props = {
 /** La partida en curso y lo que se puede hacer con ella. */
 function useGame2048({ initial, onStart, onFinish }: Props) {
   const router = useRouter();
-  const board = useBoardGame<FinishGame2048Input, Game2048StartedView, Live, Game2048RunView>(
-    initial,
-    openRun,
-  );
+  const board = useBoardGame<FinishGame2048Input, Live, Game2048RunView>(initial, openRun);
   const { ask, setMessage, live, setLive, setDone, setAnnounce } = board;
   const playing = live !== null && !board.resuming && !board.done;
 
@@ -223,9 +220,7 @@ function useGame2048({ initial, onStart, onFinish }: Props) {
       board.setRetry(null);
       if (!result.ok) return fail(result.reason);
       clearStoredRun(STORAGE);
-      setLive(null);
-      setDone(result.run);
-      if (result.run.points > 0) board.setCreditedToday(true);
+      board.finishRun(result.run);
       router.refresh();
     }, request);
   }

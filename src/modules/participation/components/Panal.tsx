@@ -302,9 +302,9 @@ function usePanalGame({ initial, onStart, onWord }: Props) {
   const today = useDailyGame<SubmitPanalInput, PanalGameView>(initial, "T-2751", { byClock: true });
   const { busy, ask, setMessage, retry, setRetry, draft, setDraft, canPlay } = today;
   const { puzzle } = initial;
-  const current = latestGame(today.game, initial.game);
-  const words = current?.words ?? [];
-  const active = canPlay && current !== null && !current.complete;
+  const game = latestGame(today.game, initial.game);
+  const words = game?.words ?? [];
+  const active = canPlay && game !== null && !game.complete;
 
   function act(request?: SubmitPanalInput) {
     ask(async () => {
@@ -318,7 +318,7 @@ function usePanalGame({ initial, onStart, onWord }: Props) {
       }
       setDraft("");
       const news = request ? [wordMessage(request.word, result.added)] : [];
-      const award = current ? result.game.points - current.points : 0;
+      const award = game ? result.game.points - game.points : 0;
       if (award > 0) news.push(t("T-3009", { premio: prizeLabel(award) }));
       setMessage(news.join(" "));
     }, request);
@@ -326,15 +326,15 @@ function usePanalGame({ initial, onStart, onWord }: Props) {
 
   function submit() {
     if (retry) return act(retry);
-    if (!active || !current || !puzzle || busy.current) return;
+    if (!active || !game || !puzzle || busy.current) return;
     const word = normalizePanalWord(draft);
     const error = panalWordError(word, puzzle.letters, puzzle.center);
     if (error) return setMessage(t(ERROR_COPY[error]));
     if (words.includes(word)) return setMessage(t("T-2745"));
-    act({ gameId: current.id, word });
+    act({ gameId: game.id, word });
   }
 
-  return { ...today, current, words, active, act, submit };
+  return { ...today, game, words, active, act, submit };
 }
 
 export function Panal(props: Props) {
@@ -342,7 +342,7 @@ export function Panal(props: Props) {
   const { puzzle, checkpointsEnabled } = initial;
   const inputId = useId();
   const play = usePanalGame(props);
-  const { message, retry, pending, newDay, current, canPlay, active, setDraft } = play;
+  const { message, retry, pending, newDay, game, canPlay, active, setDraft } = play;
   const [outer, setOuter] = useState(() =>
     [...(puzzle?.letters ?? "")].filter((letter) => letter !== puzzle?.center),
   );
@@ -350,10 +350,10 @@ export function Panal(props: Props) {
 
   return (
     <section id="panal" data-capa="juego" aria-label={t("T-2722")} className={styles.game}>
-      <DayBar day={initial.day} puzzle={puzzle} score={current?.score ?? 0} />
+      <DayBar day={initial.day} puzzle={puzzle} score={game?.score ?? 0} />
       {puzzle ? (
         <>
-          <Progress puzzle={puzzle} game={current} />
+          <Progress puzzle={puzzle} game={game} />
           <div className={styles.columns}>
             <div className="flex min-w-0 flex-col gap-4">
               <ActionForm
@@ -394,7 +394,7 @@ export function Panal(props: Props) {
                 <p className="text-center text-sm font-semibold">
                   {t("T-2760", { letra: puzzle.center })}
                 </p>
-                {current ? (
+                {game ? (
                   <Controls
                     editable={editable}
                     canSubmit={!pending && (active || retry !== null)}
@@ -435,7 +435,7 @@ export function Panal(props: Props) {
             <aside className="flex min-w-0 flex-col gap-6">
               <Rewards
                 puzzle={puzzle}
-                game={current}
+                game={game}
                 checkpointsEnabled={checkpointsEnabled}
                 canClaim={canPlay}
                 pending={pending}

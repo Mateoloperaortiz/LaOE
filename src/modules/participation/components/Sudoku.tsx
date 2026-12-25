@@ -217,10 +217,7 @@ type Props = {
 /** La partida en curso y lo que se puede hacer con ella. */
 function useSudokuGame({ initial, onStart, onFinish, onAbandon }: Props) {
   const router = useRouter();
-  const board = useBoardGame<FinishSudokuInput, SudokuStartedView, Live, SudokuRunView>(
-    initial,
-    openRun,
-  );
+  const board = useBoardGame<FinishSudokuInput, Live, SudokuRunView>(initial, openRun);
   const { ask, setMessage, live, setLive, setResuming, setDone, setAnnounce } = board;
   const [confirming, setConfirming] = useState(false);
 
@@ -246,8 +243,7 @@ function useSudokuGame({ initial, onStart, onFinish, onAbandon }: Props) {
       board.setRetry(null);
       if (!result.ok) return fail(result.reason);
       leave();
-      setDone(result.run);
-      if (result.run.points > 0) board.setCreditedToday(true);
+      board.finishRun(result.run);
       router.refresh();
     }, request);
   }

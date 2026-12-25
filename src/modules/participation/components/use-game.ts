@@ -92,10 +92,12 @@ export function useDailyGame<Request, Game>(
  */
 export function useBoardGame<
   Request,
-  Run extends { id: string },
-  Live extends { run: Run },
-  Finished,
->(initial: { open: Run | null; credited: unknown }, restore: (run: Run) => Live) {
+  Live extends { run: { id: string } },
+  Finished extends { points: number },
+>(
+  initial: { open: Live["run"] | null; credited: Finished | null },
+  restore: (run: Live["run"]) => Live,
+) {
   const { open } = initial;
   const request = useGameRequest<Request>("T-2662");
   // Evita que un refresco del servidor reabra el aviso sobre la partida que se está jugando.
@@ -113,10 +115,16 @@ export function useBoardGame<
     setResuming(true);
   }, [open, restore]);
 
-  function startRun(run: Run) {
+  function startRun(run: Live["run"]) {
     adopted.current = run.id;
     setLive(restore(run));
     setResuming(false);
+  }
+
+  function finishRun(run: Finished) {
+    setLive(null);
+    setDone(run);
+    if (run.points > 0) setCreditedToday(true);
   }
 
   return {
@@ -126,11 +134,11 @@ export function useBoardGame<
     resuming,
     setResuming,
     startRun,
+    finishRun,
     done,
     setDone,
     announce,
     setAnnounce,
     creditedToday,
-    setCreditedToday,
   };
 }
