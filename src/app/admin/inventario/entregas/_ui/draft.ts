@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { listReservations } from "@/modules/inventory";
-import type { checkoutAction, returnAction } from "../actions";
+import type { returnAction } from "../actions";
 
 type ReservationView = Awaited<ReturnType<typeof listReservations>>[number];
 export type Reservation = Pick<ReservationView, "id" | "collectorId" | "lines"> & {
   status: "CONFIRMED" | "OUT";
 };
 export type Place = { location: string; box: string };
-export type CheckoutInput = Parameters<typeof checkoutAction>[0];
-export type ReturnInput = Parameters<typeof returnAction>[0];
+type ReturnLines = Parameters<typeof returnAction>[0]["lines"];
 
 /** Lo que se puede leer en esta reserva: cada unidad con su código, o el código del material. */
 export type Candidate = {
@@ -73,15 +72,12 @@ export function useDraft(key: string) {
     }
   }, [key]);
 
-  const update: UpdateDraft = useCallback(
-    (change) =>
-      setDraft((current) => {
-        const next = change(current);
-        storeDraft(key, next);
-        return next;
-      }),
-    [key],
-  );
+  const update: UpdateDraft = (change) =>
+    setDraft((current) => {
+      const next = change(current);
+      storeDraft(key, next);
+      return next;
+    });
 
   function clear() {
     storeDraft(key, null);
@@ -113,7 +109,7 @@ export function returnLinesOf(
   reservation: Reservation,
   candidates: Candidate[],
   draft: Draft,
-): ReturnInput["lines"] {
+): ReturnLines {
   return reservation.lines.flatMap((line) => {
     const selected = candidates.filter(
       (entry) => entry.lineId === line.id && draft.scans.includes(entry.code),

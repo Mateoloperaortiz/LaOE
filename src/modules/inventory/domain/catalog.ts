@@ -31,9 +31,9 @@ const adjustSchema = z.object({
 });
 export type AdjustStockInput = z.input<typeof adjustSchema>;
 
-type Item = typeof inventoryItem.$inferSelect;
+export type Item = typeof inventoryItem.$inferSelect;
 
-async function lockItem(tx: Tx, id: string): Promise<Item> {
+export async function lockItem(tx: Tx, id: string): Promise<Item> {
   const [item] = await tx
     .select()
     .from(inventoryItem)

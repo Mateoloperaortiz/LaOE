@@ -5,7 +5,7 @@ import type { AvailabilitySaveState } from "@/modules/availability";
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
-import { SLOTS_PER_DAY, withSlots } from "../slots";
+import { minutesBetween, SLOTS_PER_DAY, withSlots } from "../slots";
 import styles from "./availability.module.css";
 import { type DaySelection, type GridWindow, SlotGrid } from "./SlotGrid";
 import { TimeSelect } from "./TimeSelect";
@@ -69,15 +69,19 @@ export function AvailabilityEditor({
         {closed ? (
           <p className={styles.meta}>{t("T-4637")}</p>
         ) : (
-          <RangeEditor
-            id={id}
-            grid={{ days, startMinute, endMinute }}
-            daySelection={daySelection}
-            disabled={pending}
-            onApply={(slots, add) => setSelected(withSlots(selected, slots, add))}
-          />
+          <>
+            <RangeEditor
+              id={id}
+              days={days}
+              startMinute={startMinute}
+              endMinute={endMinute}
+              daySelection={daySelection}
+              disabled={pending}
+              onApply={(slots, add) => setSelected(withSlots(selected, slots, add))}
+            />
+            <p className={styles.meta}>{t("T-4623")}</p>
+          </>
         )}
-        {!closed ? <p className={styles.meta}>{t("T-4623")}</p> : null}
         <SlotGrid
           days={days}
           daySelection={daySelection}
@@ -144,23 +148,21 @@ function SaveStatus({ state, dirty }: { state: AvailabilitySaveState; dirty: boo
 /** Marcar o borrar de una vez un tramo del día, sin recorrer la cuadrícula. */
 function RangeEditor({
   id,
-  grid: { days, startMinute, endMinute },
+  days,
+  startMinute,
+  endMinute,
   daySelection: { day, setDay },
   disabled,
   onApply,
-}: {
+}: GridWindow & {
   id: string;
-  grid: GridWindow;
   daySelection: DaySelection;
   disabled: boolean;
   onApply: (slots: number[], add: boolean) => void;
 }) {
   const [start, setStart] = useState(startMinute);
   const [end, setEnd] = useState(Math.min(endMinute, startMinute + 60));
-  const minutes = Array.from(
-    { length: (endMinute - startMinute) / 30 + 1 },
-    (_, index) => startMinute + index * 30,
-  );
+  const minutes = minutesBetween(startMinute, endMinute);
   const slots = minutes
     .filter((minute) => minute >= start && minute < end)
     .map((minute) => day * SLOTS_PER_DAY + minute / 30);

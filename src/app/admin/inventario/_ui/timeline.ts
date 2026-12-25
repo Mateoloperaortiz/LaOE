@@ -51,7 +51,10 @@ function lastDay(endsAt: Date, timeZone: string): string {
 
 type UnplacedBar = Omit<TimelineBar, "lane">;
 
-/** La barra de una reserva dentro de la ventana, o `null` si no la toca o no lleva el material. */
+/**
+ * La barra de una reserva dentro de la ventana, o `null` si no la toca o no lleva el material.
+ * `days` viene en orden ascendente: de eso dependen las dos búsquedas de abajo.
+ */
 function barFor(
   itemId: string,
   reservation: TimelineReservation,
@@ -105,11 +108,9 @@ export function buildTimeline(
   now = new Date(),
 ): TimelineRow[] {
   const live = reservations.filter((row) => row.status === "CONFIRMED" || row.status === "OUT");
-  return days.length === 0
-    ? []
-    : items.map((item) => ({
-        itemId: item.id,
-        itemName: item.name,
-        ...placeInLanes(live.flatMap((row) => barFor(item.id, row, days, timeZone, now) ?? [])),
-      }));
+  return items.map((item) => ({
+    itemId: item.id,
+    itemName: item.name,
+    ...placeInLanes(live.flatMap((row) => barFor(item.id, row, days, timeZone, now) ?? [])),
+  }));
 }

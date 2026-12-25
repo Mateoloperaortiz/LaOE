@@ -3,7 +3,7 @@
 import { type ComponentProps, type KeyboardEvent, useId, useRef, useState } from "react";
 import { t } from "@/shared/copy/client";
 import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
-import { SLOTS_PER_DAY, timeLabel, withSlots } from "../slots";
+import { minuteOf, minutesBetween, SLOTS_PER_DAY, timeLabel, withSlots } from "../slots";
 import styles from "./availability.module.css";
 
 export interface GridWindow {
@@ -100,10 +100,7 @@ export function SlotGrid({
   const [focused, setFocused] = useState(startMinute / 30);
   const painting = usePainting({ selected, disabled, onChange, onInspect });
   const selectedSet = new Set(selected);
-  const rows = Array.from(
-    { length: (endMinute - startMinute) / 30 },
-    (_, index) => startMinute / 30 + index,
-  );
+  const rows = minutesBetween(startMinute, endMinute).slice(0, -1);
 
   function navigate(event: KeyboardEvent<HTMLButtonElement>, slot: number) {
     const delta = {
@@ -162,11 +159,11 @@ export function SlotGrid({
             </tr>
           </thead>
           <tbody>
-            {rows.map((time) => (
-              <tr key={time}>
-                <th scope="row">{timeLabel(time * 30)}</th>
+            {rows.map((minute) => (
+              <tr key={minute}>
+                <th scope="row">{timeLabel(minute)}</th>
                 {days.map((name, index) => {
-                  const slot = index * SLOTS_PER_DAY + time;
+                  const slot = index * SLOTS_PER_DAY + minute / 30;
                   const marked = selectedSet.has(slot);
                   return (
                     <td key={name} data-visible={index === day}>
@@ -220,7 +217,7 @@ function SlotButton({
   count: number | undefined;
   total: number;
 }) {
-  const minute = (block % SLOTS_PER_DAY) * 30;
+  const minute = minuteOf(block);
   return (
     <button
       type="button"

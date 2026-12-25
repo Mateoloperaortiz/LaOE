@@ -14,6 +14,9 @@ import type { AvailabilityGroup } from "../types";
 /** La versión que la persona tenía a la vista; 0 si todavía no había guardado. */
 export const revisionInput = z.union([z.literal(0), z.string().min(1).max(100)]);
 
+/** Los bloques marcados en una cuadrícula de `count`. */
+export const slotsInput = (count: number) => z.array(z.number().int().min(0).lt(count)).max(count);
+
 export async function lockOwnMembership({ tx, actor }: CommandContext): Promise<void> {
   if (!actor.personId) throw new DomainError(t("T-4609"));
   await lockMembershipCycle(tx, actor.personId);

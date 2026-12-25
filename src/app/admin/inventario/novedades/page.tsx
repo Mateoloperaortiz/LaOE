@@ -3,7 +3,6 @@ import { single, withQuery } from "@/app/_lib/search";
 import { listIncidents } from "@/modules/inventory";
 import { t, tLabels } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { DetailPanel } from "@/shared/ui/DetailPanel";
@@ -12,6 +11,7 @@ import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 import { InventarioMarco } from "../_ui/Marco";
+import { RecordLink } from "../_ui/RecordLink";
 import { INVENTORY_PATHS } from "../_ui/tabs";
 import { manageIncidentAction, referIncidentAction } from "../actions";
 
@@ -45,13 +45,9 @@ export default async function InventarioNovedadesPage({
               current: row.id === selected?.id,
               cells: {
                 persona: (
-                  <Link
-                    href={withQuery(INVENTORY_PATHS.novedades, { novedad: row.id })}
-                    scroll={false}
-                    className="font-semibold text-tinta no-underline hover:underline"
-                  >
+                  <RecordLink href={withQuery(INVENTORY_PATHS.novedades, { novedad: row.id })}>
                     {row.personName}
-                  </Link>
+                  </RecordLink>
                 ),
                 frente: row.scopeLabel,
                 fecha: formatDateTime(row.createdAt),

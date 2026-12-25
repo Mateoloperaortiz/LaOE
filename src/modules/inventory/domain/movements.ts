@@ -15,7 +15,7 @@ import {
 } from "../schema";
 import { assertNotAnonymized, lockManager, lockOperator } from "./access";
 import { outstanding } from "./availability-pure";
-import { lockItems } from "./catalog";
+import { type Item, lockItem, lockItems } from "./catalog";
 import { allocationsFor, unitsStillOut } from "./reads";
 import { assertCollector, lockReservation, reservationLines } from "./reservations";
 
@@ -140,7 +140,6 @@ async function closeIfReturned(ctx: CommandContext, reservationId: string): Prom
 }
 
 type Line = typeof inventoryReservationLine.$inferSelect;
-type Item = typeof inventoryItem.$inferSelect;
 
 /** Los códigos que hay que leer para entregar la línea, si el material sigue estando de verdad. */
 async function barcodesToDeliver(tx: Tx, line: Line, item: Item): Promise<string[]> {
@@ -327,8 +326,8 @@ export async function writeOff(ctx: CommandContext, raw: WriteOffInput): Promise
       ),
     );
   if (!line) throw new DomainError(t("T-032"));
-  const [item] = await lockItems(ctx.tx, [line.itemId]);
-  if (!item || input.quantity > outstanding(line.quantity, line.returned, line.lost))
+  const item = await lockItem(ctx.tx, line.itemId);
+  if (input.quantity > outstanding(line.quantity, line.returned, line.lost))
     throw new DomainError(t("T-4202"));
   if (item.mode === "UNIT") {
     if (!isDistinct(input.unitIds, input.quantity)) throw new DomainError(t("T-4211"));

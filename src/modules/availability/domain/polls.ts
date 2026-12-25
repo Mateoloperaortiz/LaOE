@@ -8,7 +8,7 @@ import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { meetingAvailability, meetingPoll } from "../schema";
-import { SLOTS_PER_DAY, sortedSlots } from "../slots";
+import { minuteOf, SLOTS_PER_DAY, sortedSlots } from "../slots";
 import type { AvailabilityGroup } from "../types";
 import {
   availabilityContext,
@@ -16,15 +16,18 @@ import {
   lockOwnMembership,
   requireAvailabilityGroup,
   revisionInput,
+  slotsInput,
 } from "./access";
 import { compareAvailability } from "./comparison";
+
+const MAX_DATES = 14;
 
 const pollInput = z
   .object({
     termId: z.string().min(1).max(100),
     group: z.object({ type: z.enum(["COMMITTEE", "WORK_GROUP"]), id: z.string().min(1).max(100) }),
     title: z.string().trim().min(2).max(120),
-    dates: z.array(z.iso.date()).min(1).max(14),
+    dates: z.array(z.iso.date()).min(1).max(MAX_DATES),
     startMinute: z.number().int().min(0).max(1410).multipleOf(30),
     endMinute: z.number().int().min(30).max(1440).multipleOf(30),
   })
@@ -32,7 +35,7 @@ const pollInput = z
 
 const responseInput = z.object({
   pollId: z.string().min(1).max(100),
-  slots: z.array(z.number().int().min(0).max(671)).max(672),
+  slots: slotsInput(MAX_DATES * SLOTS_PER_DAY),
   revision: revisionInput,
 });
 
@@ -179,8 +182,8 @@ export async function saveMeetingAvailabilityAs(actor: Actor, input: unknown) {
       slots.some(
         (slot) =>
           slot >= poll.dates.length * SLOTS_PER_DAY ||
-          (slot % SLOTS_PER_DAY) * 30 < poll.startMinute ||
-          (slot % SLOTS_PER_DAY) * 30 >= poll.endMinute,
+          minuteOf(slot) < poll.startMinute ||
+          minuteOf(slot) >= poll.endMinute,
       )
     )
       throw new DomainError(t("T-4608"));

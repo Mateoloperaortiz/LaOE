@@ -1,3 +1,5 @@
+import type { InventoryReservationView } from "./types";
+
 /** El fin de lo que no tiene fecha de regreso: la última que admite `Date`. */
 export const FOREVER = new Date(8640000000000000);
 
@@ -28,13 +30,14 @@ export function outstanding(quantity: number, returned: number, lost: number): n
   return quantity - returned - lost;
 }
 
-type Lending = { startsAt: Date; endsAt: Date };
+export type Period = { startsAt: Date; endsAt: Date };
 
 /** Lo que una línea viva ocupa: un préstamo vencido sigue afuera hasta que lo devuelvan. */
-export function allocationOf<
-  Line extends { quantity: number; returned: number; lost: number },
-  Status extends string,
->(line: Line, reservation: Lending & { status: Status }, now: Date) {
+export function allocationOf<Line extends { quantity: number; returned: number; lost: number }>(
+  line: Line,
+  reservation: Period & { status: string },
+  now: Date,
+) {
   const { status, startsAt, endsAt } = reservation;
   const out = status === "OUT";
   return {
@@ -46,16 +49,14 @@ export function allocationOf<
   };
 }
 
-export function overlaps(row: Lending & { quantity: number }, window: Lending): boolean {
+export function overlaps(row: Period & { quantity: number }, window: Period): boolean {
   return row.quantity > 0 && row.startsAt < window.endsAt && row.endsAt > window.startsAt;
 }
 
-type ReservationAvailability = {
-  id: string;
-  startsAt: Date;
-  endsAt: Date;
-  status: "CONFIRMED" | "OUT" | "RETURNED" | "CANCELLED";
-};
+type ReservationAvailability = Pick<
+  InventoryReservationView,
+  "id" | "startsAt" | "endsAt" | "status"
+>;
 type LineAvailability = {
   id: string;
   reservationId: string;

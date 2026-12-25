@@ -5,6 +5,7 @@ import type { AvailabilityGroup, PollActionState } from "@/modules/availability"
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
+import { minutesBetween } from "../slots";
 import styles from "./availability.module.css";
 import { TimeSelect } from "./TimeSelect";
 
@@ -33,7 +34,7 @@ export function MeetingPollForm({
     { status: "idle" },
     ({ message }) => ({ status: "error", message }),
   );
-  const times = Array.from({ length: 49 }, (_, index) => index * 30);
+  const times = minutesBetween(0, 1440);
   return (
     <details className={styles.range}>
       <summary>{t("T-4626")}</summary>
