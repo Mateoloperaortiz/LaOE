@@ -39,7 +39,7 @@ import {
 
 const challengesPath = "/app/gh-points/retos",
   boostersPath = "/app/gh-points/boosters";
-export const CHALLENGE_STATUSES = [
+export const MEMBER_CHALLENGE_STATES = [
   "AVAILABLE",
   "SENT",
   "PENDING",
@@ -52,7 +52,7 @@ export const CHALLENGE_STATUSES = [
 export const prizeOf = (card: MemberChallengeCard) => card.rewardPoints ?? card.basePoints;
 
 export function challengeRow(card: MemberChallengeCard): MobileRow {
-  const status = tLabels("T-2410", CHALLENGE_STATUSES),
+  const status = tLabels("T-2410", MEMBER_CHALLENGE_STATES),
     kinds = tLabels("T-2409", CHALLENGE_KINDS);
   return {
     ...link(

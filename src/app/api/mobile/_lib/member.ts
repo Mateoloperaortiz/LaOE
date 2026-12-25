@@ -36,7 +36,7 @@ import {
   rowsOr,
   textRow,
 } from "./model";
-import { CHALLENGE_STATUSES, challengeRow, prizeOf } from "./rewards-challenges";
+import { challengeRow, MEMBER_CHALLENGE_STATES, prizeOf } from "./rewards-challenges";
 import { goalDetail } from "./wall";
 
 type Agenda = ReturnType<typeof agendaItems>[number];
@@ -185,7 +185,7 @@ function homeChallengeRow(card: MemberChallengeCard): MobileRow {
         card.state
       ],
       status: {
-        label: tLabels("T-2410", CHALLENGE_STATUSES)[card.status],
+        label: tLabels("T-2410", MEMBER_CHALLENGE_STATES)[card.status],
         tone: tones[card.status],
       },
       closing: t("T-2412", { fecha: formatDateTime(card.closesAt) }),
