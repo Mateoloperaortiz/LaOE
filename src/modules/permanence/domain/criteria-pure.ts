@@ -37,10 +37,6 @@ interface Outcome {
 
 type RuleOf<C extends Computation> = Extract<Rule, { computation: C }>;
 
-export function sum(values: number[]): number {
-  return roundToHundredths(values.reduce((acc, value) => acc + value, 0));
-}
-
 /** Lleva un puntaje al rango del criterio: de cero a su peso, con dos decimales. */
 function capped(value: number, weight: number): number {
   return Math.min(weight, Math.max(0, roundToHundredths(value)));

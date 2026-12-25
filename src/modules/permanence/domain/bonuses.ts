@@ -8,7 +8,7 @@ import { t } from "@/shared/copy";
 import { errorCode } from "@/shared/lib/error-sanitizer";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
-import { roundToHundredths } from "@/shared/lib/round";
+import { sumToHundredths } from "@/shared/lib/round";
 import { permanenceBonus, permanenceBonusAllocation, permanenceRule } from "../schema";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
 import { computePerson } from "./permanence-pure";
@@ -83,7 +83,7 @@ async function wasGranted({ tx, actor }: CommandContext, input: BonusInput): Pro
   if (
     first.actorId !== actor.personId ||
     first.reason !== input.reason ||
-    roundToHundredths(rows.reduce((total, row) => total + row.value, 0)) !== input.total ||
+    sumToHundredths(rows.map((row) => row.value)) !== input.total ||
     rows.length !== input.ruleIds.length ||
     rows.some((row) => !input.ruleIds.includes(row.ruleId))
   ) {

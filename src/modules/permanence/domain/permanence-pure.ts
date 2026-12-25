@@ -1,6 +1,6 @@
 import { addDays, dayKeyFor, daysBetween, midpointDay } from "@/shared/lib/dates-pure";
-import { roundToHundredths } from "@/shared/lib/round";
-import { criterionResult, sum } from "./criteria-pure";
+import { roundToHundredths, sumToHundredths } from "@/shared/lib/round";
+import { criterionResult } from "./criteria-pure";
 import { mandatoryFor } from "./mandatory-pure";
 import type { AppliesTo, Rule } from "./params";
 import type {
@@ -184,14 +184,14 @@ export function closedResults(open: SnapshotResults): SnapshotResults {
  * nadie arranca en «no alcanza».
  */
 function tableTotals(rules: Rule[], criteria: CriterionResult[], nominal: number, closed: boolean) {
-  const total = sum(criteria.map((item) => item.achieved));
+  const total = sumToHundredths(criteria.map((item) => item.achieved));
   if (rules.length === 0) {
     return { total, remaining: closed ? 0 : nominal, max: nominal };
   }
   return {
     total,
-    remaining: sum(criteria.map((item) => item.remaining)),
-    max: sum(rules.map((rule) => rule.weight)),
+    remaining: sumToHundredths(criteria.map((item) => item.remaining)),
+    max: sumToHundredths(rules.map((rule) => rule.weight)),
   };
 }
 
@@ -377,8 +377,8 @@ export function tableSums(rules: ReadonlyArray<Pick<Rule, "weight" | "appliesTo"
   newcomers: number;
 } {
   return {
-    veterans: sum(rules.filter((r) => r.appliesTo !== "NEW").map((r) => r.weight)),
-    newcomers: sum(rules.filter((r) => r.appliesTo !== "VETERAN").map((r) => r.weight)),
+    veterans: sumToHundredths(rules.filter((r) => r.appliesTo !== "NEW").map((r) => r.weight)),
+    newcomers: sumToHundredths(rules.filter((r) => r.appliesTo !== "VETERAN").map((r) => r.weight)),
   };
 }
 
