@@ -20,7 +20,7 @@ import {
   updateRuleAs,
 } from "@/modules/permanence";
 import { t } from "@/shared/copy";
-import { redirectRejected } from "../_lib/rejected";
+import { redirectRejected, redirectWithError } from "../_lib/rejected";
 import { ruleInputFromForm } from "../_ui/reglas";
 
 // Editor de reglas de GH (ADR-036): ADMIN edita cualquier tabla, salta el bloqueo, comenta y
@@ -80,7 +80,7 @@ export async function saveRuleAction(formData: FormData): Promise<void> {
   const parsed = ruleInputSchema.safeParse(ruleInputFromForm(formData, ref.committeeId !== null));
   if (!parsed.success) {
     const detail = parsed.error.issues.map((issue) => issue.path.join(".")).join(", ");
-    redirect(`${back}${panel}&error=${encodeURIComponent(t("T-730", { detalle: detail }))}`);
+    redirectWithError(`${back}${panel}`, t("T-730", { detalle: detail }));
   }
   try {
     if (id) {

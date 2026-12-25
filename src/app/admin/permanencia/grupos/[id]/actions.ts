@@ -18,6 +18,7 @@ import {
 } from "@/modules/permanence";
 import type { ImportState } from "@/modules/permanence/components/ImportadorGrupo";
 import { t } from "@/shared/copy";
+import { redirectRejected, redirectWithError } from "../../_lib/rejected";
 import type { AltaOutcome } from "./alta";
 
 // Operar un grupo (ADR-036): el líder del grupo o ADMIN agrega y quita miembros e importa desde
@@ -28,10 +29,6 @@ const MAX_CSV_BYTES = 1024 * 1024;
 
 function back(groupId: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/permanencia/grupos/${groupId}`, extra);
-}
-
-function rejected(groupId: string, error: unknown): never {
-  redirect(back(groupId, { error: rejectionMessage(error) }));
 }
 
 function saved(groupId: string, extra: Record<string, string> = { guardado: "1" }): never {
@@ -49,7 +46,7 @@ export async function addMemberAction(formData: FormData): Promise<void> {
     const result = await addMembersAs(actor, groupId, [personId]);
     outcome = result.added === 0 ? "ya-estaba" : result.returned.length > 0 ? "volvio" : "entro";
   } catch (error) {
-    rejected(groupId, error);
+    redirectRejected(back(groupId), error);
   }
   saved(groupId, { alta: outcome });
 }
@@ -61,7 +58,7 @@ export async function removeMemberAction(formData: FormData): Promise<void> {
   try {
     await removeMemberAs(actor, groupId, personId);
   } catch (error) {
-    rejected(groupId, error);
+    redirectRejected(back(groupId), error);
   }
   saved(groupId);
 }
@@ -79,7 +76,7 @@ export async function setEvaluatorsAction(formData: FormData): Promise<void> {
   const found = await findMembersByEmails(emails);
   const unknown = emails.filter((email) => !found.has(email));
   if (unknown.length > 0) {
-    redirect(back(groupId, { error: t("T-754", { n: 0, m: 0, k: 0, j: unknown.length }) }));
+    redirectWithError(back(groupId), t("T-754", { n: 0, m: 0, k: 0, j: unknown.length }));
   }
   try {
     await setEvaluatorsAs(
@@ -88,7 +85,7 @@ export async function setEvaluatorsAction(formData: FormData): Promise<void> {
       [...found.values()].map((person) => person.id),
     );
   } catch (error) {
-    rejected(groupId, error);
+    redirectRejected(back(groupId), error);
   }
   saved(groupId);
 }
