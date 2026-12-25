@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
-import { currentSeatAuthority, getMembershipRef } from "@/modules/people";
+import { currentSeatAuthority } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
@@ -15,6 +15,7 @@ import {
   workGroupMembership,
 } from "../schema";
 import { FOLLOW_UP_KINDS, type FollowUpKind } from "./follow-up-pure";
+import { isCapMember, isWorkCommittee } from "./work-committees";
 
 // La bitácora de la Presidencia (ADR-197). En el CAP, cada comité del semestre tiene un
 // acompañante, que guarda el plan del mes y una nota por reunión; las leen la Presidencia y el CAP.
@@ -64,29 +65,9 @@ export async function roleQuestions(kind: FollowUpKind, roleCode: string): Promi
   return row?.questions ?? [];
 }
 
-/** Si la persona está en el CAP del semestre (el grupo de trabajo de código CAP). */
-export async function isCapMember(
-  personId: string,
-  termId: string,
-  exec: Executor = getDb(),
-): Promise<boolean> {
-  const member = await getMembershipRef(personId, exec);
-  if (!member || !["ACTIVE", "HONORARY"].includes(member.status)) return false;
-  const [row] = await exec
-    .select({ id: workGroupMembership.id })
-    .from(workGroupMembership)
-    .innerJoin(workGroup, eq(workGroup.id, workGroupMembership.groupId))
-    .where(
-      and(
-        eq(workGroupMembership.personId, personId),
-        eq(workGroup.termId, termId),
-        eq(workGroup.kind, "WORK_COMMITTEE"),
-        eq(workGroup.code, "CAP"),
-        isNull(workGroupMembership.leftAt),
-      ),
-    )
-    .limit(1);
-  return Boolean(row);
+/** Solo quien ocupa hoy la Presidencia. */
+export async function assertPresidency(ctx: CommandContext): Promise<void> {
+  if (!(await isPresidency(ctx))) throw new DomainError(guard(0));
 }
 
 async function isPresidency(ctx: CommandContext): Promise<boolean> {
@@ -96,7 +77,7 @@ async function isPresidency(ctx: CommandContext): Promise<boolean> {
   );
 }
 
-async function currentTermId(): Promise<string> {
+export async function currentTermId(): Promise<string> {
   const term = await getCurrentTerm();
   if (!term) throw new DomainError(t("T-032"));
   return term.id;
@@ -115,7 +96,7 @@ type TemplateInput = z.input<typeof templateInputSchema>;
 /** La Presidencia cambia las preguntas de un formato. */
 async function saveTemplate(ctx: CommandContext, raw: TemplateInput): Promise<void> {
   const input = templateInputSchema.parse(raw);
-  if (!(await isPresidency(ctx))) throw new DomainError(guard(0));
+  await assertPresidency(ctx);
   // La plantilla general necesita al menos una pregunta; la de un cargo puede quedar vacía.
   if (input.questions.length === 0 && !input.roleCode) throw new DomainError(guard(4));
   const [before] = await ctx.tx
@@ -154,7 +135,7 @@ async function assignCompanion(
   committeeId: string,
   personId: string | null,
 ): Promise<void> {
-  if (!(await isPresidency(ctx))) throw new DomainError(guard(0));
+  await assertPresidency(ctx);
   const termId = await currentTermId();
   if (personId && !(await isCapMember(personId, termId, ctx.tx))) {
     throw new DomainError(guard(1), "personId");
@@ -184,14 +165,7 @@ export async function listCapMembers(termId: string): Promise<string[]> {
     .selectDistinct({ personId: workGroupMembership.personId })
     .from(workGroupMembership)
     .innerJoin(workGroup, eq(workGroup.id, workGroupMembership.groupId))
-    .where(
-      and(
-        eq(workGroup.termId, termId),
-        eq(workGroup.kind, "WORK_COMMITTEE"),
-        eq(workGroup.code, "CAP"),
-        isNull(workGroupMembership.leftAt),
-      ),
-    );
+    .where(and(isWorkCommittee(termId, "CAP"), isNull(workGroupMembership.leftAt)));
   return rows.map((row) => row.personId);
 }
 
@@ -230,72 +204,17 @@ async function assertWritesFor(ctx: CommandContext, committeeId: string, termId:
   }
 }
 
-/**
- * El plan del mes (uno por comité y mes: guardarlo otra vez lo reemplaza) o una nota de reunión. Las
- * respuestas vacías se guardan vacías; al menos una tiene que decir algo.
- */
-async function saveCapEntry(
-  ctx: CommandContext,
-  raw: CapEntryInput,
-  now = new Date(),
-): Promise<{ id: string }> {
-  const input = capEntryInputSchema.parse(raw);
-  const termId = await currentTermId();
-  await assertWritesFor(ctx, input.committeeId, termId);
-  if (!input.answers.some((answer) => answer.length > 0)) throw new DomainError(guard(3));
-  const questions = await templateQuestions(input.kind, null, ctx.tx);
-  const answers = questions.map((question, index) => ({
-    question,
-    answer: input.answers[index] ?? "",
-  }));
-  const today = todayKey(now);
-  if (input.kind === "CAP_PLAN") {
-    const month = input.month ?? today.slice(0, 7);
-    const [before] = await ctx.tx
-      .select()
-      .from(followUpEntry)
-      .where(
-        and(
-          eq(followUpEntry.kind, "CAP_PLAN"),
-          eq(followUpEntry.committeeId, input.committeeId),
-          eq(followUpEntry.month, month),
-        ),
-      );
-    if (before) {
-      await ctx.tx
-        .update(followUpEntry)
-        .set({ answers, authorId: ctx.actor.personId })
-        .where(eq(followUpEntry.id, before.id));
-      await ctx.audit({
-        action: "follow-up.entry-updated",
-        entityType: "follow_up_entry",
-        entityId: before.id,
-        before: { answers: before.answers },
-        after: { answers },
-      });
-      return { id: before.id };
-    }
-    return insertEntry(ctx, {
-      kind: "CAP_PLAN",
-      termId,
-      committeeId: input.committeeId,
-      month,
-      occurredOn: `${month}-01`,
-      answers,
-    });
-  }
-  return insertEntry(ctx, {
-    kind: "CAP_MEETING",
-    termId,
-    committeeId: input.committeeId,
-    occurredOn: input.occurredOn ?? today,
-    answers,
-  });
+/** Las preguntas con sus respuestas; al menos una tiene que decir algo. */
+export function answersTo(questions: string[], answers: string[]) {
+  if (!answers.some((answer) => answer.trim().length > 0)) throw new DomainError(guard(3));
+  return questions.map((question, index) => ({ question, answer: (answers[index] ?? "").trim() }));
 }
 
-async function insertEntry(
+type FollowUpEntryValues = typeof followUpEntry.$inferInsert;
+
+export async function insertEntry(
   ctx: CommandContext,
-  values: typeof followUpEntry.$inferInsert,
+  values: FollowUpEntryValues,
 ): Promise<{ id: string }> {
   const [row] = await ctx.tx
     .insert(followUpEntry)
@@ -309,6 +228,68 @@ async function insertEntry(
     after: values,
   });
   return row;
+}
+
+/** Cambia las respuestas de una entrada que ya existe. */
+export async function reviseEntry(
+  ctx: CommandContext,
+  before: FollowUpEntryRow,
+  changes: Pick<FollowUpEntryValues, "answers"> & { occurredOn?: string },
+  action: string,
+): Promise<{ id: string }> {
+  await ctx.tx
+    .update(followUpEntry)
+    .set({ ...changes, authorId: ctx.actor.personId })
+    .where(eq(followUpEntry.id, before.id));
+  await ctx.audit({
+    action,
+    entityType: "follow_up_entry",
+    entityId: before.id,
+    before: { answers: before.answers },
+    after: { answers: changes.answers },
+  });
+  return { id: before.id };
+}
+
+/** El plan del mes de un comité o de una edición: uno por mes, guardarlo otra vez lo reemplaza. */
+export async function savePlan(
+  ctx: CommandContext,
+  values: Pick<FollowUpEntryValues, "kind" | "termId" | "answers"> &
+    ({ committeeId: string } | { editionId: string }),
+  month: string,
+): Promise<{ id: string }> {
+  const [before] = await ctx.tx
+    .select()
+    .from(followUpEntry)
+    .where(
+      and(
+        eq(followUpEntry.kind, values.kind),
+        "committeeId" in values
+          ? eq(followUpEntry.committeeId, values.committeeId)
+          : eq(followUpEntry.editionId, values.editionId),
+        eq(followUpEntry.month, month),
+      ),
+    );
+  return before
+    ? reviseEntry(ctx, before, { answers: values.answers }, "follow-up.entry-updated")
+    : insertEntry(ctx, { ...values, month, occurredOn: `${month}-01` });
+}
+
+/** El plan del mes del comité o una nota de reunión. */
+async function saveCapEntry(
+  ctx: CommandContext,
+  raw: CapEntryInput,
+  now = new Date(),
+): Promise<{ id: string }> {
+  const { kind, committeeId, ...input } = capEntryInputSchema.parse(raw);
+  const termId = await currentTermId();
+  await assertWritesFor(ctx, committeeId, termId);
+  const answers = answersTo(await templateQuestions(kind, null, ctx.tx), input.answers);
+  const today = todayKey(now);
+  const values = { kind, termId, committeeId, answers };
+  return kind === "CAP_PLAN"
+    ? savePlan(ctx, values, input.month ?? today.slice(0, 7))
+    : insertEntry(ctx, { ...values, occurredOn: input.occurredOn ?? today });
 }
 
 export async function listCommitteeLog(committeeId: string): Promise<FollowUpEntryRow[]> {

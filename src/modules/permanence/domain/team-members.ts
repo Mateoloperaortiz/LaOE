@@ -1,17 +1,15 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, runCommand } from "@/db/tx";
-import { eventOf } from "@/domain-events/define";
-import { permanenceRecompute } from "@/domain-events/permanence";
+import { type Actor, runCommand, type Tx } from "@/db/tx";
 import { getEventRef, isMacroeventSlug, listMacroevents } from "@/modules/events";
-import { listMembershipStatuses } from "@/modules/people";
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { workGroup, workGroupMembership } from "../schema";
 import { evaluate, loadEvaluationContext } from "./evaluations";
-import { addMembers } from "./groups";
+import { addMembers, loadAddMembersContext } from "./groups";
+import { recomputePerson } from "./recompute";
 import { macroeventAreas, TEAM_AREA_CODES, teamAreaLabel } from "./team-areas";
 
 export const teamMemberInputSchema = z.object({
@@ -24,6 +22,23 @@ export const teamMemberInputSchema = z.object({
   credit: z.boolean().default(false),
 });
 
+/** El término del equipo, si el grupo es de un macroevento, el término sigue abierto y las áreas son suyas. */
+async function requireOpenTeam(tx: Tx, groupId: string, areas: string[]): Promise<string> {
+  const [group] = await tx.select().from(workGroup).where(eq(workGroup.id, groupId));
+  if (!group?.eventId || !["GT_MACROEVENT", "GAP"].includes(group.kind)) {
+    throw new DomainError(t("T-2353"));
+  }
+  const term = await getTerm(group.termId);
+  if (!term || term.permanenceClosedAt) throw new DomainError(t("T-834"));
+  const event = await getEventRef(group.eventId, tx);
+  if (!event || !isMacroeventSlug(event.slug)) throw new DomainError(t("T-2384"));
+  const known = macroeventAreas(event.slug);
+  if (!areas.every((area) => known.some((item) => item.code === area))) {
+    throw new DomainError(t("T-2384"));
+  }
+  return group.termId;
+}
+
 /** Una sola transacción registra áreas y, solo si se solicita, acredita desempeño. */
 export async function saveMacroeventMemberAs(
   actor: Actor,
@@ -33,37 +48,21 @@ export async function saveMacroeventMemberAs(
 ) {
   if (!editor.isAdmin || !actor.personId) throw new DomainError(t("T-768"));
   const input = teamMemberInputSchema.parse(raw);
-  const refs = await listMembershipStatuses([input.personId]);
-  const statuses = new Map(
-    [...refs].map(([id, ref]) => [id, { name: ref.fullName, status: ref.status }]),
-  );
+  const joining = await loadAddMembersContext([input.personId]);
   const evaluation = input.credit ? await loadEvaluationContext(actor, groupId, editor) : null;
   return runCommand(actor, async (ctx) => {
     await ctx.tx.execute(
       sql`select pg_advisory_xact_lock(hashtext(${`team-member:${groupId}:${input.personId}`}))`,
     );
-    const [group] = await ctx.tx.select().from(workGroup).where(eq(workGroup.id, groupId));
-    if (!group?.eventId || !["GT_MACROEVENT", "GAP"].includes(group.kind))
-      throw new DomainError(t("T-2353"));
-    const term = await getTerm(group.termId);
-    if (!term || term.permanenceClosedAt) throw new DomainError(t("T-834"));
-    const event = await getEventRef(group.eventId, ctx.tx);
-    if (
-      !event ||
-      !isMacroeventSlug(event.slug) ||
-      input.areas.some((area) => !macroeventAreas(event.slug).some((item) => item.code === area))
-    )
-      throw new DomainError(t("T-2384"));
+    const termId = await requireOpenTeam(ctx.tx, groupId, input.areas);
     const match = and(
       eq(workGroupMembership.groupId, groupId),
       eq(workGroupMembership.personId, input.personId),
     );
     const [before] = await ctx.tx.select().from(workGroupMembership).where(match);
-    // Entrar y volver van por el mismo camino que en las demás pantallas (ADR-116, ADR-119): quien
-    // había salido vuelve a su pertenencia con la fecha de ingreso que tenía y pendiente de una
-    // evaluación nueva, y la anterior queda en la auditoría de su regreso.
+    // Entrar y volver van por el mismo camino que en las demás pantallas (ADR-116, ADR-119).
     if (!before || before.leftAt) {
-      await addMembers(ctx, groupId, [input.personId], { statuses });
+      await addMembers(ctx, groupId, [input.personId], joining);
     }
     const [saved] = await ctx.tx
       .update(workGroupMembership)
@@ -86,13 +85,7 @@ export async function saveMacroeventMemberAs(
         { groupId, personId: input.personId, evaluation: "GOOD", note: "" },
         evaluation,
       );
-    await ctx.emit(
-      eventOf(
-        permanenceRecompute,
-        { termId: group.termId, personId: input.personId },
-        { dedupeKey: `permanence:${group.termId}:${input.personId}` },
-      ),
-    );
+    await recomputePerson(ctx, termId, input.personId);
   });
 }
 

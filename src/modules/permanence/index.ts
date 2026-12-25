@@ -48,7 +48,6 @@ export {
 export { loadPeopleFacts, loadPermanenceConfig, loadRules, loadTermFacts } from "./domain/facts";
 export {
   assignCompanionAs,
-  isCapMember,
   listCapMembers,
   listCommitteeLog,
   listCompanions,
@@ -58,28 +57,21 @@ export {
   templateQuestions,
 } from "./domain/follow-up";
 export { FOLLOW_UP_KINDS, questionsFromText } from "./domain/follow-up-pure";
+export { applyMemberImportAs, previewMemberImport } from "./domain/group-import";
 export {
   addMembersAs,
-  applyMemberImportAs,
   createGroupAs,
   evaluatorIdsSchema,
   type GroupRef,
   getGroup,
   getGroupDetail,
   groupJoinBlocker,
-  hasCmlMembershipInTerm,
-  hasWorkCommitteeMembership,
-  isCafMember,
   isOfficeDecorationGroup,
-  leadsWorkCommittee,
   listGroupIdsOf,
   listGroupOptions,
   listGroupRefs,
   listGroups,
   listMyGroupRoles,
-  listWorkCommitteeMemberIds,
-  listWorkCommitteeTermIds,
-  previewMemberImport,
   removeMemberAs,
   seedWorkCommitteesAs,
   setEvaluatorsAs,
@@ -157,3 +149,12 @@ export {
   teamMemberInputSchema,
 } from "./domain/team-members";
 export { referenceCommitteeRules, referenceGeneralRules } from "./domain/templates";
+export {
+  hasCmlMembershipInTerm,
+  hasWorkCommitteeMembership,
+  isCafMember,
+  isCapMember,
+  leadsWorkCommittee,
+  listWorkCommitteeMemberIds,
+  listWorkCommitteeTermIds,
+} from "./domain/work-committees";
