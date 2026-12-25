@@ -21,6 +21,7 @@ import {
 import { workGroupMembership } from "@/modules/permanence/schema";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
+import { DomainError } from "@/shared/lib/errors";
 import {
   seedAppointment,
   seedCommittee,
@@ -31,6 +32,7 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { seedQuoteScope } from "../factories/finance-quotes";
+import { rejectionsOf } from "../helpers/locks";
 import { truncateAll } from "./db";
 
 const noGrants = { isAdmin: false, ledCommitteeIds: [] };
@@ -119,40 +121,42 @@ describe("cotizaciones por evento y rubro (ADR-220)", () => {
   });
   it("aísla comités, rubros y soportes y retira acceso al salir del CAF", async () => {
     const { one, other, caf, vp, outsider, review, membershipId } = await setup();
-    await expect(sendQuoteAs(other.finance, one.data, noGrants)).rejects.toThrow();
+    await expect(sendQuoteAs(other.finance, one.data, noGrants)).rejects.toThrow(t("T-032"));
     await expect(
       sendQuoteAs(one.finance, { ...one.data, lineId: other.data.lineId }, noGrants),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-032"));
     await expect(
       sendQuoteAs(one.finance, { ...one.data, eventId: other.data.eventId }, noGrants),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-5674"));
     await expect(
       sendQuoteAs(one.finance, { ...one.data, supportUrl: "https://example.invalid/x" }, noGrants),
     ).rejects.toThrow(t("T-5673"));
-    await expect(sendQuoteAs(one.finance, { ...one.data, amount: 0 }, noGrants)).rejects.toThrow();
+    await expect(
+      sendQuoteAs(one.finance, { ...one.data, amount: 0 }, noGrants),
+    ).rejects.toMatchObject({ issues: [{ path: ["amount"] }] });
     await sendQuoteAs(one.finance, one.data, noGrants);
     await sendQuoteAs(other.finance, other.data, noGrants);
     expect(await workspace(outsider.personId)).toBeNull();
     expect((await workspace(caf.personId))?.quotes).toHaveLength(0);
     expect((await workspace(one.finance.personId, other.data.committeeId))?.quotes).toHaveLength(0);
     expect((await workspace(one.finance.personId, "", other.data.requestId))?.supplier).toBe("");
-    await expect(
-      assignFinanceCompanionAs(caf, one.data.committeeId, caf.personId),
-    ).rejects.toThrow();
+    await expect(assignFinanceCompanionAs(caf, one.data.committeeId, caf.personId)).rejects.toThrow(
+      t("T-032"),
+    );
     await expect(
       assignFinanceCompanionAs(vp, one.data.committeeId, outsider.personId),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-5696"));
     await assignFinanceCompanionAs(vp, one.data.committeeId, caf.personId);
     expect((await workspace(caf.personId))?.quotes).toHaveLength(1);
-    await expect(
-      reviewQuoteAs(caf, { ...review, quoteId: other.data.requestId }),
-    ).rejects.toThrow();
-    await expect(reviewQuoteAs(one.finance, review)).rejects.toThrow();
+    await expect(reviewQuoteAs(caf, { ...review, quoteId: other.data.requestId })).rejects.toThrow(
+      t("T-5681"),
+    );
+    await expect(reviewQuoteAs(one.finance, review)).rejects.toThrow(t("T-5706"));
     await getDb()
       .update(workGroupMembership)
       .set({ leftAt: new Date() })
       .where(eq(workGroupMembership.id, membershipId));
-    await expect(reviewQuoteAs(caf, review)).rejects.toThrow();
+    await expect(reviewQuoteAs(caf, review)).rejects.toThrow(t("T-5706"));
     expect(await workspace(caf.personId)).toBeNull();
     expect(await getDb().select().from(financeQuoteReview)).toHaveLength(0);
   });
@@ -164,7 +168,7 @@ describe("cotizaciones por evento y rubro (ADR-220)", () => {
       reviewQuoteAs(caf, review),
       reviewQuoteAs(caf, review),
     ]);
-    expect(reviews.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(rejectionsOf(reviews)).toEqual([new DomainError(t("T-5681"))]);
     const submit = () =>
       sendQuoteAs(
         one.finance,
@@ -172,7 +176,7 @@ describe("cotizaciones por evento y rubro (ADR-220)", () => {
         noGrants,
       );
     const attempts = await Promise.allSettled([submit(), submit()]);
-    expect(attempts.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(rejectionsOf(attempts)).toEqual([new DomainError(t("T-5681"))]);
     expect(await getDb().select().from(financeQuote)).toHaveLength(2);
     const own = await sendQuoteAs(
       vp,
@@ -192,7 +196,7 @@ describe("cotizaciones por evento y rubro (ADR-220)", () => {
       experience: "CAUTION" as const,
       note: "La entrega llegó tarde.",
     };
-    await expect(recordSupplierNoteAs(one.finance, note)).rejects.toThrow();
+    await expect(recordSupplierNoteAs(one.finance, note)).rejects.toThrow(t("T-032"));
     await expect(recordSupplierNoteAs(vp, { ...note, occurredOn: "2099-01-01" })).rejects.toThrow(
       t("T-5699"),
     );
