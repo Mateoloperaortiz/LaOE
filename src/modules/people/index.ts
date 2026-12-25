@@ -203,6 +203,7 @@ export {
   listExpiredLeaves,
   reactivateSchema,
 } from "./domain/membership";
+export { onMembershipEnded, purgeIfMembershipEnded } from "./domain/membership-ended";
 export { type MentorshipPerson, mentorshipsFor } from "./domain/mentorship";
 export {
   collectPersonalData,
@@ -308,7 +309,5 @@ export {
   getWalletMemberState,
   lockMembershipCycle,
   lockMembershipCycles,
-  onMembershipEnded,
-  purgeIfMembershipEnded,
   type WalletMemberState,
 } from "./domain/wallet-member";
