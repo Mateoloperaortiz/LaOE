@@ -91,6 +91,23 @@ async function lockMembership(ctx: CommandContext, personId: string): Promise<Me
   return row;
 }
 
+async function recordTransition(
+  ctx: CommandContext,
+  current: MembershipRecord,
+  toStatus: MembershipRecord["status"],
+  reason: string | null,
+  at?: Date,
+): Promise<void> {
+  await ctx.tx.insert(membershipEvent).values({
+    membershipId: current.id,
+    fromStatus: current.status,
+    toStatus,
+    reason,
+    actorId: ctx.actor.personId,
+    at,
+  });
+}
+
 /** Marca de revocación: ninguna sesión creada antes vuelve a resolver un actor (ADR-034). */
 async function revokeAccess(ctx: CommandContext, personId: string): Promise<void> {
   await ctx.tx.update(person).set({ sessionsRevokedAt: sql`now()` }).where(eq(person.id, personId));
@@ -124,14 +141,9 @@ export async function leftOnProbationOf(personId: string): Promise<boolean> {
 }
 
 /**
- * De estas membresías, las que no pueden pasar a honorario (ADR-061): en prueba en el término
- * vigente o con los derechos suspendidos, o con la prueba guardada al salir a licencia (ADR-120 regla
- * 4). Es la regla de `changeMembershipStatus`, y la vista previa del roster marca la fila con esta
- * misma (ADR-123): si acá cambia, cambia en los dos. Con término vigente responde
- * `blockedBenefits`, que ya cuenta la prueba guardada, y acá no se vuelve a leer
- * (ADR-127). Sin término no se le pregunta, y la prueba guardada se mira acá. Por cualquiera
- * de los dos caminos la condición guardada se lee con `saved`: el comando pasa la suya, que la
- * recuerda para dejarla escrita, y una lectura pasa `savedCondition`.
+ * De estas membresías, las que no pueden pasar a honorario (ADR-061): en prueba o con los derechos
+ * suspendidos en el término vigente, o con la prueba guardada al salir a licencia (ADR-120), que
+ * `blockedBenefits` ya cuenta; sin término vigente se mira acá. `saved` es con qué se lee esa condición.
  */
 async function honoraryBlocked(
   exec: Executor,
@@ -169,8 +181,7 @@ export async function honoraryBlockedAmong(
 
 /**
  * La condición que queda guardada tras el cambio (ADR-118): se toma al salir a licencia, el paso
- * por honorario la conserva y solo el regreso a activo la gasta. La de quien está en licencia se
- * pide con `saved`, la lectura del comando: es la misma con la que se decidió el paso a honorario.
+ * por honorario la conserva y solo el regreso a activo la gasta.
  */
 async function conditionToKeep(
   ctx: CommandContext,
@@ -207,6 +218,21 @@ async function carryOverCondition(
   }
 }
 
+/** El regreso previsto de una licencia, dentro de su ventana; los demás estados no llevan. */
+function returnDate(input: ChangeStatusInput, today: string): string | null {
+  if (input.to !== "ON_LEAVE") {
+    return null;
+  }
+  const error = leaveUntilError(input.leaveUntil, today);
+  if (error) {
+    throw new DomainError(
+      t(error, { fecha: formatDate(new Date(`${leaveWindow(today).max}T12:00:00Z`)) }),
+      "leaveUntil",
+    );
+  }
+  return input.leaveUntil ?? null;
+}
+
 /**
  * Activo ↔ licencia ↔ honorario; la licencia mantiene acceso de consulta. Pasar a licencia exige el
  * regreso previsto, desde mañana y hasta un año (Est. art. 5.4); al volver a activo se retoma la
@@ -221,37 +247,21 @@ export async function changeMembershipStatus(
   await lockMembershipCycle(ctx.tx, personId);
   const current = await lockMembership(ctx, personId);
   if (current.status === "INACTIVE") {
-    // Llega acá quien pidió el cambio mientras otro la daba de baja, como una importación del
-    // roster (ADR-120): es una respuesta del dominio, no un error sin traducir.
+    // Llega acá quien pidió el cambio mientras otro la daba de baja (ADR-120).
     throw new DomainError(t("T-3258"), "to");
   }
-  // Un cambio que no cambia nada se dice: antes respondía «guardado» sin escribir.
   if (current.status === input.to) {
     throw new DomainError(t("T-3245"), "to");
   }
-  const today = todayKey(now);
-  // La condición guardada de quien está en licencia se lee una vez en todo el comando: con la misma
-  // se decide el paso a honorario y se deja escrita.
+  // Con la misma lectura se decide el paso a honorario y se deja escrita la condición.
   const saved = savedConditionOnce();
-  // La prueba o la suspensión del término vigente y, para quien salió a licencia en prueba y no
-  // tiene fila en él, la prueba que quedó guardada.
   if (
     input.to === "HONORARY" &&
     (await honoraryBlocked(ctx.tx, [current], now, saved)).has(personId)
   ) {
     throw new DomainError(t("T-2331"), "personId");
   }
-  let leaveUntil: string | null = null;
-  if (input.to === "ON_LEAVE") {
-    const error = leaveUntilError(input.leaveUntil, today);
-    if (error) {
-      throw new DomainError(
-        t(error, { fecha: formatDate(new Date(`${leaveWindow(today).max}T12:00:00Z`)) }),
-        "leaveUntil",
-      );
-    }
-    leaveUntil = input.leaveUntil ?? null;
-  }
+  const leaveUntil = returnDate(input, todayKey(now));
   await ctx.tx
     .update(membership)
     .set({
@@ -260,14 +270,7 @@ export async function changeMembershipStatus(
       leaveCondition: await conditionToKeep(ctx, current, input.to, now, saved),
     })
     .where(eq(membership.id, current.id));
-  await ctx.tx.insert(membershipEvent).values({
-    membershipId: current.id,
-    fromStatus: current.status,
-    toStatus: input.to,
-    reason: input.reason,
-    actorId: ctx.actor.personId,
-    at: now,
-  });
+  await recordTransition(ctx, current, input.to, input.reason, now);
   if (!SIGN_IN_STATUSES.includes(input.to)) {
     await revokeAccess(ctx, personId);
   }
@@ -345,13 +348,7 @@ export async function endMembership(
       lastTermId: input.lastTermId ?? term?.id ?? current.lastTermId,
     })
     .where(eq(membership.id, current.id));
-  await ctx.tx.insert(membershipEvent).values({
-    membershipId: current.id,
-    fromStatus: current.status,
-    toStatus: "INACTIVE",
-    reason: input.note ?? input.endReason,
-    actorId: ctx.actor.personId,
-  });
+  await recordTransition(ctx, current, "INACTIVE", input.note ?? input.endReason);
   await ctx.tx
     .update(person)
     .set({
@@ -407,10 +404,7 @@ export async function reactivateMembership(
     throw new DomainError(t("T-2206"));
   }
   const [who] = await ctx.tx.select().from(person).where(eq(person.id, personId));
-  if (!who) {
-    throw new DomainError(t("T-032"));
-  }
-  if (who.anonymizedAt) {
+  if (!who || who.anonymizedAt) {
     throw new DomainError(t("T-032"));
   }
   await ctx.tx
@@ -433,13 +427,7 @@ export async function reactivateMembership(
     }
     throw error;
   }
-  await ctx.tx.insert(membershipEvent).values({
-    membershipId: current.id,
-    fromStatus: "INACTIVE",
-    toStatus: "ACTIVE",
-    reason: input.reason ?? null,
-    actorId: ctx.actor.personId,
-  });
+  await recordTransition(ctx, current, "ACTIVE", input.reason ?? null);
   await ctx.audit({
     action: "membership.reactivated",
     entityType: "membership",
@@ -503,13 +491,7 @@ export async function anonymizePerson(
         lastTermId: term?.id ?? current.lastTermId,
       })
       .where(eq(membership.id, current.id));
-    await ctx.tx.insert(membershipEvent).values({
-      membershipId: current.id,
-      fromStatus: current.status,
-      toStatus: "INACTIVE",
-      reason: null,
-      actorId: ctx.actor.personId,
-    });
+    await recordTransition(ctx, current, "INACTIVE", null);
   }
   await ctx.tx.delete(candidacyApproval).where(eq(candidacyApproval.personId, personId));
   await ctx.tx
@@ -562,7 +544,7 @@ export interface MembershipEventView {
 /** Historial de estados de la membresía, del más viejo al más nuevo, con quién lo hizo. */
 export async function listMembershipEvents(personId: string): Promise<MembershipEventView[]> {
   const actor = alias(person, "actor");
-  const rows = await getDb()
+  return getDb()
     .select({
       id: membershipEvent.id,
       fromStatus: membershipEvent.fromStatus,
@@ -576,5 +558,4 @@ export async function listMembershipEvents(personId: string): Promise<Membership
     .leftJoin(actor, eq(actor.id, membershipEvent.actorId))
     .where(eq(membership.personId, personId))
     .orderBy(asc(membershipEvent.at));
-  return rows.map((row) => ({ ...row, actorName: row.actorName ?? null }));
 }

@@ -83,6 +83,36 @@ async function displayName(exec: Executor, personId: string): Promise<string> {
   return row?.preferred ?? row?.first ?? "";
 }
 
+/** Le dice a cada uno quién es el otro. */
+async function notifyPair(
+  ctx: CommandContext,
+  mentorshipId: string,
+  { menteeId, mentorId }: MentorshipInput,
+): Promise<void> {
+  const [menteeName, mentorName] = await Promise.all([
+    displayName(ctx.tx, menteeId),
+    displayName(ctx.tx, mentorId),
+  ]);
+  const notices = [
+    { personId: menteeId, other: mentorName, text: tList("T-5014") },
+    { personId: mentorId, other: menteeName, text: tList("T-5015") },
+  ];
+  for (const { personId, other, text } of notices) {
+    const [title, body] = text;
+    await ctx.emit(
+      eventOf(notificationRequested, {
+        kind: "ANNOUNCEMENT",
+        recipients: [{ personId, url: "/app/padrinos" }],
+        title,
+        body: body.replace("{nombre}", other),
+        url: "/app/padrinos",
+        tag: `padrino-${mentorshipId}`,
+        dedupeKey: `padrino:${mentorshipId}:${mentorId}:${personId}`,
+      }),
+    );
+  }
+}
+
 /**
  * Asigna o cambia el padrino de un nuevo del semestre en curso. El candado por padrino cuida el tope
  * de tres: dos asignaciones a la vez al mismo padrino no pasan las dos.
@@ -141,38 +171,8 @@ export async function assignMentor(
     before: previous ? { mentorId: previous.mentorId } : null,
     after: { termId, menteeId: input.menteeId, mentorId: input.mentorId },
   });
-  const [menteeName, mentorName] = await Promise.all([
-    displayName(ctx.tx, input.menteeId),
-    displayName(ctx.tx, input.mentorId),
-  ]);
-  const [menteeTitle, menteeBody] = tList("T-5014");
-  const [mentorTitle, mentorBody] = tList("T-5015");
-  const notices = [
-    {
-      personId: input.menteeId,
-      title: menteeTitle,
-      body: menteeBody.replace("{nombre}", mentorName),
-    },
-    {
-      personId: input.mentorId,
-      title: mentorTitle,
-      body: mentorBody.replace("{nombre}", menteeName),
-    },
-  ];
-  for (const notice of notices) {
-    await ctx.emit(
-      eventOf(notificationRequested, {
-        kind: "ANNOUNCEMENT",
-        recipients: [{ personId: notice.personId, url: "/app/padrinos" }],
-        title: notice.title,
-        body: notice.body,
-        url: "/app/padrinos",
-        tag: `padrino-${row.id}`,
-        dedupeKey: `padrino:${row.id}:${input.mentorId}:${notice.personId}`,
-      }),
-    );
-  }
-  return { id: row.id };
+  await notifyPair(ctx, row.id, input);
+  return row;
 }
 
 export function assignMentorAs(actor: Actor, input: MentorshipInput): Promise<{ id: string }> {

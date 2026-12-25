@@ -50,12 +50,10 @@ async function seatsOf(personId: string): Promise<Seat[]> {
   const seats = new Map<string, Seat>();
   for (const row of rows) {
     const key = `${row.committeeId}:${row.roleCode}`;
-    const current_ = row.termId === current.id;
-    const seen = seats.get(key);
     seats.set(key, {
       committeeId: row.committeeId,
       roleCode: row.roleCode,
-      current: current_ || (seen?.current ?? false),
+      current: row.termId === current.id || seats.get(key)?.current === true,
     });
   }
   return [...seats.values()];
@@ -105,20 +103,25 @@ export async function listHandoverDocsFor(personId: string): Promise<HandoverDoc
     .sort((a, b) => a.committeeName.localeCompare(b.committeeName, "es"));
 }
 
-async function assertHolder(personId: string, committeeId: string, roleCode: string) {
-  const seat = (await seatsOf(personId)).find(
-    (item) => item.committeeId === committeeId && item.roleCode === roleCode && item.current,
+type HandoverKey = { committeeId: string; roleCode: string };
+
+/** Quien pide, que tiene que tener ese cargo en el semestre actual. */
+async function requireHolder(ctx: CommandContext, key: HandoverKey): Promise<string> {
+  const personId = ctx.actor.personId;
+  if (!personId) throw new DomainError(t("T-032"));
+  const holds = (await seatsOf(personId)).some(
+    (seat) =>
+      seat.current && seat.committeeId === key.committeeId && seat.roleCode === key.roleCode,
   );
-  if (!seat) throw new DomainError(t("T-4956"));
+  if (!holds) throw new DomainError(t("T-4956"));
+  return personId;
 }
 
 async function saveHandover(
   ctx: CommandContext,
-  input: { committeeId: string; roleCode: string; body: string },
+  input: HandoverKey & { body: string },
 ): Promise<void> {
-  const personId = ctx.actor.personId;
-  if (!personId) throw new DomainError(t("T-032"));
-  await assertHolder(personId, input.committeeId, input.roleCode);
+  const personId = await requireHolder(ctx, input);
   const body = input.body.trim();
   if (body.length > HANDOVER_BODY_MAX) {
     throw new DomainError(t("T-4957", { n: HANDOVER_BODY_MAX }), "body");
@@ -150,13 +153,8 @@ async function saveHandover(
   });
 }
 
-async function verifyHandover(
-  ctx: CommandContext,
-  input: { committeeId: string; roleCode: string },
-): Promise<void> {
-  const personId = ctx.actor.personId;
-  if (!personId) throw new DomainError(t("T-032"));
-  await assertHolder(personId, input.committeeId, input.roleCode);
+async function verifyHandover(ctx: CommandContext, input: HandoverKey): Promise<void> {
+  const personId = await requireHolder(ctx, input);
   const [row] = await ctx.tx
     .update(handoverDoc)
     .set({ verifiedAt: new Date(), verifiedById: personId })
@@ -173,18 +171,12 @@ async function verifyHandover(
 }
 
 /** Guardar el documento de empalme de un cargo propio. */
-export function saveHandoverAs(
-  actor: Actor,
-  input: { committeeId: string; roleCode: string; body: string },
-): Promise<void> {
+export function saveHandoverAs(actor: Actor, input: HandoverKey & { body: string }): Promise<void> {
   return runCommand(actor, (ctx) => saveHandover(ctx, input));
 }
 
 /** Marcar como verificado el documento de un cargo propio. */
-export function verifyHandoverAs(
-  actor: Actor,
-  input: { committeeId: string; roleCode: string },
-): Promise<void> {
+export function verifyHandoverAs(actor: Actor, input: HandoverKey): Promise<void> {
   return runCommand(actor, (ctx) => verifyHandover(ctx, input));
 }
 

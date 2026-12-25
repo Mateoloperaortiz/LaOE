@@ -9,14 +9,17 @@ export interface RoleView {
   coDirector: boolean;
 }
 
+/** El cargo como se muestra: "Codirección de General" para una codirección. */
+export function assignedRoleLabel(roleLabel: string, coDirector: boolean): string {
+  return coDirector ? t("T-2144", { cargo: roleLabel }) : roleLabel;
+}
+
 /**
  * "General y Logística", "Codirección de General", "Financiero, Publicidad y Codirección de
  * Relaciones Públicas"; sin cargos, `fallback` (la etiqueta de Miembro).
  */
 export function committeeRolesLabel(roles: readonly RoleView[], fallback: string): string {
-  const labels = roles.map((role) =>
-    role.coDirector ? t("T-2144", { cargo: role.roleLabel }) : role.roleLabel,
-  );
+  const labels = roles.map((role) => assignedRoleLabel(role.roleLabel, role.coDirector));
   const last = labels[labels.length - 1];
   if (last === undefined) {
     return fallback;
@@ -41,7 +44,9 @@ export interface DirectionActor {
 
 type RolesChangeError = "T-2163" | "T-2167" | "T-2168" | "T-2169";
 
-function sameRole(a: RoleState, b: RoleState): boolean {
+type RoleKey = Pick<RoleView, "roleCode" | "coDirector">;
+
+export function sameRole(a: RoleKey, b: RoleKey): boolean {
   return a.roleCode === b.roleCode && a.coDirector === b.coDirector;
 }
 

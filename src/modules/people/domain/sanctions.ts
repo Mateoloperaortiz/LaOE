@@ -1,8 +1,7 @@
-import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import type { CommandContext, Executor } from "@/db/tx";
-import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import { sanctionRecorded, sanctionRevoked } from "@/domain-events/people";
 import { getCurrentTerm } from "@/modules/terms";
@@ -10,8 +9,14 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { committee, committeeMembership, membership, person, sanction } from "../schema";
-import { APPOINTMENT_KINDS } from "./appointment-kinds";
-import { currentSeatAuthority, type SeatAuthority, seatDeciders } from "./board-seats";
+import {
+  type BoardDecision,
+  notifyApproval,
+  readBoardDecision,
+  requireApprovalAuthority,
+} from "./board-approval";
+import { seatDeciders } from "./board-seats";
+import { getPeopleByIds } from "./people-reads";
 import {
   COMMITTEE_SANCTION_KINDS,
   deriveDates,
@@ -19,20 +24,16 @@ import {
   hasOfficeBan,
   SANCTION_KINDS,
   type SanctionKind,
-  type SanctionLike,
   type SanctionScope,
   type SanctionState,
   sanctionState,
   suspendedUntil,
 } from "./sanction-pure";
 
-// Faltas y sanciones (Regl. cap. 9 y Anexo 1; ADR-060; ADR-196): la dirección de un comité con
-// PERMANENCE anota la falta, que queda por avalar hasta que la VP de Gestión Humana la avale o la
-// rechace (Regl. art. 70 par. 2); la VP registra por su cargo cualquier sanción, que vale de una
-// vez, y anula. ADMIN no registra sanciones. Cada camino declara su alcance y el comando lo
-// comprueba (ADR-072, ADR-112). `sanction.recorded` sale cuando la sanción toma efecto, y deja en
-// la línea de tiempo la causal con los descargos. Los efectos (beneficios, cargos, cierre) los leen
-// crm, people y permanence por estas lecturas, que solo cuentan lo avalado.
+// Faltas y sanciones (Regl. cap. 9 y Anexo 1; ADR-060; ADR-196): la dirección de un comité anota la
+// falta, que queda por avalar (Regl. art. 70 par. 2); la VP de Gestión Humana registra por su cargo
+// cualquier sanción, que vale de una vez, avala, rechaza y anula. `sanction.recorded` sale cuando la
+// sanción toma efecto, y las lecturas de efectos solo cuentan lo avalado.
 
 type SanctionRecord = typeof sanction.$inferSelect;
 
@@ -73,19 +74,6 @@ const SANCTION_STATES = [
   "PENDING",
   "REJECTED",
 ] as const satisfies readonly SanctionState[];
-
-const vpGhLabel = () => tLabels("T-444", APPOINTMENT_KINDS).VP_GH;
-
-/** Quien decide por la VP de Gestión Humana: la titular o la Presidencia que la suple (ADR-195). */
-async function assertGhAuthority(ctx: CommandContext, now: Date): Promise<SeatAuthority> {
-  const authority = ctx.actor.personId
-    ? await currentSeatAuthority(ctx.actor.personId, "VP_GH", ctx.tx, now)
-    : null;
-  if (!authority) {
-    throw new DomainError(t("T-5088", { cargo: vpGhLabel() }));
-  }
-  return authority;
-}
 
 async function personName(exec: Executor, personId: string): Promise<string> {
   const [row] = await exec
@@ -148,12 +136,68 @@ async function assertCommitteeScope(
   }
 }
 
+/** Desde dónde llega el pedido, sin confiar en el tipo: lo que no se reconoce se rechaza. */
+function scopeOrigin(scope: SanctionScope): unknown {
+  return (scope as { by?: unknown } | undefined)?.by;
+}
+
+type SanctionDates = Exclude<ReturnType<typeof deriveDates>, { error: string }>;
+
+async function emitSanctionRecorded(
+  ctx: CommandContext,
+  row: SanctionRecord,
+  dates: SanctionDates,
+): Promise<void> {
+  await ctx.emit(
+    eventOf(sanctionRecorded, {
+      actorId: ctx.actor.personId,
+      personId: row.personId,
+      sanctionId: row.id,
+      termId: row.termId,
+      committeeId: row.committeeId,
+      kind: row.kind,
+      cause: row.cause,
+      occurredOn: row.occurredOn,
+      suspendedUntil: dates.suspendedUntil,
+      expiresOn: dates.expiresOn,
+    }),
+  );
+}
+
+/** Le avisa a quien decide por la VP de GH que tiene una falta por avalar. */
+async function notifyPendingSanction(
+  ctx: CommandContext,
+  row: SanctionRecord,
+  now: Date,
+): Promise<void> {
+  const term = await getCurrentTerm(now, ctx.tx);
+  const deciders = term ? await seatDeciders("VP_GH", term.id, ctx.tx) : [];
+  if (deciders.length === 0) {
+    return;
+  }
+  const [from] = row.committeeId
+    ? await ctx.tx
+        .select({ name: committee.name })
+        .from(committee)
+        .where(eq(committee.id, row.committeeId))
+    : [];
+  const [title, body] = tList("T-5093");
+  await notifyApproval(ctx, deciders, {
+    title,
+    body: body
+      .replace("{comité}", from?.name ?? "")
+      .replace("{persona}", await personName(ctx.tx, row.personId))
+      .replace("{tipo}", sanctionKindLabel(row.kind).toLowerCase()),
+    url: `/admin/avales?falta=${row.id}`,
+    tag: `falta-${row.id}`,
+    dedupeKey: `falta-por-avalar:${row.id}`,
+  });
+}
+
 /**
- * Registra una sanción sobre una membresía viva y deriva sus fechas; devuelve el id. El alcance es
- * obligatorio. Desde un comité pasa por `assertCommitteeScope`, queda a nombre de ese comité y de
- * ese término, traiga lo que traiga la entrada, y queda por avalar: le llega el aviso a quien
- * decide por la VP de GH. Desde Gestión Humana se comprueba el cargo y queda avalada al
- * registrarse, de cualquier tipo y comité.
+ * Registra una sanción sobre una membresía viva y deriva sus fechas. Desde un comité queda a nombre de
+ * ese comité y de ese término, traiga lo que traiga la entrada, y por avalar. Desde Gestión Humana
+ * queda avalada al registrarse, de cualquier tipo y comité.
  */
 export async function recordSanction(
   ctx: CommandContext,
@@ -162,8 +206,7 @@ export async function recordSanction(
   scope: SanctionScope,
   now = new Date(),
 ): Promise<{ id: string }> {
-  // Un alcance que no se reconoce se rechaza: nunca cae en el de Gestión Humana, que es el más amplio.
-  const by: unknown = (scope as { by?: unknown } | undefined)?.by;
+  const by = scopeOrigin(scope);
   if (by !== "GH" && by !== "COMMITTEE") {
     throw new DomainError(t("T-032"));
   }
@@ -172,7 +215,7 @@ export async function recordSanction(
     scope.by === "COMMITTEE"
       ? { ...parsed, termId: scope.termId, committeeId: scope.committeeId }
       : parsed;
-  const authority = scope.by === "GH" ? await assertGhAuthority(ctx, now) : null;
+  const authority = scope.by === "GH" ? await requireApprovalAuthority(ctx, "VP_GH", now) : null;
   if (scope.by === "COMMITTEE") {
     await assertCommitteeScope(ctx.tx, personId, input.kind, scope);
   }
@@ -214,7 +257,7 @@ export async function recordSanction(
       issuedById: ctx.actor.personId,
       ...decided,
     })
-    .returning({ id: sanction.id });
+    .returning();
   if (!created) {
     throw new Error("No se pudo registrar la sanción");
   }
@@ -224,58 +267,13 @@ export async function recordSanction(
     entityId: created.id,
     after: { personId, ...input, ...dates, status: decided.status },
   });
-  if (decided.status === "APPROVED") {
-    await ctx.emit(
-      eventOf(sanctionRecorded, {
-        actorId: ctx.actor.personId,
-        personId,
-        sanctionId: created.id,
-        termId: input.termId,
-        committeeId: input.committeeId,
-        kind: input.kind,
-        cause: input.cause,
-        occurredOn: input.occurredOn,
-        suspendedUntil: dates.suspendedUntil,
-        expiresOn: dates.expiresOn,
-      }),
-    );
-    return { id: created.id };
-  }
-  // Por avalar: el aviso a quien decide por la VP de GH.
-  const term = await getCurrentTerm(now, ctx.tx);
-  const deciders = term ? await seatDeciders("VP_GH", term.id, ctx.tx) : [];
-  if (deciders.length > 0) {
-    const [committeeRow] = input.committeeId
-      ? await ctx.tx
-          .select({ name: committee.name })
-          .from(committee)
-          .where(eq(committee.id, input.committeeId))
-      : [];
-    const [title, body] = tList("T-5093");
-    await ctx.emit(
-      eventOf(notificationRequested, {
-        kind: "TRANSACTIONAL",
-        recipients: deciders.map((decider) => ({ personId: decider })),
-        title: title,
-        body: body
-          .replace("{comité}", committeeRow?.name ?? "")
-          .replace("{persona}", await personName(ctx.tx, personId))
-          .replace("{tipo}", sanctionKindLabel(input.kind).toLowerCase()),
-        url: `/admin/avales?falta=${created.id}`,
-        tag: `falta-${created.id}`,
-        dedupeKey: `falta-por-avalar:${created.id}`,
-      }),
-    );
+  if (authority) {
+    await emitSanctionRecorded(ctx, created, dates);
+  } else {
+    await notifyPendingSanction(ctx, created, now);
   }
   return { id: created.id };
 }
-
-const sanctionDecisionSchema = z.object({
-  decision: z.enum(["APPROVED", "REJECTED"]),
-  note: z.string().trim().max(500).default(""),
-});
-
-export type SanctionDecisionInput = z.input<typeof sanctionDecisionSchema>;
 
 /**
  * El aval de la VP de Gestión Humana a una falta por avalar: una sola vez. Al avalarla, la
@@ -285,14 +283,11 @@ export type SanctionDecisionInput = z.input<typeof sanctionDecisionSchema>;
 export async function decideSanction(
   ctx: CommandContext,
   sanctionId: string,
-  raw: SanctionDecisionInput,
+  raw: BoardDecision,
   now = new Date(),
 ): Promise<void> {
-  const input = sanctionDecisionSchema.parse(raw);
-  const authority = await assertGhAuthority(ctx, now);
-  if (input.decision === "REJECTED" && input.note.length < 2) {
-    throw new DomainError(t("T-5087"), "note");
-  }
+  const authority = await requireApprovalAuthority(ctx, "VP_GH", now);
+  const input = readBoardDecision(raw);
   const [row] = await ctx.tx
     .select()
     .from(sanction)
@@ -304,9 +299,8 @@ export async function decideSanction(
   if (row.status !== "PENDING") {
     throw new DomainError(t("T-2296"));
   }
-  const day = todayKey(now);
   const dates =
-    input.decision === "APPROVED" ? deriveDates(row.kind, day, row.suspendedUntil) : null;
+    input.decision === "APPROVED" ? deriveDates(row.kind, todayKey(now), row.suspendedUntil) : null;
   if (dates && "error" in dates) {
     throw new DomainError(t(dates.error));
   }
@@ -318,7 +312,7 @@ export async function decideSanction(
       decidedById: ctx.actor.personId,
       decidedAs: authority,
       decisionNote: input.note,
-      ...(dates ?? {}),
+      ...dates,
     })
     .where(eq(sanction.id, sanctionId));
   await ctx.audit({
@@ -326,48 +320,29 @@ export async function decideSanction(
     entityType: "sanction",
     entityId: sanctionId,
     before: { status: row.status },
-    after: { status: input.decision, note: input.note, as: authority, ...(dates ?? {}) },
+    after: { status: input.decision, note: input.note, as: authority, ...dates },
   });
   if (dates) {
-    await ctx.emit(
-      eventOf(sanctionRecorded, {
-        actorId: ctx.actor.personId,
-        personId: row.personId,
-        sanctionId,
-        termId: row.termId,
-        committeeId: row.committeeId,
-        kind: row.kind,
-        cause: row.cause,
-        occurredOn: row.occurredOn,
-        suspendedUntil: dates.suspendedUntil,
-        expiresOn: dates.expiresOn,
-      }),
-    );
+    await emitSanctionRecorded(ctx, row, dates);
   }
   if (row.issuedById) {
     const [title, approved, rejected] = tList("T-5094");
-    await ctx.emit(
-      eventOf(notificationRequested, {
-        kind: "TRANSACTIONAL",
-        recipients: [{ personId: row.issuedById }],
-        title: title,
-        body: (input.decision === "APPROVED" ? approved : rejected)
-          .replace("{persona}", await personName(ctx.tx, row.personId))
-          .replace("{motivo}", input.note),
-        url: "/admin/mesa",
-        tag: `falta-${sanctionId}`,
-        dedupeKey: `falta-decidida:${sanctionId}`,
-      }),
-    );
+    await notifyApproval(ctx, [row.issuedById], {
+      title,
+      body: (input.decision === "APPROVED" ? approved : rejected)
+        .replace("{persona}", await personName(ctx.tx, row.personId))
+        .replace("{motivo}", input.note),
+      url: "/admin/mesa",
+      tag: `falta-${sanctionId}`,
+      dedupeKey: `falta-decidida:${sanctionId}`,
+    });
   }
 }
 
 /**
- * Anula una sanción avalada de una persona (descargos o revisión de la junta, Regl. art. 57 par.
- * 1); idempotente. La persona es obligatoria (ADR-114), y una sanción que no es suya se trata como
- * inexistente, también si ya estaba revocada. El alcance también es obligatorio (ADR-116): anula
- * quien decide por la VP de Gestión Humana, desde «Faltas». Una falta por avalar no se anula: se
- * rechaza.
+ * Anula una sanción avalada (descargos o revisión de la junta, Regl. art. 57 par. 1); idempotente.
+ * Anula quien decide por la VP de Gestión Humana (ADR-116), y una sanción que no es de esa persona se
+ * trata como inexistente (ADR-114). Una falta por avalar no se anula: se rechaza.
  */
 export async function revokeSanction(
   ctx: CommandContext,
@@ -376,13 +351,11 @@ export async function revokeSanction(
   reason: string,
   scope: SanctionScope,
 ): Promise<void> {
-  // Solo se deja pasar el alcance que anula. El de un comité, que no tiene ese permiso, y uno que no
-  // se reconoce responden igual, antes de leer nada: para ellos la sanción no existe.
-  const by: unknown = (scope as { by?: unknown } | undefined)?.by;
-  if (by !== "GH") {
+  // El alcance de un comité y uno que no se reconoce responden igual, antes de leer nada.
+  if (scopeOrigin(scope) !== "GH") {
     throw new DomainError(t("T-032"));
   }
-  await assertGhAuthority(ctx, new Date());
+  await requireApprovalAuthority(ctx, "VP_GH", new Date());
   // Sin una persona que se reconozca no se busca: nunca cae en «la sanción de cualquiera».
   if (typeof personId !== "string" || personId.length === 0) {
     throw new DomainError(t("T-032"));
@@ -428,26 +401,32 @@ export async function revokeSanction(
 
 // Lecturas.
 
+function selectSanctions(where: SQL) {
+  return getDb()
+    .select({ row: sanction, committeeName: committee.name })
+    .from(sanction)
+    .leftJoin(committee, eq(committee.id, sanction.committeeId))
+    .where(where);
+}
+
+const newestFirst = [desc(sanction.occurredOn), desc(sanction.createdAt)];
+
 /** Todas las sanciones de una persona, de la más reciente a la más vieja, con su estado a hoy. */
 export async function listSanctionsForPerson(
   personId: string,
   now = new Date(),
 ): Promise<SanctionView[]> {
   const onKey = todayKey(now);
-  const rows = await getDb()
-    .select({ row: sanction, committeeName: committee.name })
-    .from(sanction)
-    .leftJoin(committee, eq(committee.id, sanction.committeeId))
-    .where(eq(sanction.personId, personId))
-    .orderBy(desc(sanction.occurredOn), desc(sanction.createdAt));
-  return rows.map((item) => toView(item.row, item.committeeName ?? null, onKey));
+  const rows = await selectSanctions(eq(sanction.personId, personId)).orderBy(...newestFirst);
+  return rows.map((item) => toView(item.row, item.committeeName, onKey));
 }
 
-async function liveSanctions(
+/** Las sanciones avaladas, sin anular y sin vencer a ese día, por persona. */
+export async function liveSanctions(
   onKey: string,
-  personIds?: string[],
-  exec: Executor = getDb(),
-): Promise<Map<string, SanctionLike[]>> {
+  personIds: string[] | undefined,
+  exec: Executor,
+): Promise<Map<string, SanctionRecord[]>> {
   if (personIds && personIds.length === 0) {
     return new Map();
   }
@@ -462,7 +441,7 @@ async function liveSanctions(
         personIds ? inArray(sanction.personId, personIds) : undefined,
       ),
     );
-  const map = new Map<string, SanctionLike[]>();
+  const map = new Map<string, SanctionRecord[]>();
   for (const row of rows) {
     map.set(row.personId, [...(map.get(row.personId) ?? []), row]);
   }
@@ -497,14 +476,10 @@ export async function listExpulsionWarnings(
   personIds?: string[],
   exec: Executor = getDb(),
 ): Promise<Set<string>> {
-  const map = await liveSanctions(onKey, personIds, exec);
-  const warned = new Set<string>();
-  for (const [personId, items] of map) {
-    if (expulsionWarning(items, onKey)) {
-      warned.add(personId);
-    }
-  }
-  return warned;
+  const live = [...(await liveSanctions(onKey, personIds, exec))];
+  return new Set(
+    live.filter(([, items]) => expulsionWarning(items, onKey)).map(([personId]) => personId),
+  );
 }
 
 interface SanctionListRow extends SanctionView {
@@ -516,37 +491,21 @@ async function withNames(
   rows: Array<{ row: SanctionRecord; committeeName: string | null }>,
   onKey: string,
 ): Promise<SanctionListRow[]> {
-  const ids = [
+  const names = await getPeopleByIds([
     ...new Set(
       rows.flatMap(({ row }) => [row.personId, ...(row.issuedById ? [row.issuedById] : [])]),
     ),
-  ];
-  const names =
-    ids.length === 0
-      ? new Map<string, string>()
-      : new Map(
-          (
-            await getDb()
-              .select({ id: person.id, fullName: person.fullName })
-              .from(person)
-              .where(inArray(person.id, ids))
-          ).map((item) => [item.id, item.fullName ?? ""]),
-        );
+  ]);
   return rows.map(({ row, committeeName }) => ({
     ...toView(row, committeeName, onKey),
-    personName: names.get(row.personId) ?? "",
-    issuedByName: row.issuedById ? (names.get(row.issuedById) ?? null) : null,
+    personName: names.get(row.personId)?.fullName ?? "",
+    issuedByName: names.get(row.issuedById ?? "")?.fullName ?? null,
   }));
 }
 
 /** Las faltas por avalar, de la más vieja a la más nueva: lo que le toca a la VP de GH. */
 export async function listPendingSanctions(now = new Date()): Promise<SanctionListRow[]> {
-  const rows = await getDb()
-    .select({ row: sanction, committeeName: committee.name })
-    .from(sanction)
-    .leftJoin(committee, eq(committee.id, sanction.committeeId))
-    .where(eq(sanction.status, "PENDING"))
-    .orderBy(sanction.createdAt);
+  const rows = await selectSanctions(eq(sanction.status, "PENDING")).orderBy(sanction.createdAt);
   return withNames(rows, todayKey(now));
 }
 
@@ -555,11 +514,6 @@ export async function listSanctionsOfTerm(
   termId: string,
   now = new Date(),
 ): Promise<SanctionListRow[]> {
-  const rows = await getDb()
-    .select({ row: sanction, committeeName: committee.name })
-    .from(sanction)
-    .leftJoin(committee, eq(committee.id, sanction.committeeId))
-    .where(eq(sanction.termId, termId))
-    .orderBy(desc(sanction.occurredOn), desc(sanction.createdAt));
+  const rows = await selectSanctions(eq(sanction.termId, termId)).orderBy(...newestFirst);
   return withNames(rows, todayKey(now));
 }

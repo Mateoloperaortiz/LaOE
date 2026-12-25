@@ -21,10 +21,8 @@ import { assertNoInhabilities, BOARD_KINDS, type Override } from "./inhabilities
 import { lockMacroeventGovernance } from "./macroevent-lock";
 import { lockMembershipCycles } from "./wallet-member";
 
-// Cargos de junta y de GH (ADR-034): visibles, con historia por término; no otorgan permisos. Desde
-// ADR-060 también los cargos de la mesa directiva de un macroevento: llevan la edición y el cargo
-// del catálogo `macroevent_role`, con un titular y una codirección por cargo, y se nombran desde la
-// edición, no desde la Persona 360.
+// Cargos de junta y de GH (ADR-034): visibles, con historia por término; no otorgan permisos. Y los de
+// la mesa directiva de un macroevento (ADR-060), que se nombran desde la edición.
 
 export { APPOINTMENT_KINDS, type AppointmentKind } from "./appointment-kinds";
 
@@ -155,9 +153,7 @@ export async function listAppointments(personId: string): Promise<AppointmentVie
     .map((row) => ({
       ...row,
       termCode: termById.get(row.termId)?.code ?? "",
-      committeeName: row.committeeName ?? null,
-      editionLabel: row.editionId ? (editions.get(row.editionId) ?? null) : null,
-      roleLabel: row.roleLabel ?? null,
+      editionLabel: editions.get(row.editionId ?? "") ?? null,
     }))
     .sort(
       (a, b) =>
@@ -165,6 +161,37 @@ export async function listAppointments(personId: string): Promise<AppointmentVie
           termById.get(a.termId)?.startsOn ?? "",
         ) || a.kind.localeCompare(b.kind),
     );
+}
+
+async function insertAppointment(
+  ctx: CommandContext,
+  values: typeof appointment.$inferInsert,
+  seat?: { editionId: string; roleCode: string; coDirector: boolean },
+): Promise<{ id: string }> {
+  const [row] = await ctx.tx
+    .insert(appointment)
+    .values({ ...values, ...seat })
+    .returning({ id: appointment.id });
+  if (!row) {
+    throw new Error("No se pudo crear el cargo");
+  }
+  await ctx.audit({
+    action: "appointment.added",
+    entityType: "appointment",
+    entityId: row.id,
+    after: { ...values, ...seat },
+  });
+  await ctx.emit(
+    eventOf(appointmentChanged, {
+      actorId: ctx.actor.personId,
+      personId: values.personId,
+      action: "ADDED",
+      kind: values.kind,
+      termId: values.termId,
+      ...seat,
+    }),
+  );
+  return row;
 }
 
 export async function addAppointment(
@@ -184,33 +211,13 @@ export async function addAppointment(
       override,
     });
   }
-  const values = {
+  return insertAppointment(ctx, {
     personId,
     kind: input.kind,
     termId: input.termId,
     committeeId: input.committeeId ?? null,
     title: input.title ?? null,
-  };
-  const [row] = await ctx.tx.insert(appointment).values(values).returning({ id: appointment.id });
-  if (!row) {
-    throw new Error("No se pudo crear el cargo");
-  }
-  await ctx.audit({
-    action: "appointment.added",
-    entityType: "appointment",
-    entityId: row.id,
-    after: values,
   });
-  await ctx.emit(
-    eventOf(appointmentChanged, {
-      actorId: ctx.actor.personId,
-      personId,
-      action: "ADDED",
-      kind: input.kind,
-      termId: input.termId,
-    }),
-  );
-  return row;
 }
 
 /**
@@ -330,10 +337,7 @@ export async function listMacroeventBoard(editionId: string): Promise<Macroevent
   return rows.map((row) => ({ ...row, fullName: row.fullName ?? "" }));
 }
 
-/**
- * Si la persona es titular o codirección de un cargo en la mesa de una edición. Lo relee el dominio
- *  de `competition` dentro de su transacción (ADR-089).
- */
+/** Si la persona es titular o codirección de un cargo en la mesa de una edición. */
 export async function isMacroeventDirector(
   personId: string,
   editionId: string,
@@ -368,9 +372,8 @@ export async function listDirectedEditionIds(
 }
 
 /**
- * El término de la mesa de una edición: el que contiene su fecha en Bogotá. Si todavía no existe no
- * hay mesa que nombrar: no se cae al vigente, donde las inhabilidades y el directorio del término
- * de la edición no la verían (ADR-118).
+ * El término de la mesa de una edición: el que contiene su fecha en Bogotá. Si todavía no existe no se
+ * cae al vigente, donde las inhabilidades y el directorio de la edición no la verían (ADR-118).
  */
 export async function requireEditionTerm(startsAt: Date): Promise<TermRow> {
   const term = await findTermContaining(dateKeyIn(APP_TIME_ZONE, startsAt));
@@ -380,11 +383,7 @@ export async function requireEditionTerm(startsAt: Date): Promise<TermRow> {
   return term;
 }
 
-/**
- * Nombra a alguien en la mesa de una edición: solo un miembro activo, un titular y una codirección por
- * cargo y una sola persona por cargo en la edición (Regl. art. 27 par. 3, aplicado a macroeventos).
- * Las guardas cruzadas con comités y junta llegan con la regla 11.
- */
+/** Nombra a un miembro activo en la mesa de una edición, con un solo cargo en ella (Regl. art. 27 par. 3). */
 export async function addMacroeventDirector(
   ctx: CommandContext,
   raw: MacroeventDirectorInput,
@@ -421,7 +420,6 @@ export async function addMacroeventDirector(
   ) {
     throw new DomainError(input.coDirector ? codireccionTomada : titularTomado);
   }
-  // Topes entre comités y macroeventos (Regl. art. 27 par. 3 y 4; ADR-060).
   await assertNoInhabilities(ctx, {
     personId: input.personId,
     termId: input.termId,
@@ -436,37 +434,11 @@ export async function addMacroeventDirector(
     ],
     override,
   });
-  const values = {
-    personId: input.personId,
-    kind: "MACROEVENT_DIRECTOR" as const,
-    termId: input.termId,
-    editionId: input.editionId,
-    roleCode: input.roleCode,
-    coDirector: input.coDirector,
-  };
-  const [row] = await ctx.tx.insert(appointment).values(values).returning({ id: appointment.id });
-  if (!row) {
-    throw new Error("No se pudo crear el cargo de macroevento");
-  }
-  await ctx.audit({
-    action: "appointment.added",
-    entityType: "appointment",
-    entityId: row.id,
-    after: values,
-  });
-  await ctx.emit(
-    eventOf(appointmentChanged, {
-      actorId: ctx.actor.personId,
-      personId: input.personId,
-      action: "ADDED",
-      kind: values.kind,
-      termId: input.termId,
-      editionId: input.editionId,
-      roleCode: input.roleCode,
-      coDirector: input.coDirector,
-    }),
+  return insertAppointment(
+    ctx,
+    { personId: input.personId, kind: "MACROEVENT_DIRECTOR", termId: input.termId },
+    { editionId: input.editionId, roleCode: input.roleCode, coDirector: input.coDirector },
   );
-  return row;
 }
 
 /** Cargos de macroevento vivos de varias personas en un término (para inhabilidades y elegibilidad). */
@@ -540,6 +512,7 @@ export async function myEditionOffices(
     (row) => row.roleCode === "FINANZAS" || row.roleCode === "MERCADEO",
   );
 }
+
 export async function requireEditionOfficer(
   personId: string | null,
   editionId: string,
@@ -547,14 +520,10 @@ export async function requireEditionOfficer(
   exec: Executor = getDb(),
   now = new Date(),
 ): Promise<void> {
-  if (
-    personId &&
-    (await myEditionOffices(personId, exec, now)).some(
-      (row) => row.editionId === editionId && row.roleCode === role,
-    )
-  ) {
-    const edition = await getMacroeventEdition(editionId, exec);
-    if (edition && isMacroeventSlug(edition.eventSlug)) return;
+  const offices = personId ? await myEditionOffices(personId, exec, now) : [];
+  const holdsOffice = offices.some((row) => row.editionId === editionId && row.roleCode === role);
+  const edition = holdsOffice ? await getMacroeventEdition(editionId, exec) : null;
+  if (!edition || !isMacroeventSlug(edition.eventSlug)) {
+    throw new DomainError(t("T-032"));
   }
-  throw new DomainError(t("T-032"));
 }

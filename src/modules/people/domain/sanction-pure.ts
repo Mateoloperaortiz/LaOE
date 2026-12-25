@@ -20,10 +20,8 @@ export const SANCTION_KINDS = [
 export const COMMITTEE_SANCTION_KINDS: readonly SanctionKind[] = ["WARNING", "MINOR", "MAJOR"];
 
 /**
- * Desde dónde se registra una sanción: el alcance que autorizó `src/app` y que todo llamador
- * declara (ADR-072, ADR-112). Quien decide por la VP de Gestión Humana, desde «Faltas», sin
- * restricción de tipo ni de comité; o la dirección de un comité en un término, que deja la falta
- * por avalar (ADR-196). ADMIN ya no registra sanciones.
+ * Desde dónde se registra una sanción, que todo llamador declara (ADR-112): quien decide por la VP de
+ * Gestión Humana, sin restricción de tipo ni de comité, o la dirección de un comité en un término.
  */
 export type SanctionScope = { by: "GH" } | { by: "COMMITTEE"; committeeId: string; termId: string };
 
@@ -145,11 +143,8 @@ export function expulsionWarning(items: ReadonlyArray<SanctionLike>, onKey: stri
 export type SanctionState = "LIVE" | "EXPIRED" | "REVOKED" | "PENDING" | "REJECTED";
 
 export function sanctionState(item: SanctionLike, onKey: string): SanctionState {
-  if (item.status === "PENDING") {
-    return "PENDING";
-  }
-  if (item.status === "REJECTED") {
-    return "REJECTED";
+  if (item.status === "PENDING" || item.status === "REJECTED") {
+    return item.status;
   }
   if (item.revokedAt !== null) {
     return "REVOKED";

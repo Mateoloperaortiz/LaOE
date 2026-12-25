@@ -8,6 +8,7 @@ import {
   type MacroeventDirectorInput,
   removeAppointment,
 } from "./appointments";
+import type { BoardDecision } from "./board-approval";
 import {
   addCommitteeMember,
   type RemovalRequestInput,
@@ -34,13 +35,7 @@ import { type OwnContactInput, requestDeletion, setOwnPhoto, updateOwnContact } 
 import { createPerson, type PersonInput, updatePerson } from "./persons";
 import { type RepresentativeInput, setRepresentative } from "./representatives";
 import type { SanctionScope } from "./sanction-pure";
-import {
-  decideSanction,
-  recordSanction,
-  revokeSanction,
-  type SanctionDecisionInput,
-  type SanctionInput,
-} from "./sanctions";
+import { decideSanction, recordSanction, revokeSanction, type SanctionInput } from "./sanctions";
 import { setPersonTags } from "./tags";
 import { leaveCommittee, type ProbationInput, setProbation } from "./term-outcomes";
 import { lockMembershipCycle } from "./wallet-member";
@@ -100,8 +95,7 @@ export function setCommitteeMembershipsAs(
   override?: Override,
 ): Promise<void> {
   return runCommand(actor, async (ctx) => {
-    // El consultivo del ciclo de membresía antes que la fila de la membresía (ADR-123): sin él,
-    // este cambio y una anonimización de la misma persona se quedaban esperándose.
+    // Antes que la fila de la membresía: sin él, este cambio se cruza con una anonimización (ADR-123).
     await lockMembershipCycle(ctx.tx, personId);
     await setCommitteeMemberships(ctx, personId, termId, rows, new Date(), override);
   });
@@ -181,9 +175,8 @@ export function setProbationAs(
   input: ProbationInput,
 ): Promise<void> {
   return runCommand(actor, async (ctx) => {
-    // El consultivo del ciclo de membresía al empezar, antes de cualquier fila (ADR-127): la prueba
-    // que se fija sobre alguien que una importación del roster ya validó espera a que esa
-    // importación confirme, en vez de tumbarla entera con T-2331 cuando llega a su fila.
+    // Antes de cualquier fila (ADR-127): la prueba de alguien que una importación del roster ya validó
+    // espera a que esa importación confirme, en vez de tumbarla entera con T-2331.
     await lockMembershipCycle(ctx.tx, personId);
     await setProbation(ctx, personId, termId, input);
   });
@@ -237,12 +230,9 @@ export function requestCommitteeRemovalAs(
   return runCommand(actor, (ctx) => requestCommitteeRemoval(ctx, scope, who, input));
 }
 
-// Faltas y sanciones (ADR-060). `scope` dice desde dónde se sanciona y es obligatorio, también para
-// ADMIN (ADR-072, ADR-112): la dirección de un comité o ADMIN desde la Persona 360. Revocar dice de
-// quién es la sanción: la persona de la ficha desde la que se revoca (ADR-114). Y declara el mismo
-// alcance, también obligatorio: hoy revoca solo el de ADMIN (ADR-116). Registrar toma el consultivo
-// del ciclo de membresía al empezar, antes de cualquier fila, como fijar la prueba: una suspensión
-// cambia quién puede pasar a honorario.
+// Faltas y sanciones (ADR-196). `scope` dice desde dónde se registra o se anula y es obligatorio
+// (ADR-112, ADR-116). Registrar toma el consultivo del ciclo de membresía antes de cualquier fila: una
+// suspensión cambia quién puede pasar a honorario.
 
 export function recordSanctionAs(
   actor: Actor,
@@ -260,7 +250,7 @@ export function recordSanctionAs(
 export function decideSanctionAs(
   actor: Actor,
   sanctionId: string,
-  input: SanctionDecisionInput,
+  input: BoardDecision,
 ): Promise<void> {
   return runCommand(actor, (ctx) => decideSanction(ctx, sanctionId, input));
 }

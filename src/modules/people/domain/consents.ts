@@ -29,6 +29,9 @@ export const SELF_MANAGED_PURPOSES: readonly ConsentPurpose[] = [
   "MEMORIAL",
 ];
 
+const liveFor = (purpose: ConsentPurpose) =>
+  and(eq(consent.purpose, purpose), isNull(consent.revokedAt));
+
 export interface ConsentState {
   purpose: ConsentPurpose;
   live: ConsentRow | null;
@@ -54,13 +57,7 @@ export function liveConsentExists(purpose: ConsentPurpose) {
     getDb()
       .select({ one: sql`1` })
       .from(consent)
-      .where(
-        and(
-          eq(consent.personId, person.id),
-          eq(consent.purpose, purpose),
-          isNull(consent.revokedAt),
-        ),
-      ),
+      .where(and(eq(consent.personId, person.id), liveFor(purpose))),
   ).mapWith(Boolean);
 }
 
@@ -68,9 +65,7 @@ export async function hasLiveConsent(personId: string, purpose: ConsentPurpose):
   const [row] = await getDb()
     .select({ id: consent.id })
     .from(consent)
-    .where(
-      and(eq(consent.personId, personId), eq(consent.purpose, purpose), isNull(consent.revokedAt)),
-    )
+    .where(and(eq(consent.personId, personId), liveFor(purpose)))
     .limit(1);
   return row !== undefined;
 }
@@ -87,9 +82,7 @@ export async function listLiveConsentHolders(
   const rows = await getDb()
     .select({ personId: consent.personId })
     .from(consent)
-    .where(
-      and(inArray(consent.personId, ids), eq(consent.purpose, purpose), isNull(consent.revokedAt)),
-    );
+    .where(and(inArray(consent.personId, ids), liveFor(purpose)));
   return new Set(rows.map((row) => row.personId));
 }
 
@@ -108,13 +101,7 @@ export async function recordConsent(
   const [live] = await ctx.tx
     .select({ id: consent.id })
     .from(consent)
-    .where(
-      and(
-        eq(consent.personId, personId),
-        eq(consent.purpose, input.purpose),
-        isNull(consent.revokedAt),
-      ),
-    )
+    .where(and(eq(consent.personId, personId), liveFor(input.purpose)))
     .limit(1);
   if (live) {
     return { id: live.id, created: false };
@@ -161,14 +148,11 @@ export async function revokeConsent(
   purpose: ConsentPurpose,
   now = new Date(),
 ): Promise<boolean> {
-  const revoked = await ctx.tx
+  const [row] = await ctx.tx
     .update(consent)
     .set({ revokedAt: now })
-    .where(
-      and(eq(consent.personId, personId), eq(consent.purpose, purpose), isNull(consent.revokedAt)),
-    )
+    .where(and(eq(consent.personId, personId), liveFor(purpose)))
     .returning({ id: consent.id });
-  const row = revoked[0];
   if (!row) {
     return false;
   }

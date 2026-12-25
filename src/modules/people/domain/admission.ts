@@ -14,10 +14,7 @@ import { setCommitteeMemberships } from "./committee-memberships";
 import { recordConsent } from "./consents";
 import { hasInstitutionalDomain } from "./person-pure";
 
-// "Dar de alta" (ADR-002, ADR-003, ADR-037): junto con el roster, el único camino a la membresía. Crea la
-// membresía activa con su primer término, pone la etapa en miembro, escribe de 1 a 3 comités con cargo
-// Miembro, registra el consentimiento de membresía y emite los eventos que ya escuchan identity, crm y
-// permanence; `person.admitted` lleva correo, nombre y comités para el correo de bienvenida (T-200).
+// "Dar de alta" (ADR-002, ADR-003, ADR-037): junto con el roster, el único camino a la membresía.
 
 export const admitInputSchema = z.object({
   termId: z.string().trim().min(1),

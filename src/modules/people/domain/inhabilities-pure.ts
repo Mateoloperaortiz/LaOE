@@ -42,57 +42,34 @@ interface InhabilityInput {
   officeBan: boolean;
 }
 
-function scopesWith(all: readonly HeldRole[], roleCode: string): number {
-  return new Set(
-    all
-      .filter((role) => role.kind === "COMMITTEE" && role.roleCode === roleCode)
-      .map((r) => r.scopeId),
-  ).size;
+function distinctScopes(roles: readonly HeldRole[]): number {
+  return new Set(roles.map((role) => role.scopeId)).size;
 }
 
 /** Todas las inhabilidades que impiden el nombramiento, en el orden de T-2281; vacío si se puede. */
 export function inhabilities(input: InhabilityInput): InhabilityCode[] {
-  const all = [...input.existing, ...input.wanted];
-  const wantsCommittee = input.wanted.some((role) => role.kind === "COMMITTEE");
-  const codes: InhabilityCode[] = [];
-  if (input.officeBan && (input.wantsBoard || input.wanted.length > 0)) {
-    codes.push("OFFICE_BAN");
+  const { wanted, wantsBoard = false } = input;
+  const all = [...input.existing, ...wanted];
+  const inCommittees = all.filter((role) => role.kind === "COMMITTEE");
+  const wantsCommittee = wanted.some((role) => role.kind === "COMMITTEE");
+  const committeesWith = (roleCode: string) =>
+    distinctScopes(inCommittees.filter((role) => role.roleCode === roleCode));
+  const found: Record<InhabilityCode, boolean> = {
+    OFFICE_BAN: input.officeBan,
+    BOARD: (wantsBoard && inCommittees.length > 0) || (input.hasBoardAppointment && wantsCommittee),
+    NEW_MEMBER: input.isNew && wantsCommittee,
+    TWO_MACROEVENTS: distinctScopes(all.filter((role) => role.kind === "MACROEVENT")) > 1,
+    TWO_GENERAL: committeesWith("GENERAL") > 1,
+    TWO_FINANCIERO: committeesWith("FINANCIERO") > 1,
+    MAX_ROLES: all.length > MAX_LEADERSHIP_ROLES,
+    NEEDS_CODIRECTION: all.length === MAX_LEADERSHIP_ROLES && !all.some((role) => role.coDirector),
+  };
+  if (wanted.length > 0) {
+    return INHABILITY_CODES.filter((code) => found[code]);
   }
-  if (input.wantsBoard) {
-    if (all.some((role) => role.kind === "COMMITTEE")) {
-      codes.push("BOARD");
-    }
-    if (input.wanted.length === 0) {
-      return codes;
-    }
-  }
-  if (input.wanted.length === 0) {
-    return [];
-  }
-  if (input.hasBoardAppointment && wantsCommittee && !codes.includes("BOARD")) {
-    codes.push("BOARD");
-  }
-  if (input.isNew && wantsCommittee) {
-    codes.push("NEW_MEMBER");
-  }
-  const macroevents = new Set(
-    all.filter((role) => role.kind === "MACROEVENT").map((role) => role.scopeId),
-  );
-  if (macroevents.size > 1) {
-    codes.push("TWO_MACROEVENTS");
-  }
-  if (scopesWith(all, "GENERAL") > 1) {
-    codes.push("TWO_GENERAL");
-  }
-  if (scopesWith(all, "FINANCIERO") > 1) {
-    codes.push("TWO_FINANCIERO");
-  }
-  if (all.length > MAX_LEADERSHIP_ROLES) {
-    codes.push("MAX_ROLES");
-  } else if (all.length === MAX_LEADERSHIP_ROLES && !all.some((role) => role.coDirector)) {
-    codes.push("NEEDS_CODIRECTION");
-  }
-  return codes;
+  // Sin cargos que nombrar, los topes no dicen nada: solo se mira lo que impide la junta.
+  const boardCodes: InhabilityCode[] = wantsBoard ? ["OFFICE_BAN", "BOARD"] : [];
+  return boardCodes.filter((code) => found[code]);
 }
 
 /** Las etiquetas de esos códigos, en orden; `labels` trae la de cada código de T-2281 por valor. */

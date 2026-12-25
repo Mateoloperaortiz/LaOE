@@ -11,10 +11,8 @@ interface NewMemberFacts {
 }
 
 /**
- * Nuevo para un cargo de mesa es quien ingresó en el término o retoma como nuevo, aunque GH lo reporte
- * como activo: un cargo de mesa necesita el aval de la VP de Gestión Humana (ADR-209, que enmienda la
- * regla 11 de ADR-060 y la regla 4 de ADR-121). La lee la guarda de cargos (`isNewForLeadership`), la
- * postulación desde Mi OE y la vista previa del roster.
+ * Nuevo para un cargo de mesa: ingresó en el término o retoma como nuevo, aunque GH lo reporte como
+ * activo. Un cargo de mesa necesita el aval de la VP de Gestión Humana (ADR-209).
  */
 export function isNewForLeadershipInTerm(
   facts: Pick<NewMemberFacts, "firstTermId" | "resumedNew">,
@@ -24,13 +22,8 @@ export function isNewForLeadershipInTerm(
 }
 
 /**
- * Nuevo en el término para la permanencia es quien ingresó en él o retoma como nuevo, salvo que GH lo
- * reporte como activo: con esa condición y su umbral se le mide. La recibe en el roster
- * del término. Desde ADR-209 ya no es la misma definición que la de un cargo de mesa,
- * que no mira la marca: difieren solo en ella.
- *
- * La agenda, el check-in «solo nuevos» y el onboarding miran solo el término de ingreso. Es otra
- * definición, y cuál queda es la decisión abierta 56: esta función no las reemplaza.
+ * Nuevo para la permanencia: el mismo, salvo que GH lo reporte como activo. La agenda, el check-in
+ * «solo nuevos» y el onboarding miran solo el término de ingreso (decisión abierta 56).
  */
 export function isNewMemberInTerm(facts: NewMemberFacts, termId: string): boolean {
   return isNewForLeadershipInTerm(facts, termId) && !facts.reportAsVeteran;

@@ -68,13 +68,12 @@ export async function myCandidacies(personId: string, now = new Date()) {
           .orderBy(asc(committeeRole.sortOrder))
       : [],
   ]);
-  // Una postulación se pide en el semestre vigente. Si su semestre ya no lo es y nadie la decidió,
-  // venció: se muestra así, sale de la Mesa (que lista solo las del vigente) y no admite decisión.
   const deciders = await getPeopleByIds([
     ...new Set(rows.flatMap((row) => (row.decidedById ? [row.decidedById] : []))),
   ]);
   const history = rows.map((row) => ({
     ...row,
+    // Pedida en un semestre que ya no es el vigente y sin decidir: venció y no admite decisión.
     expired: row.status === "PENDING" && row.termId !== term?.id,
     decidedByName: deciders.get(row.decidedById ?? "")?.fullName,
   }));

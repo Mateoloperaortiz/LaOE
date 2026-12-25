@@ -1,18 +1,13 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { membership, person } from "../schema";
-import { type SignInAccess, signInAccess } from "./access-pure";
+import { SIGN_IN_STATUSES, type SignInAccess, signInAccess } from "./access-pure";
 
 // Lecturas explícitas que otros módulos pueden usar (ADR-001).
 
 export type MembershipStatus = (typeof membership.$inferSelect)["status"];
 
-/**
- * Los estados con ingreso de miembro: la licencia conserva la consulta de Mi OE y la autogestión de
- * datos propios. Un egresado también entra (ADR-184), pero no por su estado sino por su salida:
- * `signInAccess` decide con las dos cosas.
- */
-export const SIGN_IN_STATUSES: readonly MembershipStatus[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
+export { SIGN_IN_STATUSES };
 
 interface MemberSummary {
   personId: string;
@@ -60,7 +55,7 @@ export async function findEligibleMemberByEmail(email: string): Promise<MemberSu
       and(
         eq(person.email, email),
         or(
-          inArray(membership.status, [...SIGN_IN_STATUSES]),
+          inArray(membership.status, SIGN_IN_STATUSES),
           and(
             eq(membership.status, "INACTIVE"),
             eq(membership.endReason, "GRADUATION"),

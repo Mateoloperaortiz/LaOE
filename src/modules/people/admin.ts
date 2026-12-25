@@ -81,7 +81,32 @@ const [activo, inactivo, enPrueba] = tList("T-287");
 const [pruebaDesde, pruebaHasta, desactivadoEl] = tList("T-2259");
 const [borrador, publicado] = tList("T-288");
 
-function logoOptions(): Array<{ value: string; label: string }> {
+type Option = { value: string; label: string };
+
+const statusOptions: Option[] = [
+  { value: "ACTIVE", label: activo },
+  { value: "INACTIVE", label: inactivo },
+  { value: "ON_TRIAL", label: enPrueba },
+];
+const publicationOptions: Option[] = [
+  { value: "DRAFT", label: borrador },
+  { value: "PUBLISHED", label: publicado },
+];
+
+function namedOptions(items: ReadonlyArray<{ id: string; name: string }>): Option[] {
+  return items.map((item) => ({ value: item.id, label: item.name }));
+}
+
+function codeOptions<Code extends string>(
+  codes: readonly Code[],
+  labelOf: (code: Code) => string,
+): Option[] {
+  return codes.map((value) => ({ value, label: labelOf(value) }));
+}
+
+const flag = (on: boolean) => (on ? "true" : "");
+
+function logoOptions(): Option[] {
   try {
     return readdirSync("public/logos/committees")
       .filter((file) => file.endsWith(".svg"))
@@ -108,11 +133,7 @@ const fields: FieldDefinition[] = [
     label: t("T-274"),
     type: "select",
     required: true,
-    options: [
-      { value: "ACTIVE", label: activo },
-      { value: "INACTIVE", label: inactivo },
-      { value: "ON_TRIAL", label: enPrueba },
-    ],
+    options: statusOptions,
   },
   // Periodo de prueba y desactivación (Regl. art. 25 y 26; ADR-060).
   { name: "trialStartsOn", label: pruebaDesde, type: "date", help: t("T-2260") },
@@ -128,10 +149,7 @@ const fields: FieldDefinition[] = [
     label: t("T-279"),
     type: "select",
     required: true,
-    options: [
-      { value: "DRAFT", label: borrador },
-      { value: "PUBLISHED", label: publicado },
-    ],
+    options: publicationOptions,
   },
 ];
 
@@ -177,19 +195,12 @@ export const committeesResource: ResourceDefinition<CommitteeRow, CommitteeInput
     {
       key: "status",
       label: t("T-274"),
-      options: [
-        { value: "ACTIVE", label: activo },
-        { value: "INACTIVE", label: inactivo },
-        { value: "ON_TRIAL", label: enPrueba },
-      ],
+      options: statusOptions,
     },
     {
       key: "publicationStatus",
       label: t("T-279"),
-      options: [
-        { value: "DRAFT", label: borrador },
-        { value: "PUBLISHED", label: publicado },
-      ],
+      options: publicationOptions,
     },
   ],
   schema: committeeInputSchema,
@@ -324,22 +335,22 @@ export const peopleResource: ResourceDefinition<PersonRow, PersonInput> = {
     {
       key: "stage",
       label: filtroEtapa,
-      options: STAGE_CODES.map((value) => ({ value, label: stageLabel(value) })),
+      options: codeOptions(STAGE_CODES, stageLabel),
     },
     {
       key: "status",
       label: filtroEstado,
-      options: STATUS_CODES.map((value) => ({ value, label: statusLabel(value) })),
+      options: codeOptions(STATUS_CODES, statusLabel),
     },
     {
       key: "committeeId",
       label: filtroComite,
-      options: (await listAllCommittees()).map((item) => ({ value: item.id, label: item.name })),
+      options: namedOptions(await listAllCommittees()),
     },
     {
       key: "segmento",
       label: filtroSegmento,
-      options: (await listAllSegments()).map((item) => ({ value: item.id, label: item.name })),
+      options: namedOptions(await listAllSegments()),
     },
   ],
   schema: personInputSchema,
@@ -380,16 +391,15 @@ export const peopleResource: ResourceDefinition<PersonRow, PersonInput> = {
   }),
 };
 
-// Cargos de comité: catálogo editable (ADR-029), sembrado por la migración 0001; desde ADR-058
-// (migración 0015) cada cargo dice si es dirección, si es obligatorio y qué capacidades habilita.
+// Cargos de comité: catálogo editable (ADR-029, ADR-058).
 
 const [cargosPlural, cargoSingular] = tList("T-421");
 const [codigo, nombreCargo, esDireccion, obligatorio, capacidades, orden] = tList("T-473");
 const capacidadLabels = tLabels("T-2179", COMMITTEE_CAPABILITIES);
-const capabilityOptions = COMMITTEE_CAPABILITIES.map((value) => ({
-  value,
-  label: capacidadLabels[value] ?? value,
-}));
+const capabilityOptions = codeOptions(
+  COMMITTEE_CAPABILITIES,
+  (value) => capacidadLabels[value] ?? value,
+);
 
 function capabilityLabels(codes: string[]): string {
   return capabilityOptions
@@ -449,16 +459,16 @@ export const rolesResource: ResourceDefinition<CommitteeRoleRow, CommitteeRoleIn
   ],
   schema: committeeRoleInputSchema,
   fields: roleFields,
-  list: (params) => listRoles({ q: params.q, page: params.page, pageSize: params.pageSize }),
+  list: listRoles,
   get: getRole,
   toFormValues: (row) => ({
     code: row.code,
     label: row.label,
-    isLeadership: row.isLeadership ? "true" : "",
-    required: row.required ? "true" : "",
+    isLeadership: flag(row.isLeadership),
+    required: flag(row.required),
     capabilities: row.capabilities.join(MULTI_SEPARATOR),
     sortOrder: String(row.sortOrder),
-    retired: row.retired ? "true" : "",
+    retired: flag(row.retired),
     replacedByCode: row.replacedByCode ?? "",
   }),
   create: (actor, input) => runCommand(actor, (ctx) => createCommitteeRole(ctx, input)),
@@ -495,7 +505,7 @@ export const tagsResource: ResourceDefinition<TagRow, TagInput> = {
     { name: "name", label: nombreEtiqueta, type: "text", required: true },
     { name: "color", label: colorEtiqueta, type: "color" },
   ],
-  list: (params) => listTags({ q: params.q, page: params.page, pageSize: params.pageSize }),
+  list: listTags,
   get: getTag,
   toFormValues: (row) => ({ name: row.name, color: row.color ?? "" }),
   create: (actor, input) => runCommand(actor, (ctx) => createTag(ctx, input)),
@@ -526,28 +536,25 @@ async function segmentFields(): Promise<FieldDefinition[]> {
       name: "stages",
       label: segmentoCampos[1],
       type: "multiselect",
-      options: STAGE_CODES.map((value) => ({ value, label: stageLabel(value) })),
+      options: codeOptions(STAGE_CODES, stageLabel),
     },
     {
       name: "statuses",
       label: segmentoCampos[2],
       type: "multiselect",
-      options: STATUS_CODES.map((value) => ({ value, label: statusLabel(value) })),
+      options: codeOptions(STATUS_CODES, statusLabel),
     },
     {
       name: "entry",
       label: segmentoCampos[3],
       type: "select",
-      options: ENTRY_CODES.map((value) => ({
-        value,
-        label: ingresoOpciones[value] ?? value,
-      })),
+      options: codeOptions(ENTRY_CODES, (value) => ingresoOpciones[value] ?? value),
     },
     {
       name: "committeeIds",
       label: segmentoCampos[4],
       type: "multiselect",
-      options: committees.map((item) => ({ value: item.id, label: item.name })),
+      options: namedOptions(committees),
     },
     {
       name: "roleCodes",
@@ -559,16 +566,13 @@ async function segmentFields(): Promise<FieldDefinition[]> {
       name: "tagIds",
       label: segmentoCampos[6],
       type: "multiselect",
-      options: tags.map((item) => ({ value: item.id, label: item.name })),
+      options: namedOptions(tags),
     },
     {
       name: "consent",
       label: segmentoCampos[7],
       type: "select",
-      options: CONSENT_CODES.map((value) => ({
-        value,
-        label: consentimientoOpciones[value] ?? value,
-      })),
+      options: codeOptions(CONSENT_CODES, (value) => consentimientoOpciones[value] ?? value),
     },
     { name: "program", label: segmentoCampos[8], type: "text" },
   ];
@@ -585,8 +589,7 @@ export const segmentsResource: ResourceDefinition<SegmentRow, SegmentInput> = {
       key: "export",
       label: t("T-472"),
       // El exporte nombra en `pantalla` la lista que lo origina, para volver a ella si pide el paso
-      // de seguridad (ADR-113). Con más personas que el tope del exporte, el aviso va al lado del
-      // enlace (ADR-121).
+      // de seguridad (ADR-113).
       render: (row) => {
         const note = exportLimitWarning(row.count);
         return {
@@ -604,7 +607,7 @@ export const segmentsResource: ResourceDefinition<SegmentRow, SegmentInput> = {
   ],
   schema: segmentInputSchema,
   fields: segmentFields,
-  list: (params) => listSegments({ q: params.q, page: params.page, pageSize: params.pageSize }),
+  list: listSegments,
   get: getSegment,
   toFormValues: (row) => ({
     name: row.name,

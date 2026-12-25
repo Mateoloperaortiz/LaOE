@@ -4,11 +4,9 @@ import type { Executor } from "@/db/tx";
 import { getCurrentTerm } from "@/modules/terms";
 import { appointment, membership, person } from "../schema";
 
-// Quién decide por un cargo de la junta (ADR-195, que generaliza la ADR-193). Decide quien tiene el
-// nombramiento del cargo en el término vigente y la membresía activa u honoraria. Si una
-// vicepresidencia no tiene a nadie así (vacante, en licencia o fuera), decide la Presidencia; si
-// falta la Presidencia, sus decisiones esperan. Nunca se presta ADMIN: todo sale de los
-// nombramientos del término.
+// Quién decide por un cargo de la junta (ADR-195): quien tiene el nombramiento en el término vigente y
+// la membresía activa u honoraria. Si una vicepresidencia no tiene a nadie así, decide la Presidencia;
+// si falta la Presidencia, sus decisiones esperan. Nunca se presta ADMIN.
 
 /** Los seis cargos de la junta, en el orden de los Estatutos (art. 21). */
 export const BOARD_SEATS = [

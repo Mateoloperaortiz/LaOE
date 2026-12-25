@@ -94,12 +94,9 @@ export type SavedConditionReader = (
 ) => Promise<LeaveCondition[]>;
 
 /**
- * `savedCondition` para un solo comando: le lee la condición a cada membresía una vez y le devuelve
- * esa misma a quien la vuelva a pedir (ADR-127). El paso a honorario la pide para decidir y otra
- * vez para dejarla escrita, y en una licencia anterior a la migración cada pedido era
- * reconstruirla. Vale porque el comando retiene el consultivo del ciclo de membresía y la fila de
- * la membresía, y pide siempre por su transacción: nadie le cambia la condición ni la salida entre
- * un pedido y el otro. Se crea dentro del comando y se va con él: no se guarda ni se comparte.
+ * `savedCondition` para un solo comando: lee la condición de cada membresía una vez (ADR-127). Vale
+ * porque el comando retiene el consultivo del ciclo de membresía y la fila de la membresía: nadie se la
+ * cambia entre un pedido y el otro.
  */
 export function savedConditionOnce(): SavedConditionReader {
   const read = new Map<string, LeaveCondition[]>();
@@ -114,9 +111,7 @@ export function savedConditionOnce(): SavedConditionReader {
 
 /**
  * La prueba con la que alguien salió a licencia sigue siendo prueba mientras no vuelva a activo
- * (ADR-120): vive en la condición guardada y no en las filas del término vigente. Cuenta la general
- * y la de cualquier comité, como las filas del término en `blockedBenefits`, que la suma a las
- * suyas (ADR-123). `saved` es con qué se lee: si no llega, se lee de la base.
+ * (ADR-120): vive en la condición guardada, la general o la de cualquier comité.
  */
 export async function leftOnProbation(
   exec: Executor,
