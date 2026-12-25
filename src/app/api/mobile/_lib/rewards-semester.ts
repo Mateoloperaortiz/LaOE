@@ -66,16 +66,22 @@ function groupsLines(groups: GroupStanding[], people: Names): string[] {
 
 function criterionLines(c: CriterionResult, closed: boolean, people: Names): string[] {
   const d = c.detail;
-  if (d.type === "GROUP_EVALUATED") return groupsLines(d.groups, people);
-  const threshold = "minCount" in d ? [t("T-686", { n: d.attended, minimo: d.minCount })] : [];
-  if (d.type === "COMPOSITE")
-    return [
-      ...(d.eitherEvidence ? [t("T-4859")] : []),
-      ...threshold,
-      ...groupsLines(d.group ? [d.group] : [], people),
-    ];
-  const note = d.type === "LEADER_SCORE" && d.note;
-  return [...threshold, progressText(d, c.weight, closed), ...(note ? [note] : [])];
+  switch (d.type) {
+    case "GROUP_EVALUATED":
+      return groupsLines(d.groups, people);
+    case "COMPOSITE":
+      return [
+        ...(d.eitherEvidence ? [t("T-4859")] : []),
+        t("T-686", { n: d.attended, minimo: d.minCount }),
+        ...groupsLines(d.group ? [d.group] : [], people),
+      ];
+    case "CHECKIN_THRESHOLD":
+      return [t("T-686", { n: d.attended, minimo: d.minCount }), progressText(d, c.weight, closed)];
+    case "LEADER_SCORE":
+      return [progressText(d, c.weight, closed), ...(d.note ? [d.note] : [])];
+    default:
+      return [progressText(d, c.weight, closed)];
+  }
 }
 
 function criterionRow(c: CriterionResult, closed: boolean, people: Names): MobileRow {

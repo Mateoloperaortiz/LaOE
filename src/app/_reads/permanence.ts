@@ -1,11 +1,7 @@
 import "server-only";
+import { personNames } from "@/app/admin/_kit/person-names";
 import { getOnboarding, listInteractions } from "@/modules/crm";
-import {
-  getPeopleByIds,
-  listCommitteesByIds,
-  listSanctionsForPerson,
-  sanctionStateFor,
-} from "@/modules/people";
+import { listCommitteesByIds, listSanctionsForPerson, sanctionStateFor } from "@/modules/people";
 import { getPersonPermanence, resultEvaluatorIds } from "@/modules/permanence";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 
@@ -18,10 +14,10 @@ export async function loadPermanence(personId: string, termId: string | null) {
   const result = view?.result;
   // La suspensión de derechos se lee de people, que es quien la decide (ADR-060): no se recalcula a
   // partir de la lista de sanciones.
-  const [committees, people, onboarding, history, sanctions, { suspendedUntil }] =
+  const [committees, evaluatorNames, onboarding, history, sanctions, { suspendedUntil }] =
     await Promise.all([
       listCommitteesByIds(result?.results.map((item) => item.committeeId) ?? []),
-      getPeopleByIds(result ? resultEvaluatorIds(result) : []),
+      personNames(result ? resultEvaluatorIds(result) : []),
       result?.isNew && term.id === current?.id ? getOnboarding(personId, term.id) : null,
       listInteractions(personId, "PERMANENCE", 30),
       listSanctionsForPerson(personId),
@@ -33,7 +29,7 @@ export async function loadPermanence(personId: string, termId: string | null) {
     closed: term.permanenceClosedAt !== null,
     view,
     committeeNames: new Map(committees.map((item) => [item.id, item.name])),
-    personNames: new Map([...people.values()].map((item) => [item.id, item.fullName])),
+    personNames: evaluatorNames,
     pendingSteps: onboarding?.filter((step) => !step.doneAt) ?? [],
     history,
     sanctions,
