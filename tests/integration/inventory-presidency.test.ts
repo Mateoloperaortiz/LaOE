@@ -17,7 +17,8 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
-import { actor } from "../helpers/inventory";
+import { actor } from "../factories/actor";
+import { manager } from "../helpers/inventory";
 import { truncateAll } from "./db";
 
 // La Presidencia suple a la VP en el inventario (ADR-193, Reglamento art. 54): solo cuando el
@@ -61,7 +62,7 @@ describe("la Presidencia suple a la VP en el inventario", () => {
     const candidate = await seedVeteran("logistica.suplencia.sintetica@eafit.edu.co");
     await seedCommitteeMembership(candidate, committeeId, termId);
     await setLogisticsDirectorAs(
-      actor(president),
+      manager(president),
       { kind: "COMMITTEE", committeeId, termId },
       { personId: candidate, assigned: true, coDirector: false },
     );
