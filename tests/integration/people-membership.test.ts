@@ -27,6 +27,7 @@ import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
+  leaveUntilSoon,
   seedCommittee,
   seedCommitteeMembership,
   seedMember,
@@ -68,7 +69,7 @@ describe("acceso al cambiar estado o correo", () => {
     await changeMembershipStatusAs(SYSTEM_ACTOR, personId, {
       to: "ON_LEAVE",
       reason: "Semestre afuera",
-      leaveUntil: "2027-01-31",
+      leaveUntil: leaveUntilSoon(),
     });
     expect(await resolveActor(token)).toMatchObject({ membershipStatus: "ON_LEAVE" });
     const events = await listMembershipEvents(personId);
