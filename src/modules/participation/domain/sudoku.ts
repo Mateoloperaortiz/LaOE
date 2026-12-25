@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { writtenRow } from "@/db/rows";
@@ -19,6 +19,7 @@ import type {
   TodaySudoku,
 } from "../sudoku-types";
 import {
+  closedAnswer,
   type DailyGameRules,
   gameRequestId,
   hasCreditedRun,
@@ -27,10 +28,11 @@ import {
   type MemberActor,
   readToday,
   refusalToContinue,
+  runsOf,
   startDailyGame,
   visibleStatus,
 } from "./daily-game-guard";
-import { dayKeyFor, nextDayAt } from "./gamification-pure";
+import { dayKeyFor } from "./gamification-pure";
 import { creditGame } from "./ledger";
 import { generateSudoku } from "./sudoku-generator";
 
@@ -106,14 +108,10 @@ function newBoard(difficulty: SudokuDifficulty) {
 
 /** Lectura sin crear partidas; el personId siempre lo resuelve el servidor desde la sesión. */
 export async function getTodaySudoku(personId: string): Promise<TodaySudoku> {
-  return readToday(personId, async (db, { now, day, term, availability }) => {
-    const mine = await db
-      .select()
-      .from(sudokuRun)
-      .where(eq(sudokuRun.personId, personId))
-      .orderBy(desc(sudokuRun.createdAt));
-    const open = mine.find((row) => row.status === "IN_PROGRESS" && row.day === day) ?? null;
-    const credited = mine.find((row) => row.day === day && row.creditedAt !== null) ?? null;
+  return readToday(personId, async (db, { now, day, term, header }) => {
+    const mine = await runsOf(db, sudokuRun, personId);
+    const open = mine.find((row) => row.status === "IN_PROGRESS" && row.day === day);
+    const credited = mine.find((row) => row.day === day && row.creditedAt !== null);
     const solved: Record<SudokuDifficulty, number> = { EASY: 0, MEDIUM: 0, HARD: 0 };
     for (const row of mine) {
       if (row.status === "SOLVED" && row.termId === term?.id) {
@@ -121,10 +119,7 @@ export async function getTodaySudoku(personId: string): Promise<TodaySudoku> {
       }
     }
     return {
-      day,
-      nextAvailableAt: nextDayAt(day),
-      termId: term?.id ?? null,
-      availability,
+      ...header,
       open: open ? startedView(open, now) : null,
       credited: credited ? runView(credited, now) : null,
       solved,
@@ -174,9 +169,7 @@ export async function startSudokuAs(
   const generated = pending?.day === dayKeyFor(new Date()) ? null : newBoard(difficulty);
 
   return runCommand(actor, async (ctx) => {
-    const start = await startDailyGame(ctx, DAILY_RULES, {
-      personId: actor.personId,
-    });
+    const start = await startDailyGame(ctx, DAILY_RULES, { personId: actor.personId });
     if (!start.ok) {
       return { ok: false, reason: start.reason };
     }
@@ -255,14 +248,8 @@ function closedResult(
   grid: string,
   now: Date,
 ): SudokuResult | null {
-  if (row.finishRequestId === requestId) {
-    return grid === row.solution
-      ? { ok: true, run: runView(row, now) }
-      : { ok: false, reason: "REQUEST_CONFLICT", run: runView(row, now) };
-  }
-  return row.status === "IN_PROGRESS"
-    ? null
-    : { ok: false, reason: "FINISHED", run: runView(row, now) };
+  const closed = closedAnswer(row, requestId, grid === row.solution);
+  return closed && { ...closed, run: runView(row, now) };
 }
 
 /** Guarda la partida resuelta y acredita si hoy no se ha acreditado: resolver siempre da premio. */
@@ -425,10 +412,6 @@ export async function abandonSudokuAs(actor: MemberActor, input: unknown): Promi
 /** Historial propio para Mis datos: sin semillas, dadas ni soluciones. */
 export async function listSudokuRunsFor(personId: string): Promise<SudokuRunView[]> {
   const now = new Date();
-  const rows = await getDb()
-    .select()
-    .from(sudokuRun)
-    .where(eq(sudokuRun.personId, personId))
-    .orderBy(desc(sudokuRun.day), desc(sudokuRun.createdAt));
+  const rows = await runsOf(getDb(), sudokuRun, personId);
   return rows.map((row) => runView(row, now));
 }

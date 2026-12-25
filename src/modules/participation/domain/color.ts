@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { writtenRow } from "@/db/rows";
@@ -22,10 +22,10 @@ import {
   type MemberActor,
   readToday,
   refusalToContinue,
+  runsOf,
   startDailyGame,
   visibleStatus,
 } from "./daily-game-guard";
-import { nextDayAt } from "./gamification-pure";
 import { creditGame } from "./ledger";
 
 type RunRow = typeof colorRun.$inferSelect;
@@ -80,20 +80,13 @@ function played(row: RunRow, now: Date): ColorResult {
 }
 
 export async function getTodayColor(personId: string): Promise<TodayColor> {
-  return readToday(personId, async (tx, { now, day, term, availability }) => {
-    const mine = await tx
-      .select()
-      .from(colorRun)
-      .where(eq(colorRun.personId, personId))
-      .orderBy(desc(colorRun.createdAt));
+  return readToday(personId, async (tx, { now, day, term, header }) => {
+    const mine = await runsOf(tx, colorRun, personId);
     const open = mine.find((row) => row.status === "IN_PROGRESS" && row.day === day);
     const credited = mine.find((row) => row.day === day && row.creditedAt !== null);
     return {
       serverNow: now.toISOString(),
-      day,
-      nextAvailableAt: nextDayAt(day),
-      termId: term?.id ?? null,
-      availability,
+      ...header,
       open: open ? runView(open, now) : null,
       credited: credited ? runView(credited, now) : null,
       best: mine
@@ -107,9 +100,7 @@ export async function startColorAs(actor: MemberActor, input: unknown): Promise<
   const parsed = startSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "INVALID_INPUT" };
   return runCommand(actor, async (ctx): Promise<ColorResult> => {
-    const start = await startDailyGame(ctx, DAILY_RULES, {
-      personId: actor.personId,
-    });
+    const start = await startDailyGame(ctx, DAILY_RULES, { personId: actor.personId });
     if (!start.ok) return { ok: false, reason: start.reason };
     const { day, term, now, open } = start;
     const [repeated] = await ctx.tx
@@ -170,10 +161,11 @@ async function mutateRun(
   runId: string,
   action: (ctx: CommandContext, row: RunRow, open: boolean, now: Date) => Promise<ColorResult>,
 ): Promise<ColorResult> {
+  const own = and(eq(colorRun.id, runId), eq(colorRun.personId, actor.personId));
   const [stored] = await getDb()
     .select({ termId: colorRun.termId })
     .from(colorRun)
-    .where(and(eq(colorRun.id, runId), eq(colorRun.personId, actor.personId)))
+    .where(own)
     .limit(1);
   if (!stored) return { ok: false, reason: "NOT_FOUND" };
   return runCommand(actor, async (ctx) => {
@@ -181,12 +173,7 @@ async function mutateRun(
       personId: actor.personId,
       termId: stored.termId,
     });
-    const [row] = await ctx.tx
-      .select()
-      .from(colorRun)
-      .where(and(eq(colorRun.id, runId), eq(colorRun.personId, actor.personId)))
-      .limit(1)
-      .for("update");
+    const [row] = await ctx.tx.select().from(colorRun).where(own).limit(1).for("update");
     if (!row) return { ok: false, reason: "NOT_FOUND" };
     return action(ctx, row, open, new Date());
   });
@@ -324,11 +311,7 @@ async function saveResults(
 
 /** Exportación propia: sin objetivos futuros ni claves internas de idempotencia. */
 export async function listColorRunsFor(personId: string): Promise<ColorRunView[]> {
-  const rows = await getDb()
-    .select()
-    .from(colorRun)
-    .where(eq(colorRun.personId, personId))
-    .orderBy(desc(colorRun.day), desc(colorRun.createdAt));
+  const rows = await runsOf(getDb(), colorRun, personId);
   const now = new Date();
   return rows.map((row) => ({ ...runView(row, now), target: null, watchUntil: null }));
 }

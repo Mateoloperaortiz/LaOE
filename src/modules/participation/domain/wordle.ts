@@ -82,7 +82,7 @@ function gameView(row: GameRow, attempts: AttemptRow[], now: Date, ended = false
 
 /** Lectura sin crear partidas; el personId siempre lo resuelve el servidor desde la sesión. */
 export async function getTodayWordle(personId: string): Promise<TodayWordle> {
-  return readToday(personId, async (db, { now, day, term, availability }) => {
+  return readToday(personId, async (db, { now, day, term, header }) => {
     const [row] = await db
       .select()
       .from(wordleGame)
@@ -90,10 +90,7 @@ export async function getTodayWordle(personId: string): Promise<TodayWordle> {
       .limit(1);
     const ended = Boolean(term?.pointsClosedAt) || row?.termId !== term?.id;
     return {
-      day,
-      nextAvailableAt: nextDayAt(day),
-      termId: term?.id ?? null,
-      availability,
+      ...header,
       game: row ? gameView(row, await attemptsFor(row.id, db), now, ended) : null,
     };
   });
@@ -101,9 +98,7 @@ export async function getTodayWordle(personId: string): Promise<TodayWordle> {
 
 export async function startWordleAs(actor: MemberActor): Promise<WordleResult> {
   return runCommand(actor, async (ctx) => {
-    const start = await startDailyGame(ctx, DAILY_RULES, {
-      personId: actor.personId,
-    });
+    const start = await startDailyGame(ctx, DAILY_RULES, { personId: actor.personId });
     if (!start.ok) return { ok: false, reason: start.reason };
     const { day, term, open, now } = start;
     const [existing] = await ctx.tx

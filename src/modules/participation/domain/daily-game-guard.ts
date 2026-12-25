@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import type { Actor, CommandContext, Executor } from "@/db/tx";
@@ -6,7 +6,7 @@ import { getMembershipRef } from "@/modules/people";
 import { findTermContaining } from "@/modules/terms";
 import type { colorRun, game2048Run, sudokuRun } from "../schema";
 import { lockTermIfOpen } from "./batch-lock";
-import { dayKeyFor } from "./gamification-pure";
+import { dayKeyFor, nextDayAt } from "./gamification-pure";
 
 // La guardia de la partida diaria (ADR-119): el día, el término, los candados, la elegibilidad y el
 // vencimiento, en un solo lugar para los juegos. Cada juego conserva su tabla, sus reglas y su
@@ -61,7 +61,13 @@ interface TodayInGame {
   now: Date;
   day: string;
   term: TermRow | null;
-  availability: "NOT_ELIGIBLE" | "NO_TERM" | "TERM_CLOSED" | "AVAILABLE";
+  /** Lo que la pantalla de hoy dice en todos los juegos. */
+  header: {
+    day: string;
+    nextAvailableAt: string;
+    termId: string | null;
+    availability: "NOT_ELIGIBLE" | "NO_TERM" | "TERM_CLOSED" | "AVAILABLE";
+  };
 }
 
 /** Varias lecturas sobre el mismo snapshot, aunque otro dispositivo termine la partida al leer. */
@@ -82,11 +88,20 @@ export function readToday<T>(
   return readSnapshot(async (db) => {
     const term = await findTermContaining(day, db);
     const eligible = await isEligibleToPlay(personId, db);
-    return read(db, { now, day, term, availability: availabilityOf(term, eligible) });
+    const header = {
+      day,
+      nextAvailableAt: nextDayAt(day),
+      termId: term?.id ?? null,
+      availability: availabilityOf(term, eligible),
+    };
+    return read(db, { now, day, term, header });
   });
 }
 
-function availabilityOf(term: TermRow | null, eligible: boolean): TodayInGame["availability"] {
+function availabilityOf(
+  term: TermRow | null,
+  eligible: boolean,
+): TodayInGame["header"]["availability"] {
   if (!eligible) return "NOT_ELIGIBLE";
   if (!term) return "NO_TERM";
   return term.pointsClosedAt ? "TERM_CLOSED" : "AVAILABLE";
@@ -100,10 +115,25 @@ export function visibleStatus<S extends string>(
   return row.status === "IN_PROGRESS" && row.day !== dayKeyFor(now) ? "EXPIRED" : row.status;
 }
 
+type RunTable = typeof game2048Run | typeof sudokuRun | typeof colorRun;
+
+/** Las partidas de la persona, de la más nueva a la más vieja. */
+export async function runsOf<T extends RunTable>(
+  db: Executor,
+  table: T,
+  personId: string,
+): Promise<T["$inferSelect"][]> {
+  return db
+    .select()
+    .from(table as RunTable)
+    .where(eq(table.personId, personId))
+    .orderBy(desc(table.day), desc(table.createdAt));
+}
+
 /** Si la persona ya acreditó ese día: la partida se guarda igual, pero no acredita otra vez. */
 export async function hasCreditedRun(
   ctx: CommandContext,
-  table: typeof game2048Run | typeof sudokuRun | typeof colorRun,
+  table: RunTable,
   personId: string,
   day: string,
 ): Promise<boolean> {
@@ -113,6 +143,18 @@ export async function hasCreditedRun(
     .where(and(eq(table.personId, personId), eq(table.day, day), isNotNull(table.creditedAt)))
     .limit(1);
   return credited !== undefined;
+}
+
+/** Lo que responde una partida ya cerrada: el mismo envío la repite, otro contenido se rechaza. */
+export function closedAnswer(
+  row: { status: string; finishRequestId: string | null },
+  requestId: string,
+  sameContent: boolean,
+): { ok: true } | { ok: false; reason: "REQUEST_CONFLICT" | "FINISHED" } | null {
+  if (row.finishRequestId === requestId) {
+    return sameContent ? { ok: true } : { ok: false, reason: "REQUEST_CONFLICT" };
+  }
+  return row.status === "IN_PROGRESS" ? null : { ok: false, reason: "FINISHED" };
 }
 
 async function lockOwn(ctx: CommandContext, key: string, subject: string): Promise<void> {
