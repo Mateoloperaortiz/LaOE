@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, inArray, isNull, notExists, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -51,6 +51,7 @@ import {
   toCommitteeRef,
 } from "./committees";
 import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
+import { nameMatches } from "./people-reads";
 
 // La dirección del comité (ADR-058). Las guardas releen la dirección de los datos aunque la página ya
 // la haya comprobado (ADR-011). `people` no conoce `Permission`: ADMIN y el líder técnico llegan desde
@@ -242,11 +243,6 @@ export async function listCommitteesMissingRequiredRoles(
     }
   }
   return result;
-}
-
-/** Parecido del nombre (`pg_trgm`) o el texto tal cual, adentro del nombre. */
-function nameMatches(q: string) {
-  return or(sql`similarity(${person.fullName}, ${q}) > 0.2`, ilike(person.fullName, `%${q}%`));
 }
 
 /** Del más parecido al menos, y por nombre entre iguales. */
