@@ -1,5 +1,5 @@
 import { checkInView, resolveOccasion } from "@/app/a/[publicId]/view";
-import { roleInCommittee } from "@/app/app/_ui/PersonaTarjeta";
+import { roleInCommittee } from "@/app/app/_ui/PersonCard";
 import { passState } from "@/app/app/carnet/pass-state";
 import { type Actor, getCarnetMetadata, issueCarnet } from "@/modules/identity";
 import { boosterName, boosterOptions } from "@/modules/participation";

@@ -16,7 +16,7 @@ import {
 import { eventEdition } from "@/modules/events/schema";
 import { person } from "@/modules/people/schema";
 import { seedTheGames, THE_GAMES_REHEARSAL_SLUG } from "../../scripts/lib/seed-the-games";
-import { prepareTheGamesRehearsal, RehearsalError } from "../../scripts/lib/the-games-ensayo";
+import { prepareTheGamesRehearsal, RehearsalError } from "../../scripts/lib/the-games-rehearsal";
 import { seedEdition, seedEvent, seedMember, seedPermission } from "../factories";
 import { truncateAll } from "./db";
 

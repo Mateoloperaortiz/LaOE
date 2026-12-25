@@ -16,7 +16,7 @@ import {
   listLeaderScores,
   listSnapshots,
 } from "@/modules/permanence";
-import { RulesTable } from "@/modules/permanence/components/TablaReglas";
+import { RulesTable } from "@/modules/permanence/components/RulesTable";
 import { getCurrentTerm } from "@/modules/terms";
 import { CommitteeLogo } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
@@ -25,7 +25,7 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { Excuses } from "./_ui/Excuses";
 import { MemberProgress } from "./_ui/MemberProgress";
 import { MonthlyRecognition, RecognizePanel } from "./_ui/MonthlyRecognition";
-import { RecordCommitteeSanction } from "./_ui/RecordFault";
+import { RecordCommitteeSanction } from "./_ui/RecordCommitteeSanction";
 import { ScorePanel, Scores } from "./_ui/Scores";
 import {
   applyCommitteeTemplateAction,

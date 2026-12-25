@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
 import { refreshReservations } from "@/app/_lib/inventory-refresh";
-import { outstandingText, statusLabel } from "@/app/admin/inventario/_ui/estado";
+import { outstandingText, statusLabel } from "@/app/admin/inventario/_ui/reservation-status";
 import {
   getMemberInventory,
   type MemberLoan,

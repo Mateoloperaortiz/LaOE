@@ -1,15 +1,15 @@
 import type { MediaRef } from "@/modules/content";
 import type { PublicEdition } from "@/modules/events";
-import { TituloAcentuado } from "@/shared/brand";
+import { AccentedTitle } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDayMonth } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Afiche, GraphicPanel, RoundSeal } from "./Afiche";
+import { CoverPanel } from "./CoverPanel";
 import { EditionWhenWhere } from "./EditionWhenWhere";
-import { editionPath } from "./eventos";
-import type { HomeMoment } from "./momento";
+import { editionPath } from "./event-covers";
+import type { HomeMoment } from "./home-moment";
 import { OpenAdmissionLabel } from "./OpenAdmissionLabel";
-import { CoverPanel } from "./PanelPortada";
 
 /** El formulario público de admisión abierto: su enlace y hasta cuándo recibe. */
 type Admission = { slug: string; closesAt: Date | null };
@@ -49,9 +49,7 @@ function AdmissionHero({ admission }: { admission: Admission }) {
       variant="navy"
       size="portada"
       eyebrow={<OpenAdmissionLabel closesAt={admission.closesAt} />}
-      title={
-        <TituloAcentuado text={t("T-025")} accentCount={2} accentClass="portal-afiche-acento" />
-      }
+      title={<AccentedTitle text={t("T-025")} accentCount={2} accentClass="portal-afiche-acento" />}
       lead={t("T-5556")}
       visual={<GraphicPanel element="asterisco">{foundedSeal()}</GraphicPanel>}
     >
@@ -124,9 +122,7 @@ export function HomeHero({ moment, admission, nextEdition, nextCover }: Props) {
       variant="paper"
       size="portada"
       eyebrow={t("T-036")}
-      title={
-        <TituloAcentuado text={t("T-002")} accentCount={2} accentClass="portal-afiche-acento" />
-      }
+      title={<AccentedTitle text={t("T-002")} accentCount={2} accentClass="portal-afiche-acento" />}
       lead={t("T-5556")}
       visual={<GraphicPanel element="bucle-doble">{foundedSeal()}</GraphicPanel>}
     >

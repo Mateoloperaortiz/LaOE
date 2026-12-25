@@ -13,8 +13,8 @@ import { AdminFact } from "@/shared/admin-kit/AdminFields";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { permissionLabel, type Tab } from "./etiquetas";
 import { fullName, liveMembership, personHref } from "./person";
+import { permissionLabel, type Tab } from "./person-tabs";
 
 type HeaderAction = { label: string; href: string; warm?: boolean };
 

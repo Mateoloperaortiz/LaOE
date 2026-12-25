@@ -2172,7 +2172,7 @@
       "decision": "Conservar"
     },
     {
-      "path": "tests/integration/autorizacion.test.ts",
+      "path": "tests/integration/data-authorization.test.ts",
       "layer": "integration",
       "originalCases": 2,
       "cases": [
@@ -2597,7 +2597,7 @@
       "decision": "Conservar"
     },
     {
-      "path": "tests/integration/fase5-base.test.ts",
+      "path": "tests/integration/crm-forms-schema.test.ts",
       "layer": "integration",
       "originalCases": 9,
       "cases": [
@@ -4266,7 +4266,7 @@
       "decision": "Conservar"
     },
     {
-      "path": "tests/unit/activacion-progreso.test.ts",
+      "path": "tests/unit/activation-progress.test.ts",
       "layer": "unit",
       "originalCases": 6,
       "cases": [
@@ -4676,7 +4676,7 @@
       "decision": "Conservar"
     },
     {
-      "path": "tests/unit/crm-fase5-pure.test.ts",
+      "path": "tests/unit/crm-pipelines-pure.test.ts",
       "layer": "unit",
       "originalCases": 7,
       "cases": [

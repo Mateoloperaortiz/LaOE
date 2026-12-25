@@ -24,9 +24,7 @@ import { truncateAll } from "./db";
 // El motivo lo resuelve el dominio, con la misma regla con la que el cierre propone (ADR-128).
 
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
-const { PermanenceTab: TabPermanencia } = await import(
-  "@/app/admin/personas/[id]/_ui/TabPermanencia"
-);
+const { PermanenceTab } = await import("@/app/admin/personas/[id]/_ui/PermanenceTab");
 
 const DECISIONS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as const;
 type Decision = (typeof DECISIONS)[number];
@@ -42,11 +40,11 @@ async function decisionsShown(personId: string, termId: string): Promise<string[
     params: Promise.resolve({ id: personId }),
     searchParams: Promise.resolve({ pestana: "permanencia", semestre: termId }),
   });
-  const tab = elements(page).find((element) => element.type === TabPermanencia);
+  const tab = elements(page).find((element) => element.type === PermanenceTab);
   if (!tab) {
     throw new Error("la pantalla no montó la pestaña de permanencia");
   }
-  const drawn = await TabPermanencia(tab.props as Parameters<typeof TabPermanencia>[0]);
+  const drawn = await PermanenceTab(tab.props as Parameters<typeof PermanenceTab>[0]);
   const block = elements(drawn).find((element) => element.props.title === decisionsTitle);
   return block
     ? elements(block)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activationProgress } from "@/app/admin/personas/activacion/progreso";
+import { activationProgress } from "@/app/admin/personas/activacion/progress";
 
 describe("activationProgress", () => {
   const rows = [

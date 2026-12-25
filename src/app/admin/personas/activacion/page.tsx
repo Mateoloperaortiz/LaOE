@@ -15,7 +15,7 @@ import { Insignia, ProgressBar } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { IssueGrantPanel } from "../IssueGrantPanel";
-import { activationProgress, type CommitteeProgress } from "./progreso";
+import { activationProgress, type CommitteeProgress } from "./progress";
 
 export const metadata: Metadata = { title: t("T-2128") };
 

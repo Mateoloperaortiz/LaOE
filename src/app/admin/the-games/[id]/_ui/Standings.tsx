@@ -1,5 +1,5 @@
 import type { CompetitionRow, Standings } from "@/modules/competition";
-import { LiveStandings } from "@/modules/competition/components/TablaEnVivo";
+import { LiveStandings } from "@/modules/competition/components/LiveStandings";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HeadCells } from "../../../_kit/table";

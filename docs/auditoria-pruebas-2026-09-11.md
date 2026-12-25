@@ -148,7 +148,7 @@ Los logs completos de esta sesión se conservaron temporalmente en `/tmp/laoe-te
 
 | Archivo | Casos antes → después | Decisión | Qué protege / alcance |
 | --- | ---: | --- | --- |
-| [activacion-progreso.test.ts](../tests/unit/activacion-progreso.test.ts) | 6 → 6 | Conservar | Contar personas elegibles para acceso, incluidas las que no tienen comité, sin duplicar pertenencias. |
+| [activacion-progreso.test.ts](../tests/unit/activation-progress.test.ts) | 6 → 6 | Conservar | Contar personas elegibles para acceso, incluidas las que no tienen comité, sin duplicar pertenencias. |
 | [admin-kit.test.ts](../tests/unit/admin-kit.test.ts) | 5 → 5 | Conservar con comprobaciones reforzadas o corregidas | Escapar CSV y validar identificadores, fechas y datos administrativos; entradas inválidas ahora separadas. |
 | [admin-navigation.test.ts](../tests/unit/admin-navigation.test.ts) | 2 → 2 | Conservar | Elegir el destino activo por segmentos y especificidad, sin confundir Inicio con sus descendientes. |
 | [admin-resource-actions.test.ts](../tests/unit/admin-resource-actions.test.ts) | 4 → 4 | Conservar | Autorizar escrituras y conservar valores inmutables aunque el cliente los manipule. |
@@ -161,7 +161,7 @@ Los logs completos de esta sesión se conservaron temporalmente en `/tmp/laoe-te
 | [carnet-pure.test.ts](../tests/unit/carnet-pure.test.ts) | 4 → 4 | Conservar | Formato, firma, vencimiento y manipulación de capacidades del carnet. |
 | [comms-pure.test.ts](../tests/unit/comms-pure.test.ts) | 8 → 8 | Conservar | Preferencias por canal, elegibilidad de destinatarios, plantillas y límites de campañas. |
 | [content-pure.test.ts](../tests/unit/content-pure.test.ts) | 3 → 3 | Conservar | Transformar contenido a texto y validar las entradas del portal. |
-| [crm-fase5-pure.test.ts](../tests/unit/crm-fase5-pure.test.ts) | 7 → 7 | Conservar | Etapas de pipelines, solicitudes y selección de convocatorias sin depender de la base. |
+| [crm-fase5-pure.test.ts](../tests/unit/crm-pipelines-pure.test.ts) | 7 → 7 | Conservar | Etapas de pipelines, solicitudes y selección de convocatorias sin depender de la base. |
 | [crm-pure.test.ts](../tests/unit/crm-pure.test.ts) | 4 → 4 | Conservar | Normalizar filtros y construir el texto de los eventos de la historia de una persona. |
 | [document-publication-action.test.ts](../tests/unit/document-publication-action.test.ts) | 5 → 5 | Conservar | Autorizar publicación y exigir revisión de la versión exacta del contenido. |
 | [documents-pure.test.ts](../tests/unit/documents-pure.test.ts) | 14 → 14 | Conservar | Validar artículos, secciones, tablas e imágenes y derivar el texto buscable. |
@@ -206,7 +206,7 @@ Los logs completos de esta sesión se conservaron temporalmente en `/tmp/laoe-te
 | [admin-resources.test.ts](../tests/integration/admin-resources.test.ts) | 3 → 3 | Conservar | Aplicar validación, permisos, auditoría y restricciones de los recursos administrativos con PostgreSQL. |
 | [agenda.test.ts](../tests/integration/agenda.test.ts) | 3 → 3 | Conservar con comprobaciones reforzadas o corregidas | Persistir y resolver el enlace privado de calendario y sus permisos; se quitó una lectura del dato recién escrito por el propio test. |
 | [alumni.test.ts](../tests/integration/alumni.test.ts) | 1 → 1 | Conservar | Exponer egresados según permisos y consentimientos y conservar su información permitida. |
-| [autorizacion.test.ts](../tests/integration/autorizacion.test.ts) | 2 → 2 | Conservar | Resolver y registrar autorizaciones de ingreso contra estado real de membresía y política. |
+| [autorizacion.test.ts](../tests/integration/data-authorization.test.ts) | 2 → 2 | Conservar | Resolver y registrar autorizaciones de ingreso contra estado real de membresía y política. |
 | [bootstrap-access.test.ts](../tests/integration/bootstrap-access.test.ts) | 5 → 5 | Conservar con comprobaciones reforzadas o corregidas | Emitir enlaces desde el bootstrap autorizado; RECOVERY ahora demuestra el reemplazo de una contraseña previa. |
 | [bootstrap-admin.test.ts](../tests/integration/bootstrap-admin.test.ts) | 7 → 7 | Conservar | Crear el primer acceso administrativo de forma controlada e idempotente. |
 | [calls.test.ts](../tests/integration/calls.test.ts) | 3 → 3 | Conservar | Aplicaciones, cupo, espera, selección y materialización de convocatorias en grupos. |
@@ -220,7 +220,7 @@ Los logs completos de esta sesión se conservaron temporalmente en `/tmp/laoe-te
 | [dashboard.test.ts](../tests/integration/dashboard.test.ts) | 2 → 2 | Conservar | Calcular bloques y métricas del tablero a partir de datos reales de varios módulos. |
 | [documents.test.ts](../tests/integration/documents.test.ts) | 9 → 9 | Conservar | Subir, validar, publicar y consultar documentos con acceso e historial de versiones. |
 | [events.test.ts](../tests/integration/events.test.ts) | 2 → 2 | Conservar | Persistir eventos y ediciones, validar sus fechas y resolver la programación pública. |
-| [fase5-base.test.ts](../tests/integration/fase5-base.test.ts) | 9 → 9 | Conservar | Restricciones SQL de CRM y admisión, vínculo por correo, etiquetas y término siguiente; quedan dos títulos demasiado amplios (R5). |
+| [fase5-base.test.ts](../tests/integration/crm-forms-schema.test.ts) | 9 → 9 | Conservar | Restricciones SQL de CRM y admisión, vínculo por correo, etiquetas y término siguiente; quedan dos títulos demasiado amplios (R5). |
 | [forms.test.ts](../tests/integration/forms.test.ts) | 7 → 7 | Conservar con comprobaciones reforzadas o corregidas | Validar y persistir envíos, personas y efectos derivados; el rechazo de respuestas inválidas ya no depende de un if. |
 | [health.test.ts](../tests/integration/health.test.ts) | 1 → 1 | Conservar | Consultar salud de dependencias reales y distinguir fallos del estado sano. |
 | [identity-cleanup.test.ts](../tests/integration/identity-cleanup.test.ts) | 3 → 3 | Conservar | Eliminar credenciales, enlaces y accesos al salir o anonimizar, por handlers reales. |

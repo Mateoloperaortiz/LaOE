@@ -47,7 +47,7 @@ interface CartelOGProps {
   footer: string;
 }
 
-function CartelOG({ variant, eyebrow, title: titulo, subtitle: subtitulo, footer }: CartelOGProps) {
+function CartelOG({ variant, eyebrow, title, subtitle, footer }: CartelOGProps) {
   const palette = PALETTE[variant];
   return (
     <div
@@ -91,17 +91,17 @@ function CartelOG({ variant, eyebrow, title: titulo, subtitle: subtitulo, footer
           style={{
             fontFamily: "Sofia Sans Extra Condensed",
             fontWeight: 900,
-            fontSize: titleSize(titulo),
+            fontSize: titleSize(title),
             lineHeight: 0.95,
             textTransform: "uppercase",
             display: "flex",
           }}
         >
-          {titulo}
+          {title}
         </div>
-        {subtitulo ? (
+        {subtitle ? (
           <div style={{ fontSize: 30, lineHeight: 1.3, display: "flex", maxWidth: 900 }}>
-            {subtitulo}
+            {subtitle}
           </div>
         ) : null}
       </div>

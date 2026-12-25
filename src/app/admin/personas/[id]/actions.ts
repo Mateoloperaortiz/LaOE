@@ -58,8 +58,8 @@ import { grantManualCreditAs, manualCreditInputSchema } from "@/modules/permanen
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import type { Tab } from "./_ui/etiquetas";
 import { MAX_COMMITTEES, personHref } from "./_ui/person";
+import type { Tab } from "./_ui/person-tabs";
 
 // Acciones de la Persona 360 (ADR-034): viven en src/app porque componen identity con people y crm.
 

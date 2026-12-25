@@ -1,12 +1,12 @@
-import { ProjectionPending } from "@/modules/permanence/components/Desglose";
+import { ProjectionPending } from "@/modules/permanence/components/PermanenceBreakdown";
 import { hasProjection, visibleNotices } from "@/modules/permanence/components/projection";
 import { TeamParticipations } from "@/modules/permanence/components/TeamParticipations";
 import { ProgressBar } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
-import { asksForEvaluation, isUrgentNotice, noticeKey, noticeText } from "../avisos";
 import type { MemberHome } from "../home-data";
+import { asksForEvaluation, isUrgentNotice, noticeKey, noticeText } from "../notices";
 import { Block, SURFACE } from "./Block";
 
 type View = NonNullable<MemberHome["permanence"]>;

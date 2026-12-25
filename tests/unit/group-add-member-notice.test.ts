@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMemberNotice } from "@/app/admin/permanencia/grupos/[id]/alta";
+import { addMemberNotice } from "@/app/admin/permanencia/grupos/[id]/add-member-notice";
 import { t } from "@/shared/copy";
 
 // La pantalla del grupo lee `?alta=` de la URL: lo arma la action, pero también lo puede escribir

@@ -2,7 +2,7 @@ import { excerpt, type PublicAnnouncement } from "@/modules/content";
 import { Cartel, type CartelVariant, Elemento, feedVariant } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
-import { CardLink } from "./EnlaceTarjeta";
+import { CardLink } from "./CardLink";
 
 type Props = {
   announcement: PublicAnnouncement;

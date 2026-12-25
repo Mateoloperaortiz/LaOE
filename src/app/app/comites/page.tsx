@@ -4,7 +4,7 @@ import { excerpt } from "@/modules/content";
 import { requireActor } from "@/modules/identity";
 import { getMyMembership, listInternalCommittees, myCandidacies } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { roleInCommittee } from "../_ui/PersonaTarjeta";
+import { roleInCommittee } from "../_ui/PersonCard";
 import { Candidacies } from "./_ui/Candidacies";
 import { CommitteeDirectory } from "./CommitteeDirectory";
 

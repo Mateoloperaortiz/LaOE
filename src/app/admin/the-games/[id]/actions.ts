@@ -25,13 +25,13 @@ import {
   revertPowerUseAs,
   startMatchupAs,
 } from "@/modules/competition";
-import type { ImportSheetState } from "@/modules/competition/components/ImportarHoja";
-import type { ImportDayState } from "@/modules/competition/components/ImportarJornada";
-import type { ImportJuryState } from "@/modules/competition/components/ImportarJurado";
+import type { ImportDayState } from "@/modules/competition/components/ImportDay";
+import type { ImportJuryState } from "@/modules/competition/components/ImportJury";
+import type { ImportSheetState } from "@/modules/competition/components/ImportSheet";
 import type {
   ImportStaffState,
   StaffPreviewState,
-} from "@/modules/competition/components/ImportarPersonal";
+} from "@/modules/competition/components/ImportStaff";
 import { t, tList } from "@/shared/copy";
 import { generatedIdSchema, isGeneratedId } from "@/shared/lib/record-id";
 import { OPERATIONS, type OperationName, outcomeSchema } from "./operations";

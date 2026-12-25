@@ -1,5 +1,5 @@
 import { loadCommittee } from "@/app/_reads/committee";
-import { roleInCommittee, statusLabel } from "@/app/app/_ui/PersonaTarjeta";
+import { roleInCommittee, statusLabel } from "@/app/app/_ui/PersonCard";
 import { loadCardDetails } from "@/app/app/personas/_ui/load-card-details";
 import { excerpt } from "@/modules/content";
 import { listInstitutionalDirectory } from "@/modules/crm";

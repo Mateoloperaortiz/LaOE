@@ -16,7 +16,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { RequestPanel } from "./_ui/PanelSolicitud";
+import { RequestPanel } from "./_ui/RequestPanel";
 import { RequestsTable } from "./_ui/RequestsTable";
 
 // Bandeja de solicitudes (06-mapa-del-sitio.md, ADR-037): filtros por estado y tipo y el panel de

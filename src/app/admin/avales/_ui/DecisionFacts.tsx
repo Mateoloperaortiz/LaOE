@@ -1,6 +1,6 @@
 import type { EventApprovalDetail } from "@/modules/finance";
 import { tList } from "@/shared/copy";
-import { RiskBadge } from "../../_kit/aval";
+import { RiskBadge } from "../../_kit/event-approval";
 import { Fact } from "../../_kit/facts";
 
 /** El motivo de la decisión y el semáforo con su porqué, en la ficha y en la hoja impresa. */

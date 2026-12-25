@@ -1,5 +1,5 @@
 // Los tipos de aval de la junta en el orden de T-5084 (ADR-195).
-export const AVAL_KINDS = [
+export const APPROVAL_KINDS = [
   "EVENT",
   "SANCTION",
   "CANDIDACY",
@@ -10,7 +10,7 @@ export const AVAL_KINDS = [
   "CREATIVE",
   "ORDINARY",
 ] as const;
-export type ApprovalKind = (typeof AVAL_KINDS)[number];
+export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 
 /** El parámetro de la URL que abre la ficha de cada tipo. */
 const PARAMS = {

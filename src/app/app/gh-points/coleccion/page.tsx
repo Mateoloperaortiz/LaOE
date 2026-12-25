@@ -8,7 +8,7 @@ import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { controlClass } from "@/shared/ui/field-class";
 import { LabeledControl } from "@/shared/ui/LabeledField";
-import { EmptyMessage } from "../../_ui/Vacio";
+import { EmptyMessage } from "../../_ui/EmptyMessage";
 import { requireGamification } from "../_ui/require-gamification";
 import { unseenCards } from "../unseen-cards";
 import { FamilySection } from "./_ui/FamilySection";

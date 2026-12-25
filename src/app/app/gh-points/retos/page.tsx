@@ -6,8 +6,8 @@ import { ChallengeCard } from "@/modules/participation/components/ChallengeCard"
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { EmptyMessage } from "../../_ui/EmptyMessage";
 import { NoTerm } from "../../_ui/NoTerm";
-import { EmptyMessage } from "../../_ui/Vacio";
 import { PillLink } from "../_ui/PillLink";
 import { requireGamification } from "../_ui/require-gamification";
 import { CHALLENGE_FILTER_KEYS, filterChallenges } from "./challenge-filters";

@@ -2,7 +2,7 @@
 
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { MomentoExito } from "@/shared/brand";
+import { SuccessMoment } from "@/shared/brand";
 import { t, tLabels } from "@/shared/copy/client";
 import { type BadgeFamily, BOOSTER_KINDS, type BoosterKind } from "../gamification-types";
 import { BadgeArt } from "./BadgeArt";
@@ -109,7 +109,7 @@ export function BadgeUnlock({ unseen, onSeen }: Props) {
             <UnlockedBadge key={item.achievementId} badge={item} reduced={reduced} />
           ))}
         </ul>
-        <MomentoExito
+        <SuccessMoment
           size="md"
           momentKey={`insignia:${unseen.map((item) => item.achievementId).join(",")}`}
         />

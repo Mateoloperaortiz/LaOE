@@ -14,10 +14,10 @@ import { pageMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "../../../_ui/Afiche";
-import { EditionStatus } from "../../../_ui/EdicionTarjeta";
+import { CoverPanel } from "../../../_ui/CoverPanel";
+import { EditionStatus } from "../../../_ui/EditionCard";
 import { EditionWhenWhere } from "../../../_ui/EditionWhenWhere";
-import { coverOf, editionPath, isPastEdition } from "../../../_ui/eventos";
-import { CoverPanel } from "../../../_ui/PanelPortada";
+import { coverOf, editionPath, isPastEdition } from "../../../_ui/event-covers";
 import { isSlug } from "../../../_ui/slug";
 
 async function loadEdition(slug: string, editionSlug: string) {

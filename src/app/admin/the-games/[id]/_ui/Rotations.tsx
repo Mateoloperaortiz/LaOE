@@ -8,7 +8,7 @@ import {
   type ScheduleReport,
   type TeamRow,
 } from "@/modules/competition";
-import { ImportDay } from "@/modules/competition/components/ImportarJornada";
+import { ImportDay } from "@/modules/competition/components/ImportDay";
 import { AdminCheckbox, AdminField, inputClass } from "@/shared/admin-kit/AdminFields";
 import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";

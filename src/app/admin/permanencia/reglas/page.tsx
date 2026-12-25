@@ -9,7 +9,7 @@ import {
   previewImpact,
   type TableView,
 } from "@/modules/permanence";
-import { RulesTable } from "@/modules/permanence/components/TablaReglas";
+import { RulesTable } from "@/modules/permanence/components/RulesTable";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { RuleEditorPanel } from "../_ui/RuleEditorPanel";

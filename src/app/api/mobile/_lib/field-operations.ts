@@ -1,6 +1,6 @@
 import { actorContext } from "@/app/_lib/actor";
 import { refreshDeliveries } from "@/app/_lib/inventory-refresh";
-import { statusLabel } from "@/app/admin/inventario/_ui/estado";
+import { statusLabel } from "@/app/admin/inventario/_ui/reservation-status";
 import { type Actor, canOperate } from "@/modules/identity";
 import {
   getInventoryContext,

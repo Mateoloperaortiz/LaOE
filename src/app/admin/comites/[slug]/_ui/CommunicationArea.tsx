@@ -4,7 +4,7 @@ import { listCreativeApprovals } from "@/modules/comms";
 import { listCommitteeAnnouncements } from "@/modules/content";
 import { listMarketingDirectors } from "@/modules/people";
 import type { AreaProps } from "./area-props";
-import { CommunicationView } from "./Comunicacion";
+import { CommunicationView } from "./CommunicationView";
 
 /** Carga los datos del área; el componente que los pinta se prueba sin base. */
 export async function CommunicationArea({ access, term, search }: AreaProps) {

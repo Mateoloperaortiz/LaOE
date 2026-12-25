@@ -4,7 +4,7 @@ import { single } from "@/app/_lib/search";
 import { DeadEnd } from "@/app/_ui/DeadEnd";
 import { requireActor } from "@/modules/identity";
 import { boosterName } from "@/modules/participation";
-import { LogoOE, MomentoExito } from "@/shared/brand";
+import { LogoOE, SuccessMoment } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateRange } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -94,7 +94,7 @@ export default async function CheckInPage({ params, searchParams }: PageProps<"/
                 </p>
               ) : null}
               {view.success && view.points ? (
-                <MomentoExito momentKey={`asistencia:${occasion.id}`} />
+                <SuccessMoment momentKey={`asistencia:${occasion.id}`} />
               ) : null}
               {view.success ? (
                 <Link href="/app/gh-points" className="boton-secundario">

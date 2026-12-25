@@ -2,7 +2,7 @@
 
 import { fillCopy } from "@/shared/copy/format";
 import { useLiveData } from "@/shared/ui/use-live-data";
-import styles from "./consultas.module.css";
+import styles from "./live-polls.module.css";
 
 // Las consultas de una asamblea, en vivo por SSE (ADR-179, ADR-180). La misma pieza sirve a la consola
 // (abrir y cerrar), al celular de quien vota (votar) y a la pantalla de presentación (solo mirar): cada

@@ -15,7 +15,7 @@ import {
   requireSignedIn,
 } from "@/modules/identity";
 import { t } from "@/shared/copy";
-import { type IssueGrantState, initialIssueGrantState } from "./acceso-state";
+import { type IssueGrantState, initialIssueGrantState } from "./access-state";
 
 // Emisión del enlace de acceso (ADR-051). Vive en src/app porque compone identity —actor, guard y
 // step-up— con la ficha de la persona. Devuelve la URL una sola vez, en el estado del formulario:

@@ -1,5 +1,5 @@
 import type { Person360 } from "@/modules/people";
-import type { Tab } from "./etiquetas";
+import type { Tab } from "./person-tabs";
 
 export type Person = Person360["person"];
 

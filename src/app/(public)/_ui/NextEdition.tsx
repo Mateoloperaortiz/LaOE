@@ -4,9 +4,9 @@ import type { PublicEdition } from "@/modules/events";
 import { Cartel } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDateRange } from "@/shared/lib/dates";
+import { CardLink } from "./CardLink";
 import { EditionWhenWhere } from "./EditionWhenWhere";
-import { CardLink } from "./EnlaceTarjeta";
-import { editionPath } from "./eventos";
+import { editionPath } from "./event-covers";
 
 /** La próxima edición pública en el inicio: con su portada o, si no tiene, como cartel. */
 export function NextEdition({

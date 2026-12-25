@@ -6,8 +6,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
 import { buttonClass } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/States";
-import { LoanCart } from "./_ui/Carrito";
 import { LoanCard } from "./_ui/LoanCard";
+import { LoanCart } from "./_ui/LoanCart";
 import { ReservationCard } from "./_ui/ReservationCard";
 import { requestLoanAction } from "./actions";
 import {

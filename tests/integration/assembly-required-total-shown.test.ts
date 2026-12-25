@@ -15,7 +15,7 @@ import { truncateAll } from "./db";
 
 const { default: GhPointsPage } = await import("@/app/app/gh-points/page");
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
-const { SummaryTab: TabResumen } = await import("@/app/admin/personas/[id]/_ui/Tabs");
+const { SummaryTab } = await import("@/app/admin/personas/[id]/_ui/Tabs");
 
 let adminId = "";
 
@@ -41,7 +41,7 @@ async function ghReads(personId: string): Promise<unknown> {
     params: Promise.resolve({ id: personId }),
     searchParams: Promise.resolve({}),
   });
-  const tab = elements(tree).find((item) => item.type === TabResumen);
+  const tab = elements(tree).find((item) => item.type === SummaryTab);
   if (!tab) {
     throw new Error("la Persona 360 no montó el Resumen");
   }

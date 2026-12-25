@@ -4,9 +4,9 @@ import { t } from "@/shared/copy";
 import { pageMetadata } from "@/shared/lib/seo";
 import { CalendarEventIcon } from "@/shared/ui/icons/CalendarEventIcon";
 import { Afiche } from "../_ui/Afiche";
-import { EventList } from "../_ui/EventosLista";
-import { withCovers } from "../_ui/eventos";
-import { findOpenAdmission, PortalClosing } from "../_ui/PortalCierre";
+import { EventList } from "../_ui/EventList";
+import { withCovers } from "../_ui/event-covers";
+import { findOpenAdmission, PortalClosing } from "../_ui/PortalClosing";
 
 export const metadata: Metadata = pageMetadata({
   title: t("T-304"),

@@ -1,8 +1,8 @@
 import type { PublicEdition } from "@/modules/events";
 import { feedVariant } from "@/shared/brand";
 import { t } from "@/shared/copy";
-import { EventCard } from "./EventoTarjeta";
-import type { EventWithCover } from "./eventos";
+import { EventCard } from "./EventCard";
+import type { EventWithCover } from "./event-covers";
 
 /** Los eventos publicados con su próxima edición. */
 export function EventList({

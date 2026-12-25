@@ -1,4 +1,4 @@
-import { VibrateOnce } from "@/shared/ui/VibrarUnaVez";
+import { VibrateOnce } from "@/shared/ui/VibrateOnce";
 import { SelloOE } from "./SelloOE";
 
 // Momento de marca (ADR-160): el sello «¡OE OE OE!» grande que cierra un éxito de la persona —la
@@ -11,7 +11,7 @@ type Props = {
   size?: "md" | "lg";
 };
 
-export function MomentoExito({ momentKey, size = "lg" }: Props) {
+export function SuccessMoment({ momentKey, size = "lg" }: Props) {
   return (
     <div className="py-2">
       <SelloOE size={size} />

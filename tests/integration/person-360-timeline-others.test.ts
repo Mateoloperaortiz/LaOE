@@ -13,7 +13,7 @@ import { truncateAll } from "./db";
 // reemplaza quién tiene la sesión.
 
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
-const { TimelineTab: TabLinea } = await import("@/app/admin/personas/[id]/_ui/Tabs");
+const { TimelineTab } = await import("@/app/admin/personas/[id]/_ui/Tabs");
 
 /** El primer instante de la siembra; cada fila que sigue ocurre un minuto después. */
 const START = new Date("2031-03-02T15:00:00.000Z");
@@ -44,7 +44,7 @@ async function timelineShown(personId: string, kind?: string): Promise<Interacti
     params: Promise.resolve({ id: personId }),
     searchParams: Promise.resolve({ pestana: "linea", ...(kind ? { tipo: kind } : {}) }),
   });
-  const tab = elements(tree).find((element) => element.type === TabLinea);
+  const tab = elements(tree).find((element) => element.type === TimelineTab);
   if (!tab) {
     throw new Error("la pantalla no montó la pestaña de la línea de tiempo");
   }

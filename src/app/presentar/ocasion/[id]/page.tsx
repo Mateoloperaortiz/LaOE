@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireOperator } from "@/app/_authz/occasion";
 import { buildLiveSnapshot } from "@/modules/participation";
-import { OccasionPresentation } from "@/modules/participation/components/PresentacionOcasion";
+import { OccasionPresentation } from "@/modules/participation/components/OccasionPresentation";
 import { t } from "@/shared/copy";
 
 // La consola de una ocasión en el proyector (ADR-181): para quien la opera.

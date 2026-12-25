@@ -1,6 +1,6 @@
 import { challengePrize, type MemberChallengeDetail } from "@/modules/participation";
 import { RewardBreakdown } from "@/modules/participation/components/RewardBreakdown";
-import { MomentoExito } from "@/shared/brand";
+import { SuccessMoment } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { CircleCheckIcon } from "@/shared/ui/icons/CircleCheckIcon";
 import { CircleDotIcon } from "@/shared/ui/icons/CircleDotIcon";
@@ -41,7 +41,7 @@ export function TriviaResult({
   const completed = participation.status === "COMPLETED";
   return (
     <Section id="trivia-resultado" title={t("T-2573")} gap={4} display>
-      {completed ? <MomentoExito momentKey={`reto:${challenge.id}`} /> : null}
+      {completed ? <SuccessMoment momentKey={`reto:${challenge.id}`} /> : null}
       {participation.score !== null && participation.total !== null ? (
         <p className="font-semibold">
           {completed

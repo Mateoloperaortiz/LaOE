@@ -3,7 +3,7 @@ import { type SearchParams, single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { t } from "@/shared/copy";
-import { EmptyMessage } from "../_ui/Vacio";
+import { EmptyMessage } from "../_ui/EmptyMessage";
 import { RequestHistory } from "./_ui/RequestHistory";
 import { RequestMenu } from "./_ui/RequestMenu";
 import { RequestResult } from "./_ui/RequestResult";

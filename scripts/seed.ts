@@ -42,9 +42,9 @@ import {
   personByEmail,
   seedAttendance,
 } from "./lib/seed-common";
-import { seedPhase5 } from "./lib/seed-fase5";
-import { seedPhase6 } from "./lib/seed-fase6";
-import { seedGamification } from "./lib/seed-gamificacion";
+import { seedGamification } from "./lib/seed-gamification";
+import { seedPhase5 } from "./lib/seed-phase5";
+import { seedPhase6 } from "./lib/seed-phase6";
 import { seedTheGames } from "./lib/seed-the-games";
 
 // Datos sintéticos para desarrollo y staging: nombres inventados, correos oe.demo.NN@eafit.edu.co,

@@ -6,8 +6,8 @@ import { APP_TIME_ZONE } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
-import { issueGrantAction } from "./acceso-actions";
-import { type IssueGrantState, initialIssueGrantState, issueGrantRejected } from "./acceso-state";
+import { issueGrantAction } from "./access-actions";
+import { type IssueGrantState, initialIssueGrantState, issueGrantRejected } from "./access-state";
 
 function IssuedGrant({ state }: { state: IssueGrantState }) {
   const [copied, setCopied] = useState(false);

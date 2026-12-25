@@ -9,9 +9,9 @@ import { pageMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Afiche } from "../_ui/Afiche";
 import { ContactItem, publicContacts } from "../_ui/ContactItem";
+import { EditablePage } from "../_ui/EditablePage";
 import { OpenAdmissionLabel } from "../_ui/OpenAdmissionLabel";
-import { EditablePage } from "../_ui/PaginaEditable";
-import { findOpenAdmission } from "../_ui/PortalCierre";
+import { findOpenAdmission } from "../_ui/PortalClosing";
 import { isSlug } from "../_ui/slug";
 
 // Páginas fijas y editables del portal (La OE, Unirse, Privacidad y las que el admin cree después).

@@ -10,7 +10,7 @@ import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PrintButton } from "@/shared/ui/PrintButton";
-import { EventApprovalHistory, RedRiskNotice } from "../../../_kit/aval";
+import { EventApprovalHistory, RedRiskNotice } from "../../../_kit/event-approval";
 import { Fact } from "../../../_kit/facts";
 import { DecisionFacts } from "../../_ui/DecisionFacts";
 

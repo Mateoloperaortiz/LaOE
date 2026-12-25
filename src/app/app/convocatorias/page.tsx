@@ -7,7 +7,7 @@ import { callEntryMessage, getCall, type listMyEntries } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { SelloOE } from "@/shared/brand";
 import { t } from "@/shared/copy";
-import { EmptyMessage } from "../_ui/Vacio";
+import { EmptyMessage } from "../_ui/EmptyMessage";
 import { OpenCall } from "./_ui/OpenCall";
 
 export const metadata: Metadata = { title: t("T-144") };

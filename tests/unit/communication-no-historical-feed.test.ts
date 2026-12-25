@@ -17,7 +17,7 @@ vi.mock("@/app/admin/comites/[slug]/actions", () => ({
   updateProfileAction: vi.fn(),
 }));
 
-import { CommunicationView } from "@/app/admin/comites/[slug]/_ui/Comunicacion";
+import { CommunicationView } from "@/app/admin/comites/[slug]/_ui/CommunicationView";
 
 describe("Comunicación del comité sin verificación histórica de piezas (ADR-210)", () => {
   it("no ofrece formulario para verificar piezas externas anteriores a la migración ni conserva su texto en T-5186", () => {

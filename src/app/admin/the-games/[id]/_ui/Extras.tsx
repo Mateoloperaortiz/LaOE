@@ -8,7 +8,7 @@ import {
   RUBRIC_MIN_SCORE,
   type TeamRow,
 } from "@/modules/competition";
-import { ImportJury } from "@/modules/competition/components/ImportarJurado";
+import { ImportJury } from "@/modules/competition/components/ImportJury";
 import { AdminField, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tLabels, tList } from "@/shared/copy";

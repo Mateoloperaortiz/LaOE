@@ -13,7 +13,7 @@ import {
 import { EvidenceUploader } from "@/modules/participation/components/EvidenceUploader";
 import { RewardBreakdown } from "@/modules/participation/components/RewardBreakdown";
 import { Trivia } from "@/modules/participation/components/Trivia";
-import { MomentoExito } from "@/shared/brand";
+import { SuccessMoment } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -39,7 +39,7 @@ function Delivery({
   if (participation?.status === "COMPLETED") {
     return (
       <section className="flex flex-col gap-2">
-        <MomentoExito momentKey={`reto:${challenge.id}`} />
+        <SuccessMoment momentKey={`reto:${challenge.id}`} />
         <p className="font-semibold">{t("T-2434", { n: challengePrize(challenge) })}</p>
         {participation.reward ? (
           <RewardBreakdown reward={participation.reward} boosterKind={challenge.boosterKind} />

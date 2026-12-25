@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { RiskBadge } from "@/app/admin/_kit/aval";
 import { loadDesk } from "@/app/admin/_kit/desk";
 import {
   DESK_DATE_KINDS,
@@ -7,6 +6,7 @@ import {
   type DeskItem,
   type DeskSection,
 } from "@/app/admin/_kit/desk-items";
+import { RiskBadge } from "@/app/admin/_kit/event-approval";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";

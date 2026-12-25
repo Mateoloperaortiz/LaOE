@@ -4,8 +4,8 @@ import { Cartel, type CartelVariant } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
-import { CardLink } from "./EnlaceTarjeta";
-import type { EventWithCover } from "./eventos";
+import { CardLink } from "./CardLink";
+import type { EventWithCover } from "./event-covers";
 
 type Props = {
   event: EventWithCover;

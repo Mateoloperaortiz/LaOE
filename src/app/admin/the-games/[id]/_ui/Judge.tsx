@@ -12,7 +12,7 @@ import {
   type PowerSide,
   powerName,
 } from "@/modules/competition";
-import { RivalCountdown } from "@/modules/competition/components/CuentaRival";
+import { RivalCountdown } from "@/modules/competition/components/RivalCountdown";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";

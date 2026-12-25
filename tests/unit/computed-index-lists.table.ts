@@ -68,7 +68,7 @@ export const COMPUTED_INDEX_READS: ComputedIndexRead[] = [
     lists: ["T-801"],
   },
   {
-    path: "src/app/admin/personas/[id]/_ui/TabPermanencia.tsx",
+    path: "src/app/admin/personas/[id]/_ui/PermanenceTab.tsx",
     read: "reasonLabels[decision.proposalReason]",
     reason: `${DOMAIN_NUMBER} el motivo automático de una decisión confirmada del cierre, que la lectura de la pestaña trae resuelto (ADR-128 regla 1); antes lo armaba la pestaña con la posición de la decisión.`,
     lists: ["T-801"],

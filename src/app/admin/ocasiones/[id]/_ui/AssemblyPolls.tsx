@@ -1,5 +1,5 @@
 import { ASSEMBLY_POLL_STATUSES, listPolls } from "@/modules/participation";
-import { LivePolls } from "@/modules/participation/components/ConsultasEnVivo";
+import { LivePolls } from "@/modules/participation/components/LivePolls";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";

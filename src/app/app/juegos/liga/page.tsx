@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requireActor } from "@/modules/identity";
 import { LEAGUE_TIERS, myLeague } from "@/modules/participation";
-import { MomentoExito } from "@/shared/brand";
+import { SuccessMoment } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PageHeader } from "../../_ui/PageHeader";
@@ -45,7 +45,7 @@ export default async function LeaguePage() {
       {league.promoted ? (
         <section aria-live="polite" className="flex flex-col items-start gap-2">
           <p className="text-display-md">{t("T-4984", { liga: tiers[league.tier] ?? "" })}</p>
-          <MomentoExito momentKey={`liga:${league.weekStart}`} />
+          <SuccessMoment momentKey={`liga:${league.weekStart}`} />
         </section>
       ) : null}
       <Section id="liga-tabla" title={tableTitle}>

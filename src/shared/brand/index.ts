@@ -1,14 +1,14 @@
+export { AccentedTitle } from "./AccentedTitle";
 export { BarraTitulo } from "./BarraTitulo";
 export { Cartel, type CartelVariant } from "./Cartel";
+export { CommitteeLogo } from "./CommitteeLogo";
 export { Elemento, type ElementoKind } from "./Elemento";
 export { FEED_VARIANTS, feedVariant } from "./feed";
 export { fontDisplay, fontSans } from "./fonts";
 export { Insignia } from "./Insignia";
-export { CommitteeLogo } from "./LogoComite";
 export { DecorativeIsotype, LogoOE } from "./LogoOE";
-export { MomentoExito } from "./MomentoExito";
 export { Numeral } from "./Numeral";
-export { ProgressBar } from "./Progreso";
+export { ProgressBar } from "./ProgressBar";
 export { SelloOE } from "./SelloOE";
+export { SuccessMoment } from "./SuccessMoment";
 export { ThemeToggle } from "./ThemeToggle";
-export { TituloAcentuado } from "./TituloAcentuado";

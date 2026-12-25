@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import "./presentar.css";
+import "./presentation.css";
 
 // Las pantallas de presentación (ADR-181): la consola de una ocasión, una asamblea o la tabla de The
 // Games, en otra ventana para el proyector. Van en la capa de marca, sin el marco de la Operación ni de

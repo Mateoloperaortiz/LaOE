@@ -5,8 +5,8 @@ import {
   type RegistrationCandidate,
   type TeamRow,
 } from "@/modules/competition";
-import { ImportSheet } from "@/modules/competition/components/ImportarHoja";
-import { TeamCodeCards } from "@/modules/competition/components/TarjetasCodigo";
+import { ImportSheet } from "@/modules/competition/components/ImportSheet";
+import { TeamCodeCards } from "@/modules/competition/components/TeamCodeCards";
 import { AdminField, inputClass } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";

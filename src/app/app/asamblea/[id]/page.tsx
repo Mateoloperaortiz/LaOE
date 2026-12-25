@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import { ASSEMBLY_POLL_STATUSES, getOccasion, listPollsForMember } from "@/modules/participation";
-import { LivePolls } from "@/modules/participation/components/ConsultasEnVivo";
+import { LivePolls } from "@/modules/participation/components/LivePolls";
 import { t, tLabels, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { PageHeader } from "../../_ui/PageHeader";

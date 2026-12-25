@@ -4,7 +4,7 @@ import { tList } from "@/shared/copy";
 import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { Fact, FactList } from "../../_kit/facts";
 import { GhReview } from "../gh/GhReview";
-import { ApprovalPanel } from "./AvalPanel";
+import { ApprovalPanel } from "./ApprovalPanel";
 import { Decision } from "./Decision";
 import type { CandidacyApproval, SanctionApproval } from "./rows";
 

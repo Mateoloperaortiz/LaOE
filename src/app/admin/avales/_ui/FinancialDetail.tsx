@@ -6,7 +6,7 @@ import { formatExactMoney } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/Button";
 import { Field, TextArea } from "@/shared/ui/Field";
 import { revokePurchaseAction } from "../actions";
-import { ApprovalPanel } from "./AvalPanel";
+import { ApprovalPanel } from "./ApprovalPanel";
 import { DecidedBy, Decision } from "./Decision";
 import type { FinancialApproval } from "./rows";
 

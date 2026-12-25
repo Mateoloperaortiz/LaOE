@@ -6,7 +6,7 @@ type Props = {
 };
 
 // Título con las últimas palabras en otro color de la paleta, como en los carteles del manual.
-export function TituloAcentuado({ text, accentCount = 2, accentClass = "text-oe-orange" }: Props) {
+export function AccentedTitle({ text, accentCount = 2, accentClass = "text-oe-orange" }: Props) {
   const words = text.trim().split(/\s+/);
   const splitAt = Math.max(0, words.length - accentCount);
   const plainText = words.slice(0, splitAt).join(" ");

@@ -96,7 +96,7 @@ describe("la guarda de los formularios que usan el estado de una acción", () =>
     const guarded = sources
       .filter(({ text }) => text.includes("useGuardedActionState"))
       .map(({ path }) => path);
-    expect(guarded).toContain("src/app/(public)/f/[slug]/FormularioPublico.tsx");
+    expect(guarded).toContain("src/app/(public)/f/[slug]/SubmissionForm.tsx");
     expect(guarded).toContain("src/shared/admin-kit/ResourceForm.tsx");
   });
 

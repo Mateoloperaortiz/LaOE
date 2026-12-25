@@ -2,7 +2,7 @@ import "server-only";
 import { validInput } from "@/app/_lib/action";
 import { ruleInputSchema } from "@/modules/permanence";
 import { t } from "@/shared/copy";
-import { ruleInputFromForm } from "../_ui/reglas";
+import { ruleInputFromForm } from "../_ui/rule-form";
 
 /** La regla del formulario; si no pasa, vuelve a `back` diciendo cuáles campos revisar. */
 export function validRule(back: string, formData: FormData, committeeScoped: boolean) {

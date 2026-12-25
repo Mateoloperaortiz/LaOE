@@ -12,7 +12,7 @@ import {
   type RuleInputValues,
   WORK_GROUP_KINDS,
 } from "@/modules/permanence";
-import type { RuleFormLabels, RuleFormValues } from "@/modules/permanence/components/ReglaForm";
+import type { RuleFormLabels, RuleFormValues } from "@/modules/permanence/components/RuleForm";
 import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 

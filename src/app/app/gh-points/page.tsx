@@ -8,9 +8,9 @@ import { PresenceStreak } from "@/modules/participation/components/PresenceStrea
 import { Numeral } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { EmptyMessage } from "../_ui/EmptyMessage";
 import { NoTerm } from "../_ui/NoTerm";
 import { TermForm } from "../_ui/TermForm";
-import { EmptyMessage } from "../_ui/Vacio";
 import { AssemblyList } from "./_ui/AssemblyList";
 import { GamesInvite } from "./_ui/GamesInvite";
 import { LevelCutoffs } from "./_ui/LevelCutoffs";

@@ -1,5 +1,5 @@
 // API pública del módulo content: lo que otros módulos y src/app pueden usar.
-export { MediaImage } from "./components/Imagen";
+export { MediaImage } from "./components/MediaImage";
 export {
   committeeAnnouncementSchema,
   createAnnouncement,

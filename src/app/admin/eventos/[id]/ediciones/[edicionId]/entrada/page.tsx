@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { editionLabel } from "@/modules/events";
 import { ticketCounts } from "@/modules/forms";
 import { requireAdminActor } from "@/modules/identity";
-import { QrReader } from "@/modules/participation/components/LectorCarnet";
+import { QrReader } from "@/modules/participation/components/QrReader";
 import { t, tList } from "@/shared/copy";
 import { requireEdition } from "../edition";
 import { scanTicketAction } from "./actions";

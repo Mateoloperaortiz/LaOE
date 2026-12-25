@@ -3,7 +3,7 @@ import {
   type IssueGrantState,
   initialIssueGrantState,
   issueGrantRejected,
-} from "@/app/admin/personas/acceso-state";
+} from "@/app/admin/personas/access-state";
 import { t } from "@/shared/copy";
 import { guardAction } from "@/shared/ui/use-guarded-action-state";
 import { formData } from "../helpers/next";

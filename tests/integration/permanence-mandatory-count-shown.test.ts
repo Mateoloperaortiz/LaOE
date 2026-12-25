@@ -36,11 +36,9 @@ import { truncateAll } from "./db";
 
 const { default: PermanenciaPage } = await import("@/app/app/permanencia/page");
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
-const { PermanenceTab: TabPermanencia } = await import(
-  "@/app/admin/personas/[id]/_ui/TabPermanencia"
-);
+const { PermanenceTab } = await import("@/app/admin/personas/[id]/_ui/PermanenceTab");
 const { default: CumplimientoPage } = await import("@/app/admin/permanencia/cumplimiento/page");
-const { PermanenceBreakdown: Desglose } = await import("@/modules/permanence/components/Desglose");
+const { PermanenceBreakdown } = await import("@/modules/permanence/components/PermanenceBreakdown");
 const { complianceResource } = await import("@/modules/permanence/admin");
 
 /** La cabecera «Obligatorias» del exporte de cumplimiento, la última de T-836. */
@@ -51,7 +49,7 @@ const mandatoryHeader = tList("T-836").at(-1) ?? "";
  * no la trae, que es lo que pasa con quien no se evalúa.
  */
 function mandatoryLine(screen: ReactNode, where: string): string | null {
-  const breakdown = elements(screen).find((item) => item.type === Desglose);
+  const breakdown = elements(screen).find((item) => item.type === PermanenceBreakdown);
   if (!breakdown) {
     throw new Error(`${where} no montó el Desglose`);
   }
@@ -84,11 +82,11 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
       params: Promise.resolve({ id: personId }),
       searchParams: Promise.resolve({ pestana: "permanencia", semestre: w.termId }),
     });
-    const tab = elements(page).find((item) => item.type === TabPermanencia);
+    const tab = elements(page).find((item) => item.type === PermanenceTab);
     if (!tab) {
       throw new Error("la Persona 360 no montó la pestaña de permanencia");
     }
-    const drawn = await TabPermanencia(tab.props as Parameters<typeof TabPermanencia>[0]);
+    const drawn = await PermanenceTab(tab.props as Parameters<typeof PermanenceTab>[0]);
     return mandatoryLine(drawn, "la pestaña de permanencia");
   }
 

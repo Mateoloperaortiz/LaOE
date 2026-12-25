@@ -7,8 +7,8 @@ import { DetailPanel } from "@/shared/ui/DetailPanel";
 import { Field, TextInput } from "@/shared/ui/Field";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { Fact } from "../../../_kit/facts";
-import { outstandingText, ReservationBadge } from "../../_ui/estado";
 import { ReasonField, UnitCheckboxes } from "../../_ui/fields";
+import { outstandingText, ReservationBadge } from "../../_ui/reservation-status";
 import { INVENTORY_PATHS } from "../../_ui/tabs";
 import { cancelReservationAction, writeOffAction } from "../../actions";
 

@@ -11,9 +11,9 @@ import { Areas } from "./_ui/Areas";
 import type { AreaProps } from "./_ui/area-props";
 import { CommitteeHeader } from "./_ui/CommitteeHeader";
 import { CommunicationArea } from "./_ui/CommunicationArea";
-import { FinanceArea } from "./_ui/Finanzas";
+import { FinanceArea } from "./_ui/FinanceArea";
 import { Handover } from "./_ui/Handover";
-import { PeopleArea } from "./_ui/Personas";
+import { PeopleArea } from "./_ui/PeopleArea";
 
 // Vista del comité por áreas (06-mapa-del-sitio.md, ADR-058): la ven ADMIN, el líder técnico y la
 // dirección por sus cargos, cada uno con las pestañas de sus capacidades. Nunca correos ni celulares.

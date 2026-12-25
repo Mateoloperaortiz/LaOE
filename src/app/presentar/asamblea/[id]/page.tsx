@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireOperator } from "@/app/_authz/occasion";
 import { ASSEMBLY_POLL_STATUSES, listPolls } from "@/modules/participation";
-import { LivePolls } from "@/modules/participation/components/ConsultasEnVivo";
+import { LivePolls } from "@/modules/participation/components/LivePolls";
 import { t, tLabels, tList } from "@/shared/copy";
 
 // Una asamblea en el proyector (ADR-180, ADR-181): las consultas que no son borrador, con sus

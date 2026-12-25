@@ -21,7 +21,7 @@ import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
 import { TermForm } from "../_ui/TermForm";
-import styles from "./Juegos.module.css";
+import styles from "./games.module.css";
 
 // Biblioteca de juegos (ADR-134). Cada juego vive en su ruta: las lecturas de aquí no inician
 // partidas.

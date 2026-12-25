@@ -2,8 +2,8 @@ import { createId } from "@paralleldrive/cuid2";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
-import { APPROVAL_TONE } from "@/app/admin/_kit/aval";
 import { ContractDetails } from "@/app/admin/_kit/ContractDetails";
+import { APPROVAL_TONE } from "@/app/admin/_kit/event-approval";
 import { ContractForm } from "@/app/admin/comites/[slug]/_ui/ContractForm";
 import { getMacroeventEdition } from "@/modules/events";
 import {

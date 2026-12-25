@@ -2,8 +2,8 @@ import { type listEntriesFor, POINT_ENTRY_KINDS } from "@/modules/participation"
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { EmptyMessage } from "../../_ui/EmptyMessage";
 import { Section } from "../../_ui/Section";
-import { EmptyMessage } from "../../_ui/Vacio";
 
 export function Movements({ entries }: { entries: Awaited<ReturnType<typeof listEntriesFor>> }) {
   const kindLabels = tLabels("T-085", POINT_ENTRY_KINDS);

@@ -112,7 +112,7 @@ const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex">
     reason: `${NOT_LABELS} T-2836 se recorre con los ajustes del reloj \`[60, 300, -60]\` (ADR-126 regla 1).`,
   },
   {
-    path: "src/app/admin/personas/[id]/_ui/TabMembresia.tsx",
+    path: "src/app/admin/personas/[id]/_ui/MembershipTab.tsx",
     form: "traversal",
     read: "requisitos[index]",
     reason: `${NOT_LABELS} T-2316 se recorre con los requisitos que calcula el dominio, sin un orden escrito en el código (ADR-126 regla 1).`,

@@ -24,7 +24,7 @@ import { Sessions } from "./_ui/Sessions";
 import { SettingsSections } from "./SettingsSections";
 import "./settings.css";
 
-const SECCIONES = [
+const SECTION_IDS = [
   "mis-datos",
   "notificaciones",
   "calendario",
@@ -66,8 +66,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/aju
   const calendarUrl = canParticipate(actor.membershipStatus)
     ? `${getEnv().APP_URL.replace(/\/$/, "")}/api/ics/mi-agenda.ics?t=${await getOrCreateCalendarToken(actor.personId)}`
     : null;
-  const sectionLabels = tLabels("T-133", SECCIONES);
-  const sections = SECCIONES.filter((id) => id !== "calendario" || calendarUrl !== null).map(
+  const sectionLabels = tLabels("T-133", SECTION_IDS);
+  const sections = SECTION_IDS.filter((id) => id !== "calendario" || calendarUrl !== null).map(
     (id) => ({ id, label: sectionLabels[id] ?? id }),
   );
   const initialSection = () => {
@@ -136,7 +136,7 @@ function Section({
   title,
   children,
 }: {
-  id: (typeof SECCIONES)[number];
+  id: (typeof SECTION_IDS)[number];
   color: NonNullable<ComponentProps<typeof BarraTitulo>["color"]>;
   title: string;
   children: ReactNode;

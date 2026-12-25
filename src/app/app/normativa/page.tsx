@@ -12,7 +12,7 @@ import { t, tLabels } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
-import { EmptyMessage } from "../_ui/Vacio";
+import { EmptyMessage } from "../_ui/EmptyMessage";
 
 // Normativa (ADR-034): los documentos publicados y un buscador sobre sus artículos.
 

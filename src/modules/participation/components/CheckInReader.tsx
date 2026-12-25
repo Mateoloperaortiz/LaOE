@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { checkInPathFrom } from "@/shared/lib/occasion-public-id";
-import { QrReader } from "./LectorCarnet";
+import { QrReader } from "./QrReader";
 
 // El lector de «Asistencia» en Mi OE (ADR-160): lee el QR que muestra el anfitrión y abre su pantalla
 // de registro, `/a/<id público>`. No registra nada: el registro, el código rotativo y sus estados son

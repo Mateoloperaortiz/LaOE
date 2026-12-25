@@ -13,12 +13,12 @@ import { pageMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
 import { AnnouncementGrid } from "./_ui/AnnouncementGrid";
-import { EventList } from "./_ui/EventosLista";
-import { coverOf, editionPath, withCovers } from "./_ui/eventos";
-import { homeMoment } from "./_ui/momento";
-import { HomeHero } from "./_ui/PortadaTitular";
-import { findOpenAdmission, PortalClosing } from "./_ui/PortalCierre";
-import { NextEdition } from "./_ui/ProximoEncuentro";
+import { EventList } from "./_ui/EventList";
+import { coverOf, editionPath, withCovers } from "./_ui/event-covers";
+import { HomeHero } from "./_ui/HomeHero";
+import { homeMoment } from "./_ui/home-moment";
+import { NextEdition } from "./_ui/NextEdition";
+import { findOpenAdmission, PortalClosing } from "./_ui/PortalClosing";
 
 export const metadata: Metadata = {
   ...pageMetadata({ title: t("T-002"), description: t("T-003"), path: "/" }),

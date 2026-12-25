@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 import { closeDb } from "@/db/client";
 import { logger } from "@/shared/log";
-import { prepareTheGamesRehearsal, RehearsalError } from "./lib/the-games-ensayo";
+import { prepareTheGamesRehearsal, RehearsalError } from "./lib/the-games-rehearsal";
 
 // Ensayo de The Games en producción (runbook, sección The Games). Sin --env-file: Railway aporta las
 // variables y el operador apunta DATABASE_URL al túnel del entorno confirmado.

@@ -17,10 +17,10 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
 import { MinusIcon } from "@/shared/ui/icons/MinusIcon";
 import { TransferIcon } from "@/shared/ui/icons/TransferIcon";
-import { RoleHistory } from "./Cargos";
 import { PanelLink } from "./PanelLink";
 import { liveMembership, personHref } from "./person";
-import { Sanctions } from "./Sanciones";
+import { RoleHistory } from "./RoleHistory";
+import { Sanctions } from "./Sanctions";
 
 export async function MembershipTab({ data, my }: { data: Person360; my: MyMembershipView }) {
   const personId = data.person.id;

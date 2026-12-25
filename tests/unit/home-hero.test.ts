@@ -10,8 +10,8 @@ import { t, tList } from "@/shared/copy";
 // Se conservan las piezas reales; se evita cargar next/font desde el barrel de marca.
 vi.mock("@/shared/brand", async () => {
   const { Elemento } = await import("@/shared/brand/Elemento");
-  const { TituloAcentuado } = await import("@/shared/brand/TituloAcentuado");
-  return { Elemento, TituloAcentuado };
+  const { AccentedTitle } = await import("@/shared/brand/AccentedTitle");
+  return { Elemento, AccentedTitle };
 });
 // Las fechas se escriben en la zona de la app.
 vi.mock("@/env", () => ({ getEnv: () => ({ APP_TIMEZONE: "America/Bogota" }) }));
@@ -19,7 +19,7 @@ vi.mock("@/modules/content", () => ({
   MediaImage: ({ alt }: { alt: string }) => createElement("img", { alt }),
 }));
 
-const { HomeHero: PortadaTitular } = await import("@/app/(public)/_ui/PortadaTitular");
+const { HomeHero } = await import("@/app/(public)/_ui/HomeHero");
 
 const nextEdition = {
   id: "edicion-sintetica",
@@ -31,8 +31,8 @@ const nextEdition = {
   event: { slug: "evento-sintetico", name: "Evento sintético" },
 } as unknown as PublicEdition;
 
-function draw(props: Parameters<typeof PortadaTitular>[0]): string {
-  return renderToStaticMarkup(createElement(PortadaTitular, props));
+function draw(props: Parameters<typeof HomeHero>[0]): string {
+  return renderToStaticMarkup(createElement(HomeHero, props));
 }
 
 /** El texto de la primera etiqueta que abre con `opening` (por ejemplo `h1` o `p class="x"`). */

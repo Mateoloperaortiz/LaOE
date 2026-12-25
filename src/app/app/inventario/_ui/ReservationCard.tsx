@@ -1,4 +1,4 @@
-import { outstandingText, ReservationBadge } from "@/app/admin/inventario/_ui/estado";
+import { outstandingText, ReservationBadge } from "@/app/admin/inventario/_ui/reservation-status";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { cancelReservationAction } from "../actions";

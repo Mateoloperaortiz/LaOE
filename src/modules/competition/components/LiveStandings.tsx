@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveData } from "@/shared/ui/use-live-data";
-import styles from "./tabla-en-vivo.module.css";
+import styles from "./live-standings.module.css";
 
 // La tabla general de The Games en vivo por SSE (ADR-179, ADR-181): la misma pieza va en la sala de
 // operación y, en grande, en la pantalla de presentación. Sin flujo, se queda con lo que llegó.

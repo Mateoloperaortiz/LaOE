@@ -9,7 +9,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowUpRightIcon } from "@/shared/ui/icons/ArrowUpRightIcon";
 import { PlusIcon } from "@/shared/ui/icons/PlusIcon";
 import { Markdown } from "@/shared/ui/Markdown";
-import { EmptyMessage } from "./Vacio";
+import { EmptyMessage } from "./EmptyMessage";
 
 type AgendaItem = {
   key: string;

@@ -18,7 +18,7 @@ import {
   occasionPointsText,
   occasionStatusCell,
 } from "@/modules/participation/admin";
-import { LiveConsole } from "@/modules/participation/components/ConsolaEnVivo";
+import { LiveConsole } from "@/modules/participation/components/LiveConsole";
 import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDateRange, formatDateTime } from "@/shared/lib/dates";

@@ -13,8 +13,8 @@ import { pageMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "../../_ui/Afiche";
-import { Notice } from "../../_ui/Aviso";
-import { SubmissionForm } from "./FormularioPublico";
+import { Notice } from "../../_ui/Notice";
+import { SubmissionForm } from "./SubmissionForm";
 
 // Formulario propio (ADR-013, ADR-037): público sin sesión o de miembros con sesión; cerrado, agotado
 // o fuera de ventana muestra su aviso; al enviar, el texto de gracias del formulario o T-859.

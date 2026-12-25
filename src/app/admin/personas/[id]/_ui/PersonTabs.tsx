@@ -1,7 +1,7 @@
 import { SectionNav } from "@/shared/admin-kit/SectionNav";
 import { t } from "@/shared/copy";
-import { TABS, type Tab, tabLabels } from "./etiquetas";
 import { personHref } from "./person";
+import { TABS, type Tab, tabLabels } from "./person-tabs";
 
 export function PersonTabs({ personId, active }: { personId: string; active: Tab }) {
   const labels = tabLabels();

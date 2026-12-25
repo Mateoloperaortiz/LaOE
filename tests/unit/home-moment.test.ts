@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysUntil, homeMoment } from "@/app/(public)/_ui/momento";
+import { daysUntil, homeMoment } from "@/app/(public)/_ui/home-moment";
 
 // ADR-189: el titular de la portada cambia solo. Los días son civiles, en la zona de la app.
 const timeZone = "America/Bogota";

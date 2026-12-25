@@ -8,7 +8,7 @@ import { pageMetadata } from "@/shared/lib/seo";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Afiche } from "../_ui/Afiche";
-import { findOpenAdmission, PortalClosing } from "../_ui/PortalCierre";
+import { findOpenAdmission, PortalClosing } from "../_ui/PortalClosing";
 
 export const metadata: Metadata = pageMetadata({
   title: t("T-309"),

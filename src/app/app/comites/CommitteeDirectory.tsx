@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { CommitteeLogo } from "@/shared/brand/LogoComite";
+import { CommitteeLogo } from "@/shared/brand/CommitteeLogo";
 import { t } from "@/shared/copy/client";
 import { stripAccents } from "@/shared/lib/accents";
 import { AppLink as Link } from "@/shared/ui/AppLink";

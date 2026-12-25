@@ -3,7 +3,7 @@ import type { PublicPage } from "@/modules/content";
 import { t } from "@/shared/copy";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "./Afiche";
-import { Notice } from "./Aviso";
+import { Notice } from "./Notice";
 
 type Props = {
   page: PublicPage;

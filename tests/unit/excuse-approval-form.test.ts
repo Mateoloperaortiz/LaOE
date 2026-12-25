@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { RequestPanel } from "@/app/admin/solicitudes/_ui/PanelSolicitud";
+import { RequestPanel } from "@/app/admin/solicitudes/_ui/RequestPanel";
 import type { RequestView } from "@/modules/crm";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { elements } from "../helpers/react-tree";

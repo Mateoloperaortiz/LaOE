@@ -6,8 +6,8 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
-import { permissionLabel, TIMELINE_FILTERS, type TimelineFilterKey } from "./etiquetas";
 import { personHref } from "./person";
+import { permissionLabel, TIMELINE_FILTERS, type TimelineFilterKey } from "./person-tabs";
 
 /** Las propiedades de la ficha (ADR-169), un dato debajo del otro. */
 export function SummaryTab({

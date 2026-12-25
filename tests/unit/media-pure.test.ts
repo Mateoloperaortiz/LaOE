@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { MediaImage } from "@/modules/content/components/Imagen";
+import { MediaImage } from "@/modules/content/components/MediaImage";
 import {
   confirmablePurpose,
   DELIVERY,

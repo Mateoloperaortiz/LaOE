@@ -9,7 +9,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowLeftIcon } from "@/shared/ui/icons/ArrowLeftIcon";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "../../_ui/Afiche";
-import { Notice } from "../../_ui/Aviso";
+import { Notice } from "../../_ui/Notice";
 
 // El roster nunca se muestra (ADR-014).
 

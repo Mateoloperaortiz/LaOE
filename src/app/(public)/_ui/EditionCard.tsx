@@ -1,9 +1,9 @@
 import type { PublicEdition } from "@/modules/events";
 import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
+import { CardLink } from "./CardLink";
 import { EditionWhenWhere } from "./EditionWhenWhere";
-import { CardLink } from "./EnlaceTarjeta";
-import { editionPath, isPastEdition } from "./eventos";
+import { editionPath, isPastEdition } from "./event-covers";
 
 /** Si la edición ya pasó o está por venir. */
 export function EditionStatus({ past }: { past: boolean }) {

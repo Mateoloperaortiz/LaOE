@@ -6,7 +6,7 @@ import { loadHostMode } from "@/app/_reads/occasion-console";
 import { FoundPeople } from "@/app/admin/_kit/FoundPeople";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { getOccasion, type listCheckIns } from "@/modules/participation";
-import { QrReader } from "@/modules/participation/components/LectorCarnet";
+import { QrReader } from "@/modules/participation/components/QrReader";
 import { type getPeopleByIds, personNameOf, type searchMembersByName } from "@/modules/people";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";

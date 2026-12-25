@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SelectField } from "@/app/admin/_kit/fields";
 import { memberOptions } from "@/app/admin/_kit/members";
 import type { BaseRow, StaffRow, SupportRow } from "@/modules/competition";
-import { ImportStaff } from "@/modules/competition/components/ImportarPersonal";
+import { ImportStaff } from "@/modules/competition/components/ImportStaff";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { importStaffAction } from "../actions";

@@ -15,9 +15,9 @@ import {
   removeMemberAs,
   setEvaluatorsAs,
 } from "@/modules/permanence";
-import type { ImportState } from "@/modules/permanence/components/ImportadorGrupo";
+import type { ImportState } from "@/modules/permanence/components/GroupImporter";
 import { t } from "@/shared/copy";
-import type { AddMemberOutcome } from "./alta";
+import type { AddMemberOutcome } from "./add-member-notice";
 
 // Operar un grupo (ADR-036): el líder del grupo o ADMIN agrega y quita miembros e importa desde
 // CSV; los evaluadores los fija ADMIN.

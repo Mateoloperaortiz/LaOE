@@ -4,10 +4,10 @@
 // ninguna redacción: un texto de docs/14-copy-y-textos.md cambia sin tocar esta tabla.
 import { CALENDAR_LAYERS } from "@/app/admin/_kit/calendar-grid";
 import { DESK_DATE_KINDS, DESK_SECTIONS } from "@/app/admin/_kit/desk-items";
-import { AVAL_KINDS } from "@/app/admin/avales/_ui/kinds";
+import { APPROVAL_KINDS } from "@/app/admin/avales/_ui/kinds";
 import { areaLabel } from "@/app/admin/comites/[slug]/_ui/Areas";
 import { INVENTORY_TABS } from "@/app/admin/inventario/_ui/tabs";
-import { END_REASONS, TABS, TIMELINE_FILTERS } from "@/app/admin/personas/[id]/_ui/etiquetas";
+import { END_REASONS, TABS, TIMELINE_FILTERS } from "@/app/admin/personas/[id]/_ui/person-tabs";
 import { TODO_KINDS } from "@/app/app/_ui/today-items";
 import { BOARDS, HREFS } from "@/app/app/gh-points/point-routes";
 import { CHALLENGE_FILTER_KEYS } from "@/app/app/gh-points/retos/challenge-filters";
@@ -214,7 +214,7 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-133",
-    order: "SECCIONES",
+    order: "SECTION_IDS",
     positions: {
       "mis-datos": 0,
       notificaciones: 1,
@@ -238,8 +238,8 @@ export const PAIRS: readonly LabelPair[] = [
     label: LABELS.memberStatus,
     copies: [
       "src/modules/people/admin.ts",
-      "src/modules/permanence/components/Desglose.tsx",
-      "src/app/app/_ui/PersonaTarjeta.tsx",
+      "src/modules/permanence/components/PermanenceBreakdown.tsx",
+      "src/app/app/_ui/PersonCard.tsx",
       "src/modules/crm/jobs.ts",
     ],
   },
@@ -354,7 +354,7 @@ export const PAIRS: readonly LabelPair[] = [
     order: "OCCASION_KINDS",
     positions: { ACTIVITY: 0, ASSEMBLY: 1, EDITION_SESSION: 2 },
     canonical: OCCASION_KINDS,
-    copies: ["src/app/admin/permanencia/_ui/reglas.ts"],
+    copies: ["src/app/admin/permanencia/_ui/rule-form.ts"],
   },
   {
     code: "T-565",
@@ -467,7 +467,7 @@ export const PAIRS: readonly LabelPair[] = [
     order: "CONDITIONS",
     positions: { ACTIVE: 0, NEW: 1, PROBATION: 2, TRANSFER: 3 },
     copies: [
-      "src/modules/permanence/components/Desglose.tsx",
+      "src/modules/permanence/components/PermanenceBreakdown.tsx",
       "src/modules/permanence/admin.ts",
       "src/app/admin/permanencia/_ui/compliance.ts",
     ],
@@ -478,7 +478,7 @@ export const PAIRS: readonly LabelPair[] = [
     positions: { CONTINUES: 0, PROBATION: 1, EXIT_COMMITTEE: 2, EXIT_OE: 3 },
     copies: [
       "src/app/admin/permanencia/cierre/_ui/decisions.ts",
-      "src/app/admin/personas/[id]/_ui/TabPermanencia.tsx",
+      "src/app/admin/personas/[id]/_ui/PermanenceTab.tsx",
       "src/modules/crm/jobs.ts",
     ],
   },
@@ -997,7 +997,7 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-5084",
-    order: "AVAL_KINDS",
+    order: "APPROVAL_KINDS",
     positions: {
       EVENT: 0,
       SANCTION: 1,
@@ -1009,7 +1009,7 @@ export const PAIRS: readonly LabelPair[] = [
       CREATIVE: 7,
       ORDINARY: 8,
     },
-    canonical: AVAL_KINDS,
+    canonical: APPROVAL_KINDS,
   },
   {
     code: "T-5663",
@@ -1180,7 +1180,7 @@ export const PAIRS: readonly LabelPair[] = [
     order: "LOAN_PURPOSES",
     positions: { COMMITTEE_EVENT: 0, MACROEVENT: 1, OTHER: 2, EXCEPTION: 3 },
     canonical: LOAN_PURPOSES,
-    copies: ["src/app/app/inventario/_ui/Carrito.tsx"],
+    copies: ["src/app/app/inventario/_ui/LoanCart.tsx"],
   },
 ];
 
@@ -1239,7 +1239,7 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     code: "T-585",
     order: "COUNTER_ORDER",
     positions: { APPROVED: 0, PENDING: 1, REJECTED: 2, CANCELLED: 3 },
-    copies: ["src/modules/participation/components/ConsolaEnVivo.tsx"],
+    copies: ["src/modules/participation/components/LiveConsole.tsx"],
   },
   {
     code: "T-639",
@@ -1353,14 +1353,14 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     order: "ATTENDANCE_EXTENTS",
     positions: { FULL: 0, PARTIAL: 1 },
     canonical: ATTENDANCE_EXTENTS,
-    copies: ["src/modules/participation/components/ConsolaEnVivo.tsx"],
+    copies: ["src/modules/participation/components/LiveConsole.tsx"],
   },
   {
     code: "T-3579",
     order: "ATTENDANCE_LISTS",
     positions: { FIRST: 0, SECOND: 1 },
     canonical: ATTENDANCE_LISTS,
-    copies: ["src/modules/participation/components/ConsolaEnVivo.tsx"],
+    copies: ["src/modules/participation/components/LiveConsole.tsx"],
   },
   {
     code: "T-3582",
@@ -1426,7 +1426,7 @@ export const DOMAIN_REASONS: {
 } = {
   code: "T-801",
   order: "DECISIONS",
-  file: "src/app/admin/personas/[id]/_ui/TabPermanencia.tsx",
+  file: "src/app/admin/personas/[id]/_ui/PermanenceTab.tsx",
   pieces: 6,
   positions: { CONTINUES: 0, PROBATION: 1, EXIT_COMMITTEE: 2 },
   read: "reasonLabels[decision.proposalReason]",
@@ -1472,7 +1472,7 @@ export const UNDONE_UNEVEN_PAIRS: readonly {
   {
     code: "T-566",
     order: "CATEGORIES",
-    file: "src/app/admin/permanencia/_ui/reglas.ts",
+    file: "src/app/admin/permanencia/_ui/rule-form.ts",
     by: "OCCASION_CATEGORIES",
     canonical: OCCASION_CATEGORIES,
     positions: {
@@ -1534,7 +1534,7 @@ export const ZIP_PAIRS: readonly { key: string; order: string; code: ListCode; o
   { key: "fields", order: "FIELD_KEYS", code: "T-427", own: false },
 ];
 
-const BREAKDOWN_FILE = "src/modules/permanence/components/Desglose.tsx";
+const BREAKDOWN_FILE = "src/modules/permanence/components/PermanenceBreakdown.tsx";
 const CHALLENGE_CARD = "src/modules/participation/components/ChallengeCard.tsx";
 
 /** Los cinco sitios que escribían el orden en el subíndice de la lectura (`lista[["A", "B"].indexOf(`)
@@ -1553,7 +1553,7 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
     { file: BREAKDOWN_FILE, order: "ASSEMBLY_KINDS", code: "T-546", own: false },
     { file: BREAKDOWN_FILE, order: "MEMBER_STATUSES", code: "T-381", own: true },
     {
-      file: "src/modules/permanence/components/TablaReglas.tsx",
+      file: "src/modules/permanence/components/RulesTable.tsx",
       order: "APPLIES_TO",
       code: "T-717",
       own: false,
@@ -1626,14 +1626,14 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
     },
     // Las categorías del formulario de reglas: un par de largo distinto que la migración deshizo.
     {
-      file: "src/app/admin/permanencia/_ui/reglas.ts",
+      file: "src/app/admin/permanencia/_ui/rule-form.ts",
       order: "OCCASION_CATEGORIES",
       code: "T-566",
       own: false,
     },
     // Los contadores de la consola en vivo: recibían la lista por props y la recorrían por índice.
     {
-      file: "src/modules/participation/components/ConsolaEnVivo.tsx",
+      file: "src/modules/participation/components/LiveConsole.tsx",
       order: "COUNTER_ORDER",
       code: "T-585",
       own: true,
@@ -1678,12 +1678,12 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
     },
     {
       file: "src/app/app/ajustes/page.tsx",
-      order: "SECCIONES",
+      order: "SECTION_IDS",
       code: "T-133",
       own: true,
     },
     {
-      file: "src/app/app/_ui/PersonaTarjeta.tsx",
+      file: "src/app/app/_ui/PersonCard.tsx",
       order: "STATUS_CODES",
       code: "T-381",
       own: true,

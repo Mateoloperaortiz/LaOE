@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
 import { loadPermanence } from "@/app/_reads/permanence";
 import { requireActor } from "@/modules/identity";
-import { PermanenceBreakdown } from "@/modules/permanence/components/Desglose";
+import { PermanenceBreakdown } from "@/modules/permanence/components/PermanenceBreakdown";
 import { hasProjection, visibleNotices } from "@/modules/permanence/components/projection";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { EmptyMessage } from "../_ui/EmptyMessage";
 import { NoTerm } from "../_ui/NoTerm";
 import { TermForm } from "../_ui/TermForm";
-import { EmptyMessage } from "../_ui/Vacio";
 import { History } from "./_ui/History";
 import { Notices } from "./_ui/Notices";
 import { PendingSteps } from "./_ui/PendingSteps";
-import { PermanenceRoute } from "./_ui/Ruta";
+import { PermanenceRoute } from "./_ui/PermanenceRoute";
 import { Sanctions } from "./_ui/Sanctions";
 
 // Permanencia del miembro (ADR-036): el resultado por comité se calcula en vivo mientras el semestre

@@ -1,6 +1,6 @@
 import type { listRequestsByPerson } from "@/modules/crm";
 import { t } from "@/shared/copy";
-import { EmptyMessage } from "../../_ui/Vacio";
+import { EmptyMessage } from "../../_ui/EmptyMessage";
 import { RequestCard } from "./RequestCard";
 
 export function RequestHistory({

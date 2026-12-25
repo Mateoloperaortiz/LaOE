@@ -9,8 +9,8 @@ import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
-import { PersonCard, roleInCommittee } from "../../_ui/PersonaTarjeta";
-import { EmptyMessage } from "../../_ui/Vacio";
+import { EmptyMessage } from "../../_ui/EmptyMessage";
+import { PersonCard, roleInCommittee } from "../../_ui/PersonCard";
 
 // Comité interno (06-mapa-del-sitio.md): presentación, contacto y quiénes están este semestre, con la
 // dirección primero. Sin correos ni celulares.

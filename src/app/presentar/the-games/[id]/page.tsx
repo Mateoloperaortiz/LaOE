@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requireCompetitionStaff } from "@/app/_authz/competition";
 import { listStandings } from "@/modules/competition";
-import { LiveStandings } from "@/modules/competition/components/TablaEnVivo";
+import { LiveStandings } from "@/modules/competition/components/LiveStandings";
 import { tList } from "@/shared/copy";
 
 // La tabla de The Games en el proyector (ADR-181): para el personal de la competencia, en vivo.

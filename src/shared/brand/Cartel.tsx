@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CommitteeLogo } from "./LogoComite";
+import { CommitteeLogo } from "./CommitteeLogo";
 import { DecorativeIsotype } from "./LogoOE";
 
 export type CartelVariant = "paper" | "azul" | "amarillo" | "naranja" | "navy";

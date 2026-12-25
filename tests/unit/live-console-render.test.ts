@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { liveConsoleLabels } from "@/modules/participation/admin";
-import { LiveConsole, type LiveData } from "@/modules/participation/components/ConsolaEnVivo";
+import { LiveConsole, type LiveData } from "@/modules/participation/components/LiveConsole";
 import { tList } from "@/shared/copy";
 
 // Lo que la consola en vivo de una ocasión dibuja con las etiquetas que le llegan por props

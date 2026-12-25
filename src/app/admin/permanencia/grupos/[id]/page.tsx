@@ -5,7 +5,7 @@ import { single } from "@/app/_lib/search";
 import { GroupKindBadge } from "@/app/admin/permanencia/_ui/groups";
 import { searchMembersByName } from "@/modules/people";
 import { getGroupDetail } from "@/modules/permanence";
-import { GroupImporter } from "@/modules/permanence/components/ImportadorGrupo";
+import { GroupImporter } from "@/modules/permanence/components/GroupImporter";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
@@ -17,7 +17,7 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { EvaluatorsSection } from "./_ui/Evaluators";
 import { Candidates, MembersTable } from "./_ui/Members";
 import { importAction } from "./actions";
-import { addMemberNotice } from "./alta";
+import { addMemberNotice } from "./add-member-notice";
 
 // Detalle de un grupo de trabajo (ADR-036): miembros por nombre o por CSV, evaluadores (solo ADMIN)
 // y el estado de cada evaluación. El líder del grupo lo opera sin ver correos.

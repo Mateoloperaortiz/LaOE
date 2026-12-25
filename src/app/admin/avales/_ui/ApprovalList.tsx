@@ -5,8 +5,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
-import { APPROVAL_TONE, RiskBadge } from "../../_kit/aval";
-import { AVAL_KINDS, approvalParam } from "./kinds";
+import { APPROVAL_TONE, RiskBadge } from "../../_kit/event-approval";
+import { APPROVAL_KINDS, approvalParam } from "./kinds";
 import type { ApprovalRow } from "./rows";
 
 export function StatusBadge({ status, label }: { status: ApprovalRow["status"]; label: string }) {
@@ -26,7 +26,7 @@ export function ApprovalList({
   rows: ApprovalRow[];
   isSelected: (row: ApprovalRow) => boolean;
 }) {
-  const kinds = tLabels("T-5084", AVAL_KINDS);
+  const kinds = tLabels("T-5084", APPROVAL_KINDS);
   const [subject, kind, , date, status, risk] = tList("T-5101");
   return (
     <div className="flex min-w-0 flex-col gap-3">

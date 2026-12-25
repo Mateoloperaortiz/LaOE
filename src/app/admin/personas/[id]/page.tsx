@@ -30,20 +30,20 @@ import { getPrivacyPolicyState } from "@/modules/system";
 import { listAllTerms, type TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { MAIN_KINDS, TABS, type Tab, TIMELINE_FILTERS, tabLabels } from "./_ui/etiquetas";
-import { ActivePanel } from "./_ui/Paneles";
+import { ActivePanel } from "./_ui/ActivePanel";
+import { CommunicationsTab } from "./_ui/CommunicationsTab";
+import { PersonalDataTab } from "./_ui/DetailsTab";
+import { FormsTab } from "./_ui/FormsTab";
+import { MembershipTab } from "./_ui/MembershipTab";
+import { ParticipationTab } from "./_ui/ParticipationTab";
+import { PermanenceTab } from "./_ui/PermanenceTab";
 import { PersonHeader } from "./_ui/PersonHeader";
 import { PersonTabs } from "./_ui/PersonTabs";
 import { fullName, personHref } from "./_ui/person";
-import { CommunicationsTab } from "./_ui/TabComunicaciones";
-import { PersonalDataTab } from "./_ui/TabDatos";
-import { FormsTab } from "./_ui/TabFormularios";
-import { MembershipTab } from "./_ui/TabMembresia";
-import { ParticipationTab } from "./_ui/TabParticipacion";
-import { PermanenceTab } from "./_ui/TabPermanencia";
-import { RequestsTab } from "./_ui/TabSolicitudes";
+import { MAIN_KINDS, TABS, type Tab, TIMELINE_FILTERS, tabLabels } from "./_ui/person-tabs";
+import { RequestsTab } from "./_ui/RequestsTab";
 import { RecentActivity, SummaryTab, TimelineTab } from "./_ui/Tabs";
-import { TasksTab } from "./_ui/TabTareas";
+import { TasksTab } from "./_ui/TasksTab";
 
 // Persona 360 (02-crm.md, ADR-034): UI a medida con pestañas por URL y acciones en panel lateral.
 

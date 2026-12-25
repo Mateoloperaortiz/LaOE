@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { requireActor } from "@/modules/identity";
-import { CheckInReader } from "@/modules/participation/components/LectorAsistencia";
+import { CheckInReader } from "@/modules/participation/components/CheckInReader";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { buttonClass } from "@/shared/ui/Button";

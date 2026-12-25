@@ -18,9 +18,9 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { EmptyMessage } from "../../_ui/EmptyMessage";
 import { NoTerm } from "../../_ui/NoTerm";
 import { Section } from "../../_ui/Section";
-import { EmptyMessage } from "../../_ui/Vacio";
 import { requireGamification } from "../_ui/require-gamification";
 import { setBoosterTargetAction } from "./actions";
 

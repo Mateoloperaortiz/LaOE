@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { Sanctions } from "@/app/admin/personas/[id]/_ui/Sanciones";
+import { Sanctions } from "@/app/admin/personas/[id]/_ui/Sanctions";
 import type { SanctionView } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";

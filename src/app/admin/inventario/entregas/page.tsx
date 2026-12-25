@@ -7,7 +7,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { buttonClass } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/States";
 import { ResultBanner } from "../../_kit/ResultBanner";
-import { ReservationBadge } from "../_ui/estado";
+import { ReservationBadge } from "../_ui/reservation-status";
 import { HandoverConsole } from "./_ui/HandoverConsole";
 import { checkoutAction, recordIncidentAction, returnAction } from "./actions";
 

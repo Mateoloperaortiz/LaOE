@@ -27,7 +27,7 @@ import {
   THE_GAMES_ROLE_CODE,
   validateSchedule,
 } from "@/modules/competition";
-import { AutoRefresh } from "@/modules/competition/components/Actualizador";
+import { AutoRefresh } from "@/modules/competition/components/AutoRefresh";
 import { listFormOptions } from "@/modules/forms";
 import { type Actor, listPeopleWithPassword } from "@/modules/identity";
 import { isMacroeventDirector, listActiveMemberRefs } from "@/modules/people";

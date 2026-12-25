@@ -51,7 +51,7 @@ async function shown(publicId: string, result: string) {
     // El sello llega solo o dentro del momento de marca (ADR-160), que lo envuelve.
     seal: all.some(
       (item) =>
-        typeof item.type === "function" && ["SelloOE", "MomentoExito"].includes(item.type.name),
+        typeof item.type === "function" && ["SelloOE", "SuccessMoment"].includes(item.type.name),
     ),
   };
 }

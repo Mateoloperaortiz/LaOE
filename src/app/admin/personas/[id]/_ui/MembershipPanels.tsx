@@ -28,9 +28,9 @@ import {
   setCommitteesAction,
   setProbationAction,
 } from "../actions";
-import { END_REASONS } from "./etiquetas";
 import { type PanelFrame, PersonPanel } from "./PersonPanel";
 import { fullName, MAX_COMMITTEES, type Person } from "./person";
+import { END_REASONS } from "./person-tabs";
 
 type Membership = NonNullable<Person360["membership"]>;
 

@@ -10,7 +10,7 @@ import {
   type PowerBoardUse,
   powerName,
 } from "@/modules/competition";
-import { ImportSheet } from "@/modules/competition/components/ImportarHoja";
+import { ImportSheet } from "@/modules/competition/components/ImportSheet";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatTime } from "@/shared/lib/dates";

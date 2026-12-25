@@ -1,7 +1,7 @@
 import type { Notice } from "@/modules/permanence";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { asksForEvaluation, isUrgentNotice, noticeKey, noticeText } from "../../_ui/avisos";
+import { asksForEvaluation, isUrgentNotice, noticeKey, noticeText } from "../../_ui/notices";
 
 /** El cierre no se avisa acá: la página ya muestra el resultado. */
 export function Notices({

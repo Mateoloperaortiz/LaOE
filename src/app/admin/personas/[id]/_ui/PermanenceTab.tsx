@@ -10,7 +10,7 @@ import {
   loadRules,
   resultEvaluatorIds,
 } from "@/modules/permanence";
-import { PermanenceBreakdown } from "@/modules/permanence/components/Desglose";
+import { PermanenceBreakdown } from "@/modules/permanence/components/PermanenceBreakdown";
 import type { TermRow } from "@/modules/terms";
 import { AdminBlock } from "@/shared/admin-kit/AdminFields";
 import type { FilterOption } from "@/shared/admin-kit/types";

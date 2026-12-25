@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { loadCommitteeWall } from "@/app/_reads/committee";
 import { requireActor } from "@/modules/identity";
-import { MomentoExito } from "@/shared/brand";
+import { SuccessMoment } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { GoalProgress } from "../../../_ui/GoalProgress";
@@ -49,7 +49,7 @@ export default async function CommitteeWallPage({
             {goals.map((goal) => (
               <li key={goal.id} className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4">
                 <GoalProgress goal={goal} />
-                {goal.done ? <MomentoExito momentKey={`meta:${goal.id}`} size="md" /> : null}
+                {goal.done ? <SuccessMoment momentKey={`meta:${goal.id}`} size="md" /> : null}
               </li>
             ))}
           </ul>

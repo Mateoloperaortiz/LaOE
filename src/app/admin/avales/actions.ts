@@ -21,7 +21,7 @@ import {
 } from "@/modules/finance";
 import { decideCandidacyAs, decideSanctionAs } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { AVAL_KINDS, approvalParam } from "./_ui/kinds";
+import { APPROVAL_KINDS, approvalParam } from "./_ui/kinds";
 
 // Decidir un aval (ADR-195). El dominio comprueba que quien decide tenga el cargo; la acción solo
 // lee el formulario y vuelve a la pantalla con el aval abierto y lo que pasó.
@@ -55,7 +55,7 @@ const DECIDE = {
 };
 
 export async function decideApprovalAction(formData: FormData): Promise<void> {
-  const kind = AVAL_KINDS.find((value) => value === formText(formData, "tipo"));
+  const kind = APPROVAL_KINDS.find((value) => value === formText(formData, "tipo"));
   if (!kind) {
     await requireAreaContext(PAGE);
     redirect(PAGE);

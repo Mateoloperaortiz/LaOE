@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { type MatchupView, type Outcome, outcomeLabel, type TeamRow } from "@/modules/competition";
-import { Countdown } from "@/modules/competition/components/Cronometro";
+import { Countdown } from "@/modules/competition/components/Countdown";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";

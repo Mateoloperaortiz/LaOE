@@ -10,7 +10,7 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice } from "@/shared/ui/Notice";
 import { PageHeader } from "../_ui/PageHeader";
-import { roleInCommittee } from "../_ui/PersonaTarjeta";
+import { roleInCommittee } from "../_ui/PersonCard";
 import { Wallets } from "./_ui/Wallets";
 
 // Carnet (ADR-034): un QR con el token firmado de 24 horas, que lee la consola del anfitrión.

@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { requireCompetitionStaff } from "@/app/_authz/competition";
 import { single } from "@/app/_lib/search";
 import { judgeView } from "@/modules/competition";
-import { AutoRefresh } from "@/modules/competition/components/Actualizador";
+import { AutoRefresh } from "@/modules/competition/components/AutoRefresh";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
