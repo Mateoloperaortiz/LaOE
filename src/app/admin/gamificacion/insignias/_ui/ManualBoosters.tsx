@@ -105,12 +105,6 @@ export function GrantBoosterForm({
   );
 }
 
-function originText(origin: TermBooster["origin"]): string {
-  if (origin?.kind === "ACHIEVEMENT") return t("T-2467", { origen: origin.label });
-  if (origin?.kind === "MANUAL") return t("T-2468", { motivo: origin.reason });
-  return "—";
-}
-
 export function BoosterTable({
   termId,
   boosters,
@@ -145,7 +139,7 @@ export function BoosterTable({
               <td className="py-2 pr-4">{boosterName(item.kind)}</td>
               <td className="py-2 pr-4">{states[item.state] ?? item.state}</td>
               <td className="py-2 pr-4">{formatDate(item.expiresAt)}</td>
-              <td className="py-2 pr-4">{originText(item.origin)}</td>
+              <td className="py-2 pr-4">{boosterOriginText(item) ?? "—"}</td>
               <td className="py-2">
                 {item.state === "AVAILABLE" ? (
                   <ActionForm action={revokeBoosterAction} className="flex items-center gap-2">

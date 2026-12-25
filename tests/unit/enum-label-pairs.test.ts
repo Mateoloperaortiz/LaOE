@@ -300,11 +300,11 @@ describe("los pares de largo distinto que la migración deshizo", () => {
 });
 
 describe("las constantes que guardan la posición de cada valor", () => {
-  it("son cinco en cinco archivos, con cinco lecturas, y en dos la tupla de la lista no cuida el largo", () => {
-    expect(INDEX_PAIRS).toHaveLength(5);
-    expect(new Set(INDEX_PAIRS.map((pair) => pair.file)).size).toBe(5);
-    expect(INDEX_PAIRS.flatMap((pair) => pair.reads)).toHaveLength(5);
-    expect(INDEX_PAIRS.filter((pair) => !pair.literal)).toHaveLength(2);
+  it("son tres en tres archivos, con tres lecturas, y en una la tupla de la lista no cuida el largo", () => {
+    expect(INDEX_PAIRS).toHaveLength(3);
+    expect(new Set(INDEX_PAIRS.map((pair) => pair.file)).size).toBe(3);
+    expect(INDEX_PAIRS.flatMap((pair) => pair.reads)).toHaveLength(3);
+    expect(INDEX_PAIRS.filter((pair) => !pair.literal)).toHaveLength(1);
   });
 
   it.each(
@@ -364,14 +364,13 @@ describe("las constantes que guardan la posición de cada valor", () => {
     }
   });
 
-  it("dos tienen menos valores que piezas trae su lista: con ellas se cuentan los pares de largo distinto que quedan y los que la migración deshizo", () => {
+  it("una tiene menos valores que piezas trae su lista: con ella se cuentan los pares de largo distinto que quedan y los que la migración deshizo", () => {
     const uneven = INDEX_PAIRS.filter((pair) => Object.keys(pair.positions).length !== pair.pieces);
     expect(uneven.map(named)).toEqual([
-      "T-2473 × FAMILY_INDEX de src/app/app/gh-points/coleccion/_ui/FamilySection.tsx",
       "T-2511 × STATE_INDEX de src/app/admin/gamificacion/campanas/page.tsx",
     ]);
     // Eran cuatro con el de T-801, que dejó la pestaña de permanencia (ADR-128).
-    expect(UNEVEN_PAIRS.length + uneven.length).toBe(2);
+    expect(UNEVEN_PAIRS.length + uneven.length).toBe(1);
     expect(UNDONE_UNEVEN_PAIRS).toHaveLength(2);
   });
 });

@@ -1745,16 +1745,6 @@ export type IndexPair = {
  * sitios: ningún ticket de la migración las toca.
  */
 export const INDEX_PAIRS: readonly IndexPair[] = [
-  // Cuatro familias para cinco piezas: la quinta, las ediciones especiales, la lee `SpecialBadges`.
-  {
-    code: "T-2473",
-    order: "FAMILY_INDEX",
-    file: "src/app/app/gh-points/coleccion/_ui/FamilySection.tsx",
-    positions: { EN_PARCHE: 0, EXPLORADOR: 1, RELAMPAGO: 2, PALABRA_A_PALABRA: 3 },
-    pieces: 5,
-    reads: ['tList("T-2473")[FAMILY_INDEX[family.family]] ?? family.family'],
-    literal: false,
-  },
   // T-493 no tiene otro par: el único orden de los estados de una importación es esta constante.
   {
     code: "T-493",
@@ -1776,15 +1766,6 @@ export const INDEX_PAIRS: readonly IndexPair[] = [
     pieces: 5,
     list: 'const stateLabels = tList("T-2511");',
     reads: ["stateLabels[STATE_INDEX[campaign.state]]"],
-    literal: true,
-  },
-  {
-    code: "T-2409",
-    order: "KIND_INDEX",
-    file: "src/app/app/gh-points/retos/[id]/page.tsx",
-    positions: { PRESENTIAL: 0, TRIVIA: 1, EVIDENCE: 2 },
-    pieces: 3,
-    reads: ['tList("T-2409")[KIND_INDEX[challenge.kind]]'],
     literal: true,
   },
   // T-3207 tampoco tiene otro par, y su lectura no tiene respaldo.

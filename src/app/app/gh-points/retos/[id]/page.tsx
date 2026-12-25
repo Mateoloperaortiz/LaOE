@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { loadChallengeBoosters } from "@/app/_reads/points";
 import { requireActor } from "@/modules/identity";
-import { challengePrize, getChallengeForMember } from "@/modules/participation";
+import { CHALLENGE_KINDS, challengePrize, getChallengeForMember } from "@/modules/participation";
 import { getCurrentTerm } from "@/modules/terms";
 import { Cartel, Insignia } from "@/shared/brand";
-import { t, tList } from "@/shared/copy";
+import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
@@ -15,8 +15,6 @@ import { BoosterSelector } from "./_ui/BoosterSelector";
 import { ChallengeAction } from "./_ui/ChallengeAction";
 
 export const metadata: Metadata = { title: t("T-2406") };
-
-const KIND_INDEX = { PRESENTIAL: 0, TRIVIA: 1, EVIDENCE: 2 } as const;
 
 export default async function ChallengeDetailPage({
   params,
@@ -36,7 +34,6 @@ export default async function ChallengeDetailPage({
   if (!challenge) {
     notFound();
   }
-  const kindLabel = tList("T-2409")[KIND_INDEX[challenge.kind]];
   const { available, targeted } = await loadChallengeBoosters(actor.personId, challenge);
 
   return (
@@ -44,7 +41,7 @@ export default async function ChallengeDetailPage({
       <Cartel
         variant="azul"
         level="h1"
-        eyebrow={kindLabel}
+        eyebrow={tLabels("T-2409", CHALLENGE_KINDS)[challenge.kind]}
         title={challenge.title}
         subtitle={`${t("T-2412", { fecha: formatDateTime(challenge.closesAt) })} · ${t("T-2413", { n: challengePrize(challenge) })}`}
         element={null}
