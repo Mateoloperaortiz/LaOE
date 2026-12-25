@@ -27,7 +27,7 @@ interface TimelineBar {
   /** Cuántas columnas ocupa, al menos una. */
   span: number;
   lane: number;
-  tone: "exito" | "info" | "error";
+  tone: "success" | "info" | "error";
 }
 
 export interface TimelineRow {
@@ -80,7 +80,7 @@ function barFor(
     endsAt: reservation.endsAt,
     start,
     span: Math.max(1, end - start + 1),
-    tone: out ? (reservation.overdue ? "error" : "info") : "exito",
+    tone: out ? (reservation.overdue ? "error" : "info") : "success",
   };
 }
 

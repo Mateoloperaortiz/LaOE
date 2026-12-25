@@ -67,7 +67,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/cotizacio
       {error ? (
         <Banner tone="error" title={error} />
       ) : saved ? (
-        <Banner tone="exito" title={saved} />
+        <Banner tone="success" title={saved} />
       ) : null}
       {data.assignments ? (
         <Companions assignments={data.assignments} />

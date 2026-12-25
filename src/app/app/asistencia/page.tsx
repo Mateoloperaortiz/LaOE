@@ -54,7 +54,7 @@ export default async function AttendancePage() {
           {carnetTitle}
         </h2>
         <p className="text-secundario text-tinta-secundaria">{carnetText}</p>
-        <Link href="/app/carnet" className={buttonClass({ variant: "secundaria" })}>
+        <Link href="/app/carnet" className={buttonClass({ variant: "secondary" })}>
           {carnetLink}
         </Link>
       </section>

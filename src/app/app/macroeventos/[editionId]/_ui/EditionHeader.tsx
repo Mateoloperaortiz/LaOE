@@ -22,7 +22,7 @@ export function EditionHeader({
     <>
       <Link
         href="/app/macroeventos"
-        className={buttonClass({ variant: "enlace", className: "self-start" })}
+        className={buttonClass({ variant: "link", className: "self-start" })}
       >
         {back}
       </Link>

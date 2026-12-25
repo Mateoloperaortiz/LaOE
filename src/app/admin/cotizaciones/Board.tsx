@@ -223,7 +223,7 @@ export function QuoteBoard({ data, query }: { data: QuoteWorkspace; query: Searc
   return (
     <>
       <BoardHeader back={back} canSubmit={canSubmit} available={available} committee={committee} />
-      {editId && !previous ? <Banner tone="aviso" title={t("T-5681")} /> : null}
+      {editId && !previous ? <Banner tone="warning" title={t("T-5681")} /> : null}
       <QuoteFilters key={back} data={data} filters={filters} matchCount={matches.length} />
       {matches.length === 0 ? <p className="text-tinta-suave">{t("T-5676")}</p> : null}
       {[...groupBy(matches, (item) => `${item.eventId}:${item.lineId}`)].map(([key, items]) => (

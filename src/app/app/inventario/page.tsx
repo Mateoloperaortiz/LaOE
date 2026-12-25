@@ -78,14 +78,14 @@ function Header({ canManage, canOperate }: { canManage: boolean; canOperate: boo
       {canManage || canOperate ? (
         <div className="flex flex-wrap gap-2">
           {canManage ? (
-            <Link href="/admin/inventario" className={buttonClass({ variant: "secundaria" })}>
+            <Link href="/admin/inventario" className={buttonClass({ variant: "secondary" })}>
               {t("T-4303")}
             </Link>
           ) : null}
           {canOperate ? (
             <Link
               href="/admin/inventario/entregas"
-              className={buttonClass({ variant: "secundaria" })}
+              className={buttonClass({ variant: "secondary" })}
             >
               {t("T-4301")}
             </Link>
@@ -145,10 +145,10 @@ export default async function InventoryPage({ searchParams }: PageProps<"/app/in
       {error ? (
         <Banner tone="error" title={error} />
       ) : saved ? (
-        <Banner tone="exito" title={saved} />
+        <Banner tone="success" title={saved} />
       ) : null}
       {!hasCard ? (
-        <Banner tone="aviso" title={t("T-4104")}>
+        <Banner tone="warning" title={t("T-4104")}>
           <Link href="/app/ajustes#cardUid" className="font-semibold">
             {t("T-4105")}
           </Link>

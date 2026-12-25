@@ -65,7 +65,7 @@ describe("selección y atajos de una lista", () => {
 });
 
 describe("WorkTable", () => {
-  const html = (density?: "comoda" | "compacta") =>
+  const html = (density?: "comfortable" | "compact") =>
     renderToStaticMarkup(
       createElement(WorkTable, {
         caption: "Personas de la vista",
@@ -99,7 +99,7 @@ describe("WorkTable", () => {
 
   it("las filas miden 40 px en la densidad cómoda y 32 px en la compacta", () => {
     expect(html()).toContain("[&amp;&gt;td]:h-10");
-    expect(html("compacta")).toContain("[&amp;&gt;td]:h-8");
+    expect(html("compact")).toContain("[&amp;&gt;td]:h-8");
   });
 
   it("cada fila lleva su casilla del formulario del lote, y la abierta se marca", () => {
@@ -147,7 +147,7 @@ describe("BatchBar", () => {
 
   it("los botones sobre la barra que flota tienen su propio aspecto", () => {
     expect(buttonClass({ onFloating: true })).toContain("bg-oe-paper");
-    expect(buttonClass({ onFloating: true, variant: "secundaria" })).toContain(
+    expect(buttonClass({ onFloating: true, variant: "secondary" })).toContain(
       "rgb(246_246_246/0.14)",
     );
     expect(buttonClass({ onFloating: true })).not.toContain("bg-accion ");
@@ -247,7 +247,7 @@ describe("campos de formulario", () => {
 describe("estados de una pantalla (R6-C)", () => {
   it("cargando se anuncia una vez, queda ocupado y guarda la forma de lo que viene", () => {
     const markup = renderToStaticMarkup(
-      LoadingState({ label: "Cargando la bandeja", shape: "tabla", rows: 3 }),
+      LoadingState({ label: "Cargando la bandeja", shape: "table", rows: 3 }),
     );
     expect(markup).toContain('aria-busy="true"');
     expect(markup).toContain('<output class="sr-only">Cargando la bandeja</output>');

@@ -44,7 +44,7 @@ function TemplateForm({
           defaultValue={questions.join("\n")}
         />
       </Field>
-      <Button type="submit" variant="secundaria" area="operacion" className="self-start">
+      <Button type="submit" variant="secondary" area="operation" className="self-start">
         {save}
       </Button>
     </form>

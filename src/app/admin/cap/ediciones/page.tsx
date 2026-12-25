@@ -45,7 +45,7 @@ export default async function Page() {
             ),
             empalmes: `${row.delivered}/${row.total}`,
             estado: (
-              <Badge tone={row.closedAt ? "exito" : "neutral"}>
+              <Badge tone={row.closedAt ? "success" : "neutral"}>
                 {row.closedAt ? closed : open}
               </Badge>
             ),

@@ -20,8 +20,8 @@ const NEUTRALS = [
 ] as const;
 // Filas ficticias de una tabla de la Operación en densidad de escritorio (ADR-161).
 const DEMO_PEOPLE = [
-  ["Valeria Ochoa Restrepo", "GEMIS", "Activa", "exito"],
-  ["Santiago Restrepo Zapata", "A3 · GEMIS", "En prueba", "aviso"],
+  ["Valeria Ochoa Restrepo", "GEMIS", "Activa", "success"],
+  ["Santiago Restrepo Zapata", "A3 · GEMIS", "En prueba", "warning"],
   ["Juliana Zapata Arango", "GEMIS", "En licencia", "info"],
 ] as const;
 const TYPE_SCALE = [
@@ -44,8 +44,8 @@ function MemberSample() {
           actions={<Button>Registrar asistencia</Button>}
         />
         <div className="flex flex-wrap gap-2">
-          <Button variant="secundaria">Ver detalle</Button>
-          <Button variant="enlace">Cómo se calcula</Button>
+          <Button variant="secondary">Ver detalle</Button>
+          <Button variant="link">Cómo se calcula</Button>
         </div>
         <div className="flex flex-wrap gap-2">
           <Chip selected>Todo</Chip>
@@ -80,29 +80,29 @@ function OperationSample() {
           description="124 personas en esta vista"
           actions={
             <>
-              <Button area="operacion" variant="secundaria" size="compacto">
+              <Button area="operation" variant="secondary" size="compact">
                 Exportar
               </Button>
-              <Button area="operacion" size="compacto">
+              <Button area="operation" size="compact">
                 Importar roster
               </Button>
             </>
           }
         />
         <div className="flex flex-wrap gap-2">
-          <Chip area="operacion" selected>
+          <Chip area="operation" selected>
             Todas
           </Chip>
-          <Chip area="operacion">Nuevos sin activar</Chip>
-          <Chip area="operacion">En riesgo</Chip>
-          <Button area="operacion" variant="secundaria">
+          <Chip area="operation">Nuevos sin activar</Chip>
+          <Chip area="operation">En riesgo</Chip>
+          <Button area="operation" variant="secondary">
             Columnas
           </Button>
-          <Button area="operacion" disabled>
+          <Button area="operation" disabled>
             Activar seleccionadas
           </Button>
         </div>
-        <Surface variant="plana" className="overflow-hidden">
+        <Surface variant="flat" className="overflow-hidden">
           <ul className="list-none divide-y divide-linea-tenue p-0">
             {DEMO_PEOPLE.map(([name, committee, status, tone]) => (
               <li key={name} className="flex h-10 items-center gap-3 px-3">
@@ -114,11 +114,11 @@ function OperationSample() {
           </ul>
         </Surface>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Surface variant="plana" className="flex flex-col gap-1 p-4">
+          <Surface variant="flat" className="flex flex-col gap-1 p-4">
             <span className="cifra-resumen">128</span>
             <span className="text-secundario text-tinta-secundaria">GH Points en 2026-2</span>
           </Surface>
-          <Surface variant="plana" className="flex flex-col gap-1 bg-panel p-4">
+          <Surface variant="flat" className="flex flex-col gap-1 bg-panel p-4">
             <p className="titulo-tarjeta">Línea de tiempo</p>
             <p className="text-secundario text-tinta-secundaria">
               Título de tarjeta · 16/22, sobre el fondo de panel
@@ -172,18 +172,18 @@ export function FunctionalLayer() {
         <Banner tone="error" title="No se pudo guardar">
           Revisa la fecha de regreso: va desde mañana.
         </Banner>
-        <Banner tone="exito" title="Asistencia registrada">
+        <Banner tone="success" title="Asistencia registrada">
           Quedó en tu permanencia de GEMIS.
         </Banner>
-        <Banner tone="aviso" title="Te faltan dos reuniones">
+        <Banner tone="warning" title="Te faltan dos reuniones">
           Para alcanzar el 70 % antes del cierre.
         </Banner>
         <Banner tone="info">La convocatoria cierra el viernes.</Banner>
       </div>
       <div className="flex flex-wrap gap-2">
         <Badge>Borrador</Badge>
-        <Badge tone="exito">Activo</Badge>
-        <Badge tone="aviso">En prueba</Badge>
+        <Badge tone="success">Activo</Badge>
+        <Badge tone="warning">En prueba</Badge>
         <Badge tone="info">En licencia</Badge>
         <Badge tone="error">Rechazada</Badge>
       </div>

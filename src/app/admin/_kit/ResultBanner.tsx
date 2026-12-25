@@ -7,5 +7,5 @@ export function ResultBanner({ query }: { query: SearchParams }) {
   const error = single(query.error);
   if (error) return <Banner tone="error" title={error} />;
   if (single(query.guardado) !== "1") return null;
-  return <Banner tone="exito" title={t("T-4302")} />;
+  return <Banner tone="success" title={t("T-4302")} />;
 }

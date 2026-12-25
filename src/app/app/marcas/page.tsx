@@ -30,8 +30,8 @@ const [, , choose, all, filter, any, state] = tList("T-5581");
 const tones = {
   PENDING: "neutral",
   IN_PROGRESS: "info",
-  DELIVERED: "aviso",
-  CONFIRMED: "exito",
+  DELIVERED: "warning",
+  CONFIRMED: "success",
 } as const;
 
 export const metadata: Metadata = { title: t("T-5561") };
@@ -75,11 +75,11 @@ function BoardFilters({
           ))}
         </Select>
       </Field>
-      <Button variant="secundaria" type="submit">
+      <Button variant="secondary" type="submit">
         {filter}
       </Button>
       {(status || committeeId) && (
-        <AppLink href={path} className={buttonClass({ variant: "enlace" })}>
+        <AppLink href={path} className={buttonClass({ variant: "link" })}>
           {showAll}
         </AppLink>
       )}
@@ -194,7 +194,7 @@ export default async function BrandsPage({ searchParams }: PageProps<"/app/marca
   const id = single(query.id);
   const committeeId = single(query.nuevo);
   const backLink = (
-    <AppLink href={path} className={buttonClass({ variant: "enlace", className: "self-start" })}>
+    <AppLink href={path} className={buttonClass({ variant: "link", className: "self-start" })}>
       {back}
     </AppLink>
   );
@@ -207,7 +207,7 @@ export default async function BrandsPage({ searchParams }: PageProps<"/app/marca
       <div className="flex min-w-0 flex-col gap-4">
         {backLink}
         {error && <Banner tone="error" title={error} />}
-        {saved && <Banner tone="exito" title={t(saved === "alta" ? "T-5571" : "T-5572")} />}
+        {saved && <Banner tone="success" title={t(saved === "alta" ? "T-5571" : "T-5572")} />}
         <CommitmentDetail row={row} status={<StatusBadge status={row.status} />} />
       </div>
     );
@@ -220,7 +220,7 @@ export default async function BrandsPage({ searchParams }: PageProps<"/app/marca
         {backLink}
         <ScreenHeader title={create} description={options.committee.name} />
         {!options.liaisons.length || !options.marketing.length ? (
-          <Banner tone="aviso" title={t("T-5576")} />
+          <Banner tone="warning" title={t("T-5576")} />
         ) : (
           <BriefForm
             key={committeeId}

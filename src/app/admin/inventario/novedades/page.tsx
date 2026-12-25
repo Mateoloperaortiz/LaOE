@@ -68,7 +68,7 @@ export default async function InventoryIncidentsPage({
 }
 
 function IncidentBadge({ status }: { status: InventoryIncidentView["status"] }) {
-  const tone = { OPEN: "aviso", RESOLVED: "exito", REFERRED: "info" } as const;
+  const tone = { OPEN: "warning", RESOLVED: "success", REFERRED: "info" } as const;
   const labels = tLabels("T-4403", INVENTORY_INCIDENT_STATUSES);
   return (
     <Badge tone={tone[status]} className="whitespace-nowrap">
@@ -106,7 +106,7 @@ function IncidentPanel({ incident }: { incident: InventoryIncidentView }) {
           />
         </Field>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" name="intent" value="save" area="operacion">
+          <Button type="submit" name="intent" value="save" area="operation">
             {t("T-4342")}
           </Button>
           {referable ? (
@@ -114,8 +114,8 @@ function IncidentPanel({ incident }: { incident: InventoryIncidentView }) {
               type="submit"
               name="intent"
               value="resolve"
-              variant="secundaria"
-              area="operacion"
+              variant="secondary"
+              area="operation"
             >
               {t("T-4355")}
             </Button>
@@ -128,8 +128,8 @@ function IncidentPanel({ incident }: { incident: InventoryIncidentView }) {
           <p className="text-sm text-tinta-secundaria">{t("T-4402")}</p>
           <Button
             type="submit"
-            variant="secundaria"
-            area="operacion"
+            variant="secondary"
+            area="operation"
             disabled={!incident.management.trim()}
             className="self-start"
           >

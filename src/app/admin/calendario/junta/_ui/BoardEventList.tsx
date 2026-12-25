@@ -26,7 +26,7 @@ function BoardEventItem({
       <Badge tone="neutral">{areaLabel(row.area)}</Badge>
       {row.location ? <span className="text-tinta-secundaria">{row.location}</span> : null}
       {row.origin === "GOOGLE" ? <span className="text-tinta-secundaria">{fromGoogle}</span> : null}
-      {row.syncError && syncOn ? <Badge tone="aviso">{tList("T-5119")[3]}</Badge> : null}
+      {row.syncError && syncOn ? <Badge tone="warning">{tList("T-5119")[3]}</Badge> : null}
       {editable ? (
         <Link
           href={`/admin/calendario/junta?editar=${row.id}`}

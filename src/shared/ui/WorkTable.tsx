@@ -10,7 +10,7 @@ import { TableSelectAll } from "@/shared/ui/TableSelectAll";
 // JavaScript propio. «Seleccionar todas» sí lo usa.
 // La tabla no trae textos: todo llega por props.
 
-export type WorkTableDensity = "comoda" | "compacta";
+export type WorkTableDensity = "comfortable" | "compact";
 
 type WorkTableColumn = {
   key: string;
@@ -34,8 +34,8 @@ type WorkTableRow = {
 };
 
 const ROW: Record<WorkTableDensity, string> = {
-  comoda: "[&>td]:h-10 [&>td]:py-1.5",
-  compacta: "[&>td]:h-8 [&>td]:py-0.5",
+  comfortable: "[&>td]:h-10 [&>td]:py-1.5",
+  compact: "[&>td]:h-8 [&>td]:py-0.5",
 };
 
 const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
@@ -69,7 +69,7 @@ export function WorkTable({
   caption,
   columns,
   rows,
-  density = "comoda",
+  density = "comfortable",
   selection,
   empty,
   className = "",

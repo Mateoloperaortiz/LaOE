@@ -55,7 +55,7 @@ function Handovers({
               <span className="text-tinta-secundaria">
                 {item.holders.map((id) => personName(names, id)).join(", ")}
               </span>
-              <Badge tone={item.entry ? "exito" : "aviso"}>
+              <Badge tone={item.entry ? "success" : "warning"}>
                 {item.entry
                   ? texts[6].replace("{fecha}", formatDay(item.entry.occurredOn))
                   : texts[7]}
@@ -67,7 +67,7 @@ function Handovers({
       {canClose ? (
         <form action={closeEditionAction}>
           <input type="hidden" name="editionId" value={editionId} />
-          <Button type="submit" variant="secundaria" area="operacion">
+          <Button type="submit" variant="secondary" area="operation">
             {texts[8]}
           </Button>
         </form>

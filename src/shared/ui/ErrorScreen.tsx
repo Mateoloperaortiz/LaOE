@@ -7,7 +7,7 @@ import { ErrorState } from "@/shared/ui/States";
 type ErrorScreenProps = {
   reset: () => void;
   /** El área solo cambia el tamaño del botón: 44 px en Mi OE y fuera de las áreas, 40 en la Operación. */
-  area?: "mi-oe" | "operacion";
+  area?: "mi-oe" | "operation";
 };
 
 // Lo que dice la pantalla de error (T-033), en la raíz y en cada área (ADR-122); nunca "¡OE OE
@@ -21,7 +21,7 @@ export function ErrorScreen({ reset, area = "mi-oe" }: ErrorScreenProps) {
       titleAs="h1"
       description={rest.join(". ")}
       action={
-        <Button variant="secundaria" area={area} onClick={reset}>
+        <Button variant="secondary" area={area} onClick={reset}>
           {t("T-230")}
         </Button>
       }

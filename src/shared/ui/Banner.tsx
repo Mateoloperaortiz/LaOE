@@ -7,7 +7,7 @@ import { InfoCircleIcon } from "@/shared/ui/icons/InfoCircleIcon";
 // Aviso de estado (ADR-158, ADR-163). Un estado nunca se indica solo con color: lleva icono y
 // texto. Aviso e información van siempre con texto navy, también en tema oscuro.
 
-type Tone = "error" | "exito" | "aviso" | "info";
+type Tone = "error" | "success" | "warning" | "info";
 
 const TONE: Record<
   Tone,
@@ -19,13 +19,13 @@ const TONE: Record<
     body: "text-tinta",
     Icon: AlertCircleIcon,
   },
-  exito: {
+  success: {
     box: "bg-exito-fondo",
     accent: "text-exito",
     body: "text-tinta",
     Icon: CircleCheckIcon,
   },
-  aviso: {
+  warning: {
     box: "bg-aviso-fondo",
     accent: "text-estado-tinta",
     body: "text-estado-tinta",

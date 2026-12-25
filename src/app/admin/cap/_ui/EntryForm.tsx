@@ -52,7 +52,7 @@ export function EntryForm({
           />
         </Field>
       ))}
-      <Button type="submit" area="operacion" className="self-start">
+      <Button type="submit" area="operation" className="self-start">
         {submit}
       </Button>
     </form>

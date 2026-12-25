@@ -92,7 +92,7 @@ function NextStep({ row }: { row: Commitment }) {
             <Field id="changes" label={adjustments}>
               <TextArea id="changes" name="body" maxLength={2000} required />
             </Field>
-            <Button type="submit" variant="secundaria" className="sm:justify-self-start">
+            <Button type="submit" variant="secondary" className="sm:justify-self-start">
               {changes}
             </Button>
           </form>
@@ -114,7 +114,7 @@ function UpdateHistory({ row }: { row: Commitment }) {
         <Field id="note" label={note}>
           <TextArea name="body" id="note" maxLength={2000} rows={2} required />
         </Field>
-        <Button type="submit" variant="secundaria" className="justify-self-end">
+        <Button type="submit" variant="secondary" className="justify-self-end">
           {add}
         </Button>
       </form>

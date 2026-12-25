@@ -17,10 +17,10 @@ const [title] = tList("T-5078");
 export const metadata: Metadata = { title };
 
 const STATE_TONE = {
-  OK: "exito",
+  OK: "success",
   MISSING: "error",
-  NO_LEADER: "aviso",
-  OTHER_LEADER: "aviso",
+  NO_LEADER: "warning",
+  OTHER_LEADER: "warning",
 } as const;
 
 type Seat = Awaited<ReturnType<typeof boardComposition>>["seats"][number];
@@ -44,7 +44,7 @@ function Holders({ holders }: { holders: Seat["holders"] }) {
             {holder.name}
           </Link>
           {holder.operational ? null : (
-            <Badge tone="aviso" className="whitespace-nowrap">
+            <Badge tone="warning" className="whitespace-nowrap">
               {inactive}
             </Badge>
           )}
@@ -117,10 +117,10 @@ export default async function BoardCompositionPage({
         actions={<TermFilter action="/admin/junta/composicion" term={term} terms={terms} />}
       />
       {issues === 0 ? (
-        <Banner tone="exito" title={upToDate} />
+        <Banner tone="success" title={upToDate} />
       ) : (
         <Banner
-          tone="aviso"
+          tone="warning"
           title={issues === 1 ? oneIssue : manyIssues.replace("{n}", String(issues))}
         >
           {missing ? (

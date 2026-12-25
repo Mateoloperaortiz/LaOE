@@ -16,7 +16,7 @@ type Props = {
   element?: ReactNode;
   /** Isotipo decorativo a baja opacidad (activado por defecto). */
   isotype?: boolean;
-  size?: "hero" | "tarjeta";
+  size?: "hero" | "card";
   className?: string;
   children?: ReactNode;
 };
@@ -31,7 +31,7 @@ export function Cartel({
   committee,
   element,
   isotype = true,
-  size = "tarjeta",
+  size = "card",
   className = "",
   children,
 }: Props) {

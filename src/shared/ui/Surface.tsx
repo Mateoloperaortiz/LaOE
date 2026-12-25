@@ -4,16 +4,16 @@ import type { ReactNode } from "react";
 // el fondo; `plana`, dentro de otra superficie, y nunca lleva sombra.
 
 type Tag = "div" | "section" | "article" | "aside";
-type Variant = "flota" | "plana";
+type Variant = "floating" | "flat";
 
 const VARIANT: Record<Variant, string> = {
-  flota: "border border-superficie-borde sombra-flota",
-  plana: "border border-linea-tenue",
+  floating: "border border-superficie-borde sombra-flota",
+  flat: "border border-linea-tenue",
 };
 
 export function Surface({
   as: Element = "div",
-  variant = "flota",
+  variant = "floating",
   children,
   className = "",
 }: {

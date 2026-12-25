@@ -68,16 +68,16 @@ function DensityNav({ params, density }: { params: WorkParams; density: WorkTabl
     <nav aria-label="Densidad" className="flex gap-1.5">
       {(
         [
-          ["comoda", "Cómoda"],
-          ["compacta", "Compacta"],
+          ["comfortable", null, "Cómoda"],
+          ["compact", "compacta", "Compacta"],
         ] as const
-      ).map(([value, label]) => (
+      ).map(([value, densidad, label]) => (
         <AppLink
           key={value}
-          href={demoHref(params, { densidad: value === "compacta" ? value : null })}
+          href={demoHref(params, { densidad })}
           scroll={false}
           aria-current={density === value ? "true" : undefined}
-          className={chipClass({ area: "operacion", selected: density === value })}
+          className={chipClass({ area: "operation", selected: density === value })}
         >
           {label}
         </AppLink>
@@ -88,7 +88,7 @@ function DensityNav({ params, density }: { params: WorkParams; density: WorkTabl
 
 function ActivationBadge({ activated }: { activated: boolean }) {
   return (
-    <Badge tone={activated ? "exito" : "aviso"}>{activated ? "Activada" : "Sin activar"}</Badge>
+    <Badge tone={activated ? "success" : "warning"}>{activated ? "Activada" : "Sin activar"}</Badge>
   );
 }
 
@@ -121,11 +121,11 @@ function PersonDetail({ person, closeHref }: { person: DemoPerson; closeHref: st
       </Field>
       <Switch id="aviso-marca" name="aviso" label="Avisarle por correo" defaultChecked />
       <div className="flex flex-wrap gap-2">
-        <Button area="operacion">
+        <Button area="operation">
           <MaximizeIcon size={15} />
           Abrir la ficha
         </Button>
-        <Button area="operacion" variant="secundaria">
+        <Button area="operation" variant="secondary">
           <PencilIcon size={15} />
           Editar
         </Button>
@@ -135,7 +135,7 @@ function PersonDetail({ person, closeHref }: { person: DemoPerson; closeHref: st
 }
 
 function TableSample({ params }: { params: WorkParams }) {
-  const density: WorkTableDensity = params.densidad === "compacta" ? "compacta" : "comoda";
+  const density: WorkTableDensity = params.densidad === "compacta" ? "compact" : "comfortable";
   const sortKey = params.orden === "permanencia" ? "permanencia" : "nombre";
   const dir: "asc" | "desc" = params.dir === "desc" ? "desc" : "asc";
   const sorted = [...PEOPLE].sort((a, b) => {
@@ -211,10 +211,10 @@ function TableSample({ params }: { params: WorkParams }) {
                   name="ids"
                   countLabel={{ one: "{n} seleccionada", other: "{n} seleccionadas" }}
                 >
-                  <Button area="operacion" size="compacto" onFloating>
+                  <Button area="operation" size="compact" onFloating>
                     Emitir enlaces de activación
                   </Button>
-                  <Button area="operacion" size="compacto" variant="secundaria" onFloating>
+                  <Button area="operation" size="compact" variant="secondary" onFloating>
                     Agregar etiqueta
                   </Button>
                 </BatchBar>
@@ -304,11 +304,11 @@ function StatesSample() {
         Estados de una pantalla · cargando, vacío y error
       </p>
       <Surface className="p-5">
-        <LoadingState label="Cargando la bandeja" shape="tabla" rows={4} />
+        <LoadingState label="Cargando la bandeja" shape="table" rows={4} />
       </Surface>
       <Surface className="px-5">
         <EmptyState
-          tone="exito"
+          tone="success"
           icon={<CheckIcon size={20} />}
           title="Estás al día"
           description="Cuando algo necesite tu revisión, aparece aquí."
@@ -319,7 +319,7 @@ function StatesSample() {
           title="No cargó la bandeja."
           description="Puede ser la conexión. Intenta otra vez en un momento."
           action={
-            <Button area="operacion" variant="secundaria">
+            <Button area="operation" variant="secondary">
               Intentar de nuevo
             </Button>
           }

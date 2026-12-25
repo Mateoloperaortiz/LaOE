@@ -37,7 +37,7 @@ function PieceCard({ piece, editionId }: { piece: CreativeApprovalView; editionI
         <ActionForm action={publishEditionPieceAction}>
           <input type="hidden" name="editionId" value={editionId} />
           <input type="hidden" name="pieceId" value={piece.id} />
-          <Button variant="secundaria" type="submit">
+          <Button variant="secondary" type="submit">
             {record}
           </Button>
         </ActionForm>
@@ -75,7 +75,10 @@ export default async function EditionPieces({
       />
       {error && <Banner tone="error" title={error} />}
       {saved && (
-        <Banner tone="exito" title={saved === "pieza" ? tList("T-5179")[2] : tList("T-5182")[2]} />
+        <Banner
+          tone="success"
+          title={saved === "pieza" ? tList("T-5179")[2] : tList("T-5182")[2]}
+        />
       )}
       <p className="max-w-prose text-secundario text-tinta-secundaria">{t("T-5901")}</p>
       <div
@@ -88,7 +91,7 @@ export default async function EditionPieces({
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
               <h2>{request}</h2>
               {rows.length > 0 && (
-                <AppLink href={path} className={buttonClass({ variant: "enlace" })}>
+                <AppLink href={path} className={buttonClass({ variant: "link" })}>
                   {t("T-254")}
                 </AppLink>
               )}

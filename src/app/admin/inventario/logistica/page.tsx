@@ -64,7 +64,7 @@ export default async function InventoryLogisticsPage({
               persona: names.get(source.personId) ?? "",
               frente: source.label,
               estado: (
-                <Badge tone={source.granted ? "exito" : "neutral"} className="whitespace-nowrap">
+                <Badge tone={source.granted ? "success" : "neutral"} className="whitespace-nowrap">
                   {t(source.granted ? "T-4359" : "T-4360")}
                 </Badge>
               ),
@@ -93,9 +93,9 @@ function GrantForm({
       />
       <Button
         type="submit"
-        variant={source.granted ? "secundaria" : "principal"}
-        area="operacion"
-        size="compacto"
+        variant={source.granted ? "secondary" : "primary"}
+        area="operation"
+        size="compact"
         aria-label={`${label} · ${personName} · ${source.label}`}
       >
         {label}
@@ -157,10 +157,10 @@ function DirectorForm({
           {t("T-4349")}
         </label>
         <div className="flex flex-wrap gap-2 md:col-span-2">
-          <Button type="submit" name="assigned" value="true" area="operacion">
+          <Button type="submit" name="assigned" value="true" area="operation">
             {t("T-4395")}
           </Button>
-          <Button type="submit" name="assigned" value="false" variant="secundaria" area="operacion">
+          <Button type="submit" name="assigned" value="false" variant="secondary" area="operation">
             {t("T-4396")}
           </Button>
         </div>

@@ -120,7 +120,7 @@ export default async function DeskPage() {
       </header>
       {desk.sections.length === 0 ? (
         <EmptyState
-          tone="exito"
+          tone="success"
           icon={<CircleCheckIcon size={20} />}
           title={emptyTitle}
           titleAs="h2"

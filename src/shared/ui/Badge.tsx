@@ -4,13 +4,13 @@ import type { ReactNode } from "react";
 // y sin borde. Marca el estado de un registro en una tabla o una ficha. Su texto ya dice el estado,
 // así que el color solo acompaña.
 
-type Tone = "neutral" | "error" | "exito" | "aviso" | "info";
+type Tone = "neutral" | "error" | "success" | "warning" | "info";
 
 const TONE: Record<Tone, string> = {
   neutral: "bg-relleno text-tinta",
   error: "bg-error-fondo text-error",
-  exito: "bg-exito-fondo text-exito",
-  aviso: "bg-aviso-fondo text-estado-tinta",
+  success: "bg-exito-fondo text-exito",
+  warning: "bg-aviso-fondo text-estado-tinta",
   info: "bg-info-fondo text-estado-tinta",
 };
 

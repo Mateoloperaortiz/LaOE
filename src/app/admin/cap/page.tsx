@@ -76,7 +76,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap">) {
                     </option>
                   ))}
                 </select>
-                <Button type="submit" variant="secundaria" area="operacion">
+                <Button type="submit" variant="secondary" area="operation">
                   {assign}
                 </Button>
               </form>

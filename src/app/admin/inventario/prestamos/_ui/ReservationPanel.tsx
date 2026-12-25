@@ -41,7 +41,7 @@ export function ReservationPanel({ reservation }: { reservation: InventoryReserv
         <form action={cancelReservationAction} className="flex flex-col gap-3">
           <input type="hidden" name="reservationId" value={reservation.id} />
           <ReasonField id="cancelar-motivo" />
-          <Button type="submit" variant="secundaria" area="operacion" className="self-start">
+          <Button type="submit" variant="secondary" area="operation" className="self-start">
             {t("T-4325")}
           </Button>
         </form>
@@ -86,7 +86,7 @@ function WriteOffForm({
         )}
       </fieldset>
       <ReasonField id={`perdida-${line.id}-motivo`} />
-      <Button type="submit" variant="secundaria" area="operacion" className="self-start">
+      <Button type="submit" variant="secondary" area="operation" className="self-start">
         {t("T-4401")}
       </Button>
     </form>

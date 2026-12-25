@@ -34,7 +34,7 @@ export function ItemPanel({ item }: ItemProps) {
       </dl>
       <Link
         href={`/admin/inventario/etiquetas?material=${item.id}`}
-        className={buttonClass({ variant: "secundaria", area: "operacion", size: "compacto" })}
+        className={buttonClass({ variant: "secondary", area: "operation", size: "compact" })}
       >
         {t("T-4404")}
       </Link>
@@ -81,7 +81,7 @@ function ItemForm({ item }: ItemProps) {
         <input type="checkbox" name="active" defaultChecked={item.active} />
         {t("T-4397")}
       </label>
-      <Button type="submit" area="operacion" className="self-start">
+      <Button type="submit" area="operation" className="self-start">
         {t("T-4342")}
       </Button>
     </form>
@@ -119,7 +119,7 @@ function StockForm({ item }: ItemProps) {
         </Field>
       ) : null}
       <ReasonField id="ajuste-motivo" />
-      <Button type="submit" variant="secundaria" area="operacion" className="self-start">
+      <Button type="submit" variant="secondary" area="operation" className="self-start">
         {t("T-4339")}
       </Button>
     </form>
@@ -142,7 +142,7 @@ function UnitStateForm({ item, intent }: ItemProps & { intent: "remove" | "relea
         <UnitCheckboxes units={units} />
       </fieldset>
       <ReasonField id={`unidades-${intent}-motivo`} />
-      <Button type="submit" variant="secundaria" area="operacion" className="self-start">
+      <Button type="submit" variant="secondary" area="operation" className="self-start">
         {t("T-4342")}
       </Button>
     </form>
@@ -183,7 +183,7 @@ export function NewItemPanel() {
         <Field id="nuevo-caja" label={t("T-4312")}>
           <TextInput id="nuevo-caja" name="box" maxLength={160} required />
         </Field>
-        <Button type="submit" area="operacion" className="self-start">
+        <Button type="submit" area="operation" className="self-start">
           {t("T-4338")}
         </Button>
       </form>

@@ -59,7 +59,7 @@ function EntryForm({ person, media }: { person: Unit["people"][number]; media: M
           ))}
         </Select>
       </Field>
-      <Button type="submit" variant="secundaria" area="operacion" className="self-start">
+      <Button type="submit" variant="secondary" area="operation" className="self-start">
         {save}
       </Button>
     </form>
@@ -83,7 +83,7 @@ function NewContactForm({ unitId }: { unitId: string }) {
       <Field id={`cargo-${unitId}`} label={role}>
         <TextInput id={`cargo-${unitId}`} name="role" required minLength={2} maxLength={120} />
       </Field>
-      <Button type="submit" variant="secundaria" area="operacion">
+      <Button type="submit" variant="secondary" area="operation">
         {add}
       </Button>
     </form>

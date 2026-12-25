@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes } from "react";
 // Pastilla para filtros (ADR-163). La elegida va con el color de la acción y las demás con relleno
 // de control. Se anuncia con `aria-pressed`, así que el color no es la única señal.
 
-type Area = "mi-oe" | "operacion";
+type Area = "mi-oe" | "operation";
 
 type ChipStyle = {
   selected?: boolean;
@@ -17,7 +17,7 @@ const BASE =
 // En Mi OE la zona táctil mide al menos 44 px; en la Operación la pastilla mide 32 px.
 const SIZE: Record<Area, string> = {
   "mi-oe": "min-h-11 px-4 text-secundario",
-  operacion: "min-h-8 px-3 text-[0.8125rem] leading-[1.125rem]",
+  operation: "min-h-8 px-3 text-[0.8125rem] leading-[1.125rem]",
 };
 
 const SELECTED = "bg-accion text-accion-tinta";

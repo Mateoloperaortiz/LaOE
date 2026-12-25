@@ -30,8 +30,8 @@ const DAY_MS = 86_400_000;
 function ResultBanner({ error, result }: { error: string; result: string }) {
   const [, , , , saved, removed] = tList("T-5117");
   if (error) return <Banner tone="error" title={error} />;
-  if (result === "1") return <Banner tone="exito" title={saved} />;
-  return result === "quitado" ? <Banner tone="exito" title={removed} /> : null;
+  if (result === "1") return <Banner tone="success" title={saved} />;
+  return result === "quitado" ? <Banner tone="success" title={removed} /> : null;
 }
 
 /** Si Google Calendar está conectado, cuándo se leyó por última vez y si algo falló. */

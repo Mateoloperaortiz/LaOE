@@ -11,8 +11,8 @@ import { Banner } from "@/shared/ui/Banner";
 
 /** El estado de cualquier aval en `Badge`. */
 export const APPROVAL_TONE = {
-  PENDING: "aviso",
-  APPROVED: "exito",
+  PENDING: "warning",
+  APPROVED: "success",
   REJECTED: "error",
   RETURNED: "info",
 } as const;
@@ -29,7 +29,7 @@ export function EventApprovalBadge({ status }: { status: keyof typeof APPROVAL_F
   return <Insignia background={APPROVAL_FILL[status]}>{approvalStatusLabel(status)}</Insignia>;
 }
 
-const RISK_TONE = { GREEN: "exito", YELLOW: "aviso", RED: "error" } as const;
+const RISK_TONE = { GREEN: "success", YELLOW: "warning", RED: "error" } as const;
 
 export function RiskBadge({ level }: { level: RiskLevel | null }) {
   if (!level) {
@@ -47,7 +47,7 @@ export function RiskBadge({ level }: { level: RiskLevel | null }) {
 export function RedRiskNotice({ protocol }: { protocol: { id: string } | null }) {
   const [title, text, linkLabel, noProtocol] = tList("T-5105");
   return (
-    <Banner tone="aviso" title={title}>
+    <Banner tone="warning" title={title}>
       <p>{text}</p>
       {protocol ? (
         <p>

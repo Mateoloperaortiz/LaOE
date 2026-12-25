@@ -33,7 +33,7 @@ export function Candidacies({
       {error ? (
         <Banner tone="error" title={error} />
       ) : saved ? (
-        <Banner tone="exito" title={t("T-4302")} />
+        <Banner tone="success" title={t("T-4302")} />
       ) : null}
       {candidacies.roles.length > 0 && candidacies.term && (
         <CandidacyForm

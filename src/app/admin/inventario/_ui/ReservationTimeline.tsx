@@ -7,7 +7,7 @@ import { chipClass } from "@/shared/ui/Chip";
 import { TIMELINE_DAYS, type TimelineRow } from "./timeline";
 
 const TONE = {
-  exito: "bg-exito-fondo text-exito",
+  success: "bg-exito-fondo text-exito",
   info: "bg-info-fondo text-estado-tinta",
   error: "bg-error-fondo text-error",
 } as const;
@@ -45,7 +45,7 @@ export function ReservationTimeline({ rows, days, today, timeZone, basePath }: P
           <Link
             href={withQuery(basePath, { desde: addDays(first, -TIMELINE_DAYS) })}
             scroll={false}
-            className={chipClass({ area: "operacion" })}
+            className={chipClass({ area: "operation" })}
           >
             {previous}
           </Link>
@@ -53,14 +53,14 @@ export function ReservationTimeline({ rows, days, today, timeZone, basePath }: P
             href={basePath}
             scroll={false}
             aria-current={first === today ? "true" : undefined}
-            className={chipClass({ area: "operacion", selected: first === today })}
+            className={chipClass({ area: "operation", selected: first === today })}
           >
             {todayLabel}
           </Link>
           <Link
             href={withQuery(basePath, { desde: addDays(first, TIMELINE_DAYS) })}
             scroll={false}
-            className={chipClass({ area: "operacion" })}
+            className={chipClass({ area: "operation" })}
           >
             {next}
           </Link>

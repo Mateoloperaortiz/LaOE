@@ -50,7 +50,7 @@ export default async function EditionContractsPage({
         back={t("T-5976")}
         request={opened ? null : { path, label: t("T-5971") }}
       />
-      {saved && <Banner tone="exito" title={tList("T-5175")[2]} />}
+      {saved && <Banner tone="success" title={tList("T-5175")[2]} />}
       <p className="max-w-prose text-secundario text-tinta-secundaria">{t("T-5972")}</p>
       <div
         className={
@@ -67,7 +67,7 @@ export default async function EditionContractsPage({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="solicitar-firma">{t("T-5971")}</h2>
               {!!contracts.length && (
-                <Link href={path} className={buttonClass({ variant: "enlace" })}>
+                <Link href={path} className={buttonClass({ variant: "link" })}>
                   {t("T-254")}
                 </Link>
               )}

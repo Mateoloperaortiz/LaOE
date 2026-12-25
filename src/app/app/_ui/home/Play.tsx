@@ -44,7 +44,7 @@ export function Play({
         <ChallengeCard card={challenge} />
         <Link
           href={`/app/gh-points/retos/${challenge.id}`}
-          className={buttonClass({ variant: "secundaria" })}
+          className={buttonClass({ variant: "secondary" })}
         >
           {t("T-2446")}
         </Link>

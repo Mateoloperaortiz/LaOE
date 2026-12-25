@@ -43,7 +43,7 @@ export default async function InventoryItemsPage({ searchParams }: PageProps<"/a
       managerRole={context.managerRole}
       query={query}
       actions={
-        <Link href="/admin/inventario?nuevo=1" className={buttonClass({ area: "operacion" })}>
+        <Link href="/admin/inventario?nuevo=1" className={buttonClass({ area: "operation" })}>
           {t("T-4333")}
         </Link>
       }
@@ -74,7 +74,7 @@ export default async function InventoryItemsPage({ searchParams }: PageProps<"/a
                 revision: item.quarantined,
                 lugar: `${item.location} · ${item.box}`,
                 estado: (
-                  <Badge tone={item.active ? "exito" : "neutral"} className="whitespace-nowrap">
+                  <Badge tone={item.active ? "success" : "neutral"} className="whitespace-nowrap">
                     {t(item.active ? "T-4392" : "T-4391")}
                   </Badge>
                 ),

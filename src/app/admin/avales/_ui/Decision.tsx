@@ -28,16 +28,10 @@ export function Decision({
         <TextArea id="aval-motivo" name="note" maxLength={500} rows={2} />
       </Field>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" name="decision" value="APPROVED" area="operacion">
+        <Button type="submit" name="decision" value="APPROVED" area="operation">
           {kind === "CONTRACT" ? tList("T-5171")[5] : approve}
         </Button>
-        <Button
-          type="submit"
-          name="decision"
-          value="REJECTED"
-          variant="secundaria"
-          area="operacion"
-        >
+        <Button type="submit" name="decision" value="REJECTED" variant="secondary" area="operation">
           {reject}
         </Button>
       </div>

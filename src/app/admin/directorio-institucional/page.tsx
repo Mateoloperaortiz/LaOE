@@ -43,7 +43,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/directori
         <Field id="unidad-nombre" label={unitName}>
           <TextInput id="unidad-nombre" name="name" required minLength={2} maxLength={120} />
         </Field>
-        <Button type="submit" variant="secundaria" area="operacion">
+        <Button type="submit" variant="secondary" area="operation">
           {createUnit}
         </Button>
       </form>

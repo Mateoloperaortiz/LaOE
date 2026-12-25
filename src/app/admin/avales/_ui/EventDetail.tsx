@@ -27,7 +27,7 @@ function ReturnForm({ approvalId }: { approvalId: string }) {
       <Field id="aval-comentarios" label={comments}>
         <TextArea id="aval-comentarios" name="note" maxLength={1000} rows={2} required />
       </Field>
-      <Button type="submit" variant="secundaria" area="operacion" className="self-start">
+      <Button type="submit" variant="secondary" area="operation" className="self-start">
         {send}
       </Button>
     </form>
@@ -55,7 +55,7 @@ function RiskForm({ approval }: { approval: EventApprovalDetail }) {
       <Field id="aval-motivo-semaforo" label={reason}>
         <TextArea id="aval-motivo-semaforo" name="note" maxLength={500} rows={2} />
       </Field>
-      <Button type="submit" variant="secundaria" area="operacion" className="self-start">
+      <Button type="submit" variant="secondary" area="operation" className="self-start">
         {change}
       </Button>
     </form>

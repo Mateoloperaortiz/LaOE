@@ -24,7 +24,7 @@ export function Permanence({ home, personId }: { home: MemberHome; personId: str
         <TeamParticipations items={teams.get(personId) ?? []} term={mine.term.code} />
       ) : null}
       {visibleNotices(permanence).map((notice) => (
-        <Banner key={noticeKey(notice)} tone={isUrgentNotice(notice) ? "aviso" : "info"}>
+        <Banner key={noticeKey(notice)} tone={isUrgentNotice(notice) ? "warning" : "info"}>
           {noticeText(notice, committeeNames)}{" "}
           {asksForEvaluation(notice) ? (
             <Link href="/admin/permanencia/evaluaciones" className="underline">

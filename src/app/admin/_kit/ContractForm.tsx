@@ -100,7 +100,7 @@ export function ContractForm({
         <Button
           type="submit"
           disabled={loading}
-          area={pdfOnly ? "mi-oe" : "operacion"}
+          area={pdfOnly ? "mi-oe" : "operation"}
           className="justify-self-start"
         >
           {loading ? progress[0] : send}

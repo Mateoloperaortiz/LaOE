@@ -18,7 +18,7 @@ export function ReferredIncident({ incident }: { incident: InventoryIncidentView
         <p>{incident.management}</p>
         <p className="text-sm text-tinta-secundaria">{t("T-4402")}</p>
         <Link
-          className={buttonClass({ area: "operacion", className: "self-start" })}
+          className={buttonClass({ area: "operation", className: "self-start" })}
           href={`/admin/personas/${encodeURIComponent(incident.personId)}?pestana=membresia`}
         >
           {t("T-4356")}

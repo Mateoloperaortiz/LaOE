@@ -50,7 +50,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/pronostic
               defaultValue={cap ?? ""}
             />
           </Field>
-          <Button type="submit" variant="secundaria" area="operacion">
+          <Button type="submit" variant="secondary" area="operation">
             {saveCapLabel}
           </Button>
         </form>

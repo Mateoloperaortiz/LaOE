@@ -14,7 +14,12 @@ import {
 type MatchData = Awaited<ReturnType<typeof listPredictionMatches>>[number];
 type MarketData = MatchData["markets"][number];
 
-const TONE = { DRAFT: "neutral", OPEN: "aviso", RESOLVED: "exito", CANCELLED: "error" } as const;
+const TONE = {
+  DRAFT: "neutral",
+  OPEN: "warning",
+  RESOLVED: "success",
+  CANCELLED: "error",
+} as const;
 
 function MarketActions({ market, started }: { market: MarketData; started: boolean }) {
   const labels = tList("T-5147");
@@ -23,7 +28,7 @@ function MarketActions({ market, started }: { market: MarketData; started: boole
       {market.status === "DRAFT" && !started ? (
         <form action={openMarketAction}>
           <input type="hidden" name="marketId" value={market.id} />
-          <Button type="submit" area="operacion">
+          <Button type="submit" area="operation">
             {labels[4]}
           </Button>
         </form>
@@ -40,7 +45,7 @@ function MarketActions({ market, started }: { market: MarketData; started: boole
               ))}
             </Select>
           </Field>
-          <Button type="submit" area="operacion">
+          <Button type="submit" area="operation">
             {labels[7]}
           </Button>
         </form>
@@ -48,7 +53,7 @@ function MarketActions({ market, started }: { market: MarketData; started: boole
       {market.status === "DRAFT" || market.status === "OPEN" ? (
         <form action={cancelMarketAction}>
           <input type="hidden" name="marketId" value={market.id} />
-          <Button type="submit" variant="secundaria" area="operacion">
+          <Button type="submit" variant="secondary" area="operation">
             {labels[5]}
           </Button>
         </form>
@@ -101,7 +106,7 @@ function NewMarketForm({ occasionId }: { occasionId: string }) {
       <Field id={`opciones-${occasionId}`} label={optionsLabel}>
         <TextArea id={`opciones-${occasionId}`} name="options" rows={3} required />
       </Field>
-      <Button type="submit" variant="secundaria" area="operacion" className="self-start">
+      <Button type="submit" variant="secondary" area="operation" className="self-start">
         {createLabel}
       </Button>
     </form>

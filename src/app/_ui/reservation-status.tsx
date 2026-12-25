@@ -26,7 +26,7 @@ export function outstandingText(
 
 function tone(row: Reservation) {
   if (row.status === "OUT") return row.overdue ? "error" : "info";
-  return row.status === "CONFIRMED" ? "exito" : "neutral";
+  return row.status === "CONFIRMED" ? "success" : "neutral";
 }
 
 export function ReservationBadge({

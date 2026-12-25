@@ -46,8 +46,8 @@ export function GhReview({ rubric, fields }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong>{t("T-5770", { nombre: name, n: rubric.revision })}</strong>
             <Button
-              variant="enlace"
-              area="operacion"
+              variant="link"
+              area="operation"
               aria-expanded={editing}
               onClick={() => {
                 setSaved(false);
@@ -75,7 +75,7 @@ export function GhReview({ rubric, fields }: Props) {
                 readOnly={pending}
               />
             </Field>
-            <Button area="operacion" variant="secundaria" type="submit" disabled={pending}>
+            <Button area="operation" variant="secondary" type="submit" disabled={pending}>
               {t("T-5767")}
             </Button>
           </form>
@@ -132,7 +132,7 @@ function Checklist({ rubric, fields }: Props) {
           );
         })}
         {!draft && (
-          <Button area="operacion" variant="secundaria" type="submit">
+          <Button area="operation" variant="secondary" type="submit">
             {t("T-5777")}
           </Button>
         )}
@@ -172,7 +172,7 @@ function Exchange({ code, text, discard }: { code: string; text: string; discard
         />
         {t("T-5779")}
       </label>
-      <Button area="operacion" variant="secundaria" disabled={!confirmed} onClick={copy}>
+      <Button area="operation" variant="secondary" disabled={!confirmed} onClick={copy}>
         {t("T-5780")}
       </Button>
       {feedback && <output>{feedback}</output>}
@@ -206,7 +206,7 @@ function Exchange({ code, text, discard }: { code: string; text: string; discard
               onChange={() => setResult(undefined)}
             />
           </Field>
-          <Button area="operacion" variant="secundaria" type="submit">
+          <Button area="operation" variant="secondary" type="submit">
             {t("T-5785")}
           </Button>
           {result && (
@@ -220,7 +220,7 @@ function Exchange({ code, text, discard }: { code: string; text: string; discard
           )}
         </form>
       )}
-      <Button area="operacion" variant="enlace" onClick={discard}>
+      <Button area="operation" variant="link" onClick={discard}>
         {t("T-5795")}
       </Button>
     </>

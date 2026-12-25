@@ -50,7 +50,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
           canAct ? (
             <Link
               href={withQuery(PATH, { nueva: "1" })}
-              className={buttonClass({ area: "operacion" })}
+              className={buttonClass({ area: "operation" })}
             >
               {tList("T-2232")[0]}
             </Link>

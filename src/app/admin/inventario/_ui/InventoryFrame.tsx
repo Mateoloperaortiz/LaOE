@@ -61,7 +61,7 @@ export function InventoryFrame({ active, managerRole, query, actions, children }
       {error ? (
         <Banner tone="error" title={error} />
       ) : saved ? (
-        <Banner tone="exito" title={t("T-4302")} />
+        <Banner tone="success" title={t("T-4302")} />
       ) : null}
       {children}
     </div>

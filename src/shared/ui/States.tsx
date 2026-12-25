@@ -15,7 +15,7 @@ export function Skeleton({ className = "" }: { className?: string }) {
 }
 
 const SHAPES = {
-  lista: (index: number) => (
+  list: (index: number) => (
     <div key={index} className="flex items-center gap-3 py-2">
       <Skeleton className="size-9 shrink-0 rounded-control" />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -24,7 +24,7 @@ const SHAPES = {
       </div>
     </div>
   ),
-  tabla: (index: number) => (
+  table: (index: number) => (
     <div key={index} className="flex h-10 items-center gap-4 border-b border-linea-tenue px-3">
       <Skeleton className="size-4 shrink-0" />
       <Skeleton className={`h-3.5 ${index % 2 ? "w-1/3" : "w-1/4"}`} />
@@ -32,7 +32,7 @@ const SHAPES = {
       <Skeleton className="ml-auto h-3.5 w-12" />
     </div>
   ),
-  tarjetas: (index: number) => (
+  cards: (index: number) => (
     <div key={index} className="flex flex-col gap-3 rounded-tarjeta border border-linea-tenue p-4">
       <Skeleton className="h-4 w-1/2" />
       <Skeleton className="h-3 w-4/5" />
@@ -47,7 +47,7 @@ const SHAPES = {
  */
 export function LoadingState({
   label,
-  shape = "lista",
+  shape = "list",
   rows = 4,
   className = "",
 }: {
@@ -59,7 +59,7 @@ export function LoadingState({
   return (
     <div
       aria-busy="true"
-      className={`${shape === "tarjetas" ? "grid gap-3 sm:grid-cols-2" : "flex flex-col"} ${className}`.trim()}
+      className={`${shape === "cards" ? "grid gap-3 sm:grid-cols-2" : "flex flex-col"} ${className}`.trim()}
     >
       <output className="sr-only">{label}</output>
       {Array.from({ length: rows }, (_, index) => SHAPES[shape](index))}
@@ -110,7 +110,7 @@ function StateBlock({
 
 const TILE = {
   neutral: "bg-relleno text-tinta-secundaria",
-  exito: "bg-exito-fondo text-exito",
+  success: "bg-exito-fondo text-exito",
 } as const;
 
 /** Vacío: qué no hay, por qué está bien o qué hacer, y a lo sumo una acción. */

@@ -73,7 +73,7 @@ export function RecordSanction({
         <Field id="falta-hasta" label={until}>
           <TextInput id="falta-hasta" name="suspendedUntil" type="date" />
         </Field>
-        <Button type="submit" area="operacion" className="self-start">
+        <Button type="submit" area="operation" className="self-start">
           {record}
         </Button>
       </form>

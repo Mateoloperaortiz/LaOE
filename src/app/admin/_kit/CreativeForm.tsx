@@ -103,7 +103,7 @@ export function CreativeForm({
         {error && <p role="alert">{error}</p>}
         <Button
           type="submit"
-          area={directors ? "operacion" : "mi-oe"}
+          area={directors ? "operation" : "mi-oe"}
           className="justify-self-start"
         >
           {loading ? progress : send}

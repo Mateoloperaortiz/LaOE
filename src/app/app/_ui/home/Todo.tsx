@@ -53,7 +53,7 @@ function PendingSteps({ steps, termId }: { steps: MemberHome["pendingSteps"]; te
               <input type="hidden" name="stepKey" value={step.key} />
               <AdminSubmitButton
                 type="submit"
-                className={buttonClass({ variant: "secundaria", size: "compacto" })}
+                className={buttonClass({ variant: "secondary", size: "compact" })}
               >
                 {t("T-377")}
               </AdminSubmitButton>

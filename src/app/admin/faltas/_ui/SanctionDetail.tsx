@@ -15,7 +15,7 @@ const TONE = {
   LIVE: "error",
   EXPIRED: "neutral",
   REVOKED: "neutral",
-  PENDING: "aviso",
+  PENDING: "warning",
   REJECTED: "neutral",
 } as const;
 
@@ -63,7 +63,7 @@ export function SanctionDetail({
           <Field id="falta-anular" label={t("T-2240")}>
             <TextArea id="falta-anular" name="reason" required minLength={2} rows={3} />
           </Field>
-          <Button type="submit" variant="secundaria" area="operacion" className="self-start">
+          <Button type="submit" variant="secondary" area="operation" className="self-start">
             {tList("T-2232")[1]}
           </Button>
         </form>

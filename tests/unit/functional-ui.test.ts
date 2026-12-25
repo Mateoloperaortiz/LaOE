@@ -15,7 +15,7 @@ import { Surface } from "@/shared/ui/Surface";
 
 describe("Banner", () => {
   it("anuncia un error como alerta y lo demás como estado, siempre con icono y texto", () => {
-    for (const tone of ["error", "exito", "aviso", "info"] as const) {
+    for (const tone of ["error", "success", "warning", "info"] as const) {
       const html = renderToStaticMarkup(
         createElement(Banner, { tone, title: "Título" }, "Cuerpo del aviso"),
       );
@@ -28,7 +28,7 @@ describe("Banner", () => {
   });
 
   it("aviso e información llevan texto navy también en tema oscuro", () => {
-    for (const tone of ["aviso", "info"] as const) {
+    for (const tone of ["warning", "info"] as const) {
       const html = renderToStaticMarkup(createElement(Banner, { tone }, "x"));
       expect(html).toContain("text-estado-tinta");
       expect(html).not.toContain("text-tinta ");
@@ -47,7 +47,7 @@ describe("Banner", () => {
 
 describe("Button", () => {
   it("la acción principal es navy en las dos áreas", () => {
-    for (const area of ["mi-oe", "operacion"] as const) {
+    for (const area of ["mi-oe", "operation"] as const) {
       const classes = buttonClass({ area });
       expect(classes).toContain("bg-accion ");
       expect(classes).toContain("text-accion-tinta");
@@ -56,25 +56,25 @@ describe("Button", () => {
   });
 
   it("el secundario lleva relleno de control y no lleva borde", () => {
-    for (const area of ["mi-oe", "operacion"] as const) {
-      const classes = buttonClass({ variant: "secundaria", area });
+    for (const area of ["mi-oe", "operation"] as const) {
+      const classes = buttonClass({ variant: "secondary", area });
       expect(classes).toContain("bg-relleno");
       expect(classes).not.toContain("border");
     }
   });
 
   it("en la Operación el botón mide 40 px y el compacto 32 px", () => {
-    expect(buttonClass({ area: "operacion" })).toContain("min-h-10");
-    expect(buttonClass({ area: "operacion", size: "compacto" })).toContain("min-h-8");
+    expect(buttonClass({ area: "operation" })).toContain("min-h-10");
+    expect(buttonClass({ area: "operation", size: "compact" })).toContain("min-h-8");
   });
 
   it("en Mi OE la zona táctil mide al menos 44 px", () => {
     expect(buttonClass({ area: "mi-oe" })).toContain("min-h-11");
-    expect(buttonClass({ variant: "secundaria", area: "mi-oe" })).toContain("min-h-11");
+    expect(buttonClass({ variant: "secondary", area: "mi-oe" })).toContain("min-h-11");
   });
 
   it("las esquinas salen del radio de control y el botón ya no es redondo", () => {
-    for (const area of ["mi-oe", "operacion"] as const) {
+    for (const area of ["mi-oe", "operation"] as const) {
       expect(buttonClass({ area })).toContain("rounded-control");
       expect(buttonClass({ area })).not.toContain("rounded-full");
     }
@@ -89,9 +89,7 @@ describe("Button", () => {
 
   it("conserva la transición de color al interactuar", () => {
     expect(buttonClass()).toContain("transition-colors");
-    expect(buttonClass({ variant: "secundaria", area: "operacion" })).toContain(
-      "transition-colors",
-    );
+    expect(buttonClass({ variant: "secondary", area: "operation" })).toContain("transition-colors");
   });
 });
 
@@ -112,7 +110,7 @@ describe("Chip", () => {
 
   it("mide 44 px en Mi OE y 32 px en la Operación", () => {
     expect(chipClass()).toContain("min-h-11");
-    expect(chipClass({ area: "operacion" })).toContain("min-h-8");
+    expect(chipClass({ area: "operation" })).toContain("min-h-8");
   });
 
   it("conserva la transición de color al interactuar", () => {
@@ -186,7 +184,7 @@ describe("cambio de tema sin transiciones", () => {
 
 describe("Badge y Surface", () => {
   it("la ficha de estado va en tipo oración, sin borde y con el color de su estado", () => {
-    const html = renderToStaticMarkup(Badge({ tone: "exito", children: "Activo" }));
+    const html = renderToStaticMarkup(Badge({ tone: "success", children: "Activo" }));
     expect(html).toContain("text-etiqueta");
     expect(html).toContain("text-exito");
     expect(html).not.toContain("uppercase");
@@ -204,7 +202,7 @@ describe("Badge y Surface", () => {
   });
 
   it("la superficie plana se separa con la línea tenue y no lleva sombra", () => {
-    const html = renderToStaticMarkup(Surface({ variant: "plana", children: "x" }));
+    const html = renderToStaticMarkup(Surface({ variant: "flat", children: "x" }));
     expect(html).toContain("border-linea-tenue");
     expect(html).not.toContain("sombra");
   });
@@ -226,7 +224,7 @@ describe("ScreenHeader", () => {
         trail: [{ label: "Operación" }, { label: "Personas" }],
         trailLabel: "Ruta",
         title: "Miembros · 2026-2",
-        actions: createElement(Button, { area: "operacion" }, "Importar roster"),
+        actions: createElement(Button, { area: "operation" }, "Importar roster"),
       }),
     );
     expect(html).toContain('<nav aria-label="Ruta">');

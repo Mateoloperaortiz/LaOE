@@ -80,7 +80,7 @@ export function BoardEventForm({
         />
       </Field>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" area="operacion">
+        <Button type="submit" area="operation">
           {event ? save : add}
         </Button>
         {event ? (
@@ -88,8 +88,8 @@ export function BoardEventForm({
             <Button
               type="submit"
               formAction={cancelBoardEventAction}
-              variant="secundaria"
-              area="operacion"
+              variant="secondary"
+              area="operation"
             >
               {remove}
             </Button>

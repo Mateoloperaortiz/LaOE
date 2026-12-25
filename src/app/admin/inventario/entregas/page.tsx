@@ -137,7 +137,7 @@ function OperableList({ reservations }: { reservations: InventoryReservationView
           </p>
           <Link
             href={withQuery("/admin/inventario/entregas", { reserva: row.id })}
-            className={buttonClass({ area: "operacion", className: "self-start" })}
+            className={buttonClass({ area: "operation", className: "self-start" })}
           >
             {t(row.status === "CONFIRMED" ? "T-4375" : "T-4376")}
           </Link>

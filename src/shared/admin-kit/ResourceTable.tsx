@@ -26,13 +26,13 @@ type Props<Row extends { id: string }> = {
 // de la capa funcional y hacemos legible el estado también en tema oscuro.
 const TONE = {
   amarillo: "neutral",
-  naranja: "aviso",
+  naranja: "warning",
   azul: "info",
   sky: "info",
   navy: "neutral",
   paper: "neutral",
   cream: "neutral",
-  "yellow-soft": "aviso",
+  "yellow-soft": "warning",
 } as const satisfies Record<BadgeColor, string>;
 
 function Cell({ value }: { value: CellValue }) {

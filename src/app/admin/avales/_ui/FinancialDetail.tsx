@@ -66,7 +66,7 @@ function RevokePurchaseForm({ approvalId }: { approvalId: string }) {
       <Field id="aval-anular" label={reason}>
         <TextArea id="aval-anular" name="note" required minLength={2} maxLength={500} rows={3} />
       </Field>
-      <Button type="submit" variant="secundaria" area="operacion" className="self-start">
+      <Button type="submit" variant="secondary" area="operation" className="self-start">
         {revoke}
       </Button>
     </form>
