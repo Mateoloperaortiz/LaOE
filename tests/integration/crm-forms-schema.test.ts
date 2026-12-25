@@ -4,7 +4,6 @@ import { closeDb, getDb } from "@/db/client";
 import { isCheckViolation, isUniqueViolation } from "@/db/errors";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { card, internalCallEntry, request } from "@/modules/crm/schema";
-import { editionRegistration } from "@/modules/forms/schema";
 import {
   addPersonTags,
   admitPersonAs,
@@ -35,6 +34,7 @@ import {
   seedOrganization,
   seedPerson,
   seedPipeline,
+  seedRegistration,
   seedRequest,
   seedSubmission,
   seedTag,
@@ -106,9 +106,8 @@ describe("restricciones del esquema 0007", () => {
     const entries = await getDb().select().from(internalCallEntry);
     expect(entries).toHaveLength(1);
     const editionId = await seedEdition(await seedEvent("prueba", "Prueba"), "2026-2", "2026-2");
-    const register = () => getDb().insert(editionRegistration).values({ editionId, personId });
-    await register();
-    await expect(register()).rejects.toSatisfy((error) =>
+    await seedRegistration(editionId, personId);
+    await expect(seedRegistration(editionId, personId)).rejects.toSatisfy((error) =>
       isUniqueViolation(error, "edition_registration_unique"),
     );
   });
