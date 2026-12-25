@@ -103,6 +103,7 @@ export {
   type RuleInputValues,
   ruleInputSchema,
   WORK_GROUP_KINDS,
+  type WorkGroupKind,
 } from "./domain/params";
 export {
   computePerson,
