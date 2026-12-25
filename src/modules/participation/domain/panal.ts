@@ -10,10 +10,10 @@ import { normalizeGameWord } from "../game-word";
 import {
   hasPanalCheckpoints,
   isSupportedPanalRules,
+  PANAL_CHECKPOINT_WORDS,
   PANAL_LEGACY_RULES_VERSION,
   PANAL_REWARD,
   PANAL_RULES_VERSION,
-  panalCheckpointWords,
   panalWordError,
   panalWordScore,
   reachedPanalCheckpoints,
@@ -136,7 +136,7 @@ function pendingRewards(
 function rewardReason(day: string, checkpoint: PanalCheckpointId | null): string {
   if (checkpoint === null) return t("T-2752", { fecha: day });
   const checkpointLabel =
-    checkpoint === 3 ? t("T-3003") : t("T-3002", { n: panalCheckpointWords(checkpoint) });
+    checkpoint === 3 ? t("T-3003") : t("T-3002", { n: PANAL_CHECKPOINT_WORDS[checkpoint] });
   return t("T-3010", { fecha: day, meta: checkpointLabel });
 }
 

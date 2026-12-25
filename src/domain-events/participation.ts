@@ -199,7 +199,7 @@ export const panalCheckpointReached = defineEvent(
   z.object({
     ...dayPlay,
     gameId: id,
-    checkpoint: z.number().int().min(1).max(2),
+    checkpoint: z.literal([1, 2]),
     words: z.number().int(),
   }),
 );

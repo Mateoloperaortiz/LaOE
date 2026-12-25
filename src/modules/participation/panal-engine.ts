@@ -16,17 +16,18 @@ export function isSupportedPanalRules(version: string): boolean {
   return version === PANAL_LEGACY_RULES_VERSION || version === PANAL_RULES_VERSION;
 }
 
-/** Las palabras de la primera meta o de la segunda; la tercera pide el puntaje de Genio. */
-export function panalCheckpointWords(checkpoint: number): number {
-  return checkpoint === 1 ? 5 : 10;
-}
+/** La tercera meta pide el puntaje de Genio, no palabras. */
+export const PANAL_CHECKPOINT_WORDS: Record<Exclude<PanalCheckpointId, 3>, number> = {
+  1: 5,
+  2: 10,
+};
 
 export function panalCheckpoints(
   geniusScore: number,
 ): { id: PanalCheckpointId; points: number; words: number; score: number }[] {
   return [
-    { id: 1, points: 1, words: panalCheckpointWords(1), score: 0 },
-    { id: 2, points: 2, words: panalCheckpointWords(2), score: 0 },
+    { id: 1, points: 1, words: PANAL_CHECKPOINT_WORDS[1], score: 0 },
+    { id: 2, points: 2, words: PANAL_CHECKPOINT_WORDS[2], score: 0 },
     { id: 3, points: 3, words: 0, score: geniusScore },
   ];
 }

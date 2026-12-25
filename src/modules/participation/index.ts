@@ -305,5 +305,5 @@ export {
   TRIVIA_MAX_OPTIONS,
   TRIVIA_MAX_QUESTIONS,
 } from "./gamification-types";
-export { panalCheckpointWords } from "./panal-engine";
+export { PANAL_CHECKPOINT_WORDS } from "./panal-engine";
 export type { SudokuResult, SudokuStartResult } from "./sudoku-types";
