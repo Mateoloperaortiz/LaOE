@@ -167,7 +167,9 @@ export default async function RetoPage({
         )}
       </section>
 
+      {/* La `key` cierra un panel y abre otro al cambiar de acción: el motivo escrito no se hereda. */}
       <ActionPanel
+        key={accion}
         action={accion}
         challenge={challenge}
         participationId={participationId}
