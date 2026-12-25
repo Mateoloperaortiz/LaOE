@@ -5,7 +5,6 @@ import { answerSurveyAs, getSurveyInviteForActor } from "@/modules/participation
 import { getPrivacyPolicyState } from "@/modules/system";
 import { type CopyCode, t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { isGeneratedId } from "@/shared/lib/record-id";
 import { clientIp, userAgent } from "@/shared/lib/request";
 import { nativeAnswers, nativeFields } from "./form-fields";
 import {
@@ -140,7 +139,7 @@ export const formCommands: Record<string, MobileCommand> = {
     path: "/app/encuestas",
     async run(actor, v) {
       if (actor.membershipStatus === "ON_LEAVE") throw new DomainError(t("T-2041"));
-      const key = v.invite && isGeneratedId(v.invite) ? { inviteId: v.invite } : (v.token ?? "");
+      const key = v.invite ? { inviteId: v.invite } : (v.token ?? "");
       const invite = await getSurveyInviteForActor(actor.personId, key);
       if (invite.state !== "OPEN") throw new DomainError(t(surveyState[invite.state]));
       const result = await answerSurveyAs(
