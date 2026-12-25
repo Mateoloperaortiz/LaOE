@@ -28,8 +28,12 @@ async function topCommittees(termId: string) {
 }
 
 /** GH Points en el semestre pedido, o en el actual, con uno de los tableros; `null` sin semestre. */
-export async function loadPoints(personId: string, termId: string | null, tablero: string | null) {
-  const board = BOARDS.find((key) => key === tablero) ?? "nuevos";
+export async function loadPoints(
+  personId: string,
+  termId: string | null,
+  requestedBoard: string | null,
+) {
+  const board = BOARDS.find((key) => key === requestedBoard) ?? "nuevos";
   const [terms, current, member, levels, { enabled }] = await Promise.all([
     listAllTerms(),
     getCurrentTerm(),
@@ -43,20 +47,30 @@ export async function loadPoints(personId: string, termId: string | null, tabler
   const boards = peopleBoards(term.id);
   // «Tu próximo reto» es de quien tiene membresía, con la gamificación encendida.
   const showNextChallenge = enabled && member !== null;
-  const [balance, entries, position, assemblies, streak, rewards, nextChallenge, unseen] =
-    await Promise.all([
-      balanceFor(personId, term.id),
-      listEntriesFor(personId, term.id),
-      member ? boards.position(personId, member.firstTermId) : null,
-      assemblyStatusFor(personId, term),
-      getPresenceStreak(personId, term.id),
-      listRewardsFor(personId, term.id),
-      showNextChallenge ? nextChallengeForMember(personId, term.id) : null,
-      enabled ? unseenBadgesFor(personId) : [],
-    ]);
+  const [
+    balance,
+    entries,
+    position,
+    assemblies,
+    streak,
+    rewards,
+    nextChallenge,
+    unseen,
+    committees,
+    ranked,
+  ] = await Promise.all([
+    balanceFor(personId, term.id),
+    listEntriesFor(personId, term.id),
+    member ? boards.position(personId, member.firstTermId) : null,
+    assemblyStatusFor(personId, term),
+    getPresenceStreak(personId, term.id),
+    listRewardsFor(personId, term.id),
+    showNextChallenge ? nextChallengeForMember(personId, term.id) : null,
+    enabled ? unseenBadgesFor(personId) : [],
+    board === "comites" ? topCommittees(term.id) : [],
+    board === "comites" ? [] : boards.rank(board === "nuevos" ? "NEW" : "VETERAN"),
+  ]);
   const cutoffs = levelCutoffsForTerm(term, levels);
-  const ranked =
-    board === "comites" ? [] : await boards.rank(board === "nuevos" ? "NEW" : "VETERAN");
   return {
     terms,
     term,
@@ -72,7 +86,7 @@ export async function loadPoints(personId: string, termId: string | null, tabler
     showNextChallenge,
     nextChallenge,
     unseen,
-    committees: board === "comites" ? await topCommittees(term.id) : [],
+    committees,
     /** Los diez primeros con puntos. */
     people: ranked.filter((item) => item.total > 0).slice(0, 10),
   };
