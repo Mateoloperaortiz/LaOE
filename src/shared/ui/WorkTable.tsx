@@ -40,22 +40,30 @@ const ROW: Record<WorkTableDensity, string> = {
   compacta: "[&>td]:h-8 [&>td]:py-0.5",
 };
 
-function SortLink({
-  column,
-}: {
-  column: WorkTableColumn & { sort: NonNullable<WorkTableColumn["sort"]> };
-}) {
-  const { href, direction } = column.sort;
+const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
+
+function HeaderCell({ column }: { column: WorkTableColumn }) {
+  const { label, numeric, width, sort } = column;
   return (
-    <AppLink
-      href={href}
-      scroll={false}
-      className="inline-flex items-center gap-1 text-inherit no-underline hover:text-titulo hover:underline"
+    <th
+      scope="col"
+      aria-sort={sort && (sort.direction ? ARIA_SORT[sort.direction] : "none")}
+      className={`${numeric ? "text-right" : ""} ${width ?? ""}`.trim() || undefined}
     >
-      {column.label}
-      {direction === "asc" ? <ArrowUpIcon size={13} /> : null}
-      {direction === "desc" ? <ArrowDownIcon size={13} /> : null}
-    </AppLink>
+      {sort ? (
+        <AppLink
+          href={sort.href}
+          scroll={false}
+          className="inline-flex items-center gap-1 text-inherit no-underline hover:text-titulo hover:underline"
+        >
+          {label}
+          {sort.direction === "asc" ? <ArrowUpIcon size={13} /> : null}
+          {sort.direction === "desc" ? <ArrowDownIcon size={13} /> : null}
+        </AppLink>
+      ) : (
+        label
+      )}
+    </th>
   );
 }
 
@@ -104,28 +112,7 @@ export function WorkTable({
               </th>
             ) : null}
             {columns.map((column) => (
-              <th
-                key={column.key}
-                scope="col"
-                aria-sort={
-                  column.sort
-                    ? column.sort.direction === "asc"
-                      ? "ascending"
-                      : column.sort.direction === "desc"
-                        ? "descending"
-                        : "none"
-                    : undefined
-                }
-                className={
-                  `${column.numeric ? "text-right" : ""} ${column.width ?? ""}`.trim() || undefined
-                }
-              >
-                {column.sort ? (
-                  <SortLink column={{ ...column, sort: column.sort }} />
-                ) : (
-                  column.label
-                )}
-              </th>
+              <HeaderCell key={column.key} column={column} />
             ))}
           </tr>
         </thead>
