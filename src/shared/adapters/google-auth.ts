@@ -1,4 +1,3 @@
-import { sign } from "node:crypto";
 import { z } from "zod";
 
 // Lo que comparten Wallet, Calendar y FCM: una cuenta de servicio que cambia un JWT firmado por un
@@ -8,7 +7,8 @@ const TOKEN_URL = "https://oauth2.googleapis.com/token";
 
 export type GoogleTransport = (url: string, init: RequestInit) => Promise<Response>;
 
-export function withDeadline(init: RequestInit): RequestInit {
+/** Diez segundos y ninguna redirección: el pedido lleva el JWT o el token. */
+export function guardedInit(init: RequestInit): RequestInit {
   return { ...init, redirect: "error", signal: AbortSignal.timeout(10_000) };
 }
 
@@ -20,19 +20,6 @@ export function realTransport(service: string): GoogleTransport {
     }
     return fetch(url, init);
   };
-}
-
-/** `keyBase64` es la llave PEM en base64. APNs firma igual que Google, con ES256 y el id de la llave. */
-export function signJwt(
-  alg: "ES256" | "RS256",
-  keyBase64: string,
-  claims: object,
-  kid?: string,
-): string {
-  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const message = `${encode({ alg, typ: "JWT", kid })}.${encode(claims)}`;
-  const key = { key: Buffer.from(keyBase64, "base64"), dsaEncoding: "ieee-p1363" } as const;
-  return `${message}.${sign("sha256", Buffer.from(message), key).toString("base64url")}`;
 }
 
 /** Los pedidos simultáneos comparten el token, que se renueva un minuto antes de vencer. */

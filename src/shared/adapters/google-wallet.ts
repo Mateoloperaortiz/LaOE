@@ -1,11 +1,6 @@
 import { getEnv } from "@/env";
-import {
-  type GoogleTransport,
-  googleToken,
-  realTransport,
-  signJwt,
-  withDeadline,
-} from "./google-auth";
+import { type GoogleTransport, googleToken, guardedInit, realTransport } from "./google-auth";
+import { signJwt } from "./jwt";
 import { WalletError } from "./wallet-error";
 
 const API_URL = "https://walletobjects.googleapis.com/walletobjects/v1/";
@@ -40,7 +35,7 @@ export function signSaveJwt(claims: Record<string, unknown>): string {
 
 async function send(url: string, init: RequestInit): Promise<Response> {
   try {
-    return await transport(url, withDeadline(init));
+    return await transport(url, guardedInit(init));
   } catch {
     // No reenviar mensajes que puedan incluir Authorization, JWT o datos del cuerpo.
     throw new WalletError("PROVIDER_UNREACHABLE", "Google Wallet no respondió dentro del plazo");

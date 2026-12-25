@@ -1,11 +1,6 @@
 import { getEnv } from "@/env";
-import {
-  type GoogleTransport,
-  googleToken,
-  realTransport,
-  signJwt,
-  withDeadline,
-} from "./google-auth";
+import { type GoogleTransport, googleToken, guardedInit, realTransport } from "./google-auth";
+import { signJwt } from "./jwt";
 
 // Google Calendar de la junta (ADR-197): usa la cuenta de servicio de Google Wallet sobre un
 // calendario compartido con ella. Sin ese calendario o sin la cuenta, la sincronización queda
@@ -76,7 +71,7 @@ function signClaims(claims: object): string {
 
 async function send(url: string, init: RequestInit): Promise<Response> {
   try {
-    return await transport(url, withDeadline(init));
+    return await transport(url, guardedInit(init));
   } catch {
     // No reenviar mensajes que puedan llevar el token o el cuerpo.
     throw new GoogleCalendarError("UNREACHABLE", "Google Calendar no respondió dentro del plazo");

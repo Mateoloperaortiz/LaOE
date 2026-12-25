@@ -1,6 +1,7 @@
 import { type ClientHttp2Session, connect } from "node:http2";
 import { getEnv } from "@/env";
-import { googleToken, signJwt, withDeadline } from "./google-auth";
+import { type GoogleTransport, googleToken, guardedInit } from "./google-auth";
+import { signJwt } from "./jwt";
 import type { PushOutcome, PushPayload } from "./pusher";
 
 export type NativePlatform = "ios" | "android";
@@ -38,6 +39,8 @@ function apnsToken() {
   return token;
 }
 
+const sendToFcm: GoogleTransport = (url, init) => fetch(url, guardedInit(init));
+
 const fcmToken = googleToken({
   scope: "https://www.googleapis.com/auth/firebase.messaging",
   signClaims: (claims) => {
@@ -45,7 +48,7 @@ const fcmToken = googleToken({
     if (!key || !iss) throw new Error("FCM sin configurar");
     return signJwt("RS256", key, { iss, ...claims });
   },
-  send: (url, init) => fetch(url, withDeadline(init)),
+  send: sendToFcm,
   rejection: () => new Error("FCM no entregó el token"),
 });
 
@@ -130,13 +133,13 @@ async function sendToApple(
 
 async function sendToGoogle(message: object): Promise<PushOutcome> {
   const auth = await fcmToken.get();
-  const reply = await fetch(
+  const reply = await sendToFcm(
     `https://fcm.googleapis.com/v1/projects/${getEnv().FCM_PROJECT_ID}/messages:send`,
-    withDeadline({
+    {
       method: "POST",
       headers: { Authorization: `Bearer ${auth}`, "Content-Type": "application/json" },
       body: JSON.stringify({ message }),
-    }),
+    },
   );
   if (reply.status === 401) fcmToken.forget();
   if (reply.ok) {
