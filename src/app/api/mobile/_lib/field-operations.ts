@@ -13,7 +13,7 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import type { DeliveryItem } from "@/shared/lib/mobile-delivery";
 import { judgeActions, judgeScreen } from "./field-judge";
-import { link, type MobileCommand, type MobileScreen, textRow } from "./model";
+import { dots, link, type MobileCommand, type MobileScreen, rowsOr } from "./model";
 
 export const deliveryPath = "/admin/inventario/entregas";
 const deliveryLink = (id: string) => `${deliveryPath}?reserva=${encodeURIComponent(id)}`;
@@ -40,16 +40,17 @@ async function deliveries(actor: Actor, url: URL): Promise<MobileScreen | null> 
       sections: [
         {
           id: "reservations",
-          rows: operable.length
-            ? operable.map((r) => ({
-                ...link(
-                  deliveryLink(r.id),
-                  r.scopeLabel,
-                  `${t("T-4324")} · ${r.collectorName} · ${formatDateTime(r.startsAt)}`,
-                ),
-                meta: statusLabel(r),
-              }))
-            : [textRow("empty", t("T-4321"))],
+          rows: rowsOr(
+            operable.map((r) => ({
+              ...link(
+                deliveryLink(r.id),
+                r.scopeLabel,
+                `${t("T-4324")} · ${r.collectorName} · ${formatDateTime(r.startsAt)}`,
+              ),
+              meta: statusLabel(r),
+            })),
+            t("T-4321"),
+          ),
         },
       ],
     };
@@ -78,9 +79,7 @@ async function deliveries(actor: Actor, url: URL): Promise<MobileScreen | null> 
   };
   if (selected.status === "CONFIRMED" || selected.status === "OUT") {
     const catalog = await readCatalog();
-    const places = new Map(
-      catalog.map((item) => [item.id, [item.location, item.box].filter(Boolean).join(" · ")]),
-    );
+    const places = new Map(catalog.map((item) => [item.id, dots(item.location, item.box)]));
     const items = selected.lines.flatMap<DeliveryItem>((line) => {
       const item = { name: line.itemName, place: places.get(line.itemId) ?? "", lineId: line.id };
       return line.mode === "UNIT"

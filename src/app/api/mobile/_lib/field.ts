@@ -12,7 +12,7 @@ import { getPeopleByIds, searchMembersByName } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { formatDateRange, formatTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { link, type MobileCommand, type MobileScreen, type MobileSection } from "./model";
+import { dots, link, type MobileCommand, type MobileScreen, type MobileSection } from "./model";
 
 const base = "/admin/campo";
 const hostPath = (id: string) => `/admin/ocasiones/${id}/anfitrion`;
@@ -21,45 +21,21 @@ export async function fieldOccasion(actor: Actor, id: string) {
   const [occasion, roles] = await Promise.all([getOccasion(id), adminAreaRoles(actor)]);
   return occasion && roles.any && (await canOperateOccasion(actor, occasion)) ? occasion : null;
 }
-export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
-  const host = /^\/admin\/ocasiones\/([a-z0-9-]{1,64})\/anfitrion$/.exec(url.pathname);
-  if (host?.[1])
-    return hostScreen(actor, host[1], url.searchParams.get("q")?.trim().slice(0, 160) ?? "");
-  if (url.pathname !== base) return null;
-  const roles = await adminAreaRoles(actor);
-  if (!roles.any) return null;
-  const d = await getFieldDay(roles);
-  const [title = "", subtitle] = tList("T-4909");
-  const [occasions, scan, consoleTitle] = tList("T-4910");
+/** Se registra a mano con la actividad abierta; ADMIN también después de cerrarla. */
+export function canRegister(actor: Actor, occasion: { status: string }) {
+  return occasion.status === "OPEN" || (actor.isAdmin && occasion.status === "CLOSED");
+}
+type FieldDay = Awaited<ReturnType<typeof getFieldDay>>;
+type Roles = Awaited<ReturnType<typeof adminAreaRoles>>;
+
+function excusesSection(rows: FieldDay["excuses"]["rows"]): MobileSection[] {
+  if (!rows.length) return [];
   const [excuses, approve, see] = tList("T-4912");
-  const [games, score, judge] = tList("T-4913");
-  const [inventory, deliver, receive] = tList("T-5070");
-  const sections: MobileSection[] = [];
-  if (d.operable.length)
-    sections.push({
-      id: "occasions",
-      title: occasions,
-      rows: d.operable.flatMap((row, index) => [
-        {
-          ...link(hostPath(row.id), row.title),
-          meta: occasionStatusCell(row.status).text,
-          detail: [
-            formatDateRange(row.startsAt, row.endsAt),
-            row.location,
-            t("T-4911", { n: d.counts[index]?.approved ?? 0, p: d.counts[index]?.pending ?? 0 }),
-            scan,
-          ]
-            .filter(Boolean)
-            .join(" · "),
-        },
-        link(`/admin/ocasiones/${row.id}`, consoleTitle, row.title),
-      ]),
-    });
-  if (d.excuses.rows.length)
-    sections.push({
+  return [
+    {
       id: "excuses",
       title: excuses,
-      rows: d.excuses.rows.flatMap((row) => [
+      rows: rows.flatMap((row) => [
         {
           ...link(`/admin/solicitudes?solicitud=${row.id}`, row.personName, row.detail),
           meta: see,
@@ -75,12 +51,17 @@ export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen 
               },
             ]),
       ]),
-    });
-  if (roles.competitions.length)
-    sections.push({
+    },
+  ];
+}
+function gamesSection(competitions: Roles["competitions"]): MobileSection[] {
+  if (!competitions.length) return [];
+  const [games, score, judge] = tList("T-4913");
+  return [
+    {
       id: "games",
       title: games,
-      rows: roles.competitions.flatMap((item) => [
+      rows: competitions.flatMap((item) => [
         ...(item.operator
           ? [link(`/admin/the-games/${item.competitionId}`, item.name, score)]
           : []),
@@ -88,10 +69,14 @@ export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen 
           ? [link(`/admin/the-games/${item.competitionId}/juez`, item.name, judge)]
           : []),
       ]),
-    });
-  const reservations = [...d.porEntregar, ...d.porRecibir];
-  if (reservations.length)
-    sections.push({
+    },
+  ];
+}
+function deliveriesSection(reservations: FieldDay["porEntregar"]): MobileSection[] {
+  if (!reservations.length) return [];
+  const [inventory, deliver, receive] = tList("T-5070");
+  return [
+    {
       id: "inventory",
       title: inventory,
       rows: reservations.map((row) => ({
@@ -102,7 +87,43 @@ export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen 
           row.status === "OUT" ? receive : deliver,
         ].join(" · "),
       })),
+    },
+  ];
+}
+export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
+  const host = /^\/admin\/ocasiones\/([a-z0-9-]{1,64})\/anfitrion$/.exec(url.pathname);
+  if (host?.[1])
+    return hostScreen(actor, host[1], url.searchParams.get("q")?.trim().slice(0, 160) ?? "");
+  if (url.pathname !== base) return null;
+  const roles = await adminAreaRoles(actor);
+  if (!roles.any) return null;
+  const d = await getFieldDay(roles);
+  const [title, subtitle] = tList("T-4909");
+  const [occasions, scan, consoleTitle] = tList("T-4910");
+  const sections: MobileSection[] = [];
+  if (d.operable.length)
+    sections.push({
+      id: "occasions",
+      title: occasions,
+      rows: d.operable.flatMap((row, index) => [
+        {
+          ...link(hostPath(row.id), row.title),
+          meta: occasionStatusCell(row.status).text,
+          detail: dots(
+            formatDateRange(row.startsAt, row.endsAt),
+            row.location,
+            t("T-4911", { n: d.counts[index]?.approved ?? 0, p: d.counts[index]?.pending ?? 0 }),
+            scan,
+          ),
+        },
+        link(`/admin/ocasiones/${row.id}`, consoleTitle, row.title),
+      ]),
     });
+  sections.push(
+    ...excusesSection(d.excuses.rows),
+    ...gamesSection(roles.competitions),
+    ...deliveriesSection([...d.porEntregar, ...d.porRecibir]),
+  );
   if (d.nothing) sections.push({ id: "empty", rows: [{ id: "today", title: t("T-4914") }] });
   return {
     title,
@@ -116,17 +137,18 @@ export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen 
 async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileScreen | null> {
   const occasion = await fieldOccasion(actor, id);
   if (!occasion) return null;
-  const canRegister = occasion.status === "OPEN" || (actor.isAdmin && occasion.status === "CLOSED");
+  const registers = canRegister(actor, occasion);
   const [results, recent, pending] = await Promise.all([
-    q && canRegister ? searchMembersByName(q) : [],
+    q && registers ? searchMembersByName(q) : [],
     listCheckIns(id, ["APPROVED"]),
     actor.isAdmin ? listCheckIns(id, ["PENDING"]) : [],
   ]);
   const latest = recent.slice(0, 10);
   const people = await getPeopleByIds([...latest, ...pending].map((c) => c.personId));
+  const nameOf = (c: { personId: string }) => people.get(c.personId)?.fullName.trim() ?? "";
   const [approve, reject] = tList("T-592");
   const sections: MobileSection[] = [];
-  if (q && canRegister)
+  if (q && registers)
     sections.push({
       id: "results",
       rows: results.length
@@ -148,7 +170,7 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
       rows: pending.flatMap((c) =>
         (["APPROVE", "REJECT"] as const).map((decision) => ({
           id: c.id + decision,
-          title: people.get(c.personId)?.fullName?.trim() ?? "",
+          title: nameOf(c),
           action: {
             id: "field.decide",
             label: decision === "APPROVE" ? approve : reject,
@@ -163,10 +185,7 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
     rows: latest.length
       ? latest.map((c) => ({
           id: c.id,
-          title: t("T-621", {
-            nombre: people.get(c.personId)?.fullName?.trim() ?? "",
-            hora: formatTime(c.at),
-          }),
+          title: t("T-621", { nombre: nameOf(c), hora: formatTime(c.at) }),
         }))
       : [{ id: "none", title: t("T-671") }],
   });
@@ -181,7 +200,13 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
         title: t("T-584", { título: occasion.title }),
       },
     ],
-    logistics: { kind: "host", occasionId: id, operatorId: actor.personId, canRegister, q },
+    logistics: {
+      kind: "host",
+      occasionId: id,
+      operatorId: actor.personId,
+      canRegister: registers,
+      q,
+    },
     sections,
   };
 }

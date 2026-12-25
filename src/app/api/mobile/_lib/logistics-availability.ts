@@ -1,5 +1,5 @@
 import { revalidatePath } from "next/cache";
-import { actorContext } from "@/app/_lib/actor";
+import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import {
   type AvailabilityGroup,
   closeMeetingPollAs,
@@ -14,88 +14,88 @@ import type { Actor } from "@/modules/identity";
 import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { link, type MobileCommand, type MobileScreen } from "./model";
+import { link, type MobileCommand, rowsOr } from "./model";
 
 const path = "/app/disponibilidad";
 const meetingPath = `${path}/reuniones/`;
-function groupValue(group: Pick<AvailabilityGroup, "type" | "id">) {
-  return `${group.type}:${group.id}`;
-}
-function groupHref(group: Pick<AvailabilityGroup, "type" | "id">) {
-  return `${path}?${new URLSearchParams({ grupo: groupValue(group) })}`;
-}
+type GroupRef = Pick<AvailabilityGroup, "type" | "id">;
+
+const groupValue = (group: GroupRef) => `${group.type}:${group.id}`;
+const groupHref = (group: GroupRef) =>
+  `${path}?${new URLSearchParams({ grupo: groupValue(group) })}`;
 function ownData(own: { slots: number[]; revision: string } | null) {
   return { slots: own?.slots ?? [], revision: own?.revision ?? "0" };
 }
+/** Lo que el dominio rechaza no es una pantalla: termina en 404. */
+function nullIfRejected(error: unknown): null {
+  if (error instanceof DomainError) return null;
+  throw error;
+}
+function parseGroup(raw: string): GroupRef | null {
+  const [type, id, extra] = raw.split(":");
+  if ((type !== "COMMITTEE" && type !== "WORK_GROUP") || !id || id.length > 100) return null;
+  return extra === undefined ? { type, id } : null;
+}
+
 export async function availabilityScreen(actor: Actor, url: URL) {
-  if (url.pathname !== path && !url.pathname.startsWith(meetingPath)) return null;
   const who = { personId: actor.personId, ip: null };
-  if (url.pathname === path) {
-    const raw = url.searchParams.get("grupo");
-    const group = raw?.split(":");
-    const type = group?.[0],
-      id = group?.[1];
-    if (
-      raw &&
-      (group?.length !== 2 ||
-        (type !== "COMMITTEE" && type !== "WORK_GROUP") ||
-        !id ||
-        id.length > 100)
-    )
-      return null;
-    const selected =
-      id && (type === "COMMITTEE" || type === "WORK_GROUP")
-        ? ({ type, id } satisfies Pick<AvailabilityGroup, "type" | "id">)
-        : undefined;
-    const data = await getAvailabilityAs(who, selected ? { group: selected } : {}).catch(
-      (err: unknown) => {
-        if (err instanceof DomainError) return null;
-        throw err;
-      },
-    );
-    if (!data) return null;
-    const screen: MobileScreen = { title: t("T-4600"), subtitle: t("T-4603"), sections: [] };
-    if (!data.term) return { ...screen, subtitle: t("T-4610") };
-    const groupInfo = data.groups.find((g) => groupValue(g) === raw);
-    if (groupInfo)
-      screen.sections.push({
-        id: "polls",
-        title: t("T-4602"),
-        rows: data.polls.length
-          ? data.polls.map((p) =>
-              link(meetingPath + p.id, p.title, p.closed ? t("T-4637") : p.dates.join(" · ")),
-            )
-          : [{ id: "empty", title: t("T-4635") }],
-      });
-    return {
-      ...screen,
-      logistics: {
-        kind: "availability" as const,
-        path: groupInfo ? groupHref(groupInfo) : path,
-        termId: data.term.id,
-        termLabel: t("T-4641", { semestre: data.term.code }),
-        today: todayKey(),
-        endsOn: data.term.endsOn,
-        days: tList("T-4619"),
-        startMinute: 0,
-        endMinute: 1440,
-        ...ownData(data.own),
-        groups: data.groups,
-        group: groupInfo ?? null,
-        canCreate: data.canCreate,
-        comparison: data.comparison,
-        closed: false,
-        canClose: false,
-        pollId: null,
-      },
-    };
-  }
-  const pollId = url.pathname.slice(meetingPath.length);
+  if (url.pathname === path) return weekScreen(who, url.searchParams.get("grupo"));
+  return url.pathname.startsWith(meetingPath)
+    ? meetingScreen(who, url.pathname.slice(meetingPath.length))
+    : null;
+}
+
+async function weekScreen(who: CommandActor, raw: string | null) {
+  const selected = raw ? parseGroup(raw) : undefined;
+  if (selected === null) return null;
+  const data = await getAvailabilityAs(who, selected ? { group: selected } : {}).catch(
+    nullIfRejected,
+  );
+  if (!data) return null;
+  if (!data.term) return { title: t("T-4600"), subtitle: t("T-4610"), sections: [] };
+  const group = data.groups.find((g) => groupValue(g) === raw) ?? null;
+  return {
+    title: t("T-4600"),
+    subtitle: t("T-4603"),
+    sections: group
+      ? [
+          {
+            id: "polls",
+            title: t("T-4602"),
+            rows: rowsOr(
+              data.polls.map((p) =>
+                link(meetingPath + p.id, p.title, p.closed ? t("T-4637") : p.dates.join(" · ")),
+              ),
+              t("T-4635"),
+            ),
+          },
+        ]
+      : [],
+    logistics: {
+      kind: "availability" as const,
+      path: group ? groupHref(group) : path,
+      termId: data.term.id,
+      termLabel: t("T-4641", { semestre: data.term.code }),
+      today: todayKey(),
+      endsOn: data.term.endsOn,
+      days: tList("T-4619"),
+      startMinute: 0,
+      endMinute: 1440,
+      ...ownData(data.own),
+      groups: data.groups,
+      group,
+      canCreate: data.canCreate,
+      comparison: data.comparison,
+      closed: false,
+      canClose: false,
+      pollId: null,
+    },
+  };
+}
+
+async function meetingScreen(who: CommandActor, pollId: string) {
   if (!pollId || pollId.length > 100 || pollId.includes("/")) return null;
-  const data = await getMeetingPollAs(who, pollId).catch((err: unknown) => {
-    if (err instanceof DomainError) return null;
-    throw err;
-  });
+  const data = await getMeetingPollAs(who, pollId).catch(nullIfRejected);
   if (!data) return null;
   const { poll, group } = data;
   const dayFormat = new Intl.DateTimeFormat("es-CO", {
@@ -111,7 +111,7 @@ export async function availabilityScreen(actor: Actor, url: URL) {
     sections: [],
     logistics: {
       kind: "availability" as const,
-      path: url.pathname,
+      path: meetingPath + pollId,
       termId: data.termId,
       termLabel: null,
       today: todayKey(),
@@ -139,17 +139,20 @@ function array(value: string | undefined): unknown {
   }
 }
 
+const revisionOf = (v: Record<string, string>) => (v.revision === "0" ? 0 : v.revision);
+const screenPath = (pollId: string | undefined) => (pollId ? meetingPath + pollId : path);
+
 export const availabilityActions: Record<string, MobileCommand> = {
   "availability.save": {
     path,
     async run(actor, v) {
       const who = await actorContext(actor);
-      const revision = v.revision === "0" ? 0 : v.revision;
       const slots = array(v.slots);
-      if (v.pollId) await saveMeetingAvailabilityAs(who, { pollId: v.pollId, slots, revision });
-      else await saveAvailabilityAs(who, { termId: v.termId, slots, revision });
+      if (v.pollId)
+        await saveMeetingAvailabilityAs(who, { pollId: v.pollId, slots, revision: revisionOf(v) });
+      else await saveAvailabilityAs(who, { termId: v.termId, slots, revision: revisionOf(v) });
       revalidatePath(path, "layout");
-      return v.pollId ? meetingPath + v.pollId : path;
+      return screenPath(v.pollId);
     },
   },
   "availability.withdraw": {
@@ -158,10 +161,10 @@ export const availabilityActions: Record<string, MobileCommand> = {
       await withdrawAvailabilityAs(await actorContext(actor), {
         termId: v.termId,
         pollId: v.pollId || undefined,
-        revision: v.revision === "0" ? 0 : v.revision,
+        revision: revisionOf(v),
       });
       revalidatePath(path, "layout");
-      return v.pollId ? meetingPath + v.pollId : path;
+      return screenPath(v.pollId);
     },
   },
   "availability.create": {

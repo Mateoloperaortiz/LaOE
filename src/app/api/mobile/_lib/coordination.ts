@@ -1,7 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { actorContext } from "@/app/_lib/actor";
+import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { parseDayKey, visibleDays } from "@/app/admin/_kit/calendar-grid";
 import { inventoryRange } from "@/app/app/inventario/range";
 import { creativeMentoringFor, leaveCreativeFeedbackAs } from "@/modules/comms";
@@ -30,23 +30,21 @@ import { formatDateTime, todayKey } from "@/shared/lib/dates";
 import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import {
+  dots,
+  field,
+  lines,
   link,
   type MobileCommand,
   type MobileField,
   type MobileRow,
   type MobileScreen,
   type MobileSection,
+  rowsOr,
   textRow,
 } from "./model";
 
 const path = "/app/coordinacion",
   marketing = "/app/mercadeo";
-const stringField = (
-  name: string,
-  label: string,
-  type: MobileField["type"] = "text",
-  required = true,
-): MobileField => ({ name, label, type, required });
 function action(
   id: string,
   label: string,
@@ -72,12 +70,10 @@ export async function marketingScreen(actor: Actor): Promise<MobileScreen> {
           rows: [
             {
               ...link(`/api/piezas/${p.id}`, p.fileName, p.directorName),
-              meta: [
+              meta: dots(
                 position.replace("{n}", String(p.position)),
-                p.publishedAt ? formatDateTime(p.publishedAt) : null,
-              ]
-                .filter(Boolean)
-                .join(" · "),
+                p.publishedAt && formatDateTime(p.publishedAt),
+              ),
             },
             ...p.notes.map((note) => ({
               id: note.id,
@@ -94,7 +90,7 @@ export async function marketingScreen(actor: Actor): Promise<MobileScreen> {
                       id: "marketing.feedback",
                       label: submit,
                       values: { id: createId(), piece: p.id },
-                      fields: [stringField("body", prompt, "multiline")],
+                      fields: [field("body", prompt, "multiline")],
                     },
                   },
                 ]
@@ -105,66 +101,39 @@ export async function marketingScreen(actor: Actor): Promise<MobileScreen> {
   };
 }
 type Spaces = Awaited<ReturnType<typeof spaceCatalogFor>>;
-type Bookings = Awaited<ReturnType<typeof spaceBookingsFor>>;
-function spaceSections(
-  actor: Actor,
-  day: string,
-  catalog: Spaces,
-  bookings: Bookings,
-): MobileSection[] {
-  if (!catalog.manager && !catalog.sources.length && !bookings.length) return [];
-  const [title, name, add, retire, restore, available, retired, empty] = tList("T-5196");
-  const [
-    requestTitle,
-    space,
-    logistics,
-    starts,
-    ends,
-    purpose,
-    send,
-    bookingsTitle,
-    none,
-    note,
-    approve,
-    reject,
-  ] = tList("T-5197");
-  const [withdraw, cancel, revoke, revokeNote] = tList("T-5207"),
-    releases = tLabels("T-5206", SPACE_BOOKING_RELEASES),
-    seats = tLabels("T-444", APPOINTMENT_KINDS);
-  const sections: MobileSection[] = [];
-  if (catalog.manager) {
-    sections.push({
-      id: "catalog",
-      title,
-      rows: [
-        action("space.add", add, { fecha: day }, [stringField("name", name)]),
-        ...catalog.spaces.map((s) => ({
-          ...action("space.active", s.active ? retire : restore, {
-            id: s.id,
-            active: s.active ? "0" : "1",
-            fecha: day,
-          }),
-          title: s.name,
-          meta: s.active ? available : retired,
-        })),
-      ],
-    });
-  }
-  if (!catalog.spaces.length)
-    sections.push({ id: "empty-catalog", rows: [textRow("empty", empty)] });
-  if (catalog.booked.length)
-    sections.push({
-      id: "occupied",
-      title: tList("T-5202")[0],
-      rows: catalog.booked.map((s) =>
-        textRow(s.id, s.name, `${formatDateTime(s.startsAt)} – ${formatDateTime(s.endsAt)}`),
-      ),
-    });
-  const offered = catalog.spaces.filter((s) => s.active);
-  if (catalog.sources.length && offered.length)
-    sections.push({
+type Booking = Awaited<ReturnType<typeof spaceBookingsFor>>[number];
+
+const period = (range: { startsAt: Date; endsAt: Date }) =>
+  `${formatDateTime(range.startsAt)} – ${formatDateTime(range.endsAt)}`;
+
+function catalogSection(day: string, spaces: Spaces["spaces"]): MobileSection {
+  const [title, name, add, retire, restore, available, retired] = tList("T-5196");
+  return {
+    id: "catalog",
+    title,
+    rows: [
+      action("space.add", add, { fecha: day }, [field("name", name)]),
+      ...spaces.map((s) => ({
+        ...action("space.active", s.active ? retire : restore, {
+          id: s.id,
+          active: s.active ? "0" : "1",
+          fecha: day,
+        }),
+        title: s.name,
+        meta: s.active ? available : retired,
+      })),
+    ],
+  };
+}
+
+function requestSection(day: string, { spaces, sources }: Spaces): MobileSection[] {
+  const offered = spaces.filter((s) => s.active);
+  if (!sources.length || !offered.length) return [];
+  const [title, space, logistics, starts, ends, purpose, send] = tList("T-5197");
+  return [
+    {
       id: "request",
-      title: requestTitle,
+      title,
       rows: [
         action("space.request", send, { id: createId(), fecha: day }, [
           {
@@ -179,90 +148,140 @@ function spaceSections(
             label: logistics,
             type: "select",
             required: true,
-            options: catalog.sources.map((s) => ({ value: `${s.kind}:${s.id}`, label: s.label })),
+            options: sources.map((s) => ({ value: `${s.kind}:${s.id}`, label: s.label })),
           },
-          stringField("startsAt", starts, "datetime"),
-          stringField("endsAt", ends, "datetime"),
-          stringField("purpose", purpose, "multiline"),
+          field("startsAt", starts, "datetime"),
+          field("endsAt", ends, "datetime"),
+          field("purpose", purpose, "multiline"),
         ]),
       ],
-    });
-  sections.push({
-    id: "bookings",
-    title: bookingsTitle,
-    rows: bookings.length
-      ? bookings.flatMap((b) => {
-          const values = { id: b.id, fecha: day };
-          const rows: MobileRow[] = [
-            {
-              id: b.id,
-              title: `${b.name} · ${b.release ? releases[b.release] : boardApprovalLabel(b.status)}`,
-              meta: `${b.scopeLabel} · ${b.requesterName}`,
-              detail: [
-                `${formatDateTime(b.startsAt)} – ${formatDateTime(b.endsAt)}`,
-                b.purpose,
-                b.decidedAt
-                  ? [
-                      b.decidedByName,
-                      b.decidedAs === "PRESIDENCY" ? seats.PRESIDENT : seats.VP_ADMIN,
-                      formatDateTime(b.decidedAt),
-                      b.decisionNote,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : null,
-                b.releasedAt && b.release
-                  ? [
-                      releases[b.release],
-                      b.releasedByName,
-                      b.release === "REVOKED"
-                        ? b.releasedAs === "PRESIDENCY"
-                          ? seats.PRESIDENT
-                          : seats.VP_ADMIN
-                        : null,
-                      formatDateTime(b.releasedAt),
-                      b.releaseNote,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : null,
-              ]
-                .filter(Boolean)
-                .join("\n"),
-            },
-          ];
-          if (!b.release) {
-            if (b.requesterId === actor.personId) {
-              if (b.status === "PENDING") rows.push(action("space.withdraw", withdraw, values));
-              else if (b.status === "APPROVED" && b.endsAt > new Date())
-                rows.push(action("space.cancel", cancel, values));
-            }
-            if (catalog.manager) {
-              if (b.status === "APPROVED")
-                rows.push(
-                  action("space.revoke", revoke, values, [
-                    stringField("note", revokeNote, "multiline"),
-                  ]),
-                );
-              if (b.status === "PENDING")
-                for (const [decision, label] of [
-                  ["APPROVED", approve],
-                  ["REJECTED", reject],
-                ] as const)
-                  rows.push({
-                    ...action("space.decide", label, { ...values, decision }, [
-                      stringField("note", note, "multiline", false),
-                    ]),
-                    id: b.id + decision,
-                  });
-            }
-          }
-          return rows;
-        })
-      : [textRow("empty", none)],
-  });
-  return sections;
+    },
+  ];
 }
+
+function bookingRow(b: Booking): MobileRow {
+  const releases = tLabels("T-5206", SPACE_BOOKING_RELEASES),
+    seats = tLabels("T-444", APPOINTMENT_KINDS);
+  const seatOf = (as: string | null) => (as === "PRESIDENCY" ? seats.PRESIDENT : seats.VP_ADMIN);
+  return {
+    id: b.id,
+    title: `${b.name} · ${b.release ? releases[b.release] : boardApprovalLabel(b.status)}`,
+    meta: `${b.scopeLabel} · ${b.requesterName}`,
+    detail: lines(
+      period(b),
+      b.purpose,
+      b.decidedAt &&
+        dots(b.decidedByName, seatOf(b.decidedAs), formatDateTime(b.decidedAt), b.decisionNote),
+      b.releasedAt &&
+        b.release &&
+        dots(
+          releases[b.release],
+          b.releasedByName,
+          b.release === "REVOKED" && seatOf(b.releasedAs),
+          formatDateTime(b.releasedAt),
+          b.releaseNote,
+        ),
+    ),
+  };
+}
+
+/** Lo que la persona puede hacer con una reserva viva: quien la pidió y quien maneja los espacios. */
+function bookingActions(b: Booking, day: string, own: boolean, manager: boolean): MobileRow[] {
+  if (b.release) return [];
+  const [withdraw, cancel, revoke, revokeNote] = tList("T-5207"),
+    [, , , , , , , , , note, approve, reject] = tList("T-5197"),
+    values = { id: b.id, fecha: day },
+    pending = b.status === "PENDING",
+    approved = b.status === "APPROVED";
+  const decide = (decision: "APPROVED" | "REJECTED", label: string) => ({
+    ...action("space.decide", label, { ...values, decision }, [
+      field("note", note, "multiline", false),
+    ]),
+    id: b.id + decision,
+  });
+  return [
+    ...(own && pending ? [action("space.withdraw", withdraw, values)] : []),
+    ...(own && approved && b.endsAt > new Date() ? [action("space.cancel", cancel, values)] : []),
+    ...(manager && approved
+      ? [action("space.revoke", revoke, values, [field("note", revokeNote, "multiline")])]
+      : []),
+    ...(manager && pending ? [decide("APPROVED", approve), decide("REJECTED", reject)] : []),
+  ];
+}
+
+function spaceSections(
+  actor: Actor,
+  day: string,
+  catalog: Spaces,
+  bookings: Booking[],
+): MobileSection[] {
+  const { sources, spaces, booked } = catalog,
+    manager = !!catalog.manager;
+  if (!manager && !sources.length && !bookings.length) return [];
+  const [, , , , , , , title, none] = tList("T-5197");
+  return [
+    ...(manager ? [catalogSection(day, spaces)] : []),
+    ...(spaces.length
+      ? []
+      : [{ id: "empty-catalog", rows: [textRow("empty", tList("T-5196")[7])] }]),
+    ...(booked.length
+      ? [
+          {
+            id: "occupied",
+            title: tList("T-5202")[0],
+            rows: booked.map((s) => textRow(s.id, s.name, period(s))),
+          },
+        ]
+      : []),
+    ...requestSection(day, catalog),
+    {
+      id: "bookings",
+      title,
+      rows: rowsOr(
+        bookings.flatMap((b) => [
+          bookingRow(b),
+          ...bookingActions(b, day, b.requesterId === actor.personId, manager),
+        ]),
+        none,
+      ),
+    },
+  ];
+}
+
+type Conflict = Awaited<ReturnType<typeof reportedConflictsFor>>[number];
+
+function conflictRow(r: Conflict, day: string): MobileRow {
+  const [, , , , , , , prompt, save, pending, resolved] = tList("T-5195"),
+    [closed, closedText] = tList("T-5210"),
+    seats = tLabels("T-444", APPOINTMENT_KINDS);
+  const settled = r.resolvedById ? resolved : closed;
+  const resolution =
+    r.resolvedAt &&
+    (r.resolvedById
+      ? dots(
+          r.resolvedByName,
+          r.resolvedAs === "PRESIDENCY" ? seats.PRESIDENT : seats[r.seat],
+          formatDateTime(r.resolvedAt),
+          r.resolution,
+        )
+      : `${closedText} · ${formatDateTime(r.resolvedAt)}`);
+  return {
+    id: r.id,
+    title: `${r.firstTitle} · ${r.secondTitle}`,
+    meta: [r.resolvedAt ? settled : pending, seats[r.seat], period(r)].join(" · "),
+    detail: lines(`${r.requesterName} · ${r.attempts}`, resolution),
+    action:
+      !r.resolvedAt && r.canResolve
+        ? {
+            id: "coordination.resolve",
+            label: save,
+            values: { id: r.id, fecha: day },
+            fields: [field("resolution", prompt, "multiline")],
+          }
+        : undefined,
+  };
+}
+
 export async function coordinationScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const requested = parseDayKey(url.searchParams.get("fecha") ?? undefined) ?? todayKey(),
     day = visibleDays("semana", requested)[0] ?? requested,
@@ -277,24 +296,9 @@ export async function coordinationScreen(actor: Actor, url: URL): Promise<Mobile
     ),
     spaceBookingsFor(id),
   ]);
-  const [
-    title,
-    week,
-    weekOf,
-    show,
-    attempts,
-    send,
-    reports,
-    prompt,
-    save,
-    pending,
-    resolved,
-    noPairs,
-    ,
-    noReports,
-  ] = tList("T-5195");
-  const [closed, closedText] = tList("T-5210"),
-    seats = tLabels("T-444", APPOINTMENT_KINDS),
+  const [title, week, weekOf, show, attempts, send, reports, , , , , noPairs, , noReports] =
+    tList("T-5195");
+  const seats = tLabels("T-444", APPOINTMENT_KINDS),
     known = new Set(reported.map((r) => r.pairKey)),
     open = pairs.filter((p) => !known.has(p.pairKey));
   return {
@@ -304,71 +308,33 @@ export async function coordinationScreen(actor: Actor, url: URL): Promise<Mobile
         id: "week",
         title: week,
         rows: [
-          action("week", show, { fecha: day }, [stringField("fecha", weekOf, "date")]),
-          ...(open.length
-            ? open.map((p) => ({
-                ...action("report", send, { fecha: day, pairKey: p.pairKey }, [
-                  stringField("attempts", attempts, "multiline"),
-                ]),
-                title: `${p.firstTitle} · ${p.secondTitle}`,
-                detail:
-                  formatDateTime(p.startsAt) +
-                  " – " +
-                  formatDateTime(p.endsAt) +
-                  " · " +
-                  seats[p.seat],
-              }))
-            : [textRow("empty", noPairs)]),
+          action("week", show, { fecha: day }, [field("fecha", weekOf, "date")]),
+          ...rowsOr(
+            open.map((p) => ({
+              ...action("report", send, { fecha: day, pairKey: p.pairKey }, [
+                field("attempts", attempts, "multiline"),
+              ]),
+              title: `${p.firstTitle} · ${p.secondTitle}`,
+              detail: `${period(p)} · ${seats[p.seat]}`,
+            })),
+            noPairs,
+          ),
         ],
       },
       {
         id: "reports",
         title: reports,
-        rows: reported.length
-          ? reported.map((r) => ({
-              id: r.id,
-              title: `${r.firstTitle} · ${r.secondTitle}`,
-              meta: [
-                !r.resolvedAt ? pending : r.resolvedById ? resolved : closed,
-                seats[r.seat],
-                `${formatDateTime(r.startsAt)} – ${formatDateTime(r.endsAt)}`,
-              ].join(" · "),
-              detail: [
-                `${r.requesterName} · ${r.attempts}`,
-                r.resolvedAt
-                  ? r.resolvedById
-                    ? [
-                        r.resolvedByName,
-                        r.resolvedAs === "PRESIDENCY" ? seats.PRESIDENT : seats[r.seat],
-                        formatDateTime(r.resolvedAt),
-                        r.resolution,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")
-                    : `${closedText} · ${formatDateTime(r.resolvedAt)}`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join("\n"),
-              action:
-                !r.resolvedAt && r.canResolve
-                  ? {
-                      id: "coordination.resolve",
-                      label: save,
-                      values: { id: r.id, fecha: day },
-                      fields: [stringField("resolution", prompt, "multiline")],
-                    }
-                  : undefined,
-            }))
-          : [textRow("empty", noReports)],
+        rows: rowsOr(
+          reported.map((r) => conflictRow(r, day)),
+          noReports,
+        ),
       },
       ...spaceSections(actor, day, catalog, bookings),
     ],
   };
 }
-type CommandContext = Awaited<ReturnType<typeof actorContext>>;
 function command(
-  run: (actor: CommandContext, v: Record<string, string>) => Promise<unknown>,
+  run: (actor: CommandActor, v: Record<string, string>) => Promise<unknown>,
 ): MobileCommand {
   return {
     path,

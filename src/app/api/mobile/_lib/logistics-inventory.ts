@@ -18,13 +18,12 @@ import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { link, type MobileCommand, type MobileRow, type MobileScreen } from "./model";
+import { dots, lines, link, type MobileAction, type MobileCommand, type MobileRow } from "./model";
 
 const path = "/app/inventario";
 function reservation(row: Reservation, own: boolean): MobileRow {
-  const dates = `${formatDateTime(row.startsAt)} · ${formatDateTime(row.endsAt)}`;
   const detail = [
-    dates,
+    `${formatDateTime(row.startsAt)} · ${formatDateTime(row.endsAt)}`,
     `${t("T-4323")}: ${row.requesterName}`,
     `${t("T-4324")}: ${row.collectorName}`,
     ...row.lines.map(
@@ -53,6 +52,79 @@ function reservation(row: Reservation, own: boolean): MobileRow {
         : undefined,
   };
 }
+type MemberInventory = Awaited<ReturnType<typeof getMemberInventory>>;
+type Approval = MemberInventory["ownApprovals"][number];
+type Source = MemberInventory["sources"][number];
+
+function approvalDetail(row: Approval): string {
+  const seats = tLabels("T-444", APPOINTMENT_KINDS),
+    purposes = tLabels("T-5220", LOAN_PURPOSES);
+  const [, , , , , , , , , , starts, , minutes, record, late] = tList("T-5189");
+  // Un préstamo de evento termina a medianoche: se muestra el último día y no el siguiente.
+  const endsAt = new Date(row.endsAt.getTime() - (row.purpose === "OTHER" ? 0 : 1));
+  return lines(
+    `${row.scopeLabel} · ${row.requesterName} · ${purposes[row.purpose]}`,
+    `${row.eventStartsOn} – ${row.eventEndsOn}`,
+    `${starts} · ${formatDateTime(row.startsAt)}`,
+    `${tList("T-5194")[0]} · ${formatDateTime(endsAt)}`,
+    `${minutes} · ${row.minutes}`,
+    row.supportingRecord && `${record} · ${row.supportingRecord}`,
+    row.lateReason && `${late} · ${row.lateReason}`,
+    ...row.lines.map((l) => `${l.quantity} × ${l.name}`),
+    row.decidedAt &&
+      dots(
+        row.decidedByName,
+        row.decidedAs === "PRESIDENCY" ? seats.PRESIDENT : seats.VP_ADMIN,
+        formatDateTime(row.decidedAt),
+        row.decisionNote,
+      ),
+  );
+}
+
+/** Reservar lo que le queda a un aval aprobado y vigente. */
+async function reserveAction(
+  row: Approval,
+  source: Source | undefined,
+): Promise<MobileAction | undefined> {
+  if (row.status !== "APPROVED" || !source || row.endsAt <= new Date()) return undefined;
+  const remaining = (await remainingLoanLines(row)).filter((l) => l.remaining > 0);
+  if (!remaining.length) return undefined;
+  return {
+    id: "inventory.reserve",
+    label: tList("T-5189")[16],
+    values: {
+      requestKey: createId(),
+      approvalId: row.id,
+      source: source.value,
+      startsAt: utcToBogotaInput(row.startsAt),
+      endsAt: utcToBogotaInput(row.endsAt),
+      lines: JSON.stringify(remaining.map((l) => ({ itemId: l.itemId, quantity: l.remaining }))),
+    },
+    fields: [
+      {
+        name: "collectorId",
+        label: t("T-4316"),
+        type: "select",
+        options: [
+          { value: "", label: t("T-4317") },
+          ...source.delegates.map(({ id, name }) => ({ value: id, label: name })),
+        ],
+      },
+    ],
+  };
+}
+
+async function approvalRow(row: Approval, sources: Source[]): Promise<MobileRow> {
+  const source = sources.find((s) => s.value === `${row.sourceKind}:${row.sourceId}`);
+  return {
+    id: row.id,
+    title: row.title,
+    meta: boardApprovalLabel(row.status),
+    detail: approvalDetail(row),
+    action: await reserveAction(row, source),
+  };
+}
+
 export async function inventoryScreen(actor: Actor, url: URL) {
   if (url.pathname !== path) return null;
   const context = await getInventoryContext(actor.personId);
@@ -62,20 +134,6 @@ export async function inventoryScreen(actor: Actor, url: URL) {
     url.searchParams.get("desde"),
     url.searchParams.get("hasta"),
   );
-  const labels = tList("T-5189");
-  const seats = tLabels("T-444", APPOINTMENT_KINDS);
-  const purposes = tLabels("T-5220", LOAN_PURPOSES);
-  const screen: MobileScreen = { title: t("T-4300"), subtitle: t("T-4304"), sections: [] };
-  const links = [link("/app/coordinacion", tList("T-5196")[0])];
-  if (context.canManage) links.push(link("/admin/inventario", t("T-4303")));
-  if (context.canOperate) links.push(link("/admin/inventario/entregas", t("T-4301")));
-  screen.links = links.map(({ id, title, href }) => ({ id, title, href: href ?? path }));
-  if (!d.hasCard)
-    screen.sections.push({
-      id: "card",
-      title: t("T-4104"),
-      rows: [link("/app/ajustes", t("T-4105"))],
-    });
   const own = {
     id: "own",
     title: t("T-4405"),
@@ -94,88 +152,46 @@ export async function inventoryScreen(actor: Actor, url: URL) {
       ],
       links: [{ id: "inventory", href: path, title: t("T-4407") }],
     };
-  if (own.rows.length)
-    screen.links.unshift({ id: "own", href: `${path}?devoluciones=1`, title: own.title });
-  if (d.ownApprovals.length) {
-    const rows = await Promise.all(
-      d.ownApprovals.map(async (row) => {
-        const source = d.sources.find((s) => s.value === `${row.sourceKind}:${row.sourceId}`);
-        const remaining =
-          row.status === "APPROVED" && source && row.endsAt > new Date()
-            ? (await remainingLoanLines(row)).filter((l) => l.remaining > 0)
-            : [];
-        const detail = [
-          `${row.scopeLabel} · ${row.requesterName} · ${purposes[row.purpose]}`,
-          `${row.eventStartsOn} – ${row.eventEndsOn}`,
-          `${labels[10]} · ${formatDateTime(row.startsAt)}`,
-          tList("T-5194")[0] +
-            " · " +
-            formatDateTime(new Date(row.endsAt.getTime() - (row.purpose === "OTHER" ? 0 : 1))),
-          `${labels[12]} · ${row.minutes}`,
-          row.supportingRecord && `${labels[13]} · ${row.supportingRecord}`,
-          row.lateReason && `${labels[14]} · ${row.lateReason}`,
-          ...row.lines.map((l) => `${l.quantity} × ${l.name}`),
-          row.decidedAt &&
-            [
-              row.decidedByName,
-              row.decidedAs === "PRESIDENCY" ? seats.PRESIDENT : seats.VP_ADMIN,
-              formatDateTime(row.decidedAt),
-              row.decisionNote,
-            ]
-              .filter(Boolean)
-              .join(" · "),
-        ]
-          .filter(Boolean)
-          .join("\n");
-        const action =
-          source && remaining.length
-            ? {
-                id: "inventory.reserve",
-                label: labels[16],
-                values: {
-                  requestKey: createId(),
-                  approvalId: row.id,
-                  source: source.value,
-                  startsAt: utcToBogotaInput(row.startsAt),
-                  endsAt: utcToBogotaInput(row.endsAt),
-                  lines: JSON.stringify(
-                    remaining.map((l) => ({ itemId: l.itemId, quantity: l.remaining })),
-                  ),
-                },
-                fields: [
-                  {
-                    name: "collectorId",
-                    label: t("T-4316"),
-                    type: "select" as const,
-                    options: [
-                      { value: "", label: t("T-4317") },
-                      ...source.delegates.map(({ id, name }) => ({ value: id, label: name })),
-                    ],
-                  },
-                ],
-              }
-            : undefined;
-        return {
-          id: row.id,
-          title: row.title,
-          meta: boardApprovalLabel(row.status),
-          detail,
-          action,
-        };
-      }),
-    );
-    screen.sections.push({ id: "approvals", title: labels[0], rows });
-  }
-  screen.sections.push({
-    id: "calendar",
-    title: t("T-4320"),
-    rows: d.inRange.length
-      ? d.inRange.map((r) => reservation(r, false))
-      : [{ id: "none", title: t("T-4321") }],
-  });
-  if (own.rows.length) screen.sections.push(own);
+  const coordination = "/app/coordinacion",
+    manage = "/admin/inventario",
+    deliveries = "/admin/inventario/entregas";
   return {
-    ...screen,
+    title: t("T-4300"),
+    subtitle: t("T-4304"),
+    sections: [
+      ...(d.hasCard
+        ? []
+        : [
+            {
+              id: "card",
+              title: t("T-4104"),
+              rows: [link("/app/ajustes", t("T-4105"))],
+            },
+          ]),
+      ...(d.ownApprovals.length
+        ? [
+            {
+              id: "approvals",
+              title: tList("T-5189")[0],
+              rows: await Promise.all(d.ownApprovals.map((row) => approvalRow(row, d.sources))),
+            },
+          ]
+        : []),
+      {
+        id: "calendar",
+        title: t("T-4320"),
+        rows: d.inRange.length
+          ? d.inRange.map((r) => reservation(r, false))
+          : [{ id: "none", title: t("T-4321") }],
+      },
+      ...(own.rows.length ? [own] : []),
+    ],
+    links: [
+      ...(own.rows.length ? [{ id: "own", href: `${path}?devoluciones=1`, title: own.title }] : []),
+      { id: coordination, title: tList("T-5196")[0], href: coordination },
+      ...(context.canManage ? [{ id: manage, title: t("T-4303"), href: manage }] : []),
+      ...(context.canOperate ? [{ id: deliveries, title: t("T-4301"), href: deliveries }] : []),
+    ],
     logistics: {
       kind: "inventory" as const,
       valid: !!d.range,
@@ -224,6 +240,9 @@ function materialInputs(values: Record<string, string>) {
     lines: lines.data,
   };
 }
+function rangePath(v: Record<string, string>) {
+  return `${path}?${new URLSearchParams({ desde: v.startsAt ?? "", hasta: v.endsAt ?? "" })}`;
+}
 function refreshInventory() {
   revalidatePath("/app", "layout");
   revalidatePath("/admin/inventario", "layout");
@@ -253,7 +272,7 @@ export const inventoryActions: Record<string, MobileCommand> = {
         collectorId: v.collectorId || undefined,
       });
       refreshInventory();
-      return `${path}?${new URLSearchParams({ desde: v.startsAt ?? "", hasta: v.endsAt ?? "" })}`;
+      return rangePath(v);
     },
   },
   "inventory.request": {
@@ -276,7 +295,7 @@ export const inventoryActions: Record<string, MobileCommand> = {
         lateReason: v.lateReason ?? "",
       });
       refreshInventory();
-      return `${path}?${new URLSearchParams({ desde: v.startsAt ?? "", hasta: v.endsAt ?? "" })}`;
+      return rangePath(v);
     },
   },
 };

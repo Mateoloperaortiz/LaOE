@@ -14,7 +14,6 @@ import {
   BOOSTER_KINDS,
   balanceFor,
   CHALLENGE_KINDS,
-  COLLECTIVE_GOAL_METRICS,
   dayKeyFor,
   gameEditionFor,
   listAchievementsForPerson,
@@ -23,21 +22,26 @@ import {
   type MemberChallengeCard,
   windowState,
 } from "@/modules/participation";
-import { FAMILY_ELEMENT } from "@/modules/participation/components/badge-element";
 import { canParticipate, getMyMembership } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateRange, formatDateTime, formatTime } from "@/shared/lib/dates";
-import { link, type MobileRow, type MobileScreen, type MobileSection, textRow } from "./model";
-import { challengeRow } from "./rewards-challenges";
+import {
+  dots,
+  emblem,
+  link,
+  type MobileRow,
+  type MobileScreen,
+  type MobileSection,
+  rowsOr,
+  textRow,
+} from "./model";
+import { challengeRow, prizeOf } from "./rewards-challenges";
+import { goalDetail } from "./wall";
 
-async function upcoming(termId: string | undefined, limit: number, now: Date) {
-  const [occasions, editions] = await Promise.all([
-    termId ? listMemberAgenda(termId, now, limit) : [],
-    findUpcomingEditionsForMembers(limit, now),
-  ]);
-  return agendaItems(occasions, editions);
-}
+type Agenda = ReturnType<typeof agendaItems>[number];
+type Home = Awaited<ReturnType<typeof loadMemberHome>>;
+
 function agendaDayFormatter() {
   return new Intl.DateTimeFormat("es-CO", {
     timeZone: getEnv().APP_TIMEZONE,
@@ -47,12 +51,9 @@ function agendaDayFormatter() {
     year: "numeric",
   });
 }
-function agendaLink(
-  item: Awaited<ReturnType<typeof upcoming>>[number],
-  now: Date,
-  dayHeading: Intl.DateTimeFormat = agendaDayFormatter(),
-): MobileRow {
-  const open = item.occasion && windowState(item.occasion, now) === "OPEN";
+function agendaLink(item: Agenda, now: Date, dayHeading = agendaDayFormatter()): MobileRow {
+  const { occasion, location } = item;
+  const open = !!occasion && windowState(occasion, now) === "OPEN";
   const range = formatDateRange(item.startsAt, item.endsAt);
   return {
     id: item.key,
@@ -61,59 +62,86 @@ function agendaLink(
     agenda: {
       day: dayHeading.format(item.startsAt),
       time: formatTime(item.startsAt),
-      location: item.location,
+      location,
       range,
     },
-    ...(item.occasion ? { badge: { label: open ? t("T-553") : t("T-554"), active: !!open } } : {}),
-    detail: [range, item.location].filter(Boolean).join(" · "),
+    ...(occasion ? { badge: { label: t(open ? "T-553" : "T-554"), active: open } } : {}),
+    detail: dots(range, location),
     href: `/app/agenda?actividad=${item.key}`,
   };
+}
+/** El registro de asistencia, mientras la ventana esté abierta. */
+function checkInRows({ occasion }: Agenda, now: Date): MobileRow[] {
+  return occasion && windowState(occasion, now) === "OPEN"
+    ? [{ ...link(`/a/${occasion.publicId}`, t("T-1670")), primary: true }]
+    : [];
+}
+function occasionRows(
+  item: Agenda,
+  occasion: NonNullable<Agenda["occasion"]>,
+  allowed: boolean,
+  now: Date,
+): MobileRow[] {
+  const { checkInOpensAt, checkInClosesAt } = occasion;
+  return [
+    ...(occasion.category === "ATHLETIC_MATCH"
+      ? [link(`/app/deportes/${occasion.id}`, t("T-5235"))]
+      : []),
+    textRow("window", t("T-1684"), formatDateRange(checkInOpensAt, checkInClosesAt)),
+    ...(allowed ? checkInRows(item, now) : []),
+    ...(now < checkInOpensAt
+      ? [textRow("upcoming", t("T-1671", { fecha: formatDateTime(checkInOpensAt) }))]
+      : []),
+  ];
+}
+async function editionRows(
+  actor: Actor,
+  edition: NonNullable<Agenda["edition"]>,
+  allowed: boolean,
+  now: Date,
+): Promise<MobileRow[]> {
+  const rows: MobileRow[] = [];
+  const registration = allowed ? await findOpenRegistrationForm(edition.id, now) : null;
+  if (registration)
+    rows.push(
+      (await isRegistered(edition.id, actor.personId))
+        ? textRow("registered", t("T-869"))
+        : link(`/f/${registration.slug}`, t("T-019")),
+    );
+  if (allowed && edition.registrationUrl) rows.push(link(edition.registrationUrl, t("T-020")));
+  if (edition.audience === "PUBLIC")
+    rows.push(link(`/eventos/${edition.event.slug}/${edition.slug}`, t("T-1685")));
+  return rows;
+}
+async function activityScreen(
+  actor: Actor,
+  item: Agenda,
+  allowed: boolean,
+  now: Date,
+): Promise<MobileScreen> {
+  const rows = [textRow("when", formatDateRange(item.startsAt, item.endsAt), item.location)];
+  if (item.occasion?.kind === "ASSEMBLY") rows.push(textRow("mandatory", t("T-556")));
+  if (item.edition?.audience === "MEMBERS") rows.push(textRow("members", t("T-380")));
+  if (item.description) rows.push({ id: "description", title: "", markdown: item.description });
+  rows.push(
+    ...(item.occasion
+      ? occasionRows(item, item.occasion, allowed, now)
+      : await editionRows(actor, item.edition, allowed, now)),
+  );
+  return { title: item.title, subtitle: item.label, sections: [{ id: item.key, rows }] };
 }
 export async function agendaScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const term = await getCurrentTerm();
   const now = new Date();
-  const items = await upcoming(term?.id, 100, now);
+  const [occasions, editions] = await Promise.all([
+    term ? listMemberAgenda(term.id, now, 100) : [],
+    findUpcomingEditionsForMembers(100, now),
+  ]);
+  const items = agendaItems(occasions, editions);
   const selected = url.searchParams.get("actividad");
   const item = items.find((i) => i.key === selected);
   const allowed = canParticipate(actor.membershipStatus);
-  if (item) {
-    const rows: MobileRow[] = [
-      textRow("when", formatDateRange(item.startsAt, item.endsAt), item.location),
-    ];
-    if (item.occasion?.kind === "ASSEMBLY") rows.push(textRow("mandatory", t("T-556")));
-    if (item.edition?.audience === "MEMBERS") rows.push(textRow("members", t("T-380")));
-    if (item.description) rows.push({ id: "description", title: "", markdown: item.description });
-    if (item.occasion) {
-      if (item.occasion.category === "ATHLETIC_MATCH")
-        rows.push(link(`/app/deportes/${item.occasion.id}`, t("T-5235")));
-      rows.push(
-        textRow(
-          "window",
-          t("T-1684"),
-          formatDateRange(item.occasion.checkInOpensAt, item.occasion.checkInClosesAt),
-        ),
-      );
-      if (allowed && windowState(item.occasion, now) === "OPEN")
-        rows.push({ ...link(`/a/${item.occasion.publicId}`, t("T-1670")), primary: true });
-      if (now < item.occasion.checkInOpensAt)
-        rows.push(
-          textRow("upcoming", t("T-1671", { fecha: formatDateTime(item.occasion.checkInOpensAt) })),
-        );
-    } else if (item.edition) {
-      const registration = allowed ? await findOpenRegistrationForm(item.edition.id, now) : null;
-      if (registration)
-        rows.push(
-          (await isRegistered(item.edition.id, actor.personId))
-            ? textRow("registered", t("T-869"))
-            : link(`/f/${registration.slug}`, t("T-019")),
-        );
-      if (allowed && item.edition.registrationUrl)
-        rows.push(link(item.edition.registrationUrl, t("T-020")));
-      if (item.edition.audience === "PUBLIC")
-        rows.push(link(`/eventos/${item.edition.event.slug}/${item.edition.slug}`, t("T-1685")));
-    }
-    return { title: item.title, subtitle: item.label, sections: [{ id: item.key, rows }] };
-  }
+  if (item) return activityScreen(actor, item, allowed, now);
   const dayHeading = agendaDayFormatter();
   return {
     title: t("T-1661"),
@@ -122,9 +150,10 @@ export async function agendaScreen(actor: Actor, url: URL): Promise<MobileScreen
       ...(selected ? [{ id: "missing", rows: [textRow("message", t("T-1687"))] }] : []),
       {
         id: "agenda",
-        rows: items.length
-          ? items.map((activity) => agendaLink(activity, now, dayHeading))
-          : [textRow("empty", t("T-1681"))],
+        rows: rowsOr(
+          items.map((activity) => agendaLink(activity, now, dayHeading)),
+          t("T-1681"),
+        ),
       },
       {
         id: "availability",
@@ -167,7 +196,7 @@ function homeChallengeRow(card: MemberChallengeCard): MobileRow {
         tone: tones[card.status],
       },
       closing: t("T-2412", { fecha: formatDateTime(card.closesAt) }),
-      prize: t("T-2413", { n: card.rewardPoints ?? card.basePoints }),
+      prize: t("T-2413", { n: prizeOf(card) }),
       notes: [
         card.pendingPoints != null &&
           card.status === "PENDING" &&
@@ -185,55 +214,26 @@ function homeChallengeRow(card: MemberChallengeCard): MobileRow {
   };
 }
 
-export async function homeScreen(actor: Actor): Promise<MobileScreen> {
-  const {
-    mine,
-    unread,
-    announcements,
-    participationAllowed: allowed,
-    saldo: balance,
-    siguiente,
-    todo,
-    pendingSteps,
-    doneSteps,
-    allDone,
-    showPermanence,
-    permanence,
-    committeeNames,
-    teams,
-    goal,
-    nextChallenge,
-  } = await loadMemberHome(actor);
-  const term = mine.term;
-  const [next, tasks, games] = tList("T-4890");
-  const labels = tLabels("T-4891", TODO_KINDS);
-  const [bell, one, many] = tList("T-4889");
-  const home = {
-    unread,
-    unreadLabel: unread ? (unread === 1 ? one : many).replace("{n}", String(unread)) : bell,
-    ...(term ? { balance: { label: t("T-065", { n: balance }), linkLabel: t("T-555") } } : {}),
+function nextSection(item: Agenda, allowed: boolean): MobileSection {
+  const now = new Date();
+  return {
+    id: "next",
+    title: tList("T-4890")[0],
+    link: { title: t("T-1667"), href: "/app/agenda" },
+    rows: [agendaLink(item, now), ...(allowed ? checkInRows(item, now) : [])],
   };
-  const sections: MobileSection[] = [];
-  if (siguiente) {
-    const now = new Date();
-    const rows = [agendaLink(siguiente, now)];
-    if (allowed && siguiente.occasion && windowState(siguiente.occasion, now) === "OPEN")
-      rows.push({ ...link(`/a/${siguiente.occasion.publicId}`, t("T-1670")), primary: true });
-    sections.push({
-      id: "next",
-      title: next,
-      link: { title: t("T-1667"), href: "/app/agenda" },
-      rows,
-    });
-  }
-  const taskRows: MobileRow[] = [
+}
+
+function tasksSection({ mine, pendingSteps, todo }: Home): MobileSection[] {
+  const labels = tLabels("T-4891", TODO_KINDS);
+  const rows: MobileRow[] = [
     ...pendingSteps.map((s) => ({
       id: s.key,
       title: s.label,
       action: {
         id: "onboarding",
         label: t("T-377"),
-        values: { termId: term?.id ?? "", stepKey: s.key },
+        values: { termId: mine.term?.id ?? "", stepKey: s.key },
       },
     })),
     ...todo.map((s) => ({
@@ -243,116 +243,141 @@ export async function homeScreen(actor: Actor): Promise<MobileScreen> {
       meta: s.due ? t("T-4892", { fecha: formatDate(s.due) }) : undefined,
     })),
   ];
-  if (taskRows.length)
-    sections.push({
+  if (!rows.length) return [];
+  return [
+    {
       id: "tasks",
-      title: tasks,
+      title: tList("T-4890")[1],
       ...(pendingSteps.length ? { description: t("T-066") } : {}),
-      rows: taskRows,
-    });
-  if (doneSteps.length)
-    sections.push({
-      id: "done",
-      title: allDone ? t("T-1682") : t("T-1677", { n: doneSteps.length }),
-      rows: doneSteps.map((step) => textRow(step.key, step.label)),
-    });
-  if (showPermanence && permanence) {
-    const rows: MobileRow[] = [];
-    const EVALUATIONS = ["PENDING", "GOOD", "INSUFFICIENT"] as const;
-    for (const group of teams?.get(actor.personId) ?? [])
-      rows.push(
-        textRow(
-          group.groupId + "-" + group.label,
-          group.label,
-          tLabels("T-750", EVALUATIONS)[group.evaluation],
-        ),
-      );
-    for (const notice of permanence.notices)
-      rows.push({
-        id: [notice.kind, notice.committeeId, notice.occasionId].join("-"),
-        title: noticeText(notice, committeeNames),
-        noticeTone:
-          notice.kind === "NO_ALCANZA" || notice.kind === "MANDATORY_ASSEMBLY" ? "warning" : "info",
-        href: ["EVALUATIONS_PENDING", "EVALUATION_WINDOW_OPENED"].includes(notice.kind)
-          ? "/admin/permanencia/evaluaciones"
-          : undefined,
-      });
-    for (const item of permanence.result.results) {
-      const comité = committeeNames.get(item.committeeId) ?? "";
-      const n = Math.round(item.total);
-      rows.push({
-        ...textRow(item.committeeId, t("T-064", { comité, n, umbral: item.threshold })),
+      rows,
+    },
+  ];
+}
+
+function permanenceSection(personId: string, home: Home): MobileSection[] {
+  const { showPermanence, permanence, committeeNames, teams } = home;
+  if (!showPermanence || !permanence) return [];
+  const { result, notices } = permanence;
+  const evaluations = tLabels("T-750", ["PENDING", "GOOD", "INSUFFICIENT"] as const);
+  const warnings = ["NO_ALCANZA", "MANDATORY_ASSEMBLY"],
+    toEvaluate = ["EVALUATIONS_PENDING", "EVALUATION_WINDOW_OPENED"];
+  const rows: MobileRow[] = [
+    ...(teams?.get(personId) ?? []).map((group) =>
+      textRow(`${group.groupId}-${group.label}`, group.label, evaluations[group.evaluation]),
+    ),
+    ...notices.map((notice) => ({
+      id: [notice.kind, notice.committeeId, notice.occasionId].join("-"),
+      title: noticeText(notice, committeeNames),
+      noticeTone: warnings.includes(notice.kind) ? ("warning" as const) : ("info" as const),
+      href: toEvaluate.includes(notice.kind) ? "/admin/permanencia/evaluaciones" : undefined,
+    })),
+    ...result.results.map((item) => {
+      const comité = committeeNames.get(item.committeeId) ?? "",
+        umbral = item.threshold,
+        n = Math.round(item.total);
+      return {
+        ...textRow(item.committeeId, t("T-064", { comité, n, umbral })),
         progress: {
           value: item.total,
-          max: Math.max(item.threshold, permanence.result.generalMax + item.committeeMax, 1),
-          threshold: item.threshold,
+          max: Math.max(umbral, result.generalMax + item.committeeMax, 1),
+          threshold: umbral,
           label: comité,
-          valueLabel: t("T-706", { n, umbral: item.threshold }),
+          valueLabel: t("T-706", { n, umbral }),
         },
-      });
-    }
-    rows.push(link("/app/permanencia", t("T-699")));
-    sections.push({ id: "permanencia", title: t("T-110"), rows });
-  }
-  if (announcements.length)
-    sections.push({
-      id: "board",
-      title: t("T-301"),
-      rows: announcements.map((a) => ({
-        ...link(`/app/cartelera/${a.id}`, a.title, excerpt(a.body, 160)),
-        meta: formatDate(a.publishedAt),
-      })),
-    });
-  if (goal) {
-    const [title, done] = tList("T-4975");
-    sections.push({
-      id: "goal",
-      title,
-      rows: [
-        {
-          id: goal.id,
-          title: goal.title,
-          progress: {
-            value: Math.min(goal.progress, goal.target),
-            max: goal.target,
-            label: goal.title,
-          },
-          detail: [
-            t("T-4976", { n: goal.progress, meta: goal.target }),
-            tLabels("T-4977", COLLECTIVE_GOAL_METRICS)[goal.metric],
-            goal.done ? done : "",
-          ]
-            .filter(Boolean)
-            .join(" · "),
+      };
+    }),
+    link("/app/permanencia", t("T-699")),
+  ];
+  return [{ id: "permanencia", title: t("T-110"), rows }];
+}
+
+function goalSection(goal: NonNullable<Home["goal"]>): MobileSection {
+  return {
+    id: "goal",
+    title: tList("T-4975")[0],
+    rows: [
+      {
+        id: goal.id,
+        title: goal.title,
+        progress: {
+          value: Math.min(goal.progress, goal.target),
+          max: goal.target,
+          label: goal.title,
         },
-      ],
-    });
-  }
-  if (allowed) {
-    const today = link(
-      "/app/juegos",
-      t("T-4893"),
-      t("T-4894", { n: gameEditionFor(dayKeyFor(new Date())) }),
-    );
-    sections.push({
-      id: "games",
-      title: games,
-      rows: nextChallenge ? [homeChallengeRow(nextChallenge), today] : [today],
-    });
-  }
-  if (mine.committees.length)
-    sections.push({
-      id: "committees",
-      title: t("T-375"),
-      rows: mine.committees.map((c) =>
-        link(`/app/comites/${c.committeeSlug}`, c.committeeName, cargoEnComite(c, c.committeeName)),
-      ),
-    });
+        detail: goalDetail(goal),
+      },
+    ],
+  };
+}
+
+function gamesSection(challenge: Home["nextChallenge"]): MobileSection {
+  const edition = gameEditionFor(dayKeyFor(new Date()));
+  return {
+    id: "games",
+    title: tList("T-4890")[2],
+    rows: [
+      ...(challenge ? [homeChallengeRow(challenge)] : []),
+      link("/app/juegos", t("T-4893"), t("T-4894", { n: edition })),
+    ],
+  };
+}
+
+export async function homeScreen(actor: Actor): Promise<MobileScreen> {
+  const data = await loadMemberHome(actor);
+  const { mine, unread, announcements, participationAllowed: allowed, doneSteps, goal } = data;
+  const { term, committees } = mine;
+  const [bell, one, many] = tList("T-4889");
   return {
     title: t("T-060", { "nombre preferido": actor.name }),
     subtitle: term?.code,
-    home,
-    sections,
+    home: {
+      unread,
+      unreadLabel: unread ? (unread === 1 ? one : many).replace("{n}", String(unread)) : bell,
+      ...(term ? { balance: { label: t("T-065", { n: data.saldo }), linkLabel: t("T-555") } } : {}),
+    },
+    sections: [
+      ...(data.siguiente ? [nextSection(data.siguiente, allowed)] : []),
+      ...tasksSection(data),
+      ...(doneSteps.length
+        ? [
+            {
+              id: "done",
+              title: data.allDone ? t("T-1682") : t("T-1677", { n: doneSteps.length }),
+              rows: doneSteps.map((step) => textRow(step.key, step.label)),
+            },
+          ]
+        : []),
+      ...permanenceSection(actor.personId, data),
+      ...(announcements.length
+        ? [
+            {
+              id: "board",
+              title: t("T-301"),
+              rows: announcements.map((a) => ({
+                ...link(`/app/cartelera/${a.id}`, a.title, excerpt(a.body, 160)),
+                meta: formatDate(a.publishedAt),
+              })),
+            },
+          ]
+        : []),
+      ...(goal ? [goalSection(goal)] : []),
+      ...(allowed ? [gamesSection(data.nextChallenge)] : []),
+      ...(committees.length
+        ? [
+            {
+              id: "committees",
+              title: t("T-375"),
+              rows: committees.map((c) =>
+                link(
+                  `/app/comites/${c.committeeSlug}`,
+                  c.committeeName,
+                  cargoEnComite(c, c.committeeName),
+                ),
+              ),
+            },
+          ]
+        : []),
+    ],
   };
 }
 
@@ -391,11 +416,7 @@ export async function profileScreen(actor: Actor): Promise<MobileScreen> {
       rows: [
         ...badges.slice(0, 6).map((b) => ({
           ...textRow(b.id, b.badge.name),
-          emblem: {
-            element: FAMILY_ELEMENT[b.badge.family],
-            level: b.badge.level,
-            unlocked: true,
-          },
+          emblem: emblem(b.badge, true),
         })),
         link("/app/gh-points/coleccion", collection),
       ],
@@ -404,9 +425,10 @@ export async function profileScreen(actor: Actor): Promise<MobileScreen> {
     id: "applause",
     title: applauseTitle,
     rows: [
-      ...(applause.length
-        ? applause.map((a) => textRow(a.id, a.fromName, a.message))
-        : [textRow("empty", empty)]),
+      ...rowsOr(
+        applause.map((a) => textRow(a.id, a.fromName, a.message)),
+        empty,
+      ),
       ...mine.committees.map((c) =>
         link(`/app/comites/${c.committeeSlug}/muro`, t("T-4967", { comité: c.committeeName })),
       ),
@@ -490,14 +512,12 @@ export async function inboxScreen(actor: Actor, url: URL): Promise<MobileScreen>
           ? items.map((i) => ({
               id: i.id,
               title: i.title,
-              detail: i.body ?? undefined,
-              meta: [
-                i.readAt ? null : unread,
+              detail: i.body,
+              meta: dots(
+                !i.readAt && unread,
                 labels[kindFilter(i.kind)],
                 formatDateTime(i.createdAt),
-              ]
-                .filter(Boolean)
-                .join(" · "),
+              ),
               action: { id: "inbox.open", label: i.title, values: { id: i.id } },
             }))
           : [textRow("empty", empty, emptyText)],

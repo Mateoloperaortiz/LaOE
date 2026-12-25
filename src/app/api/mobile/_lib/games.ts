@@ -14,7 +14,69 @@ import {
 } from "@/modules/participation";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
-import { link, type MobileScreen, textRow } from "./model";
+import { dots, link, type MobileRow, type MobileScreen, rowsOr, textRow } from "./model";
+
+type Profile = NonNullable<Awaited<ReturnType<typeof getGamerProfile>>>;
+type Leaders = Awaited<ReturnType<typeof getGamerLeaderboard>>;
+
+function gameRow(
+  slug: string,
+  title: string,
+  detail: string,
+  availability: string,
+  credited: boolean,
+): MobileRow {
+  const [available, done, unavailable] = tList("T-2623");
+  const state = credited ? done : available;
+  return {
+    ...link(`/app/juegos/${slug}`, title, detail),
+    meta: availability === "AVAILABLE" ? state : unavailable,
+  };
+}
+
+function seasonRows(profile: Profile, closed: boolean): MobileRow[] {
+  if (!profile.rankingMetric) return [textRow("unavailable", t("T-3483"))];
+  const activeDays = String(profile.activeDays);
+  return [
+    profile.rankingMetric === "POINTS"
+      ? textRow("points", t("T-3477"), String(profile.points ?? "—"))
+      : textRow("participations", t("T-3403"), String(profile.participations)),
+    profile.launched
+      ? textRow(
+          "streak",
+          t("T-3411"),
+          t(profile.currentStreak === 1 ? "T-3457" : "T-3413", { n: profile.currentStreak }),
+        )
+      : textRow("days", t("T-3404"), activeDays),
+    textRow(
+      "rank",
+      t("T-3405"),
+      profile.rank === null ? t("T-3406") : t("T-3407", { n: profile.rank }),
+    ),
+    closed && profile.launched
+      ? textRow("played", t("T-3404"), activeDays)
+      : textRow("played", t("T-3408"), t("T-3409", { n: profile.todayGames.length })),
+  ];
+}
+
+function rankingRows(metric: Profile["rankingMetric"] | undefined, leaders: Leaders): MobileRow[] {
+  if (!metric) return [textRow("empty", t("T-3437"))];
+  const byPoints = metric === "POINTS";
+  return rowsOr(
+    leaders.map((r) =>
+      textRow(
+        r.personId,
+        `${r.rank}. ${r.anonymized ? t("T-223") : r.name}`,
+        dots(
+          byPoints && `${r.points ?? "—"} ${t("T-3477")}`,
+          `${r.participations} ${t("T-3403")}`,
+          `${r.activeDays} ${t("T-3404")}`,
+        ),
+      ),
+    ),
+    t(byPoints ? "T-3427" : "T-3484"),
+  );
+}
 
 export async function gamesScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const id = actor.personId;
@@ -31,19 +93,7 @@ export async function gamesScreen(actor: Actor, url: URL): Promise<MobileScreen>
   const [profile, leaders] = term
     ? await Promise.all([getGamerProfile(id, term.id), getGamerLeaderboard(term.id)])
     : [null, []];
-  const [available, credited, unavailable] = tList("T-2623");
-  function game(
-    slug: string,
-    title: string,
-    detail: string,
-    availability: string,
-    hasCredit: boolean,
-  ) {
-    return {
-      ...link(`/app/juegos/${slug}`, title, detail),
-      meta: availability !== "AVAILABLE" ? unavailable : hasCredit ? credited : available,
-    };
-  }
+  const wordleWon = wordle.game?.status === "WON";
   return {
     title: t("T-2621"),
     eyebrow: t("T-4894", { n: gameEditionFor(dayKeyFor(new Date())) }),
@@ -57,25 +107,18 @@ export async function gamesScreen(actor: Actor, url: URL): Promise<MobileScreen>
         id: "color",
         title: t("T-3488"),
         style: "feature",
-        rows: [game("color", t("T-3490"), t("T-3489"), color.availability, !!color.credited)],
+        rows: [gameRow("color", t("T-3490"), t("T-3489"), color.availability, !!color.credited)],
       },
       {
         id: "catalogue",
         title: t("T-3492"),
         rows: [
-          game(
-            "wordle",
-            t("T-2626"),
-            t("T-2627"),
-            wordle.availability,
-            wordle.game?.status === "WON",
-          ),
-          game("2048", t("T-2628"), t("T-2629"), game2048.availability, !!game2048.credited),
-          game("sudoku", t("T-2675"), t("T-2676"), sudoku.availability, !!sudoku.credited),
-          game("panal", t("T-2722"), t("T-2723"), panal.availability, !!panal.game?.points),
+          gameRow("wordle", t("T-2626"), t("T-2627"), wordle.availability, wordleWon),
+          gameRow("2048", t("T-2628"), t("T-2629"), game2048.availability, !!game2048.credited),
+          gameRow("sudoku", t("T-2675"), t("T-2676"), sudoku.availability, !!sudoku.credited),
+          gameRow("panal", t("T-2722"), t("T-2723"), panal.availability, !!panal.game?.points),
         ],
       },
-
       ...(terms.length > 1
         ? [
             {
@@ -90,58 +133,11 @@ export async function gamesScreen(actor: Actor, url: URL): Promise<MobileScreen>
             {
               id: "season",
               title: t("T-3401", { semestre: term.code }),
-              rows: profile.rankingMetric
-                ? [
-                    profile.rankingMetric === "POINTS"
-                      ? textRow("points", t("T-3477"), String(profile.points ?? "—"))
-                      : textRow("participations", t("T-3403"), String(profile.participations)),
-                    profile.launched
-                      ? textRow(
-                          "streak",
-                          t("T-3411"),
-                          t(profile.currentStreak === 1 ? "T-3457" : "T-3413", {
-                            n: profile.currentStreak,
-                          }),
-                        )
-                      : textRow("days", t("T-3404"), String(profile.activeDays)),
-                    textRow(
-                      "rank",
-                      t("T-3405"),
-                      profile.rank === null ? t("T-3406") : t("T-3407", { n: profile.rank }),
-                    ),
-                    term.pointsClosedAt && profile.launched
-                      ? textRow("played", t("T-3404"), String(profile.activeDays))
-                      : textRow(
-                          "played",
-                          t("T-3408"),
-                          t("T-3409", { n: profile.todayGames.length }),
-                        ),
-                  ]
-                : [textRow("unavailable", t("T-3483"))],
+              rows: seasonRows(profile, !!term.pointsClosedAt),
             },
           ]
         : []),
-      {
-        id: "ranking",
-        title: t("T-3400"),
-        rows: profile?.rankingMetric
-          ? leaders.length
-            ? leaders.map((r) =>
-                textRow(
-                  r.personId,
-                  `${r.rank}. ${r.anonymized ? t("T-223") : r.name}`,
-                  [
-                    profile.rankingMetric === "POINTS" ? `${r.points ?? "—"} ${t("T-3477")}` : null,
-                    `${r.participations} ${t("T-3403")}`,
-                    `${r.activeDays} ${t("T-3404")}`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · "),
-                ),
-              )
-            : [textRow("empty", t(profile.rankingMetric === "POINTS" ? "T-3427" : "T-3484"))]
-          : [textRow("empty", t("T-3437"))],
-      },
+      { id: "ranking", title: t("T-3400"), rows: rankingRows(profile?.rankingMetric, leaders) },
     ],
   };
 }

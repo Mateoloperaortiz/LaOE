@@ -15,7 +15,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { nativeAnswers, nativeFields } from "./form-fields";
-import { type MobileCommand, type MobileRow, type MobileScreen, textRow } from "./model";
+import { lines, type MobileCommand, type MobileRow, type MobileScreen, textRow } from "./model";
 
 const base = "/app/convocatorias";
 const callId = /^[a-z0-9-]{10,40}$/;
@@ -27,6 +27,14 @@ function summary(call: { capacity: number | null; closesAt: Date; selection: str
     call.capacity === null ? t("T-898", { fecha }) : t("T-897", { cupo: call.capacity, fecha }),
     call.selection === "FIRST_COME" ? first : manual,
   ].join(" · ");
+}
+
+type EntryStatus = (typeof CALL_ENTRY_STATUSES)[number];
+
+function confirmationText(status: EntryStatus, grupo: string): string {
+  if (status === "ACCEPTED") return t("T-148", { grupo });
+  if (status === "WAITLISTED") return t("T-147");
+  return status === "APPLIED" ? t("T-901", { grupo }) : "";
 }
 
 export async function callsScreen(actor: Actor, url: URL): Promise<MobileScreen> {
@@ -41,14 +49,12 @@ export async function callsScreen(actor: Actor, url: URL): Promise<MobileScreen>
   const applied = new Set(mine.map((entry) => entry.callId));
   const labels = tLabels("T-899", CALL_ENTRY_STATUSES);
   const sent = mine.find((entry) => entry.callId === url.searchParams.get("convocatoria"));
-  const confirmation =
-    sent?.status === "ACCEPTED"
-      ? t("T-148", { grupo: groupName(sent.groupId) })
-      : sent?.status === "WAITLISTED"
-        ? t("T-147")
-        : sent?.status === "APPLIED"
-          ? t("T-901", { grupo: groupName(sent.groupId) })
-          : "";
+  const confirmation = sent && confirmationText(sent.status, groupName(sent.groupId));
+  function blockedReason(call: { id: string; groupId: string }): string {
+    if (actor.membershipStatus === "ON_LEAVE") return t("T-2041");
+    if (ownGroups.includes(call.groupId)) return t("T-900", { grupo: groupName(call.groupId) });
+    return applied.has(call.id) ? t("T-903") : "";
+  }
   return {
     title: t("T-144"),
     subtitle: t("T-145"),
@@ -59,20 +65,13 @@ export async function callsScreen(actor: Actor, url: URL): Promise<MobileScreen>
         style: "feature",
         rows: calls.length
           ? calls.map((call) => {
-              const reason =
-                actor.membershipStatus === "ON_LEAVE"
-                  ? t("T-2041")
-                  : ownGroups.includes(call.groupId)
-                    ? t("T-900", { grupo: groupName(call.groupId) })
-                    : applied.has(call.id)
-                      ? t("T-903")
-                      : "";
+              const reason = blockedReason(call);
               return {
                 id: call.id,
                 title: call.title,
                 meta: groupName(call.groupId),
-                detail: [summary(call), reason].filter(Boolean).join("\n"),
-                href: reason ? undefined : base + "/" + call.id,
+                detail: lines(summary(call), reason),
+                href: reason ? undefined : `${base}/${call.id}`,
               };
             })
           : [textRow("empty", t("T-896"))],
@@ -152,6 +151,6 @@ export const applyCommand: MobileCommand = {
       inGroup: groups.includes(call.groupId),
       joinBlocker: groupJoinBlocker,
     });
-    return base + "?convocatoria=" + id;
+    return `${base}?convocatoria=${id}`;
   },
 };

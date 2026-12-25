@@ -10,6 +10,8 @@ import { attendanceCell } from "@/modules/participation/admin";
 import { tLabels } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import type { ConsoleLive } from "@/shared/lib/mobile-logistics";
+import { dots } from "./model";
+
 export async function occasionLive(row: OccasionListRow): Promise<ConsoleLive> {
   const [snapshot, polls] = await Promise.all([
     buildLiveData(row),
@@ -31,14 +33,12 @@ export async function occasionLive(row: OccasionListRow): Promise<ConsoleLive> {
     recent: snapshot.recent.map((s) => ({
       id: s.id,
       name: s.name,
-      detail: [
+      detail: dots(
         formatTime(new Date(s.at)),
         sources[s.source],
         statuses[s.status],
         s.attendanceExtent && attendanceCell(s),
-      ]
-        .filter(Boolean)
-        .join(" · "),
+      ),
     })),
     polls: polls.map((p) => ({
       id: p.id,
