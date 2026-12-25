@@ -65,9 +65,18 @@ function CarnetReader({ data, reload }: { data: HostPanelData; reload: () => voi
   );
 }
 
-function PersonSearch({ data, open }: { data: HostPanelData; open: (href: string) => void }) {
-  const [q, setQ] = useState(data.q);
-  const base = `/admin/ocasiones/${data.occasionId}/anfitrion`;
+function PersonSearch({
+  occasionId,
+  q,
+  setQ,
+  open,
+}: {
+  occasionId: string;
+  q: string;
+  setQ: (value: string) => void;
+  open: (href: string) => void;
+}) {
+  const base = `/admin/ocasiones/${occasionId}/anfitrion`;
   const query = q.trim();
   return (
     <Card>
@@ -91,8 +100,12 @@ export function HostView({
   open: (href: string) => void;
   reload: () => void;
 }) {
+  // Vive aquí para que lo escrito siga ahí si la ocasión se cierra y se reabre.
+  const [q, setQ] = useState(data.q);
   const reader = <CarnetReader data={data} reload={reload} />;
-  const search = data.canRegister && <PersonSearch data={data} open={open} />;
+  const search = data.canRegister && (
+    <PersonSearch occasionId={data.occasionId} q={q} setQ={setQ} open={open} />
+  );
   if (isTabletDevice) return <TabletWorkArea first={reader} second={search} firstShare={0.52} />;
   return (
     <View style={{ gap: 12, marginVertical: 8 }}>
