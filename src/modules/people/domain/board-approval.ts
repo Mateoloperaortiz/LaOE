@@ -9,8 +9,11 @@ import type { SeatAuthority } from "../schema";
 import { APPOINTMENT_KINDS } from "./appointment-kinds";
 import { type BoardSeat, currentSeatAuthority, currentSeatDeciders } from "./board-seats";
 
+/** Lo que un cargo decide sobre un aval. */
+export const BOARD_DECISIONS = ["APPROVED", "REJECTED"] as const;
+
 const approvalDecision = z.object({
-  decision: z.enum(["APPROVED", "REJECTED"]),
+  decision: z.enum(BOARD_DECISIONS),
   note: z.string().trim().max(500).default(""),
 });
 export type BoardDecision = z.input<typeof approvalDecision>;

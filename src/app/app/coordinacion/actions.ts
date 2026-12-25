@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { type CommandActor, requireActorContext } from "@/app/_lib/actor";
-import { formDecision, formText } from "@/app/_lib/form";
+import { formBoardDecision } from "@/app/_lib/board-decision";
+import { formText } from "@/app/_lib/form";
 import { inventoryRange } from "@/app/_lib/inventory-range";
 import {
   addSpaceAs,
@@ -69,7 +70,9 @@ export async function requestSpaceAction(form: FormData) {
   });
 }
 export async function decideSpaceAction(form: FormData) {
-  return submit(form, (actor) => decideSpaceAs(actor, formText(form, "id"), formDecision(form)));
+  return submit(form, (actor) =>
+    decideSpaceAs(actor, formText(form, "id"), formBoardDecision(form)),
+  );
 }
 export async function withdrawSpaceAction(form: FormData) {
   return submit(form, (actor) => withdrawSpaceAs(actor, formText(form, "id")));

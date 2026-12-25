@@ -29,7 +29,12 @@ import {
   reportConflictAs,
   resolveConflictAs,
 } from "@/modules/participation";
-import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
+import {
+  BOARD_DECISIONS,
+  type BoardDecision,
+  boardApprovalLabel,
+  boardSeatLabel,
+} from "@/modules/people";
 import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -195,7 +200,7 @@ function bookingActionRows(
   const [withdraw, cancel, revoke, revokeNote] = tList("T-5207");
   const [, , , , , , , , , note, approve, reject] = tList("T-5197");
   const values = { id: booking.id, fecha: day };
-  const decide = (decision: "APPROVED" | "REJECTED", label: string) => ({
+  const decide = (decision: BoardDecision["decision"], label: string) => ({
     ...action("space.decide", label, { ...values, decision }, [
       field("note", note, "multiline", false),
     ]),
@@ -372,7 +377,7 @@ export const coordinationActions: Record<string, MobileCommand> = {
   }),
   "coordination.space.decide": command((a, v) =>
     decideSpaceAs(a, v.id ?? "", {
-      decision: z.enum(["APPROVED", "REJECTED"]).parse(v.decision),
+      decision: z.enum(BOARD_DECISIONS).parse(v.decision),
       note: v.note ?? "",
     }),
   ),

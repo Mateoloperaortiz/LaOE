@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { attempt } from "@/app/_lib/action";
-import { formChecked, formDecision, formText } from "@/app/_lib/form";
+import { formBoardDecision } from "@/app/_lib/board-decision";
+import { formChecked, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import {
   adjustStockAs,
@@ -187,7 +188,7 @@ export async function decideLoanAction(formData: FormData) {
   const { actor } = await requireInventoryAccess(path, "MANAGE");
   await attempt(
     path,
-    () => decideLoanApprovalAs(actor, formText(formData, "id"), formDecision(formData)),
+    () => decideLoanApprovalAs(actor, formText(formData, "id"), formBoardDecision(formData)),
     t("T-260"),
   );
   revalidatePath(path);

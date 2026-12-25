@@ -17,6 +17,7 @@ export {
 export { listAvailabilityCommittees, listAvailabilityPeople } from "./domain/availability";
 export { assertBenefitsAvailable, assertNotSuspended } from "./domain/benefits";
 export {
+  BOARD_DECISIONS,
   type BoardDecision,
   boardApprovalLabel,
   boardSeatLabel,

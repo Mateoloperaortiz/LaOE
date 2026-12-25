@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import type { BoardDecision } from "@/modules/people";
 import { formRaw } from "@/shared/lib/form-data";
 import { isRecordId } from "@/shared/lib/record-id";
 
@@ -36,14 +35,6 @@ export function formLines(formData: FormData, name: string): string[] {
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
-}
-
-/** Lo que decide un cargo sobre un aval, con su nota. */
-export function formDecision(formData: FormData): BoardDecision {
-  return {
-    decision: z.enum(["APPROVED", "REJECTED"]).parse(formText(formData, "decision")),
-    note: formText(formData, "note"),
-  };
 }
 
 /** Un id o un slug que llega de la ruta o de un campo oculto. */
