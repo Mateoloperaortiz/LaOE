@@ -9,7 +9,7 @@ import { areaLabel } from "@/app/admin/comites/[slug]/_ui/Areas";
 import { INVENTORY_TABS } from "@/app/admin/inventario/_ui/tabs";
 import { END_REASONS, TABS, TIMELINE_FILTERS } from "@/app/admin/personas/[id]/_ui/etiquetas";
 import { TODO_KINDS } from "@/app/app/_ui/today-items";
-import { BOARDS, HREFS } from "@/app/app/gh-points/point-routes";
+import { BOARDS, CHALLENGE_FILTER_KEYS, HREFS } from "@/app/app/gh-points/point-routes";
 import { STOP_STATES } from "@/app/app/permanencia/_ui/route-stops";
 import { SEMESTER_CARDS } from "@/app/app/semestre/semester-cards";
 import { boardApprovalStatus } from "@/db/enums";
@@ -94,6 +94,7 @@ import {
   BOOSTER_KINDS,
   BOOSTER_STATES,
   CHALLENGE_KINDS,
+  MEMBER_CHALLENGE_STATES,
 } from "@/modules/participation/gamification-types";
 import {
   challengeParticipationStatus,
@@ -761,10 +762,8 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-2410",
     order: "MEMBER_CHALLENGE_STATES",
     positions: { AVAILABLE: 0, SENT: 1, PENDING: 2, COMPLETED: 3, REJECTED: 4, EXPIRED: 5 },
-    copies: [
-      "src/app/admin/gamificacion/_ui/delivery-labels.ts",
-      "src/modules/participation/components/ChallengeCard.tsx",
-    ],
+    canonical: MEMBER_CHALLENGE_STATES,
+    copies: ["src/app/admin/gamificacion/_ui/delivery-labels.ts"],
   },
   {
     code: "T-2411",
@@ -1336,9 +1335,9 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-2448",
-    order: "FILTROS",
+    order: "CHALLENGE_FILTER_KEYS",
     positions: { abiertos: 0, mios: 1, cerrados: 2 },
-    copies: ["src/app/app/gh-points/retos/page.tsx"],
+    canonical: CHALLENGE_FILTER_KEYS,
   },
   {
     code: "T-2639",
@@ -1650,9 +1649,9 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
     },
     {
       file: "src/app/app/gh-points/retos/page.tsx",
-      order: "FILTROS",
+      order: "CHALLENGE_FILTER_KEYS",
       code: "T-2448",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/app/gh-points/_ui/PointsNav.tsx",
@@ -1719,7 +1718,7 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
     { file: CHALLENGE_CARD, order: "CHALLENGE_KINDS", code: "T-2409", own: false },
     { file: CHALLENGE_CARD, order: "AUDIENCES", code: "T-2411", own: true },
     { file: CHALLENGE_CARD, order: "STATES", code: "T-2511", own: true },
-    { file: CHALLENGE_CARD, order: "MEMBER_STATES", code: "T-2410", own: true },
+    { file: CHALLENGE_CARD, order: "MEMBER_CHALLENGE_STATES", code: "T-2410", own: false },
     { file: CHALLENGE_CARD, order: "BOOSTER_KINDS", code: "T-2451", own: false },
   ];
 

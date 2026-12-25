@@ -1,4 +1,4 @@
-import type { MemberChallengeDetail } from "@/modules/participation";
+import { challengePrize, type MemberChallengeDetail } from "@/modules/participation";
 import { RewardBreakdown } from "@/modules/participation/components/RewardBreakdown";
 import { MomentoExito } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
@@ -51,7 +51,7 @@ export function TriviaResult({
             ? t("T-2422", {
                 aciertos: participation.score,
                 total: participation.total,
-                n: challenge.rewardPoints ?? challenge.basePoints,
+                n: challengePrize(challenge),
               })
             : `${participation.score} / ${participation.total}`}
         </p>

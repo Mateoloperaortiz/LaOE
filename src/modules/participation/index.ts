@@ -294,5 +294,7 @@ export {
   BOOSTER_KINDS,
   BOOSTER_STATES,
   CHALLENGE_KINDS,
+  challengePrize,
+  MEMBER_CHALLENGE_STATES,
 } from "./gamification-types";
 export type { SudokuResult, SudokuStartResult } from "./sudoku-types";

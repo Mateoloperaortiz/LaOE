@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { actorContext } from "@/app/_lib/actor";
+import { loadChallengeBoosters } from "@/app/_reads/points";
+import { CHALLENGE_FILTER_KEYS, filterChallenges } from "@/app/app/gh-points/point-routes";
 import { submitEvidenceAction, submitTriviaAction } from "@/app/app/gh-points/retos/[id]/actions";
 import type { Actor } from "@/modules/identity";
 import {
   BOOSTER_KINDS,
   BOOSTER_STATES,
   CHALLENGE_KINDS,
+  challengePrize,
   discardEvidenceUploadAs,
   EVIDENCE_KEY_PATTERN,
   EVIDENCE_TEXT_MAX,
@@ -15,6 +18,7 @@ import {
   listBoostersFor,
   listBoosterTargetsForMember,
   listChallengesForMember,
+  MEMBER_CHALLENGE_STATES,
   type MemberChallengeCard,
   type MemberChallengeDetail,
   setBoosterTargetAs,
@@ -41,17 +45,6 @@ import {
 
 const challengesPath = "/app/gh-points/retos",
   boostersPath = "/app/gh-points/boosters";
-export const MEMBER_CHALLENGE_STATES = [
-  "AVAILABLE",
-  "SENT",
-  "PENDING",
-  "COMPLETED",
-  "REJECTED",
-  "EXPIRED",
-] as const;
-
-/** Lo que se entregó o, si todavía no, lo que vale el reto. */
-export const prizeOf = (card: MemberChallengeCard) => card.rewardPoints ?? card.basePoints;
 
 export function challengeRow(card: MemberChallengeCard): MobileRow {
   const status = tLabels("T-2410", MEMBER_CHALLENGE_STATES),
@@ -60,31 +53,23 @@ export function challengeRow(card: MemberChallengeCard): MobileRow {
     ...link(
       `${challengesPath}/${card.id}`,
       card.title,
-      [t("T-2413", { n: prizeOf(card) }), formatDateTime(card.closesAt)].join(" · "),
+      [t("T-2413", { n: challengePrize(card) }), formatDateTime(card.closesAt)].join(" · "),
     ),
     meta: [kinds[card.kind], status[card.status]].join(" · "),
   };
 }
-const challengeFilters = {
-  abiertos: ["AVAILABLE", "PENDING"],
-  mios: ["PENDING", "COMPLETED", "REJECTED"],
-  cerrados: ["COMPLETED", "REJECTED", "EXPIRED"],
-};
-const filterKeys = ["abiertos", "mios", "cerrados"] as const;
-
 export async function challengeList(actor: Actor, url: URL): Promise<MobileScreen> {
-  const labels = tLabels("T-2448", filterKeys);
-  const filter = filterKeys.find((key) => key === url.searchParams.get("filtro")) ?? "abiertos";
+  const labels = tLabels("T-2448", CHALLENGE_FILTER_KEYS);
   const term = await getCurrentTerm();
   const cards = term ? await listChallengesForMember(actor.personId, term.id) : [];
-  const items = cards.filter((c) => challengeFilters[filter].includes(c.status));
+  const { cards: items } = filterChallenges(cards, url.searchParams.get("filtro"));
   return {
     title: t("T-2406"),
     subtitle: t("T-2407"),
     sections: [
       {
         id: "filters",
-        rows: filterKeys.map((f) => link(`${challengesPath}?filtro=${f}`, labels[f])),
+        rows: CHALLENGE_FILTER_KEYS.map((f) => link(`${challengesPath}?filtro=${f}`, labels[f])),
       },
       { id: "challenges", rows: rowsOr(items.map(challengeRow), t(term ? "T-2408" : "T-548")) },
     ],
@@ -94,7 +79,7 @@ export async function challengeList(actor: Actor, url: URL): Promise<MobileScree
 type Participation = NonNullable<MemberChallengeDetail["participation"]>;
 
 function outcomeText(c: MemberChallengeDetail, { status, reason }: Participation): string {
-  if (status === "COMPLETED") return t("T-2434", { n: prizeOf(c) });
+  if (status === "COMPLETED") return t("T-2434", { n: challengePrize(c) });
   if (status === "PENDING") return t(c.kind === "PRESENTIAL" ? "T-2449" : "T-2433");
   return c.kind === "TRIVIA" ? (reason ?? t("T-2573")) : t("T-2432", { motivo: reason ?? "—" });
 }
@@ -120,7 +105,7 @@ function triviaRows(c: MemberChallengeDetail, p: Participation): MobileRow[] {
       textRow(
         "score",
         p.status === "COMPLETED"
-          ? t("T-2422", { aciertos: p.score, total: p.total, n: prizeOf(c) })
+          ? t("T-2422", { aciertos: p.score, total: p.total, n: challengePrize(c) })
           : `${p.score} / ${p.total}`,
       ),
     );
@@ -225,16 +210,17 @@ function boosterRow(
   });
 }
 
-async function challengeBoosters(actor: Actor, challengeId: string): Promise<MobileSection[]> {
-  const boosters = await listBoostersFor(actor.personId);
-  const available = boosters.filter((b) => b.state === "AVAILABLE");
+async function challengeBoosters(
+  actor: Actor,
+  challenge: MemberChallengeDetail,
+): Promise<MobileSection[]> {
+  const { available, targeted: here } = await loadChallengeBoosters(actor.personId, challenge);
   if (!available.length) return [];
   const names = tLabels("T-2451", BOOSTER_KINDS),
     [, , , , change, remove] = tList("T-2420"),
-    back = `${challengesPath}/${challengeId}`;
-  const here = available.find((b) => b.target?.kind === "CHALLENGE" && b.target.id === challengeId);
+    back = `${challengesPath}/${challenge.id}`;
   const rows: MobileRow[] = [
-    boosterRow("set", change, { target: `challenge:${challengeId}`, back }, [
+    boosterRow("set", change, { target: `challenge:${challenge.id}`, back }, [
       selectField(
         "boosterId",
         t("T-2452"),
@@ -279,8 +265,7 @@ export async function challengeDetail(actor: Actor, id: string): Promise<MobileS
   else if (state === "OPEN") sections.push(...takeSection(c));
   else if (state !== "SCHEDULED")
     sections.push({ id: "closed", rows: [textRow("closed", t("T-2438"))] });
-  if (!participation && c.basePoints > 0 && (state === "OPEN" || state === "SCHEDULED"))
-    sections.push(...(await challengeBoosters(actor, id)));
+  sections.push(...(await challengeBoosters(actor, c)));
   return { title: c.title, subtitle: challengeRow(c).meta, sections };
 }
 

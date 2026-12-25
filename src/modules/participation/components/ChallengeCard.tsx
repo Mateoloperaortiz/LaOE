@@ -9,6 +9,8 @@ import {
   type ChallengeAudience,
   type ChallengeKind,
   type ChallengeState,
+  challengePrize,
+  MEMBER_CHALLENGE_STATES,
   type MemberChallengeStatus,
 } from "../gamification-types";
 
@@ -28,14 +30,6 @@ const STATES = [
   "CLOSED",
   "CANCELLED",
 ] as const satisfies readonly ChallengeState[];
-const MEMBER_STATES = [
-  "AVAILABLE",
-  "SENT",
-  "PENDING",
-  "COMPLETED",
-  "REJECTED",
-  "EXPIRED",
-] as const satisfies readonly MemberChallengeStatus[];
 const STATUS_STYLE: Record<MemberChallengeStatus, "amarillo" | "naranja" | "sky" | "paper"> = {
   AVAILABLE: "paper",
   SENT: "sky",
@@ -78,16 +72,38 @@ function Tags({ card }: { card: ChallengeCardData }) {
       </span>
       {card.status ? (
         <Insignia fondo={STATUS_STYLE[card.status]}>
-          {tLabels("T-2410", MEMBER_STATES)[card.status] ?? card.status}
+          {tLabels("T-2410", MEMBER_CHALLENGE_STATES)[card.status] ?? card.status}
         </Insignia>
       ) : null}
     </header>
   );
 }
 
+/** Lo que un reto le avisa a su miembro: lo reservado, el premio que varía, la campaña y su booster. */
+export function challengeNotes(card: ChallengeCardData) {
+  return {
+    pending:
+      card.pendingPoints != null &&
+      card.status === "PENDING" &&
+      t("T-2572", { n: card.pendingPoints }),
+    prize: card.status && card.basePoints > 0 && t("T-2414"),
+    campaign:
+      card.status &&
+      card.campaignPercent &&
+      t("T-2416", {
+        n: card.campaignPercent,
+        fecha: formatDateTime(card.campaignEndsAt ?? card.closesAt),
+      }),
+    booster:
+      card.boosterKind &&
+      t("T-2415", {
+        booster: tLabels("T-2451", BOOSTER_KINDS)[card.boosterKind] ?? card.boosterKind,
+      }),
+  };
+}
+
 export function ChallengeCard({ card }: { card: ChallengeCardData }) {
-  const points =
-    card.status === "COMPLETED" && card.rewardPoints != null ? card.rewardPoints : card.basePoints;
+  const { pending, prize, campaign, booster } = challengeNotes(card);
   return (
     <article className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
       <Tags card={card} />
@@ -95,28 +111,11 @@ export function ChallengeCard({ card }: { card: ChallengeCardData }) {
       <p className="text-sm text-tinta-suave">
         {t("T-2412", { fecha: formatDateTime(card.closesAt) })}
       </p>
-      <p className="font-semibold text-titulo">{t("T-2413", { n: points })}</p>
-      {card.pendingPoints != null && card.status === "PENDING" ? (
-        <p className="text-sm font-semibold">{t("T-2572", { n: card.pendingPoints })}</p>
-      ) : null}
-      {card.status && card.basePoints > 0 ? (
-        <p className="text-sm text-tinta-suave">{t("T-2414")}</p>
-      ) : null}
-      {card.status && (card.campaignPercent ?? 0) > 0 ? (
-        <p className="text-sm font-semibold text-titulo">
-          {t("T-2416", {
-            n: card.campaignPercent ?? 0,
-            fecha: formatDateTime(card.campaignEndsAt ?? card.closesAt),
-          })}
-        </p>
-      ) : null}
-      {card.boosterKind ? (
-        <p className="text-sm font-semibold">
-          {t("T-2415", {
-            booster: tLabels("T-2451", BOOSTER_KINDS)[card.boosterKind] ?? card.boosterKind,
-          })}
-        </p>
-      ) : null}
+      <p className="font-semibold text-titulo">{t("T-2413", { n: challengePrize(card) })}</p>
+      {pending ? <p className="text-sm font-semibold">{pending}</p> : null}
+      {prize ? <p className="text-sm text-tinta-suave">{prize}</p> : null}
+      {campaign ? <p className="text-sm font-semibold text-titulo">{campaign}</p> : null}
+      {booster ? <p className="text-sm font-semibold">{booster}</p> : null}
     </article>
   );
 }

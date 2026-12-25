@@ -7,13 +7,7 @@ export type ChallengeStoredStatus = "DRAFT" | "PUBLISHED" | "CANCELLED";
 export type ChallengeState = "DRAFT" | "SCHEDULED" | "OPEN" | "CLOSED" | "CANCELLED";
 export type ParticipationStatus = "PENDING" | "COMPLETED" | "REJECTED" | "ANNULLED";
 /** Lo que ve el miembro; SENT es transitorio del cliente tras enviar. Orden de la lista T-2410. */
-export type MemberChallengeStatus =
-  | "AVAILABLE"
-  | "SENT"
-  | "PENDING"
-  | "COMPLETED"
-  | "REJECTED"
-  | "EXPIRED";
+export type MemberChallengeStatus = (typeof MEMBER_CHALLENGE_STATES)[number];
 
 /** Motivo de rechazo de una entrega del miembro (trivia o evidencia). */
 export type SubmitDenial =
@@ -76,6 +70,14 @@ export const CHALLENGE_KINDS = [
   "TRIVIA",
   "EVIDENCE",
 ] as const satisfies readonly ChallengeKind[];
+export const MEMBER_CHALLENGE_STATES = [
+  "AVAILABLE",
+  "SENT",
+  "PENDING",
+  "COMPLETED",
+  "REJECTED",
+  "EXPIRED",
+] as const;
 export const BOOSTER_KINDS = ["PLUS_50", "PLUS_100"] as const satisfies readonly BoosterKind[];
 export const BOOSTER_STATES = [
   "AVAILABLE",
@@ -91,3 +93,7 @@ export const BADGE_FAMILIES = [
   "PALABRA_A_PALABRA",
   "SPECIAL",
 ] as const satisfies readonly BadgeFamily[];
+
+/** Lo que se entregó o, si todavía no, lo que vale el reto. */
+export const challengePrize = (card: { basePoints: number; rewardPoints?: number | null }) =>
+  card.rewardPoints ?? card.basePoints;

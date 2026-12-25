@@ -11,17 +11,19 @@ import { findUpcomingEditionsForMembers } from "@/modules/events";
 import { findOpenRegistrationForm, isRegistered } from "@/modules/forms";
 import type { Actor } from "@/modules/identity";
 import {
-  BOOSTER_KINDS,
   balanceFor,
   CHALLENGE_KINDS,
+  challengePrize,
   dayKeyFor,
   gameEditionFor,
   listAchievementsForPerson,
   listApplauseReceived,
   listMemberAgenda,
+  MEMBER_CHALLENGE_STATES,
   type MemberChallengeCard,
   windowState,
 } from "@/modules/participation";
+import { challengeNotes } from "@/modules/participation/components/ChallengeCard";
 import { canParticipate, getMyMembership } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -38,7 +40,7 @@ import {
   rowsOr,
   textRow,
 } from "./model";
-import { challengeRow, MEMBER_CHALLENGE_STATES, prizeOf } from "./rewards-challenges";
+import { challengeRow } from "./rewards-challenges";
 import { goalDetail } from "./wall";
 
 type Agenda = ReturnType<typeof agendaItems>[number];
@@ -191,20 +193,8 @@ function homeChallengeRow(card: MemberChallengeCard): MobileRow {
         tone: tones[card.status],
       },
       closing: t("T-2412", { fecha: formatDateTime(card.closesAt) }),
-      prize: t("T-2413", { n: prizeOf(card) }),
-      notes: [
-        card.pendingPoints != null &&
-          card.status === "PENDING" &&
-          t("T-2572", { n: card.pendingPoints }),
-        card.basePoints > 0 && t("T-2414"),
-        card.campaignPercent > 0 &&
-          t("T-2416", {
-            n: card.campaignPercent,
-            fecha: formatDateTime(card.campaignEndsAt ?? card.closesAt),
-          }),
-        card.boosterKind &&
-          t("T-2415", { booster: tLabels("T-2451", BOOSTER_KINDS)[card.boosterKind] }),
-      ].filter((note): note is string => typeof note === "string"),
+      prize: t("T-2413", { n: challengePrize(card) }),
+      notes: Object.values(challengeNotes(card)).filter((note) => typeof note === "string"),
     },
   };
 }

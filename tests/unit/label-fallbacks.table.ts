@@ -90,7 +90,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/api/mobile/_lib/games.ts": [0, 0, 0, 1],
   "src/app/api/mobile/_lib/library.ts": [0, 0, 0, 1],
   "src/app/api/mobile/_lib/logistics-inventory.ts": [0, 0, 0, 1],
-  "src/app/api/mobile/_lib/member.ts": [0, 0, 0, 9],
+  "src/app/api/mobile/_lib/member.ts": [0, 0, 0, 8],
   "src/app/api/mobile/_lib/occasion-console.ts": [0, 0, 0, 4],
   "src/app/api/mobile/_lib/occasion-live.ts": [0, 0, 0, 4],
   "src/app/api/mobile/_lib/rewards-challenges.ts": [0, 0, 0, 6],

@@ -8,17 +8,17 @@ import { setBoosterTargetAction } from "../../../boosters/actions";
 export function BoosterSelector({
   challengeId,
   available,
+  targeted,
   saved,
   error,
 }: {
   challengeId: string;
   available: readonly BoosterView[];
+  /** El que ya apunta a este reto. */
+  targeted: BoosterView | undefined;
   saved: boolean;
   error: string;
 }) {
-  const targeted = available.find(
-    (item) => item.target?.kind === "CHALLENGE" && item.target.id === challengeId,
-  );
   const [, , , , apply, release] = tList("T-2420");
   return (
     <section className="flex flex-col gap-3" aria-labelledby="booster-titulo">
