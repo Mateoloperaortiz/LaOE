@@ -12,7 +12,7 @@ import {
 } from "@/modules/availability";
 import type { Actor } from "@/modules/identity";
 import { t, tList } from "@/shared/copy";
-import { civilNoon, todayKey } from "@/shared/lib/dates";
+import { formatWeekday, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { link, type MobileCommand, type MobileScreen, rowsOr } from "./model";
 
@@ -85,12 +85,6 @@ export async function meetingScreen(actor: Actor, pollId: string): Promise<Mobil
   const data = await getMeetingPollAs(who, pollId).catch(nullIfRejected);
   if (!data) return null;
   const { poll, group } = data;
-  const dayFormat = new Intl.DateTimeFormat("es-CO", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
   return {
     title: poll.title,
     subtitle: group.name,
@@ -103,7 +97,7 @@ export async function meetingScreen(actor: Actor, pollId: string): Promise<Mobil
       termLabel: null,
       today: todayKey(),
       endsOn: null,
-      days: poll.dates.map((date) => dayFormat.format(civilNoon(date))),
+      days: poll.dates.map(formatWeekday),
       startMinute: poll.startMinute,
       endMinute: poll.endMinute,
       ...ownData(data.own),

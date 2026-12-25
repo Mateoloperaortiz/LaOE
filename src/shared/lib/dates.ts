@@ -39,6 +39,11 @@ export function formatDay(day: string): string {
   return formatDate(civilNoon(day));
 }
 
+/** Un día «AAAA-MM-DD» corto y con su día de la semana («jue, 3 de sept»). */
+export function formatWeekday(day: string): string {
+  return format(civilNoon(day), { weekday: "short", day: "numeric", month: "short" });
+}
+
 /** El día y el mes, sin año ("3 de septiembre"): para un afiche. */
 export function formatDayMonth(date: Date): string {
   return format(date, { day: "numeric", month: "long" });

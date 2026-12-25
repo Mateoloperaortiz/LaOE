@@ -7,7 +7,7 @@ import { GroupComparison } from "@/modules/availability/components/GroupComparis
 import { CloseMeetingPoll } from "@/modules/availability/components/MeetingPollForm";
 import { requireActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
-import { civilNoon } from "@/shared/lib/dates";
+import { formatWeekday } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { LockIcon } from "@/shared/ui/icons/LockIcon";
 import { notFoundOnRefusal } from "../../../_ui/not-found-on-refusal";
@@ -25,14 +25,7 @@ export default async function MeetingPollPage({
   const data = await getMeetingPollAs({ personId: actor.personId, ip: null }, id).catch(
     notFoundOnRefusal,
   );
-  const days = data.poll.dates.map((date) =>
-    new Intl.DateTimeFormat("es-CO", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      timeZone: "UTC",
-    }).format(civilNoon(date)),
-  );
+  const days = data.poll.dates.map(formatWeekday);
   return (
     <div className={styles.page}>
       <header className={styles.intro}>
