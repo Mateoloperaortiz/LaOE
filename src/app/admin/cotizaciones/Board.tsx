@@ -159,6 +159,48 @@ function groupByLine(quotes: Quote[]): Map<string, Quote[]> {
   return groups;
 }
 
+function matchesFilters(item: Quote, filters: Filters): boolean {
+  return (
+    (!filters.evento || item.eventId === filters.evento) &&
+    (!filters.rubro || item.lineId === filters.rubro) &&
+    (!filters.estado || item.state === filters.estado)
+  );
+}
+
+/** Cómo enviar una cotización, o por qué no se puede, y el paso a las finanzas del comité. */
+function BoardHeader({
+  back,
+  canSubmit,
+  available,
+  own,
+}: {
+  back: string;
+  canSubmit: boolean;
+  available: boolean;
+  own: QuoteWorkspace["access"]["committees"][number] | undefined;
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <p className="max-w-prose text-sm text-tinta-suave">{t("T-5704")}</p>
+        {canSubmit && available ? (
+          <Link href={withQuery(back, { nuevo: "1" })} className="boton-primario">
+            {t("T-5669")}
+          </Link>
+        ) : null}
+      </div>
+      {canSubmit && !available ? (
+        <p className="rounded-control bg-fondo-suave p-4">{t("T-5675")}</p>
+      ) : null}
+      {own?.canSubmit ? (
+        <Link className="text-sm" href={`/admin/comites/${own.slug}?area=finanzas`}>
+          {t("T-5701")}
+        </Link>
+      ) : null}
+    </>
+  );
+}
+
 export function QuoteBoard({ data, query }: { data: QuoteWorkspace; query: SearchParams }) {
   const { access, quotes, options } = data;
   const committeeParam = single(query.comite);
@@ -189,31 +231,11 @@ export function QuoteBoard({ data, query }: { data: QuoteWorkspace; query: Searc
       />
     );
   if (!access.committees.length && access.caf) return <p>{t("T-5695")}</p>;
-  const matches = quotes.filter(
-    (q) =>
-      (!filters.evento || q.eventId === filters.evento) &&
-      (!filters.rubro || q.lineId === filters.rubro) &&
-      (!filters.estado || q.state === filters.estado),
-  );
+  const matches = quotes.filter((item) => matchesFilters(item, filters));
   const own = selected ?? (access.committees.length === 1 ? access.committees[0] : undefined);
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="max-w-prose text-sm text-tinta-suave">{t("T-5704")}</p>
-        {canSubmit && available ? (
-          <Link href={withQuery(back, { nuevo: "1" })} className="boton-primario">
-            {t("T-5669")}
-          </Link>
-        ) : null}
-      </div>
-      {canSubmit && !available ? (
-        <p className="rounded-control bg-fondo-suave p-4">{t("T-5675")}</p>
-      ) : null}
-      {own?.canSubmit ? (
-        <Link className="text-sm" href={`/admin/comites/${own.slug}?area=finanzas`}>
-          {t("T-5701")}
-        </Link>
-      ) : null}
+      <BoardHeader back={back} canSubmit={canSubmit} available={available} own={own} />
       {editId && !previous ? <Banner tone="aviso" title={t("T-5681")} /> : null}
       <QuoteFilters key={back} data={data} filters={filters} matches={matches.length} />
       {matches.length === 0 ? <p className="text-tinta-suave">{t("T-5676")}</p> : null}
