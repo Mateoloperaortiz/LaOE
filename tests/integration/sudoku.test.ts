@@ -500,9 +500,8 @@ describe("Sudoku con la solución en el servidor", () => {
   });
 
   it("cruzar la medianoche vence la partida y no acredita", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T23:00:00Z") });
     const personId = await seedMember("sudoku.medianoche@eafit.edu.co");
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-31T23:00:00Z"));
     const run = await openRun(personId);
     const { solution } = await rowOf(run.id);
     // 05:00 UTC es la medianoche de Colombia: ya es otro día del juego.
@@ -515,9 +514,8 @@ describe("Sudoku con la solución en el servidor", () => {
   });
 
   it("empezar al día siguiente vence la partida vieja y reparte un tablero nuevo", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-05T15:00:00Z") });
     const personId = await seedMember("sudoku.dia-nuevo@eafit.edu.co");
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-10-05T15:00:00Z"));
     const old = await openRun(personId, { difficulty: "HARD" });
     vi.setSystemTime(new Date("2026-10-06T15:00:00Z"));
     const nextRun = await openRun(personId, { difficulty: "EASY" });

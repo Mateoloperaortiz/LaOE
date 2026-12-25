@@ -7,7 +7,7 @@ import { interaction } from "@/modules/crm/schema";
 import { getGamerProfile } from "@/modules/participation";
 import { getTermStanding } from "@/modules/participation/domain/closing";
 import { closeTermPointsAs } from "@/modules/participation/domain/commands";
-import { dayKeyFor, nextDayAt } from "@/modules/participation/domain/gamification-pure";
+import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
 import { balanceFor } from "@/modules/participation/domain/ledger";
 import {
   getTodayWordle,
@@ -67,7 +67,10 @@ function submit(
 }
 
 describe("Wordle diario persistido", () => {
-  beforeEach(truncateAll);
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-15T18:00:00Z") });
+    await truncateAll();
+  });
   afterEach(() => vi.useRealTimers());
   afterAll(() => closeDb());
 
@@ -78,7 +81,7 @@ describe("Wordle diario persistido", () => {
     const game = await started(personId);
     expect(game.answer).toBeNull();
     expect(game.status).toBe("IN_PROGRESS");
-    expect(game.nextAvailableAt).toBe(nextDayAt(dayKeyFor(new Date())));
+    expect(game.nextAvailableAt).toBe("2026-10-16T05:00:00.000Z");
     expect((await getTodayWordle(personId)).game).toEqual(game);
     expect(await listWordleGamesFor(personId)).toEqual([game]);
     const audit = await db().select().from(auditLog);
@@ -301,10 +304,10 @@ describe("Wordle diario persistido", () => {
       reason: "NOT_FOUND",
     });
     expect(await listWordleGamesFor(stranger)).toEqual([]);
+    expect(await listWordleGamesFor(owner)).toEqual([game]);
   });
 
   it("vence a medianoche, permite otra partida y recupera reintentos aceptados del día anterior", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-31T23:00:00Z"));
     const personId = await seedMember("wordle.medianoche@eafit.edu.co");
     const game = await started(personId);
