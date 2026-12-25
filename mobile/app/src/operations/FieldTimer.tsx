@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import type { FieldTimer as Timer } from "../../../../src/shared/lib/mobile-delivery";
 import { everyWhileActive } from "../appState";
-import { pad } from "../dates";
+import { twoDigits } from "../dates";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label } from "../theme";
 
@@ -26,7 +26,7 @@ export function FieldTimer({ timer }: { timer: Timer }) {
     };
   }, [timer.ends, timer.now]);
   const seconds = Math.ceil(remaining / 1000);
-  const value = `${Math.floor(seconds / 60)}:${pad(seconds % 60)}`;
+  const value = `${Math.floor(seconds / 60)}:${twoDigits(seconds % 60)}`;
   if (isTabletDevice)
     return (
       <View

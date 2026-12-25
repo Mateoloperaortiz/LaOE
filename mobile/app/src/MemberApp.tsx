@@ -132,8 +132,8 @@ export function MemberApp({
     await request("/api/mobile/session", { method: "DELETE" });
     expired();
   }, [expired]);
-  const sidePane = useRef<(() => void) | null>(null);
-  const refreshSidePane = useCallback(() => sidePane.current?.(), []);
+  const sidePaneRefresh = useRef<(() => void) | null>(null);
+  const refreshSidePane = useCallback(() => sidePaneRefresh.current?.(), []);
   const actions = useMemo(
     () => ({ open, refreshMember, logout, expired, syncSports, refreshSidePane }),
     [open, refreshMember, logout, expired, syncSports, refreshSidePane],
@@ -176,7 +176,7 @@ export function MemberApp({
                   flexDirection: "row",
                 }}
               >
-                {split && <SidePane path={root} refreshRef={sidePane} />}
+                {split && <SidePane path={root} refreshRef={sidePaneRefresh} />}
                 <View style={{ flex: 1 }}>
                   <MemberStack start={start} tablet={tablet} />
                 </View>

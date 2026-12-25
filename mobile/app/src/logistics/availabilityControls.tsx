@@ -1,6 +1,6 @@
 import { Alert, View } from "react-native";
 import { t } from "../copy";
-import { pad } from "../dates";
+import { twoDigits } from "../dates";
 import { Button, Label } from "../theme";
 import { Choice } from "./controls";
 import type { AvailabilityPanelData } from "./types";
@@ -8,7 +8,8 @@ import type { AvailabilityState } from "./useAvailability";
 
 export type AvailabilityProps = { data: AvailabilityPanelData; state: AvailabilityState };
 
-export const clock = (minute: number) => `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+export const clock = (minute: number) =>
+  `${twoDigits(Math.floor(minute / 60))}:${twoDigits(minute % 60)}`;
 
 export function Step({
   label,

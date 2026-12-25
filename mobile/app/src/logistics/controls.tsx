@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Platform, Pressable, TextInput, View } from "react-native";
 import { errorMessage, runCommand } from "../api";
 import { t } from "../copy";
-import { civilDate, pad } from "../dates";
+import { civilDate, twoDigits } from "../dates";
 import { Button, Label, useColors } from "../theme";
 
 type Values = Record<string, string>;
@@ -142,7 +142,7 @@ export function DateField({
     const day = mode === "time" ? value.slice(0, 10) || civilDate(next) : civilDate(next);
     const hour =
       mode === "time"
-        ? `${pad(next.getHours())}:${pad(next.getMinutes())}`
+        ? `${twoDigits(next.getHours())}:${twoDigits(next.getMinutes())}`
         : value.slice(11, 16) || "08:00";
     change(day + (time ? `T${hour}` : ""));
   }
