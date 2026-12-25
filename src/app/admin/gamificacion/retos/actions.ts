@@ -67,10 +67,13 @@ export async function saveChallengeAction(formData: FormData): Promise<void> {
   const back = safeBack(formText(formData, "back"), "/admin", id ? `${LIST}/${id}` : LIST);
   const actor = await requireAdminContext(back);
   const input = validInput(back, parseChallenge(formData), firstIssue);
-  let saved = back;
-  await attempt(back, async () => {
-    if (id) await updateChallengeAs(actor, id, input);
-    else saved = `${LIST}/${(await createChallengeAs(actor, input)).id}`;
+  const saved = await attempt(back, async () => {
+    if (id) {
+      await updateChallengeAs(actor, id, input);
+      return back;
+    }
+    const created = await createChallengeAs(actor, input);
+    return `${LIST}/${created.id}`;
   });
   revalidatePath(LIST);
   redirect(withQuery(saved, { guardado: "1" }));

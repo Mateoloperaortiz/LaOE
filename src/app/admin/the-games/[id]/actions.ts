@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireCompetitionOperator, requireCompetitionStaff } from "@/app/_authz/competition";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt, rejectionMessage } from "@/app/_lib/action";
 import { formChecked, formOptional, formRaw, formText } from "@/app/_lib/form";
+import { withQuery } from "@/app/_lib/search";
 import {
   type CompetitionActor,
   dayName,
@@ -113,18 +114,16 @@ export async function competitionAction(form: FormData): Promise<void> {
 /** El juez registra un desenlace; el dominio limita a su base y a la rotación en curso. */
 export async function judgeResultAction(form: FormData): Promise<void> {
   const { id, base, commandActor } = await judgeOf(form);
-  const query = new URLSearchParams();
-  try {
-    const outcome = outcomeSchema.parse(formText(form, "outcome"));
-    await recordResultAs(await commandActor(), id, {
-      matchupId: formText(form, "matchupId"),
-      outcome,
-    });
-    query.set("guardado", formText(form, "label"));
-  } catch (error) {
-    query.set("error", rejectionMessage(error, t("T-260")));
-  }
-  redirect(`${base}?${query}`);
+  await attempt(
+    base,
+    async () => {
+      const outcome = outcomeSchema.parse(formText(form, "outcome"));
+      const matchupId = formText(form, "matchupId");
+      await recordResultAs(await commandActor(), id, { matchupId, outcome });
+    },
+    t("T-260"),
+  );
+  redirect(withQuery(base, { guardado: formText(form, "label") }));
 }
 
 /** Poderes en la pantalla del juez (ADR-098, ADR-106): registrar la tarjeta que le entregan, quitarla
@@ -132,36 +131,27 @@ export async function judgeResultAction(form: FormData): Promise<void> {
 export async function judgePowerAction(form: FormData): Promise<void> {
   const { id, base, commandActor } = await judgeOf(form);
   const matchupId = formText(form, "matchupId");
-  const query = new URLSearchParams();
-  try {
-    const operation = z.enum(["declare", "withdraw", "start"]).parse(formText(form, "operation"));
-    const actor = await commandActor();
-    if (operation === "declare") {
-      const power = z.enum(POWER_TYPES).parse(formText(form, "power"));
-      await declarePowerAs(actor, id, {
-        matchupId,
-        teamId: formText(form, "teamId"),
-        power,
-      });
-      query.set(
-        "aviso",
-        t("T-3115", {
-          poder: powerName(power),
-          equipo: formText(form, "teamName"),
-        }),
-      );
-    } else if (operation === "withdraw") {
-      await revertPowerUseAs(actor, id, { useId: formText(form, "useId") });
-      query.set("aviso", t("T-3116"));
-    } else {
+  const back = cuid.safeParse(matchupId).success ? `${base}#m-${matchupId}` : base;
+  const aviso = await attempt(
+    back,
+    async () => {
+      const operation = z.enum(["declare", "withdraw", "start"]).parse(formText(form, "operation"));
+      const actor = await commandActor();
+      if (operation === "declare") {
+        const power = z.enum(POWER_TYPES).parse(formText(form, "power"));
+        await declarePowerAs(actor, id, { matchupId, teamId: formText(form, "teamId"), power });
+        return t("T-3115", { poder: powerName(power), equipo: formText(form, "teamName") });
+      }
+      if (operation === "withdraw") {
+        await revertPowerUseAs(actor, id, { useId: formText(form, "useId") });
+        return t("T-3116");
+      }
       await startMatchupAs(actor, id, matchupId);
-      query.set("aviso", t("T-3117"));
-    }
-  } catch (error) {
-    query.set("error", rejectionMessage(error, t("T-260")));
-  }
-  const anchor = cuid.safeParse(matchupId).success ? `#m-${matchupId}` : "";
-  redirect(`${base}?${query}${anchor}`);
+      return t("T-3117");
+    },
+    t("T-260"),
+  );
+  redirect(withQuery(back, { aviso }));
 }
 
 /** Emite los códigos de equipo y los devuelve una sola vez al navegador, que arma las tarjetas: nunca
