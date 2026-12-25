@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { adjustRequirementAs } from "@/modules/participation";
-import { t } from "@/shared/copy";
+import { AdminFact } from "@/shared/admin-kit/AdminFields";
+import { t, tList } from "@/shared/copy";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
 import { adminActor, memberActor } from "../factories/actor";
 import { elements } from "../helpers/react-tree";
@@ -15,7 +16,7 @@ import { truncateAll } from "./db";
 
 const { default: GhPointsPage } = await import("@/app/app/gh-points/page");
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
-const { SummaryTab } = await import("@/app/admin/personas/[id]/_ui/TimelineTab");
+const { SummaryTab } = await import("@/app/admin/personas/[id]/_ui/SummaryTab");
 
 let adminId = "";
 
@@ -34,7 +35,7 @@ async function memberReads(personId: string): Promise<unknown> {
   return line?.props.children;
 }
 
-/** Lo que el Resumen de la Persona 360 recibe para pintar en «Asambleas». */
+/** Lo que el Resumen de la Persona 360 pinta en «Asambleas». */
 async function ghReads(personId: string): Promise<unknown> {
   session.actor = adminActor(adminId);
   const tree = await PersonaPage({
@@ -45,7 +46,12 @@ async function ghReads(personId: string): Promise<unknown> {
   if (!tab) {
     throw new Error("la Persona 360 no montó el Resumen");
   }
-  return tab.props.assemblies;
+  const summary = await SummaryTab(tab.props as Parameters<typeof SummaryTab>[0]);
+  const label = tList("T-453")[5];
+  const fact = elements(summary).find(
+    (item) => item.type === AdminFact && item.props.label === label,
+  );
+  return fact?.props.value;
 }
 
 /** Las dos pantallas dicen lo mismo: cuántas obligatorias firmó y de cuántas. */

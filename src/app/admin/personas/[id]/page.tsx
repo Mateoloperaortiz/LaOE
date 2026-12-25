@@ -3,19 +3,13 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { requireStepUp } from "@/app/_lib/actor";
 import { type SearchParams, single } from "@/app/_lib/search";
-import { countOpenTasksFor, latestContact, listInteractions } from "@/modules/crm";
+import { listInteractions } from "@/modules/crm";
 import {
   type Actor,
   type ActorPermission,
   listPermissionsFor,
   requireAdminActor,
 } from "@/modules/identity";
-import {
-  assemblyStatusFor,
-  attendedRequired,
-  balanceFor,
-  requiredTotal,
-} from "@/modules/participation";
 import {
   type CurrentCommittees,
   getCurrentCommittees,
@@ -24,11 +18,9 @@ import {
   listPersonTags,
   type Person360,
 } from "@/modules/people";
-import { listTeamParticipations } from "@/modules/permanence";
-import { TeamParticipations } from "@/modules/permanence/components/TeamParticipations";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { listAllTerms, type TermRow } from "@/modules/terms";
-import { t, tList } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { ActivePanel } from "./_ui/ActivePanel";
 import { CommunicationsTab } from "./_ui/CommunicationsTab";
@@ -40,15 +32,13 @@ import { PersonalDataTab } from "./_ui/PersonalDataTab";
 import { PersonHeader } from "./_ui/PersonHeader";
 import { PersonTabs } from "./_ui/PersonTabs";
 import { fullName, personHref } from "./_ui/person";
-import { MAIN_KINDS, TABS, type Tab, TIMELINE_FILTERS, tabLabels } from "./_ui/person-tabs";
+import { TABS, type Tab, tabLabels } from "./_ui/person-tabs";
 import { RequestsTab } from "./_ui/RequestsTab";
+import { SummaryTab } from "./_ui/SummaryTab";
 import { TasksTab } from "./_ui/TasksTab";
-import { RecentActivity, SummaryTab, TimelineTab } from "./_ui/TimelineTab";
+import { MAIN_KINDS, TIMELINE_FILTERS, TimelineTab } from "./_ui/TimelineTab";
 
 // Persona 360 (02-crm.md, ADR-034): UI a medida con pestañas por URL y acciones en panel lateral.
-
-/** Cuántas entradas de la línea muestra la ficha como actividad reciente. */
-const RECENT_ACTIVITY = 8;
 
 export async function generateMetadata({
   params,
@@ -152,7 +142,15 @@ async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
   const personId = data.person.id;
   switch (tab) {
     case "resumen":
-      return summary(view);
+      return (
+        <SummaryTab
+          data={data}
+          term={currentCommittees.term}
+          permissions={view.permissions}
+          committeeNames={view.committeeNames}
+          actorId={actor.personId}
+        />
+      );
     case "participacion":
       return (
         <ParticipationTab
@@ -197,58 +195,4 @@ async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
     case "datos":
       return <PersonalDataTab data={data} policyReady={view.policyReady} />;
   }
-}
-
-/** La ficha abre con la actividad reciente y, al lado, las propiedades (ADR-169). */
-async function summary({
-  actor,
-  data,
-  currentCommittees: { term },
-  permissions,
-  committeeNames,
-}: PersonView) {
-  const personId = data.person.id;
-  const [interactions, openTasks, lastContact, balance, assemblies, teams] = await Promise.all([
-    listInteractions(personId, "ALL"),
-    countOpenTasksFor(personId),
-    latestContact(personId),
-    term && balanceFor(personId, term.id),
-    term && assemblyStatusFor(personId, term),
-    term && listTeamParticipations([personId], term.id),
-  ]);
-  const [activityTitle, propertiesTitle] = tList("T-4917");
-  return (
-    <div className="persona-ficha">
-      <div className="flex min-w-0 flex-col gap-6">
-        {term ? <TeamParticipations items={teams?.get(personId) ?? []} term={term.code} /> : null}
-        <section aria-labelledby="ficha-actividad" className="flex flex-col gap-3">
-          <h2 id="ficha-actividad" className="text-titulo-md">
-            {activityTitle}
-          </h2>
-          <RecentActivity
-            personId={personId}
-            interactions={interactions.slice(0, RECENT_ACTIVITY)}
-            actorId={actor.personId}
-          />
-        </section>
-      </div>
-      <aside aria-label={propertiesTitle} className="persona-ficha-propiedades">
-        <SummaryTab
-          data={data}
-          permissions={permissions}
-          committeeNames={committeeNames}
-          lastContact={lastContact}
-          openTasks={openTasks}
-          balance={balance}
-          assemblies={
-            assemblies &&
-            t("T-670", {
-              n: attendedRequired(assemblies.requirement, assemblies.compliance),
-              total: requiredTotal(assemblies.requirement),
-            })
-          }
-        />
-      </aside>
-    </div>
-  );
 }

@@ -12,8 +12,8 @@ import { AdminFact } from "@/shared/admin-kit/AdminFields";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { fullName, liveMembership, personHref, roleHistoryOf } from "./person";
-import { permissionLabel, type Tab } from "./person-tabs";
+import { fullName, liveMembership, permissionLabel, personHref, roleHistoryOf } from "./person";
+import type { Tab } from "./person-tabs";
 
 type HeaderAction = { label: string; href: string; warm?: boolean };
 

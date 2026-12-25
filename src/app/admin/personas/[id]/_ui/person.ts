@@ -1,4 +1,6 @@
+import type { ActorPermission } from "@/modules/identity";
 import { type CurrentCommittees, type Person360, partitionRoleHistory } from "@/modules/people";
+import { tList } from "@/shared/copy";
 import type { Tab } from "./person-tabs";
 
 export type Person = Person360["person"];
@@ -23,4 +25,20 @@ export function roleHistoryOf(data: Person360, { term }: CurrentCommittees) {
 
 export function fullName(person: Person): string {
   return person.fullName?.trim() ?? "";
+}
+
+/** El permiso como lo lee GH; el del líder técnico dice de qué comité. */
+export function permissionLabel(
+  permission: ActorPermission,
+  committeeNames: Map<string, string>,
+): string {
+  const [admin, leader, board] = tList("T-289");
+  switch (permission.code) {
+    case "ADMIN":
+      return admin;
+    case "BOARD":
+      return board;
+    case "COMMITTEE_LEADER":
+      return `${leader} · ${committeeNames.get(permission.committeeId ?? "") ?? ""}`;
+  }
 }
