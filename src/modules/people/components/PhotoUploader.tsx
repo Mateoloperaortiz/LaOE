@@ -82,6 +82,38 @@ function usePreviewUrl(file: File | null, allowedTypes: string[]): string | null
   return url;
 }
 
+/** Guarda o quita la foto, una operación a la vez, y dice en qué va. */
+function usePhotoChange(onChange: Props["onChange"], errorUpload: string) {
+  const router = useRouter();
+  const inFlight = useRef(false);
+  const [state, setState] = useState<State>({ kind: "idle" });
+
+  async function perform(working: State, done: State, work: () => Promise<void>) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setState(working);
+    try {
+      await work();
+      setState(done);
+      router.refresh();
+    } catch (error) {
+      unstable_rethrow(error);
+      setState({ kind: "error", message: uploadErrorMessage(error, errorUpload) });
+    } finally {
+      inFlight.current = false;
+    }
+  }
+
+  async function save(assetId: string | null) {
+    const result = await onChange(assetId);
+    if (!result.ok) throw new UploadError(result.error ?? errorUpload);
+  }
+
+  return { state, setState, perform, save };
+}
+
+const kilobytes = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
+
 function Photo({ src, alt }: { src: string | null; alt: string }) {
   if (!src) {
     return (
@@ -128,12 +160,10 @@ export function PhotoUploader({
   labels,
   onChange,
 }: Props) {
-  const router = useRouter();
+  const { state, setState, perform, save } = usePhotoChange(onChange, labels.errorUpload);
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const inFlight = useRef(false);
   const [file, setFile] = useState<File | null>(null);
-  const [state, setState] = useState<State>({ kind: "idle" });
   const busy = state.kind === "uploading" || state.kind === "removing";
   const isValid = (candidate: File) =>
     allowedTypes.includes(candidate.type) &&
@@ -147,29 +177,8 @@ export function PhotoUploader({
     if (input.current) input.current.value = "";
   }
 
-  async function perform(working: State, done: State, work: () => Promise<void>) {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setState(working);
-    try {
-      await work();
-      setState(done);
-      router.refresh();
-    } catch (error) {
-      unstable_rethrow(error);
-      setState({ kind: "error", message: uploadErrorMessage(error, labels.errorUpload) });
-    } finally {
-      inFlight.current = false;
-    }
-  }
-
-  async function save(assetId: string | null) {
-    const result = await onChange(assetId);
-    if (!result.ok) throw new UploadError(result.error ?? labels.errorUpload);
-  }
-
   async function upload() {
-    if (inFlight.current || !file) return;
+    if (!file) return;
     if (!valid) {
       setState({ kind: "error", message: labels.errorFile });
       input.current?.focus();
@@ -248,9 +257,7 @@ export function PhotoUploader({
               className="min-w-0 break-words text-sm"
               aria-live="polite"
             >
-              {file
-                ? `${file.name} · ${new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 }).format(file.size / 1024)} KB`
-                : labels.selected}
+              {file ? `${file.name} · ${kilobytes.format(file.size / 1024)} KB` : labels.selected}
             </p>
           </div>
         </div>
