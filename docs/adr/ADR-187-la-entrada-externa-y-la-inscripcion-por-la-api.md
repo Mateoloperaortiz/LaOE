@@ -44,3 +44,7 @@ Hoy la API v1 solo lee (ADR-090, la vitrina de The Games) y deja las escrituras 
 - **Las inscripciones de antes no tienen entrada.** La puerta no las encuentra; se registran por la lista de inscritos, como hasta hoy.
 - **La medición.** Antes de que DÍAS inscriba en la casa se corre la medición de ADR-183 con las inscripciones por minuto de una apertura.
 - **Pendiente con la junta.** Que la política de datos mencione la entrada y la hora de llegada (contenido pendiente).
+
+## Enmienda (2026-12-25): el nombre de la entrada
+
+La regla 1 decía que la página de la entrada muestra el nombre, sin decir cuál, y mostraba el de la persona que tiene ese correo en la casa. Como la página no pide sesión y el correo lo escribe quien se inscribe, cualquiera podía conocer el nombre completo de otra persona. Ahora, en un formulario público, la entrada muestra el nombre que se escribió; en uno de miembros, el de quien tenía la sesión. En la puerta, quien opera sigue viendo el nombre de la casa.

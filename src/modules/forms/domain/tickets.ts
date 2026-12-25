@@ -7,7 +7,7 @@ import { getPeopleByIds } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { sha256Hex } from "@/shared/lib/sha256";
-import { editionRegistration } from "../schema";
+import { editionRegistration, form, formSubmission } from "../schema";
 
 // La entrada propia de un inscrito (ADR-187, ADR-085): cada inscripción a una edición lleva un
 // código de un solo dueño. La base guarda solo su hash; el código vive en el enlace
@@ -39,6 +39,10 @@ interface TicketView {
   checkedInAt: Date | null;
 }
 
+/**
+ * La página de la entrada no pide sesión y el correo de la inscripción lo escribe cualquiera: en un
+ * formulario público muestra el nombre que se escribió, nunca el de la persona que tiene ese correo.
+ */
 export async function getTicket(code: string): Promise<TicketView | null> {
   if (!isTicketCode(code)) return null;
   const [row] = await getDb()
@@ -46,13 +50,18 @@ export async function getTicket(code: string): Promise<TicketView | null> {
       editionId: editionRegistration.editionId,
       personId: editionRegistration.personId,
       checkedInAt: editionRegistration.checkedInAt,
+      audience: form.audience,
+      firstName: formSubmission.firstName,
+      lastName: formSubmission.lastName,
     })
     .from(editionRegistration)
+    .leftJoin(formSubmission, eq(formSubmission.id, editionRegistration.submissionId))
+    .leftJoin(form, eq(form.id, formSubmission.formId))
     .where(eq(editionRegistration.ticketHash, sha256Hex(code)));
   if (!row) return null;
   const [edition, people] = await Promise.all([
     getEdition(row.editionId),
-    getPeopleByIds([row.personId]),
+    getPeopleByIds(row.audience === "MEMBERS" ? [row.personId] : []),
   ]);
   if (!edition) return null;
   return {
@@ -61,7 +70,8 @@ export async function getTicket(code: string): Promise<TicketView | null> {
     eventName: edition.eventName,
     startsAt: edition.startsAt,
     location: edition.location,
-    name: people.get(row.personId)?.fullName ?? "",
+    name:
+      people.get(row.personId)?.fullName ?? [row.firstName, row.lastName].filter(Boolean).join(" "),
     checkedInAt: row.checkedInAt,
   };
 }

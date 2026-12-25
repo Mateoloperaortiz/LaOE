@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { getFormView, getSubmission } from "@/modules/forms";
 import { submissionsResource } from "@/modules/forms/admin";
+import { requireAdminActor } from "@/modules/identity";
 import { ResourcePanel } from "@/shared/admin-kit";
 import { AdminFact } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
@@ -30,6 +31,7 @@ export default async function Page({
   searchParams,
 }: PageProps<"/admin/formularios/[id]/respuestas">) {
   const { id } = await params;
+  await requireAdminActor(`/admin/formularios/${id}/respuestas`);
   const view = isRecordId(id) ? await getFormView(id) : null;
   if (!view) {
     notFound();

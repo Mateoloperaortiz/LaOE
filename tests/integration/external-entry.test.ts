@@ -7,7 +7,7 @@ import { getEnv } from "@/env";
 import { getTicket, submitFormAs, ticketCounts } from "@/modules/forms";
 import { checkInTicketAs } from "@/modules/forms/domain/tickets";
 import { t } from "@/shared/copy";
-import { seedEdition, seedEvent } from "../factories";
+import { seedEdition, seedEvent, seedMember } from "../factories";
 import { openForm } from "../helpers/forms";
 import { jsonRequest } from "../helpers/json-request";
 import { truncateAll } from "./db";
@@ -78,6 +78,45 @@ describe("la entrada externa", () => {
     });
     expect(await ticketCounts(editionId)).toEqual({ inside: 1, total: 1 });
     expect((await getTicket(result.ticket))?.checkedInAt).toBeInstanceOf(Date);
+  });
+
+  it("con el correo de otra persona, la entrada muestra lo que se escribió y no su nombre", async () => {
+    const { editionId, view } = await editionWithForm();
+    await seedMember("ana.oculta@example.com", { firstName: "Ana", lastName: "Oculta" });
+    const result = await submitFormAs(null, view, {
+      identity: { firstName: "Alguien", lastName: "Más", email: "ana.oculta@example.com" },
+      answers: { colegio: "Colegio de prueba" },
+      consent: false,
+      ip: null,
+    });
+    if (!result.ok || !result.ticket) throw new Error("sin entrada");
+    expect((await getTicket(result.ticket))?.name).toBe("Alguien Más");
+    // La puerta la opera alguien con sesión: ahí sí sale quién es para la casa.
+    expect(await checkInTicketAs(SYSTEM_ACTOR, editionId, result.ticket)).toEqual({
+      ok: true,
+      message: t("T-5028", { nombre: "Ana Oculta" }),
+    });
+  });
+
+  it("en un formulario de miembros, la entrada lleva el nombre de quien tiene la sesión", async () => {
+    const { editionId } = await editionWithForm();
+    const personId = await seedMember("beto.miembro@example.com", {
+      firstName: "Beto",
+      lastName: "Miembro",
+    });
+    const { view } = await openForm("inscripcion-miembros", {
+      audience: "MEMBERS",
+      fields,
+      consentRequired: false,
+      actions: { editionId },
+    });
+    const result = await submitFormAs(
+      { personId, firstName: "Beto", email: "beto.miembro@example.com" },
+      view,
+      { answers: { colegio: "Colegio de prueba" }, consent: false, ip: null },
+    );
+    if (!result.ok || !result.ticket) throw new Error("sin entrada");
+    expect((await getTicket(result.ticket))?.name).toBe("Beto Miembro");
   });
 });
 

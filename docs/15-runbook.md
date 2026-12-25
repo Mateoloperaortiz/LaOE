@@ -76,6 +76,35 @@ El smoke ya no instala dependencias: corre con el Node pelado (type-stripping na
 
 La evidencia de activación y las mediciones están en [la implementación del 2026-09-11](ci-cd-2026-09-11.md). Las reglas, el rollout y el comportamiento de la documentación se acreditan allí, no por la existencia de este procedimiento.
 
+## Salida del rediseño (ADR-164): migraciones 0065 a 0097
+
+Preparado el 2026-12-25; **no ejecutado todavía**. La promoción sigue el camino de arriba. Esto es lo propio de esta salida.
+
+**Antes de promover**
+
+1. Devolver el `web` de staging a `canal-staging` y a una base que venga de `main` (marca más nueva: `1794587504462`, la `0064`). La demo de la Junta usa `junta_b5c1e6ffd2_20261216`, que ya trae las 33 migraciones, así que desplegar sobre ella no ensaya nada. No borrar esa base ni `medicion_base_20261118`.
+2. Comprobar en el registro de staging que `db:release` aplicó de la `0065` a la `0097`, y correr el smoke.
+3. Comparar las marcas de producción con el diario (consulta de «Migraciones que `db:release` no aplicó»).
+4. Revisar que la Presidencia y las vicepresidencias estén nombradas en el semestre vigente, y en el siguiente si está por empezar: quien decide un aval sale de ahí y ADMIN no suple (ADR-195). Se cargan en la Persona 360; después de publicar, `/admin/junta/composicion` muestra las vacantes.
+5. Elegir un momento sin avisos programados: no a la hora en punto, ni a las 9:00 o las 20:00 de Bogotá, ni durante el respaldo del día 1 a las 08:00 UTC. Las 33 migraciones van en una sola transacción que bloquea `person` hasta terminar. Si se cancela por un interbloqueo no queda nada a medias: se relanza el mismo SHA.
+6. Anotar la hora exacta, para poder restaurar con PITR.
+
+**Volver atrás.** El SHA anterior arranca sobre la base migrada, pero no conoce `sanction.status`: una falta por avalar o rechazada volvería a suspender beneficios. Antes de promover el SHA viejo:
+
+1. Guardar cuáles son. Si no hay ninguna, no hay que hacer nada más.
+
+   ```sql
+   select id, status from sanction where status <> 'APPROVED' and revoked_at is null;
+   ```
+2. Anularlas:
+
+   ```sql
+   update sanction set revoked_at = now(), revoke_reason = 'Sin aval: vuelta a la versión anterior' where status <> 'APPROVED' and revoked_at is null;
+   ```
+3. Al volver a la versión nueva, quitarles la anulación a las guardadas.
+
+El código viejo tampoco devuelve los puntos de un partido cancelado: antes de volver atrás no debe quedar ningún pronóstico en juego.
+
 ## Migraciones que encolan trabajo
 
 Railway corre el pre-deploy (`db:release`) mientras el contenedor anterior sigue atendiendo. Ese contenedor conserva su poller del outbox hasta que el nuevo pasa el healthcheck, que en `web` tiene un timeout de hasta 300 s. Por eso, un job que una migración deja listo para correr lo puede tomar el código anterior. Pasó con `0033` el 2026-09-16: entre 4 y 6 segundos después de la migración, los contenedores viejos de staging y producción recalcularon la permanencia con el código previo, sin la equivalencia nueva, y hubo que volver a encolar el recálculo.

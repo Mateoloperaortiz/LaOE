@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
+import { seedForm, seedSubmission } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
@@ -181,4 +182,18 @@ test("inscribirse a una edición mediante un formulario de miembros", async ({ b
     await page.getByRole("button", { name: t("T-852") }).click();
     await expect(page.getByText(t("T-862"))).toBeVisible();
   });
+});
+
+test("las respuestas no le llegan al navegador de quien no es ADMIN", async ({ browser }) => {
+  const formId = await seedForm("e2e-respuestas-reservadas");
+  const email = "e2e-respuesta-reservada@example.invalid";
+  const submissionId = await seedSubmission(formId, email);
+  const path = `/admin/formularios/${formId}/respuestas?ver=${submissionId}`;
+  // La página y los datos que pide el router al navegar: la redirección sola no basta.
+  for (const headers of [{}, { RSC: "1" }]) {
+    const admin = await openAs(browser, "admin");
+    expect(await (await admin.request.get(path, { headers })).text()).toContain(email);
+    const member = await openAs(browser, "member");
+    expect(await (await member.request.get(path, { headers })).text()).not.toContain(email);
+  }
 });
