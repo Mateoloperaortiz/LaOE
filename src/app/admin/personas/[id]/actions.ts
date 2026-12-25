@@ -370,7 +370,7 @@ export async function revokeCarnetAction(formData: FormData): Promise<void> {
   redirect(personHref(id, "comunicaciones", { guardado: "carnet" }));
 }
 
-/** Premios OE (Regl. art. 71): la categoría del año queda como reconocimiento. */
+/** Premios OE (Regl. art. 72): la categoría del año queda como reconocimiento. */
 export async function grantAwardAction(formData: FormData): Promise<void> {
   const { panel, admin } = await personForm(formData, "membresia", "premio");
   const input = validInput(

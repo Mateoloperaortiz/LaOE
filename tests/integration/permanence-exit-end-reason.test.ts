@@ -289,7 +289,7 @@ describe("la causal con que queda la baja de quien el cierre de permanencia saca
     expect(await outcomeOf(sanctionedLater)).toBe("EXPULSION");
 
     // Quien quedó confirmado por sanciones y salió por permanencia puede volver; quien quedó
-    // confirmado por quedarse sin comité y salió expulsado, no (Regl. art. 61.3; ADR-060).
+    // confirmado por quedarse sin comité y salió expulsado, no (Regl. art. 62.3; ADR-060).
     await reactivateMembershipAs(w.actor, revoked, { reason: "Pidió volver" });
     expect(await outcomeOf(revoked)).toBe("ACTIVE");
     await expect(

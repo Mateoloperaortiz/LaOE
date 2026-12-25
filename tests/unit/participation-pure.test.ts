@@ -632,7 +632,7 @@ describe("excusa válida aceptada (ADR-060 regla 5)", () => {
 });
 
 describe("representación de los comités en la asamblea (ADR-060 regla 7)", () => {
-  it("sube la escalera del Reglamento (art. 64) con cada falta sin excusa y admite dos con excusa", () => {
+  it("sube la escalera del Reglamento (art. 65) con cada falta sin excusa y admite dos con excusa", () => {
     expect(representationLadder(0)).toBe(0);
     expect(representationLadder(1)).toBe(1);
     expect(representationLadder(2)).toBe(2);

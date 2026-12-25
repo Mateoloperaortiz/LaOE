@@ -455,7 +455,7 @@ describe("salida, reactivación y anonimización", () => {
     expect(audits?.n).toBeGreaterThanOrEqual(4);
   });
 
-  it("una persona expulsada no se reactiva (Regl. art. 61.3; ADR-060 regla 3)", async () => {
+  it("una persona expulsada no se reactiva (Regl. art. 62.3; ADR-060 regla 3)", async () => {
     await seedTerm();
     const personId = await seedMember("expulsada@eafit.edu.co");
     const adminId = await seedMember("admin2@eafit.edu.co");

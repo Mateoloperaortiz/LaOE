@@ -24,7 +24,7 @@ import { interaction, recognition } from "../schema";
 // consentimiento de directorio se publica en la cartelera del comité en la misma transacción; sin
 // consentimiento queda registrado sin publicarse. La interacción se escribe aquí mismo.
 
-/** Categorías de Premios OE en el orden del Reglamento (art. 71; ADR-060); etiquetas en T-2320. */
+/** Categorías de Premios OE en el orden del Reglamento (art. 72; ADR-060); etiquetas en T-2320. */
 export const OE_AWARDS = [
   "BEST_GENERAL",
   "BEST_FINANCE",

@@ -396,7 +396,7 @@ El tema oscuro del aspecto sobrio se deriva del navy y no usa sombras: una super
 - **Utilidades de texto:** `titulo-pantalla`, `titulo-seccion`, `titulo-ficha`, `titulo-tarjeta`, `cifra-resumen` y `etiqueta-corta`.
 - **Utilidades de superficie:** `fondo-sobrio` para el degradado, `sombra-flota` y `sombra-control` para lo que flota, y `superficie-flotante` para las barras de acción y los avisos.
 - **Esquinas:** `rounded-control`, `rounded-tarjeta`, `rounded-marco` y `rounded-barra`. Las dos primeras cambian dentro de `data-densidad="escritorio"`.
-- **Componentes base:** en `src/shared/ui`. Son `Button` (y `buttonClass` para un enlace, con `onFloating` sobre una superficie que flota), `Chip` (y `chipClass`) para los filtros, `Banner`, `Badge`, `Surface`, con sus variantes `flota` y `plana`, y `ScreenHeader`, que en la Operación abre con la ruta.
+- **Componentes base:** en `src/shared/ui`. Son `Button` (y `buttonClass` para un enlace, con `onFloating` sobre una superficie que flota), `Chip` (y `chipClass`) para los filtros, `Banner`, `Badge`, `Surface`, con sus variantes `floating` y `flat`, y `ScreenHeader`, que en la Operación abre con la ruta.
 - **Componentes de trabajo (R6-B):**
   - `WorkTable`: la tabla de trabajo, con cabecera fija, orden por enlaces con `aria-sort`, densidad cómoda (40 px) o compacta (32 px) y una casilla por fila que pertenece al formulario del lote; `TableSelectAll` marca todas y queda a medias con algunas.
   - `BatchBar`: la barra de acciones en lote, que es ese formulario, se ve solo con algo marcado y anuncia la cuenta.

@@ -128,7 +128,7 @@ describe("menores de la normativa 2026", () => {
       });
       await seedCommitteeMembership(personId, a3, termId, roleCode);
     }
-    // Una séptima persona en codirección queda fuera del tope de seis (Regl. art. 72).
+    // Una séptima persona en codirección queda fuera del tope de seis (Regl. art. 73).
     const seventh = await seedVeteran("septima@eafit.edu.co", {
       firstName: "Sara",
       lastName: "Séptima",

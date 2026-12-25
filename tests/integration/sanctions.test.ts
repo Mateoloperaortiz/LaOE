@@ -103,7 +103,7 @@ describe("faltas y sanciones", () => {
       officeBan: false,
       expulsionWarning: false,
     });
-    // Con derechos suspendidos no hay destacado del mes (Regl. art. 69 y 73).
+    // Con derechos suspendidos no hay destacado del mes (Regl. art. 70 y 74).
     await expect(
       grantRecognitionAs(actor, {
         personId,

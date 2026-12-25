@@ -41,7 +41,7 @@ describe("cargos de junta y de GH", () => {
 });
 
 describe("mesa directiva de macroevento", () => {
-  it("solo acepta cargos del catálogo del Reglamento (art. 41 a 43)", () => {
+  it("solo acepta cargos del catálogo del Reglamento (art. 42 a 44)", () => {
     expect(MACROEVENT_ROLE_CODES).toHaveLength(10);
     const base = { editionId: "e1", termId: "t1", personId: "p1" };
     expect(

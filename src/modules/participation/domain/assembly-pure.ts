@@ -18,7 +18,7 @@ export interface AssemblyRequirementView {
 /**
  * El requisito «del término», el de quien no tiene un ajuste: el único sitio que lo deriva de las
  * ocasiones (ADR-123). La elección de junta y cada vuelta adicional se exigen cuando existen en el
- * término, en cualquier semestre (Regl. art. 61 y 64; Est. art. 7.9); una cancelada no exige nada.
+ * término, en cualquier semestre (Regl. art. 62 y 65; Est. art. 7.9); una cancelada no exige nada.
  */
 export function termAssemblyRequirement(
   term: { requiredOrdinaryAssemblies: number },

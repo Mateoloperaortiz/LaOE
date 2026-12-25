@@ -58,7 +58,7 @@ describe("presupuesto por rubros", () => {
     });
   });
 
-  it("la sanción del 10 % descuenta lo asignado (Regl. art. 66)", () => {
+  it("la sanción del 10 % descuenta lo asignado (Regl. art. 67)", () => {
     expect(sanctioned(1000, 10)).toBe(900);
     expect(sanctioned(333.33, 10)).toBe(300);
     expect(sanctioned(1000, 0)).toBe(1000);

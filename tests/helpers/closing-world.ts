@@ -37,7 +37,7 @@ export interface Profile {
   level: Level;
   /** Fue a la única asamblea ordinaria celebrada; quien no fue la tiene perdida. */
   attends?: boolean;
-  /** Llega al cierre con una falta grave más un llamado de atención vivos (Regl. art. 69). */
+  /** Llega al cierre con una falta grave más un llamado de atención vivos (Regl. art. 70). */
   sanctioned?: boolean;
   /** Ingresó en el término del cierre: tiene la inducción pendiente y lo obligatorio sin cumplir. */
   isNew?: boolean;

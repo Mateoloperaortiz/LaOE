@@ -361,7 +361,7 @@ describe("cierre de permanencia", () => {
       endReason: "PERMANENCE",
     });
     expect(await membershipOf(people.cumple)).toMatchObject({ status: "ACTIVE" });
-    // Quien fue expulsado no vuelve a ingresar (Regl. art. 61.3).
+    // Quien fue expulsado no vuelve a ingresar (Regl. art. 62.3).
     await expect(
       reactivateMembershipAs(GH, people.prueba, { reason: "Pidió volver" }),
     ).rejects.toThrow(t("T-2206"));

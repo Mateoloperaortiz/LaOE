@@ -230,7 +230,7 @@ describe("presupuesto del comité", () => {
       }),
     ).rejects.toThrow(t("T-2289", { rubro: "Alimentación" }));
 
-    // La sanción del 10 % ajusta lo asignado (Regl. art. 66) y cerrar bloquea los movimientos.
+    // La sanción del 10 % ajusta lo asignado (Regl. art. 67) y cerrar bloquea los movimientos.
     await sanctionBudgetAs(admin, id, { percent: 10, reason: "Presentado tarde" });
     expect((await getBudgetSummary(id))?.totals.assigned).toBe(1350);
     await closeBudgetAs(admin, id);

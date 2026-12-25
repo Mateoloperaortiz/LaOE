@@ -7,7 +7,7 @@ import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_LEAVE_EMAIL, personByEmail, seedHomeRole } from "./identities";
 
-// La dirección de un comité registra una falta desde su página de permanencia (Regl. art. 69 par.
+// La dirección de un comité registra una falta desde su página de permanencia (Regl. art. 70 par.
 // 2; ADR-060 y ADR-112). El miembro de pruebas recibe por SQL el cargo de Gestión Humana de su
 // comité base, que trae la capacidad PERMANENCE sin ser ADMIN ni líder técnico (ADR-058), y le
 // registra la falta a otro miembro del mismo comité.
@@ -15,7 +15,7 @@ test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 const CAUSE = "e2e-No llegó a dos reuniones seguidas y no presentó descargos";
 const REFERENCE = "Anexo 1, numeral 3";
-/** Una falta leve suspende derechos y beneficios 20 días (Regl. art. 69.2). */
+/** Una falta leve suspende derechos y beneficios 20 días (Regl. art. 70.2). */
 const MINOR_SUSPENSION_DAYS = 20;
 
 interface Scenario {

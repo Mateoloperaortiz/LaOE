@@ -45,7 +45,7 @@ describe("fechas derivadas", () => {
     });
   });
 
-  it("una suspensión explícita exige su fin dentro del mes siguiente (Regl. art. 58)", () => {
+  it("una suspensión explícita exige su fin dentro del mes siguiente (Regl. art. 59)", () => {
     expect(deriveDates("SUSPENSION", "2026-09-01", "2026-09-25")).toEqual({
       suspendedFrom: "2026-09-01",
       suspendedUntil: "2026-09-25",

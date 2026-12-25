@@ -282,7 +282,7 @@ export const committee = pgTable(
     /** Periodo de prueba de un comité creado o reactivado: seis meses, ampliables a un año (Regl. art. 25). */
     trialStartsOn: date({ mode: "string" }),
     trialEndsOn: date({ mode: "string" }),
-    /** Cuándo la junta lo desactivó (Regl. art. 26); reactivar solo tras dos meses (art. 64). */
+    /** Cuándo la junta lo desactivó (Regl. art. 26); reactivar solo tras dos meses (art. 65). */
     deactivatedOn: date({ mode: "string" }),
     legacyId: text(), // id de Committee en GHPOINTS
     createdAt: createdAt(),

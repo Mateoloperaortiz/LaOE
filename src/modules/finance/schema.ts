@@ -19,7 +19,7 @@ import { term } from "@/modules/terms/schema";
 
 // Presupuesto del comité (ADR-059, ADR-060): presupuesto ordinario anual o extraordinario, aprobado
 // por Desarrollo Estudiantil y la Vicepresidencia Financiera antes de abrirse (Regl. art. 51),
-// rubros, presolicitud mensual (Est. art. 38.3), aval de evento (Regl. art. 35 par. 1), gastos y
+// rubros, presolicitud mensual (Est. art. 38.3), aval de evento (Regl. art. 36 par. 1), gastos y
 // traslados ligados al aval. Montos en pesos con dos decimales.
 
 /** Lo que la VP recibió, incluso si después cambia el nombre o desaparece un rubro. */
@@ -140,7 +140,7 @@ export const committeeBudget = pgTable(
     title: text().notNull().default(""),
     status: budgetStatus().notNull().default("DRAFT"),
     notes: text().notNull().default(""),
-    /** Cuándo lo presentó el comité (Regl. art. 51.1 y 66). */
+    /** Cuándo lo presentó el comité (Regl. art. 51.1 y 67). */
     submittedOn: date({ mode: "string" }),
     studentDevelopmentApprovedOn: date({ mode: "string" }),
     vpFinanceApprovedOn: date({ mode: "string" }),

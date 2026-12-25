@@ -426,7 +426,7 @@ export async function AppointmentPanel({
   );
 }
 
-/** Premios OE (Regl. art. 71): ADMIN registra la categoría del año. */
+/** Premios OE (Regl. art. 72): ADMIN registra la categoría del año. */
 export function AwardPanel({
   frame,
   currentMembership,
