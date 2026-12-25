@@ -54,7 +54,7 @@ function shown(tree: Awaited<ReturnType<typeof render>>) {
         row.props["aria-current"] === "true",
       ];
     }),
-    sinVer: dialog?.props.unseen,
+    unseen: dialog?.props.unseen,
   };
 }
 
@@ -287,15 +287,15 @@ describe("GH Points: lo que la vista muestra", () => {
       cast.termId,
     );
 
-    expect(shown(await render(cast.newcomers[0] ?? "")).sinVer).toEqual(expected);
-    expect(shown(await render(cast.withoutPoints)).sinVer).toEqual([]);
+    expect(shown(await render(cast.newcomers[0] ?? "")).unseen).toEqual(expected);
+    expect(shown(await render(cast.withoutPoints)).unseen).toEqual([]);
   });
 
   it("con la gamificación apagada el diálogo no recibe nada", async () => {
     const cast = await seedBoards();
     await seedUnseen(cast.newcomers[0] ?? "", cast.newcomers[1] ?? "", cast.termId);
 
-    expect(shown(await render(cast.newcomers[0] ?? "")).sinVer).toEqual([]);
+    expect(shown(await render(cast.newcomers[0] ?? "")).unseen).toEqual([]);
   });
 });
 
@@ -345,7 +345,7 @@ describe("GH Points: cuánto lee la vista (DT-224)", () => {
 
     const { result, queries } = await countQueries(() => render(cast.newcomers[0] ?? ""));
 
-    expect(shown(result).sinVer).toEqual(expected);
+    expect(shown(result).unseen).toEqual(expected);
     const achievementReads = queries.filter((query) => query.text.includes('from "achievement"'));
     expect(achievementReads.map((query) => query.rows)).toEqual([expected.length]);
     expect(reads(queries, 'from "wordle_game"')).toBe(0);

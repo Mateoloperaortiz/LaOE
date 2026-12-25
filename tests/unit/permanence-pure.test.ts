@@ -256,7 +256,7 @@ describe("inducción de nuevos (ADR-060 regla 13)", () => {
   };
   const now = new Date("2026-09-13T12:00:00Z");
   // Sin asambleas exigidas, para aislar la inducción en `met`.
-  const withoutMeetings = {
+  const withoutAssemblies = {
     requiredOrdinary: 0,
     requiresBoardElection: false,
     requiresRunoff: false,
@@ -265,21 +265,21 @@ describe("inducción de nuevos (ADR-060 regla 13)", () => {
   it("es obligatoria solo para nuevos y no expulsa", () => {
     const unscheduled = computePerson(
       facts({ occasions: [] }),
-      person({ isNew: true, assemblyRequirement: withoutMeetings }),
+      person({ isNew: true, assemblyRequirement: withoutAssemblies }),
       now,
     );
     expect(unscheduled.mandatory.induction).toMatchObject({ required: true, pending: true });
     expect(unscheduled.mandatory.met).toBe(false);
     const veteran = computePerson(
       facts({ occasions: [induction] }),
-      person({ assemblyRequirement: withoutMeetings }),
+      person({ assemblyRequirement: withoutAssemblies }),
       now,
     );
     expect(veteran.mandatory.induction).toMatchObject({ required: false, attended: false });
     expect(veteran.mandatory.met).toBe(true);
     const missed = computePerson(
       facts({ occasions: [induction] }),
-      person({ isNew: true, assemblyRequirement: withoutMeetings }),
+      person({ isNew: true, assemblyRequirement: withoutAssemblies }),
       now,
     );
     expect(missed.mandatory.induction).toMatchObject({
@@ -291,7 +291,7 @@ describe("inducción de nuevos (ADR-060 regla 13)", () => {
     expect(missed.mandatory.lost).toEqual([]);
     const attended = computePerson(
       facts({ occasions: [induction] }),
-      person({ isNew: true, attended: new Set(["ind"]), assemblyRequirement: withoutMeetings }),
+      person({ isNew: true, attended: new Set(["ind"]), assemblyRequirement: withoutAssemblies }),
       now,
     );
     expect(attended.mandatory.induction.attended).toBe(true);

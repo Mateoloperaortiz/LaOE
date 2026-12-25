@@ -140,7 +140,7 @@ describe("comité desactivado", () => {
     await seedCommitteeMembership(one, a3, termId);
     await seedCommitteeMembership(three, sos, termId);
     const startsAt = new Date(Date.now() - 86_400_000);
-    const meeting = await seedOccasion(termId, {
+    const assembly = await seedOccasion(termId, {
       title: "Asamblea ordinaria",
       kind: "ASSEMBLY",
       assemblyKind: "ORDINARY",
@@ -150,13 +150,13 @@ describe("comité desactivado", () => {
       checkInOpensAt: new Date(startsAt.getTime() - 3_600_000),
       checkInClosesAt: new Date(startsAt.getTime() + 3_600_000),
     });
-    await closeOccasionAs({ personId: one, ip: null }, meeting.id);
-    await recomputeCommitteeAssembly(meeting.id);
+    await closeOccasionAs({ personId: one, ip: null }, assembly.id);
+    await recomputeCommitteeAssembly(assembly.id);
 
     const rows = await db()
       .select()
       .from(committeeAssemblyAttendance)
-      .where(eq(committeeAssemblyAttendance.occasionId, meeting.id));
+      .where(eq(committeeAssemblyAttendance.occasionId, assembly.id));
     expect(rows.map((row) => row.committeeId)).toEqual([a3]);
     const ladder = await listCommitteeRepresentation(termId);
     expect(ladder.map((row) => row.committeeSlug)).toEqual(["a3"]);

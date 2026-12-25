@@ -111,7 +111,7 @@ describe("agenda de una persona", () => {
     });
     await seedOccasion(termId, { title: "Borrador", status: "DRAFT" });
     await seedOccasion(termId, { title: "Cancelada", status: "CANCELLED" });
-    const meeting = await seedOccasion(termId, {
+    const assembly = await seedOccasion(termId, {
       title: "Asamblea",
       kind: "ASSEMBLY",
       assemblyKind: "ORDINARY",
@@ -120,11 +120,11 @@ describe("agenda de una persona", () => {
     });
     const newcomer = await listAgendaForPerson({ personId: ana, termId, isNew: true });
     expect(newcomer.map((row) => row.id).sort()).toEqual(
-      [general.id, pixelOnly.id, newcomersOnly.id, meeting.id].sort(),
+      [general.id, pixelOnly.id, newcomersOnly.id, assembly.id].sort(),
     );
     const veteran = await listAgendaForPerson({ personId: ana, termId, isNew: false });
     expect(veteran.map((row) => row.id).sort()).toEqual(
-      [general.id, pixelOnly.id, meeting.id].sort(),
+      [general.id, pixelOnly.id, assembly.id].sort(),
     );
   });
 });

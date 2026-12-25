@@ -126,8 +126,8 @@ describe("mesa directiva de macroevento", () => {
       ["Bea Codirección", "GENERAL", true],
     ]);
 
-    const [position] = await listAppointments(co);
-    expect(position).toMatchObject({
+    const [coDirection] = await listAppointments(co);
+    expect(coDirection).toMatchObject({
       kind: "MACROEVENT_DIRECTOR",
       editionId,
       editionLabel: "Inventiva · 2026",
@@ -135,7 +135,7 @@ describe("mesa directiva de macroevento", () => {
       roleLabel: "Dirección General",
       coDirector: true,
     });
-    expect(appointmentLabel(position as NonNullable<typeof position>)).toBe(
+    expect(appointmentLabel(coDirection as NonNullable<typeof coDirection>)).toBe(
       t("T-2269", { cargo: "Dirección General", edición: "Inventiva · 2026" }),
     );
 
