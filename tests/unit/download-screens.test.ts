@@ -11,7 +11,7 @@ import { GET as personalData } from "@/app/api/mis-datos/route";
 import { GET as evidenceFile } from "@/app/api/retos/evidencia/[id]/route";
 import AjustesPage from "@/app/app/ajustes/page";
 import { SettingsSections } from "@/app/app/ajustes/SettingsSections";
-import DocumentoPage from "@/app/app/normativa/[id]/page";
+import DocumentPage from "@/app/app/normativa/[id]/page";
 import { DocumentReader } from "@/modules/content/components/DocumentReader";
 import { EXPORT_ROW_LIMIT } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
@@ -257,7 +257,7 @@ const screens = {
   board: (search: Search) => JuntaPage(props({}, search)),
   compliance: (search: Search) => CumplimientoPage(props({}, search)),
   settings: (search: Search) => AjustesPage(props({}, search)),
-  miOeReader: (search: Search) => DocumentoPage(props({ id: documentId }, search)),
+  miOeReader: (search: Search) => DocumentPage(props({ id: documentId }, search)),
   adminReader: (search: Search) => DocumentPreviewPage(props({ id: documentId }, search)),
   reviewTray: (search: Search) => RevisionPage(props({}, search)),
   challenge: (search: Search) => RetoPage(props({ id: challengeId }, search)),

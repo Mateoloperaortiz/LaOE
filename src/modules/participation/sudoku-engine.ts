@@ -115,7 +115,3 @@ export function looksSolved(values: string, givens: string): boolean {
 export function sudokuReward(difficulty: SudokuDifficulty, assisted: boolean): number {
   return SUDOKU_REWARDS[difficulty][assisted ? 1 : 0];
 }
-
-export function isSudokuDifficulty(value: string): value is SudokuDifficulty {
-  return SUDOKU_DIFFICULTIES.some((difficulty) => difficulty === value);
-}

@@ -23,7 +23,7 @@ const config: KnipConfig = {
   ],
   project: ["src/**/*.{ts,tsx,css}", "scripts/**/*.{ts,mjs}", "tests/**/*.ts", ".railway/**/*.ts"],
   compilers: {
-    css: (texto: string) => [...texto.matchAll(/(?<=@)import[^;]+/g)].join("\n"),
+    css: (source: string) => [...source.matchAll(/(?<=@)import[^;]+/g)].join("\n"),
   },
   ignoreDependencies: ["pino-pretty"],
   // OpenSSL verifica pases sintéticos; uv ejecuta el extractor Python con dependencias fijadas.
