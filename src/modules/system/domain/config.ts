@@ -17,7 +17,7 @@ const quotaCutSchema = z.object({
   until: z.string().datetime({ offset: true }),
 });
 
-export const CONFIG = {
+const CONFIG = {
   "committees.min": z.number().int().min(1),
   "committees.max": z.number().int().min(1),
   "assemblies.requiredOrdinary": z.number().int().min(0),

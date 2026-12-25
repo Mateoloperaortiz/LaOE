@@ -1,8 +1,8 @@
-import { and, eq, isNotNull, lt } from "drizzle-orm";
+import { and, isNotNull, lt } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
-import { appConfig, outbox } from "../schema";
-import { CONFIG, writeConfig } from "./config";
+import { outbox } from "../schema";
+import { readConfigNow, writeConfig } from "./config";
 
 // Depuración del outbox procesado y verificación de la copia externa (ADR-023).
 
@@ -36,13 +36,9 @@ function backupMessage(lastRunAt: string | null, ok: boolean): string {
     : "La última copia externa tiene más de 35 días";
 }
 
-/** Lee la marca del servicio backup sin esperar la caché ni el control diario persistido. */
+/** Sale de la marca del servicio backup y no del control diario guardado en `backup.status`. */
 export async function getBackupStatus(now = new Date()): Promise<BackupStatus> {
-  const [row] = await getDb()
-    .select({ value: appConfig.value })
-    .from(appConfig)
-    .where(eq(appConfig.key, "backup.lastRunAt"));
-  const lastRunAt = CONFIG["backup.lastRunAt"].parse(row?.value ?? null);
+  const lastRunAt = await readConfigNow("backup.lastRunAt");
   const age = lastRunAt ? now.getTime() - new Date(lastRunAt).getTime() : Number.POSITIVE_INFINITY;
   const ok = age <= BACKUP_MAX_AGE_MS;
   return {
