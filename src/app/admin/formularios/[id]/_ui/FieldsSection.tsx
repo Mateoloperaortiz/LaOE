@@ -1,37 +1,8 @@
+import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { FIELD_TYPES, type FormView } from "@/modules/forms";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { deleteFieldAction, moveFieldAction } from "../actions";
-
-function FieldAction({
-  action,
-  formId,
-  fieldKey,
-  direction,
-  label,
-}: {
-  action: (formData: FormData) => Promise<void>;
-  formId: string;
-  fieldKey: string;
-  direction?: "up" | "down";
-  label: string;
-}) {
-  return (
-    <ActionForm action={action}>
-      <AdminFormBody>
-        <input type="hidden" name="formId" value={formId} />
-        <input type="hidden" name="key" value={fieldKey} />
-        {direction ? <input type="hidden" name="direction" value={direction} /> : null}
-        <AdminSubmitButton type="submit" className="boton-secundario min-h-9 px-3 py-1 text-sm">
-          {label}
-        </AdminSubmitButton>
-      </AdminFormBody>
-    </ActionForm>
-  );
-}
 
 export function FieldsSection({ view }: { view: FormView }) {
   const base = `/admin/formularios/${view.id}`;
@@ -91,29 +62,27 @@ export function FieldsSection({ view }: { view: FormView }) {
                   <td data-label={t("T-1500")} className="py-2 pr-4">
                     <div className="flex flex-wrap gap-2">
                       {index > 0 ? (
-                        <FieldAction
+                        <RecordButton
                           action={moveFieldAction}
-                          direction="up"
-                          label={up}
-                          formId={view.id}
-                          fieldKey={field.key}
-                        />
+                          hidden={{ formId: view.id, key: field.key, direction: "up" }}
+                        >
+                          {up}
+                        </RecordButton>
                       ) : null}
                       {index < view.parsedFields.length - 1 ? (
-                        <FieldAction
+                        <RecordButton
                           action={moveFieldAction}
-                          direction="down"
-                          label={down}
-                          formId={view.id}
-                          fieldKey={field.key}
-                        />
+                          hidden={{ formId: view.id, key: field.key, direction: "down" }}
+                        >
+                          {down}
+                        </RecordButton>
                       ) : null}
-                      <FieldAction
+                      <RecordButton
                         action={deleteFieldAction}
-                        label={remove}
-                        formId={view.id}
-                        fieldKey={field.key}
-                      />
+                        hidden={{ formId: view.id, key: field.key }}
+                      >
+                        {remove}
+                      </RecordButton>
                     </div>
                   </td>
                 </tr>

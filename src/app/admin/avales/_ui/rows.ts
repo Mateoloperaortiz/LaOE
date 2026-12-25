@@ -56,25 +56,28 @@ export const sanctionRow = (row: SanctionAval): AvalRow => ({
   statusLabel: row.stateLabel,
 });
 
-export const candidacyRow = (row: CandidacyAval): AvalRow => ({
-  kind: "CANDIDACY",
+/** Los que decide un cargo de la junta por `board_approval`. */
+const boardRow = (
+  kind: AvalKind,
+  title: string,
+  row: Pick<CandidacyAval, "id" | "committeeName" | "requestedAt" | "status">,
+): AvalRow => ({
+  kind,
   id: row.id,
-  title: `${row.personName} · ${row.roleLabel}`,
+  title,
   committee: row.committeeName,
   date: todayKey(row.requestedAt),
   status: row.status,
   statusLabel: boardApprovalLabel(row.status),
 });
 
-export const financialRow = (row: FinancialAval): AvalRow => ({
-  kind: row.proposal.kind,
-  id: row.id,
-  title: proposalTitle(row.proposal),
-  committee: row.committeeName,
-  date: todayKey(row.requestedAt),
-  status: row.status,
-  statusLabel: boardApprovalLabel(row.status),
-});
+export const candidacyRow = (row: CandidacyAval) =>
+  boardRow("CANDIDACY", `${row.personName} · ${row.roleLabel}`, row);
+
+export const financialRow = (row: FinancialAval) =>
+  boardRow(row.proposal.kind, proposalTitle(row.proposal), row);
+
+export const creativeRow = (row: CreativeAval) => boardRow("CREATIVE", row.title, row);
 
 export const contractRow = (row: ContractAval): AvalRow => ({
   kind: "CONTRACT",
@@ -84,14 +87,4 @@ export const contractRow = (row: ContractAval): AvalRow => ({
   date: todayKey(row.requestedAt),
   status: row.status,
   statusLabel: contractStatusLabel(row.status),
-});
-
-export const creativeRow = (row: CreativeAval): AvalRow => ({
-  kind: "CREATIVE",
-  id: row.id,
-  title: row.title,
-  committee: row.committeeName,
-  date: todayKey(row.requestedAt),
-  status: row.status,
-  statusLabel: boardApprovalLabel(row.status),
 });

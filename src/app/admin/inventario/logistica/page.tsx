@@ -1,16 +1,18 @@
 import { requireInventoryAccess } from "@/app/_authz/inventory";
+import { personNames } from "@/app/admin/_kit/person-names";
 import { listEditions, listMacroevents } from "@/modules/events";
-import { getPeopleByIds, listActiveMemberRefs, listAllCommittees } from "@/modules/people";
+import { type ActiveMemberRef, listActiveMemberRefs, listAllCommittees } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { APP_TIME_ZONE, dateKeyIn, todayKey } from "@/shared/lib/dates";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Field, Select } from "@/shared/ui/Field";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { EmptyState } from "@/shared/ui/States";
 import { Surface } from "@/shared/ui/Surface";
 import { WorkTable } from "@/shared/ui/WorkTable";
-import { InventarioMarco } from "../_ui/Marco";
+import { InventoryFrame } from "../_ui/InventoryFrame";
 import { directorAction, grantAction } from "../actions";
 
 // Las direcciones logísticas y los permisos para reservar (ADR-150): la VP nombra y retira solo
@@ -20,14 +22,14 @@ export default async function InventarioLogisticaPage({
   searchParams,
 }: PageProps<"/admin/inventario/logistica">) {
   const { context } = await requireInventoryAccess("/admin/inventario/logistica", "MANAGE");
-  const [query, members, committees, editions, macroevents, terms, people] = await Promise.all([
+  const [query, members, committees, editions, macroevents, terms, names] = await Promise.all([
     searchParams,
     listActiveMemberRefs(),
     listAllCommittees(),
     listEditions({ q: "", page: 1, pageSize: 200 }),
     listMacroevents(),
     listAllTerms(),
-    getPeopleByIds(context.sources.map((source) => source.personId)),
+    personNames(context.sources.map((source) => source.personId)),
   ]);
   const macroIds = new Set(macroevents.map((event) => event.id));
   // Una edición de macroevento cuenta si cae en un semestre actual o futuro.
@@ -40,7 +42,7 @@ export default async function InventarioLogisticaPage({
       }),
   );
   return (
-    <InventarioMarco active="logistica" managerRole={context.managerRole} query={query}>
+    <InventoryFrame active="logistica" managerRole={context.managerRole} query={query}>
       <DirectorForm committees={committees} editions={eligibleEditions} members={members} />
       <section aria-labelledby="permisos" className="flex flex-col gap-3">
         <h2 id="permisos" className="titulo-seccion">
@@ -57,25 +59,20 @@ export default async function InventarioLogisticaPage({
           rows={context.sources.map((source) => ({
             id: `${source.kind}:${source.id}`,
             cells: {
-              persona: people.get(source.personId)?.fullName ?? "",
+              persona: names.get(source.personId) ?? "",
               frente: source.label,
               estado: (
                 <Badge tone={source.granted ? "exito" : "neutral"} className="whitespace-nowrap">
                   {t(source.granted ? "T-4359" : "T-4360")}
                 </Badge>
               ),
-              accion: (
-                <GrantForm
-                  source={source}
-                  personName={people.get(source.personId)?.fullName ?? ""}
-                />
-              ),
+              accion: <GrantForm source={source} personName={names.get(source.personId) ?? ""} />,
             },
           }))}
           empty={<EmptyState title={t("T-4394")} />}
         />
       </section>
-    </InventarioMarco>
+    </InventoryFrame>
   );
 }
 
@@ -85,9 +82,9 @@ function GrantForm({ source, personName }: { source: Source; personName: string 
   const label = t(source.granted ? "T-4345" : "T-4344");
   return (
     <form action={grantAction}>
-      <input type="hidden" name="sourceKind" value={source.kind} />
-      <input type="hidden" name="sourceId" value={source.id} />
-      <input type="hidden" name="enabled" value={String(!source.granted)} />
+      <HiddenFields
+        values={{ sourceKind: source.kind, sourceId: source.id, enabled: String(!source.granted) }}
+      />
       <Button
         type="submit"
         variant={source.granted ? "secundaria" : "principal"}
@@ -108,7 +105,7 @@ function DirectorForm({
 }: {
   committees: Awaited<ReturnType<typeof listAllCommittees>>;
   editions: Awaited<ReturnType<typeof listEditions>>["rows"];
-  members: Awaited<ReturnType<typeof listActiveMemberRefs>>;
+  members: ActiveMemberRef[];
 }) {
   return (
     <Surface as="section" aria-labelledby="directores" className="flex flex-col gap-4 p-5">

@@ -1,10 +1,10 @@
 import { complianceTone, conditionLabel } from "@/app/admin/permanencia/_ui/compliance";
 import type { RosterMember } from "@/modules/people";
 import { COMPLIANCE_STATES, type CommitteeResult } from "@/modules/permanence";
-import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
-import { HeadCells } from "../../../../_kit/table";
+import { Section } from "../../../../_kit/Section";
+import { PlainTable } from "../../../../_kit/table";
 
 /** Cómo va cada miembro según su último snapshot; `results` trae el de este comité por persona. */
 export function MemberProgress({
@@ -16,28 +16,16 @@ export function MemberProgress({
 }) {
   const title = tList("T-819")[3];
   return (
-    <section aria-labelledby="progreso" className="flex flex-col gap-3">
-      <h2 id="progreso" className="text-display-md">
-        {title}
-      </h2>
-      <AdminTableRegion label={title} className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left">
-              <HeadCells look="tight" columns={tList("T-820")} />
-            </tr>
-          </thead>
-          <tbody>
-            {members.map((member) => (
-              <tr key={member.personId} className="border-borde border-t">
-                <td className="py-2 pr-3 font-semibold">{member.fullName}</td>
-                <ResultCells result={results.get(member.personId)} />
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </AdminTableRegion>
-    </section>
+    <Section id="progreso" title={title}>
+      <PlainTable label={title} look="tight" columns={tList("T-820")}>
+        {members.map((member) => (
+          <tr key={member.personId} className="border-borde border-t">
+            <td className="py-2 pr-3 font-semibold">{member.fullName}</td>
+            <ResultCells result={results.get(member.personId)} />
+          </tr>
+        ))}
+      </PlainTable>
+    </Section>
   );
 }
 

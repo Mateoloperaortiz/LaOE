@@ -26,7 +26,7 @@ type Props = {
 // La línea de tiempo (ADR-191), al estilo de un calendario de recursos: cada material es una fila,
 // cada día una columna y cada reserva una barra que se abre en el detalle. La cuadrícula se
 // desplaza de lado en el celular; los nombres se quedan quietos.
-export function LineaDeTiempo({ rows, days, today, timeZone, basePath }: Props) {
+export function ReservationTimeline({ rows, days, today, timeZone, basePath }: Props) {
   const [titulo, anteriores, siguientes, hoyLabel] = tList("T-5065");
   const first = days[0] ?? today;
   const dayLabel = new Intl.DateTimeFormat("es-CO", {

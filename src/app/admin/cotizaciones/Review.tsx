@@ -1,4 +1,6 @@
 import { withQuery } from "@/app/_lib/search";
+import { TextAreaField } from "@/app/admin/_kit/fields";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import {
   QUOTE_FEEDBACK,
   QUOTE_REVIEWERS,
@@ -6,18 +8,16 @@ import {
   type QuoteWorkspace,
   quoteSupportUrl,
 } from "@/modules/finance";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowUpRightIcon } from "@/shared/ui/icons/ArrowUpRightIcon";
 import { base } from "./access";
 import { reviewQuoteAction } from "./actions";
-import { RequiredOptions } from "./RequiredOptions";
+import { RequiredSelect } from "./RequiredSelect";
 
 type Quote = QuoteWorkspace["quotes"][number];
 const roles = tLabels("T-5664", QUOTE_REVIEWERS);
@@ -132,40 +132,32 @@ export function Review({
           <summary className="cursor-pointer py-2 font-semibold text-enlace">
             {open} · {roles[role]}
           </summary>
-          <ActionForm action={reviewQuoteAction} className="grid min-w-0 gap-4 pt-2">
-            <AdminFormBody>
-              <input type="hidden" name="back" value={review} />
-              <input type="hidden" name="committeeId" value={committee.id} />
-              <input type="hidden" name="quoteId" value={item.id} />
-              <Campo id={`feedback-${item.id}`} label={outcome}>
-                <select
-                  id={`feedback-${item.id}`}
-                  name="feedback"
-                  defaultValue=""
-                  required
-                  className={inputClass}
-                >
-                  <RequiredOptions
-                    rows={QUOTE_FEEDBACK.map((id) => ({ id, label: feedback[id] }))}
-                  />
-                </select>
-              </Campo>
-              <Campo id={`note-${item.id}`} label={observations} help={t("T-5679")}>
-                <textarea
-                  id={`note-${item.id}`}
-                  name="note"
-                  rows={3}
-                  required
-                  minLength={2}
-                  maxLength={1500}
-                  className={inputClass}
-                />
-              </Campo>
-              <AdminSubmitButton className="boton-primario justify-self-start">
-                {save}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
+          <RecordForm
+            action={reviewQuoteAction}
+            hidden={{ back: review, committeeId: committee.id, quoteId: item.id }}
+            className="grid min-w-0 gap-4 pt-2"
+          >
+            <RequiredSelect
+              id={`feedback-${item.id}`}
+              label={outcome}
+              name="feedback"
+              defaultValue=""
+              options={optionsOf(QUOTE_FEEDBACK, feedback)}
+            />
+            <TextAreaField
+              id={`note-${item.id}`}
+              label={observations}
+              help={t("T-5679")}
+              name="note"
+              rows={3}
+              required
+              minLength={2}
+              maxLength={1500}
+            />
+            <AdminSubmitButton className="boton-primario justify-self-start">
+              {save}
+            </AdminSubmitButton>
+          </RecordForm>
         </details>
       ) : null}
       {canEdit ? (

@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
-import { single } from "@/app/_lib/search";
 import { listReadyPublicMedia } from "@/modules/content";
 import { listInstitutionalDirectory } from "@/modules/crm";
 import { tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { Banner } from "@/shared/ui/Banner";
 import { Button } from "@/shared/ui/Button";
 import { Field, TextInput } from "@/shared/ui/Field";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { EmptyState } from "@/shared/ui/States";
+import { ResultBanner } from "../_kit/ResultBanner";
+import { holdsPresidency } from "../_kit/seats";
 import { UnitSection } from "./_ui/UnitSection";
 import { createUnitAction } from "./actions";
 
@@ -23,16 +23,13 @@ export const metadata: Metadata = { title: pageTitle };
 
 export default async function Page({ searchParams }: PageProps<"/admin/directorio-institucional">) {
   const roles = await requireAdminAreaRoles("/admin/directorio-institucional");
-  if (!roles.boardSeats.some((item) => item.seat === "PRESIDENT" && item.as === "HOLDER")) {
-    redirect("/admin");
-  }
+  if (!holdsPresidency(roles)) redirect("/admin");
   const query = await searchParams;
   const [units, media] = await Promise.all([
     listInstitutionalDirectory({ publishedOnly: false }),
     listReadyPublicMedia(),
   ]);
   const [heading, intro, newUnit, unitName, createUnit, seeInMyOe] = tList("T-5142");
-  const error = single(query.error);
 
   return (
     <div className="flex flex-col gap-6">
@@ -40,11 +37,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/directori
       <p className="text-sm">
         <Link href="/app/directorio-institucional">{seeInMyOe}</Link>
       </p>
-      {error ? (
-        <Banner tone="error" title={error} />
-      ) : single(query.guardado) === "1" ? (
-        <Banner tone="exito" title={tList("T-4302")[0]} />
-      ) : null}
+      <ResultBanner query={query} />
       <form action={createUnitAction} className="flex max-w-xl flex-wrap items-end gap-3">
         <h2 className="w-full text-display-md">{newUnit}</h2>
         <Field id="unidad-nombre" label={unitName}>

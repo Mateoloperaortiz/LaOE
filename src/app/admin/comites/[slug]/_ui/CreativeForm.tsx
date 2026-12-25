@@ -1,13 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type SubmitEvent, useRef, useState } from "react";
+import { type SubmitEvent, useState } from "react";
 import { t, tList } from "@/shared/copy/client";
 import { Button } from "@/shared/ui/Button";
 import { uploadReviewFile } from "@/shared/ui/bucket-upload";
 import { Field, Select, TextArea, TextInput } from "@/shared/ui/Field";
-import { UploadError, uploadErrorMessage } from "@/shared/ui/upload-error";
+import { UploadError } from "@/shared/ui/upload-error";
 import { submitCreativeAction } from "../actions";
+import { areaHref } from "./href";
+import { pickedFile, useReviewSubmit } from "./use-review-submit";
 
 type Owner =
   | {
@@ -26,27 +28,18 @@ export function CreativeForm(props: Owner & { id: string; maxBytes: number }) {
   const router = useRouter();
   const [id] = useState(initialId);
   const [destination, setDestination] = useState(edition ? "other" : "board");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const busy = useRef(false);
   const [, title, channel, caption, attachment, send] = tList("T-5178");
   const [, feed, director] = tList("T-5186");
   const [board, other, channelName] = tList("T-5181");
   const [progress, fallback] = tList("T-5177");
+  const { loading, error, fail, run } = useReviewSubmit(fallback);
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current) return;
     const data = new FormData(event.currentTarget);
-    const file = data.get("file");
-    if (!(file instanceof File) || !file.size || file.size > maxBytes) {
-      setError(t("T-5180"));
-      return;
-    }
-    busy.current = true;
-    setLoading(true);
-    setError("");
-    try {
+    const file = pickedFile(data, "file", maxBytes);
+    if (!file) return fail(t("T-5180"));
+    await run(async () => {
       const uploadPath = edition
         ? `/api/piezas/subidas/edicion/${props.editionId}`
         : `/api/piezas/subidas/${props.slug}`;
@@ -65,15 +58,10 @@ export function CreativeForm(props: Owner & { id: string; maxBytes: number }) {
       if (response.error) throw new UploadError(response.error);
       const next = edition
         ? `/app/macroeventos/${props.editionId}/piezas?guardado=pieza`
-        : `/admin/comites/${props.slug}?area=comunicacion&guardado=pieza`;
+        : areaHref(props.slug, "comunicacion", { guardado: "pieza" });
       router.replace(next, { scroll: edition });
       router.refresh();
-    } catch (cause) {
-      setError(uploadErrorMessage(cause, fallback));
-    } finally {
-      busy.current = false;
-      setLoading(false);
-    }
+    });
   }
 
   return (

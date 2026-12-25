@@ -1,11 +1,10 @@
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
+import { TableHead } from "@/app/admin/_kit/table";
 import { listTasks } from "@/modules/crm";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
-import { TableHead } from "../../../_kit/table";
 import { completeTaskAction } from "../actions";
 import { PanelLink } from "./PanelLink";
 import { personHref } from "./person";
@@ -49,18 +48,17 @@ export async function TabTareas({ personId }: { personId: string }) {
                   </td>
                   <td data-label={t("T-462")} className="px-3 py-2 text-right">
                     {item.status === "OPEN" ? (
-                      <ActionForm action={completeTaskAction}>
-                        <AdminFormBody>
-                          <input type="hidden" name="personId" value={personId} />
-                          <input type="hidden" name="taskId" value={item.id} />
-                          <AdminSubmitButton
-                            type="submit"
-                            className="boton-secundario min-h-8 px-3 py-1 text-xs"
-                          >
-                            {t("T-462")}
-                          </AdminSubmitButton>
-                        </AdminFormBody>
-                      </ActionForm>
+                      <RecordForm
+                        action={completeTaskAction}
+                        hidden={{ personId, taskId: item.id }}
+                      >
+                        <AdminSubmitButton
+                          type="submit"
+                          className="boton-secundario min-h-8 px-3 py-1 text-xs"
+                        >
+                          {t("T-462")}
+                        </AdminSubmitButton>
+                      </RecordForm>
                     ) : null}
                   </td>
                 </tr>

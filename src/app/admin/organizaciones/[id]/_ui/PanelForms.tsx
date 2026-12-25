@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { TaskFields, TextAreaField, TextField } from "@/app/admin/_kit/fields";
+import { namedOptions, TaskFields, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import type { listAllTags, searchPeople } from "@/modules/people";
+import type { searchPeople, TagRow } from "@/modules/people";
 import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -117,13 +117,13 @@ export function TagsForm({
   organizationId,
   tags,
   selected,
-}: FormProps & { tags: Awaited<ReturnType<typeof listAllTags>>; selected: string[] }) {
+}: FormProps & { tags: TagRow[]; selected: string[] }) {
   return (
     <OrganizationForm organizationId={organizationId} action={setTagsAction}>
       <AdminMultiSelect
         name="tagIds"
         label={tList("T-951")[4]}
-        options={tags.map((item) => ({ value: item.id, label: item.name }))}
+        options={namedOptions(tags)}
         defaultValue={selected}
       />
     </OrganizationForm>

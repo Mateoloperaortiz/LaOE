@@ -2,7 +2,7 @@ import { Section } from "@/app/admin/_kit/Section";
 import type { listCommitteeLog } from "@/modules/permanence";
 import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { EmptyState } from "@/shared/ui/States";
-import { type People, personName } from "./person-name";
+import { personName } from "./person-name";
 
 /** La bitácora de lo más nuevo a lo más viejo; `labels` titula los planes del mes y las reuniones. */
 export function History({
@@ -11,14 +11,14 @@ export function History({
   empty,
   labels: [plan, meeting],
   log,
-  people,
+  names,
 }: {
   id: string;
   title: string;
   empty: string;
   labels: readonly [plan: string, meeting: string];
   log: Awaited<ReturnType<typeof listCommitteeLog>>;
-  people: People;
+  names: ReadonlyMap<string, string>;
 }) {
   return (
     <Section id={id} title={title}>
@@ -34,7 +34,7 @@ export function History({
                   : meeting.replace("{fecha}", formatDay(entry.occurredOn))}
               </p>
               <p className="m-0 text-sm text-tinta-secundaria">
-                {personName(people, entry.authorId)} · {formatDateTime(entry.updatedAt)}
+                {personName(names, entry.authorId)} · {formatDateTime(entry.updatedAt)}
               </p>
               <dl className="m-0 flex flex-col gap-1 text-sm">
                 {entry.answers

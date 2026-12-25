@@ -4,6 +4,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Button, buttonClass } from "@/shared/ui/Button";
 import { DetailPanel } from "@/shared/ui/DetailPanel";
 import { Field, Select, TextInput } from "@/shared/ui/Field";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { adjustStockAction, createItemAction, updateItemAction } from "../actions";
 import { ReasonField, UnitCheckboxes } from "./fields";
 import { INVENTORY_PATHS } from "./tabs";
@@ -134,8 +135,7 @@ function UnitStateForm({ item, intent }: ItemProps & { intent: "remove" | "relea
   if (units.length === 0) return null;
   return (
     <form action={adjustStockAction} className="flex flex-col gap-3">
-      <input type="hidden" name="itemId" value={item.id} />
-      <input type="hidden" name="intent" value={intent} />
+      <HiddenFields values={{ itemId: item.id, intent }} />
       <fieldset className="flex flex-col gap-1">
         <legend className="mb-1 font-semibold">
           {t(intent === "remove" ? "T-4401" : "T-4341")}

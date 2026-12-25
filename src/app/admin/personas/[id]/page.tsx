@@ -30,10 +30,10 @@ import { getPrivacyPolicyState } from "@/modules/system";
 import { listAllTerms, type TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { Cabecera } from "./_ui/Cabecera";
 import { isTab, isTimelineFilter, MAIN_KINDS, type Tab, tabLabels } from "./_ui/etiquetas";
 import { Paneles } from "./_ui/Paneles";
-import { Pestanas } from "./_ui/Pestanas";
+import { PersonHeader } from "./_ui/PersonHeader";
+import { PersonTabs } from "./_ui/PersonTabs";
 import { fullName, personHref } from "./_ui/person";
 import { TabComunicaciones } from "./_ui/TabComunicaciones";
 import { TabDatos } from "./_ui/TabDatos";
@@ -98,7 +98,7 @@ export default async function PersonaPage({
 
   return (
     <div className="flex flex-col gap-8">
-      <Cabecera
+      <PersonHeader
         data={data}
         my={my}
         permissions={permissions}
@@ -107,7 +107,7 @@ export default async function PersonaPage({
       />
       <DoneNotice look="box">{doneText(single(search.guardado))}</DoneNotice>
       <ErrorNotice look="box">{accion ? null : error}</ErrorNotice>
-      <Pestanas personId={id} active={tab} />
+      <PersonTabs personId={id} active={tab} />
       <section aria-label={tabLabels()[tab]}>{content}</section>
       {accion ? (
         <Paneles

@@ -17,7 +17,7 @@ type Props = {
 
 // El marco de las pantallas de la VP administrativa (ADR-150, ADR-191): el título, las pestañas
 // como pastillas y el aviso de lo que acaba de pasar, que llega por la dirección.
-export function InventarioMarco({ active, managerRole, query = {}, actions, children }: Props) {
+export function InventoryFrame({ active, managerRole, query = {}, actions, children }: Props) {
   const labels = tLabels("T-5064", INVENTORY_TABS);
   const [supplyTitle, supplyBody] = tList("T-5077");
   const error = typeof query.error === "string" ? query.error : "";

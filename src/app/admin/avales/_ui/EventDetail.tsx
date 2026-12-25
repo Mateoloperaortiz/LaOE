@@ -10,12 +10,13 @@ import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Button } from "@/shared/ui/Button";
 import { Field, Select, TextArea } from "@/shared/ui/Field";
-import { AvalHistoria, RiesgoBadge, RiesgoRojo } from "../../_kit/aval";
+import { AvalHistoria, RiesgoRojo } from "../../_kit/aval";
 import { Fact, FactList } from "../../_kit/facts";
 import { changeRiskAction, returnAvalAction } from "../actions";
 import { StatusBadge } from "./AvalList";
 import { AvalPanel } from "./AvalPanel";
 import { Decision } from "./Decision";
+import { DecisionFacts } from "./DecisionFacts";
 
 function ReturnForm({ avalId }: { avalId: string }) {
   const [send, comments] = tList("T-5106");
@@ -75,8 +76,7 @@ export function EventDetail({
   canDecide: boolean;
   notice: ReactNode;
 }) {
-  const [committee, , eventOn, requestedBy, status, requestedAt, reason] = tList("T-5085");
-  const [risk, why] = tList("T-5103");
+  const [committee, , eventOn, requestedBy, status, requestedAt] = tList("T-5085");
   const [print, , version] = tList("T-5114");
   return (
     <AvalPanel kind="EVENT" title={aval.title} notice={notice}>
@@ -88,11 +88,7 @@ export function EventDetail({
         <Fact label={status}>
           <StatusBadge status={aval.status} label={approvalStatusLabel(aval.status)} />
         </Fact>
-        {aval.decisionNote ? <Fact label={reason}>{aval.decisionNote}</Fact> : null}
-        <Fact label={risk}>
-          <RiesgoBadge level={aval.riskLevel} />
-        </Fact>
-        {aval.riskJustification ? <Fact label={why}>{aval.riskJustification}</Fact> : null}
+        <DecisionFacts aval={aval} />
       </FactList>
       {aval.riskLevel === "RED" ? <RiesgoRojo protocol={protocol} /> : null}
       {aval.description ? <p className="text-sm">{aval.description}</p> : null}

@@ -108,7 +108,11 @@ export {
   searchCommitteeMembers,
   searchEligibleMembers,
 } from "./domain/committee-direction";
-export { committeeRolesLabel, type RoleView } from "./domain/committee-direction-pure";
+export {
+  assignedRoleLabel,
+  committeeRolesLabel,
+  type RoleView,
+} from "./domain/committee-direction-pure";
 export {
   type CommitteeMembershipInput,
   type CommitteeRoleRow,

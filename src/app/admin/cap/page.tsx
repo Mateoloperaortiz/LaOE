@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { personNames } from "@/app/admin/_kit/person-names";
 import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
-import { currentSeatAuthority, getPeopleByIds, listCommitteesForSelection } from "@/modules/people";
+import { currentSeatAuthority, listCommitteesForSelection } from "@/modules/people";
 import { listCapMembers, listCompanions } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { tList } from "@/shared/copy";
@@ -32,7 +33,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap">) {
     listCompanions(term.id),
     listCapMembers(term.id),
   ]);
-  const people = await getPeopleByIds([...new Set([...companions.values(), ...members])]);
+  const names = await personNames([...companions.values(), ...members]);
 
   const [heading, intro, sinAcompanante, asignar, plantillas] = tList("T-5130");
   const columnas = tList("T-5131");
@@ -77,7 +78,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap">) {
                   <option value="">{sinAcompanante}</option>
                   {members.map((personId) => (
                     <option key={personId} value={personId}>
-                      {personName(people, personId)}
+                      {personName(names, personId)}
                     </option>
                   ))}
                 </select>
@@ -86,7 +87,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap">) {
                 </Button>
               </form>
             ) : (
-              personName(people, companions.get(committee.id))
+              personName(names, companions.get(committee.id))
             ),
           },
         }))}

@@ -1,5 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import { CreativeDetails } from "@/app/admin/_kit/CreativeDetails";
+import { LabeledField } from "@/app/admin/_kit/fields";
 import type { listCreativeApprovals } from "@/modules/comms";
 import type { MemberAnnouncement } from "@/modules/content";
 import { boardApprovalLabel, type InternalCommittee } from "@/modules/people";
@@ -12,13 +13,14 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { ErrorNotice } from "@/shared/ui/Notice";
-import { LabeledField } from "../../../_kit/fields";
 import {
   createCommitteeAnnouncementAction,
   publishCreativeAction,
   updateProfileAction,
 } from "../actions";
+import { AreaSection, DatedList } from "./AreaSection";
 import { CommitteePanel } from "./CommitteePanel";
 import { CreativeForm } from "./CreativeForm";
 
@@ -83,13 +85,14 @@ function Pieces({ slug, areaPath, pieces }: { slug: string; areaPath: string; pi
   const [title, , , , , request] = tList("T-5178");
   const [publish, record] = tList("T-5182");
   return (
-    <section aria-label={title} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="text-display-md">{title}</h2>
+    <AreaSection
+      title={title}
+      action={
         <Link href={`${areaPath}&accion=pieza`} className="boton-primario">
           {request}
         </Link>
-      </div>
+      }
+    >
       <Link href="/app/mercadeo">{tList("T-5186")[0]}</Link>
       {pieces.length > 0 && (
         <ul className="grid list-none gap-3 p-0">
@@ -103,8 +106,7 @@ function Pieces({ slug, areaPath, pieces }: { slug: string; areaPath: string; pi
               <CreativeDetails piece={piece} />
               {piece.status === "APPROVED" && !piece.publishedAt && (
                 <ActionForm action={publishCreativeAction}>
-                  <input type="hidden" name="slug" value={slug} />
-                  <input type="hidden" name="pieceId" value={piece.id} />
+                  <HiddenFields values={{ slug, pieceId: piece.id }} />
                   <AdminSubmitButton type="submit" className="boton-secundario">
                     {piece.channel === null ? publish : record}
                   </AdminSubmitButton>
@@ -114,7 +116,7 @@ function Pieces({ slug, areaPath, pieces }: { slug: string; areaPath: string; pi
           ))}
         </ul>
       )}
-    </section>
+    </AreaSection>
   );
 }
 
@@ -129,29 +131,23 @@ function Board({
 }) {
   const [titulo, nuevoAnuncio] = tList("T-2182");
   return (
-    <section aria-label={titulo} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="text-display-md">{titulo}</h2>
+    <AreaSection
+      title={titulo}
+      action={
         <Link href={`${areaPath}&accion=anuncio`} className="boton-primario">
           {nuevoAnuncio}
         </Link>
-      </div>
-      {announcements.length === 0 ? (
-        <p className="text-tinta-suave">{t("T-702", { comité: name })}</p>
-      ) : (
-        <ul className="flex list-none flex-col gap-2 p-0">
-          {announcements.map((row) => (
-            <li
-              key={row.id}
-              className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl border border-borde bg-fondo px-4 py-2"
-            >
-              <span className="font-semibold">{row.title}</span>
-              <span className="text-sm text-tinta-suave">{formatDateTime(row.publishedAt)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+      }
+    >
+      <DatedList
+        empty={t("T-702", { comité: name })}
+        items={announcements.map((row) => ({
+          id: row.id,
+          title: row.title,
+          date: formatDateTime(row.publishedAt),
+        }))}
+      />
+    </AreaSection>
   );
 }
 
@@ -164,10 +160,8 @@ function Profile({
   committee: InternalCommittee;
   error: string;
 }) {
-  const titulo = tList("T-2182")[2];
   return (
-    <section aria-label={titulo} className="flex flex-col gap-3">
-      <h2 className="text-display-md">{titulo}</h2>
+    <AreaSection title={tList("T-2182")[2]}>
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2184")}</p>
       <ActionForm action={updateProfileAction} className="flex max-w-prose flex-col gap-4">
         <input type="hidden" name="slug" value={slug} />
@@ -194,7 +188,7 @@ function Profile({
           </AdminSubmitButton>
         </div>
       </ActionForm>
-    </section>
+    </AreaSection>
   );
 }
 

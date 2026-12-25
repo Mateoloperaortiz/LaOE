@@ -1,13 +1,12 @@
 import { createId } from "@paralleldrive/cuid2";
 import type { ReactNode } from "react";
+import { namedOptions, SelectField, TextField } from "@/app/admin/_kit/fields";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { BudgetSummary, EventApprovalListRow } from "@/modules/finance";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { formatDay, todayKey } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
-import { namedOptions, SelectField, TextField } from "../../../_kit/fields";
 import { requestPurchaseAction, requestTransferAction, submitPrerequestAction } from "../actions";
 
 // Lo que el comité pide sobre un presupuesto abierto: la presolicitud del mes, una compra y un traslado.
@@ -33,14 +32,10 @@ function BudgetForm({
   children: ReactNode;
 }) {
   return (
-    <ActionForm action={action} className="flex flex-col gap-3">
-      <AdminFormBody>
-        <input type="hidden" name="slug" value={slug} />
-        <input type="hidden" name="budgetId" value={budgetId} />
-        <h4 className="font-semibold">{title}</h4>
-        {children}
-      </AdminFormBody>
-    </ActionForm>
+    <RecordForm action={action} hidden={{ slug, budgetId }} className="flex flex-col gap-3">
+      <h4 className="font-semibold">{title}</h4>
+      {children}
+    </RecordForm>
   );
 }
 

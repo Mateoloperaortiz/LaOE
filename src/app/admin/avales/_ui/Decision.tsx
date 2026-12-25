@@ -2,6 +2,7 @@ import { APPOINTMENT_KINDS, type BoardSeat } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { Button } from "@/shared/ui/Button";
 import { Field, TextArea } from "@/shared/ui/Field";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { decideAvalAction } from "../actions";
 import type { AvalKind } from "./kinds";
 
@@ -22,8 +23,7 @@ export function Decision({
   return (
     <form action={decideAvalAction} className="admin-approval-form">
       <h3>{t("T-5501")}</h3>
-      <input name="avalId" type="hidden" value={id} />
-      <input name="tipo" type="hidden" value={kind} />
+      <HiddenFields values={{ avalId: id, tipo: kind }} />
       <Field id="aval-motivo" label={note} help={t("T-5506")}>
         <TextArea id="aval-motivo" name="note" maxLength={500} rows={2} />
       </Field>

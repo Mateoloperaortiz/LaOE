@@ -1,3 +1,4 @@
+import { namedOptions } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
@@ -43,7 +44,7 @@ export function CardAdmission({
       <AdminMultiSelect
         name="committeeIds"
         label={t("T-985")}
-        options={committees.map((item) => ({ value: item.id, label: item.name }))}
+        options={namedOptions(committees)}
         required
       />
       <div className="flex gap-3">

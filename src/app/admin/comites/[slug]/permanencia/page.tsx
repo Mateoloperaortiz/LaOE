@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireCommitteeCapability } from "@/app/_authz/committee";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { NoTerms } from "@/app/admin/_kit/terms";
 import { RuleEditorPanel } from "@/app/admin/permanencia/_ui/RuleEditorPanel";
 import {
@@ -21,7 +22,6 @@ import { LogoComite } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { RecordButton } from "../../../_kit/RecordForm";
 import { Excuses } from "./_ui/Excuses";
 import { MemberProgress } from "./_ui/MemberProgress";
 import { MonthlyRecognition, RecognizePanel } from "./_ui/MonthlyRecognition";

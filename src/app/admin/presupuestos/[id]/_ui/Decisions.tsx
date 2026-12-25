@@ -1,12 +1,12 @@
 import { FinancialApprovals } from "@/app/admin/_kit/FinancialApprovals";
+import { SelectField, TextField } from "@/app/admin/_kit/fields";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { Section } from "@/app/admin/_kit/Section";
 import { APPROVERS, type BudgetSummary, LATE_BUDGET_SANCTION_PERCENT } from "@/modules/finance";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDay, todayKey } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import {
   approveAction,
   closeAction,
@@ -24,29 +24,30 @@ function ApprovalForm({ budgetId }: { budgetId: string }) {
   const registrarAprobacion = tList("T-2303")[0];
   const [quienAprueba, fecha] = tList("T-2312");
   return (
-    <ActionForm action={approveAction} className="flex flex-wrap items-end gap-3">
-      <AdminFormBody>
-        <input type="hidden" name="budgetId" value={budgetId} />
-        <Campo id="aprobacion-approver" label={quienAprueba}>
-          <select id="aprobacion-approver" name="approver" required className={inputClass}>
-            <option value={APPROVER}>{tLabels("T-2304", APPROVERS)[APPROVER] ?? APPROVER}</option>
-          </select>
-        </Campo>
-        <Campo id="aprobacion-on" label={fecha}>
-          <input
-            id="aprobacion-on"
-            name="on"
-            type="date"
-            required
-            defaultValue={todayKey()}
-            className={inputClass}
-          />
-        </Campo>
-        <AdminSubmitButton type="submit" className="boton-secundario">
-          {registrarAprobacion}
-        </AdminSubmitButton>
-      </AdminFormBody>
-    </ActionForm>
+    <RecordForm
+      action={approveAction}
+      hidden={{ budgetId }}
+      className="flex flex-wrap items-end gap-3"
+    >
+      <SelectField
+        id="aprobacion-approver"
+        label={quienAprueba}
+        name="approver"
+        required
+        options={optionsOf([APPROVER], tLabels("T-2304", APPROVERS))}
+      />
+      <TextField
+        id="aprobacion-on"
+        label={fecha}
+        name="on"
+        type="date"
+        required
+        defaultValue={todayKey()}
+      />
+      <AdminSubmitButton type="submit" className="boton-secundario">
+        {registrarAprobacion}
+      </AdminSubmitButton>
+    </RecordForm>
   );
 }
 
@@ -54,14 +55,11 @@ function StatusForm({ budget }: { budget: Budget }) {
   const draft = budget.status === "DRAFT";
   const [, abrir, cerrar] = tList("T-2303");
   return (
-    <ActionForm action={draft ? openAction : closeAction}>
-      <AdminFormBody>
-        <input type="hidden" name="budgetId" value={budget.id} />
-        <AdminSubmitButton type="submit" className={draft ? "boton-primario" : "boton-secundario"}>
-          {draft ? abrir : cerrar}
-        </AdminSubmitButton>
-      </AdminFormBody>
-    </ActionForm>
+    <RecordForm action={draft ? openAction : closeAction} hidden={{ budgetId: budget.id }}>
+      <AdminSubmitButton type="submit" className={draft ? "boton-primario" : "boton-secundario"}>
+        {draft ? abrir : cerrar}
+      </AdminSubmitButton>
+    </RecordForm>
   );
 }
 
@@ -103,29 +101,26 @@ export function Sanction({ budget }: { budget: Budget }) {
         {budget.sanctionReason ? ` · ${campos[6]}: ${budget.sanctionReason}` : ""}
       </p>
       {budget.status === "CLOSED" ? null : (
-        <ActionForm action={sanctionAction} className="flex flex-wrap items-end gap-3">
-          <AdminFormBody>
-            <input type="hidden" name="budgetId" value={budget.id} />
-            <Campo id="sancion-percent" label={porcentaje}>
-              <input
-                id="sancion-percent"
-                name="percent"
-                type="number"
-                min={0}
-                max={100}
-                step="0.01"
-                defaultValue={String(budget.sanctionPercent || LATE_BUDGET_SANCTION_PERCENT)}
-                className={inputClass}
-              />
-            </Campo>
-            <Campo id="sancion-reason" label={motivo}>
-              <input id="sancion-reason" name="reason" required className={inputClass} />
-            </Campo>
-            <AdminSubmitButton type="submit" className="boton-secundario">
-              {aplicarSancion}
-            </AdminSubmitButton>
-          </AdminFormBody>
-        </ActionForm>
+        <RecordForm
+          action={sanctionAction}
+          hidden={{ budgetId: budget.id }}
+          className="flex flex-wrap items-end gap-3"
+        >
+          <TextField
+            id="sancion-percent"
+            label={porcentaje}
+            name="percent"
+            type="number"
+            min={0}
+            max={100}
+            step="0.01"
+            defaultValue={String(budget.sanctionPercent || LATE_BUDGET_SANCTION_PERCENT)}
+          />
+          <TextField id="sancion-reason" label={motivo} name="reason" required />
+          <AdminSubmitButton type="submit" className="boton-secundario">
+            {aplicarSancion}
+          </AdminSubmitButton>
+        </RecordForm>
       )}
     </Section>
   );

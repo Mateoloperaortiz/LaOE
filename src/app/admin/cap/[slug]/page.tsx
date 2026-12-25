@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { personNames } from "@/app/admin/_kit/person-names";
 import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
-import { currentSeatAuthority, getPeopleByIds, listCommitteesForSelection } from "@/modules/people";
+import { currentSeatAuthority, listCommitteesForSelection } from "@/modules/people";
 import { listCommitteeLog, listCompanions, templateQuestions } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { tList } from "@/shared/copy";
@@ -37,12 +38,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
   ]);
   const companionId = companions.get(committee.id);
   const writes = presidency === "HOLDER" || companionId === roles.actor.personId;
-  const people = await getPeopleByIds([
-    ...new Set([
-      ...(companionId ? [companionId] : []),
-      ...log.flatMap((entry) => (entry.authorId ? [entry.authorId] : [])),
-    ]),
-  ]);
+  const names = await personNames([companionId, ...log.map((entry) => entry.authorId)]);
   const month = todayKey().slice(0, 7);
   const plan = log.find((entry) => entry.kind === "CAP_PLAN" && entry.month === month);
 
@@ -53,7 +49,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
     <div className="flex flex-col gap-6">
       <ScreenHeader
         title={committee.name}
-        description={`${textos[5]}: ${personName(people, companionId)}`}
+        description={`${textos[5]}: ${personName(names, companionId)}`}
       />
       <p className="text-sm">
         <Link href="/admin/cap">{textos[6]}</Link>
@@ -89,7 +85,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
         empty={vacio}
         labels={tList("T-5133")}
         log={log}
-        people={people}
+        names={names}
       />
     </div>
   );

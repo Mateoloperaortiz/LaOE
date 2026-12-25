@@ -3,7 +3,7 @@ import { t } from "@/shared/copy";
 import { TABS, type Tab, tabLabels } from "./etiquetas";
 import { personHref } from "./person";
 
-export function Pestanas({ personId, active }: { personId: string; active: Tab }) {
+export function PersonTabs({ personId, active }: { personId: string; active: Tab }) {
   const labels = tabLabels();
   return (
     <SectionNav

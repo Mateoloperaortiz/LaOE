@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { personNames } from "@/app/admin/_kit/person-names";
 import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
 import { Section } from "@/app/admin/_kit/Section";
 import { listEditionRefs } from "@/modules/events";
-import { currentSeatAuthority, getPeopleByIds } from "@/modules/people";
+import { currentSeatAuthority } from "@/modules/people";
 import {
   editionClosure,
   editionHandovers,
@@ -21,7 +22,7 @@ import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { EmptyState } from "@/shared/ui/States";
 import { EntryForm } from "../../_ui/EntryForm";
 import { History } from "../../_ui/History";
-import { type People, personName } from "../../_ui/person-name";
+import { personName } from "../../_ui/person-name";
 import { closeEditionAction, saveEditionEntryAction } from "../../actions";
 
 // El seguimiento de una edición de macroevento (ADR-197): el plan del mes con las direcciones
@@ -35,12 +36,12 @@ export const metadata: Metadata = { title: titulo };
 function Handovers({
   editionId,
   handovers,
-  people,
+  names,
   canClose,
 }: {
   editionId: string;
   handovers: Awaited<ReturnType<typeof editionHandovers>>;
-  people: People;
+  names: ReadonlyMap<string, string>;
   canClose: boolean;
 }) {
   const textos = tList("T-5137");
@@ -54,7 +55,7 @@ function Handovers({
             <li key={item.roleCode} className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{item.roleLabel}</span>
               <span className="text-tinta-secundaria">
-                {item.holders.map((id) => personName(people, id)).join(", ")}
+                {item.holders.map((id) => personName(names, id)).join(", ")}
               </span>
               <Badge tone={item.entry ? "exito" : "aviso"}>
                 {item.entry
@@ -96,11 +97,9 @@ export default async function Page({
     currentSeatAuthority(roles.actor.personId, "PRESIDENT"),
   ]);
   const writes = presidency === "HOLDER" && !closure;
-  const people = await getPeopleByIds([
-    ...new Set([
-      ...log.flatMap((entry) => (entry.authorId ? [entry.authorId] : [])),
-      ...handovers.flatMap((item) => item.holders),
-    ]),
+  const names = await personNames([
+    ...log.map((entry) => entry.authorId),
+    ...handovers.flatMap((item) => item.holders),
   ]);
   const month = todayKey().slice(0, 7);
   const plan = log.find((entry) => entry.kind === "EDITION_PLAN" && entry.month === month);
@@ -121,7 +120,7 @@ export default async function Page({
         />
       ) : null}
 
-      <Handovers editionId={id} handovers={handovers} people={people} canClose={writes} />
+      <Handovers editionId={id} handovers={handovers} names={names} canClose={writes} />
 
       {writes ? (
         <div className="grid gap-6 lg:grid-cols-2">
@@ -152,7 +151,7 @@ export default async function Page({
         empty={textos[11]}
         labels={tList("T-5138")}
         log={log}
-        people={people}
+        names={names}
       />
     </div>
   );

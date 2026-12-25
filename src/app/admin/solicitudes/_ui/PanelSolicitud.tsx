@@ -1,3 +1,5 @@
+import { TextAreaField } from "@/app/admin/_kit/fields";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import type { RequestView } from "@/modules/crm";
 import { Campo, Dato, inputClass } from "@/shared/admin-kit/AdminFields";
@@ -127,24 +129,16 @@ export function PanelSolicitud({
               </AdminSubmitButton>
             </AdminFormBody>
           </ActionForm>
-          <ActionForm action={decideRequestAction} className="flex flex-col gap-3">
-            <AdminFormBody>
-              <input type="hidden" name="requestId" value={request.id} />
-              <input type="hidden" name="returnTo" value={returnTo} />
-              <input type="hidden" name="decision" value="REJECTED" />
-              <Campo id={`motivo-${request.id}`} label={t("T-1002")}>
-                <textarea
-                  id={`motivo-${request.id}`}
-                  name="reason"
-                  rows={3}
-                  className={inputClass}
-                />
-              </Campo>
-              <AdminSubmitButton type="submit" className="boton-secundario self-start">
-                {rechazar}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
+          <RecordForm
+            action={decideRequestAction}
+            hidden={{ requestId: request.id, returnTo, decision: "REJECTED" }}
+            className="flex flex-col gap-3"
+          >
+            <TextAreaField id={`motivo-${request.id}`} label={t("T-1002")} name="reason" rows={3} />
+            <AdminSubmitButton type="submit" className="boton-secundario self-start">
+              {rechazar}
+            </AdminSubmitButton>
+          </RecordForm>
         </div>
       ) : (
         <p className="text-sm text-tinta-suave">{t("T-1007")}</p>

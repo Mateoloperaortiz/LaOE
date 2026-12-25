@@ -1,3 +1,4 @@
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import {
   type CommitteeRepresentationSummary,
   listCommitteeRepresentation,
@@ -8,11 +9,9 @@ import {
   type RepresentativeView,
   type RosterMember,
 } from "@/modules/people";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
 import { setRepresentativesAction } from "../actions";
 
@@ -48,28 +47,29 @@ export async function Representation({
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2248")}</p>
       {summary && summary.assemblies > 0 ? <Record representation={summary} /> : null}
       {canRoster ? (
-        <ActionForm action={setRepresentativesAction} className="flex flex-col gap-3">
-          <AdminFormBody>
-            <input type="hidden" name="slug" value={committee.slug} />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <RepresentativeSelect
-                name="titular"
-                label={titularLabel}
-                current={titular}
-                members={members}
-              />
-              <RepresentativeSelect
-                name="suplente"
-                label={suplenteLabel}
-                current={suplente}
-                members={members}
-              />
-            </div>
-            <AdminSubmitButton type="submit" className="boton-secundario self-start">
-              {t("T-2256")}
-            </AdminSubmitButton>
-          </AdminFormBody>
-        </ActionForm>
+        <RecordForm
+          action={setRepresentativesAction}
+          hidden={{ slug: committee.slug }}
+          className="flex flex-col gap-3"
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <RepresentativeSelect
+              name="titular"
+              label={titularLabel}
+              current={titular}
+              members={members}
+            />
+            <RepresentativeSelect
+              name="suplente"
+              label={suplenteLabel}
+              current={suplente}
+              members={members}
+            />
+          </div>
+          <AdminSubmitButton type="submit" className="boton-secundario self-start">
+            {t("T-2256")}
+          </AdminSubmitButton>
+        </RecordForm>
       ) : (
         <p className="text-sm">
           {titularLabel}: {titular?.fullName ?? sinRepresentante} · {suplenteLabel}:{" "}

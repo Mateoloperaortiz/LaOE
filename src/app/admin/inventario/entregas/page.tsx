@@ -5,11 +5,11 @@ import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
-import { Banner } from "@/shared/ui/Banner";
 import { buttonClass } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/States";
+import { ResultBanner } from "../../_kit/ResultBanner";
 import { reservationTone, statusLabel } from "../_ui/estado";
-import { ConsolaEntrega } from "./_ui/ConsolaEntrega";
+import { HandoverConsole } from "./_ui/HandoverConsole";
 import { checkoutAction, recordIncidentAction, returnAction } from "./actions";
 
 // Entregas y devoluciones (ADR-150, ADR-191): la pantalla de campo del CML y de la VP. Sin una
@@ -29,7 +29,6 @@ export default async function EntregasPage({
   const places = Object.fromEntries(
     items.map((item) => [item.id, { location: item.location, box: item.box }]),
   );
-  const error = single(query.error);
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-5">
       <header className="flex flex-col gap-1">
@@ -42,16 +41,12 @@ export default async function EntregasPage({
           <p className="text-tinta-secundaria">{t("T-4382")}</p>
         )}
       </header>
-      {error ? (
-        <Banner tone="error" title={error} />
-      ) : single(query.guardado) === "1" ? (
-        <Banner tone="exito" title={t("T-4302")} />
-      ) : null}
+      <ResultBanner query={query} />
       {selected ? (
         <>
           <ReservationSummary reservation={selected} />
           {selected.status === "CONFIRMED" || selected.status === "OUT" ? (
-            <ConsolaEntrega
+            <HandoverConsole
               reservation={{
                 id: selected.id,
                 status: selected.status,

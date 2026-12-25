@@ -10,7 +10,7 @@ import { Field, TextArea } from "@/shared/ui/Field";
 import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
-import { InventarioMarco } from "../_ui/Marco";
+import { InventoryFrame } from "../_ui/InventoryFrame";
 import { RecordLink } from "../_ui/RecordLink";
 import { INVENTORY_PATHS } from "../_ui/tabs";
 import { manageIncidentAction, referIncidentAction } from "../actions";
@@ -29,7 +29,7 @@ export default async function InventarioNovedadesPage({
   const selected = incidents.find((row) => row.id === single(query.novedad));
 
   return (
-    <InventarioMarco active="novedades" managerRole={context.managerRole} query={query}>
+    <InventoryFrame active="novedades" managerRole={context.managerRole} query={query}>
       <SplitView
         list={
           <WorkTable
@@ -59,7 +59,7 @@ export default async function InventarioNovedadesPage({
         }
         detail={selected ? <IncidentPanel incident={selected} /> : null}
       />
-    </InventarioMarco>
+    </InventoryFrame>
   );
 }
 

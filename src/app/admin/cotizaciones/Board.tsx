@@ -1,6 +1,6 @@
 import { type SearchParams, single, withQuery } from "@/app/_lib/search";
+import { SelectField } from "@/app/admin/_kit/fields";
 import { QUOTE_STATES, type QuoteWorkspace, quoteCheckDate } from "@/modules/finance";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDay } from "@/shared/lib/dates";
@@ -26,18 +26,15 @@ function FilterSelect({
   value: string;
   options: Iterable<[value: string, label: string]>;
 }) {
-  const all = tList("T-5668")[4];
   return (
-    <Campo id={id} label={label}>
-      <select id={id} name={id} className={inputClass} defaultValue={value}>
-        <option value="">{all}</option>
-        {[...options].map(([key, title]) => (
-          <option key={key} value={key}>
-            {title}
-          </option>
-        ))}
-      </select>
-    </Campo>
+    <SelectField
+      id={id}
+      label={label}
+      name={id}
+      defaultValue={value}
+      blank={tList("T-5668")[4]}
+      options={Array.from(options, ([key, title]) => ({ value: key, label: title }))}
+    />
   );
 }
 
