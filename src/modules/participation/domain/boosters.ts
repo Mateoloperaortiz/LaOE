@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, lte, ne, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
@@ -62,7 +62,10 @@ export interface BoosterView {
   origin: BoosterOrigin | null;
 }
 
-const boosterErrors = () => tList("T-2466");
+const boosterErrors = () => {
+  const [targetTaken, expired, alreadyUsed, notApplicable, alreadyParticipating] = tList("T-2466");
+  return { targetTaken, expired, alreadyUsed, notApplicable, alreadyParticipating };
+};
 
 interface BoosterFetchRow {
   item: BoosterRow;
@@ -121,8 +124,9 @@ async function decorateBoosters(rows: BoosterFetchRow[], now: Date): Promise<Boo
   }));
 }
 
-const boosterSelect = () =>
-  getDb()
+/** Del más reciente al más viejo, con los retirados al final. */
+function fetchBoosters(where: SQL): Promise<BoosterFetchRow[]> {
+  return getDb()
     .select({
       item: boosterItem,
       badgeName: badgeDefinition.name,
@@ -130,17 +134,17 @@ const boosterSelect = () =>
     })
     .from(boosterItem)
     .leftJoin(achievement, eq(achievement.id, boosterItem.sourceAchievementId))
-    .leftJoin(badgeDefinition, eq(badgeDefinition.id, achievement.badgeId));
-
-/** Inventario del miembro: del más reciente al más viejo, con los retirados al final. */
-export async function listBoostersFor(personId: string, now = new Date()): Promise<BoosterView[]> {
-  const rows = (await boosterSelect()
-    .where(eq(boosterItem.personId, personId))
+    .leftJoin(badgeDefinition, eq(badgeDefinition.id, achievement.badgeId))
+    .where(where)
     .orderBy(
       sql`case when ${boosterItem.status} = 'REVOKED' then 1 else 0 end`,
       desc(boosterItem.createdAt),
-    )) as BoosterFetchRow[];
-  return decorateBoosters(rows, now);
+    );
+}
+
+/** Inventario del miembro. */
+export async function listBoostersFor(personId: string, now = new Date()): Promise<BoosterView[]> {
+  return decorateBoosters(await fetchBoosters(eq(boosterItem.personId, personId)), now);
 }
 
 interface BoosterAdminRow extends BoosterView {
@@ -152,12 +156,7 @@ export async function listBoostersForTerm(
   termId: string,
   now = new Date(),
 ): Promise<BoosterAdminRow[]> {
-  const rows = (await boosterSelect()
-    .where(eq(boosterItem.termId, termId))
-    .orderBy(
-      sql`case when ${boosterItem.status} = 'REVOKED' then 1 else 0 end`,
-      desc(boosterItem.createdAt),
-    )) as BoosterFetchRow[];
+  const rows = await fetchBoosters(eq(boosterItem.termId, termId));
   const views = await decorateBoosters(rows, now);
   return views.map((view, index) => ({
     ...view,
@@ -187,7 +186,7 @@ async function assertChallengeTargetable(
     target.basePoints <= 0 ||
     !audienceIncludes(target, member)
   ) {
-    throw new DomainError(boosterErrors()[3]);
+    throw new DomainError(boosterErrors().notApplicable);
   }
   const [participation] = await tx
     .select({ id: challengeParticipation.id })
@@ -200,7 +199,7 @@ async function assertChallengeTargetable(
     )
     .limit(1);
   if (participation) {
-    throw new DomainError(boosterErrors()[4]);
+    throw new DomainError(boosterErrors().alreadyParticipating);
   }
 }
 
@@ -220,7 +219,7 @@ async function assertOccasionTargetable(
     target.points <= 0 ||
     target.checkInClosesAt <= now
   ) {
-    throw new DomainError(boosterErrors()[3]);
+    throw new DomainError(boosterErrors().notApplicable);
   }
   // Un check-in rechazado o anulado no cuenta como participación: la reaprobación
   // posterior puede volver a necesitar el booster apuntado.
@@ -238,7 +237,7 @@ async function assertOccasionTargetable(
     )
     .limit(1);
   if (existing) {
-    throw new DomainError(boosterErrors()[4]);
+    throw new DomainError(boosterErrors().alreadyParticipating);
   }
 }
 
@@ -263,7 +262,7 @@ async function assertTargetFree(
     )
     .limit(1);
   if (conflict) {
-    throw new DomainError(boosterErrors()[0]);
+    throw new DomainError(boosterErrors().targetTaken);
   }
 }
 
@@ -315,7 +314,7 @@ export async function setBoosterTarget(
     return row;
   }
   if (state !== "AVAILABLE") {
-    throw new DomainError(errors[state === "EXPIRED" ? 1 : 2]);
+    throw new DomainError(state === "EXPIRED" ? errors.expired : errors.alreadyUsed);
   }
   if (input.target === null) {
     return saveBoosterTarget(ctx, row, { targetChallengeId: null, targetOccasionId: null });
@@ -327,7 +326,7 @@ export async function setBoosterTarget(
   } else if (occasionId && !challengeId) {
     await assertOccasionTargetable(ctx.tx, occasionId, input.personId, input.forCheckInId, now);
   } else {
-    throw new DomainError(errors[3]);
+    throw new DomainError(errors.notApplicable);
   }
 
   await assertTargetFree(ctx.tx, row, input.target);
@@ -337,7 +336,7 @@ export async function setBoosterTarget(
       targetOccasionId: occasionId ?? null,
     });
   } catch (error) {
-    throw isUniqueViolation(error) ? new DomainError(errors[0]) : error;
+    throw isUniqueViolation(error) ? new DomainError(errors.targetTaken) : error;
   }
 }
 
