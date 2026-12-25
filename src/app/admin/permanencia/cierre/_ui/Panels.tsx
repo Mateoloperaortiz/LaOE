@@ -47,7 +47,7 @@ function DecisionSelect({
 }
 
 /** Cambiar lo propuesto para una persona; el dominio exige el motivo. */
-function ChangePanel({
+export function ChangePanel({
   row,
   fields,
   closeHref,
@@ -99,7 +99,7 @@ function ChangePanel({
 
 type TermPanelProps = { term: TermRow; summary: ClosingSummary; closeHref: string };
 
-function ConfirmAllPanel({ term, summary, closeHref }: TermPanelProps) {
+export function ConfirmAllPanel({ term, summary, closeHref }: TermPanelProps) {
   const label = tList("T-803")[2];
   return (
     <PanelForm
@@ -115,7 +115,7 @@ function ConfirmAllPanel({ term, summary, closeHref }: TermPanelProps) {
   );
 }
 
-function ApplyPanel({ term, summary, closeHref }: TermPanelProps) {
+export function ApplyPanel({ term, summary, closeHref }: TermPanelProps) {
   const label = tList("T-803")[3];
   return (
     <PanelForm
@@ -142,33 +142,5 @@ function ApplyPanel({ term, summary, closeHref }: TermPanelProps) {
         <p>{t("T-813", { n: summary.pendingEvaluations })}</p>
       ) : null}
     </PanelForm>
-  );
-}
-
-/** El panel que la dirección pide: cambiar lo de una persona, confirmar en bloque o aplicar. */
-export function ClosingPanels({
-  action,
-  editing,
-  fields,
-  term,
-  summary,
-  links,
-}: Omit<TermPanelProps, "closeHref"> & {
-  action: string;
-  editing: ClosingPersonRow | undefined;
-  fields: Record<string, string>;
-  /** A dónde vuelve cada panel: la lista con su filtro, o el cierre completo. */
-  links: { list: string; base: string };
-}) {
-  return (
-    <>
-      {editing ? <ChangePanel row={editing} fields={fields} closeHref={links.list} /> : null}
-      {action === "bloque" ? (
-        <ConfirmAllPanel term={term} summary={summary} closeHref={links.base} />
-      ) : null}
-      {action === "aplicar" ? (
-        <ApplyPanel term={term} summary={summary} closeHref={links.base} />
-      ) : null}
-    </>
   );
 }

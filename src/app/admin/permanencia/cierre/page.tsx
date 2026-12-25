@@ -8,7 +8,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { FilterNav } from "../_ui/FilterNav";
-import { ClosingPanels } from "./_ui/Panels";
+import { ApplyPanel, ChangePanel, ConfirmAllPanel } from "./_ui/Panels";
 import { DecisionButtons, PersonDecision } from "./_ui/PersonDecision";
 import { ClosingStatus, SummaryCards } from "./_ui/Summary";
 
@@ -124,14 +124,17 @@ export default async function CierrePermanenciaPage({
       )}
 
       {closable ? (
-        <ClosingPanels
-          action={accion}
-          editing={editing}
-          fields={fields}
-          term={term}
-          summary={summary}
-          links={{ list: hrefOf(filter), base }}
-        />
+        <>
+          {editing ? (
+            <ChangePanel row={editing} fields={fields} closeHref={hrefOf(filter)} />
+          ) : null}
+          {accion === "bloque" ? (
+            <ConfirmAllPanel term={term} summary={summary} closeHref={base} />
+          ) : null}
+          {accion === "aplicar" ? (
+            <ApplyPanel term={term} summary={summary} closeHref={base} />
+          ) : null}
+        </>
       ) : null}
     </div>
   );
