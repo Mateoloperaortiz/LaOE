@@ -238,12 +238,7 @@ export async function listOrganizationOptions(): Promise<Array<{ id: string; nam
 }
 
 function toValues(input: OrganizationInput) {
-  return {
-    name: input.name,
-    kind: input.kind,
-    website: input.website ?? null,
-    notes: input.notes,
-  };
+  return { ...input, website: input.website ?? null };
 }
 
 const rejectTakenName = onDuplicate("organization_name_unique", t("T-950"), "name");

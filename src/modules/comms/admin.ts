@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { runCommand } from "@/db/tx";
 import { listAllSegments } from "@/modules/people";
+import { optionsOf } from "@/shared/admin-kit/options";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -117,17 +118,17 @@ export const messagesResource: ResourceDefinition<MessageAdminRow, Empty> = {
     {
       key: "channel",
       label: fCanal,
-      options: CHANNELS.map((value) => ({ value, label: channelLabel(value) })),
+      options: optionsOf(CHANNELS, channelLabels),
     },
     {
       key: "kind",
       label: fTipo,
-      options: MESSAGE_KINDS.map((value) => ({ value, label: kindLabel(value) })),
+      options: optionsOf(MESSAGE_KINDS, kindLabels),
     },
     {
       key: "status",
       label: fEstado,
-      options: STATUSES.map((value) => ({ value, label: statusLabel(value) })),
+      options: optionsOf(STATUSES, statusLabels),
     },
     {
       key: "campaignId",
@@ -137,15 +138,13 @@ export const messagesResource: ResourceDefinition<MessageAdminRow, Empty> = {
   ],
   schema: emptySchema,
   fields: [],
-  list: (params) =>
+  list: ({ filters, ...params }) =>
     listMessages({
-      q: params.q,
-      channel: params.filters.channel,
-      kind: params.filters.kind,
-      status: params.filters.status,
-      campaignId: params.filters.campaignId,
-      page: params.page,
-      pageSize: params.pageSize,
+      ...params,
+      channel: filters.channel,
+      kind: filters.kind,
+      status: filters.status,
+      campaignId: filters.campaignId,
     }),
   get: () => Promise.resolve(null),
   toFormValues: () => ({}),
@@ -205,7 +204,7 @@ export const templatesResource: ResourceDefinition<TemplateRow, TemplateInput> =
   ],
   schema: templateInputSchema,
   fields: templateFields,
-  list: (params) => listTemplates({ q: params.q, page: params.page, pageSize: params.pageSize }),
+  list: listTemplates,
   get: getTemplate,
   toFormValues: (row) => ({
     slug: row.slug,
@@ -300,7 +299,7 @@ export const campaignsResource: ResourceDefinition<CampaignListRow, CampaignInpu
     {
       key: "status",
       label: cEstado,
-      options: CAMPAIGN_STATUSES.map((value) => ({ value, label: campaignStatusLabel(value) })),
+      options: optionsOf(CAMPAIGN_STATUSES, campaignStatusLabels),
     },
   ],
   schema: campaignInputSchema,
@@ -321,13 +320,7 @@ export const campaignsResource: ResourceDefinition<CampaignListRow, CampaignInpu
       options: (await listAllSegments()).map((item) => ({ value: item.id, label: item.name })),
     },
   ],
-  list: (params) =>
-    listCampaigns({
-      q: params.q,
-      status: params.filters.status,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) => listCampaigns({ ...params, status: filters.status }),
   get: getCampaign,
   toFormValues: (row) => ({ name: row.name, templateId: row.templateId, segmentId: row.segmentId }),
   create: (actor, input) => runCommand(actor, (ctx) => createCampaign(ctx, input)),

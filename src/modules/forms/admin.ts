@@ -140,14 +140,8 @@ export const formsResource: ResourceDefinition<FormListRow, FormInput> = {
   ],
   schema: formInputSchema,
   fields: formFields,
-  list: (params) =>
-    listForms({
-      q: params.q,
-      audience: params.filters.audience,
-      status: params.filters.status,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) =>
+    listForms({ ...params, audience: filters.audience, status: filters.status }),
   get: getForm,
   toFormValues: (row) => ({
     slug: row.slug,
@@ -247,13 +241,7 @@ export const submissionsResource: ResourceDefinition<SubmissionListRow, Empty> =
   filters: [{ key: "formId", label: formsSingular, options: [] }],
   schema: emptySchema,
   fields: [],
-  list: (params) =>
-    listSubmissions({
-      formId: params.filters.formId,
-      q: params.q,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) => listSubmissions({ ...params, formId: filters.formId }),
   get: getSubmission,
   toFormValues: () => ({}),
   personalData: true,
@@ -298,13 +286,8 @@ export const registrationsResource: ResourceDefinition<RegistrationRow, Empty> =
   filters: [{ key: "editionId", label: tList("T-333")[1], options: [] }],
   schema: emptySchema,
   fields: [],
-  list: (params) =>
-    listRegistrations({
-      editionId: params.filters.editionId ?? "",
-      q: params.q,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) =>
+    listRegistrations({ ...params, editionId: filters.editionId ?? "" }),
   get: getRegistration,
   toFormValues: () => ({}),
   personalData: true,

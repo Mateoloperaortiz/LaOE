@@ -96,14 +96,8 @@ export const pagesResource: ResourceDefinition<PageRow, PageInput> = {
   ],
   schema: pageInputSchema,
   fields: pageFields,
-  list: (params) =>
-    listPages({
-      q: params.q,
-      status: params.filters.status,
-      audience: params.filters.audience,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) =>
+    listPages({ ...params, status: filters.status, audience: filters.audience }),
   get: getPage,
   toFormValues: (row) => ({
     slug: row.slug,
@@ -173,14 +167,8 @@ export const announcementsResource: ResourceDefinition<AnnouncementRow, Announce
   ],
   schema: announcementInputSchema,
   fields: announcementFields,
-  list: (params) =>
-    listAnnouncements({
-      q: params.q,
-      audience: params.filters.audience,
-      publication: params.filters.publication,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) =>
+    listAnnouncements({ ...params, audience: filters.audience, publication: filters.publication }),
   get: getAnnouncement,
   toFormValues: (row) => ({
     title: row.title,

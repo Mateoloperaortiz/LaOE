@@ -102,15 +102,7 @@ export function conventionalTermDates(code: string): { startsOn: string; endsOn:
 }
 
 function toValues(input: TermInput) {
-  return {
-    code: input.code,
-    semester: semesterFromCode(input.code),
-    startsOn: input.startsOn,
-    endsOn: input.endsOn,
-    requiredOrdinaryAssemblies: input.requiredOrdinaryAssemblies,
-    permanenceGeneralNominal: input.permanenceGeneralNominal,
-    permanenceCommitteeNominal: input.permanenceCommitteeNominal,
-  };
+  return { ...input, semester: semesterFromCode(input.code) };
 }
 
 /**

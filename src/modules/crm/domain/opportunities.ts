@@ -36,16 +36,7 @@ export interface OpportunityRow extends OpportunityRecord {
 }
 
 function toValues(input: OpportunityInput) {
-  return {
-    organizationId: input.organizationId,
-    kind: input.kind,
-    audience: input.audience,
-    title: input.title,
-    description: input.description,
-    url: input.url ?? null,
-    closesOn: input.closesOn ?? null,
-    status: input.status,
-  };
+  return { ...input, url: input.url ?? null, closesOn: input.closesOn ?? null };
 }
 
 async function requireOrganization(ctx: CommandContext, organizationId: string): Promise<void> {

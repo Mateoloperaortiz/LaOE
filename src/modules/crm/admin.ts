@@ -3,6 +3,7 @@ import { listFormOptions } from "@/modules/forms";
 import { listPermissions } from "@/modules/identity";
 import { listAllTerms } from "@/modules/terms";
 import { optionsOf } from "@/shared/admin-kit/options";
+import { statusOptions as publicationOptions } from "@/shared/admin-kit/publication";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
@@ -182,14 +183,12 @@ export const tasksResource: ResourceDefinition<TaskRow, TaskInput> = {
   ],
   schema: taskInputSchema,
   fields,
-  list: (params) =>
+  list: ({ filters, actor, ...params }) =>
     listTasks({
-      q: params.q,
-      status: params.filters.status,
-      assignee: params.filters.assignee,
-      actorId: params.actor?.personId,
-      page: params.page,
-      pageSize: params.pageSize,
+      ...params,
+      status: filters.status,
+      assignee: filters.assignee,
+      actorId: actor?.personId,
     }),
   get: getTask,
   toFormValues: (row) => ({
@@ -265,13 +264,7 @@ export const organizationsResource: ResourceDefinition<OrganizationListRow, Orga
       help: t("T-337"),
     },
   ],
-  list: (params) =>
-    listOrganizations({
-      q: params.q,
-      kind: params.filters.kind,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) => listOrganizations({ ...params, kind: filters.kind }),
   get: getOrganization,
   toFormValues: (row) => ({
     name: row.name,
@@ -351,14 +344,8 @@ export const pipelinesResource: ResourceDefinition<PipelineListRow, PipelineInpu
       options: pipeKindOptions,
     },
   ],
-  list: (params) =>
-    listPipelines({
-      q: params.q,
-      kind: params.filters.kind,
-      archived: params.filters.archived,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) =>
+    listPipelines({ ...params, kind: filters.kind, archived: filters.archived }),
   get: getPipeline,
   toFormValues: (row) => ({ name: row.name, kind: row.kind }),
   create: (actor, input) => runCommand(actor, (ctx) => createPipeline(ctx, input)),
@@ -497,14 +484,8 @@ export const callsResource: ResourceDefinition<CallListRow, CallInput> = {
   ],
   schema: callInputSchema,
   fields: callFields,
-  list: (params) =>
-    listCalls({
-      q: params.q,
-      status: params.filters.status,
-      groupId: params.filters.groupId,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) =>
+    listCalls({ ...params, status: filters.status, groupId: filters.groupId }),
   get: getCall,
   toFormValues: (row) => ({
     termId: row.termId,
@@ -631,14 +612,11 @@ export const opportunitiesResource: ResourceDefinition<OpportunityRow, Opportuni
         label: oportunidadEstado,
         type: "select",
         required: true,
-        options: [
-          { value: "DRAFT", label: oportunidadBorrador },
-          { value: "PUBLISHED", label: oportunidadPublicada },
-        ],
+        options: publicationOptions,
       },
     ];
   },
-  list: (params) => listOpportunities({ page: params.page, pageSize: params.pageSize }),
+  list: listOpportunities,
   get: getOpportunity,
   toFormValues: (row) => ({
     organizationId: row.organizationId,

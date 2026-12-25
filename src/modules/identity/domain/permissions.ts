@@ -23,10 +23,12 @@ import { normalizeEmail } from "./pure";
 
 // Permisos técnicos (ADR-011): ADMIN, líder de comité y junta. Se conceden con step-up y quedan auditados.
 
+export const PERMISSION_CODES = ["ADMIN", "COMMITTEE_LEADER", "BOARD"] as const;
+
 export const permissionInputSchema = z
   .object({
     email: z.string().trim().toLowerCase().pipe(z.email()),
-    code: z.enum(["ADMIN", "COMMITTEE_LEADER", "BOARD"]),
+    code: z.enum(PERMISSION_CODES),
     committeeId: z.string().trim().min(1).optional(),
   })
   .refine((input) => (input.code === "COMMITTEE_LEADER") === (input.committeeId !== undefined), {
@@ -41,7 +43,7 @@ export interface PermissionRow {
   personId: string;
   personName: string;
   personEmail: string;
-  code: "ADMIN" | "COMMITTEE_LEADER" | "BOARD";
+  code: (typeof PERMISSION_CODES)[number];
   committeeId: string | null;
   committeeName: string | null;
   grantedById: string | null;

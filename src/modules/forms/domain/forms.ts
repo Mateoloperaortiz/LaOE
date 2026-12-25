@@ -205,17 +205,11 @@ export async function findOpenRegistrationForm(
 
 function toValues(input: FormInput) {
   return {
-    slug: input.slug,
-    title: input.title,
-    description: input.description,
-    audience: input.audience,
-    status: input.status,
+    ...input,
     opensAt: input.opensAt ?? null,
     closesAt: input.closesAt ?? null,
     maxSubmissions: input.maxSubmissions ?? null,
-    allowMultiple: input.allowMultiple,
-    consentRequired: input.consentRequired,
-    thanks: input.thanks?.trim() ? input.thanks.trim() : null,
+    thanks: input.thanks?.trim() || null,
   };
 }
 

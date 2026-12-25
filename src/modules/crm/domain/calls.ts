@@ -171,18 +171,7 @@ export async function listMyEntries(
 }
 
 function toValues(input: CallInput) {
-  return {
-    termId: input.termId,
-    groupId: input.groupId,
-    formId: input.formId ?? null,
-    title: input.title,
-    description: input.description,
-    opensAt: input.opensAt,
-    closesAt: input.closesAt,
-    capacity: input.capacity ?? null,
-    selection: input.selection,
-    status: input.status,
-  };
+  return { ...input, formId: input.formId ?? null, capacity: input.capacity ?? null };
 }
 
 export async function createCall(ctx: CommandContext, input: CallInput): Promise<{ id: string }> {
