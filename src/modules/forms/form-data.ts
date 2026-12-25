@@ -9,11 +9,10 @@ type AnswerField = { key: string; type: string };
 export function answersFromFormData(
   formData: FormData,
   fields: readonly AnswerField[],
-  prefix = "f.",
 ): Record<string, unknown> {
   const raw: Record<string, unknown> = {};
   for (const field of fields) {
-    const name = `${prefix}${field.key}`;
+    const name = `f.${field.key}`;
     if (field.type === "MULTISELECT") {
       raw[field.key] = formData
         .getAll(name)

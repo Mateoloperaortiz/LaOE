@@ -21,50 +21,48 @@ function back(id: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/campanas/${id}`, extra);
 }
 
-export async function scheduleAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("campaignId"));
-  const when = formText(formData, "scheduledAt");
+async function requireStepUp(id: string, action: string) {
   const actor = await requireAdminActor(back(id));
   if (!hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(back(id, { accion: "programar" }))}`);
+    redirect(`/ingresar/paso?next=${encodeURIComponent(back(id, { accion: action }))}`);
   }
-  if (!LOCAL_INPUT.test(when)) {
-    redirect(back(id, { error: "fecha" }));
-  }
+  return actor;
+}
+
+async function finish(id: string, saved: string, command: () => Promise<unknown>): Promise<never> {
   try {
-    await scheduleCampaignAs(await actorContext(actor), id, bogotaInputToUtc(when));
+    await command();
   } catch (error) {
     redirect(back(id, { error: rejectionMessage(error) }));
   }
   revalidatePath(`/admin/campanas/${id}`);
-  redirect(back(id, { guardado: "programada" }));
+  redirect(back(id, { guardado: saved }));
+}
+
+export async function scheduleAction(formData: FormData): Promise<void> {
+  const id = idSchema.parse(formData.get("campaignId"));
+  const when = formText(formData, "scheduledAt");
+  const actor = await requireStepUp(id, "programar");
+  if (!LOCAL_INPUT.test(when)) {
+    redirect(back(id, { error: "fecha" }));
+  }
+  await finish(id, "programada", async () =>
+    scheduleCampaignAs(await actorContext(actor), id, bogotaInputToUtc(when)),
+  );
 }
 
 export async function sendNowAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("campaignId"));
-  const actor = await requireAdminActor(back(id));
-  if (!hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(back(id, { accion: "enviar" }))}`);
-  }
-  try {
-    await scheduleCampaignAs(await actorContext(actor), id, new Date());
-  } catch (error) {
-    redirect(back(id, { error: rejectionMessage(error) }));
-  }
-  revalidatePath(`/admin/campanas/${id}`);
-  redirect(back(id, { guardado: "enviando" }));
+  const actor = await requireStepUp(id, "enviar");
+  await finish(id, "enviando", async () =>
+    scheduleCampaignAs(await actorContext(actor), id, new Date()),
+  );
 }
 
 export async function cancelAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("campaignId"));
   const actor = await requireAdminActor(back(id));
-  try {
-    await cancelCampaignAs(await actorContext(actor), id);
-  } catch (error) {
-    redirect(back(id, { error: rejectionMessage(error) }));
-  }
-  revalidatePath(`/admin/campanas/${id}`);
-  redirect(back(id, { guardado: "cancelada" }));
+  await finish(id, "cancelada", async () => cancelCampaignAs(await actorContext(actor), id));
 }
 
 export async function sendTestFromCampaignAction(formData: FormData): Promise<void> {

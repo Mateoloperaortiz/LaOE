@@ -53,6 +53,38 @@ interface CreateSubmissionInput {
 }
 
 /**
+ * Inscribe a la persona y devuelve el código de su entrada, que sale solo aquí (ADR-187); nulo si ya
+ * estaba inscrita.
+ */
+async function registerInEdition(
+  ctx: CommandContext,
+  target: { editionId: string; personId: string; submissionId: string },
+): Promise<string | null> {
+  const entry = newTicket();
+  const inserted = await ctx.tx
+    .insert(editionRegistration)
+    .values({ ...target, ticketHash: entry.hash })
+    .onConflictDoNothing({
+      target: [editionRegistration.editionId, editionRegistration.personId],
+    })
+    .returning({ id: editionRegistration.id });
+  if (inserted.length === 0) {
+    return null;
+  }
+  const edition = await getEdition(target.editionId);
+  await ctx.emit(
+    eventOf(registrationCreated, {
+      actorId: ctx.actor.personId,
+      personId: target.personId,
+      editionId: target.editionId,
+      editionName: edition?.name ?? "",
+      submissionId: target.submissionId,
+    }),
+  );
+  return entry.code;
+}
+
+/**
  * Inserta la respuesta y ejecuta las acciones que necesitan persona (consentimiento, etiquetas,
  * inscripción) en la misma transacción; emite `submission.received` con payload autosuficiente.
  */
@@ -95,7 +127,6 @@ export async function createSubmission(
   if (!row) {
     throw new Error("No se pudo guardar la respuesta");
   }
-  let registered = false;
   let ticket: string | null = null;
   const actions = input.form.parsedActions;
   if (input.personId) {
@@ -110,34 +141,11 @@ export async function createSubmission(
       await addPersonTags(ctx, input.personId, actions.tagIds);
     }
     if (actions.editionId) {
-      // Cada inscripción lleva su entrada (ADR-187): el código sale una sola vez, en la respuesta.
-      const entry = newTicket();
-      const inserted = await ctx.tx
-        .insert(editionRegistration)
-        .values({
-          editionId: actions.editionId,
-          personId: input.personId,
-          submissionId: row.id,
-          ticketHash: entry.hash,
-        })
-        .onConflictDoNothing({
-          target: [editionRegistration.editionId, editionRegistration.personId],
-        })
-        .returning({ id: editionRegistration.id });
-      registered = inserted.length > 0;
-      if (registered) {
-        ticket = entry.code;
-        const edition = await getEdition(actions.editionId);
-        await ctx.emit(
-          eventOf(registrationCreated, {
-            actorId: ctx.actor.personId,
-            personId: input.personId,
-            editionId: actions.editionId,
-            editionName: edition?.name ?? "",
-            submissionId: row.id,
-          }),
-        );
-      }
+      ticket = await registerInEdition(ctx, {
+        editionId: actions.editionId,
+        personId: input.personId,
+        submissionId: row.id,
+      });
     }
   }
   // Sin el correo: la entrada es de la entidad `form` y la anonimización no la limpia, así que el id de
@@ -160,7 +168,7 @@ export async function createSubmission(
       actions,
     }),
   );
-  return { id: row.id, registered, ticket };
+  return { id: row.id, registered: ticket !== null, ticket };
 }
 
 interface SubmitInput {
@@ -173,6 +181,12 @@ interface SubmitInput {
   userAgent?: string | null;
 }
 
+interface SubmitRejection {
+  ok: false;
+  code: "CLOSED" | "FULL" | "DUPLICATE" | "RATE_LIMITED" | "CONSENT" | "INVALID" | "POLICY_PENDING";
+  errors: Record<string, string>;
+}
+
 type SubmitResult =
   | {
       ok: true;
@@ -182,18 +196,14 @@ type SubmitResult =
       /** El código de la entrada, si inscribió a una edición: sale solo aquí. */
       ticket: string | null;
     }
-  | {
-      ok: false;
-      code:
-        | "CLOSED"
-        | "FULL"
-        | "DUPLICATE"
-        | "RATE_LIMITED"
-        | "CONSENT"
-        | "INVALID"
-        | "POLICY_PENDING";
-      errors: Record<string, string>;
-    };
+  | SubmitRejection;
+
+function rejected(
+  code: SubmitRejection["code"],
+  errors: Record<string, string> = {},
+): SubmitRejection {
+  return { ok: false, code, errors };
+}
 
 async function countRecentByIp(ip: string, now: Date): Promise<number> {
   const since = new Date(now.getTime() - FORM_WINDOW_MS);
@@ -204,13 +214,73 @@ async function countRecentByIp(ip: string, now: Date): Promise<number> {
   return row?.n ?? 0;
 }
 
+interface Submitter {
+  personId: string;
+  email: string;
+  firstName: string;
+}
+
+/** Quién responde: el actor en un formulario de miembros; en uno público, lo que escribió. */
+function readIdentity(target: PublicForm, actor: Submitter | null, raw: SubmitInput["identity"]) {
+  if (target.audience === "MEMBERS") {
+    return actor
+      ? {
+          ok: true as const,
+          personId: actor.personId,
+          firstName: actor.firstName,
+          lastName: null,
+          email: actor.email.toLowerCase(),
+        }
+      : rejected("INVALID");
+  }
+  const parsed = publicIdentitySchema.safeParse(raw ?? {});
+  if (parsed.success) {
+    return { ok: true as const, personId: null, ...parsed.data };
+  }
+  const errors: Record<string, string> = {};
+  for (const issue of parsed.error.issues) {
+    const key = String(issue.path[0] ?? "email");
+    errors[key] = key === "email" ? "T-854" : "T-853";
+  }
+  return rejected("INVALID", errors);
+}
+
+/** La persona del correo; si no existe, se crea solo cuando el formulario lo declara. */
+async function resolvePerson(
+  ctx: CommandContext,
+  target: PublicForm,
+  identity: { email: string; firstName: string | null; lastName: string | null },
+  answers: Record<string, AnswerValue>,
+): Promise<string | null> {
+  if (!target.parsedActions.createPerson) {
+    return (await findPersonByEmail(identity.email))?.id ?? null;
+  }
+  const person = await findOrCreatePersonFromForm(ctx, {
+    email: identity.email,
+    firstName: identity.firstName ?? "",
+    lastName: identity.lastName ?? "",
+    ...personDataFromAnswers(answers),
+  });
+  return person.id;
+}
+
+/** Las que descubre la transacción: al lanzarse revierten la persona y los demás efectos. */
+function rejectionOf(error: unknown): SubmitRejection {
+  if (error instanceof PrivacyPolicyPendingError) {
+    return rejected("POLICY_PENDING");
+  }
+  if (error instanceof ParticipationUnavailableError) {
+    return rejected("INVALID");
+  }
+  throw error;
+}
+
 /**
- * Envío desde `/f/[slug]`: público sin sesión o de miembros con el actor. Honeypot lleno responde
- * "gracias" sin guardar; rate limit por IP; una respuesta por correo salvo `allowMultiple`; tope y
- * ventana comprobados con el formulario bloqueado. Todo lo demás en una transacción.
+ * Envío desde `/f/[slug]`: público sin sesión o de miembros con el actor. El campo trampa lleno
+ * responde "gracias" sin guardar; el tope y la ventana se comprueban con el formulario bloqueado.
  */
 export async function submitFormAs(
-  actor: { personId: string; email: string; firstName: string } | null,
+  actor: Submitter | null,
   target: PublicForm,
   input: SubmitInput,
   now = new Date(),
@@ -223,49 +293,32 @@ export async function submitFormAs(
     return { ok: true, submissionId: null, registered: false, honeypot: true, ticket: null };
   }
   if (target.state !== "OPEN") {
-    return { ok: false, code: target.state, errors: {} };
+    return rejected(target.state);
   }
   if (actor && (await getMembershipRef(actor.personId))?.status === "ON_LEAVE") {
-    return { ok: false, code: "INVALID", errors: {} };
+    return rejected("INVALID");
   }
-  let identity: { firstName: string | null; lastName: string | null; email: string };
-  let personId: string | null = null;
-  if (target.audience === "MEMBERS") {
-    if (!actor) {
-      return { ok: false, code: "INVALID", errors: {} };
-    }
-    identity = { firstName: actor.firstName, lastName: null, email: actor.email.toLowerCase() };
-    personId = actor.personId;
-  } else {
-    const parsed = publicIdentitySchema.safeParse(input.identity ?? {});
-    if (!parsed.success) {
-      const errors: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const key = String(issue.path[0] ?? "email");
-        errors[key] = key === "email" ? "T-854" : "T-853";
-      }
-      return { ok: false, code: "INVALID", errors };
-    }
-    identity = parsed.data;
+  const identity = readIdentity(target, actor, input.identity);
+  if (!identity.ok) {
+    return identity;
   }
-  const answers = validateAnswers(target.parsedFields, input.answers);
-  if (!answers.ok) {
-    return { ok: false, code: "INVALID", errors: answers.errors };
+  const checked = validateAnswers(target.parsedFields, input.answers);
+  if (!checked.ok) {
+    return rejected("INVALID", checked.errors);
   }
-  const needsConsent = target.audience === "PUBLIC" && target.consentRequired;
-  if (needsConsent && !input.consent) {
-    return { ok: false, code: "CONSENT", errors: { consent: "T-858" } };
+  const { answers } = checked;
+  const isPublic = target.audience === "PUBLIC";
+  if (isPublic && target.consentRequired && !input.consent) {
+    return rejected("CONSENT", { consent: "T-858" });
   }
-  if (target.audience === "PUBLIC" && input.ip) {
-    if ((await countRecentByIp(input.ip, now)) >= FORM_MAX_PER_IP) {
-      return { ok: false, code: "RATE_LIMITED", errors: {} };
-    }
+  if (isPublic && input.ip && (await countRecentByIp(input.ip, now)) >= FORM_MAX_PER_IP) {
+    return rejected("RATE_LIMITED");
   }
   const commandActor: Actor = { personId: actor?.personId ?? null, ip: input.ip };
   return runCommand(commandActor, async (ctx): Promise<SubmitResult> => {
     const [locked] = await ctx.tx.select().from(form).where(eq(form.id, target.id)).for("update");
     if (!locked) {
-      return { ok: false, code: "CLOSED", errors: {} };
+      return rejected("CLOSED");
     }
     const [current] = await ctx.tx
       .select({ n: count() })
@@ -273,7 +326,7 @@ export async function submitFormAs(
       .where(eq(formSubmission.formId, target.id));
     const state = formOpenState(locked, current?.n ?? 0, now);
     if (state !== "OPEN") {
-      return { ok: false, code: state, errors: {} };
+      return rejected(state);
     }
     if (!locked.allowMultiple) {
       const [existing] = await ctx.tx
@@ -282,32 +335,18 @@ export async function submitFormAs(
         .where(and(eq(formSubmission.formId, target.id), eq(formSubmission.email, identity.email)))
         .limit(1);
       if (existing) {
-        return { ok: false, code: "DUPLICATE", errors: { email: "T-862" } };
-      }
-    }
-    if (!personId) {
-      if (target.parsedActions.createPerson) {
-        const created = await findOrCreatePersonFromForm(ctx, {
-          email: identity.email,
-          firstName: identity.firstName ?? "",
-          lastName: identity.lastName ?? "",
-          ...personDataFromAnswers(answers.answers),
-        });
-        personId = created.id;
-      } else {
-        personId = (await findPersonByEmail(identity.email))?.id ?? null;
+        return rejected("DUPLICATE", { email: "T-862" });
       }
     }
     const created = await createSubmission(ctx, {
       form: target,
-      personId,
+      personId: identity.personId ?? (await resolvePerson(ctx, target, identity, answers)),
       email: identity.email,
       firstName: identity.firstName,
       lastName: identity.lastName,
-      answers: answers.answers,
-      consentAcceptedAt:
-        needsConsent || (target.audience === "PUBLIC" && input.consent) ? now : null,
-      ip: input.ip ?? null,
+      answers,
+      consentAcceptedAt: isPublic && input.consent ? now : null,
+      ip: input.ip,
       userAgent: input.userAgent ?? null,
     });
     return {
@@ -317,16 +356,7 @@ export async function submitFormAs(
       honeypot: false,
       ticket: created.ticket,
     };
-  }).catch((error: unknown): SubmitResult => {
-    // Fuera de runCommand: la persona y todos los efectos anteriores también se revierten.
-    if (error instanceof PrivacyPolicyPendingError) {
-      return { ok: false, code: "POLICY_PENDING", errors: {} };
-    }
-    if (error instanceof ParticipationUnavailableError) {
-      return { ok: false, code: "INVALID", errors: {} };
-    }
-    throw error;
-  });
+  }).catch(rejectionOf);
 }
 
 export interface SubmissionListRow extends SubmissionRecord {
@@ -342,12 +372,18 @@ interface SubmissionListParams {
   pageSize: number;
 }
 
-async function withPeople(rows: Array<SubmissionRecord & { formTitle: string; formSlug: string }>) {
+const joinedColumns = { row: formSubmission, formTitle: form.title, formSlug: form.slug };
+
+async function withPeople(
+  items: Array<{ row: SubmissionRecord; formTitle: string; formSlug: string }>,
+): Promise<SubmissionListRow[]> {
   const people = await getPeopleByIds(
-    rows.map((row) => row.personId).filter((id): id is string => id !== null),
+    items.map((item) => item.row.personId).filter((id) => id !== null),
   );
-  return rows.map((row) => ({
+  return items.map(({ row, formTitle, formSlug }) => ({
     ...row,
+    formTitle,
+    formSlug,
     personName: row.personId ? (people.get(row.personId)?.fullName ?? null) : null,
   }));
 }
@@ -373,7 +409,7 @@ export async function listSubmissions(
   const db = getDb();
   const [rows, [total], target] = await Promise.all([
     db
-      .select({ row: formSubmission, formTitle: form.title, formSlug: form.slug })
+      .select(joinedColumns)
       .from(formSubmission)
       .innerJoin(form, eq(form.id, formSubmission.formId))
       .where(where)
@@ -383,20 +419,21 @@ export async function listSubmissions(
     db.select({ n: count() }).from(formSubmission).where(where),
     params.formId
       ? db.select({ fields: form.fields }).from(form).where(eq(form.id, params.formId)).limit(1)
-      : Promise.resolve([]),
+      : [],
   ]);
   // Con el formulario fijado, cada fila lleva todas las claves de sus campos (el CSV sale parejo).
   const keys = target[0] ? parseFields(target[0].fields).map((field) => field.key) : null;
   return {
     rows: await withPeople(
-      rows.map((item) => ({
-        ...item.row,
-        answers: keys
-          ? Object.fromEntries(keys.map((key) => [key, item.row.answers[key] ?? null]))
-          : item.row.answers,
-        formTitle: item.formTitle,
-        formSlug: item.formSlug,
-      })),
+      keys
+        ? rows.map((item) => ({
+            ...item,
+            row: {
+              ...item.row,
+              answers: Object.fromEntries(keys.map((key) => [key, item.row.answers[key] ?? null])),
+            },
+          }))
+        : rows,
     ),
     total: total?.n ?? 0,
   };
@@ -404,31 +441,24 @@ export async function listSubmissions(
 
 export async function getSubmission(id: string): Promise<SubmissionListRow | null> {
   const [row] = await getDb()
-    .select({ row: formSubmission, formTitle: form.title, formSlug: form.slug })
+    .select(joinedColumns)
     .from(formSubmission)
     .innerJoin(form, eq(form.id, formSubmission.formId))
     .where(eq(formSubmission.id, id))
     .limit(1);
-  if (!row) {
-    return null;
-  }
-  const [withPerson] = await withPeople([
-    { ...row.row, formTitle: row.formTitle, formSlug: row.formSlug },
-  ]);
-  return withPerson ?? null;
+  const [found] = await withPeople(row ? [row] : []);
+  return found ?? null;
 }
 
 /** Respuestas de una persona, de la más reciente a la más vieja (pestaña Formularios de la 360). */
 export async function listSubmissionsByPerson(personId: string): Promise<SubmissionListRow[]> {
   const rows = await getDb()
-    .select({ row: formSubmission, formTitle: form.title, formSlug: form.slug })
+    .select(joinedColumns)
     .from(formSubmission)
     .innerJoin(form, eq(form.id, formSubmission.formId))
     .where(eq(formSubmission.personId, personId))
     .orderBy(desc(formSubmission.createdAt));
-  return withPeople(
-    rows.map((item) => ({ ...item.row, formTitle: item.formTitle, formSlug: item.formSlug })),
-  );
+  return withPeople(rows);
 }
 
 /** Al salir de la OE o anonimizar se borran las respuestas (ADR-030); devuelve cuántas. */
@@ -442,13 +472,9 @@ export async function deleteSubmissionsFor(exec: Executor, personId: string): Pr
 
 /** Respuestas por id (las inscripciones a convocatorias muestran lo que respondió cada persona). */
 export async function getSubmissionsByIds(ids: string[]): Promise<Map<string, SubmissionRecord>> {
-  const map = new Map<string, SubmissionRecord>();
   if (ids.length === 0) {
-    return map;
+    return new Map();
   }
   const rows = await getDb().select().from(formSubmission).where(inArray(formSubmission.id, ids));
-  for (const row of rows) {
-    map.set(row.id, row);
-  }
-  return map;
+  return new Map(rows.map((row) => [row.id, row]));
 }

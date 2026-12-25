@@ -21,6 +21,20 @@ interface RegistrationListParams {
   pageSize: number;
 }
 
+function toRow(
+  row: RegistrationRecord,
+  people: Awaited<ReturnType<typeof getPeopleByIds>>,
+  edition: Awaited<ReturnType<typeof getEdition>>,
+): RegistrationRow {
+  const person = people.get(row.personId);
+  return {
+    ...row,
+    fullName: person?.fullName ?? "",
+    email: person?.email ?? "",
+    editionName: edition?.name ?? "",
+  };
+}
+
 /** Inscritos de una edición con nombre y correo; la búsqueda filtra por nombre o correo en la página completa. */
 export async function listRegistrations(
   params: RegistrationListParams,
@@ -36,12 +50,7 @@ export async function listRegistrations(
   const people = await getPeopleByIds(rows.map((row) => row.personId));
   const needle = params.q.trim().toLowerCase();
   const all = rows
-    .map((row) => ({
-      ...row,
-      fullName: people.get(row.personId)?.fullName ?? "",
-      email: people.get(row.personId)?.email ?? "",
-      editionName: edition?.name ?? "",
-    }))
+    .map((row) => toRow(row, people, edition))
     .filter(
       (row) =>
         !needle ||
@@ -65,12 +74,7 @@ export async function getRegistration(id: string): Promise<RegistrationRow | nul
     getPeopleByIds([row.personId]),
     getEdition(row.editionId),
   ]);
-  return {
-    ...row,
-    fullName: people.get(row.personId)?.fullName ?? "",
-    email: people.get(row.personId)?.email ?? "",
-    editionName: edition?.name ?? "",
-  };
+  return toRow(row, people, edition);
 }
 
 /** Inscripciones de una persona con el nombre de la edición (pestaña Formularios de la 360, edición pública). */
@@ -104,19 +108,15 @@ export async function listRegistrationsByPerson(
 export async function countRegistrationsByEdition(
   editionIds: string[],
 ): Promise<Map<string, number>> {
-  const map = new Map<string, number>();
   if (editionIds.length === 0) {
-    return map;
+    return new Map();
   }
   const rows = await getDb()
     .select({ editionId: editionRegistration.editionId, n: count() })
     .from(editionRegistration)
     .where(inArray(editionRegistration.editionId, editionIds))
     .groupBy(editionRegistration.editionId);
-  for (const row of rows) {
-    map.set(row.editionId, row.n);
-  }
-  return map;
+  return new Map(rows.map((row) => [row.editionId, row.n]));
 }
 
 /** Si la persona ya está inscrita a la edición (botón T-869 en la edición pública). */

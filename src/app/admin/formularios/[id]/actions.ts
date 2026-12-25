@@ -22,13 +22,6 @@ function back(formId: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/formularios/${formId}`, extra);
 }
 
-function failed(formId: string, error: unknown, extra: Record<string, string> = {}): never {
-  if (error instanceof DomainError) {
-    redirect(back(formId, { ...extra, error: error.message }));
-  }
-  throw error;
-}
-
 async function load(formId: string) {
   const actor = await requireAdminActor(`/admin/formularios/${formId}`);
   const view = await getFormView(formId);
@@ -38,19 +31,37 @@ async function load(formId: string) {
   return { actor, view };
 }
 
-async function persistFields(
+/** Corre el comando y vuelve al constructor con lo que pasó. */
+async function finish(
+  formId: string,
+  saved: "campos" | "acciones",
+  command: () => Promise<unknown>,
+  failedAt: Record<string, string> = {},
+): Promise<never> {
+  try {
+    await command();
+  } catch (error) {
+    if (error instanceof DomainError) {
+      redirect(back(formId, { ...failedAt, error: error.message }));
+    }
+    throw error;
+  }
+  revalidatePath(`/admin/formularios/${formId}`);
+  redirect(back(formId, { guardado: saved }));
+}
+
+async function saveFields(
   actor: { personId: string },
   formId: string,
   fields: unknown[],
-  extra: Record<string, string> = {},
+  failedAt?: Record<string, string>,
 ): Promise<never> {
-  try {
-    await setFormFieldsAs(await actorContext(actor), formId, fields);
-  } catch (error) {
-    failed(formId, error, extra);
-  }
-  revalidatePath(`/admin/formularios/${formId}`);
-  redirect(back(formId, { guardado: "campos" }));
+  return finish(
+    formId,
+    "campos",
+    async () => setFormFieldsAs(await actorContext(actor), formId, fields),
+    failedAt,
+  );
 }
 
 export async function saveFieldAction(formData: FormData): Promise<void> {
@@ -78,14 +89,14 @@ export async function saveFieldAction(formData: FormData): Promise<void> {
   const index = original ? current.findIndex((item) => item.key === original) : -1;
   const next =
     index >= 0 ? current.map((item, i) => (i === index ? field : item)) : [...current, field];
-  await persistFields(actor, formId, next, { campo: original || "nuevo" });
+  await saveFields(actor, formId, next, { campo: original || "nuevo" });
 }
 
 export async function deleteFieldAction(formData: FormData): Promise<void> {
   const formId = idSchema.parse(formData.get("formId"));
   const key = formText(formData, "key");
   const { actor, view } = await load(formId);
-  await persistFields(
+  await saveFields(
     actor,
     formId,
     view.parsedFields.filter((item) => item.key !== key),
@@ -107,7 +118,7 @@ export async function moveFieldAction(formData: FormData): Promise<void> {
   if (moved) {
     fields.splice(target, 0, moved);
   }
-  await persistFields(actor, formId, fields);
+  await saveFields(actor, formId, fields);
 }
 
 export async function saveActionsAction(formData: FormData): Promise<void> {
@@ -121,11 +132,7 @@ export async function saveActionsAction(formData: FormData): Promise<void> {
       .getAll("tagIds")
       .filter((item): item is string => typeof item === "string" && item !== ""),
   };
-  try {
-    await setFormActionsAs(await actorContext(actor), formId, actions);
-  } catch (error) {
-    failed(formId, error);
-  }
-  revalidatePath(`/admin/formularios/${formId}`);
-  redirect(back(formId, { guardado: "acciones" }));
+  await finish(formId, "acciones", async () =>
+    setFormActionsAs(await actorContext(actor), formId, actions),
+  );
 }

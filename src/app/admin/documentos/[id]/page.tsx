@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { downloadHref, isDownloadPending } from "@/app/_lib/download";
-import { DOCUMENT_KINDS, getDocumentWithArticles } from "@/modules/content";
+import { single } from "@/app/_lib/search";
+import { DOCUMENT_KINDS, type DocumentRow, getDocumentWithArticles } from "@/modules/content";
 import { DocumentReader } from "@/modules/content/components/DocumentReader";
 import { requireAdminActor } from "@/modules/identity";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
@@ -21,14 +22,75 @@ async function loadPreview(id: string) {
 
 export async function generateMetadata({
   params,
-}: {
-  params: Promise<{ id: string }>;
-}): Promise<Metadata> {
+}: PageProps<"/admin/documentos/[id]">): Promise<Metadata> {
   const detail = await loadPreview((await params).id);
   return {
     title: detail ? t("T-1287", { titulo: detail.document.title }) : t("T-1282"),
     robots: { index: false, follow: false },
   };
+}
+
+function ManagementSection({ document }: { document: DocumentRow }) {
+  const published = document.status === "PUBLISHED";
+  return (
+    <section
+      aria-labelledby="document-management"
+      className="admin-surface flex min-w-0 flex-col gap-4 rounded-xl border border-borde bg-fondo p-5"
+    >
+      <ActionForm action={loadArticlesAction} className="flex min-w-0 flex-col gap-4">
+        <AdminFormBody>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 id="document-management" className="text-titulo-md">
+                {t("T-1467")}
+              </h2>
+              <p className="mt-2 max-w-prose text-sm text-tinta-suave">{t("T-1283")}</p>
+            </div>
+            <div>
+              <input type="hidden" name="id" value={document.id} />
+              <input type="hidden" name="contentSha256" value={document.contentSha256 ?? ""} />
+              <input type="hidden" name="intent" value={published ? "unpublish" : "publish"} />
+              <AdminSubmitButton
+                type="submit"
+                formAction={publicationAction}
+                formNoValidate
+                className={published ? "boton-secundario" : "boton-calido"}
+              >
+                {published ? t("T-343") : t("T-342")}
+              </AdminSubmitButton>
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-3 border-t border-borde pt-4">
+            <label htmlFor="document-json" className="text-sm font-semibold">
+              {t("T-1291")}
+            </label>
+            <p id="document-json-help" className="max-w-prose text-sm text-tinta-suave">
+              {t(published ? "T-1302" : "T-1468")}
+            </p>
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
+              <input
+                id="document-json"
+                name="json"
+                type="file"
+                accept="application/json,.json"
+                required
+                disabled={published}
+                aria-describedby="document-json-help"
+                className="block w-full min-w-0 text-sm sm:w-auto"
+              />
+              <AdminSubmitButton className="boton-secundario" disabled={published}>
+                {t("T-1291")}
+              </AdminSubmitButton>
+            </div>
+          </div>
+        </AdminFormBody>
+      </ActionForm>
+    </section>
+  );
+}
+
+function Done({ children }: { children: string }) {
+  return <output className="admin-notice block text-sm font-semibold">{children}</output>;
 }
 
 export default async function DocumentPreviewPage({
@@ -38,12 +100,12 @@ export default async function DocumentPreviewPage({
   const detail = await loadPreview((await params).id);
   if (!detail) notFound();
   const search = await searchParams;
-  const error = typeof search.error === "string" ? search.error : "";
-  const loaded = typeof search.cargado === "string" ? search.cargado : "";
+  const error = single(search.error);
+  const loaded = single(search.cargado);
   const [draft, published] = tList("T-288");
   const [publicAudience, memberAudience] = tList("T-339");
   const kinds = tLabels("T-394", DOCUMENT_KINDS);
-  const document = detail.document;
+  const { document } = detail;
   return (
     <div className="admin-page flex min-w-0 flex-col gap-6">
       <header className="admin-page-header flex flex-col gap-3">
@@ -60,19 +122,10 @@ export default async function DocumentPreviewPage({
           <span>{document.audience === "PUBLIC" ? publicAudience : memberAudience}</span>
         </div>
       </header>
-      {search.subido === "1" ? (
-        <output className="admin-notice block text-sm font-semibold">{t("T-1292")}</output>
-      ) : null}
-      {loaded ? (
-        <output className="admin-notice block text-sm font-semibold">
-          {t("T-1290", { n: loaded })}
-        </output>
-      ) : null}
-      {search.estado === "publicado" || search.estado === "borrador" ? (
-        <output className="admin-notice block text-sm font-semibold">
-          {t(search.estado === "publicado" ? "T-1469" : "T-1470")}
-        </output>
-      ) : null}
+      {search.subido === "1" ? <Done>{t("T-1292")}</Done> : null}
+      {loaded ? <Done>{t("T-1290", { n: loaded })}</Done> : null}
+      {search.estado === "publicado" ? <Done>{t("T-1469")}</Done> : null}
+      {search.estado === "borrador" ? <Done>{t("T-1470")}</Done> : null}
       {error ? (
         <p
           role="alert"
@@ -81,66 +134,7 @@ export default async function DocumentPreviewPage({
           {error}
         </p>
       ) : null}
-      <section
-        aria-labelledby="document-management"
-        className="admin-surface flex min-w-0 flex-col gap-4 rounded-xl border border-borde bg-fondo p-5"
-      >
-        <ActionForm action={loadArticlesAction} className="flex min-w-0 flex-col gap-4">
-          <AdminFormBody>
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h2 id="document-management" className="text-titulo-md">
-                  {t("T-1467")}
-                </h2>
-                <p className="mt-2 max-w-prose text-sm text-tinta-suave">{t("T-1283")}</p>
-              </div>
-              <div>
-                <input type="hidden" name="id" value={document.id} />
-                <input type="hidden" name="contentSha256" value={document.contentSha256 ?? ""} />
-                <input
-                  type="hidden"
-                  name="intent"
-                  value={document.status === "PUBLISHED" ? "unpublish" : "publish"}
-                />
-                <AdminSubmitButton
-                  type="submit"
-                  formAction={publicationAction}
-                  formNoValidate
-                  className={document.status === "PUBLISHED" ? "boton-secundario" : "boton-calido"}
-                >
-                  {document.status === "PUBLISHED" ? t("T-343") : t("T-342")}
-                </AdminSubmitButton>
-              </div>
-            </div>
-            <div className="flex min-w-0 flex-col gap-3 border-t border-borde pt-4">
-              <label htmlFor="document-json" className="text-sm font-semibold">
-                {t("T-1291")}
-              </label>
-              <p id="document-json-help" className="max-w-prose text-sm text-tinta-suave">
-                {t(document.status === "PUBLISHED" ? "T-1302" : "T-1468")}
-              </p>
-              <div className="flex min-w-0 flex-wrap items-center gap-3">
-                <input
-                  id="document-json"
-                  name="json"
-                  type="file"
-                  accept="application/json,.json"
-                  required
-                  disabled={document.status === "PUBLISHED"}
-                  aria-describedby="document-json-help"
-                  className="block w-full min-w-0 text-sm sm:w-auto"
-                />
-                <AdminSubmitButton
-                  className="boton-secundario"
-                  disabled={document.status === "PUBLISHED"}
-                >
-                  {t("T-1291")}
-                </AdminSubmitButton>
-              </div>
-            </div>
-          </AdminFormBody>
-        </ActionForm>
-      </section>
+      <ManagementSection document={document} />
       <DocumentReader
         detail={detail}
         backHref="/admin/documentos"
