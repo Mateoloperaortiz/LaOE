@@ -7,6 +7,7 @@ import { ResourcePanel } from "@/shared/admin-kit";
 import { Dato } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { answerText } from "../../../_kit/answers";
 import { ResourcePage } from "../../../_kit/ResourcePage";
 
 // Bandeja de respuestas de un formulario (ADR-037): el listado del kit con el formulario fijado y un
@@ -24,17 +25,6 @@ export async function generateMetadata({
       ? `${submissionsResource.names.plural} · ${view.title}`
       : submissionsResource.names.plural,
   };
-}
-
-function renderAnswer(value: unknown): string {
-  const [si, no] = tList("T-1058");
-  if (Array.isArray(value)) {
-    return value.join(", ");
-  }
-  if (typeof value === "boolean") {
-    return value ? si : no;
-  }
-  return typeof value === "string" || typeof value === "number" ? String(value) : "—";
 }
 
 export default async function Page({
@@ -88,7 +78,7 @@ export default async function Page({
               <Dato
                 key={field.key}
                 etiqueta={field.label}
-                valor={renderAnswer(submission.answers[field.key])}
+                valor={answerText(submission.answers[field.key])}
               />
             ))}
           </dl>

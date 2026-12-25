@@ -7,6 +7,7 @@ import { Button } from "@/shared/ui/Button";
 import { DetailPanel } from "@/shared/ui/DetailPanel";
 import { Field, TextInput } from "@/shared/ui/Field";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { Fact } from "../../../_kit/facts";
 import { reservationTone, statusLabel } from "../../_ui/estado";
 import { ReasonField, UnitCheckboxes } from "../../_ui/fields";
 import { INVENTORY_PATHS } from "../../_ui/tabs";
@@ -29,14 +30,10 @@ export function ReservationPanel({ reservation }: { reservation: Reservation }) 
       closeLabel={t("T-4407")}
     >
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-        <dt className="text-tinta-secundaria">{t("T-4323")}</dt>
-        <dd>{reservation.requesterName}</dd>
-        <dt className="text-tinta-secundaria">{t("T-4324")}</dt>
-        <dd>{reservation.collectorName}</dd>
-        <dt className="text-tinta-secundaria">{t("T-4305")}</dt>
-        <dd>{formatDateTime(reservation.startsAt)}</dd>
-        <dt className="text-tinta-secundaria">{t("T-4306")}</dt>
-        <dd>{formatDateTime(reservation.endsAt)}</dd>
+        <Fact label={t("T-4323")}>{reservation.requesterName}</Fact>
+        <Fact label={t("T-4324")}>{reservation.collectorName}</Fact>
+        <Fact label={t("T-4305")}>{formatDateTime(reservation.startsAt)}</Fact>
+        <Fact label={t("T-4306")}>{formatDateTime(reservation.endsAt)}</Fact>
       </dl>
       <ul className="flex list-none flex-col gap-1 p-0 text-sm">
         {reservation.lines.map((line) => (

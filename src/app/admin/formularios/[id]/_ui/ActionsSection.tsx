@@ -3,7 +3,7 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { listPipelineOptions } from "@/modules/crm";
 import type { listEditionOptions } from "@/modules/events";
 import type { FormView } from "@/modules/forms";
-import type { listAllTags } from "@/modules/people";
+import type { TagRow } from "@/modules/people";
 import { Bloque, Casilla } from "@/shared/admin-kit/AdminFields";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -20,7 +20,7 @@ export function ActionsSection({
   view: FormView;
   pipelines: Awaited<ReturnType<typeof listPipelineOptions>>;
   editions: Awaited<ReturnType<typeof listEditionOptions>>;
-  tags: Awaited<ReturnType<typeof listAllTags>>;
+  tags: TagRow[];
 }) {
   const [createPerson, enterPipeline, registerEdition, tagWith] = tList("T-930");
   const [noPipeline, noEdition] = tList("T-932");

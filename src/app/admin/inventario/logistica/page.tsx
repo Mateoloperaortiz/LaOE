@@ -1,6 +1,11 @@
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { listEditions, listMacroevents } from "@/modules/events";
-import { getPeopleByIds, listActiveMemberRefs, listAllCommittees } from "@/modules/people";
+import {
+  type ActiveMemberRef,
+  getPeopleByIds,
+  listActiveMemberRefs,
+  listAllCommittees,
+} from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { APP_TIME_ZONE, dateKeyIn, todayKey } from "@/shared/lib/dates";
@@ -109,7 +114,7 @@ function DirectorForm({
 }: {
   committees: Awaited<ReturnType<typeof listAllCommittees>>;
   editions: Awaited<ReturnType<typeof listEditions>>["rows"];
-  members: Awaited<ReturnType<typeof listActiveMemberRefs>>;
+  members: ActiveMemberRef[];
 }) {
   return (
     <Surface as="section" aria-labelledby="directores" className="flex flex-col gap-4 p-5">

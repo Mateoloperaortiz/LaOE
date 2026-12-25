@@ -7,10 +7,11 @@ import { tList } from "@/shared/copy";
 import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PrintButton } from "@/shared/ui/PrintButton";
-import { AvalHistoria, RiesgoBadge, RiesgoRojo } from "../../../_kit/aval";
+import { AvalHistoria, RiesgoRojo } from "../../../_kit/aval";
 import { Fact } from "../../../_kit/facts";
 import { personNames } from "../../../_kit/person-names";
 import { decidesAs } from "../../../_kit/seats";
+import { DecisionFacts } from "../../_ui/DecisionFacts";
 
 // El aval de evento en una hoja para imprimir o guardar en PDF (ADR-197), con la versión vigente,
 // el semáforo y la historia. Lo ven la Presidencia, ADMIN y quien maneja las finanzas del comité
@@ -41,9 +42,8 @@ export default async function Page({ params }: PageProps<"/admin/avales/[id]/imp
       ...aval.entries.map((entry) => entry.authorId),
     ]),
   ]);
-  const name = (personId: string | null) => (personId ? (names.get(personId) ?? "—") : "—");
-  const [comite, evento, fechaEvento, loPidio, estado, pedidoEl, motivo] = tList("T-5085");
-  const [riesgo, porQue] = tList("T-5103");
+  const name = (personId: string | null) => names.get(personId ?? "") ?? "—";
+  const [comite, evento, fechaEvento, loPidio, estado, pedidoEl] = tList("T-5085");
   const [, , version, loDecidio, decididoEl] = tList("T-5114");
   const volver = tList("T-5086")[7];
   const back =
@@ -77,11 +77,7 @@ export default async function Page({ params }: PageProps<"/admin/avales/[id]/imp
               <Fact label={decididoEl}>{formatDateTime(aval.decidedAt)}</Fact>
             </>
           ) : null}
-          {aval.decisionNote ? <Fact label={motivo}>{aval.decisionNote}</Fact> : null}
-          <Fact label={riesgo}>
-            <RiesgoBadge level={aval.riskLevel} />
-          </Fact>
-          {aval.riskJustification ? <Fact label={porQue}>{aval.riskJustification}</Fact> : null}
+          <DecisionFacts aval={aval} />
         </dl>
         {aval.riskLevel === "RED" ? <RiesgoRojo protocol={protocol} /> : null}
         {aval.description ? (

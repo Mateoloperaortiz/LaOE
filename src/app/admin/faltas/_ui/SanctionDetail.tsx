@@ -5,6 +5,7 @@ import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { DetailPanel } from "@/shared/ui/DetailPanel";
 import { Field, TextArea } from "@/shared/ui/Field";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { Fact, FactList } from "../../_kit/facts";
 import { revokeGhSanctionAction } from "../actions";
 
@@ -58,8 +59,7 @@ export function SanctionDetail({
       {note ? <p className="text-sm text-tinta-secundaria">{note}</p> : null}
       {canRevoke && sanction.state === "LIVE" ? (
         <form action={revokeGhSanctionAction} className="flex flex-col gap-3">
-          <input name="sanctionId" type="hidden" value={sanction.id} />
-          <input name="personId" type="hidden" value={sanction.personId} />
+          <HiddenFields values={{ sanctionId: sanction.id, personId: sanction.personId }} />
           <Field id="falta-anular" label={t("T-2240")}>
             <TextArea id="falta-anular" name="reason" required minLength={2} rows={3} />
           </Field>
