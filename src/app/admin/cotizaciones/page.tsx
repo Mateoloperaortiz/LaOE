@@ -11,7 +11,7 @@ import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
-import { QUOTES_PATH, quotesAccess } from "./access";
+import { QUOTES_PATH, requireQuotesActor } from "./access";
 import { QuoteBoard } from "./Board";
 import { Companions } from "./Companions";
 import { Suppliers } from "./Suppliers";
@@ -26,7 +26,7 @@ const VIEW_DESCRIPTION = {
 
 export default async function Page({ searchParams }: PageProps<"/admin/cotizaciones">) {
   const query = await searchParams;
-  const { actor, grants } = await quotesAccess();
+  const { actor, grants } = await requireQuotesActor();
   const access = await getQuoteAccess(actor.personId, grants);
   if (!access) redirect("/admin");
   const requested = single(query.vista);
