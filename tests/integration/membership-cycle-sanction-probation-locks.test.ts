@@ -8,7 +8,9 @@ import {
   requestDeletionAs,
 } from "@/modules/people";
 import { membership, membershipTerm, sanction } from "@/modules/people/schema";
-import { seedAppointment, seedMember, seedTerm } from "../factories";
+import { seedMember, seedTerm } from "../factories";
+import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { putOnProbation, suspendMember } from "../helpers/gh";
 import {
   firstThenSecond,
@@ -38,8 +40,7 @@ interface Admin {
 /** Dos personas activas y un archivo que deja a la primera como está y pasa a la segunda a honoraria. */
 async function scenario() {
   const termId = await seedTerm();
-  const admin: Admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
-  await seedAppointment(admin.personId, termId, "VP_GH");
+  const admin: Admin = actor(await seedAppointee("admin.roster@eafit.edu.co", termId, "VP_GH"));
   const stays = await seedMember(STAYS);
   const honorary = await seedMember(HONORARY);
   const { jobId } = await previewRoster(

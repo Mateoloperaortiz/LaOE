@@ -46,6 +46,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { copyPattern, itemPattern } from "../helpers/copy";
 import { putOnProbation, suspendMember } from "../helpers/gh";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
@@ -75,8 +76,7 @@ describe("importación del roster", () => {
   it("la fila de una persona en su primer semestre queda en error hasta recibir el aval para ese cargo", async () => {
     const termId = await seedTerm();
     const committeeId = await seedCommittee("a3");
-    const adminId = await seedMember("gh@eafit.edu.co");
-    await seedAppointment(adminId, termId, "VP_GH");
+    const adminId = await seedAppointee("gh@eafit.edu.co", termId, "VP_GH");
     const candidate = await seedMember("persona@eafit.edu.co");
     const file = rosterCsv([
       `Una;Persona;persona@eafit.edu.co;;Derecho;A3;${currentTermCode()};Activo;General de A3`,

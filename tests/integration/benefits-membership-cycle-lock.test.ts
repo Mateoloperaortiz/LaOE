@@ -18,7 +18,6 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import {
-  seedAppointment,
   seedCommittee,
   seedMember,
   seedMembership,
@@ -27,6 +26,8 @@ import {
   seedSanction,
   seedTerm,
 } from "../factories";
+import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { putOnProbation, suspendMember } from "../helpers/gh";
 import {
   firstThenSecond,
@@ -54,9 +55,8 @@ interface Scenario {
 /** Alguien activo, sin prueba ni sanción, en el semestre vigente. */
 async function activeMember(): Promise<Scenario> {
   const termId = await seedTerm();
-  const admin = { personId: await seedMember("admin.gh@eafit.edu.co"), ip: null };
   // Sanciona quien decide por la VP de Gestión Humana (ADR-196), no ADMIN.
-  await seedAppointment(admin.personId, termId, "VP_GH");
+  const admin = actor(await seedAppointee("admin.gh@eafit.edu.co", termId, "VP_GH"));
   const personId = await seedMember("activa@eafit.edu.co", { entryTermCode: "2026-1" });
   const committeeId = await seedCommittee("sintetico");
   return { termId, admin, personId, committeeId };

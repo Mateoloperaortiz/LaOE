@@ -6,6 +6,7 @@ import { APPOINTMENT_KINDS } from "@/modules/people";
 import { t, tLabels } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
 import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { approvalOf } from "../helpers/event-approvals";
 import { requestedNotices, writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -22,8 +23,7 @@ async function setup(withPresident = true) {
   const requesterId = await seedMember("fin.alcance@eafit.edu.co");
   const presidentId = await seedMember("presidencia.avales@eafit.edu.co");
   if (withPresident) await seedAppointment(presidentId, termId, "PRESIDENT");
-  const financeId = await seedMember("financiera.avales@eafit.edu.co");
-  await seedAppointment(financeId, termId, "VP_FINANCE");
+  const financeId = await seedAppointee("financiera.avales@eafit.edu.co", termId, "VP_FINANCE");
   const { id: approvalId } = await requestEventApprovalAs(actor(requesterId), {
     committeeId: pixel,
     title: "Evento sintético",

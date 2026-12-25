@@ -13,8 +13,9 @@ import { eventApprovalEntry } from "@/modules/finance/schema";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { auditLog } from "@/modules/system/schema";
 import { t, tLabels, tList } from "@/shared/copy";
-import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import { seedCommittee, seedMember, seedTerm } from "../factories";
 import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { approvalOf } from "../helpers/event-approvals";
 import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -36,8 +37,7 @@ async function setup() {
   const other = await seedCommittee("otro", "Otro comité");
   const requesterId = await seedMember("pide.vuelta@eafit.edu.co");
   const editorId = await seedMember("corrige.vuelta@eafit.edu.co");
-  const presidentId = await seedMember("presidencia.vuelta@eafit.edu.co");
-  await seedAppointment(presidentId, termId, "PRESIDENT");
+  const presidentId = await seedAppointee("presidencia.vuelta@eafit.edu.co", termId, "PRESIDENT");
   const { id: approvalId } = await requestEventApprovalAs(actor(requesterId), {
     committeeId: pixel,
     title: "Noche sintética",

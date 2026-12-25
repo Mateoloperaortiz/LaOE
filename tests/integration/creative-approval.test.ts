@@ -26,7 +26,9 @@ import { auditLog } from "@/modules/system/schema";
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t, tLabels } from "@/shared/copy";
 import { sha256 } from "../../scripts/lib/sha256";
-import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import { seedCommittee, seedMember, seedTerm } from "../factories";
+import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -61,10 +63,8 @@ async function stagePiece(personId: string, committeeId: string, channel: string
 it("la titular decide una sola vez y el comité recibe el motivo del rechazo", async () => {
   const term = await seedTerm("2026-2");
   const author = await seedMember("pieza-comite@eafit.edu.co");
-  const vp = await seedMember("pieza-vp@eafit.edu.co");
-  const president = await seedMember("pieza-presidencia@eafit.edu.co");
-  await seedAppointment(president, term, "PRESIDENT");
-  await seedAppointment(vp, term, "VP_COMMUNICATIONS");
+  const vp = await seedAppointee("pieza-vp@eafit.edu.co", term, "VP_COMMUNICATIONS");
+  const president = await seedAppointee("pieza-presidencia@eafit.edu.co", term, "PRESIDENT");
   const committeeId = await seedCommittee("piezas-teatro", "Teatro de prueba");
   const staged = await stagePiece(author, committeeId, "Canal del comité");
   await putObject(staged.signed.key, staged.bytes, "application/octet-stream");
@@ -125,8 +125,7 @@ it.each([
 ])("el comité publica manualmente una sola vez en el canal elegido (%s)", async (channel) => {
   const term = await seedTerm("2026-2");
   const author = { personId: await seedMember("afiche-comite@eafit.edu.co"), ip: null };
-  const substitute = { personId: await seedMember("afiche-suplente@eafit.edu.co"), ip: null };
-  await seedAppointment(substitute.personId, term, "PRESIDENT");
+  const substitute = actor(await seedAppointee("afiche-suplente@eafit.edu.co", term, "PRESIDENT"));
   const committeeId = await seedCommittee("canal-piezas", "Comité sintético");
   const other = await seedCommittee("otro-canal", "Otro comité");
   const { id, bytes, signed, input } = await stagePiece(author.personId, committeeId, channel);
@@ -261,8 +260,7 @@ async function uploadedPiece() {
   const term = await seedTerm("2026-2");
   const committeeId = await seedCommittee("pieza-cierre", "Teatro de cierre");
   const author = { personId: await seedMember("pieza-cierre@eafit.edu.co"), ip: null };
-  const vp = await seedMember("vp-pieza-cierre@eafit.edu.co");
-  await seedAppointment(vp, term, "VP_COMMUNICATIONS");
+  await seedAppointee("vp-pieza-cierre@eafit.edu.co", term, "VP_COMMUNICATIONS");
   const staged = await stagePiece(author.personId, committeeId, "Canal del comité");
   const archivedKey = `creatives/files/${staged.id}/${staged.input.file.digest}`;
   await putObject(staged.signed.key, staged.bytes, "application/octet-stream");

@@ -29,6 +29,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { openDraftBudget } from "../factories/open-budget";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -41,8 +42,10 @@ async function fixture() {
   const committeeId = await seedCommittee("teatro", "Teatro");
   const actor = { personId: await seedMember("finanzas@eafit.edu.co"), ip: null };
   const vp = { personId: await seedMember("vpfin@eafit.edu.co"), ip: null };
-  const president = { personId: await seedMember("presi@eafit.edu.co"), ip: null };
-  await seedAppointment(president.personId, termId, "PRESIDENT");
+  const president = {
+    personId: await seedAppointee("presi@eafit.edu.co", termId, "PRESIDENT"),
+    ip: null,
+  };
   return { termId, committeeId, actor, vp, president };
 }
 describe("avales de la VP Financiera", () => {

@@ -7,7 +7,8 @@ import {
   saveDirectoryEntryAs,
 } from "@/modules/crm";
 import { tList } from "@/shared/copy";
-import { seedAppointment, seedMediaAsset, seedMember, seedTerm } from "../factories";
+import { seedMediaAsset, seedMember, seedTerm } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { truncateAll } from "./db";
 
 // El directorio institucional (ADR-197): lo edita la Presidencia sobre las dependencias («Unidad
@@ -17,8 +18,11 @@ const rejections = tList("T-5143");
 
 async function setup() {
   const termId = await seedTerm();
-  const presidentId = await seedMember("presidencia.directorio@eafit.edu.co");
-  await seedAppointment(presidentId, termId, "PRESIDENT");
+  const presidentId = await seedAppointee(
+    "presidencia.directorio@eafit.edu.co",
+    termId,
+    "PRESIDENT",
+  );
   const memberId = await seedMember("miembro.directorio@eafit.edu.co");
   return {
     president: { personId: presidentId, ip: null },

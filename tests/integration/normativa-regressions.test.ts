@@ -20,6 +20,7 @@ import {
   seedMembershipTerm,
   seedTerm,
 } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { truncateAll } from "./db";
 
 describe("regresiones de la revisión normativa", () => {
@@ -120,9 +121,8 @@ describe("regresiones de la revisión normativa", () => {
 
   it("la prueba bloquea reconocimientos y horario preferencial, no el aval de evento; levantarla permite el beneficio", async () => {
     const termId = await seedTerm();
-    const personId = await seedMember("beneficio-sintetico@eafit.edu.co");
+    const personId = await seedAppointee("beneficio-sintetico@eafit.edu.co", termId, "PRESIDENT");
     const committeeId = await seedCommittee("sintetico");
-    await seedAppointment(personId, termId, "PRESIDENT");
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       setProbation(ctx, personId, termId, {
         committeeId,

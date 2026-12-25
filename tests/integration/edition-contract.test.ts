@@ -15,7 +15,6 @@ import { deleteObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { sha256 } from "../../scripts/lib/sha256";
 import {
-  seedAppointment,
   seedCommittee,
   seedEdition,
   seedEvent,
@@ -23,6 +22,8 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -36,8 +37,7 @@ it("solo Finanzas de la edición puede preparar, entregar y consultar sus tres P
   const other = await seedEdition(event, "noviembre", "Edición de noviembre");
   const committeeId = await seedCommittee("artes", "Artes");
   const owner = { personId: await seedMember("finanzas-macro@ensayo.example"), ip: null };
-  const vp = { personId: await seedMember("finanzas-vp@ensayo.example"), ip: null };
-  await seedAppointment(vp.personId, term, "VP_FINANCE");
+  const vp = actor(await seedAppointee("finanzas-vp@ensayo.example", term, "VP_FINANCE"));
   const wrong = await seedMember("finanzas-otra@ensayo.example");
   const appointmentId = await seedMacroeventDirector(owner.personId, term, editionId, "FINANZAS");
   await seedMacroeventDirector(wrong, term, other, "FINANZAS");

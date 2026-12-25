@@ -17,7 +17,8 @@ import {
 } from "@/modules/finance/schema";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
-import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import { seedCommittee, seedMember, seedTerm } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { seedOpenBudget } from "../factories/open-budget";
 import { holdTransaction, whileHeld } from "../helpers/locks";
 import { truncateAll } from "./db";
@@ -46,8 +47,11 @@ async function setup() {
     riskJustification: "Actividad de rutina, sin publicaciones sensibles",
   });
   // El aval lo decide la Presidencia por su cargo (ADR-195).
-  const presidentId = await seedMember("presidencia.movimientos@eafit.edu.co");
-  await seedAppointment(presidentId, await seedTerm(), "PRESIDENT");
+  const presidentId = await seedAppointee(
+    "presidencia.movimientos@eafit.edu.co",
+    await seedTerm(),
+    "PRESIDENT",
+  );
   await decideEventApprovalAs({ personId: presidentId, ip: null }, approvalId, {
     decision: "APPROVED",
   });

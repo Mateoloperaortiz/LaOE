@@ -5,6 +5,7 @@ import { SYSTEM_ACTOR } from "@/db/tx";
 import { boardComposition, seedWorkCommitteesAs } from "@/modules/permanence";
 import { workGroup } from "@/modules/permanence/schema";
 import { seedAppointment, seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { truncateAll } from "./db";
 
 // La junta del semestre y sus comités de trabajo (ADR-194): los seis cargos en el orden de los
@@ -33,8 +34,7 @@ describe("la junta del semestre", () => {
     ] as const;
     const people = new Map<string, string>();
     for (const [kind, email] of positions) {
-      const personId = await seedMember(email);
-      await seedAppointment(personId, termId, kind);
+      const personId = await seedAppointee(email, termId, kind);
       people.set(kind, personId);
     }
     await seedWorkCommitteesAs(SYSTEM_ACTOR, termId);
@@ -70,17 +70,14 @@ describe("la junta del semestre", () => {
 
   it("marca el cargo vacante, la titular en licencia y cada comité que no está al día", async () => {
     const termId = await seedTerm();
-    const president = await seedMember("presidencia.revisar@eafit.edu.co");
-    await seedAppointment(president, termId, "PRESIDENT");
+    await seedAppointee("presidencia.revisar@eafit.edu.co", termId, "PRESIDENT");
     const gh = await seedPerson("gestion.licencia@eafit.edu.co");
     await seedMembership(gh, termId, "ON_LEAVE");
     await seedAppointment(gh, termId, "VP_GH");
-    const relations = await seedMember("relaciones.revisar@eafit.edu.co");
-    await seedAppointment(relations, termId, "VP_PUBLIC_RELATIONS");
+    await seedAppointee("relaciones.revisar@eafit.edu.co", termId, "VP_PUBLIC_RELATIONS");
     await seedWorkCommitteesAs(SYSTEM_ACTOR, termId);
     // La VP de Comunicaciones llega después de sembrar: el CCM quedó sin líder.
-    const communications = await seedMember("comunicaciones.tarde@eafit.edu.co");
-    await seedAppointment(communications, termId, "VP_COMMUNICATIONS");
+    await seedAppointee("comunicaciones.tarde@eafit.edu.co", termId, "VP_COMMUNICATIONS");
     // Al CAE lo lidera alguien que no tiene el cargo, y el CAF nunca se creó.
     const other = await seedMember("otra.persona@eafit.edu.co");
     await getDb()

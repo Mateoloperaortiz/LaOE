@@ -20,6 +20,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { ghActor } from "../helpers/gh";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -99,8 +100,11 @@ describe("aval de postulación a la mesa", () => {
   });
   it("la Presidencia suple la vacante y una postulación rechazada puede presentarse de nuevo", async () => {
     const { actor, input } = await setup();
-    const president = await seedMember("presidencia.prueba@eafit.edu.co");
-    await seedAppointment(president, input.termId, "PRESIDENT");
+    const president = await seedAppointee(
+      "presidencia.prueba@eafit.edu.co",
+      input.termId,
+      "PRESIDENT",
+    );
     const { id } = await requestCandidacyAs(actor, input);
     await decideCandidacyAs({ personId: president, ip: null }, id, {
       decision: "REJECTED",

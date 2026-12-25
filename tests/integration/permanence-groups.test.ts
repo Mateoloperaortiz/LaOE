@@ -14,7 +14,8 @@ import {
   setEvaluatorsAs,
 } from "@/modules/permanence";
 import { t } from "@/shared/copy";
-import { seedAppointment, seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
+import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { pendingEvents } from "../helpers/records";
 import { seedWorkCommittees } from "../helpers/work-committees";
 import { truncateAll } from "./db";
@@ -42,10 +43,8 @@ describe("grupos de trabajo", () => {
 
   it("siembra los siete comités de trabajo con el líder de su cargo y no los repite", async () => {
     const termId = await seedTerm();
-    const president = await seedMember("presi@eafit.edu.co");
-    const vpGh = await seedMember("vpgh@eafit.edu.co");
-    await seedAppointment(president, termId, "PRESIDENT");
-    await seedAppointment(vpGh, termId, "VP_GH");
+    const president = await seedAppointee("presi@eafit.edu.co", termId, "PRESIDENT");
+    const vpGh = await seedAppointee("vpgh@eafit.edu.co", termId, "VP_GH");
     expect(await seedWorkCommitteesAs(SYSTEM_ACTOR, termId)).toBe(7);
     expect(await seedWorkCommitteesAs(SYSTEM_ACTOR, termId)).toBe(0);
     const { rows, total } = await listGroups({

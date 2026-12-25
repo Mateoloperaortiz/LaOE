@@ -19,13 +19,9 @@ import {
   membershipTerm,
   person,
 } from "@/modules/people/schema";
-import {
-  seedAppointment,
-  seedCommittee,
-  seedMember,
-  seedMembershipTerm,
-  seedTerm,
-} from "../factories";
+import { seedCommittee, seedMember, seedMembershipTerm, seedTerm } from "../factories";
+import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { copyPattern } from "../helpers/copy";
 import { putOnProbation, suspendMember } from "../helpers/gh";
 import {
@@ -66,8 +62,7 @@ async function scenario() {
   const termId = await seedTerm();
   await seedTerm(ENTRY_TERM);
   await seedCommittee("a3");
-  const admin: Admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
-  await seedAppointment(admin.personId, termId, "VP_GH");
+  const admin: Admin = actor(await seedAppointee("admin.roster@eafit.edu.co", termId, "VP_GH"));
   const one = await seedVeteranWithEmail("prueba.una@eafit.edu.co");
   const other = await seedVeteranWithEmail("prueba.otra@eafit.edu.co");
   // La importación toma los consultivos de menor a mayor `id` (ADR-122). En el de la de menor `id`
@@ -129,8 +124,7 @@ async function newGeneralScenario() {
   const termId = await seedTerm();
   await seedTerm(ENTRY_TERM);
   const committeeId = await seedCommittee("a3");
-  const admin: Admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
-  await seedAppointment(admin.personId, termId, "VP_GH");
+  const admin: Admin = actor(await seedAppointee("admin.roster@eafit.edu.co", termId, "VP_GH"));
   const member = await seedVeteranWithEmail("prueba.una@eafit.edu.co");
   const expelledId = await seedMember("prueba.vieja@eafit.edu.co");
   await endMembershipAs(admin, expelledId, {

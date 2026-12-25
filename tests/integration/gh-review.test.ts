@@ -4,7 +4,9 @@ import { closeDb, getDb } from "@/db/client";
 import { APPOINTMENT_KINDS, getGhReviewRubric, saveGhReviewRubricAs } from "@/modules/people";
 import { auditLog } from "@/modules/system/schema";
 import { t, tLabels } from "@/shared/copy";
-import { seedAppointment, seedMember, seedPermission, seedTerm } from "../factories";
+import { seedMember, seedPermission, seedTerm } from "../factories";
+import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { ghActor } from "../helpers/gh";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -17,8 +19,7 @@ describe("Rúbricas de avales por cargo vigente (ADR-221)", () => {
 
   it("autoriza a la Presidencia solo en suplencia y nunca por ADMIN", async () => {
     const term = await seedTerm();
-    const president = { personId: await seedMember("presidencia@ensayo.example"), ip: null };
-    await seedAppointment(president.personId, term, "PRESIDENT");
+    const president = actor(await seedAppointee("presidencia@ensayo.example", term, "PRESIDENT"));
     const admin = { personId: await seedMember("admin@ensayo.example"), ip: null };
     await seedPermission(admin.personId, "ADMIN");
     const created = await saveGhReviewRubricAs(president, first);

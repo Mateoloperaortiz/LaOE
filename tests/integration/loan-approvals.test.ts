@@ -14,7 +14,6 @@ import {
 import { APPOINTMENT_KINDS, listLogisticsSources } from "@/modules/people";
 import { t, tLabels } from "@/shared/copy";
 import {
-  seedAppointment,
   seedApprovedBudgetEvent,
   seedCommittee,
   seedCommitteeMembership,
@@ -25,6 +24,7 @@ import {
   seedTerm,
 } from "../factories";
 import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { truncateAll } from "./db";
 
 const now = new Date("2026-09-16T15:00:00Z");
@@ -37,11 +37,9 @@ afterEach(() => vi.useRealTimers());
 afterAll(closeDb);
 it("la misma autorización permite reservar solo el saldo y el rechazo no habilita materiales", async () => {
   const term = await seedTerm("2026-2");
-  const vp = await seedMember("admin-bodega@eafit.edu.co");
-  const president = await seedMember("pres-bodega@eafit.edu.co");
+  const vp = await seedAppointee("admin-bodega@eafit.edu.co", term, "VP_ADMIN");
+  const president = await seedAppointee("pres-bodega@eafit.edu.co", term, "PRESIDENT");
   const director = await seedMember("logistica-bodega@eafit.edu.co");
-  await seedAppointment(vp, term, "VP_ADMIN");
-  await seedAppointment(president, term, "PRESIDENT");
   const committee = await seedCommittee("almacen-prueba");
   await seedCommitteeMembership(director, committee, term, "LOGISTICA");
   const [source] = await listLogisticsSources(director);
@@ -123,9 +121,8 @@ it("la misma autorización permite reservar solo el saldo y el rechazo no habili
 
 it("la Presidencia suplente puede avalar un macroevento tardío con respaldo; el plazo corre desde el cierre", async () => {
   const term = await seedTerm("2026-2");
-  const president = await seedMember("aval-suplente@eafit.edu.co");
+  const president = await seedAppointee("aval-suplente@eafit.edu.co", term, "PRESIDENT");
   const director = await seedMember("aval-macro@eafit.edu.co");
-  await seedAppointment(president, term, "PRESIDENT");
   const edition = await seedEdition(
     await seedEvent("inventiva", "Inventiva"),
     "turno",
@@ -187,9 +184,8 @@ it("la Presidencia suplente puede avalar un macroevento tardío con respaldo; el
 
 it("la reserva se abre al aprobar la lista incluso a más de 15 días del evento, y la solicitud tardía sigue pidiendo motivo", async () => {
   const term = await seedTerm("2026-2");
-  const vp = await seedMember("vp-anticipada@eafit.edu.co");
+  const vp = await seedAppointee("vp-anticipada@eafit.edu.co", term, "VP_ADMIN");
   const director = await seedMember("logistica-anticipada@eafit.edu.co");
-  await seedAppointment(vp, term, "VP_ADMIN");
   const committee = await seedCommittee("anticipada-prueba");
   await seedCommitteeMembership(director, committee, term, "LOGISTICA");
   const [source] = await listLogisticsSources(director);
