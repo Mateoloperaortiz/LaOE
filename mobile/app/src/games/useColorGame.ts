@@ -9,6 +9,7 @@ import { useIsFocused } from "@react-navigation/native";
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
+import { onForeground } from "../appState";
 import { t } from "../copy";
 import { colorError } from "./errors";
 import { useGame } from "./game";
@@ -63,12 +64,10 @@ function useWatch(key: string | null) {
       tick();
     }
     if (AppState.currentState === "active") resume();
-    const sub = AppState.addEventListener("change", (state) =>
-      state === "active" ? resume() : pause(),
-    );
+    const unsubscribe = onForeground(resume, pause);
     return () => {
       pause();
-      sub.remove();
+      unsubscribe();
     };
   }, [key, focused]);
   return { seconds, watched: watched === key };

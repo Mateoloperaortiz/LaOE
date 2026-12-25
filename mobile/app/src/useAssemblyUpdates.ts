@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import { ApiError, watchAssembly } from "./api";
+import { onForeground } from "./appState";
 
 export function useAssemblyUpdates(path: string, focused: boolean, refresh: () => void) {
   useEffect(() => {
@@ -41,12 +42,10 @@ export function useAssemblyUpdates(path: string, focused: boolean, refresh: () =
         });
     }
     start();
-    const listener = AppState.addEventListener("change", (state) =>
-      state === "active" ? start() : stop(),
-    );
+    const unsubscribe = onForeground(start, stop);
     return () => {
       stop();
-      listener.remove();
+      unsubscribe();
     };
   }, [path, focused, refresh]);
 }
