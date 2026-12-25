@@ -46,7 +46,14 @@ const RESULT_CODES: readonly CheckInResultCode[] = [
 
 type CheckInView =
   | { kind: "message"; text: string; success?: boolean; points?: number }
-  | { kind: "form"; needsCode: boolean; codeError: string | null; boosterError: string | null };
+  | {
+      kind: "form";
+      needsCode: boolean;
+      codeError: string | null;
+      boosterError: string | null;
+    };
+
+export type CheckIn = Awaited<ReturnType<typeof checkInView>>;
 
 function existingView(existing: CheckInRow): CheckInView {
   if (
@@ -75,9 +82,8 @@ function existingView(existing: CheckInRow): CheckInView {
 }
 
 /**
- * El `r` de la dirección elige el texto de una asistencia que existe y que dice lo mismo (ADR-120).
- * La action redirige con él recién escrita la fila, pero cualquiera con sesión lo puede escribir a
- * mano: sin asistencia, o con una en otro estado, no pinta nada y decide la fila.
+ * El `r` de la dirección elige el texto de una asistencia que existe y dice lo mismo (ADR-120): como
+ * cualquiera lo puede escribir a mano, sin una fila que lo respalde no pinta nada.
  */
 function resultView(
   result: CheckInResultCode,
@@ -89,10 +95,7 @@ function resultView(
   return success && existing?.status === success.status ? success.view(points) : null;
 }
 
-/**
- * Los resultados que anuncian un registro, cada uno con el estado de la asistencia que lo respalda y
- * lo que pinta con ella. Es la única lista: sin esa fila no pintan nada ni cuentan para lo que sigue.
- */
+/** Los resultados que anuncian un registro, con el estado de la asistencia que respalda a cada uno. */
 const SUCCESS_VIEWS: Partial<
   Record<CheckInResultCode, { status: CheckInRow["status"]; view: (points: number) => CheckInView }>
 > = {
@@ -122,7 +125,6 @@ const SUCCESS_VIEWS: Partial<
  */
 const notEligibleText = () => t("T-3269");
 
-/** El texto de cada motivo por el que el registro propio no procede. */
 function denialText(denial: SelfCheckInEligibilityDenial, row: OccasionRow): string {
   switch (denial) {
     case "DRAFT":
@@ -176,6 +178,34 @@ export async function resolveOccasion(publicId: string) {
   return alias ? getOccasion(alias.targetId) : null;
 }
 
+function boosterName(kind: BoosterKind): string {
+  return tLabels("T-2451", BOOSTER_KINDS)[kind] ?? kind;
+}
+
+/**
+ * El selector de booster (ADR-067): solo en ocasiones voluntarias con puntos y con la gamificación
+ * activa. `appliedId` es el que acaba de aplicarse, para nombrarlo en el aviso.
+ */
+async function boosterChoices(
+  actor: Actor,
+  row: OccasionRow,
+  offersForm: boolean,
+  appliedId: string,
+) {
+  const eligible =
+    isVoluntaryOccasion(row) && row.points > 0 && (await loadGamificationSettings()).enabled;
+  const boosters =
+    eligible && (offersForm || appliedId) ? await listBoostersFor(actor.personId) : [];
+  const targetsRow = ({ target }: BoosterView) =>
+    target?.kind === "OCCASION" && target.id === row.id;
+  const selectable = boosters.filter((item) => item.state === "AVAILABLE");
+  return {
+    selectable,
+    targeted: selectable.find(targetsRow),
+    applied: boosters.find((item) => item.id === appliedId && targetsRow(item)),
+  };
+}
+
 export async function checkInView(
   actor: Actor,
   row: OccasionRow,
@@ -190,65 +220,38 @@ export async function checkInView(
     getTerm(row.termId),
   ]);
   const now = new Date();
-  const excuseState =
-    existing?.attendanceExtent === "PARTIAL"
-      ? (await listExcuseStates({ personId: actor.personId })).find(
-          (item) => item.occasionId === row.id,
-        )
-      : undefined;
-  const offerExcuse =
-    existing?.attendanceExtent === "PARTIAL" &&
-    canRequestExcuse(existing) &&
-    excuseState?.status !== "PENDING";
+  const partial = existing?.attendanceExtent === "PARTIAL";
+  const excuseState = partial
+    ? (await listExcuseStates({ personId: actor.personId })).find(
+        (item) => item.occasionId === row.id,
+      )
+    : undefined;
+  const offerExcuse = partial && canRequestExcuse(existing) && excuseState?.status !== "PENDING";
   const fresh = claimed ? resultView(claimed, existing, row.points) : null;
   // Un resultado de éxito que la fila no respalda no cuenta para nada de lo que sigue.
   const result = claimed && SUCCESS_VIEWS[claimed] && !fresh ? null : claimed;
-  const view: CheckInView =
+  const view =
     fresh ??
     (existing
       ? existingView(existing)
-      : occasionView(
-          row,
-          term?.pointsClosedAt !== null && term?.pointsClosedAt !== undefined,
-          membership,
-          now,
-          result,
-        ));
+      : occasionView(row, Boolean(term?.pointsClosedAt), membership, now, result));
   if (view.kind === "form" && result === "booster") {
     view.boosterError = message || tList("T-2466")[3];
   }
-
-  // Selector de booster (ADR-067): solo en ocasiones voluntarias con puntos y con la gamificación
-  // activa; el `b` del redirect resuelve el nombre para el aviso de aplicado.
-  const boosterEligible =
-    isVoluntaryOccasion(row) && row.points > 0 && (await loadGamificationSettings()).enabled;
-  const appliedBoosterId = result && result !== "booster" ? appliedId : "";
-  const boosters: BoosterView[] =
-    boosterEligible && (view.kind === "form" || appliedBoosterId)
-      ? await listBoostersFor(actor.personId)
-      : [];
-  const selectable = boosters.filter((item) => item.state === "AVAILABLE");
-  const targeted = selectable.find(
-    (item) => item.target?.kind === "OCCASION" && item.target.id === row.id,
+  const boosters = await boosterChoices(
+    actor,
+    row,
+    view.kind === "form",
+    result && result !== "booster" ? appliedId : "",
   );
-  const applied = boosters.find(
-    (item) =>
-      item.id === appliedBoosterId && item.target?.kind === "OCCASION" && item.target.id === row.id,
-  );
-  const boosterNames = tLabels("T-2451", BOOSTER_KINDS);
-  const boosterName = (kind: BoosterKind) => boosterNames[kind] ?? kind;
-  const selectorLabels = tList("T-2578");
-
   return {
     existing,
     excuseState,
     offerExcuse,
     result,
     view,
-    selectable,
-    targeted,
-    applied,
+    ...boosters,
     boosterName,
-    selectorLabels,
+    selectorLabels: tList("T-2578"),
   };
 }
