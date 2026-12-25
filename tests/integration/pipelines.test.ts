@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { setMailTransportsForTests } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
@@ -37,7 +37,7 @@ import {
 } from "../factories";
 import { mailInto } from "../helpers/comms";
 import { copyPattern, itemPattern } from "../helpers/copy";
-import { holdCommand, waitingOn, whileHeld } from "../helpers/locks";
+import { heldThenSettled, holdCommand, outcome, whileHeld } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -222,16 +222,8 @@ describe("pipelines y tarjetas", () => {
 
     // La marca entra primero y no ha confirmado: mover espera y lee la marca nueva.
     const marking = await holdCommand(admin, (ctx) => saveStage(ctx, pipe.id, proposal, won));
-    const moving = moveCardAs(admin, arriving, proposal);
-    try {
-      await vi.waitFor(async () => expect(await waitingOn(marking.pid)).toBeGreaterThan(0), {
-        timeout: 5_000,
-      });
-    } finally {
-      marking.release();
-      await marking.done;
-      await moving;
-    }
+    const arrival = await heldThenSettled(marking, () => moveCardAs(admin, arriving, proposal));
+    expect([arrival.during, outcome(arrival.after)]).toEqual(["hizo cola", "ok"]);
     expect(await closedAtOf(arriving)).toBeInstanceOf(Date);
 
     // Al revés: mover entra primero y no ha confirmado. Desmarcar espera y reabre también a la recién llegada.
@@ -239,16 +231,10 @@ describe("pipelines y tarjetas", () => {
       personId: await seedPerson("otra.llega@example.com"),
     });
     const held = await holdCommand(admin, (ctx) => moveCard(ctx, other, proposal));
-    const unmarking = saveStageAs(admin, pipe.id, proposal, { ...won, isWon: false });
-    try {
-      await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBeGreaterThan(0), {
-        timeout: 5_000,
-      });
-    } finally {
-      held.release();
-      await held.done;
-      await unmarking;
-    }
+    const unmarked = await heldThenSettled(held, () =>
+      saveStageAs(admin, pipe.id, proposal, { ...won, isWon: false }),
+    );
+    expect([unmarked.during, outcome(unmarked.after)]).toEqual(["hizo cola", "ok"]);
     expect(await closedAtOf(other)).toBeNull();
     expect(await closedAtOf(arriving)).toBeNull();
   });

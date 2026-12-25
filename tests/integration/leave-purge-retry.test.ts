@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { membershipChanged } from "@/domain-events/people";
 import {
@@ -40,7 +40,7 @@ import {
   seedTerm,
 } from "../factories";
 import { fcmEndpoint, flakyNeighbour, subscribeDevice } from "../helpers/comms";
-import { holdCommand, waitingOn } from "../helpers/locks";
+import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -167,19 +167,23 @@ const NOTHING = {
   surveyInvites: 0,
 };
 
-/** La baja corrió en los cinco módulos antes de que fallara el vecino: el evento queda en reintento. */
-async function sceneWithLeaveToRetry() {
-  const who = await scene();
-  await equip(who);
+/** La baja borra en los cinco módulos y después falla el vecino: el evento queda en reintento. */
+async function leaveAndFail(who: Scene): Promise<void> {
   await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
   neighbour.failures = 1;
   await drainOutbox({ expectFailures: [membershipChanged] });
+}
+
+async function sceneWithLeaveToRetry() {
+  const who = await scene();
+  await equip(who);
+  await leaveAndFail(who);
   expect(await holdings(who.personId)).toEqual(NOTHING);
   return who;
 }
 
 /** GH corrige la baja y la persona vuelve a recibir todo lo que tenía. */
-async function comeBack(who: Awaited<ReturnType<typeof scene>>): Promise<void> {
+async function comeBack(who: Scene): Promise<void> {
   await reactivateMembershipAs({ personId: who.board, ip: null }, who.personId, {
     reason: "Fue un error",
   });
@@ -188,9 +192,7 @@ async function comeBack(who: Awaited<ReturnType<typeof scene>>): Promise<void> {
 
 describe("los borrados de la baja toleran el reintento", () => {
   beforeAll(() => {
-    // Un vecino de los cinco módulos en el evento de membresía. Importar el drenado ya registró sus
-    // handlers, así que este queda al final de la cadena: falla después de que todos borraron, como
-    // podría fallar permanence o wallet, que escuchan el mismo evento.
+    // Falla después de que los cinco borraron, como podría fallar permanence o wallet.
     neighbour.listen(membershipChanged);
   });
   beforeEach(async () => {
@@ -266,9 +268,7 @@ describe("los borrados de la baja toleran el reintento", () => {
 
   it("una baja nueva después del alta trae su propio evento: lo que el evento atrasado no borró se lo lleva ese", async () => {
     const who = await scene();
-    await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
-    neighbour.failures = 1;
-    await drainOutbox({ expectFailures: [membershipChanged] });
+    await leaveAndFail(who);
     await comeBack(who);
     await drainOutbox({ expectFailures: [membershipChanged] });
     expect(await holdings(who.personId)).toEqual(EVERYTHING);
@@ -293,9 +293,7 @@ describe("los borrados de la baja toleran el reintento", () => {
   it("una baja que se reintenta después del alta no le cierra la sesión a quien ya volvió a entrar", async () => {
     const who = await scene();
     await openSession(who.personId);
-    await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
-    neighbour.failures = 1;
-    await drainOutbox({ expectFailures: [membershipChanged] });
+    await leaveAndFail(who);
     // Con la baja vigente, el primer intento cerró la sesión de antes.
     expect(await sessionIdsOf(who.personId)).toEqual([]);
 
@@ -312,9 +310,7 @@ describe("los borrados de la baja toleran el reintento", () => {
 
   it("mientras la baja siga vigente su reintento sigue cerrando sesiones, también la que apareció entre los dos intentos", async () => {
     const who = await scene();
-    await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
-    neighbour.failures = 1;
-    await drainOutbox({ expectFailures: [membershipChanged] });
+    await leaveAndFail(who);
     await openSession(who.personId);
 
     await drainOutbox({ now: afterBackoff() });
@@ -332,17 +328,10 @@ describe("los borrados de la baja toleran el reintento", () => {
     const held = await holdCommand({ personId: who.board, ip: null }, (ctx) =>
       reactivateMembership(ctx, who.personId, { reason: "Fue un error" }),
     );
-    const draining = drainOutbox();
-    try {
-      // Quien decide el borrado hace cola detrás del alta: no lee la membresía de antes.
-      await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBeGreaterThan(0), {
-        timeout: 5_000,
-      });
-    } finally {
-      held.release();
-      await held.done;
-    }
-    await draining;
+    // Quien decide el borrado hace cola detrás del alta: no lee la membresía de antes.
+    const { during, after } = await heldThenSettled(held, () => drainOutbox());
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe("ok");
 
     // Sin época en estas tablas lo anterior a la baja no se distingue de lo posterior al alta: con
     // la persona adentro no se borra nada. Si eso está bien es la decisión abierta 44.

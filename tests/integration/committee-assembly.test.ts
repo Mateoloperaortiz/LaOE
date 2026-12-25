@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
@@ -37,7 +37,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
-import { holdCommand, waitingOn } from "../helpers/locks";
+import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -333,25 +333,20 @@ describe("representación en la asamblea", () => {
   )("si %s entra primero, el nombramiento que hacía cola responde que la persona no es elegible", async (_caso, cerrar) => {
     const salida = await porNombrar();
     const held = await holdCommand(salida.gh, (ctx) => cerrar(ctx, salida));
-    const nombramiento = setRepresentativeAs(salida.gh, {
-      committeeId: salida.a3,
-      termId: salida.termId,
-      role: "TITULAR",
-      personId: salida.titular,
-    }).then(
-      () => "nombrada",
-      (error: unknown) => error,
+    const { during, after } = await heldThenSettled(held, () =>
+      setRepresentativeAs(salida.gh, {
+        committeeId: salida.a3,
+        termId: salida.termId,
+        role: "TITULAR",
+        personId: salida.titular,
+      }),
     );
-    try {
-      await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBeGreaterThan(0), {
-        timeout: 5_000,
-      });
-    } finally {
-      held.release();
-      await held.done;
-    }
 
-    expect(await nombramiento).toEqual(new DomainError(t("T-2255"), "personId"));
+    expect(during).toBe("hizo cola");
+    expect(after).toEqual({
+      status: "rejected",
+      reason: new DomainError(t("T-2255"), "personId"),
+    });
     expect(await sigueEnElComite(salida)).toBe(false);
     expect(await listRepresentatives(salida.termId, salida.a3)).toEqual([]);
   });
@@ -368,16 +363,10 @@ describe("representación en la asamblea", () => {
         personId: salida.titular,
       }),
     );
-    const cierre = cerrarAs(salida);
-    try {
-      await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBeGreaterThan(0), {
-        timeout: 5_000,
-      });
-    } finally {
-      held.release();
-      await held.done;
-    }
-    await cierre;
+    const { during, after } = await heldThenSettled(held, () => cerrarAs(salida));
+
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe("ok");
 
     expect(await sigueEnElComite(salida)).toBe(false);
     expect(await listRepresentatives(salida.termId, salida.a3)).toEqual([]);

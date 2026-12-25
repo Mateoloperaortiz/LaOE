@@ -33,6 +33,7 @@ import { t, tLabels } from "@/shared/copy";
 import { seedChallenge, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import {
+  firstThenSecond,
   heldThenSettled,
   holdCommand,
   holdTerm,
@@ -190,25 +191,13 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
         .where(eq(checkIn.id, attendance.checkInId))
         .for("no key update"),
     );
-    const excusing = decideRequestAs(f.other, requestId, { decision: "APPROVED" });
-    void excusing.catch(() => undefined);
-    let approving: Promise<unknown> | undefined;
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      approving = decideInOwnOccasion(f.admin, {
-        checkInId: attendance.checkInId,
-        decision: "APPROVE",
-      });
-      void approving.catch(() => undefined);
-      await expect.poll(() => waitingForLock()).toBe(2);
-      held.release();
-      await held.done;
-      await excusing;
-      await expect(approving).rejects.toThrow(notApplicable("EXCUSED"));
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, excusing, approving]);
-    }
+    const [excused, approved] = await firstThenSecond(
+      held,
+      () => decideRequestAs(f.other, requestId, { decision: "APPROVED" }),
+      () => decideInOwnOccasion(f.admin, { checkInId: attendance.checkInId, decision: "APPROVE" }),
+    );
+    expect(outcome(excused)).toBe("ok");
+    expect(outcome(approved)).toBe(notApplicable("EXCUSED"));
 
     expect((await findCheckIn(occasion.id, personId))?.status).toBe("EXCUSED");
     expect(await balanceFor(personId, f.termId)).toBe(0);
@@ -466,22 +455,13 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
     const last = ordered[1]?.id ?? "";
     // Con el reto retenido, el lote se detiene después de aprobar la primera y encolar el recálculo.
     const held = await holdPresentialChallenge(occasion.id);
-    const batch = decideManyAs(f.admin, occasion.id, [two.checkInId, one.checkInId], "APPROVE");
-    void batch.catch(() => undefined);
-    let single: Promise<void> = Promise.resolve();
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      single = decideInOwnOccasion(f.other, { checkInId: last, decision: "APPROVE" });
-      void single.catch(() => undefined);
-      await expect.poll(waitingForLock).toBe(2);
-      held.release();
-      await held.done;
-      expect(await batch).toBe(2);
-      await expect(single).rejects.toThrow(notApplicable("APPROVED"));
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, batch, single]);
-    }
+    const [batch, single] = await firstThenSecond(
+      held,
+      () => decideManyAs(f.admin, occasion.id, [two.checkInId, one.checkInId], "APPROVE"),
+      () => decideInOwnOccasion(f.other, { checkInId: last, decision: "APPROVE" }),
+    );
+    expect(batch).toEqual({ status: "fulfilled", value: 2 });
+    expect(outcome(single)).toBe(notApplicable("APPROVED"));
     expect(await listCheckIns(occasion.id, ["APPROVED"])).toHaveLength(2);
     expect(await balanceFor(one.personId, f.termId)).toBe(POINTS);
     expect(await balanceFor(two.personId, f.termId)).toBe(POINTS);

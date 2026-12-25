@@ -42,6 +42,8 @@ import { copyPattern, itemPattern } from "../helpers/copy";
 import {
   backendPid,
   deferred,
+  firstThenSecond,
+  heldThenSettled,
   holdCommand,
   holdTerm,
   holdTransaction,
@@ -432,24 +434,16 @@ describe("cierre de permanencia", () => {
     await runCommand(SYSTEM_ACTOR, (ctx) => closeTermPoints(ctx, termId));
     await confirmAllProposedAs(GH, termId);
     const held = await holdTerm(termId);
-    const closing = closeTermPermanenceAs(GH, termId);
-    void closing.catch(() => undefined);
-    let recompute: Promise<number> = Promise.resolve(0);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      recompute = recomputeSnapshots(termId);
-      void recompute.catch(() => undefined);
-      // Hace cola por el candado del término, que el cierre tomó antes de tocar nada (ADR-116).
-      await expect.poll(waitingForLock).toBe(2);
-      held.release();
-      await held.done;
-      await closing;
-      // Cuando le toca, el término ya cerró: no escribe ninguna fila.
-      expect(await recompute).toBe(0);
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, closing, recompute]);
-    }
+    // El recálculo hace cola por el candado del término, que el cierre tomó antes de tocar nada
+    // (ADR-116).
+    const [closed, recomputed] = await firstThenSecond(
+      held,
+      () => closeTermPermanenceAs(GH, termId),
+      () => recomputeSnapshots(termId),
+    );
+    expect(outcome(closed)).toBe("ok");
+    // Cuando le toca, el término ya cerró: no escribe ninguna fila.
+    expect(recomputed).toEqual({ status: "fulfilled", value: 0 });
     const frozen = await listSnapshots(termId);
     expect(frozen).toHaveLength(3);
     for (const snapshot of frozen) expect(snapshot.frozenAt).toBeInstanceOf(Date);
@@ -676,24 +670,16 @@ describe("cierre de permanencia", () => {
     const first = new Date("2025-01-10T15:00:00Z");
     const later = new Date("2025-01-10T15:00:05Z");
     const held = await holdCommand(GH, (ctx) => closeTermPermanence(ctx, termId, first));
-    const second = runCommand(GH, (ctx) => closeTermPermanence(ctx, termId, later));
-    void second.catch(() => undefined);
-    let settled: PromiseSettledResult<unknown>[] = [];
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      held.release();
-      await held.done;
-    } finally {
-      held.release();
-      settled = await Promise.allSettled([second, held.done]);
-    }
-    const [result] = settled;
-    if (!result) throw new Error("sin resultado");
+    const { during, after } = await heldThenSettled(held, () =>
+      runCommand(GH, (ctx) => closeTermPermanence(ctx, termId, later)),
+    );
     expect({
-      second: outcome(result),
+      during,
+      second: outcome(after),
       closedAt: (await getTerm(termId))?.permanenceClosedAt?.toISOString(),
       audits: await closingAudits(termId),
     }).toEqual({
+      during: "hizo cola",
       second: expect.stringMatching(copyPattern("T-808")),
       closedAt: first.toISOString(),
       audits: 1,

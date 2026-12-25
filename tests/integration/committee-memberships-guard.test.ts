@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { endMembershipAs, setCommitteeMembershipsAs } from "@/modules/people";
 import { setCommitteeMemberships } from "@/modules/people/domain/committee-memberships";
@@ -15,7 +15,7 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
-import { holdCommand, waitingOn } from "../helpers/locks";
+import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { truncateAll } from "./db";
 
 // Solo quien tiene una membresía vigente cambia de comités (ADR-118; DT-209 b): una baja cierra
@@ -93,22 +93,15 @@ describe("cambiar los comités exige una membresía vigente", () => {
   it("si la baja entra primero, el cambio de comités que hacía cola responde el error", async () => {
     const { termId, a3, gh, personId } = await scene();
     const held = await holdCommand(gh, (ctx) => endMembership(ctx, personId, LEAVING));
-    const saving = setCommitteeMembershipsAs(gh, personId, termId, [
-      { committeeId: a3, roleCode: "GENERAL" },
-    ]).then(
-      () => "guardado",
-      (error: unknown) => error,
+    const { during, after } = await heldThenSettled(held, () =>
+      setCommitteeMembershipsAs(gh, personId, termId, [{ committeeId: a3, roleCode: "GENERAL" }]),
     );
-    try {
-      await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBeGreaterThan(0), {
-        timeout: 5_000,
-      });
-    } finally {
-      held.release();
-      await held.done;
-    }
 
-    expect(await saving).toEqual(new DomainError(t("T-3246"), "committeeId"));
+    expect(during).toBe("hizo cola");
+    expect(after).toEqual({
+      status: "rejected",
+      reason: new DomainError(t("T-3246"), "committeeId"),
+    });
     expect(await liveCommittees(personId)).toEqual([]);
     expect(await liveRoles(personId)).toEqual([]);
   });
@@ -121,17 +114,12 @@ describe("cambiar los comités exige una membresía vigente", () => {
         { committeeId: pixel },
       ]),
     );
-    const leaving = endMembershipAs(gh, personId, LEAVING);
-    try {
-      await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBeGreaterThan(0), {
-        timeout: 5_000,
-      });
-    } finally {
-      held.release();
-      await held.done;
-    }
-    await leaving;
+    const { during, after } = await heldThenSettled(held, () =>
+      endMembershipAs(gh, personId, LEAVING),
+    );
 
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe("ok");
     const [fila] = await getDb()
       .select({ status: membership.status })
       .from(membership)

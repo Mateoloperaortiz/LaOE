@@ -31,7 +31,6 @@ import {
 import { setConfig } from "@/modules/system";
 import { type MailMessage, QuotaExceededError } from "@/shared/adapters/mail";
 import { t } from "@/shared/copy";
-import { withTimeout } from "@/shared/lib/timeout";
 import { seedMember, seedSentEmails } from "../factories";
 import {
   mailGate,
@@ -45,7 +44,15 @@ import {
   untilHeld,
 } from "../helpers/campaigns";
 import { type MailAccept, mailInto } from "../helpers/comms";
-import { deferred, type Held, holdTransaction } from "../helpers/locks";
+import {
+  deferred,
+  firstThenSecond,
+  type Held,
+  holdTransaction,
+  outcome,
+  queuedForLock,
+  queuedWhile,
+} from "../helpers/locks";
 import { captureLogs, expectNoEmail, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
@@ -392,19 +399,16 @@ describe("el lote de una campaña, tal como es hoy", () => {
     const row = await holdTransaction((tx) =>
       tx.execute(sql`select id from campaign where id = ${id} for update`),
     );
-    const cancel = cancelCampaignAs(SYSTEM_ACTOR, id);
-    await untilLockWaiters(1, cancel);
-    const tick = runCampaignTick(minute(0));
-    await untilLockWaiters(2, tick);
-    const waiting = (await lockWaiters()).length;
-    row.release();
-    await row.done;
-    await cancel;
+    const [cancel, tick] = await firstThenSecond(
+      row,
+      () => cancelCampaignAs(SYSTEM_ACTOR, id),
+      () => runCampaignTick(minute(0)),
+    );
 
-    expect(waiting).toBe(2);
+    expect(outcome(cancel)).toBe("ok");
     // Sin la fila bajo candado el arranque lee «programada», congela la audiencia, espera recién en su
     // escritura y pisa la cancelación: la campaña sale.
-    expect(await tick).toEqual({ started: 0, sent: 0 });
+    expect(tick).toEqual({ status: "fulfilled", value: { started: 0, sent: 0 } });
     expect(await getCampaign(id)).toMatchObject({ status: "CANCELLED", startedAt: null });
     expect(await recipientStatuses(id)).toEqual({});
     expect(delivered.overflow).toHaveLength(0);
@@ -423,21 +427,8 @@ function reasonOf(error: unknown): string {
 /** Cómo terminó una promesa: `null` si cumplió, el motivo si rechazó. Nunca rechaza. */
 const settle = (work: Promise<unknown>): Promise<string | null> => work.then(() => null, reasonOf);
 
+/** El plazo de un escenario que puede quedarse esperando. */
 const SCENARIO_DEADLINE_MS = 15_000;
-
-/**
- * Un escenario que puede quedarse esperando: `observe` lo arma y devuelve lo que pasó, con un plazo
- * propio, y `expectFixed` afirma lo que tiene que pasar.
- */
-function fixedDefect<T>(
-  title: string,
-  observe: () => Promise<T>,
-  expectFixed: (seen: T) => void,
-): void {
-  it(title, async () => {
-    expectFixed(await withTimeout(observe(), SCENARIO_DEADLINE_MS, "el escenario del defecto"));
-  });
-}
 
 interface LockWaiter {
   pid: number;
@@ -455,21 +446,6 @@ async function lockWaiters(): Promise<LockWaiter[]> {
     pid: row.pid,
     statement: row.query.trim().split(/\s+/).slice(0, 3).join(" "),
   }));
-}
-
-/** Espera a que `count` sesiones de la base estén esperando un candado, o a que `work` termine antes. */
-async function untilLockWaiters(count: number, work: Promise<unknown>): Promise<void> {
-  let settled = false;
-  const done = (): void => {
-    settled = true;
-  };
-  void work.then(done, done);
-  for (let attempt = 0; attempt < 200 && !settled; attempt += 1) {
-    if ((await lockWaiters()).length >= count) {
-      return;
-    }
-    await sleep(25);
-  }
 }
 
 /** Quién sigue esperando un candado si `work` no terminó en `milliseconds`; nadie si terminó. */
@@ -495,7 +471,7 @@ async function deadlockTimeoutMs(): Promise<number> {
 describe("los defectos que la caracterización le encontró al lote", () => {
   // El lote no marca a los enviados en la misma transacción en la que envía: si esa se cae, los
   // correos ya salieron.
-  fixedDefect(
+  it(
     "un lote que se cae después de enviar no les repite el correo a quienes ya lo recibieron",
     async () => {
       await seedRecipients(5);
@@ -504,22 +480,20 @@ describe("los defectos que la caracterización le encontró al lote", () => {
       // byte nulo): el registro en `message` falla después del envío y el lote no termina.
       useTransports({ overflow: (_mail, call) => (call === 3 ? "ses_\u0000" : `ses_${call}`) });
 
-      const interruption = await settle(runCampaignTick(minute(0)));
+      await settle(runCampaignTick(minute(0)));
       // Los dos primeros salieron, quedaron registrados y marcados antes de la caída.
       const [first, second] = delivered.overflow.map((mail) => mail.to);
       await runCampaignTick(minute(1));
 
       const copiesOf = (address: string | undefined) =>
         delivered.overflow.filter((mail) => mail.to === address).length;
-      return { interruption, copies: [copiesOf(first), copiesOf(second)] };
+      expect([copiesOf(first), copiesOf(second)]).toEqual([1, 1]);
     },
-    (seen) => {
-      expect(seen.copies).toEqual([1, 1]);
-    },
+    SCENARIO_DEADLINE_MS,
   );
 
   // Cancelar toma la campaña, que el lote necesita para registrar su mensaje.
-  fixedDefect(
+  it(
     "cancelar con un lote en curso no los deja esperándose: la campaña queda cancelada y los contadores dicen lo que salió",
     async () => {
       await seedRecipients(4);
@@ -538,7 +512,7 @@ describe("los defectos que la caracterización le encontró al lote", () => {
       const tick = settle(runCampaignTick(minute(0)));
       await untilHeld(gate, tick);
       const cancel = settle(cancelCampaignAs(SYSTEM_ACTOR, id));
-      await untilLockWaiters(1, cancel);
+      await queuedForLock(1, cancel);
       gate.release();
 
       // Con el doble de lo que Postgres tarda en ver un interbloqueo suyo, lo que siga esperando ya
@@ -552,29 +526,22 @@ describe("los defectos que la caracterización le encontró al lote", () => {
       }
       const [tickError, cancelError] = await both;
 
-      return {
-        stuck: stuck.map((waiter) => waiter.statement),
-        errors: { tick: tickError, cancel: cancelError },
-        campaign: await getCampaign(id),
-        recipients: await recipientStatuses(id),
-        accepted: delivered.overflow.length,
-      };
-    },
-    (seen) => {
-      expect(seen.stuck).toEqual([]);
-      expect(seen.errors).toEqual({ tick: null, cancel: null });
-      expect(seen.campaign).toMatchObject({
+      expect(stuck.map((waiter) => waiter.statement)).toEqual([]);
+      expect({ tick: tickError, cancel: cancelError }).toEqual({ tick: null, cancel: null });
+      const accepted = delivered.overflow.length;
+      expect(await getCampaign(id)).toMatchObject({
         status: "CANCELLED",
         totalCount: 4,
-        sentCount: seen.accepted,
-        skippedCount: 4 - seen.accepted,
+        sentCount: accepted,
+        skippedCount: 4 - accepted,
       });
-      expect(seen.recipients).toEqual({ SENT: seen.accepted, SKIPPED: 4 - seen.accepted });
+      expect(await recipientStatuses(id)).toEqual({ SENT: accepted, SKIPPED: 4 - accepted });
     },
+    SCENARIO_DEADLINE_MS,
   );
 
   // El rechazo por cuota no es definitivo: a quien le falta el correo le llega después.
-  fixedDefect(
+  it(
     "con la cuota del proveedor agotada, a quien le faltaba el correo queda pendiente y lo recibe cuando vuelve el cupo",
     async () => {
       const roster = await seedRecipients(3);
@@ -592,30 +559,23 @@ describe("los defectos que la caracterización le encontró al lote", () => {
       });
 
       await runCampaignTick(minute(0));
-      const exhausted = {
-        recipients: await recipientStatuses(id),
-        campaign: await getCampaign(id),
-      };
+      expect(await recipientStatuses(id)).toEqual({ SENT: 1, PENDING: 2 });
+      expect(await getCampaign(id)).toMatchObject({ status: "SENDING", failedCount: 0 });
       quota = 10;
       await runCampaignTick(minute(24 * 60));
 
-      return {
-        roster,
-        exhausted,
-        received: addresses(delivered.primary),
-        campaign: await getCampaign(id),
-      };
+      expect(addresses(delivered.primary)).toEqual(emails(roster));
+      expect(await getCampaign(id)).toMatchObject({
+        status: "SENT",
+        sentCount: 3,
+        failedCount: 0,
+      });
     },
-    (seen) => {
-      expect(seen.exhausted.recipients).toEqual({ SENT: 1, PENDING: 2 });
-      expect(seen.exhausted.campaign).toMatchObject({ status: "SENDING", failedCount: 0 });
-      expect(seen.received).toEqual(emails(seen.roster));
-      expect(seen.campaign).toMatchObject({ status: "SENT", sentCount: 3, failedCount: 0 });
-    },
+    SCENARIO_DEADLINE_MS,
   );
 
   // Cada lote recuenta viendo lo que marcó el otro.
-  fixedDefect(
+  it(
     "dos lotes a la vez dejan la campaña cerrada y con los contadores de lo que salió",
     async () => {
       await seedRecipients(6);
@@ -625,27 +585,23 @@ describe("los defectos que la caracterización le encontró al lote", () => {
       // Suelta, la carrera es de milisegundos y se da unas veces sí y otras no. Acá la prueba sostiene
       // la fila de la campaña, sin estorbar el registro de los mensajes, hasta que los dos lotes ya
       // recontaron y esperan para escribir; cuando la suelta, cada uno escribe lo que contó.
-      let ticks: Promise<unknown> = Promise.resolve();
-      await db().transaction(async (tx) => {
-        await tx.execute(sql`select id from campaign where id = ${id} for no key update`);
-        ticks = Promise.all([runCampaignTick(minute(1)), runCampaignTick(minute(1))]);
-        await untilLockWaiters(2, ticks);
-      });
-      await ticks;
+      const row = await holdTransaction((tx) =>
+        tx.execute(sql`select id from campaign where id = ${id} for no key update`),
+      );
+      const ticks = await firstThenSecond(
+        row,
+        () => runCampaignTick(minute(1)),
+        () => runCampaignTick(minute(1)),
+      );
+      expect(ticks.map(outcome)).toEqual(["ok", "ok"]);
       // Un tick posterior no lo arregla: sin pendientes, el lote sale antes de recontar.
       await runCampaignTick(minute(2));
 
-      const campaign = await getCampaign(id);
-      return {
-        status: campaign?.status,
-        sentCount: campaign?.sentCount,
-        recipients: await recipientStatuses(id),
-        accepted: delivered.overflow.length,
-      };
+      expect(await getCampaign(id)).toMatchObject({ status: "SENT", sentCount: 6 });
+      expect(await recipientStatuses(id)).toEqual({ SENT: 6 });
+      expect(delivered.overflow).toHaveLength(6);
     },
-    (seen) => {
-      expect(seen).toEqual({ status: "SENT", sentCount: 6, recipients: { SENT: 6 }, accepted: 6 });
-    },
+    SCENARIO_DEADLINE_MS,
   );
 });
 
@@ -880,20 +836,24 @@ describe("el cupo del día y el margen para los correos transaccionales (ADR-115
     const recipients = await holdTransaction((tx) =>
       tx.execute(sql`select id from campaign_recipient where campaign_id = ${second} for update`),
     );
-    const late = runCampaignTick(night(1));
-    await untilLockWaiters(1, late);
 
     // Otro lote llega a una campaña distinta, y la fila de la segunda no lo detiene: lo único que los
     // pone en fila es el candado del cupo. Para que visite primero a la suya, esa campaña tiene que
     // haber arrancado antes: por eso este tick trae un reloj anterior.
-    const first = await scheduleCampaignAt(night(-2), parts, "Primera");
-    const early = runCampaignTick(night(-1));
-    await untilLockWaiters(2, early);
-    recipients.release();
-    await recipients.done;
-    const results = await Promise.all([late, early]);
+    let first = "";
+    const results = await firstThenSecond(
+      recipients,
+      () => runCampaignTick(night(1)),
+      async () => {
+        first = await scheduleCampaignAt(night(-2), parts, "Primera");
+        return runCampaignTick(night(-1));
+      },
+    );
 
-    expect(results.reduce((sum, tick) => sum + tick.sent, 0)).toBe(2);
+    expect(results).toMatchObject([
+      { status: "fulfilled", value: { sent: 2 } },
+      { status: "fulfilled", value: { sent: 0 } },
+    ]);
     expect(delivered.primary).toHaveLength(2);
     expect(await recipientStatuses(second)).toEqual({ SENT: 2, PENDING: 2 });
     expect(await recipientStatuses(first)).toEqual({ PENDING: 4 });
@@ -926,7 +886,7 @@ function interruptionBeforeMarking(
     },
     run: async () => {
       const tick = settle(runCampaignTick(minute(0)));
-      await untilLockWaiters(1, tick);
+      await queuedForLock(1, tick);
       for (const waiter of await lockWaiters()) {
         await db().execute(sql`select pg_cancel_backend(${waiter.pid})`);
       }
@@ -1720,13 +1680,13 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
     const consents = await holdTransaction((tx) =>
       tx.execute(sql`lock table consent in access exclusive mode`),
     );
-    const tick = runCampaignTick(minute(1));
-    await untilLockWaiters(1, tick);
-    await cancelCampaignAs(SYSTEM_ACTOR, id);
-    consents.release();
-    await consents.done;
+    const tick = await queuedWhile(
+      consents,
+      () => runCampaignTick(minute(1)),
+      () => cancelCampaignAs(SYSTEM_ACTOR, id),
+    );
 
-    expect(await tick).toEqual({ started: 0, sent: 0 });
+    expect(tick).toEqual({ status: "fulfilled", value: { started: 0, sent: 0 } });
     expect(await recipientOf(id, left.id)).toMatchObject({
       status: "SKIPPED",
       skipReason: "CANCELLED",
@@ -1911,16 +1871,17 @@ describe("una campaña en curso que se quedó sin pendientes (ADR-116 regla 16)"
     const row = await holdTransaction((tx) =>
       tx.execute(sql`select id from campaign where id = ${id} for update`),
     );
-    const both = Promise.all([runCampaignTick(minute(1)), runCampaignTick(minute(1))]);
-    await untilLockWaiters(2, both);
-    const waiting = (await lockWaiters()).length;
-    row.release();
-    await row.done;
-    const ticks = await both;
+    const ticks = await firstThenSecond(
+      row,
+      () => runCampaignTick(minute(1)),
+      () => runCampaignTick(minute(1)),
+    );
 
-    expect(waiting).toBe(2);
-    expect(ticks.map((tick) => tick.started)).toEqual([0, 0]);
-    expect(ticks.map((tick) => tick.sent).sort()).toEqual([0, 1]);
+    // Entran en el orden en que llegaron: el primero le manda y el segundo ya no encuentra a nadie.
+    expect(ticks).toEqual([
+      { status: "fulfilled", value: { started: 0, sent: 1 } },
+      { status: "fulfilled", value: { started: 0, sent: 0 } },
+    ]);
     // Cada destinatario recibió su correo una sola vez.
     expect(addresses(delivered.overflow)).toEqual(emails(roster));
     expect(await recipientStatuses(id)).toEqual({ SENT: 2 });

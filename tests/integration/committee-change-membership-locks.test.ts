@@ -29,11 +29,10 @@ import {
 } from "../factories";
 import {
   firstThenSecond,
-  type Held,
+  heldThenSettled,
   holdCommand,
   holdTransaction,
   outcome,
-  waitingOn,
 } from "../helpers/locks";
 import { truncateAll } from "./db";
 
@@ -187,19 +186,6 @@ async function stateOf(personId: string) {
 /** Anonimizada y de baja: sin pertenencia viva y sin representar a ningún comité. */
 const ANONYMIZED = { anonymized: true, status: "INACTIVE", open: 0, representing: 0 };
 
-/** Lanza `command` detrás de lo retenido, espera a que haga cola, suelta y dice cómo terminó. */
-async function behind(held: Held, command: () => Promise<unknown>): Promise<string> {
-  const running = Promise.allSettled([command()]);
-  try {
-    await expect.poll(() => waitingOn(held.pid)).toBe(1);
-  } finally {
-    held.release();
-    await held.done;
-  }
-  const [result] = await running;
-  return result ? outcome(result) : "no corrió";
-}
-
 describe.each(CASES)("$name y el ciclo de membresía de la misma persona", ({
   run,
   stopsAt,
@@ -234,7 +220,10 @@ describe.each(CASES)("$name y el ciclo de membresía de la misma persona", ({
     await requestDeletionAs({ personId: s.member, ip: null });
     const held = await holdCommand(s.gh, (ctx) => anonymizePerson(ctx, s.member));
 
-    expect(await behind(held, () => run(s))).toBe(whenAnonymized);
+    const { during, after } = await heldThenSettled(held, () => run(s));
+
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe(whenAnonymized);
     expect(await stateOf(s.member)).toEqual(ANONYMIZED);
   });
 

@@ -18,7 +18,14 @@ import {
 } from "@/modules/people";
 import { membership } from "@/modules/people/schema";
 import { leaveUntilSoon, seedMember } from "../factories";
-import { deferred, type Held, holdTransaction, queuedForLock } from "../helpers/locks";
+import {
+  backendPid,
+  deferred,
+  firstThenSecond,
+  type Held,
+  holdTransaction,
+  outcome,
+} from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -136,43 +143,38 @@ describe("el token del calendario se retira con la persona", () => {
 
     // Otra transacción ocupa el lugar de la persona en el índice único y no confirma: la escritura
     // del enlace ya leyó la membresía activa y queda esperando justo antes de escribir.
-    const held = deferred<void>();
+    const ready = deferred<number>();
     const release = deferred<void>();
     const holding = db()
       .transaction(async (tx) => {
         await tx
           .insert(calendarToken)
           .values({ personId, token: "retenido-por-la-prueba-00000000" });
-        held.resolve();
+        ready.resolve(await backendPid(tx));
         await release.promise;
         throw new Release();
       })
       .catch((error: unknown) => {
         if (!(error instanceof Release)) {
+          ready.reject(error);
           throw error;
         }
       });
-    await Promise.race([held.promise, holding]);
+    void holding.catch(() => undefined);
+    const held = { pid: await ready.promise, release: () => release.resolve(), done: holding };
 
-    let writing: Promise<unknown> = Promise.resolve();
-    let leaving: Promise<unknown> = Promise.resolve();
-    try {
-      writing = write(personId);
-      void writing.catch(() => {});
-      expect(await queuedForLock(1, writing)).toBe(true);
-      // La baja y su handler. Sin el candado terminan de una y no encuentran nada que borrar; con
-      // él, la baja hace cola detrás de la escritura y su handler borra lo que esta dejó.
-      leaving = endMembershipAs({ personId: board, ip: null }, personId, SALIDA).then(() =>
-        drainOutbox(),
-      );
-      void leaving.catch(() => {});
-      await queuedForLock(2, leaving);
-    } finally {
-      release.resolve();
-    }
-    await holding;
-    await writing;
-    await leaving;
+    // La baja y su handler hacen cola detrás de la escritura, y el handler borra lo que esta dejó.
+    // Sin el candado terminan de una y no encuentran nada que borrar.
+    const results = await firstThenSecond(
+      held,
+      () => write(personId),
+      async () => {
+        await endMembershipAs({ personId: board, ip: null }, personId, SALIDA);
+        await drainOutbox();
+      },
+    );
+
+    expect(results.map(outcome)).toEqual(["ok", "ok"]);
 
     expect(await tokensOf(personId)).toEqual([]);
   });
@@ -190,26 +192,14 @@ describe("el token del calendario se retira con la persona", () => {
 
     // Otra transacción retiene la fila de la membresía sin cambiarla: la baja toma el candado del
     // ciclo y queda esperando esa fila, y quien lee sin candado sigue viendo una membresía activa.
-    const row = await holdMembership(personId);
+    const [left, written] = await firstThenSecond(
+      await holdMembership(personId),
+      () => endMembershipAs({ personId: board, ip: null }, personId, SALIDA),
+      () => write(personId),
+    );
 
-    let leaving: Promise<unknown> = Promise.resolve();
-    let writing: Promise<unknown> = Promise.resolve();
-    try {
-      leaving = endMembershipAs({ personId: board, ip: null }, personId, SALIDA);
-      void leaving.catch(() => {});
-      expect(await queuedForLock(1, leaving)).toBe(true);
-      writing = write(personId);
-      void writing.catch(() => {});
-      // La escritura hace cola por el candado, detrás de la baja: si no la hiciera, la prueba no
-      // estaría armando el orden que dice.
-      expect(await queuedForLock(2, writing)).toBe(true);
-    } finally {
-      row.release();
-      await row.done;
-    }
-    await leaving;
-
-    await expect(writing).rejects.toBeInstanceOf(ForbiddenError);
+    expect(outcome(left)).toBe("ok");
+    expect(written).toEqual({ status: "rejected", reason: expect.any(ForbiddenError) });
     // Antes de que corra el handler de la baja: no hay nada que él tenga que limpiar.
     expect(await tokensOf(personId)).toEqual([]);
     await drainOutbox();
@@ -275,25 +265,15 @@ describe("el token del calendario se retira con la persona", () => {
 
     // La reactivación toma el candado del ciclo y queda esperando la fila de la membresía: la
     // depuración todavía lee a la persona como inactiva y hace cola por el candado para borrar.
-    const row = await holdMembership(personId);
-    let returning: Promise<unknown> = Promise.resolve();
-    let pruning: Promise<{ calendarTokens: number }> = Promise.resolve({ calendarTokens: -1 });
-    try {
-      returning = reactivateMembershipAs({ personId: board, ip: null }, personId, {
-        reason: "Pidió volver",
-      });
-      void returning.catch(() => {});
-      expect(await queuedForLock(1, returning)).toBe(true);
-      pruning = pruneIdentity();
-      void pruning.catch(() => {});
-      expect(await queuedForLock(2, pruning)).toBe(true);
-    } finally {
-      row.release();
-      await row.done;
-    }
-    await returning;
+    const [returned, pruned] = await firstThenSecond(
+      await holdMembership(personId),
+      () =>
+        reactivateMembershipAs({ personId: board, ip: null }, personId, { reason: "Pidió volver" }),
+      () => pruneIdentity(),
+    );
 
-    expect((await pruning).calendarTokens).toBe(0);
+    expect(outcome(returned)).toBe("ok");
+    expect(pruned).toMatchObject({ status: "fulfilled", value: { calendarTokens: 0 } });
     expect(await tokensOf(personId)).toEqual([{ token: LEFTOVER }]);
   });
 });
