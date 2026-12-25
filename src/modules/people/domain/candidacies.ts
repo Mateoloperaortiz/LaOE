@@ -5,16 +5,16 @@ import { type Actor, type Executor, runCommand } from "@/db/tx";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { candidacyApproval, committee, committeeRole, membership, person } from "../schema";
+import { candidacyApproval, committee, committeeRole, person } from "../schema";
 import { assertBenefitsAvailable } from "./benefits";
 import {
   type BoardDecision,
   boardApprovalLabel,
   notifyApproval,
+  notifySeat,
   readBoardDecision,
   requireApprovalAuthority,
 } from "./board-approval";
-import { seatDeciders } from "./board-seats";
 import { isNewForLeadership } from "./inhabilities";
 import { getMembershipRef, getPeopleByIds } from "./people-reads";
 import { lockMembershipCycle } from "./wallet-member";
@@ -86,10 +86,7 @@ export function requestCandidacyAs(
     const term = await getCurrentTerm(now, ctx.tx);
     if (!personId || !term || term.id !== input.termId) throw new DomainError(t("T-5155"));
     await assertBenefitsAvailable(ctx.tx, personId, term.id, now);
-    const [member] = await ctx.tx
-      .select()
-      .from(membership)
-      .where(eq(membership.personId, personId));
+    const member = await getMembershipRef(personId, ctx.tx);
     if (member?.status !== "ACTIVE" || !(await isNewForLeadership(ctx.tx, personId, term.id)))
       throw new DomainError(t("T-5155"));
     const [target] = await ctx.tx
@@ -133,7 +130,7 @@ export function requestCandidacyAs(
       after: { personId, ...input },
     });
     const [title, body] = tList("T-5156");
-    await notifyApproval(ctx, await seatDeciders("VP_GH", term.id, ctx.tx), {
+    await notifySeat(ctx, "VP_GH", now, {
       title,
       body: body.replace("{comité}", target.name),
       url: `/admin/avales?postulacion=${created.id}`,

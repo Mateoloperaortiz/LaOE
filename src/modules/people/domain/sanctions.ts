@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, inArray, isNull, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { requireRow, writtenRow } from "@/db/rows";
+import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { sanctionRecorded, sanctionRevoked } from "@/domain-events/people";
@@ -10,7 +10,7 @@ import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
 import { scopeId } from "@/shared/lib/scope-id";
-import { committee, committeeMembership, membership, person, sanction } from "../schema";
+import { committee, committeeMembership, person, sanction } from "../schema";
 import {
   type BoardDecision,
   notifyApproval,
@@ -19,7 +19,7 @@ import {
 } from "./board-approval";
 import { currentSeatDeciders } from "./board-seats";
 import { liveIn } from "./committees";
-import { getPeopleByIds } from "./people-reads";
+import { getMembershipRef, getPeopleByIds } from "./people-reads";
 import {
   COMMITTEE_SANCTION_KINDS,
   type DerivedDates,
@@ -214,12 +214,7 @@ export async function recordSanction(
   if (scope.by === "COMMITTEE") {
     await assertCommitteeScope(ctx.tx, personId, input.kind, scope);
   }
-  const current = await requireRow(
-    ctx.tx
-      .select({ status: membership.status })
-      .from(membership)
-      .where(eq(membership.personId, personId)),
-  );
+  const current = requireFound(await getMembershipRef(personId, ctx.tx));
   if (current.status === "INACTIVE") {
     throw new DomainError(t("T-2244"));
   }

@@ -219,7 +219,7 @@ interface LiveCommitteePayload {
 }
 
 /** Las pertenencias vivas en el término, como viajan en la auditoría y en `committee-membership.changed`. */
-export async function liveCommitteesPayload(
+async function liveCommitteesPayload(
   exec: Executor,
   personId: string,
   termId: string,
