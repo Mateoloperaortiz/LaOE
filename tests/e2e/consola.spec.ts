@@ -1,14 +1,11 @@
 import { expect, type Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedOccasion } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { cameraRequests, cameraTracks, grantCamera, holdCamera } from "./camera";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 
 // Consola de la ocasión y modo anfitrión como ADMIN (ADR-035): QR, contador, alta manual y el
 // anfitrión que registra a una persona sin sesión por nombre. Y el lector del carnet montado, por
@@ -39,9 +36,7 @@ async function leaveToConsole(page: Page): Promise<void> {
 }
 
 test.beforeEach(async () => {
-  const db = getDb();
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("sin término");
+  const current = await currentTerm();
   const now = Date.now();
   const row = await seedOccasion(current.id, {
     publicId: "e2econsol1",
@@ -54,7 +49,6 @@ test.beforeEach(async () => {
     checkInClosesAt: new Date(now + 3_600_000),
   });
   occasionId = row.id;
-  await closeDb();
 });
 
 test("la consola muestra el QR y el contador, y el modo anfitrión registra por nombre", async ({
@@ -72,30 +66,27 @@ test("la consola muestra el QR y el contador, y el modo anfitrión registra por 
   await sinViolaciones(page);
 
   // Anfitrión: buscar por nombre y registrar a una persona sin sesión.
+  const registrar = async () => {
+    await page.getByRole("textbox", { name: t("T-599") }).fill("Miembro E2E");
+    await page.getByRole("button", { name: t("T-250"), exact: true }).click();
+    await page
+      .getByRole("listitem")
+      .filter({ hasText: "Miembro E2E" })
+      .getByRole("button", { name: tList("T-598")[1], exact: true })
+      .click();
+  };
   await page.goto(`/admin/ocasiones/${occasionId}/anfitrion`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     t("T-614", { título: "e2e-Consola de prueba" }),
   );
   await expect(page.getByRole("button", { name: tList("T-616")[0] })).toBeVisible();
-  await page.getByRole("textbox", { name: t("T-599") }).fill("Miembro E2E");
-  await page.getByRole("button", { name: t("T-250"), exact: true }).click();
-  await page
-    .getByRole("listitem")
-    .filter({ hasText: "Miembro E2E" })
-    .getByRole("button", { name: tList("T-598")[1], exact: true })
-    .click();
+  await registrar();
   await expect(page.getByText(t("T-602", { nombre: "Miembro E2E" }))).toBeVisible();
   await expect(page.locator("main")).not.toContainText("@eafit.edu.co");
   await sinViolaciones(page);
 
   // Otra vez: ya estaba registrado.
-  await page.getByRole("textbox", { name: t("T-599") }).fill("Miembro E2E");
-  await page.getByRole("button", { name: t("T-250"), exact: true }).click();
-  await page
-    .getByRole("listitem")
-    .filter({ hasText: "Miembro E2E" })
-    .getByRole("button", { name: tList("T-598")[1], exact: true })
-    .click();
+  await registrar();
   await expect(page.getByText(t("T-601", { nombre: "Miembro E2E" }))).toBeVisible();
 
   // La consola refleja el registro y el código rotativo se activa desde ahí.
@@ -201,7 +192,7 @@ test("una foto que llega mientras el navegador pide el permiso deja la cámara s
   const stop = page.getByRole("button", { name: tList("T-616")[1], exact: true });
 
   // Una foto apaga la cámara antes de responder (ADR-120), traiga lo que traiga. Esta no abre.
-  await page.getByLabel(tList("T-616")[2] ?? "").setInputFiles({
+  await page.getByLabel(tList("T-616")[2]).setInputFiles({
     name: "e2e-foto-que-no-abre.png",
     mimeType: "image/png",
     buffer: Buffer.from("e2e: esto no es una imagen"),

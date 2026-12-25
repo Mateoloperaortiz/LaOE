@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { serializeError, withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
 import { QUERY, queryError, untyped, VALUE } from "../helpers/log-fixtures";
-import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
+import { errOf, type LoggedLine, written } from "../helpers/logs";
 
 // DT-381, incisos (c) y (d), ADR-128: dos formas de error por las que los valores de una consulta
 // todavía llegaban al registro. El error que escribe su propio `toJSON` y cuelga de un objeto
@@ -36,11 +36,6 @@ const plainQueryError = () => ({
 });
 
 const { error, info } = untyped;
-
-async function written(run: () => void): Promise<LoggedLine[]> {
-  const { lines } = await captureLogs(async () => run());
-  return lines;
-}
 
 /** Un error de consulta como causa de causa, `levels` veces. */
 function buried(levels: number): Error {

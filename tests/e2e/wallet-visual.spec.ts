@@ -119,39 +119,32 @@ for (const width of [375, 768, 1440]) {
         colorScheme: theme,
         reducedMotion: "reduce",
       });
-      try {
-        await admin.addInitScript(
-          (savedTheme) => localStorage.setItem("oe-tema", savedTheme),
-          theme,
+      await admin.addInitScript((savedTheme) => localStorage.setItem("oe-tema", savedTheme), theme);
+      const adminPage = await admin.newPage();
+      await adminPage.goto(`/admin/personas/${exported.person.id}?pestana=comunicaciones`);
+      await expect(adminPage.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(
+        adminPage.getByRole("heading", { name: t("T-1209"), exact: true }),
+      ).toBeVisible();
+      await adminPage.evaluate(() => document.fonts.ready.then(() => undefined));
+      await adminPage
+        .getByRole("heading", { name: t("T-1209"), exact: true })
+        .scrollIntoViewIfNeeded();
+      await capture(adminPage, testInfo, `wallet-360-${width}-${theme}`, false);
+      if (width === 375) {
+        const messages = adminPage.getByRole("region", { name: t("T-1142"), exact: true });
+        await messages.focus();
+        await expect(messages).toBeFocused();
+        expect(await messages.evaluate((region) => region.scrollWidth <= region.clientWidth)).toBe(
+          true,
         );
-        const adminPage = await admin.newPage();
-        await adminPage.goto(`/admin/personas/${exported.person.id}?pestana=comunicaciones`);
-        await expect(adminPage.locator("html")).toHaveAttribute("data-theme", theme);
-        await expect(
-          adminPage.getByRole("heading", { name: t("T-1209"), exact: true }),
-        ).toBeVisible();
-        await adminPage.evaluate(() => document.fonts.ready.then(() => undefined));
-        await adminPage
-          .getByRole("heading", { name: t("T-1209"), exact: true })
-          .scrollIntoViewIfNeeded();
-        await capture(adminPage, testInfo, `wallet-360-${width}-${theme}`, false);
-        if (width === 375) {
-          const messages = adminPage.getByRole("region", { name: t("T-1142"), exact: true });
-          await messages.focus();
-          await expect(messages).toBeFocused();
-          expect(
-            await messages.evaluate((region) => region.scrollWidth <= region.clientWidth),
-          ).toBe(true);
-        }
-        expect(
-          await adminPage.evaluate(
-            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          ),
-        ).toBeLessThanOrEqual(1);
-        await sinViolaciones(adminPage);
-      } finally {
-        await admin.close();
       }
+      expect(
+        await adminPage.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(1);
+      await sinViolaciones(adminPage);
     });
   }
 }

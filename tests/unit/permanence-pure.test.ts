@@ -64,6 +64,8 @@ const TERM = {
   permanenceClosedAt: null,
 };
 
+const CLOSED_TERM = { ...TERM, permanenceClosedAt: new Date() };
+
 /** Un lunes de octubre: mitad de semestre, ventana de evaluación cerrada. */
 const NOW = new Date("2026-10-05T15:00:00Z");
 
@@ -97,6 +99,15 @@ function generalRules(): Rule[] {
 
 function committeeRules(committeeId: string): Rule[] {
   return referenceCommitteeRules().map((input) => rule(input, "COMMITTEE", committeeId));
+}
+
+/** «Eventos», el criterio de 60 puntos que se acredita a mano, en un comité. */
+function eventosRule(committeeId: string): Rule {
+  return rule(
+    { key: "eventos", label: "Eventos", weight: 60, computation: "MANUAL", params: {} },
+    "COMMITTEE",
+    committeeId,
+  );
 }
 
 let occasionCounter = 0;
@@ -574,14 +585,10 @@ describe("estados y margen de prueba (ADR-027, ADR-028)", () => {
   });
 
   it("un activo con 45 o 38 sale; un nuevo con 72 sale (Est. art. 7.5 y 11.4)", () => {
-    const eventos = rule(
-      { key: "eventos", label: "Eventos", weight: 60, computation: "MANUAL", params: {} },
-      "COMMITTEE",
-      "a3",
-    );
+    const eventos = eventosRule("a3");
     const termFacts = facts({
       rules: [eventos],
-      term: { ...TERM, permanenceClosedAt: new Date() },
+      term: CLOSED_TERM,
     });
     const at = (value: number, overrides: Partial<PersonFacts> = {}) =>
       computePerson(
@@ -604,19 +611,11 @@ describe("estados y margen de prueba (ADR-027, ADR-028)", () => {
   });
 
   it("la prueba fijada en un solo comité rige solo ahí (ADR-060 regla 2)", () => {
-    const eventos = rule(
-      { key: "eventos", label: "Eventos", weight: 60, computation: "MANUAL", params: {} },
-      "COMMITTEE",
-      "a3",
-    );
-    const otros = rule(
-      { key: "eventos", label: "Eventos", weight: 60, computation: "MANUAL", params: {} },
-      "COMMITTEE",
-      "pixel",
-    );
+    const eventos = eventosRule("a3");
+    const otros = eventosRule("pixel");
     const termFacts = facts({
       rules: [eventos, otros],
-      term: { ...TERM, permanenceClosedAt: new Date() },
+      term: CLOSED_TERM,
     });
     const result = computePerson(
       termFacts,
@@ -637,19 +636,11 @@ describe("estados y margen de prueba (ADR-027, ADR-028)", () => {
   });
 
   it("en prueba exige 80 y una transferencia 70 solo en ese comité", () => {
-    const eventos = rule(
-      { key: "eventos", label: "Eventos", weight: 60, computation: "MANUAL", params: {} },
-      "COMMITTEE",
-      "a3",
-    );
-    const otros = rule(
-      { key: "eventos", label: "Eventos", weight: 60, computation: "MANUAL", params: {} },
-      "COMMITTEE",
-      "pixel",
-    );
+    const eventos = eventosRule("a3");
+    const otros = eventosRule("pixel");
     const termFacts = facts({
       rules: [eventos, otros],
-      term: { ...TERM, permanenceClosedAt: new Date() },
+      term: CLOSED_TERM,
     });
     const onProbation = person({
       probation: true,
@@ -1171,11 +1162,14 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
     assemblyKind: "ORDINARY",
     startsAt: future(10),
   });
-  const eventos = rule(
-    { key: "eventos", label: "Eventos", weight: 60, computation: "MANUAL", params: {} },
-    "COMMITTEE",
-    "a3",
-  );
+  const eventos = eventosRule("a3");
+
+  /** El semestre cerrado, con sus dos obligatorias ya pasadas. */
+  const closing = facts({
+    rules: [eventos],
+    occasions: [ordinary, election],
+    term: CLOSED_TERM,
+  });
 
   it("segundo semestre: una ordinaria más la elección; la elección perdida no tiene reemplazo", () => {
     const result = computePerson(
@@ -1194,14 +1188,8 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
   });
 
   it("una falta grave más otra sanción viva propone la expulsión (ADR-060 regla 6)", () => {
-    const closedTerm = { ...TERM, permanenceClosedAt: new Date() };
-    const termFacts = facts({
-      rules: [eventos],
-      occasions: [ordinary, election],
-      term: closedTerm,
-    });
     const warned = computePerson(
-      termFacts,
+      closing,
       person({
         committees: [committee("a3")],
         attended: new Set(["ord", "elec"]),
@@ -1219,14 +1207,8 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
   });
 
   it("faltar a una obligatoria manda sobre las sanciones, y las sanciones sobre quedarse sin comité", () => {
-    const closedTerm = { ...TERM, permanenceClosedAt: new Date() };
-    const termFacts = facts({
-      rules: [eventos],
-      occasions: [ordinary, election],
-      term: closedTerm,
-    });
     const warnedAndAbsent = computePerson(
-      termFacts,
+      closing,
       person({
         committees: [committee("a3")],
         attended: new Set(["ord"]),
@@ -1238,7 +1220,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
     expect(warnedAndAbsent.mandatory.lost).toEqual(["BOARD_ELECTION"]);
     expect(proposeDecisions(warnedAndAbsent).person).toEqual({ proposed: "EXIT_OE", reason: 4 });
     const warnedWithoutCommittee = computePerson(
-      termFacts,
+      closing,
       person({
         committees: [committee("a3")],
         attended: new Set(["ord", "elec"]),
@@ -1254,15 +1236,9 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
   });
 
   describe("el motivo automático de una decisión ya confirmada (ADR-128 regla 1)", () => {
-    const closedTerm = { ...TERM, permanenceClosedAt: new Date() };
-    const termFacts = facts({
-      rules: [eventos],
-      occasions: [ordinary, election],
-      term: closedTerm,
-    });
     const resultOf = (attended: string[], credit: number, expulsionWarning = false) =>
       computePerson(
-        termFacts,
+        closing,
         person({
           committees: [committee("a3")],
           attended: new Set(attended),
@@ -1476,19 +1452,13 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
   });
 
   it("una obligatoria con excusa aceptada no se pierde ni expulsa (ADR-060 regla 5)", () => {
-    const closedTerm = { ...TERM, permanenceClosedAt: new Date() };
-    const termFacts = facts({
-      rules: [eventos],
-      occasions: [ordinary, election],
-      term: closedTerm,
-    });
     const excusedFromElection = person({
       committees: [committee("a3")],
       attended: new Set(["ord"]),
       excused: new Set(["elec"]),
       credits: [{ ruleId: eventos.id, value: 60, reason: "" }],
     });
-    const result = computePerson(termFacts, excusedFromElection, NOW);
+    const result = computePerson(closing, excusedFromElection, NOW);
     expect(result.mandatory).toMatchObject({
       met: true,
       missing: [],
@@ -1498,7 +1468,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
     expect(proposeDecisions(result).person).toEqual({ proposed: "CONTINUES", reason: 0 });
     // Sin excusa, la elección perdida sí expulsa.
     const absent = computePerson(
-      termFacts,
+      closing,
       person({ ...excusedFromElection, excused: new Set() }),
       NOW,
     );
@@ -1532,16 +1502,11 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
   });
 
   it("propone salir del comité, de la OE cuando no queda otro y por faltar a una obligatoria", () => {
-    const pixel = rule(
-      { key: "eventos", label: "Eventos", weight: 60, computation: "MANUAL", params: {} },
-      "COMMITTEE",
-      "pixel",
-    );
-    const closedTerm = { ...TERM, permanenceClosedAt: new Date() };
+    const pixel = eventosRule("pixel");
     const termFacts = facts({
       rules: [eventos, pixel],
       occasions: [ordinary, election],
-      term: closedTerm,
+      term: CLOSED_TERM,
     });
     const mixed = computePerson(
       termFacts,
@@ -1619,21 +1584,13 @@ describe("ventana, avisos y distribución", () => {
   it("la ventana abre catorce días antes del fin del término y se cierra con la permanencia", () => {
     expect(evaluationWindow(TERM, CONFIG, NOW)).toEqual({ opensOn: "2026-11-21", open: false });
     expect(evaluationWindow(TERM, CONFIG, new Date("2026-11-21T10:00:00Z")).open).toBe(true);
-    expect(
-      evaluationWindow(
-        { ...TERM, permanenceClosedAt: new Date() },
-        CONFIG,
-        new Date("2026-11-30T10:00:00Z"),
-      ).open,
-    ).toBe(false);
+    expect(evaluationWindow(CLOSED_TERM, CONFIG, new Date("2026-11-30T10:00:00Z")).open).toBe(
+      false,
+    );
   });
 
   it("avisa a mitad de semestre, tres semanas antes si va por debajo, cuando no alcanza y antes de una obligatoria", () => {
-    const eventos = rule(
-      { key: "eventos", label: "Eventos", weight: 60, computation: "MANUAL", params: {} },
-      "COMMITTEE",
-      "a3",
-    );
+    const eventos = eventosRule("a3");
     const soon = occ({
       id: "asm-soon",
       kind: "ASSEMBLY",
@@ -1753,11 +1710,7 @@ describe("ventana, avisos y distribución", () => {
   });
 
   it("los avisos cambian con el día de Colombia, no con el de UTC", () => {
-    const eventos = rule(
-      { key: "eventos", label: "Eventos", weight: 60, computation: "MANUAL", params: {} },
-      "COMMITTEE",
-      "a3",
-    );
+    const eventos = eventosRule("a3");
     const termFacts = facts({ rules: [eventos] });
     const below = person({
       committees: [committee("a3")],
@@ -1801,15 +1754,15 @@ describe("ventana, avisos y distribución", () => {
 
   it("tras aplicar el cierre avisa el resultado durante un mes y nada más", () => {
     const closedAt = new Date("2026-12-10T15:00:00Z");
-    const closedTerm = { ...TERM, pointsClosedAt: closedAt, permanenceClosedAt: closedAt };
-    const closedFacts = facts({ rules: generalRules(), term: closedTerm });
+    const CLOSED_TERM = { ...TERM, pointsClosedAt: closedAt, permanenceClosedAt: closedAt };
+    const closedFacts = facts({ rules: generalRules(), term: CLOSED_TERM });
     const result = computePerson(closedFacts, person(), closedAt);
     const soon = new Date("2026-12-20T15:00:00Z");
     expect(
-      noticesFor(closedTerm, result, CONFIG, soon, { pendingEvaluations: 3, isEvaluator: true }),
+      noticesFor(CLOSED_TERM, result, CONFIG, soon, { pendingEvaluations: 3, isEvaluator: true }),
     ).toEqual([{ kind: "TERM_CLOSED", values: { término: "2026-2" } }]);
     const later = new Date("2027-02-01T15:00:00Z");
-    expect(noticesFor(closedTerm, result, CONFIG, later)).toEqual([]);
+    expect(noticesFor(CLOSED_TERM, result, CONFIG, later)).toEqual([]);
   });
 
   it("resume la distribución de estados", () => {
@@ -1832,11 +1785,7 @@ describe("ventana, avisos y distribución", () => {
 });
 
 describe("segunda vuelta de la elección de junta (ADR-028, ADR-060 regla 3)", () => {
-  const eventos = rule(
-    { key: "eventos", label: "Eventos", weight: 60, computation: "MANUAL", params: {} },
-    "COMMITTEE",
-    "a3",
-  );
+  const eventos = eventosRule("a3");
   const ordinary = occ({
     id: "ord-sv",
     kind: "ASSEMBLY",
@@ -2050,8 +1999,8 @@ describe("tasa de reuniones: borradores y ninguna exigible (decisión abierta 23
       achieved: 0,
       detail: { type: "CHECKIN_RATE", held: 0, rate: 0 },
     });
-    const closedTerm = { ...TERM, permanenceClosedAt: NOW };
-    expect(rateOf([meeting("r1")], excusedOnly, closedTerm)).toMatchObject({
+    const CLOSED_TERM = { ...TERM, permanenceClosedAt: NOW };
+    expect(rateOf([meeting("r1")], excusedOnly, CLOSED_TERM)).toMatchObject({
       achieved: 0,
       remaining: 0,
       detail: { type: "CHECKIN_RATE", held: 0, rate: 0 },
@@ -2089,11 +2038,7 @@ describe("tasa de reuniones en la tabla general", () => {
 });
 
 describe("lo que queda al congelar (ADR-116 regla 6)", () => {
-  const eventos = rule(
-    { key: "eventos", label: "Eventos", weight: 60, computation: "MANUAL", params: {} },
-    "COMMITTEE",
-    "a3",
-  );
+  const eventos = eventosRule("a3");
 
   it("el estado pasa a ser el final, no queda nada posible y el margen se mide sobre lo logrado", () => {
     const open = computePerson(

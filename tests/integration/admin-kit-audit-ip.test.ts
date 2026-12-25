@@ -27,10 +27,7 @@ vi.mock("next/cache", () => import("../helpers/next"));
 vi.mock("next/navigation", () => import("../helpers/next"));
 // El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next.
 vi.mock("@/shared/admin-kit", () => import("@/shared/admin-kit/types"));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  getActor: session.getActor,
-}));
+vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
 
 const initial: FormState = { ok: false, message: null, errors: {}, values: {} };
 const TARGET = "destino.kit@eafit.edu.co";

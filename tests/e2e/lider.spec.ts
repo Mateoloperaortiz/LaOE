@@ -1,15 +1,10 @@
 import { expect } from "@playwright/test";
-import { and, asc, eq, notLike } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { permission } from "@/modules/identity/schema";
-import { committee, person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { seedPermission } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
-import { drenarOutbox } from "./outbox";
+import { homeCommittee, memberPerson } from "./identities";
 
 // Vista de líder (ADR-035): el miembro de pruebas recibe COMMITTEE_LEADER de su comité por SQL (el
 // global-setup lo revoca en cada corrida), entra al admin recortado y crea la serie semanal.
@@ -19,36 +14,11 @@ let slug = "";
 let name = "";
 
 test.beforeEach(async () => {
-  const db = getDb();
-  const [member] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  const [home] = await db
-    .select({ id: committee.id, slug: committee.slug, name: committee.name })
-    .from(committee)
-    .where(and(eq(committee.status, "ACTIVE"), notLike(committee.slug, "e2e-%")))
-    .orderBy(asc(committee.name))
-    .limit(1);
-  if (!member || !home) throw new Error("sin miembro o comité");
+  const member = await memberPerson();
+  const home = await homeCommittee();
   slug = home.slug;
   name = home.name;
   await seedPermission(member.id, "COMMITTEE_LEADER", home.id);
-  await closeDb();
-});
-
-// El permiso es solo de este spec: se revoca al terminar para que el miembro siga sin permisos.
-test.afterEach(async () => {
-  await drenarOutbox();
-  const db = getDb();
-  const [member] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (member) {
-    await db.delete(permission).where(eq(permission.personId, member.id));
-  }
-  await closeDb();
 });
 
 test("el líder entra a su comité, crea la serie semanal y no ve el resto del admin", async ({

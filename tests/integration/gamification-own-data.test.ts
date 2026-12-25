@@ -25,10 +25,7 @@ const db = () => getDb();
 let currentPerson = "";
 
 vi.mock("next/headers", () => import("../helpers/next"));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  getActor: async () => memberActor(currentPerson),
-}));
+vi.mock("@/modules/identity/current", () => ({ getActor: async () => memberActor(currentPerson) }));
 
 const { GET } = await import("@/app/api/mis-datos/route");
 

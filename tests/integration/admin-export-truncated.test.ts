@@ -30,10 +30,7 @@ vi.mock("@/shared/admin-kit", async () => ({
   ...(await import("@/shared/admin-kit/types")),
   ...(await import("@/shared/admin-kit/csv")),
 }));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  getActor: session.getActor,
-}));
+vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
 
 /** `count` movimientos de un punto para esa persona en ese término, cada uno un segundo más viejo. */
 async function seedPointEntries(personId: string, termId: string, count: number): Promise<void> {

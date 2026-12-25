@@ -71,7 +71,7 @@ describe("PortadaTitular", () => {
       portadaProximo: null,
     });
     const [, cierra] = tList("T-5034");
-    expect(html).not.toContain((cierra ?? "").split(" {")[0]);
+    expect(html).not.toContain(cierra.split(" {")[0]);
   });
 
   it("en semana de evento el titular es la edición, con su enlace y cuánto falta", () => {

@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { schemaTables, tableNamesWritten } from "../../scripts/lib/test-suite-metrics";
+import { sourceFiles } from "../helpers/ratchet";
 
 // El vaciado de la base de pruebas saca su lista de tablas de PostgreSQL (ADR-124). Una tabla
 // escrita a mano en su archivo funcionaría igual y ninguna prueba de conducta lo notaría, hasta que
@@ -19,11 +20,7 @@ const CATALOGS = [
   "presence_notice_policy",
 ];
 
-const SCHEMA = schemaTables(
-  readdirSync("src", { recursive: true, encoding: "utf8" })
-    .filter((file) => /\.tsx?$/.test(file))
-    .map((file) => ({ path: `src/${file}`, text: readFileSync(`src/${file}`, "utf8") })),
-);
+const SCHEMA = schemaTables(sourceFiles("src"));
 
 /** Las tablas del esquema que el texto nombra en una cadena y no son un catálogo de migración. */
 function beyondTheCatalogs(text: string): string[] {

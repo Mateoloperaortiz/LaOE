@@ -20,8 +20,7 @@ const keys: string[] = [];
 const ownerCheck = { lockOwner: lockPersonAnonymization };
 let signedInAs: string | null = null;
 
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
+vi.mock("@/modules/identity/current", () => ({
   getActor: async () => (signedInAs === null ? null : memberActor(signedInAs)),
 }));
 

@@ -1,47 +1,32 @@
 import { expect } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { pointEntry, wordleGame } from "@/modules/participation/schema";
-import { person } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
-import { drenarOutbox } from "./outbox";
+import { memberPerson } from "./identities";
 import { downloadOwnData } from "./own-data";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
-
-async function memberId() {
-  const [member] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!member) throw new Error("Falta el miembro sintético del Wordle");
-  return member.id;
-}
 
 async function savedGame() {
   const [game] = await getDb()
     .select()
     .from(wordleGame)
-    .where(eq(wordleGame.personId, await memberId()));
+    .where(eq(wordleGame.personId, (await memberPerson()).id));
   if (!game) throw new Error("Falta la partida sintética del Wordle");
   return game;
 }
 
 test.beforeEach(async () => {
-  const id = await memberId();
+  const id = (await memberPerson()).id;
   // Solo la identidad sintética: la FK conserva los premios de cualquier otra persona.
   await getDb()
     .delete(pointEntry)
     .where(and(eq(pointEntry.personId, id), eq(pointEntry.kind, "WORDLE")));
   await getDb().delete(wordleGame).where(eq(wordleGame.personId, id));
-});
-test.afterEach(async () => {
-  await drenarOutbox();
-  await closeDb();
 });
 
 test("inicia sin filtrar la respuesta, rechaza palabras ausentes y acredita una sola victoria", async ({

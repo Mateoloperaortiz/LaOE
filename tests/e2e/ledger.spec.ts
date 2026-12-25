@@ -1,13 +1,10 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberPerson } from "./identities";
 
 // Ledger, rankings y Persona 360 (Participación) como ADMIN (ADR-035).
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
@@ -15,14 +12,8 @@ test.use({ storageState: "tests/e2e/.auth/admin.json" });
 let memberId = "";
 
 test.beforeEach(async () => {
-  const db = getDb();
-  const [member] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!member) throw new Error("sin miembro");
+  const member = await memberPerson();
   memberId = member.id;
-  await closeDb();
 });
 
 test("GH ajusta puntos desde la 360, los ve en el ledger, los revierte y el ranking lista el término", async ({

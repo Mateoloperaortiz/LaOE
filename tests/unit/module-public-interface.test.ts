@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { posix } from "node:path";
 import { describe, expect, it } from "vitest";
 import knipConfig from "../../knip";
@@ -7,6 +7,7 @@ import {
   type ModuleInterfaces,
   moduleInterfaces,
 } from "../../scripts/lib/module-interface-metrics";
+import { sourceFiles } from "../helpers/ratchet";
 
 // El `index.ts` de un módulo es su interfaz pública (ADR-080) y exporta lo que se usa afuera:
 // lo que importa por nombre un archivo de `src`, `scripts` o `.railway` de fuera del módulo, o un
@@ -200,12 +201,6 @@ const EXCEPTIONS: Exceptions = {
 };
 
 const PRODUCTION_DIRS = ["src", "scripts", ".railway"];
-
-function sources(dir: string) {
-  return readdirSync(dir, { recursive: true, encoding: "utf8" })
-    .filter((name) => /\.(ts|tsx|mts|mjs)$/.test(name))
-    .map((name) => ({ path: `${dir}/${name}`, text: readFileSync(`${dir}/${name}`, "utf8") }));
-}
 
 function namesOf(list: string | undefined): string[] {
   return (list ?? "").split(/\s+/).filter(Boolean);
@@ -444,6 +439,28 @@ function staysOutOfSrc(pattern: string): boolean {
   return /^[\w.-]+$/.test(first) && first !== "src" && first !== "." && !bare.includes("..");
 }
 
+/** Los módulos cuyo `index.ts` nombra `entry`, y lo que en `entry` está repetido o alcanza `src` sin nombrar uno. */
+function namedModules(
+  entry: string[],
+  reachesModule: (pattern: string) => boolean,
+): { named: Set<string>; problems: string[] } {
+  const named = new Set<string>();
+  const problems: string[] = [];
+  for (const pattern of entry) {
+    const module = MODULE_ENTRY.exec(pattern)?.[1];
+    if (module && named.has(module)) {
+      problems.push(`${module}: su \`index.ts\` está dos veces en \`entry\` de knip`);
+    } else if (module) {
+      named.add(module);
+    } else if (!staysOutOfSrc(pattern) || reachesModule(pattern)) {
+      problems.push(
+        `\`${pattern}\`: una entrada de knip que alcanza \`src\` nombra el \`index.ts\` de un módulo, no un patrón ni otro archivo`,
+      );
+    }
+  }
+  return { named, problems };
+}
+
 /**
  * Lo que separa a `knip.ts` de la lista, una frase por caso; vacío cuando coinciden. knip no
  * analiza los exports de una entrada, así que el `index.ts` de un módulo es entrada solo si tiene
@@ -459,22 +476,9 @@ function entryMismatches(
   exceptions: WrittenExceptions,
 ): string[] {
   const { entry, rest } = knipOptions(config);
-  const problems: string[] = [];
-  const named: string[] = [];
   const reached = (pattern: string) =>
     modules.filter((module) => reaches(pattern, `src/modules/${module}/index.ts`));
-  for (const pattern of entry) {
-    const module = MODULE_ENTRY.exec(pattern)?.[1];
-    if (module && named.includes(module)) {
-      problems.push(`${module}: su \`index.ts\` está dos veces en \`entry\` de knip`);
-    } else if (module) {
-      named.push(module);
-    } else if (!staysOutOfSrc(pattern) || reached(pattern).length > 0) {
-      problems.push(
-        `\`${pattern}\`: una entrada de knip que alcanza \`src\` nombra el \`index.ts\` de un módulo, no un patrón ni otro archivo`,
-      );
-    }
-  }
+  const { named, problems } = namedModules(entry, (pattern) => reached(pattern).length > 0);
   for (const { where, pattern, includes } of knipTexts(rest)) {
     const hit = includes ? [] : reached(pattern);
     if (hit.length > 0) {
@@ -485,15 +489,12 @@ function entryMismatches(
   }
   for (const module of modules) {
     const quiet = namesOf(exceptions[module]?.competition).length > 0;
-    if (quiet && !named.includes(module)) {
-      problems.push(
-        `${module}: tiene nombres en «competition» y su \`index.ts\` no está en \`entry\` de knip, que así los marcaría`,
-      );
-    } else if (!quiet && named.includes(module)) {
-      problems.push(
-        `${module}: no tiene nada en «competition» y su \`index.ts\` sigue en \`entry\` de knip, que así no analiza sus exports`,
-      );
-    }
+    if (quiet === named.has(module)) continue;
+    problems.push(
+      quiet
+        ? `${module}: tiene nombres en «competition» y su \`index.ts\` no está en \`entry\` de knip, que así los marcaría`
+        : `${module}: no tiene nada en «competition» y su \`index.ts\` sigue en \`entry\` de knip, que así no analiza sus exports`,
+    );
   }
   for (const module of named) {
     if (!modules.includes(module)) {
@@ -594,8 +595,8 @@ const nobodyImports = (module: string, name: string) =>
 const classRefused = (module: string, kind: string) =>
   `${module}: la lista no admite la clase «${kind}»: solo guarda lo que espera una decisión («solo-pruebas» y «competition»)`;
 
-const production = PRODUCTION_DIRS.flatMap(sources);
-const tests = sources("tests");
+const production = PRODUCTION_DIRS.flatMap((dir) => sourceFiles(dir));
+const tests = sourceFiles("tests");
 const today = moduleInterfaces(production, tests);
 
 describe("la interfaz pública de los módulos, sobre el código de hoy", () => {

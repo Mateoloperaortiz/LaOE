@@ -4,12 +4,11 @@ import { getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { issueAccessGrantAs } from "@/modules/identity/domain/access-grant";
 import { checkIn } from "@/modules/participation/schema";
-import { term } from "@/modules/terms/schema";
 import type { MobileScreen } from "@/shared/mobile-screen";
 import { seedConsent, seedMembership, seedOccasion, seedPerson } from "../factories";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL, E2E_PASSWORD } from "./global-setup";
+import { currentTerm, E2E_EMAIL, E2E_MEMBER_EMAIL, E2E_PASSWORD } from "./identities";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -28,8 +27,7 @@ test("la sesión móvil comparte Hoy, agenda y asistencia con la casa y registra
   expect((await read(request, "/app")).status()).toBe(401);
   await login(request, E2E_MEMBER_EMAIL);
   const db = getDb();
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre de prueba");
+  const current = await currentTerm();
   const activity = await seedOccasion(current.id, {
     title: "Actividad de la app",
     location: "Bloque 38",
@@ -139,11 +137,7 @@ test("una solicitud de licencia creada en el teléfono puede retirarse desde su 
 test("un egresado puede activar su cuenta y ver su red, y la casa protege la agenda y los juegos", async ({
   request,
 }) => {
-  const [current] = await getDb()
-    .select({ id: term.id })
-    .from(term)
-    .where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre de prueba");
+  const current = await currentTerm();
   const personId = await seedPerson("e2e-alumni-movil@eafit.edu.co", {
     firstName: "Egresada",
     lastName: "Móvil",

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { desc, eq } from "drizzle-orm";
 import sharp from "sharp";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { mediaAsset } from "@/modules/content/schema";
 import { t, tList } from "@/shared/copy";
 import { sinViolaciones } from "./axe";
@@ -58,7 +58,6 @@ test("un ADMIN sube una portada de 5 MB directo al bucket y se sirve con 302 al 
   const { processMedia } = await import("@/modules/content/domain/media-process");
   await processMedia(pendiente?.id ?? "");
   const [asset] = await buscar();
-  await closeDb();
   expect(asset?.status).toBe("READY");
   // `full` es la variante completa, la que se entrega en lugar del original (ADR-114).
   expect(Object.keys(asset?.variants ?? {}).sort()).toEqual(["full", "w480", "w960"]);

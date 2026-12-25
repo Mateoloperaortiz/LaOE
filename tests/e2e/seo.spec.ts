@@ -80,11 +80,7 @@ test("la portada, Mi OE y el admin declaran el favicon SVG y el ícono de iOS", 
     ["/admin", "tests/e2e/.auth/admin.json"],
   ] as const) {
     const context = await browser.newContext({ baseURL: ORIGIN, storageState });
-    try {
-      await iconosDe(await context.newPage(), ruta);
-    } finally {
-      await context.close();
-    }
+    await iconosDe(await context.newPage(), ruta);
   }
 
   const svg = await request.get(icono);

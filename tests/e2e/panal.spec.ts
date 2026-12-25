@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { getPanalPuzzle, panalPuzzleView } from "@/modules/participation/domain/panal-dictionary";
 import {
   hasPanalCheckpoints,
@@ -15,7 +15,6 @@ import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
-test.afterAll(closeDb);
 
 async function start(page: Page) {
   await page.goto("/app/juegos/panal");

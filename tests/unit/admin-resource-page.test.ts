@@ -23,10 +23,10 @@ vi.mock("next/navigation", () => ({
     throw new Error(`redirect:${path}`);
   },
 }));
-vi.mock("@/modules/identity", () => ({
-  requireAdminActor: state.actor,
-  hasRecentStepUp: state.stepUp,
-}));
+vi.mock("@/modules/identity", async () => {
+  const { stepUpUrl } = await import("@/modules/identity/require-actor");
+  return { requireAdminActor: state.actor, hasRecentStepUp: state.stepUp, stepUpUrl };
+});
 vi.mock("@/app/admin/_kit/actions", () => ({
   batchRowAction: vi.fn(),
   deleteViewAction: vi.fn(),

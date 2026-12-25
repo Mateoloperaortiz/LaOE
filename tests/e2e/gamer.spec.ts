@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { setGamificationEnabledAs } from "@/modules/participation";
 import { adjustPointsAs } from "@/modules/participation/domain/commands";
@@ -12,10 +12,10 @@ import { APP_TIME_ZONE, addDays, dateKeyIn } from "@/shared/lib/dates-pure";
 import { seedMembership, seedPerson, seedWordleGame } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { E2E_MEMBER_EMAIL } from "./identities";
+import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
-test.afterAll(closeDb);
 
 async function seedGamerCredits(personId: string, termId: string, days: number, answer = "PRUEB") {
   const today = dateKeyIn(APP_TIME_ZONE, new Date());
@@ -145,9 +145,7 @@ test("las rachas esperan el lanzamiento y siguen activas después de apagar los 
   await page.goto("/app/gh-points");
   await expect(page.getByText(t("T-3462"), { exact: true })).toBeVisible();
   await expect(page.getByText(t("T-3449"), { exact: true })).toHaveCount(0);
-
-  const context = await browser.newContext({ storageState: "tests/e2e/.auth/admin.json" });
-  const admin = await context.newPage();
+  const admin = await openAs(browser, "admin");
   await admin.goto("/admin/gamificacion/limites");
   await expect(admin.getByText(t("T-3464"), { exact: true })).toBeVisible();
   await expect(admin.getByText(t("T-3463"), { exact: true })).toBeVisible();

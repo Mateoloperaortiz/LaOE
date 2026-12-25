@@ -1,9 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { type Browser, expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { expect } from "@playwright/test";
 import { APPOINTMENT_KINDS } from "@/modules/people";
-import { appointment } from "@/modules/people/schema";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import {
@@ -16,6 +13,7 @@ import {
   seedMembershipTerm,
 } from "../factories";
 import { test } from "./fixtures";
+import { signInAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 test("el miembro pide el aval en Comités y la VP de Gestión Humana lo decide desde la Mesa", async ({
@@ -33,54 +31,27 @@ test("el miembro pide el aval en Comités y la VP de Gestión Humana lo decide d
   const vpId = await seedMember(vpEmail, { firstName: "VP", lastName: `GH ${key}`, source: "E2E" });
   await seedCredential(vpId, password);
   await seedConsent(vpId);
-  const seat = await seedAppointment(vpId, term.id, "VP_GH");
-  let boardContext: Awaited<ReturnType<Browser["newContext"]>> | null = null;
-  try {
-    await page.goto("/app/comites");
-    const area = page.locator("#postulaciones");
-    const [, , committeeLabel, roleLabel, submit] = tList("T-5154");
-    await area.getByLabel(committeeLabel, { exact: true }).selectOption(committee);
-    await area.getByLabel(roleLabel, { exact: true }).selectOption("LOGISTICA");
-    await area.getByRole("button", { name: submit }).click();
-    await expect(area.getByRole("listitem").filter({ hasText: name })).toContainText("Pendiente");
-    const board = await signIn(browser, page.url(), vpEmail, password, "/admin/mesa");
-    boardContext = board.context();
-    await board.getByRole("link").filter({ hasText: name }).click();
-    const [approve] = tList("T-5086");
-    await board.getByRole("button", { name: approve, exact: true }).click();
-    await expect(board.getByRole("button", { name: approve, exact: true })).toHaveCount(0);
-    await page.reload();
-    const decided = area.getByRole("listitem").filter({ hasText: name });
-    await expect(decided).toContainText("Aprobado");
-    // El expediente enseña quién decidió y en nombre de qué cargo (ADR-195).
-    await expect(decided).toContainText(
-      `${vpFullName} · ${tLabels("T-444", APPOINTMENT_KINDS).VP_GH}`,
-    );
-  } finally {
-    await boardContext?.close();
-    await getDb().delete(appointment).where(eq(appointment.id, seat));
-    await closeDb();
-  }
+  await seedAppointment(vpId, term.id, "VP_GH");
+  await page.goto("/app/comites");
+  const area = page.locator("#postulaciones");
+  const [, , committeeLabel, roleLabel, submit] = tList("T-5154");
+  await area.getByLabel(committeeLabel, { exact: true }).selectOption(committee);
+  await area.getByLabel(roleLabel, { exact: true }).selectOption("LOGISTICA");
+  await area.getByRole("button", { name: submit }).click();
+  await expect(area.getByRole("listitem").filter({ hasText: name })).toContainText("Pendiente");
+  const board = await signInAs(browser, { email: vpEmail, password }, "/admin/mesa");
+  await board.getByRole("link").filter({ hasText: name }).click();
+  const [approve] = tList("T-5086");
+  await board.getByRole("button", { name: approve, exact: true }).click();
+  await expect(board.getByRole("button", { name: approve, exact: true })).toHaveCount(0);
+  await page.reload();
+  const decided = area.getByRole("listitem").filter({ hasText: name });
+  await expect(decided).toContainText("Aprobado");
+  // El expediente enseña quién decidió y en nombre de qué cargo (ADR-195).
+  await expect(decided).toContainText(
+    `${vpFullName} · ${tLabels("T-444", APPOINTMENT_KINDS).VP_GH}`,
+  );
 });
-
-/** Una identidad sintética con contraseña propia y su sesión en un contexto aparte. */
-async function signIn(
-  browser: Browser,
-  origin: string,
-  email: string,
-  password: string,
-  to: string,
-) {
-  const page = await (
-    await browser.newContext({ storageState: { cookies: [], origins: [] } })
-  ).newPage();
-  await page.goto(new URL(`/ingresar?next=${encodeURIComponent(to)}`, origin).href);
-  await page.getByLabel(t("T-042")).fill(email);
-  await page.getByLabel(t("T-2094"), { exact: true }).fill(password);
-  await page.getByRole("button", { name: t("T-2095"), exact: true }).click();
-  await expect(page).toHaveURL((url) => url.pathname === to);
-  return page;
-}
 
 test.describe("«reportar como activo» ya no exime del aval de postulación (ADR-209)", () => {
   test.use({ storageState: "tests/e2e/.auth/admin.json" });
@@ -110,7 +81,6 @@ test.describe("«reportar como activo» ya no exime del aval de postulación (AD
     await seedCredential(vp, password);
     await seedConsent(vp);
     await seedAppointment(vp, term.id, "VP_GH");
-    await closeDb();
 
     // Persona 360 avisa que reportarla como activa no la exime del aval.
     await page.goto(`/admin/personas/${founder}?pestana=membresia&accion=condicion`);
@@ -130,11 +100,9 @@ test.describe("«reportar como activo» ya no exime del aval de postulación (AD
     await expect(refused.getByRole("alert")).toContainText(tList("T-2281")[2]);
 
     // Ella pide el aval desde Comités en Mi OE.
-    const mine = await signIn(
+    const mine = await signInAs(
       browser,
-      page.url(),
-      `fundadora.${key}@ensayo.example`,
-      password,
+      { email: `fundadora.${key}@ensayo.example`, password },
       "/app/comites",
     );
     const area = mine.locator("#postulaciones");
@@ -157,7 +125,7 @@ test.describe("«reportar como activo» ya no exime del aval de postulación (AD
     await expect(page.getByRole("button", { name: approve, exact: true })).toHaveCount(0);
 
     // La VP de Gestión Humana, que no es ADMIN, la avala desde su Mesa.
-    const board = await signIn(browser, page.url(), vpEmail, password, "/admin/mesa");
+    const board = await signInAs(browser, { email: vpEmail, password }, "/admin/mesa");
     await board
       .getByRole("link")
       .filter({ hasText: `Reportada ${key}` })
@@ -171,7 +139,5 @@ test.describe("«reportar como activo» ya no exime del aval de postulación (AD
     await appoint();
     await expect(page.getByText(t("T-259"))).toBeVisible();
     await expect(nameRow).toContainText("Logística");
-    await mine.context().close();
-    await board.context().close();
   });
 });

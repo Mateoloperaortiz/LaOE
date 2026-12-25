@@ -11,6 +11,7 @@ import { todayKey } from "@/shared/lib/dates";
 import { seedEdition, seedMember, seedTerm } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
+import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -69,7 +70,7 @@ test("verifica los cargos y conserva el corte anual desde la ficha de normativa"
     ]);
     await expect(details.locator("summary")).toContainText("Electo por la Asamblea");
     if (index === 0) {
-      const anonymous = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+      const anonymous = await openAs(browser, "visitor");
       const headers = request.headers();
       const denied = await anonymous.request.post(request.url(), {
         headers: {
@@ -83,7 +84,6 @@ test("verifica los cargos y conserva el corte anual desde la ficha de normativa"
       expect(denied.headers()["x-action-redirect"] ?? denied.headers().location).toContain(
         "/ingresar",
       );
-      await anonymous.close();
       await page.reload();
       await expect(page.locator(`#late-${id}`)).toBeChecked();
       await expect(page.locator(`#permission-${id}`)).toHaveValue(
@@ -119,14 +119,11 @@ test("verifica los cargos y conserva el corte anual desde la ficha de normativa"
 
 test("la revisión institucional y sus acciones exigen ADMIN", async ({ page, browser }) => {
   await page.goto("/admin/macroeventos/inventiva/normativa");
-  const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  const member = await context.newPage();
+  const member = await openAs(browser, "member");
   await member.goto("/admin/macroeventos/inventiva/normativa");
   await expect(member).toHaveURL(/\/app$/);
-  await context.close();
-  const anonymous = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const anonymous = await openAs(browser, "visitor");
   const response = await anonymous.request.get(page.url(), { maxRedirects: 0 });
   expect(response.status()).toBe(307);
   expect(response.headers().location).toContain("/ingresar");
-  await anonymous.close();
 });

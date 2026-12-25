@@ -30,8 +30,7 @@ import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const auth = vi.hoisted(() => ({ member: "", sessionId: "" }));
-vi.mock("@/modules/identity", async (original) => ({
-  ...(await original<typeof import("@/modules/identity")>()),
+vi.mock("@/modules/identity/current", () => ({
   getActor: async () =>
     auth.member ? { personId: auth.member, access: "MEMBER", sessionId: auth.sessionId } : null,
 }));

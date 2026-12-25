@@ -1,17 +1,16 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { eq, sql } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { page as contentPage } from "@/modules/content/schema";
 import { t, tList } from "@/shared/copy";
 import { seedCommittee, seedTerm } from "../factories";
 import { sinViolaciones } from "./axe";
 import { E2E_CALENDAR, E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL } from "./global-setup";
+import { E2E_EMAIL } from "./identities";
+import { signInWithCode } from "./sessions";
 import { pasarStepUp } from "./stepup";
-
-const CODE = process.env.OTP_FIXED_CODE ?? "123456";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -58,7 +57,6 @@ test("el asistente importa un roster con step-up y el nuevo miembro entra por OT
     sql`update session set otp_verified_at = now() - interval '20 minutes' where person_id = (select id from person where email = ${E2E_EMAIL})`,
   );
   await getDb().execute(sql`delete from otp_challenge where email = ${E2E_EMAIL}`);
-  await closeDb();
   await page.getByRole("button", { name: tList("T-479")[2] }).click();
   await expect(page).toHaveURL(/\/ingresar\/paso/);
   await pasarStepUp(page);
@@ -80,11 +78,7 @@ test("el asistente importa un roster con step-up y el nuevo miembro entra por OT
   // cierra la sesión del admin: la comparten las demás pruebas de la suite).
   await page.context().clearCookies();
   // ADR-048: la importación no crea autorizaciones, así que Rosa da la suya al entrar. Para eso la
-  // política tiene que estar publicada; se restaura al terminar (el sitemap la espera en borrador).
-  const [politicaPrevia] = await getDb()
-    .select()
-    .from(contentPage)
-    .where(eq(contentPage.slug, "privacidad"));
+  // política tiene que estar publicada.
   await getDb()
     .update(contentPage)
     .set({
@@ -93,31 +87,17 @@ test("el asistente importa un roster con step-up y el nuevo miembro entra por OT
       audience: "PUBLIC",
     })
     .where(eq(contentPage.slug, "privacidad"));
-  try {
-    await page.goto("/ingresar/codigo");
-    await page.getByLabel(t("T-042")).fill("e2e-roster-rosa@eafit.edu.co");
-    await page.getByRole("button", { name: t("T-043") }).click();
-    await page.getByLabel(t("T-238")).fill(CODE);
-    await page.getByRole("button", { name: t("T-046") }).click();
-    await expect(page).toHaveURL(/\/autorizacion$/);
-    await page.getByRole("button", { name: t("T-2087"), exact: true }).click();
-    await expect(page).toHaveURL(/\/app$/);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      t("T-060", { "nombre preferido": "Rosa" }),
-    );
-    await page.goto("/app/ajustes#mis-datos");
-    await expect(page.getByText("000123456", { exact: true })).toBeVisible();
-    await expect(page.getByText("000654321", { exact: true })).toBeVisible();
-    await expect(page.getByText("29 de febrero de 2004", { exact: true })).toBeVisible();
-  } finally {
-    if (politicaPrevia) {
-      await getDb()
-        .update(contentPage)
-        .set(politicaPrevia)
-        .where(eq(contentPage.slug, "privacidad"));
-    }
-    await closeDb();
-  }
+  await signInWithCode(page, "e2e-roster-rosa@eafit.edu.co");
+  await expect(page).toHaveURL(/\/autorizacion$/);
+  await page.getByRole("button", { name: t("T-2087"), exact: true }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    t("T-060", { "nombre preferido": "Rosa" }),
+  );
+  await page.goto("/app/ajustes#mis-datos");
+  await expect(page.getByText("000123456", { exact: true })).toBeVisible();
+  await expect(page.getByText("000654321", { exact: true })).toBeVisible();
+  await expect(page.getByText("29 de febrero de 2004", { exact: true })).toBeVisible();
 });
 
 test("la reautenticación conserva una propuesta de líder desmarcada", async ({ page }) => {
@@ -143,7 +123,6 @@ test("la reautenticación conserva una propuesta de líder desmarcada", async ({
     sql`update session set otp_verified_at = now() - interval '20 minutes' where person_id = (select id from person where email = ${E2E_EMAIL})`,
   );
   await getDb().execute(sql`delete from otp_challenge where email = ${E2E_EMAIL}`);
-  await closeDb();
   await page.getByRole("button", { name: tList("T-479")[2] }).click();
   await expect(page).toHaveURL(/\/ingresar\/paso/);
   expect(decodeURIComponent(page.url())).not.toContain(email);
@@ -156,5 +135,4 @@ test("la reautenticación conserva una propuesta de líder desmarcada", async ({
     sql`select count(*)::int as count from permission where person_id = (select id from person where email = ${email}) and code = 'COMMITTEE_LEADER'`,
   );
   expect(result.rows[0]?.count).toBe(0);
-  await closeDb();
 });

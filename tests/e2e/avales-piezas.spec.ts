@@ -1,11 +1,10 @@
 import { expect } from "@playwright/test";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { listCreativeApprovals } from "@/modules/comms";
 import { listCommitteeAnnouncements } from "@/modules/content";
 import { listMarketingDirectors } from "@/modules/people";
-import { appointment, person } from "@/modules/people/schema";
-import { workGroup } from "@/modules/permanence/schema";
+import { appointment } from "@/modules/people/schema";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
 import {
@@ -18,7 +17,8 @@ import {
 } from "../factories";
 import { seedCreativePiece } from "../factories/creative";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberPerson, workCommitteeId } from "./identities";
+import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -30,11 +30,7 @@ for (const destination of ["cartelera", "externo"] as const) {
     const slug = "teatro-piezas";
     const committeeId = await seedCommittee(slug, "Teatro de prueba");
     const term = await seedTerm();
-    const [vp] = await getDb()
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, E2E_MEMBER_EMAIL));
-    if (!vp) throw new Error("Falta la persona de prueba");
+    const vp = await memberPerson();
     const position = await seedAppointment(vp.id, term, "VP_COMMUNICATIONS");
     const title = "Afiche del festival de teatro";
     const caption = "La función empieza a las seis.";
@@ -42,8 +38,7 @@ for (const destination of ["cartelera", "externo"] as const) {
     const [sectionName, titleLabel, channel, captionLabel, file, send] = tList("T-5178");
     const section = page.getByRole("region", { name: sectionName, exact: true });
     const [publish, record, saved, download] = tList("T-5182");
-    const memberContext = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-    const member = await memberContext.newPage();
+    const member = await openAs(browser, "member");
     try {
       await page.goto(`/admin/comites/${slug}?area=comunicacion`);
       await section.getByRole("link", { name: send }).click();
@@ -94,7 +89,6 @@ for (const destination of ["cartelera", "externo"] as const) {
         expect((await member.request.get(url, { maxRedirects: 0 })).status()).toBe(404);
       }
     } finally {
-      await memberContext.close();
       for (const piece of await listCreativeApprovals({ committeeId }))
         await deleteObject(`creatives/files/${piece.id}/${piece.digest}`);
     }
@@ -108,17 +102,8 @@ test("un integrante del CCM comenta la primera publicación desde Mi OE", async 
   await seedCommitteeMembership(director, committee, term, "MERCADEO");
   const [assignment] = await listMarketingDirectors(committee, term);
   if (!assignment) throw new Error("Falta el cargo");
-  const [member] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!member) throw new Error("Falta el miembro");
-  const [ccm] = await getDb()
-    .select({ id: workGroup.id })
-    .from(workGroup)
-    .where(and(eq(workGroup.code, "CCM"), eq(workGroup.termId, term)));
-  if (!ccm) throw new Error("Falta el CCM del semestre");
-  await seedWorkGroupMembership(ccm.id, member.id);
+  const member = await memberPerson();
+  await seedWorkGroupMembership(await workCommitteeId("CCM"), member.id);
   await seedCreativePiece({
     committeeId: committee,
     title: "Afiche de prueba del feed",
@@ -134,16 +119,11 @@ test("un integrante del CCM comenta la primera publicación desde Mi OE", async 
     marketingTermId: term,
     channelVerified: true,
   });
-  const ctx = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  try {
-    const page = await ctx.newPage();
-    await page.goto("/app/mercadeo");
-    await page.getByLabel(tList("T-5188")[1]).fill("Cuida el margen del afiche");
-    await page.getByRole("button", { name: tList("T-5186")[4] }).click();
-    await expect(page.getByText("Cuida el margen del afiche")).toBeVisible();
-  } finally {
-    await ctx.close();
-  }
+  const page = await openAs(browser, "member");
+  await page.goto("/app/mercadeo");
+  await page.getByLabel(tList("T-5188")[1]).fill("Cuida el margen del afiche");
+  await page.getByRole("button", { name: tList("T-5186")[4] }).click();
+  await expect(page.getByText("Cuida el margen del afiche")).toBeVisible();
 });
 
 test("un aviso del comité con imagen en una nota al pie GFM se rechaza y uno solo de texto pasa", async ({

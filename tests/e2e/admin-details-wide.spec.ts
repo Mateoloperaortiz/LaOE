@@ -1,7 +1,5 @@
-import { closeDb } from "@/db/client";
 import { type AdminDetails, checkAdminDetails, seedAdminDetails } from "./admin-details-fixture";
 import { test } from "./fixtures";
-import { drenarOutbox } from "./outbox";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -11,12 +9,6 @@ let details: AdminDetails;
 
 test.beforeEach(async () => {
   details = await seedAdminDetails();
-});
-
-test.afterEach(async () => {
-  await drenarOutbox();
-  await details.remove();
-  await closeDb();
 });
 
 for (const width of [768, 1440]) {

@@ -3,6 +3,7 @@ import { DrizzleQueryError } from "drizzle-orm/errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
+import { hostNotFound } from "../helpers/log-fixtures";
 import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
 
 // A dónde iba una conexión que no abrió no sale en el registro (DT-295 inciso k, ADR-120). Los
@@ -16,14 +17,6 @@ const refused = (address: string) =>
     syscall: "connect",
     address,
     port: 5432,
-  });
-
-const notFound = (hostname: string) =>
-  Object.assign(new Error(`getaddrinfo ENOTFOUND ${hostname}`), {
-    errno: -3008,
-    code: "ENOTFOUND",
-    syscall: "getaddrinfo",
-    hostname,
   });
 
 /** Un error de PostgreSQL como lo entrega `pg`: el mensaje y el SQLSTATE en `code`. */
@@ -65,9 +58,9 @@ describe("a dónde iba una conexión que no abrió", () => {
   it("el nombre que no resolvió no sale, ni suelto ni como causa de una consulta, y el código sigue legible", async () => {
     const host = "base-sintetica.internal";
     const { lines } = await captureLogs(async () => {
-      logger.error({ err: notFound(host) }, "el poller falló");
+      logger.error({ err: hostNotFound(host) }, "el poller falló");
       logger.error(
-        { err: new DrizzleQueryError("select 1", [], notFound(host)), schedule: "permanencia" },
+        { err: new DrizzleQueryError("select 1", [], hostNotFound(host)), schedule: "permanencia" },
         "no se pudo encolar el programado",
       );
     });

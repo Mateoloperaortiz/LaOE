@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { type Browser, expect, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { wordleCompleted } from "@/domain-events/participation";
@@ -13,9 +13,7 @@ import {
   EVIDENCE_TEXT_MIN,
   publishChallengeAs,
 } from "@/modules/participation";
-import { achievement, boosterItem, pointEntry } from "@/modules/participation/schema";
-import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
+import { achievement, pointEntry } from "@/modules/participation/schema";
 import { headObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
@@ -23,32 +21,15 @@ import { seedOccasion, seedWordleGame } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { rejectBucketUploads } from "./bucket-helper";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { adminPerson, currentTerm, E2E_MEMBER_EMAIL, memberIds, memberPerson } from "./identities";
 import { drenarOutbox } from "./outbox";
+import { openAs } from "./sessions";
 
 // Retos en Mi OE (ADR-067): la bandera se prende desde /admin/gamificacion/limites, el admin crea y
 // publica, el miembro participa y su historia queda en el ledger. La bandera vuelve a apagarse
 // sola: el baseline se restaura antes de cada prueba.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
-
-const ADMIN_STATE = "tests/e2e/.auth/admin.json";
-
-async function personId(email: string): Promise<string> {
-  const [row] = await getDb().select({ id: person.id }).from(person).where(eq(person.email, email));
-  if (!row) throw new Error(`sin persona ${email}`);
-  return row.id;
-}
-
-async function currentTermId(): Promise<string> {
-  const [row] = await getDb()
-    .select({ id: term.id })
-    .from(term)
-    .where(eq(term.code, E2E_TERM.code));
-  if (!row) throw new Error("sin término E2E");
-  return row.id;
-}
 
 /** Lo que muestra el check-in: el sello de marca ya dice «¡OE OE OE!», así que el texto no lo repite. */
 function checkInOk(n: number): string {
@@ -66,11 +47,6 @@ function corrida(estado: 0 | 1, desbloqueadas = "\\d+"): RegExp {
   return new RegExp(`${tList("T-2559")[estado]} · ${conteos}`);
 }
 
-async function adminPage(browser: Browser): Promise<Page> {
-  const context = await browser.newContext({ storageState: ADMIN_STATE });
-  return context.newPage();
-}
-
 /** Prende `gamification.enabled` desde la pantalla de límites, como lo haría GH. */
 async function activarRetos(admin: Page): Promise<void> {
   await admin.goto("/admin/gamificacion/limites");
@@ -84,7 +60,7 @@ async function activarRetos(admin: Page): Promise<void> {
 
 /** Reto publicado por la vía auditada (las mismas funciones que llaman las acciones del admin). */
 async function crearReto(input: Parameters<typeof challengeInputSchema.parse>[0]): Promise<string> {
-  const actor = { personId: await personId(E2E_EMAIL), ip: "127.0.0.1" };
+  const actor = { personId: (await adminPerson()).id, ip: "127.0.0.1" };
   const parsed = challengeInputSchema.parse(input);
   const created = await createChallengeAs(actor, parsed);
   await publishChallengeAs(actor, created.id);
@@ -92,7 +68,7 @@ async function crearReto(input: Parameters<typeof challengeInputSchema.parse>[0]
 }
 
 async function saldoMiembro(): Promise<number> {
-  const miembro = await personId(E2E_MEMBER_EMAIL);
+  const miembro = (await memberPerson()).id;
   const entries = await getDb()
     .select({ points: pointEntry.points })
     .from(pointEntry)
@@ -105,21 +81,16 @@ function ventana(): { opensAt: Date; closesAt: Date } {
 }
 
 test.beforeEach(async ({ browser }) => {
-  const admin = await adminPage(browser);
+  const admin = await openAs(browser, "admin");
   await activarRetos(admin);
   await admin.context().close();
-});
-
-test.afterEach(async () => {
-  await drenarOutbox();
-  await closeDb();
 });
 
 test("trivia: el admin la crea por la interfaz y el miembro la responde por teclado", async ({
   page,
   browser,
 }) => {
-  const admin = await adminPage(browser);
+  const admin = await openAs(browser, "admin");
   await admin.goto("/admin/gamificacion/retos/nuevo");
   await admin.getByLabel(tList("T-2504")[0]).selectOption({ label: tList("T-2409")[1] });
   await admin.getByLabel(tList("T-2504")[1], { exact: true }).fill("e2e-Trivia relámpago");
@@ -176,7 +147,7 @@ test("trivia: el admin la crea por la interfaz y el miembro la responde por tecl
 test("editor: una misión nacida en trivia guarda la hora de Colombia, se publica y se retitula", async ({
   browser,
 }) => {
-  const admin = await adminPage(browser);
+  const admin = await openAs(browser, "admin");
   await admin.goto("/admin/gamificacion/retos/nuevo");
   // El formulario abre en trivia con una pregunta vacía que sigue oculta al cambiar de formato.
   await admin.getByLabel(tList("T-2504")[0]).selectOption({ label: tList("T-2409")[2] });
@@ -206,7 +177,7 @@ test("editor: una misión nacida en trivia guarda la hora de Colombia, se public
 });
 
 test("editor: un error al crear deja el formulario nuevo con lo escrito", async ({ browser }) => {
-  const admin = await adminPage(browser);
+  const admin = await openAs(browser, "admin");
   await admin.goto("/admin/gamificacion/retos/nuevo");
   const pregunta = admin
     .getByRole("group", { name: copyPattern("T-2509", {}, "i") })
@@ -272,7 +243,7 @@ test("evidencia: el miembro entrega texto e imagen y el admin la aprueba", async
   await sinViolaciones(page);
   await drenarOutbox();
 
-  const admin = await adminPage(browser);
+  const admin = await openAs(browser, "admin");
   await admin.goto("/admin/gamificacion/revision");
   const entrega = admin.getByRole("listitem").filter({ hasText: "e2e-Misión de la semana" });
   await entrega.getByRole("button", { name: tList("T-2525")[0], exact: true }).click();
@@ -408,7 +379,7 @@ test("evidencia: un texto que queda corto sin los espacios de los bordes avisa c
 });
 
 test("presencial: el check-in de la actividad completa el reto solo", async ({ page }) => {
-  const termId = await currentTermId();
+  const termId = (await currentTerm()).id;
   const now = Date.now();
   const ocasion = await seedOccasion(termId, {
     publicId: "e2ereto001",
@@ -455,7 +426,7 @@ test("booster: el admin lo otorga, el miembro lo apunta a una trivia y suma el e
   });
 
   // Alta manual desde el bloque de boosters de la página de insignias (se mudó en G-T5).
-  const admin = await adminPage(browser);
+  const admin = await openAs(browser, "admin");
   await admin.goto("/admin/gamificacion/insignias");
   const bloque = admin.locator("section[aria-labelledby='otorgar-booster-titulo']");
   await bloque.getByRole("textbox", { name: tList("T-2546")[0] }).fill(E2E_MEMBER_EMAIL);
@@ -509,7 +480,7 @@ test("campaña: el admin cubre una actividad y el check-in suma el extra", async
   page,
   browser,
 }) => {
-  const termId = await currentTermId();
+  const termId = (await currentTerm()).id;
   const now = Date.now();
   await seedOccasion(termId, {
     publicId: "e2eboost01",
@@ -525,7 +496,7 @@ test("campaña: el admin cubre una actividad y el check-in suma el extra", async
   });
 
   // Campaña +50 % por la interfaz admin, con ventana ya vigente.
-  const admin = await adminPage(browser);
+  const admin = await openAs(browser, "admin");
   await admin.goto("/admin/gamificacion/campanas");
   await admin.getByLabel(tList("T-2533")[0]).fill("e2e-Campaña de bienvenida");
   await admin.getByRole("checkbox", { name: /e2e-Actividad con campaña/ }).check();
@@ -574,15 +545,11 @@ test("trivia en móvil: radios por teclado y sin scroll horizontal", async ({ pa
   await page.screenshot({ path: "test-results/reto-trivia-mobile.png", fullPage: true });
 });
 
-test("colección: cerrar el aviso de una insignia sin conexión deja la página en pie y el aviso vuelve a salir", async ({
-  page,
-}) => {
-  const member = await personId(E2E_MEMBER_EMAIL);
-  await getDb().delete(boosterItem).where(eq(boosterItem.personId, member));
-  await getDb().delete(achievement).where(eq(achievement.personId, member));
+/** El miembro gana una trivia y, con ella, la insignia Relámpago 1 y su booster. */
+async function ganarRelampago(page: Page): Promise<void> {
   const id = await crearReto({
     kind: "TRIVIA",
-    title: "e2e-Trivia insignia sin conexión",
+    title: "e2e-Trivia insignia",
     description: "Una pregunta.",
     passPercent: 100,
     questions: [{ prompt: "e2e-¿Cuánto es 6 + 6?", options: ["12", "13"], correctIndex: 0 }],
@@ -595,6 +562,30 @@ test("colección: cerrar el aviso de una insignia sin conexión deja la página 
   await expect(page.getByText(copyPattern("T-2422", { aciertos: 1, total: 1 }))).toBeVisible();
   await drenarOutbox(); // challenge.completed → recompute → Relámpago 1 + booster
   await drenarOutbox(); // badge.unlocked
+}
+
+/** Cierra el aviso de la insignia y comprueba que no vuelve a salir. */
+async function cerrarAviso(page: Page): Promise<void> {
+  // dispatchEvent: el router.push de cierre re-renderiza la página y desmonta el diálogo a mitad del
+  // click, y Playwright reintentaría sobre un nodo muerto. La espera del POST evita que el reload
+  // compita con markSeen y reabra el diálogo animado bajo axe.
+  await Promise.all([
+    page.waitForResponse(
+      (res) => res.url().includes("/app/gh-points/coleccion") && res.request().method() === "POST",
+    ),
+    page
+      .getByRole("dialog")
+      .getByRole("button", { name: t("T-2498") })
+      .dispatchEvent("click"),
+  ]);
+  await page.reload();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+test("colección: cerrar el aviso de una insignia sin conexión deja la página en pie y el aviso vuelve a salir", async ({
+  page,
+}) => {
+  await ganarRelampago(page);
 
   await page.goto("/app/gh-points/coleccion");
   await expect(page.getByRole("dialog").getByText(t("T-2495"))).toBeVisible();
@@ -620,26 +611,7 @@ test("colección: cerrar el aviso de una insignia sin conexión deja la página 
 test("colección: la insignia abre el diálogo una vez, se destaca y sale en el directorio", async ({
   page,
 }) => {
-  // Logros/boosters previos del miembro limpios para que el desbloqueo sea nuevo y no visto.
-  const miembro = await personId(E2E_MEMBER_EMAIL);
-  await getDb().delete(boosterItem).where(eq(boosterItem.personId, miembro));
-  await getDb().delete(achievement).where(eq(achievement.personId, miembro));
-
-  const id = await crearReto({
-    kind: "TRIVIA",
-    title: "e2e-Trivia insignia",
-    description: "Una pregunta.",
-    passPercent: 100,
-    questions: [{ prompt: "e2e-¿Cuánto es 6 + 6?", options: ["12", "13"], correctIndex: 0 }],
-    ...ventana(),
-    basePoints: 5,
-  });
-  await page.goto(`/app/gh-points/retos/${id}`);
-  await page.getByRole("radio", { name: "12", exact: true }).press(" ");
-  await page.getByRole("button", { name: tList("T-2420")[1] }).press("Enter");
-  await expect(page.getByText(copyPattern("T-2422", { aciertos: 1, total: 1 }))).toBeVisible();
-  await drenarOutbox(); // challenge.completed → recompute → Relámpago 1 + booster
-  await drenarOutbox(); // badge.unlocked
+  await ganarRelampago(page);
 
   // El diálogo aparece una sola vez con el nombre, el nivel y el booster ganado.
   await page.goto("/app/gh-points/coleccion");
@@ -650,17 +622,7 @@ test("colección: la insignia abre el diálogo una vez, se destaca y sale en el 
     dialogo.getByText(copyPattern("T-2497", { booster: tList("T-2451")[0] })),
   ).toBeVisible();
   await page.screenshot({ path: "test-results/coleccion-dialogo-desktop.png", fullPage: true });
-  // dispatchEvent: el router.push de cierre re-renderiza la página y desmonta el diálogo
-  // a mitad del click, y Playwright reintentaría sobre un nodo muerto. La espera del POST
-  // evita que el reload compita con markSeen y reabra el diálogo animado bajo axe.
-  await Promise.all([
-    page.waitForResponse(
-      (res) => res.url().includes("/app/gh-points/coleccion") && res.request().method() === "POST",
-    ),
-    dialogo.getByRole("button", { name: t("T-2498") }).dispatchEvent("click"),
-  ]);
-  await page.reload();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await cerrarAviso(page);
   await sinViolaciones(page);
   await page.screenshot({ path: "test-results/coleccion-desktop.png", fullPage: true });
 
@@ -686,27 +648,22 @@ test("colección: la insignia abre el diálogo una vez, se destaca y sale en el 
 test("colección en móvil y movimiento reducido: alternativa estática sin animación", async ({
   page,
 }) => {
-  const miembro = await personId(E2E_MEMBER_EMAIL);
-  const termId = await currentTermId();
-  await getDb().delete(boosterItem).where(eq(boosterItem.personId, miembro));
-  await getDb().delete(achievement).where(eq(achievement.personId, miembro));
+  const { termId, memberId: miembro } = await memberIds();
 
   // Palabra a palabra 1: un Wordle ganado en base + el evento que lo publica.
-  const game = {
-    id: await seedWordleGame(miembro, termId, "2026-01-15", {
-      answer: "PRUEB",
-      dictionaryVersion: "e2e",
-      rulesVersion: "e2e",
-      status: "WON",
-      completedAt: new Date(),
-    }),
-  };
+  const gameId = await seedWordleGame(miembro, termId, "2026-01-15", {
+    answer: "PRUEB",
+    dictionaryVersion: "e2e",
+    rulesVersion: "e2e",
+    status: "WON",
+    completedAt: new Date(),
+  });
   await runCommand(SYSTEM_ACTOR, (ctx) =>
     ctx.emit(
       eventOf(wordleCompleted, {
         personId: miembro,
         termId,
-        gameId: game.id,
+        gameId,
         day: "2026-01-15",
         attempts: 4,
         points: 5,
@@ -723,14 +680,7 @@ test("colección en móvil y movimiento reducido: alternativa estática sin anim
     dialogo.getByText(t("T-2499", { insignia: "Palabra a palabra", nivel: 1 })),
   ).toBeVisible();
   await page.screenshot({ path: "test-results/coleccion-dialogo-mobile.png", fullPage: true });
-  await Promise.all([
-    page.waitForResponse(
-      (res) => res.url().includes("/app/gh-points/coleccion") && res.request().method() === "POST",
-    ),
-    dialogo.getByRole("button", { name: t("T-2498") }).dispatchEvent("click"),
-  ]);
-  await page.reload();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await cerrarAviso(page);
   await sinViolaciones(page);
   await page.screenshot({ path: "test-results/coleccion-mobile.png", fullPage: true });
 });
@@ -741,8 +691,7 @@ test("conciliación: el admin simula y aplica, y la insignia histórica aparece 
 }) => {
   // Un hecho viejo del miembro: un Wordle ganado en el término. La conciliación lo recoge como
   // Palabra a palabra 1 histórica (sin booster ni aviso, ADR-067).
-  const miembro = await personId(E2E_MEMBER_EMAIL);
-  const termId = await currentTermId();
+  const { termId, memberId: miembro } = await memberIds();
   await seedWordleGame(miembro, termId, "2024-11-05", {
     answer: "TESTO",
     dictionaryVersion: "e2e",
@@ -751,7 +700,7 @@ test("conciliación: el admin simula y aplica, y la insignia histórica aparece 
     completedAt: new Date("2024-11-05T20:00:00Z"),
   });
 
-  const admin = await adminPage(browser);
+  const admin = await openAs(browser, "admin");
   await admin.goto("/admin/gamificacion");
   await expect(admin.getByRole("heading", { name: t("T-2556") })).toBeVisible();
   await admin.getByRole("button", { name: tList("T-2558")[0] }).click();

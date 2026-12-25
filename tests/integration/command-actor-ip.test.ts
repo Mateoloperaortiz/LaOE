@@ -52,12 +52,7 @@ vi.mock("next/server", async (importOriginal) => ({
     scheduled.tasks.push(task);
   },
 }));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  getActor: session.getActor,
-  getMemberActor: session.getActor,
-  requireActor: session.getActor,
-}));
+vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
 // Del lector de normativa acá solo importa lo que agenda al abrir un documento: el documento lo pone
 // la prueba, sin subir un PDF ni publicar nada.
 vi.mock("@/modules/content", async (importOriginal) => ({

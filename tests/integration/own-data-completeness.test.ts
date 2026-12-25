@@ -76,8 +76,7 @@ let personId = "";
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
 }));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
+vi.mock("@/modules/identity/current", () => ({
   getActor: () => Promise.resolve({ personId, otpVerifiedAt: new Date() }),
 }));
 const { GET } = await import("@/app/api/mis-datos/route");

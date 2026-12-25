@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
@@ -19,7 +18,6 @@ test("un ADMIN crea una edición con portada y organizadores y el visitante la v
   const nombre = `Edición e2e ${marca}`;
   const portada = `e2e-portada-edicion-${marca}.png`;
   await subirPortada(page, portada);
-  await closeDb();
 
   await page.goto("/admin/eventos");
   await page

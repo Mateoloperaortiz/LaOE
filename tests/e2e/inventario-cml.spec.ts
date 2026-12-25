@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
-import { and, eq, inArray } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
 import { createItemAs, readCatalog, setReservationGrantAs } from "@/modules/inventory";
 import {
   inventoryIncident,
@@ -10,9 +10,7 @@ import {
   inventoryReservationLine,
 } from "@/modules/inventory/schema";
 import { listLogisticsSources } from "@/modules/people";
-import { appointment, person, sanction } from "@/modules/people/schema";
-import { workGroup, workGroupMembership } from "@/modules/permanence/schema";
-import { term } from "@/modules/terms/schema";
+import { person, sanction } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedAppointment,
@@ -20,14 +18,12 @@ import {
   seedCommitteeMembership,
   seedMembership,
   seedPerson,
-  seedWorkGroup,
   seedWorkGroupMembership,
 } from "../factories";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, memberPerson, workCommitteeId } from "./identities";
 
 // El CML en el modo de campo (ADR-150, ADR-191): el miembro de pruebas es del CML solo durante la
 // prueba. Entra a la Operación derecho al modo de campo, entrega una reserva leyendo la etiqueta
@@ -36,34 +32,20 @@ import { E2E_MEMBER_EMAIL } from "./global-setup";
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 const marca = randomBytes(3).toString("hex");
-const limpiar = { appointments: [] as string[], memberships: [] as string[] };
-
-test.afterEach(async () => {
-  if (limpiar.memberships.length > 0)
-    await getDb()
-      .delete(workGroupMembership)
-      .where(inArray(workGroupMembership.id, limpiar.memberships.splice(0)));
-  if (limpiar.appointments.length > 0)
-    await getDb()
-      .delete(appointment)
-      .where(inArray(appointment.id, limpiar.appointments.splice(0)));
-  await closeDb();
-});
 
 test("el CML entrega con la señal caída y recibe una devolución parcial con daño", async ({
   page,
   context,
 }) => {
-  const [member] = await getDb().select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-  const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!member || !current) throw new Error("Faltan el miembro y el semestre sintéticos");
+  const member = await memberPerson();
+  const current = await currentTerm();
   const vp = await seedPerson(`e2e-vp-cml-${marca}@eafit.edu.co`, {
     firstName: "Vicepresidencia",
     lastName: `CML ${marca}`,
     source: "E2E",
   });
   await seedMembership(vp, current.id);
-  limpiar.appointments.push(await seedAppointment(vp, current.id, "VP_ADMIN"));
+  await seedAppointment(vp, current.id, "VP_ADMIN");
   const director = await seedPerson(`e2e-director-cml-${marca}@eafit.edu.co`, {
     firstName: "Dirección",
     lastName: `Logística ${marca}`,
@@ -107,17 +89,9 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
     .update(inventoryReservation)
     .set({ startsAt: new Date(Date.now() - 60_000) })
     .where(eq(inventoryReservation.id, reserva.id));
-  const [existente] = await getDb()
-    .select()
-    .from(workGroup)
-    .where(and(eq(workGroup.termId, current.id), eq(workGroup.code, "CML")));
-  const cml =
-    existente?.id ??
-    (await seedWorkGroup(current.id, "CML sintético E2E", { kind: "WORK_COMMITTEE", code: "CML" }));
-  limpiar.memberships.push(await seedWorkGroupMembership(cml, member.id));
+  await seedWorkGroupMembership(await workCommitteeId("CML"), member.id);
   const item = (await readCatalog()).find((row) => row.id === created.id);
   if (!item) throw new Error("Falta la etiqueta del material sintético");
-  await closeDb();
 
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin\/campo$/);

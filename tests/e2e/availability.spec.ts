@@ -4,6 +4,7 @@ import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
+import { openAs } from "./sessions";
 import { switchTheme } from "./theme";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -47,7 +48,7 @@ test("guarda una semana y responde una propuesta privada con fechas concretas", 
 
   await inspectLayouts(page, "reunion");
 
-  const anonymous = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const anonymous = await openAs(browser, "visitor");
   const privateResponse = await anonymous.request.get(page.url(), { maxRedirects: 0 });
   expect(privateResponse.status()).toBe(307);
   expect(privateResponse.headers().location).toContain("/ingresar");
@@ -67,7 +68,6 @@ test("guarda una semana y responde una propuesta privada con fechas concretas", 
   ).toContain("/ingresar");
   const authenticatedResponse = await page.request.get(page.url());
   expect(authenticatedResponse.headers()["cache-control"]).toContain("no-store");
-  await anonymous.close();
 });
 
 test("la cuadrícula funciona por teclado y cabe en móvil y escritorio en ambos temas", async ({

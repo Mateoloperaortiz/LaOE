@@ -28,10 +28,7 @@ let signedIn: Actor | null = null;
 
 vi.mock("next/headers", () => import("../helpers/next"));
 vi.mock("next/navigation", () => import("../helpers/next"));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  getActor: async () => signedIn,
-}));
+vi.mock("@/modules/identity/current", () => ({ getActor: async () => signedIn }));
 
 const { GET } = await import("@/app/api/ocasiones/[id]/live/route");
 

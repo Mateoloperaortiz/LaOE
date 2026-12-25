@@ -1,8 +1,9 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { proposalReason } from "@/modules/permanence/domain/permanence-pure";
 import { tList } from "@/shared/copy";
+import { HAND_WRITTEN, sourceFiles } from "../helpers/ratchet";
 import {
   DOMAIN_REASONS,
   INDEX_PAIRS,
@@ -49,16 +50,6 @@ function sourceOf(file: string): string {
 
 function literal(values: readonly string[]): string {
   return squash(JSON.stringify(values));
-}
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return sourceFiles(file);
-    }
-    return /\.tsx?$/.test(entry.name) && !entry.name.endsWith(".generated.ts") ? [file] : [];
-  });
 }
 
 /** Cada arreglo literal de textos del archivo que trae justo esos valores, en el orden que sea. Un
@@ -343,8 +334,8 @@ describe("las constantes que guardan la posición de cada valor", () => {
   // es una etiqueta, a la lista de lo ajeno con su razón. Una fila que sobra también cae.
   it("ninguna otra lectura de src lleva de subíndice una constante indexada por un valor", () => {
     const found = new Set<string>();
-    for (const file of sourceFiles("src")) {
-      const reads = readFileSync(file, "utf8").matchAll(/\[\s*([A-Z][A-Z0-9_]*)\[[^\]]+\]\s*\]/g);
+    for (const { path: file, text } of sourceFiles("src", HAND_WRITTEN)) {
+      const reads = text.matchAll(/\[\s*([A-Z][A-Z0-9_]*)\[[^\]]+\]\s*\]/g);
       for (const [, order] of reads) {
         found.add(`${file} × ${order}`);
       }

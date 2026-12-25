@@ -25,13 +25,12 @@ import { HUB_TERMS_VERSION } from "@/modules/competition/domain/hub-pure";
 import { dayOneRounds } from "@/modules/competition/domain/schedule-pure";
 import { event } from "@/modules/events/schema";
 import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedEdition, seedMembership, seedPerson } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM, withinTermInput } from "./calendar";
+import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, E2E_EMAIL, E2E_MEMBER_EMAIL } from "./identities";
 
 // The Games (ADR-089, ADR-090): el operador genera la jornada, avanza y registra un resultado; el juez
 // registra desde el celular en su base; la vitrina sale con CORS y sin datos personales. Con poderes
@@ -93,14 +92,8 @@ test.describe("operador", () => {
 
     await page.goto(`/admin/the-games/${id}?area=rotaciones`);
     const [rotaciones, minutos] = tList("T-2832");
-    await page
-      .getByLabel(rotaciones ?? "")
-      .first()
-      .fill("3");
-    await page
-      .getByLabel(minutos ?? "")
-      .first()
-      .fill("15");
+    await page.getByLabel(rotaciones).first().fill("3");
+    await page.getByLabel(minutos).first().fill("15");
     await page.getByRole("button", { name: t("T-2831", { dia: 1 }) }).click();
     await expect(page.getByText(t("T-259"), { exact: true })).toBeVisible();
     await expect(page.getByText(t("T-2843"))).toBeVisible();
@@ -146,7 +139,7 @@ test.describe("operador", () => {
     await expect(page.getByText(t("T-3182", { registradas: 1, total: 3 }))).toBeVisible();
     // Dentro del contenido: el menú tiene «Faltas» (ADR-196), que también contiene «Falta».
     await expect(page.getByRole("main").getByText(t("T-3183")).first()).toBeVisible();
-    await expect(page.getByText(tList("T-3187")[1] ?? "").first()).toBeVisible();
+    await expect(page.getByText(tList("T-3187")[1]).first()).toBeVisible();
     await expect(page.getByText(t("T-3189"))).toBeVisible();
     await expect(
       page.getByRole("table", { name: `${t("T-3190")} · ${t("T-2825", { dia: 1 })}` }),
@@ -179,17 +172,17 @@ test.describe("importar", () => {
     const typo = sheet((seed) =>
       seed === 4 ? "Equipo sintetico cuatro" : `Equipo sintético ${seed}`,
     );
-    await importer.getByLabel(hoja ?? "").fill(typo);
-    await importer.getByLabel(minutos ?? "").fill("15");
+    await importer.getByLabel(hoja).fill(typo);
+    await importer.getByLabel(minutos).fill("15");
     await importer.getByRole("button", { name: t("T-2905", { dia: 1 }) }).click();
     await expect(importer.getByText(t("T-2924"))).toBeVisible();
     await expect(
       importer.getByText(t("T-2917", { nombre: "Equipo sintetico cuatro" })),
     ).toBeVisible();
-    await expect(importer.getByLabel(hoja ?? "")).toHaveValue(typo);
+    await expect(importer.getByLabel(hoja)).toHaveValue(typo);
     await sinViolaciones(page);
 
-    await importer.getByLabel(hoja ?? "").fill(sheet((seed) => `equipo sintético ${seed}`));
+    await importer.getByLabel(hoja).fill(sheet((seed) => `equipo sintético ${seed}`));
     await importer.getByRole("button", { name: t("T-2905", { dia: 1 }) }).click();
     await expect(
       page.getByText(
@@ -227,7 +220,7 @@ test.describe("rúbrica", () => {
     await sinViolaciones(page);
     await page.getByText(`Competencia de talentos · ${t("T-2825", { dia: 1 })}`).click();
     await expect(
-      page.getByText(t("T-2896", { total: "100", nivel: tList("T-2895")[0] ?? "", puntos: 1000 })),
+      page.getByText(t("T-2896", { total: "100", nivel: tList("T-2895")[0], puntos: 1000 })),
     ).toBeVisible();
     await page.goto(`/admin/the-games/${id}?area=posiciones&alcance=day1`);
     await expect(page.getByRole("row").nth(1)).toContainText("1000");
@@ -347,7 +340,7 @@ test.describe("poderes", () => {
       await expect(page.getByText(t("T-3068", { tarjetas: 2, equipos: 2 }))).toBeVisible();
       await page
         .getByRole("button", {
-          name: t("T-3080", { dia: tList("T-3048")[0]?.toLowerCase() ?? "" }),
+          name: t("T-3080", { dia: tList("T-3048")[0]?.toLowerCase() }),
         })
         .click();
       await expect(
@@ -397,7 +390,7 @@ test.describe("capitanes", () => {
 
     await page.getByRole("button", { name: tList("T-3031")[0] }).click();
     await expect(page.getByText(t("T-259"), { exact: true })).toBeVisible();
-    await expect(page.getByText(tList("T-3030")[0] ?? "")).toBeVisible();
+    await expect(page.getByText(tList("T-3030")[0])).toBeVisible();
     await setCompetitionStatusAs(admin, id, "LIVE");
     const response = await request.get("/api/v1/the-games/the-games-capitanes", {
       headers: { origin: "http://localhost:3101" },
@@ -512,9 +505,7 @@ test.describe("hub de capitanes", () => {
 
 /** Un miembro activo sintético para la hoja del GAP; el escenario restaura la base al terminar. */
 async function seedHelper(email: string, firstName: string, lastName: string): Promise<void> {
-  const db = getDb();
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("No se creó el miembro sintético");
+  const current = await currentTerm();
   const personId = await seedPerson(email, { firstName, lastName, source: "E2E" });
   await seedMembership(personId, current.id);
 }
@@ -648,10 +639,10 @@ test.describe("tabla oculta", () => {
     const [mostrar, ocultar] = tList("T-3203");
 
     await page.goto(`/admin/the-games/${id}?area=posiciones`);
-    await expect(page.getByText(publicada ?? "")).toBeVisible();
+    await expect(page.getByText(publicada)).toBeVisible();
     await page.getByRole("button", { name: ocultar }).click();
     await expect(page.getByText(t("T-259"), { exact: true })).toBeVisible();
-    await expect(page.getByText(oculta ?? "")).toBeVisible();
+    await expect(page.getByText(oculta)).toBeVisible();
     await sinViolaciones(page);
 
     // ADR-107: las posiciones no salen de la casa, pero los equipos sí, para «Buscá tu equipo».
@@ -665,6 +656,6 @@ test.describe("tabla oculta", () => {
     expect(body.teams).toHaveLength(6);
 
     await page.getByRole("button", { name: mostrar }).click();
-    await expect(page.getByText(publicada ?? "")).toBeVisible();
+    await expect(page.getByText(publicada)).toBeVisible();
   });
 });

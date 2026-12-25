@@ -4,6 +4,7 @@ import { DrizzleQueryError } from "drizzle-orm/errors";
 import { describe, expect, it } from "vitest";
 import { markConnectionFailure, withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
+import { hostNotFound } from "../helpers/log-fixtures";
 import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
 
 // Lo que quedaba de a dónde iba una conexión (ADR-123): el host que Node deja como campo en un
@@ -91,16 +92,8 @@ describe("un error de socket que trae el destino como campos, sin `syscall`", ()
 
 describe("los renglones `at …` de la traza", () => {
   // La forma que le da Node, con un host que también es una carpeta de este archivo.
-  const notFound = (hostname: string) =>
-    Object.assign(new Error(`getaddrinfo ENOTFOUND ${hostname}`), {
-      errno: -3008,
-      code: "ENOTFOUND",
-      syscall: "getaddrinfo",
-      hostname,
-    });
-
   it("quitar un host corto del mensaje no lo borra de las rutas de la traza", async () => {
-    const error = notFound("unit");
+    const error = hostNotFound("unit");
     const original = frames(error.stack);
     expect(original.some((line) => line.includes("/unit/log-connection-target.test.ts"))).toBe(
       true,

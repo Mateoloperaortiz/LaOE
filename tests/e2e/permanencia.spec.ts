@@ -1,15 +1,10 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedOccasion, seedWorkGroup, seedWorkGroupMembership } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, memberPerson } from "./identities";
 
 // Permanencia en Mi OE (10-verificacion, e2e): el miembro ve la barra en el inicio y su desglose,
 // hace check-in en una integración y el criterio sube sin esperar al outbox (vista en vivo).
@@ -20,12 +15,7 @@ test.describe("miembro", () => {
   let publicId = "";
 
   test.beforeEach(async () => {
-    const db = getDb();
-    const [current] = await db
-      .select({ id: term.id })
-      .from(term)
-      .where(eq(term.code, E2E_TERM.code));
-    if (!current) throw new Error("sin término");
+    const current = await currentTerm();
     const now = Date.now();
     const row = await seedOccasion(current.id, {
       publicId: `e2ei${String(now % 1_000_000).padStart(6, "0")}`,
@@ -39,7 +29,6 @@ test.describe("miembro", () => {
       checkInClosesAt: new Date(now + 3_600_000),
     });
     publicId = row.publicId;
-    await closeDb();
   });
 
   test("ve su permanencia y el criterio sube tras un check-in de integración", async ({ page }) => {
@@ -81,21 +70,12 @@ test.describe("miembro", () => {
   test("un GT de macroevento acreditado cumple su GAP y el desglose lo explica", async ({
     page,
   }) => {
-    const db = getDb();
-    const [member] = await db
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, E2E_MEMBER_EMAIL));
-    const [current] = await db
-      .select({ id: term.id })
-      .from(term)
-      .where(eq(term.code, E2E_TERM.code));
-    if (!member || !current) throw new Error("sin miembro o término");
+    const member = await memberPerson();
+    const current = await currentTerm();
     const grupo = {
       id: await seedWorkGroup(current.id, "e2e-GT que cumple el GAP", { kind: "GT_MACROEVENT" }),
     };
     await seedWorkGroupMembership(grupo.id, member.id, "GOOD", member.id);
-    await closeDb();
 
     await page.goto("/app/permanencia");
     const gap = page
@@ -114,13 +94,7 @@ test.describe("GH", () => {
   test("cumplimiento lista el roster, filtra y abre la pestaña Permanencia de la persona", async ({
     page,
   }) => {
-    const db = getDb();
-    const [member] = await db
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, E2E_MEMBER_EMAIL));
-    await closeDb();
-    if (!member) throw new Error("sin miembro");
+    const member = await memberPerson();
 
     await page.goto("/admin/permanencia/cumplimiento");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-788"));

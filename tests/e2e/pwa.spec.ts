@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
+import { subscribeDevice } from "./push-device";
 
 // PWA y notificaciones (ADR-038): manifest e iconos, service worker, suscripción de un dispositivo
 // (ficticio: el navegador de pruebas no llega a un servicio de push), preferencias y baja del
@@ -61,10 +62,7 @@ test("un dispositivo se registra, se ve en Ajustes, las preferencias se guardan 
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: tList("T-1092")[0] })).toBeVisible();
 
-  const saved = await page.request.post("/api/push/subscribe", {
-    data: { endpoint: ENDPOINT, keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) } },
-  });
-  expect(saved.status()).toBe(200);
+  const saved = await subscribeDevice(page, ENDPOINT);
   expect((await saved.json()) as { created: boolean }).toMatchObject({ created: true });
 
   await page.goto("/app");

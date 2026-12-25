@@ -30,10 +30,7 @@ vi.mock("@/shared/admin-kit", async () => ({
   ...(await import("@/shared/admin-kit/types")),
   ...(await import("@/shared/admin-kit/csv")),
 }));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  getActor: session.getActor,
-}));
+vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
 
 const MINUTE = 60_000;
 

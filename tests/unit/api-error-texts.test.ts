@@ -263,6 +263,10 @@ describe("un texto sembrado en una ruta de API", () => {
     expect(read('return reply(request, { error: "Texto nuevo" });', SHARED)).toEqual([]);
   });
 
+  /** Una ruta que responde con lo que importa de `sembrado/deny`. */
+  const route = (imported: string, call: string) =>
+    [`import ${imported} from "../sembrado/deny";`, `export const GET = () => ${call};`].join("\n");
+
   it("en lo que se le pasa a una función de la carpeta importada con otro nombre o por espacio de nombres cae igual, con el status de la función", () => {
     // Recibe el texto suelto: sin reconocer la llamada no queda ningún objeto con `error` que lo delate.
     const denies: TextFile = {
@@ -273,11 +277,6 @@ describe("un texto sembrado en una ruta de API", () => {
         "}",
       ].join("\n"),
     };
-    const route = (imported: string, call: string) =>
-      [`import ${imported} from "../sembrado/deny";`, `export const GET = () => ${call};`].join(
-        "\n",
-      );
-
     expect(read(route("{ deny }", 'deny("Texto nuevo")'), denies)).toEqual([
       '403 › body › "Texto nuevo"',
     ]);
@@ -301,11 +300,6 @@ describe("un texto sembrado en una ruta de API", () => {
         "}",
       ].join("\n"),
     };
-    const route = (imported: string, call: string) =>
-      [`import ${imported} from "../sembrado/deny";`, `export const GET = () => ${call};`].join(
-        "\n",
-      );
-
     // Con el nombre con que se declaró la reconoce, porque la busca por ese nombre.
     expect(read(route("deny", 'deny("Texto nuevo")'), denies)).toEqual([
       '403 › body › "Texto nuevo"',
