@@ -10,7 +10,7 @@ import { NoTerm } from "../../_ui/NoTerm";
 import { Vacio } from "../../_ui/Vacio";
 import { PillLink } from "../_ui/PillLink";
 import { requireGamification } from "../_ui/require-gamification";
-import { CHALLENGE_FILTER_KEYS, filterChallenges } from "../point-routes";
+import { CHALLENGE_FILTER_KEYS, filterChallenges } from "./challenge-filters";
 
 // Retos del miembro (ADR-067): los del semestre actual filtrados por su público y por su entrega.
 

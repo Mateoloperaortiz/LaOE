@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { actorContext } from "@/app/_lib/actor";
 import { loadChallengeBoosters } from "@/app/_reads/points";
-import { CHALLENGE_FILTER_KEYS, filterChallenges } from "@/app/app/gh-points/point-routes";
 import { submitEvidenceAction, submitTriviaAction } from "@/app/app/gh-points/retos/[id]/actions";
+import {
+  CHALLENGE_FILTER_KEYS,
+  filterChallenges,
+} from "@/app/app/gh-points/retos/challenge-filters";
 import type { Actor } from "@/modules/identity";
 import {
-  BOOSTER_KINDS,
   BOOSTER_STATES,
+  boosterName,
   CHALLENGE_KINDS,
   challengePrize,
   discardEvidenceUploadAs,
@@ -216,8 +219,7 @@ async function challengeBoosters(
 ): Promise<MobileSection[]> {
   const { available, targeted: here } = await loadChallengeBoosters(actor.personId, challenge);
   if (!available.length) return [];
-  const names = tLabels("T-2451", BOOSTER_KINDS),
-    [, , , , change, remove] = tList("T-2420"),
+  const [, , , , change, remove] = tList("T-2420"),
     back = `${challengesPath}/${challenge.id}`;
   const rows: MobileRow[] = [
     boosterRow("set", change, { target: `challenge:${challenge.id}`, back }, [
@@ -225,7 +227,7 @@ async function challengeBoosters(
         "boosterId",
         t("T-2452"),
         available.map((b) => ({
-          label: `${names[b.kind]} · ${formatDate(b.expiresAt)}`,
+          label: `${boosterName(b.kind)} · ${formatDate(b.expiresAt)}`,
           value: b.id,
         })),
       ),
@@ -318,7 +320,6 @@ export async function boosterScreen(actor: Actor): Promise<MobileScreen> {
     listBoosterTargetsForMember(actor.personId, term.id),
     listActiveCampaignsForMember(term.id),
   ]);
-  const names = tLabels("T-2451", BOOSTER_KINDS);
   const options = [
     ...targets.challenges.map((c) => ({
       value: `challenge:${c.id}`,
@@ -333,7 +334,11 @@ export async function boosterScreen(actor: Actor): Promise<MobileScreen> {
     title: t("T-2452"),
     subtitle: t("T-2453"),
     sections: [
-      ...items.map((b) => ({ id: b.id, title: names[b.kind], rows: boosterRows(b, options) })),
+      ...items.map((b) => ({
+        id: b.id,
+        title: boosterName(b.kind),
+        rows: boosterRows(b, options),
+      })),
       ...(items.length ? [] : [emptySection(t("T-2454"))]),
       {
         id: "campaigns",
