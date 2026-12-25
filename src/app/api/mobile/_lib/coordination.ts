@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { parseDayKey } from "@/app/_lib/calendar-grid";
+import { sourceParam } from "@/app/_lib/source-param";
 import { spaceRequest } from "@/app/_lib/space-request";
 import {
   bookingActions,
@@ -104,7 +105,7 @@ function requestSection(day: string, { offered, sources }: Spaces): MobileSectio
           selectField(
             "source",
             logistics,
-            sources.map((s) => ({ value: `${s.kind}:${s.id}`, label: s.label })),
+            sources.map((s) => ({ value: sourceParam(s), label: s.label })),
           ),
           field("startsAt", starts, "datetime"),
           field("endsAt", ends, "datetime"),

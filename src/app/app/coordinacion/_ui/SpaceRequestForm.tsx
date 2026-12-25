@@ -1,4 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
+import { sourceParam } from "@/app/_lib/source-param";
 import type { SpaceCatalogView } from "@/modules/inventory";
 import { tList } from "@/shared/copy";
 import { requestSpaceAction } from "../actions";
@@ -30,7 +31,7 @@ export function SpaceRequestForm({
         {logistics}
         <select className="campo w-full" required name="source">
           {sources.map((s) => (
-            <option key={s.id} value={`${s.kind}:${s.id}`}>
+            <option key={s.id} value={sourceParam(s)}>
               {s.label}
             </option>
           ))}

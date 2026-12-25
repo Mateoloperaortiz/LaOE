@@ -9,9 +9,9 @@ import { formOptional, formText } from "@/app/_lib/form";
 import { inventoryRange } from "@/app/_lib/inventory-range";
 import { refreshReservations } from "@/app/_lib/inventory-refresh";
 import { withQuery } from "@/app/_lib/search";
+import { parseSource } from "@/app/_lib/source-param";
 import {
   cancelReservationAs,
-  INVENTORY_SOURCE_KINDS,
   LOAN_PURPOSES,
   requestLoanApprovalAs,
   reserveAs,
@@ -21,28 +21,22 @@ import { t } from "@/shared/copy";
 // La disponibilidad y el permiso se comprueban en el dominio, bajo bloqueo (ADR-150); esta capa solo
 // arma la entrada.
 
-const sourceSchema = z.object({
-  sourceKind: z.enum(INVENTORY_SOURCE_KINDS),
-  sourceId: z.string().min(1).max(80),
-});
-
 /** Lo que comparten la reserva y la solicitud de préstamo; `back` conserva el rango pedido. */
 async function materialsForm(formData: FormData) {
   const { actor } = await requireInventoryAccess("/app/inventario");
   const startsAt = formText(formData, "startsAt");
   const endsAt = formText(formData, "endsAt");
   const back = withQuery("/app/inventario", { desde: startsAt, hasta: endsAt });
-  const [sourceKind, sourceId] = formText(formData, "source").split(":");
-  const source = sourceSchema.safeParse({ sourceKind, sourceId });
+  const source = parseSource(formText(formData, "source"));
   const range = inventoryRange(startsAt, endsAt);
   const itemIds = formData.getAll("itemId");
-  if (!source.success || !range || itemIds.length > 100) reject(back, t("T-4357"));
+  if (!source || !range || itemIds.length > 100) reject(back, t("T-4357"));
   const lines = itemIds.flatMap((value) => {
     if (typeof value !== "string") return [];
     const quantity = Number(formText(formData, `quantity-${value}`));
     return quantity > 0 ? [{ itemId: value, quantity }] : [];
   });
-  return { actor, back, source: source.data, range, lines };
+  return { actor, back, source, range, lines };
 }
 
 async function finishMaterials(

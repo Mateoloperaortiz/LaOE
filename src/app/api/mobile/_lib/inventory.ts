@@ -3,6 +3,7 @@ import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
 import { inventoryRange } from "@/app/_lib/inventory-range";
 import { refreshReservations } from "@/app/_lib/inventory-refresh";
+import { parseSource } from "@/app/_lib/source-param";
 import {
   getMemberInventory,
   type MemberInventory,
@@ -14,7 +15,6 @@ import type { Actor } from "@/modules/identity";
 import {
   cancelReservationAs,
   getInventoryContext,
-  INVENTORY_SOURCE_KINDS,
   type InventoryReservationView,
   LOAN_PURPOSES,
   loanEnd,
@@ -218,13 +218,7 @@ export async function inventoryScreen(actor: Actor, url: URL) {
 }
 
 function parseMaterial(values: Record<string, string>) {
-  const [kind, id, extra] = (values.source ?? "").split(":");
-  const source = z
-    .object({
-      sourceKind: z.enum(INVENTORY_SOURCE_KINDS),
-      sourceId: z.string().min(1).max(80),
-    })
-    .safeParse({ sourceKind: kind, sourceId: id });
+  const source = parseSource(values.source ?? "");
   const range = inventoryRange(values.startsAt ?? "", values.endsAt ?? "");
   let raw: unknown;
   try {
@@ -237,9 +231,9 @@ function parseMaterial(values: Record<string, string>) {
     .min(1)
     .max(100)
     .safeParse(raw);
-  if (extra || !source.success || !range || !lines.success) throw invalid();
+  if (!source || !range || !lines.success) throw invalid();
   return {
-    ...source.data,
+    ...source,
     startsAt: range.start.toISOString(),
     endsAt: range.end.toISOString(),
     lines: lines.data,

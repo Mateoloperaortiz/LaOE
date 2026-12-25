@@ -96,6 +96,7 @@ export {
   type InventoryIncidentView,
   type InventoryItemView,
   type InventoryReservationView,
+  type InventorySourceKind,
   isLiveReservation,
   LOAN_PURPOSES,
 } from "./domain/types";
