@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { holdsPresidency } from "@/app/_authz/seats";
 import { personNames } from "@/app/admin/_kit/person-names";
 import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
-import { currentSeatAuthority, listCommitteesForSelection } from "@/modules/people";
+import { listCommitteesForSelection } from "@/modules/people";
 import { listCapMembers, listCompanions } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { tList } from "@/shared/copy";
@@ -27,7 +28,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap">) {
   const query = await searchParams;
   const term = await getCurrentTerm();
   if (!term) redirect("/admin");
-  const presidency = (await currentSeatAuthority(roles.actor.personId, "PRESIDENT")) === "HOLDER";
+  const presidency = holdsPresidency(roles);
   const [committees, companions, members] = await Promise.all([
     listCommitteesForSelection(),
     listCompanions(term.id),

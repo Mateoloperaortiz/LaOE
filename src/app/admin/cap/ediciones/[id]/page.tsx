@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { holdsPresidency } from "@/app/_authz/seats";
 import { personNames } from "@/app/admin/_kit/person-names";
 import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
 import { Section } from "@/app/admin/_kit/Section";
 import { editionLabel, listEditionRefs } from "@/modules/events";
-import { currentSeatAuthority } from "@/modules/people";
 import {
   editionClosure,
   editionHandovers,
@@ -88,15 +88,14 @@ export default async function Page({
   const edition = (await listEditionRefs([id])).get(id);
   if (!edition) notFound();
   const query = await searchParams;
-  const [log, handovers, closure, planQuestions, meetingQuestions, presidency] = await Promise.all([
+  const [log, handovers, closure, planQuestions, meetingQuestions] = await Promise.all([
     editionLog(id),
     editionHandovers(id),
     editionClosure(id),
     templateQuestions("EDITION_PLAN"),
     templateQuestions("EDITION_MEETING"),
-    currentSeatAuthority(roles.actor.personId, "PRESIDENT"),
   ]);
-  const writes = presidency === "HOLDER" && !closure;
+  const writes = holdsPresidency(roles) && !closure;
   const names = await personNames([
     ...log.map((entry) => entry.authorId),
     ...handovers.flatMap((item) => item.holders),
