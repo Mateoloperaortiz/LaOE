@@ -6,8 +6,6 @@ import {
   outcomeLabel,
   POWER_EFFECTS,
   POWER_SIDES,
-  POWER_SLUGS,
-  type Power,
   type PowerEffect,
   type PowerSide,
   powerName,
@@ -22,26 +20,13 @@ import { formatTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { judgePowerAction, judgeResultAction } from "../actions";
-import { formatPoints, outcomeInline } from "./shared";
+import { formatPoints, outcomeInline, PowerMedal } from "./shared";
 
 // Un enfrentamiento en la pantalla del líder de base (ADR-106): qué se ve en cada momento lo decide
-// `judgeStage`.
+// `matchupStage`.
 
 function effectLabel(effect: Exclude<PowerEffect, "APPLIED">): string {
   return tLabels("T-3047", POWER_EFFECTS)[effect] ?? effect;
-}
-
-export function PowerMedal({ power, size = 48 }: { power: Power; size?: number }) {
-  return (
-    // biome-ignore lint/performance/noImgElement: son archivos estáticos de 256 px, ya optimizados.
-    <img
-      src={`/the-games/poderes/${POWER_SLUGS[power]}.webp`}
-      alt=""
-      width={size}
-      height={size}
-      className="shrink-0"
-    />
-  );
 }
 
 function Team({ team }: { team: MatchupView["teamA"] }) {

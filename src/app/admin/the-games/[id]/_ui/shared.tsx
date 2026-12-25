@@ -3,6 +3,8 @@ import {
   type MatchupView,
   type Outcome,
   outcomeLabel,
+  POWER_SLUGS,
+  type Power,
   type TeamRow,
   teamLabel,
 } from "@/modules/competition";
@@ -13,6 +15,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { competitionAction } from "../actions";
+import type { Area } from "../areas";
 import type { OperationName } from "../operations";
 
 // Piezas comunes del panel de The Games: cada formulario lleva la competencia, la pestaña de vuelta y
@@ -20,7 +23,7 @@ import type { OperationName } from "../operations";
 
 export interface PanelContext {
   competitionId: string;
-  area: string;
+  area: Area;
 }
 
 export function OperationForm({
@@ -85,6 +88,19 @@ export function TeamChip({
       <span className="tabular-nums text-tinta-suave">{team.number}</span>
       <span className="font-semibold">{team.name}</span>
     </span>
+  );
+}
+
+export function PowerMedal({ power, size = 48 }: { power: Power; size?: number }) {
+  return (
+    // biome-ignore lint/performance/noImgElement: son archivos estáticos de 256 px, ya optimizados.
+    <img
+      src={`/the-games/poderes/${POWER_SLUGS[power]}.webp`}
+      alt=""
+      width={size}
+      height={size}
+      className="shrink-0"
+    />
   );
 }
 

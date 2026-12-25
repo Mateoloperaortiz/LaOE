@@ -18,8 +18,7 @@ import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatTime } from "@/shared/lib/dates";
 import { importPowersAction } from "../actions";
-import { PowerMedal } from "./Judge";
-import { OperationForm, type PanelContext, Section, Submit, TeamChip } from "./shared";
+import { OperationForm, type PanelContext, PowerMedal, Section, Submit, TeamChip } from "./shared";
 
 // El panel de Poderes (ADR-098): el reparto de cada equipo con sus entregas, los poderes registrados
 // en las bases con su efecto, y las reglas vigentes. Cada cambio pasa por un comando auditado; anular y
