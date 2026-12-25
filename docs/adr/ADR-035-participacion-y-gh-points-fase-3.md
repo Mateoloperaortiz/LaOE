@@ -106,3 +106,7 @@ Las reglas 2 y 12 admiten varias ocasiones `RUNOFF` no canceladas por término, 
 ## Enmienda (2026-11-13, ADR-169)
 
 La regla 15 hacía entrar derecho a su comité, a su grupo o a la junta a quien no es ADMIN. Ahora quien tiene algún bloque en el Panorama (la junta, gestión humana, la dirección de un comité, comunicaciones) entra al Panorama de `/admin`; quien no tiene ninguno, como un líder de grupo o el personal de The Games, entra como antes a lo suyo. Ver [ADR-169](ADR-169-calendario-panoramas-y-ficha-de-la-persona.md), regla 2.
+
+## Enmienda (2026-12-25): la cámara fuera del modo anfitrión
+
+La regla 8 decía que el proxy permite la cámara solo en `/admin/ocasiones/[id]/anfitrion`. Después llegaron otros lectores: Asistencia (ADR-160), las entregas del inventario (ADR-150) y la puerta de una edición (ADR-187). Ahí el navegador la negaba aunque la persona diera permiso, y las pruebas no lo veían porque simulan la cámara. Ahora el proxy la permite en todo `/app` y `/admin`: al navegar dentro de la app, el navegador conserva la cabecera de la primera página que cargó. En el portal sigue bloqueada, y el permiso se pide como antes, solo al tocar el botón de escanear.

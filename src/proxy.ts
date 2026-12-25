@@ -7,7 +7,11 @@ import { bucketOrigin } from "@/shared/lib/storage-origin";
 // Nunca decide roles ni estados: eso lo hace getActor() en servidor.
 
 const PROTECTED = [/^\/app(\/|$)/, /^\/admin(\/|$)/, /^\/a\//];
-const HOST_MODE = /^\/admin\/ocasiones\/[a-z0-9-]+\/anfitrion$/;
+/**
+ * Los lectores de códigos viven en Mi OE y en Operación. El navegador conserva la cabecera de la
+ * primera página que cargó, así que la cámara se permite en todo el marco y no solo en cada lector.
+ */
+const CAMERA = /^\/(app|admin)(\/|$)/;
 
 /** Origen del bucket (ADR-033): el navegador sigue el 302 de /api/media y sube directo con fetch. */
 function getBucketOrigin(): string {
@@ -79,8 +83,7 @@ export function proxy(request: NextRequest) {
   response.headers.set("x-content-type-options", "nosniff");
   response.headers.set("x-frame-options", "DENY");
   response.headers.set("referrer-policy", "strict-origin-when-cross-origin");
-  // La cámara solo en el modo anfitrión (ADR-035): lee el QR del carnet.
-  const camera = HOST_MODE.test(pathname) ? "camera=(self)" : "camera=()";
+  const camera = CAMERA.test(pathname) ? "camera=(self)" : "camera=()";
   response.headers.set(
     "permissions-policy",
     `${camera}, microphone=(), geolocation=(), payment=()`,

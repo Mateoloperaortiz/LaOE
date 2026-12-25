@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
+import { SESSION_COOKIE } from "@/modules/identity/cookie";
 import { proxy } from "@/proxy";
 import { redirectTarget } from "../helpers/redirects";
 
@@ -48,5 +49,23 @@ describe("proxy y autenticación de Mi OE", () => {
     );
     expect(response.headers.get("x-middleware-next")).toBe("1");
     expect(response.headers.get("location")).toBeNull();
+  });
+
+  it.each([
+    ["/app", "camera=(self)"],
+    ["/app/asistencia", "camera=(self)"],
+    ["/admin/ocasiones/ocasion-1/anfitrion", "camera=(self)"],
+    ["/admin/inventario/entregas", "camera=(self)"],
+    ["/admin/eventos/evento-1/ediciones/edicion-1/entrada", "camera=(self)"],
+    ["/", "camera=()"],
+    ["/aplausos", "camera=()"],
+    ["/ingresar", "camera=()"],
+  ])("la cámara se permite donde hay un lector: %s da %s", (path, camera) => {
+    const response = proxy(
+      new NextRequest(`http://localhost:3105${path}`, {
+        headers: { cookie: `${SESSION_COOKIE}=sesion-sintetica` },
+      }),
+    );
+    expect(response.headers.get("permissions-policy")?.split(", ")[0]).toBe(camera);
   });
 });
