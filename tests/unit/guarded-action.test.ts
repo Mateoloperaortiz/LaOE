@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { describe, expect, it, vi } from "vitest";
 import { t } from "@/shared/copy";
 import { guardAction, submittedText } from "@/shared/ui/use-guarded-action-state";
+import { formData } from "../helpers/next";
 import { sourceFiles } from "../helpers/ratchet";
 
 // Los formularios aguantan el rechazo de su acción (ADR-118). La redirección es la de Next de verdad.
@@ -37,8 +38,7 @@ describe("el estado de una acción con el rechazo manejado", () => {
     const offline = vi.fn(async (): Promise<State> => {
       throw new TypeError("Failed to fetch");
     });
-    const sent = new FormData();
-    sent.set("text", "Lo que la persona alcanzó a escribir");
+    const sent = formData({ text: "Lo que la persona alcanzó a escribir" });
 
     const next = await guardAction(offline, keepText, MESSAGE)({ message: null, text: "" }, sent);
 

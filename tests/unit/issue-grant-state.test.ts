@@ -6,6 +6,7 @@ import {
 } from "@/app/admin/personas/acceso-state";
 import { t } from "@/shared/copy";
 import { guardAction } from "@/shared/ui/use-guarded-action-state";
+import { formData } from "../helpers/next";
 
 // El panel que emite el enlace de acceso cuando la emisión no tuvo respuesta (ADR-118).
 
@@ -14,10 +15,7 @@ const offline = async (): Promise<IssueGrantState> => {
 };
 
 function requested(kind: string): FormData {
-  const sent = new FormData();
-  sent.set("personId", "persona-de-prueba");
-  sent.set("kind", kind);
-  return sent;
+  return formData({ personId: "persona-de-prueba", kind });
 }
 
 function afterRejection(previous: IssueGrantState, kind: string): Promise<IssueGrantState> {

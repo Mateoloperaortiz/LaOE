@@ -3,6 +3,7 @@ import { savePrivacyPolicyVersionAction } from "@/app/admin/sistema/politica/act
 import type { Actor } from "@/modules/identity";
 import type { FormState } from "@/shared/admin-kit";
 import { t } from "@/shared/copy";
+import { formData } from "../helpers/next";
 
 const state = vi.hoisted(() => ({
   actor: vi.fn(),
@@ -46,8 +47,7 @@ function actor(overrides: Partial<Actor> = {}): Actor {
   };
 }
 function save(version: string) {
-  const form = new FormData();
-  form.set("version", version);
+  const form = formData({ version });
   return savePrivacyPolicyVersionAction(initial, form);
 }
 

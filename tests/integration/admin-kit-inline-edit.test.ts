@@ -10,7 +10,7 @@ import { seedMember } from "../factories";
 import { adminActor, memberActor } from "../factories/actor";
 import { IP } from "../helpers/admin-session";
 import { session } from "../helpers/current-actor";
-import { formData, settle } from "../helpers/next";
+import { kitForm, settle } from "../helpers/next";
 import { auditActors } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -23,12 +23,8 @@ vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 const initialForm: FormState = { ok: false, message: null, errors: {}, values: {} };
 const initial: InlineState = { ok: false, message: null, at: 0 };
 
-function form(resource: string, values: Record<string, string | string[]>): FormData {
-  return formData({ __resource: resource, __returnTo: `/admin/${resource}`, ...values });
-}
-
 function cell(resource: string, id: string, field: string, value: string): FormData {
-  return form(resource, { __id: id, __field: field, value });
+  return kitForm(resource, { __id: id, __field: field, value });
 }
 
 async function seedAdminSession(): Promise<string> {
@@ -38,7 +34,7 @@ async function seedAdminSession(): Promise<string> {
 }
 
 async function seedTag(name: string): Promise<string> {
-  await settle(saveResourceAction(initialForm, form("etiquetas", { name, color: "#123456" })));
+  await settle(saveResourceAction(initialForm, kitForm("etiquetas", { name, color: "#123456" })));
   const [created] = await getDb().select({ id: tag.id }).from(tag).where(eq(tag.name, name));
   if (!created) throw new Error("la etiqueta no se creó");
   return created.id;
@@ -88,7 +84,7 @@ describe("edición en línea por el admin kit", () => {
     await settle(
       saveResourceAction(
         initialForm,
-        form("cargos", {
+        kitForm("cargos", {
           code: "VOCERIA_CELDA",
           label: "Vocería",
           isLeadership: "on",

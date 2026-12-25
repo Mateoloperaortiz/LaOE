@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { captureLogs, type LoggedLine } from "../helpers/logs";
+import { formData } from "../helpers/next";
 
 // Lo que la API pública de The Games hace cuando el dominio lanza algo que no esperaba (ADR-118 regla
 // 24): le responde a DÍAS lo mismo de siempre, 503 «no disponible» con su CORS y sin caché, y deja en
@@ -40,9 +41,7 @@ vi.mock("@/env", () => ({
 vi.mock("@/modules/identity", () => ({
   requireAdminActor: async () => ({ personId: "admin-sintetico", isAdmin: true }),
 }));
-vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
-}));
+vi.mock("next/headers", () => import("../helpers/admin-session"));
 
 const session = {
   competitionId: "comp1abcdefgh",
@@ -251,11 +250,7 @@ describe("crear una competencia desde el admin", async () => {
   const { createCompetitionAction } = await import("@/app/admin/the-games/actions");
 
   function form(): FormData {
-    const data = new FormData();
-    data.set("editionId", "edicion-sintetica");
-    data.set("slug", "the-games-2026");
-    data.set("name", "The Games");
-    return data;
+    return formData({ editionId: "edicion-sintetica", slug: "the-games-2026", name: "The Games" });
   }
 
   beforeEach(() => vi.resetAllMocks());

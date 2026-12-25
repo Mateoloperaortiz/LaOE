@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { remapAction } from "@/app/admin/personas/importar/actions";
 import { t } from "@/shared/copy";
+import { formData } from "../helpers/next";
 
 const state = vi.hoisted(() => ({ remap: vi.fn(), revalidate: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
@@ -33,9 +34,7 @@ describe("cantidad de columnas del remapeo del roster", () => {
     "Infinity",
     "2columnas",
   ])("rechaza %s antes de construir o enviar el mapeo", async (columns) => {
-    const form = new FormData();
-    form.set("jobId", "job-sintetico");
-    form.set("columns", columns);
+    const form = formData({ jobId: "job-sintetico", columns });
     const get = form.get.bind(form);
     vi.spyOn(form, "get").mockImplementation((name) => {
       if (name.startsWith("col_")) throw new Error("Se empezó a construir el mapeo");
@@ -54,12 +53,13 @@ describe("cantidad de columnas del remapeo del roster", () => {
   });
 
   it("conserva columnas reconocidas e ignoradas en el mapeo normal", async () => {
-    const form = new FormData();
-    form.set("jobId", "job-sintetico");
-    form.set("columns", "3");
-    form.set("col_0", "email");
-    form.set("col_1", "ignorada");
-    form.set("col_2", "firstName");
+    const form = formData({
+      jobId: "job-sintetico",
+      columns: "3",
+      col_0: "email",
+      col_1: "ignorada",
+      col_2: "firstName",
+    });
     await expect(remapAction(form)).rejects.toThrow(
       "redirect:/admin/personas/importar?job=job-sintetico&paso=revision",
     );

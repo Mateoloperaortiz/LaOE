@@ -34,10 +34,15 @@ export async function settle(action: Promise<unknown>): Promise<unknown> {
 }
 
 /** Lo que manda un formulario; un valor en lista va una vez por elemento. */
-export function formData(values: Record<string, string | string[]>): FormData {
+export function formData(values: Record<string, string | Blob | string[]>): FormData {
   const data = new FormData();
   for (const [name, value] of Object.entries(values)) {
     for (const item of [value].flat()) data.append(name, item);
   }
   return data;
+}
+
+/** Lo que manda el formulario de un recurso del kit del admin: el recurso, a dónde vuelve y sus campos. */
+export function kitForm(resource: string, values: Record<string, string | string[]>): FormData {
+  return formData({ __resource: resource, __returnTo: `/admin/${resource}`, ...values });
 }

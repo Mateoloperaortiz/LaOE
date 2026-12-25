@@ -8,7 +8,7 @@ import { t } from "@/shared/copy";
 import { seedMember, seedTask } from "../factories";
 import { adminActor } from "../factories/actor";
 import { session } from "../helpers/current-actor";
-import { formData, settle } from "../helpers/next";
+import { formData, kitForm, settle } from "../helpers/next";
 import { auditActors, auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -105,8 +105,7 @@ describe("acciones en lote", () => {
       .update(task)
       .set({ status: "DONE" })
       .where(eq(task.id, ids[2] ?? ""));
-    const data = formData({
-      __resource: "tareas",
+    const data = kitForm("tareas", {
       __action: "done",
       __returnTo: "/admin/tareas?status=OPEN",
       ids,
@@ -128,12 +127,7 @@ describe("acciones en lote", () => {
 
   it("una acción que el recurso no declaró para el lote no corre", async () => {
     await adminSession("lote.admin@eafit.edu.co");
-    const data = formData({
-      __resource: "permisos",
-      __action: "revoke",
-      __returnTo: "/admin/permisos",
-      ids: "cualquiera",
-    });
+    const data = kitForm("permisos", { __action: "revoke", ids: "cualquiera" });
 
     expect(await settle(batchRowAction(data))).toBe("redirect:/admin");
   });

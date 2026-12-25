@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { actorContext, sessionActorContext } from "@/app/_lib/actor";
 
-vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
-}));
+vi.mock("next/headers", () => import("../helpers/admin-session"));
 
 const session = {
   personId: "persona-sintetica",
