@@ -300,7 +300,7 @@ describe("celular", () => {
   });
 });
 
-describe("línea de tiempo de permanencia (fase 4)", () => {
+describe("línea de tiempo de permanencia", () => {
   it("traduce evaluaciones, puntajes, créditos, grupos y decisiones con los textos de T-832", () => {
     const evaluation = { ...person, termId: "t1", groupId: "g1", kind: "GAP" };
     expect(

@@ -178,7 +178,7 @@ function Condition({ data }: { data: Person360 }) {
 
 function Honorary({ honorary }: { honorary: HonoraryEligibility }) {
   const [title, help] = tList("T-2315");
-  const requisitos = tList("T-2316");
+  const requirements = tList("T-2316");
   const [, eligible, notEligible] = tList("T-2317");
   const [met, notMet] = tList("T-2671");
   return (
@@ -201,7 +201,7 @@ function Honorary({ honorary }: { honorary: HonoraryEligibility }) {
               )}
             </Insignia>
             <span>
-              {requisitos[index] ?? item.code} · {item.count}
+              {requirements[index] ?? item.code} · {item.count}
             </span>
           </li>
         ))}

@@ -86,7 +86,7 @@ const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex">
   {
     path: "src/app/admin/personas/[id]/_ui/MembershipTab.tsx",
     form: "traversal",
-    read: "requisitos[index]",
+    read: "requirements[index]",
     reason: `${NOT_LABELS} T-2316 se recorre con los requisitos que calcula el dominio, sin un orden escrito en el código (ADR-126 regla 1).`,
   },
   {
