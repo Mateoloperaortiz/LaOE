@@ -7,13 +7,10 @@ import { z } from "zod";
 import { requireOperator } from "@/app/_authz/occasion";
 import { attempt } from "@/app/_lib/action";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
+import { approvePendingAs } from "@/app/_lib/approve-pending";
 import { formChecked, formLines, formText, idSchema } from "@/app/_lib/form";
 import { recordHostScan } from "@/app/_lib/host-scan";
-import {
-  approvePendingAs,
-  attendanceChoiceSchema,
-  manualAttendance,
-} from "@/app/_lib/manual-check-in";
+import { attendanceChoiceSchema, manualAttendance } from "@/app/_lib/manual-check-in";
 import { withQuery } from "@/app/_lib/search";
 import {
   CHECK_IN_DECISIONS,

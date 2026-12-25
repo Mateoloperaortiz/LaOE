@@ -70,7 +70,9 @@ export {
 } from "./domain/challenge-submissions";
 export { challengeInputSchema, hasGrantedRewards } from "./domain/challenges";
 export {
+  ATTENDANCE_CHOICES,
   ATTENDANCE_LISTS,
+  type AttendanceChoice,
   CHECK_IN_DECISIONS,
   CHECK_IN_SOURCES,
   CHECK_IN_STATUSES,

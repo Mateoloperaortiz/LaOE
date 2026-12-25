@@ -15,12 +15,15 @@ export const CHECK_IN_SOURCES = ["SELF_QR", "HOST", "ADMIN", "IMPORT"] as const;
 export const CHECK_IN_DECISIONS = ["APPROVE", "REJECT", "CANCEL"] as const;
 export const ATTENDANCE_EXTENTS = ["FULL", "PARTIAL"] as const;
 export const ATTENDANCE_LISTS = ["FIRST", "SECOND"] as const;
+/** Lo que se elige al registrar a mano: firmó todas las listas o solo una. */
+export const ATTENDANCE_CHOICES = ["FULL", ...ATTENDANCE_LISTS] as const;
 
 export type CheckInStatus = (typeof CHECK_IN_STATUSES)[number];
 export type CheckInSource = (typeof CHECK_IN_SOURCES)[number];
 export type CheckInDecision = (typeof CHECK_IN_DECISIONS)[number];
 export type AttendanceExtent = (typeof ATTENDANCE_EXTENTS)[number];
 export type AttendanceList = (typeof ATTENDANCE_LISTS)[number];
+export type AttendanceChoice = (typeof ATTENDANCE_CHOICES)[number];
 
 /** Lo que reciben los ganchos del premio y del reto presencial: ahí una excusa es un rechazo. */
 export type CheckInHookOutcome = Exclude<CheckInStatus, "EXCUSED">;

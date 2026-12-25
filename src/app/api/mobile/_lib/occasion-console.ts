@@ -297,7 +297,7 @@ type Registration = { check: CheckInRow; name: string; cells: string[] };
 function registrations(entries: OccasionConsole["entries"]): Registration[] {
   const statuses = tLabels("T-597", CHECK_IN_STATUSES);
   const sources = tLabels("T-596", CHECK_IN_SOURCES);
-  return entries.map(({ checkIn: check, name = "", committees, excuse }) => ({
+  return entries.map(({ checkIn: check, name, committees, excuse }) => ({
     check,
     name,
     cells: [

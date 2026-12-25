@@ -1,11 +1,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import {
-  approvePendingAs,
-  attendanceChoiceSchema,
-  manualAttendance,
-} from "@/app/_lib/manual-check-in";
+import { approvePendingAs } from "@/app/_lib/approve-pending";
+import { attendanceChoiceSchema, manualAttendance } from "@/app/_lib/manual-check-in";
 import { type Actor, hasRecentStepUp } from "@/modules/identity";
 import {
   CHECK_IN_DECISIONS,
