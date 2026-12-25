@@ -41,14 +41,12 @@ async function seedCompetition(slug: string) {
   const db = getDb();
   const [dias] = await db.select().from(event).where(eq(event.slug, "dias-eafit"));
   if (!dias) throw new Error("Falta el evento dias-eafit");
-  const edition = {
-    id: await seedEdition(dias.id, `edicion-${slug}`, `Edición ${slug}`, {
-      startsAt: new Date(`${withinTermInput()}-05:00`),
-    }),
-  };
+  const editionId = await seedEdition(dias.id, `edicion-${slug}`, `Edición ${slug}`, {
+    startsAt: new Date(`${withinTermInput()}-05:00`),
+  });
   const admin: CompetitionActor = { personId: (await adminPerson()).id, isAdmin: true, ip: null };
   const { id } = await createCompetitionAs(admin, {
-    editionId: edition.id,
+    editionId,
     slug,
     name: "The Games de prueba",
   });

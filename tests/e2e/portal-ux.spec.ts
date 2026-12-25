@@ -114,37 +114,31 @@ test("el hero y Unirse reflejan convocatoria cerrada, prospecto y admisión vige
     "/eventos",
   );
   const prospectSlug = `${prefix}-prospecto`;
-  const prospect = {
-    id: await seedForm(prospectSlug, {
-      title: "Interés sintético en la OE",
-      status: "OPEN",
-      actions: { createPerson: true },
-    }),
-    slug: prospectSlug,
-  };
+  await seedForm(prospectSlug, {
+    title: "Interés sintético en la OE",
+    status: "OPEN",
+    actions: { createPerson: true },
+  });
   await page.reload();
   await expect(page.getByRole("link", { name: t("T-868") })).toHaveAttribute(
     "href",
-    `/f/${prospect.slug}`,
+    `/f/${prospectSlug}`,
   );
   const { id: pipelineId } = await seedPipeline(prefix, "ADMISSION", []);
   const admissionSlug = `${prefix}-admision`;
-  const admission = {
-    id: await seedForm(admissionSlug, {
-      title: "Admisión sintética a la OE",
-      status: "OPEN",
-      actions: { createPerson: true, pipelineId },
-    }),
-    slug: admissionSlug,
-  };
+  const admissionId = await seedForm(admissionSlug, {
+    title: "Admisión sintética a la OE",
+    status: "OPEN",
+    actions: { createPerson: true, pipelineId },
+  });
   await page.reload();
   await expect(page.getByRole("link", { name: t("T-027"), exact: true })).toHaveAttribute(
     "href",
-    `/f/${admission.slug}`,
+    `/f/${admissionSlug}`,
   );
   await expect(page.getByRole("link", { name: t("T-868") })).toHaveCount(0);
   await page.goto("/");
-  await enlacesA(page, t("T-027"), `/f/${admission.slug}`);
+  await enlacesA(page, t("T-027"), `/f/${admissionSlug}`);
   // Con la convocatoria abierta, el titular es la invitación a postularse (ADR-189).
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     new RegExp(t("T-025").replace(/[?¿]/g, "\\$&").replace(/\s+/g, "\\s+"), "i"),
@@ -154,7 +148,7 @@ test("el hero y Unirse reflejan convocatoria cerrada, prospecto y admisión vige
   await db
     .update(form)
     .set({ closesAt: new Date(Date.now() - 60_000) })
-    .where(eq(form.id, admission.id));
+    .where(eq(form.id, admissionId));
   await page.reload();
   await enlacesA(page, t("T-1543"), "/unirse");
   await sinViolaciones(page);

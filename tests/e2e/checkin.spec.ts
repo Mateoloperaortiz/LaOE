@@ -99,9 +99,7 @@ test.describe("la dirección de un resultado, abierta a mano", () => {
       .from(occasion)
       .where(eq(occasion.publicId, PUBLIC_ID));
     if (!row) throw new Error("sin ocasión");
-    const attendance = {
-      id: await seedCheckIn(row.id, who.id, "PENDING", { source: "SELF_QR" }),
-    };
+    const attendanceId = await seedCheckIn(row.id, who.id, "PENDING", { source: "SELF_QR" });
 
     await page.goto(`/a/${PUBLIC_ID}?r=puntos`);
     await expect(page.locator('[data-resultado="estado"]')).toHaveText(t("T-094"));
@@ -113,7 +111,7 @@ test.describe("la dirección de un resultado, abierta a mano", () => {
     await expect(page.locator('[data-resultado="pendiente"]')).toHaveText(t("T-094"));
     await expect(page.getByRole("link", { name: t("T-531") })).toBeVisible();
 
-    await db.update(checkIn).set({ status: "REJECTED" }).where(eq(checkIn.id, attendance.id));
+    await db.update(checkIn).set({ status: "REJECTED" }).where(eq(checkIn.id, attendanceId));
     for (const resultado of ["puntos", "registrado", "pendiente"]) {
       await page.goto(`/a/${PUBLIC_ID}?r=${resultado}`);
       await expect(page.locator('[data-resultado="estado"]')).toHaveText(t("T-532"));

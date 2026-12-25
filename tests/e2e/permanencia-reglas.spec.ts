@@ -146,19 +146,17 @@ test.describe("líder", () => {
       .getByRole("link", { name: t("T-252") })
       .click();
     await expect(page.getByRole("dialog")).toContainText("e2e-Evento del comité");
-    const ajena = {
-      id: await seedRule(currentTermId, "e2e-ajena", {
-        scope: "GENERAL",
-        committeeId: null,
-        label: "e2e-Criterio ajeno",
-        description: "",
-        weight: 1,
-        appliesTo: "ALL",
-        computation: "MANUAL",
-        params: {},
-      }),
-    };
-    await page.goto(`/admin/comites/${slug}/permanencia?accion=editar&regla=${ajena.id}`);
+    const ajenaId = await seedRule(currentTermId, "e2e-ajena", {
+      scope: "GENERAL",
+      committeeId: null,
+      label: "e2e-Criterio ajeno",
+      description: "",
+      weight: 1,
+      appliesTo: "ALL",
+      computation: "MANUAL",
+      params: {},
+    });
+    await page.goto(`/admin/comites/${slug}/permanencia?accion=editar&regla=${ajenaId}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(copyPattern("T-818"));
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText("e2e-Criterio ajeno")).toHaveCount(0);

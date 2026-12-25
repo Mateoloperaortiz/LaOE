@@ -42,27 +42,23 @@ interface Sembrado {
 async function sembrar(): Promise<Sembrado> {
   const { id: adminId } = await adminPerson();
   const { id: memberId } = await memberPerson();
-  const template = {
-    id: await seedEmailTemplate(NOMBRE, {
-      name: NOMBRE,
-      subject: "Prueba del cupo",
-      body: "Texto sintético.",
-    }),
-  };
-  const audience = { id: await seedSegment(NOMBRE) };
+  const templateId = await seedEmailTemplate(NOMBRE, {
+    name: NOMBRE,
+    subject: "Prueba del cupo",
+    body: "Texto sintético.",
+  });
+  const audienceId = await seedSegment(NOMBRE);
   const at = new Date(Date.now() - 10 * 60_000);
   at.setUTCSeconds(0, 0);
   const until = new Date(at.getTime() + 6 * 3_600_000);
-  const row = {
-    id: await seedCampaign(NOMBRE, template.id, audience.id, {
-      status: "SENDING",
-      scheduledAt: at,
-      startedAt: at,
-      totalCount: 2,
-      sentCount: 1,
-    }),
-  };
-  await seedCampaignRecipients(row.id, [
+  const campaignId = await seedCampaign(NOMBRE, templateId, audienceId, {
+    status: "SENDING",
+    scheduledAt: at,
+    startedAt: at,
+    totalCount: 2,
+    sentCount: 1,
+  });
+  await seedCampaignRecipients(campaignId, [
     { personId: adminId, status: "SENT", sentAt: at },
     { personId: memberId, status: "PENDING" },
   ]);
@@ -74,7 +70,7 @@ async function sembrar(): Promise<Sembrado> {
   };
   await seedConfig(CUT_KEY, cut);
   return {
-    campaignId: row.id,
+    campaignId,
     adminId,
     at,
     until,
