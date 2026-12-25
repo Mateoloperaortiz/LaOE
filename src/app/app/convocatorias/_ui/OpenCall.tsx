@@ -1,10 +1,7 @@
-import type { listOpenCalls } from "@/modules/crm";
 import { Cartel } from "@/shared/brand";
-import { t, tList } from "@/shared/copy";
-import { formatDate } from "@/shared/lib/dates";
+import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-
-type Call = Awaited<ReturnType<typeof listOpenCalls>>[number];
+import { callTerms, type OpenCallView } from "./call-terms";
 
 type Standing = { onLeave: boolean; inGroup: boolean; applied: boolean };
 
@@ -13,20 +10,16 @@ export function OpenCall({
   group,
   standing,
 }: {
-  call: Call;
+  call: OpenCallView;
   group: string;
   /** Lo que impide apuntarse: la licencia, estar ya en el grupo o haberse inscrito. */
   standing: Standing;
 }) {
-  const [firstCome, manual] = tList("T-905");
+  const terms = callTerms(call);
   return (
     <Cartel variante="navy" titulo={call.title} eyebrow={group} nivel="h3">
-      <p className="text-sm">
-        {call.capacity !== null
-          ? t("T-897", { cupo: call.capacity, fecha: formatDate(call.closesAt) })
-          : t("T-898", { fecha: formatDate(call.closesAt) })}
-      </p>
-      <p className="text-sm">{call.selection === "FIRST_COME" ? firstCome : manual}</p>
+      <p className="text-sm">{terms.places}</p>
+      <p className="text-sm">{terms.selection}</p>
       <CallAction callId={call.id} group={group} standing={standing} />
     </Cartel>
   );
