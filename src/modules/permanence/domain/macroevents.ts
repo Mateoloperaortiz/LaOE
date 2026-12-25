@@ -1,22 +1,22 @@
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { getEventRef, isMacroeventSlug } from "@/modules/events";
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { workGroup } from "../schema";
+import { createGroup, setEvaluators, updateGroup } from "./groups";
 
 type MacroeventGroupKind = "GT_MACROEVENT" | "GAP";
-
-import { createGroup, setEvaluators, updateGroup } from "./groups";
 
 export async function findMacroeventGroup(
   eventId: string,
   termId: string,
   kind: MacroeventGroupKind = "GT_MACROEVENT",
+  exec: Executor = getDb(),
 ) {
-  const [row] = await getDb()
+  const [row] = await exec
     .select()
     .from(workGroup)
     .where(
@@ -38,13 +38,8 @@ export async function prepareMacroeventGroup(
   await ctx.tx.execute(
     sql`select pg_advisory_xact_lock(hashtext(${`macroevent:${kind}:${eventId}:${termId}`}))`,
   );
-  const [existing] = await ctx.tx
-    .select({ id: workGroup.id })
-    .from(workGroup)
-    .where(
-      and(eq(workGroup.eventId, eventId), eq(workGroup.termId, termId), eq(workGroup.kind, kind)),
-    );
-  if (existing) return existing;
+  const existing = await findMacroeventGroup(eventId, termId, kind, ctx.tx);
+  if (existing) return { id: existing.id };
   return createGroup(ctx, {
     termId,
     eventId,

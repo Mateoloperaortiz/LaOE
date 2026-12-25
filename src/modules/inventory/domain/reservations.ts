@@ -18,7 +18,7 @@ import {
   inventoryReservationUnit,
   inventoryUnit,
 } from "../schema";
-import { assertManager, getInventoryContext, grantedSource, lockActors } from "./access";
+import { assertManager, getInventoryContext, grantedSource, idInput, lockActors } from "./access";
 import { type Period, peakReserved } from "./availability-pure";
 import { type Item, lockItems } from "./catalog";
 import { checkLoanAllowance } from "./loan-approvals";
@@ -27,7 +27,7 @@ import { INVENTORY_SOURCE_KINDS } from "./types";
 
 const sourceSchema = z.object({
   sourceKind: z.enum(INVENTORY_SOURCE_KINDS),
-  sourceId: z.string().min(1).max(160),
+  sourceId: idInput,
 });
 const grantSchema = sourceSchema.extend({ enabled: z.boolean() });
 export type ReservationGrantInput = z.input<typeof grantSchema>;
@@ -36,11 +36,11 @@ const reserveSchema = sourceSchema.extend({
   requestKey: z.cuid2(),
   startsAt: z.iso.datetime({ offset: true }),
   endsAt: z.iso.datetime({ offset: true }),
-  collectorId: z.string().min(1).max(160).optional(),
+  collectorId: idInput.optional(),
   lines: z
     .array(
       z.object({
-        itemId: z.string().min(1).max(160),
+        itemId: idInput,
         quantity: z.number().int().min(1).max(10000),
       }),
     )
@@ -49,7 +49,7 @@ const reserveSchema = sourceSchema.extend({
 });
 export type ReserveInput = z.input<typeof reserveSchema>;
 const cancelSchema = z.object({
-  reservationId: z.string().min(1).max(160),
+  reservationId: idInput,
   reason: z.string().trim().max(1000).optional(),
 });
 export type CancelReservationInput = z.input<typeof cancelSchema>;

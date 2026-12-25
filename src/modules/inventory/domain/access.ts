@@ -1,4 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
 import { getDb } from "@/db/client";
 import type { Actor, CommandContext, Executor, Tx } from "@/db/tx";
 import {
@@ -9,9 +10,7 @@ import {
   listLogisticsSources,
   lockMembershipCycles,
   lockPersonAnonymization,
-  notifyApproval,
   resolveLogisticsSource,
-  seatDeciders,
 } from "@/modules/people";
 import { hasCmlMembershipInTerm } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
@@ -19,6 +18,9 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { inventoryGrant } from "../schema";
 import type { InventoryContext, InventorySourceKind } from "./types";
+
+/** Un id que llega de un formulario. */
+export const idInput = z.string().min(1).max(160);
 
 export async function getInventoryContext(
   personId: string,
@@ -119,16 +121,6 @@ export function repeatsDecision(
     row.decidedById === actor.personId &&
     row.decisionNote === input.note
   );
-}
-
-/** Avisa a quien ejerce la VP Administrativa en el semestre vigente, el mismo que decide. */
-export async function notifyManagers(
-  ctx: CommandContext,
-  now: Date,
-  notice: Parameters<typeof notifyApproval>[2],
-): Promise<void> {
-  const term = await getCurrentTerm(now, ctx.tx);
-  if (term) await notifyApproval(ctx, await seatDeciders("VP_ADMIN", term.id, ctx.tx), notice);
 }
 
 async function hasReservationGrant(

@@ -1,6 +1,6 @@
 import { type Actor, runCommand } from "@/db/tx";
+import type { BoardDecision } from "@/modules/people";
 import {
-  type ApprovalDecisionInput,
   type ApprovalRequestInput,
   type ApprovalReturnInput,
   type ApprovalRiskInput,
@@ -88,7 +88,7 @@ export function requestEventApprovalAs(
 export function decideEventApprovalAs(
   actor: Actor,
   id: string,
-  input: ApprovalDecisionInput,
+  input: BoardDecision,
 ): Promise<void> {
   return runCommand(actor, (ctx) => decideEventApproval(ctx, id, input));
 }

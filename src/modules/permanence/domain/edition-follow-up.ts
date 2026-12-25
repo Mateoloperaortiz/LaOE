@@ -1,8 +1,13 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
-import { listEditionRefs, listEditionsBetween, previousEditionOf } from "@/modules/events";
+import {
+  editionLabel,
+  listEditionRefs,
+  listEditionsBetween,
+  previousEditionOf,
+} from "@/modules/events";
 import { isMacroeventDirector, listMacroeventBoard, listMyMacroeventSeats } from "@/modules/people";
 import { tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
@@ -12,10 +17,12 @@ import {
   answersTo,
   assertPresidency,
   currentTermId,
+  entryDateFields,
   type FollowUpEntryRow,
   insertEntry,
+  listLog,
   reviseEntry,
-  savePlan,
+  saveLogEntry,
   templateQuestions,
 } from "./follow-up";
 
@@ -36,11 +43,7 @@ async function assertOpen(ctx: CommandContext, editionId: string) {
 const editionEntryInputSchema = z.object({
   editionId: z.string().trim().min(1),
   kind: z.enum(["EDITION_PLAN", "EDITION_MEETING"]),
-  month: z
-    .string()
-    .regex(/^\d{4}-\d{2}$/)
-    .optional(),
-  occurredOn: z.iso.date().optional(),
+  ...entryDateFields,
   answers: z.array(z.string().max(4000)).max(30),
 });
 
@@ -56,11 +59,8 @@ async function saveEditionEntry(
   await assertPresidency(ctx);
   await assertOpen(ctx, editionId);
   const answers = answersTo(await templateQuestions(kind, null, ctx.tx), input.answers);
-  const today = todayKey(now);
   const values = { kind, termId: await currentTermId(), editionId, answers };
-  return kind === "EDITION_PLAN"
-    ? savePlan(ctx, values, input.month ?? today.slice(0, 7))
-    : insertEntry(ctx, { ...values, occurredOn: input.occurredOn ?? today });
+  return saveLogEntry(ctx, values, input, now);
 }
 
 const handoverInputSchema = z.object({
@@ -155,16 +155,7 @@ async function closeEditionFollowUp(ctx: CommandContext, editionId: string): Pro
 }
 
 export async function editionLog(editionId: string): Promise<FollowUpEntryRow[]> {
-  return getDb()
-    .select()
-    .from(followUpEntry)
-    .where(
-      and(
-        eq(followUpEntry.editionId, editionId),
-        inArray(followUpEntry.kind, ["EDITION_PLAN", "EDITION_MEETING"]),
-      ),
-    )
-    .orderBy(desc(followUpEntry.occurredOn), desc(followUpEntry.createdAt));
+  return listLog({ editionId }, ["EDITION_PLAN", "EDITION_MEETING"]);
 }
 
 export async function editionClosure(editionId: string) {
@@ -204,7 +195,7 @@ export async function listEditionFollowUps(now = new Date()): Promise<EditionFol
       const handovers = await editionHandovers(row.id);
       return {
         id: row.id,
-        label: `${row.eventName} · ${row.name}`,
+        label: editionLabel(row),
         startsAt: row.startsAt,
         endsAt: row.endsAt,
         delivered: handovers.filter((item) => item.entry).length,
@@ -241,7 +232,7 @@ interface MyEditionHandover {
  */
 export async function myEditionHandovers(personId: string): Promise<MyEditionHandover[]> {
   const seats = await listMyMacroeventSeats(personId);
-  const labels = await listEditionRefs([...new Set(seats.map((seat) => seat.editionId))]);
+  const labels = await listEditionRefs(seats.map((seat) => seat.editionId));
   return Promise.all(
     seats.map(async (seat) => {
       const [questions, own, closure, previous] = await Promise.all([
@@ -253,12 +244,12 @@ export async function myEditionHandovers(personId: string): Promise<MyEditionHan
       const ref = labels.get(seat.editionId);
       return {
         ...seat,
-        editionLabel: ref ? `${ref.eventName} · ${ref.name}` : "",
+        editionLabel: ref ? editionLabel(ref) : "",
         questions,
         entry: own,
         closed: closure !== null,
         received: previous ? await handoverOf(previous.id, seat.roleCode) : null,
-        receivedLabel: previous ? `${previous.eventName} · ${previous.name}` : null,
+        receivedLabel: previous ? editionLabel(previous) : null,
       };
     }),
   );

@@ -1,25 +1,25 @@
 import { and, desc, eq, gte, inArray, isNull, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { requireRow, writtenRow } from "@/db/rows";
+import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { sanctionRecorded, sanctionRevoked } from "@/domain-events/people";
-import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
 import { scopeId } from "@/shared/lib/scope-id";
-import { committee, committeeMembership, membership, person, sanction } from "../schema";
+import { committee, committeeMembership, person, sanction } from "../schema";
 import {
   type BoardDecision,
   notifyApproval,
   readBoardDecision,
   requireApprovalAuthority,
 } from "./board-approval";
-import { seatDeciders } from "./board-seats";
-import { getPeopleByIds } from "./people-reads";
+import { currentSeatDeciders } from "./board-seats";
+import { liveMembershipIn } from "./committees";
+import { getMembershipRef, getPeopleByIds } from "./people-reads";
 import {
   COMMITTEE_SANCTION_KINDS,
   type DerivedDates,
@@ -129,8 +129,7 @@ async function assertCommitteeScope(
         and(
           eq(committeeMembership.personId, personId),
           eq(committeeMembership.committeeId, scope.committeeId),
-          eq(committeeMembership.termId, scope.termId),
-          isNull(committeeMembership.leftAt),
+          liveMembershipIn(scope.termId),
         ),
       ),
   );
@@ -166,8 +165,7 @@ async function notifyPendingSanction(
   row: SanctionRecord,
   now: Date,
 ): Promise<void> {
-  const term = await getCurrentTerm(now, ctx.tx);
-  const deciders = term ? await seatDeciders("VP_GH", term.id, ctx.tx) : [];
+  const deciders = await currentSeatDeciders("VP_GH", now, ctx.tx);
   if (deciders.length === 0) {
     return;
   }
@@ -216,12 +214,7 @@ export async function recordSanction(
   if (scope.by === "COMMITTEE") {
     await assertCommitteeScope(ctx.tx, personId, input.kind, scope);
   }
-  const current = await requireRow(
-    ctx.tx
-      .select({ status: membership.status })
-      .from(membership)
-      .where(eq(membership.personId, personId)),
-  );
+  const current = requireFound(await getMembershipRef(personId, ctx.tx));
   if (current.status === "INACTIVE") {
     throw new DomainError(t("T-2244"));
   }
@@ -477,11 +470,7 @@ async function withNames(
   rows: Array<{ row: SanctionRecord; committeeName: string | null }>,
   onKey: string,
 ): Promise<SanctionListRow[]> {
-  const names = await getPeopleByIds([
-    ...new Set(
-      rows.flatMap(({ row }) => [row.personId, ...(row.issuedById ? [row.issuedById] : [])]),
-    ),
-  ]);
+  const names = await getPeopleByIds(rows.flatMap(({ row }) => [row.personId, row.issuedById]));
   return rows.map(({ row, committeeName }) => ({
     ...toView(row, committeeName, onKey),
     personName: names.get(row.personId)?.fullName ?? "",

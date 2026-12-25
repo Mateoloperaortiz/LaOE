@@ -7,11 +7,7 @@ import { membershipTermChanged } from "@/domain-events/people";
 import { todayKey } from "@/shared/lib/dates";
 import { membershipTerm } from "../schema";
 import { closeCommitteeMembership } from "./committee-membership-closing";
-import {
-  emitCommitteesChanged,
-  findCommitteeMembership,
-  liveCommitteesPayload,
-} from "./committee-memberships";
+import { emitCommitteesChanged, findCommitteeMembership } from "./committee-memberships";
 
 // Resultados del cierre de permanencia sobre la persona (ADR-036): la condición de prueba para el
 // término siguiente y la salida de un comité. Los ejecuta el job `permanence.apply-decisions` con
@@ -150,7 +146,6 @@ export async function leaveCommittee(
     return;
   }
   await closeCommitteeMembership(ctx, row, now);
-  const live = await liveCommitteesPayload(ctx.tx, personId, termId);
   await ctx.audit({
     action: "committee-membership.left",
     entityType: "person",
@@ -158,5 +153,5 @@ export async function leaveCommittee(
     before: { committeeId, leftAt: null },
     after: { committeeId, termId, leftAt: now.toISOString(), reason },
   });
-  await emitCommitteesChanged(ctx, personId, termId, live);
+  await emitCommitteesChanged(ctx, personId, termId);
 }

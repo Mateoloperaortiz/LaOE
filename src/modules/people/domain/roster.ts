@@ -27,7 +27,6 @@ import {
   committee,
   committeeMembership,
   committeeRole,
-  committeeRoleAssignment,
   membership,
   membershipTerm,
   person,
@@ -37,7 +36,8 @@ import {
   listCommitteeRoles,
   setCommitteeMembershipsIfChanged,
 } from "./committee-memberships";
-import { listAllCommittees } from "./committees";
+import { listLiveRolesByMembership } from "./committee-role-assignments";
+import { listAllCommittees, liveMembershipIn } from "./committees";
 import { isNewAfterReturn, lacksCandidacyApproval, leadershipContext } from "./inhabilities";
 import {
   type HeldRole,
@@ -209,17 +209,15 @@ async function existingByEmail(
   const [committees, probations, terms, honoraryBlocked] = await Promise.all([
     db
       .select({
+        id: committeeMembership.id,
         personId: committeeMembership.personId,
         slug: committee.slug,
         roleCode: committeeMembership.roleCode,
         transferredIn: committeeMembership.transferredIn,
-        leftAt: committeeMembership.leftAt,
       })
       .from(committeeMembership)
       .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
-      .where(
-        and(inArray(committeeMembership.personId, ids), eq(committeeMembership.termId, termId)),
-      ),
+      .where(and(inArray(committeeMembership.personId, ids), liveMembershipIn(termId))),
     db
       .select({ personId: membershipTerm.personId, probation: membershipTerm.probation })
       .from(membershipTerm)
@@ -233,22 +231,10 @@ async function existingByEmail(
     listAllTerms(),
     honoraryBlockedAmong(ids),
   ]);
-  const assignments = await db
-    .select({
-      personId: committeeRoleAssignment.personId,
-      slug: committee.slug,
-      roleCode: committeeRoleAssignment.roleCode,
-      coDirector: committeeRoleAssignment.coDirector,
-    })
-    .from(committeeRoleAssignment)
-    .innerJoin(committee, eq(committee.id, committeeRoleAssignment.committeeId))
-    .where(
-      and(
-        inArray(committeeRoleAssignment.personId, ids),
-        eq(committeeRoleAssignment.termId, termId),
-        isNull(committeeRoleAssignment.endedAt),
-      ),
-    );
+  const roles = await listLiveRolesByMembership(
+    db,
+    committees.map((item) => item.id),
+  );
   for (const { id, email, firstTermId, ...known } of people) {
     map.set(email, {
       ...known,
@@ -257,13 +243,14 @@ async function existingByEmail(
       probation: probations.some((item) => item.personId === id && item.probation),
       honoraryBlocked: honoraryBlocked.has(id),
       committees: committees
-        .filter((item) => item.personId === id && item.leftAt === null)
+        .filter((item) => item.personId === id)
         .map((item) => ({
           slug: item.slug,
           roleCode: item.roleCode,
-          roles: assignments
-            .filter((role) => role.personId === id && role.slug === item.slug)
-            .map((role) => ({ roleCode: role.roleCode, coDirector: role.coDirector })),
+          roles: (roles.get(item.id) ?? []).map(({ roleCode, coDirector }) => ({
+            roleCode,
+            coDirector,
+          })),
           transferredIn: item.transferredIn,
         })),
     });
@@ -846,8 +833,40 @@ const NOTHING_APPLIED: AppliedRow = {
   committeesWritten: null,
 };
 
+/**
+ * Deja los comités de la fila, o `null` si no le toca escribirlos. El comando vuelve a leer la
+ * membresía con su candado y responde T-3246 si no está vigente: la importación cae entera antes que
+ * dejar a alguien de baja en un comité.
+ */
+async function writeRowCommittees(
+  ctx: CommandContext,
+  personId: string,
+  current: Pick<typeof membership.$inferSelect, "status" | "endReason"> | undefined,
+  row: PreviewRow,
+  { termId, reason }: RosterRun,
+): Promise<RowCommittees | null> {
+  const committees = committeesToWrite(current, row);
+  if (committees) {
+    await setCommitteeMembershipsIfChanged(
+      ctx,
+      personId,
+      termId,
+      committees.map(({ committeeId, roleCode, roles, slug }) => ({
+        committeeId,
+        roleCode,
+        roles: roles.map((role) => ({ roleCode: role.roleCode, coDirector: role.coDirector })),
+        transferredIn: row.transferSlug === slug,
+      })),
+      new Date(),
+      // Inhabilidades: el roster de ADMIN las fuerza y quedan auditadas con su motivo.
+      { reason },
+    );
+  }
+  return committees;
+}
+
 async function applyRow(ctx: CommandContext, row: PreviewRow, run: RosterRun): Promise<AppliedRow> {
-  const { jobId, termId, termCode, termsByCode, reason } = run;
+  const { jobId, termId, termCode, termsByCode } = run;
   if (!row.email) {
     return NOTHING_APPLIED;
   }
@@ -892,25 +911,7 @@ async function applyRow(ctx: CommandContext, row: PreviewRow, run: RosterRun): P
   ) {
     changed = true;
   }
-  // El comando vuelve a leer la membresía con su candado y responde T-3246 si no está vigente: la
-  // importación cae entera antes que dejar a alguien de baja en un comité.
-  const committeesWritten = committeesToWrite(current, row);
-  if (committeesWritten) {
-    await setCommitteeMembershipsIfChanged(
-      ctx,
-      personId,
-      termId,
-      committeesWritten.map((item) => ({
-        committeeId: item.committeeId,
-        roleCode: item.roleCode,
-        roles: item.roles.map((role) => ({ roleCode: role.roleCode, coDirector: role.coDirector })),
-        transferredIn: row.transferSlug === item.slug,
-      })),
-      new Date(),
-      // Inhabilidades: el roster de ADMIN las fuerza y quedan auditadas con su motivo.
-      { reason },
-    );
-  }
+  const committeesWritten = await writeRowCommittees(ctx, personId, current, row, run);
   const personName = proposalName(row, existing);
   if (!changed) {
     return { outcome: "unchanged", personName, committeesWritten };

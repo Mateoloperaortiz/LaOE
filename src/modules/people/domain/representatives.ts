@@ -12,6 +12,8 @@ import {
   membership,
   person,
 } from "../schema";
+import { OPERATING_STATUSES } from "./access-pure";
+import { liveMembershipIn } from "./committees";
 import { lockMembershipCycle } from "./wallet-member";
 
 // Representación de los comités ante la Asamblea Directiva (Est. art. 16.2 y 33.3; Regl. art. 14;
@@ -81,9 +83,8 @@ export async function setRepresentative(
       .where(
         and(
           eq(committeeMembership.committeeId, input.committeeId),
-          eq(committeeMembership.termId, input.termId),
           eq(committeeMembership.personId, input.personId),
-          isNull(committeeMembership.leftAt),
+          liveMembershipIn(input.termId),
         ),
       )
       .for("share");
@@ -169,7 +170,7 @@ export async function listLiveDirectionForTerm(termId: string): Promise<Directio
         eq(committeeRoleAssignment.termId, termId),
         isNull(committeeRoleAssignment.endedAt),
         eq(committeeRole.isLeadership, true),
-        inArray(membership.status, ["ACTIVE", "HONORARY"]),
+        inArray(membership.status, OPERATING_STATUSES),
       ),
     );
 }

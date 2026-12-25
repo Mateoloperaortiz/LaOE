@@ -9,14 +9,16 @@ import {
   getPeopleByIds,
   listLogisticsSources,
   notifyApproval,
+  notifySeat,
   readBoardDecision,
   requireApprovalAuthority,
   resolveLogisticsSource,
+  type SeatAuthority,
 } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { inventorySpace, spaceBooking, spaceBookingRelease } from "../schema";
-import { lockActors, notifyManagers, repeatsDecision } from "./access";
+import { idInput, lockActors, repeatsDecision } from "./access";
 import { INVENTORY_SOURCE_KINDS } from "./types";
 
 const path = "/app/coordinacion";
@@ -30,7 +32,7 @@ const bookingInput = z.object({
   id: z.cuid2(),
   spaceId: z.cuid2(),
   sourceKind: z.enum(INVENTORY_SOURCE_KINDS),
-  sourceId: z.string().min(1).max(160),
+  sourceId: idInput,
   startsAt: z.date(),
   endsAt: z.date(),
   purpose: z.string().trim().min(3).max(1000),
@@ -125,7 +127,7 @@ export function requestSpaceAs(actor: Actor, raw: z.input<typeof bookingInput>, 
       after: { spaceId: space.id, sourceId: source.id },
     });
     // El aviso va a la junta vigente al pedir, aunque la edición sea de otro semestre.
-    await notifyManagers(ctx, now, {
+    await notifySeat(ctx, "VP_ADMIN", now, {
       title: tList("T-5201")[2],
       body: space.name,
       url: `${path}#${input.id}`,
@@ -206,7 +208,7 @@ async function release(
   row: Booking,
   change: {
     kind: (typeof SPACE_BOOKING_RELEASES)[number];
-    as: "HOLDER" | "PRESIDENCY" | null;
+    as: SeatAuthority | null;
     note: string | null;
     now: Date;
   },
@@ -236,7 +238,7 @@ async function release(
   };
   // La otra parte recibe el aviso: quien decide, si quien pidió se retira; quien pidió, si se revoca.
   if (change.kind === "REVOKED") await notifyApproval(ctx, [row.requesterId], notice);
-  else await notifyManagers(ctx, change.now, notice);
+  else await notifySeat(ctx, "VP_ADMIN", change.now, notice);
 }
 
 /**
@@ -309,13 +311,9 @@ export async function spaceBookingsFor(personId: string, pendingOnly = false) {
       ),
     )
     .orderBy(desc(spaceBooking.requestedAt));
-  const people = await getPeopleByIds([
-    ...new Set(
-      rows.flatMap(({ booking: r }) =>
-        [r.requesterId, r.decidedById, r.releasedById].filter((id): id is string => id !== null),
-      ),
-    ),
-  ]);
+  const people = await getPeopleByIds(
+    rows.flatMap(({ booking: r }) => [r.requesterId, r.decidedById, r.releasedById]),
+  );
   return rows.map(({ booking: r, name }) => ({
     ...r,
     name,

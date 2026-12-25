@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, not, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -18,6 +18,7 @@ import {
   membership,
   person,
 } from "../schema";
+import { OPERATING_STATUSES } from "./access-pure";
 import {
   COMMITTEE_CAPABILITIES,
   type CommitteeCapability,
@@ -31,15 +32,15 @@ import {
   rolesChangeMessage,
 } from "./committee-direction-pure";
 import {
+  changeRoles,
   createCommitteeMembership,
   emitCommitteesChanged,
   findCommitteeMembership,
-  liveCommitteesPayload,
   lockCommitteeChanges,
+  requireLiveMembership,
 } from "./committee-memberships";
 import {
   listLiveRolesByMembership,
-  type MembershipRef,
   normalizeRoles,
   type RoleAssignmentInput,
   replaceRoles,
@@ -49,16 +50,17 @@ import {
   type CommitteeRef,
   committeeRefColumns,
   LIVE_COMMITTEE_STATUSES,
+  liveMembershipIn,
   toCommitteeRef,
 } from "./committees";
 import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
 import { nameMatches } from "./people-reads";
+import { inCommittee } from "./persons";
 
 // La dirección del comité (ADR-058). Las guardas releen la dirección de los datos aunque la página ya
 // la haya comprobado (ADR-011). `people` no conoce `Permission`: ADMIN y el líder técnico llegan desde
 // `src/app` con todas las capacidades.
 
-const OPERATING_STATUSES = ["ACTIVE", "HONORARY"] as const;
 /** Quien está en licencia conserva las capacidades de su cargo de mesa (Regl. art. 27 par. 9; ADR-060). */
 const DIRECTION_STATUSES = ["ACTIVE", "HONORARY", "ON_LEAVE"] as const;
 
@@ -205,13 +207,7 @@ export async function listCommitteesMissingRequiredRoles(
       .selectDistinct(committeeRefColumns)
       .from(committee)
       .innerJoin(committeeMembership, eq(committeeMembership.committeeId, committee.id))
-      .where(
-        and(
-          inArray(committee.status, LIVE_COMMITTEE_STATUSES),
-          eq(committeeMembership.termId, termId),
-          isNull(committeeMembership.leftAt),
-        ),
-      )
+      .where(and(inArray(committee.status, LIVE_COMMITTEE_STATUSES), liveMembershipIn(termId)))
       .orderBy(asc(committee.name)),
     db
       .select({
@@ -269,19 +265,7 @@ export async function searchEligibleMembers(
   q: string,
   limit = 8,
 ): Promise<EligibleMember[]> {
-  const db = getDb();
-  const alreadyIn = db
-    .select({ one: sql`1` })
-    .from(committeeMembership)
-    .where(
-      and(
-        eq(committeeMembership.personId, person.id),
-        eq(committeeMembership.committeeId, committeeId),
-        eq(committeeMembership.termId, termId),
-        isNull(committeeMembership.leftAt),
-      ),
-    );
-  const rows = await db
+  const rows = await getDb()
     .select({
       id: person.id,
       fullName: person.fullName,
@@ -300,7 +284,7 @@ export async function searchEligibleMembers(
         eq(membership.status, "ACTIVE"),
         eq(person.stage, "MEMBER"),
         isNull(person.anonymizedAt),
-        notExists(alreadyIn),
+        not(inCommittee(committeeId, termId)),
         nameMatches(q),
       ),
     )
@@ -339,8 +323,7 @@ export async function searchCommitteeMembers(
     .where(
       and(
         inArray(committeeMembership.committeeId, committeeIds),
-        eq(committeeMembership.termId, termId),
-        isNull(committeeMembership.leftAt),
+        liveMembershipIn(termId),
         isNull(person.anonymizedAt),
         nameMatches(q),
       ),
@@ -482,19 +465,6 @@ async function targetPerson(exec: Executor, personId: string): Promise<TargetPer
   return { id: row.id, fullName: row.fullName?.trim() ?? "", status: row.status };
 }
 
-/** La pertenencia viva de la persona al comité, o T-2173. */
-async function requireLiveMembership(
-  exec: Executor,
-  personId: string,
-  scope: RosterScope,
-): Promise<MembershipRef> {
-  const row = await findCommitteeMembership(exec, { personId, ...scope });
-  if (!row || row.leftAt !== null) {
-    throw new DomainError(t("T-2173"), "personId");
-  }
-  return row;
-}
-
 /** Las guardas de los cargos: qué puede tocar el actor y qué inhabilita a la persona. */
 async function assertRolesAllowed(
   ctx: CommandContext,
@@ -546,18 +516,12 @@ export async function addCommitteeMember(
   if (existing && existing.leftAt === null) {
     throw new DomainError(t("T-2165", { nombre: who.fullName }), "personId");
   }
-  const [live] = await ctx.tx
-    .select({ n: sql<number>`count(*)`.mapWith(Number) })
-    .from(committeeMembership)
-    .where(
-      and(
-        eq(committeeMembership.personId, who.id),
-        eq(committeeMembership.termId, scope.termId),
-        isNull(committeeMembership.leftAt),
-      ),
-    );
+  const held = await ctx.tx.$count(
+    committeeMembership,
+    and(eq(committeeMembership.personId, who.id), liveMembershipIn(scope.termId)),
+  );
   const max = await requireConfig("committees.max");
-  if ((live?.n ?? 0) >= max) {
+  if (held >= max) {
     throw new DomainError(t("T-2166", { nombre: who.fullName, max }), "personId");
   }
   await assertRolesAllowed(
@@ -595,8 +559,7 @@ export async function addCommitteeMember(
       effectiveAt: now.toISOString(),
     },
   });
-  const committees = await liveCommitteesPayload(ctx.tx, who.id, scope.termId);
-  await emitCommitteesChanged(ctx, who.id, scope.termId, committees);
+  await emitCommitteesChanged(ctx, who.id, scope.termId);
   return { membershipId: member.id, revived: existing !== null };
 }
 
@@ -622,20 +585,7 @@ export async function setMemberRoles(
     { personId: who.id, current, roles: input.roles },
     now,
   );
-  const change = await replaceRoles(ctx.tx, member, input.roles, now);
-  if (!change.changed) {
-    return { changed: false };
-  }
-  await ctx.audit({
-    action: "committee-roles.set",
-    entityType: "person",
-    entityId: who.id,
-    before: { committeeId: scope.committeeId, termId: scope.termId, roles: change.before },
-    after: { committeeId: scope.committeeId, termId: scope.termId, roles: change.after },
-  });
-  const committees = await liveCommitteesPayload(ctx.tx, who.id, scope.termId);
-  await emitCommitteesChanged(ctx, who.id, scope.termId, committees);
-  return { changed: true };
+  return changeRoles(ctx, member, input.roles, now);
 }
 
 /**

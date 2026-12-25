@@ -12,7 +12,8 @@ import {
   membershipTerm,
   person,
 } from "../schema";
-import { LIVE_COMMITTEE_STATUSES } from "./committees";
+import { OPERATING_STATUSES } from "./access-pure";
+import { LIVE_COMMITTEE_STATUSES, liveMembershipIn } from "./committees";
 import { isNewMemberInTerm } from "./new-member-pure";
 import {
   presenceCommitteeIntervals,
@@ -35,14 +36,16 @@ function named<Row extends { fullName: string | null }>(row: Row): Row & { fullN
   return { ...row, fullName: row.fullName ?? "" };
 }
 
+/** Las personas de estos ids, que pueden venir repetidos o nulos. */
 export async function getPeopleByIds(
-  ids: string[],
+  ids: Iterable<string | null>,
   exec: Executor = getDb(),
 ): Promise<Map<string, PersonRef>> {
-  if (ids.length === 0) {
+  const wanted = [...new Set(ids)].filter((id) => id !== null);
+  if (wanted.length === 0) {
     return new Map();
   }
-  const rows = await exec.select(refColumns).from(person).where(inArray(person.id, ids));
+  const rows = await exec.select(refColumns).from(person).where(inArray(person.id, wanted));
   return new Map(rows.map((row) => [row.id, named(row)]));
 }
 
@@ -161,13 +164,7 @@ export async function listCommitteeIdsForPersonInTerm(
   const rows = await exec
     .select({ committeeId: committeeMembership.committeeId })
     .from(committeeMembership)
-    .where(
-      and(
-        eq(committeeMembership.personId, personId),
-        eq(committeeMembership.termId, termId),
-        isNull(committeeMembership.leftAt),
-      ),
-    );
+    .where(and(eq(committeeMembership.personId, personId), liveMembershipIn(termId)));
   return rows.map((row) => row.committeeId);
 }
 
@@ -260,7 +257,7 @@ export async function listActiveMemberRefs(includeHonorary = false): Promise<Act
     .innerJoin(person, eq(person.id, membership.personId))
     .where(
       includeHonorary
-        ? inArray(membership.status, ["ACTIVE", "HONORARY"])
+        ? inArray(membership.status, OPERATING_STATUSES)
         : eq(membership.status, "ACTIVE"),
     );
   return rows.map(({ anonymizedAt, ...row }) => ({

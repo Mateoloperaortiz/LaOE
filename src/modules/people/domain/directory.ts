@@ -1,6 +1,6 @@
 import { and, asc, count, eq, ilike, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import type { PageRequest } from "@/db/rows";
+import { type PageRequest, readPage } from "@/db/rows";
 import type { Executor } from "@/db/tx";
 import { getCurrentTerm, type TermRow } from "@/modules/terms";
 import {
@@ -12,12 +12,17 @@ import {
   membership,
   person,
 } from "../schema";
-import { type AppointmentLabelInput, editionLabelsFor } from "./appointments";
+import {
+  type AppointmentLabelInput,
+  appointmentLabelInput,
+  withEditionLabels,
+} from "./appointments";
 import type { RoleView } from "./committee-direction-pure";
-import { rolesOf } from "./committee-memberships";
+import { listLiveCommitteesOf, rolesOf } from "./committee-memberships";
 import { listLiveRolesByMembership } from "./committee-role-assignments";
+import { LIVE_COMMITTEE_STATUSES, liveMembershipIn } from "./committees";
 import { liveConsentExists } from "./consents";
-import { inCommittee } from "./persons";
+import { countPeople, inCommittee } from "./persons";
 import type { MembershipStatus } from "./reads";
 
 // Directorio y comités internos de Mi OE (06-mapa-del-sitio.md): nombre, foto con consentimiento,
@@ -86,32 +91,6 @@ function publicProfile(row: BaseRow) {
   };
 }
 
-function committeesOf(ids: string[], termId: string) {
-  return getDb()
-    .select({
-      membershipId: committeeMembership.id,
-      personId: committeeMembership.personId,
-      committeeId: committee.id,
-      slug: committee.slug,
-      name: committee.name,
-      logoKey: committee.logoKey,
-      roleCode: committeeMembership.roleCode,
-      roleLabel: committeeRole.label,
-      isLeadership: committeeRole.isLeadership,
-    })
-    .from(committeeMembership)
-    .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
-    .innerJoin(committeeRole, eq(committeeRole.code, committeeMembership.roleCode))
-    .where(
-      and(
-        inArray(committeeMembership.personId, ids),
-        eq(committeeMembership.termId, termId),
-        isNull(committeeMembership.leftAt),
-      ),
-    )
-    .orderBy(asc(committee.name));
-}
-
 function appointmentsOf(ids: string[], termId: string) {
   return getDb()
     .select({
@@ -133,69 +112,42 @@ async function decorate(rows: BaseRow[], term: TermRow | null): Promise<Director
   }
   const ids = rows.map((row) => row.personId);
   const [committees, appointments] = await Promise.all([
-    term ? committeesOf(ids, term.id) : [],
-    term ? appointmentsOf(ids, term.id) : [],
-  ]);
-  const [roles, editions] = await Promise.all([
-    listLiveRolesByMembership(
-      getDb(),
-      committees.map((item) => item.membershipId),
-    ),
-    editionLabelsFor(appointments.map((item) => item.editionId)),
+    term ? listLiveCommitteesOf(ids, term.id) : [],
+    term ? withEditionLabels(await appointmentsOf(ids, term.id)) : [],
   ]);
   return rows.map((row) => ({
     ...publicProfile(row),
     committees: committees
       .filter((item) => item.personId === row.personId)
-      .map(({ personId: _personId, membershipId, ...item }) => ({
-        ...item,
-        roles: rolesOf(roles, membershipId),
-      })),
+      .map(({ personId: _personId, ...item }) => item),
     appointments: appointments
       .filter((item) => item.personId === row.personId)
-      .map((item) => ({
-        kind: item.kind,
-        title: item.title,
-        roleLabel: item.roleLabel,
-        editionLabel: item.editionId ? (editions.get(item.editionId) ?? null) : null,
-        coDirector: item.coDirector,
-      })),
+      .map(appointmentLabelInput),
   }));
 }
 
 /** Miembros con membresía viva (activos, en licencia y honorarios), por nombre, con filtro por comité. */
 export async function listDirectory(params: DirectoryParams): Promise<DirectoryPage> {
-  const db = getDb();
   const term = await getCurrentTerm();
-  const conditions = [
+  const q = params.q.trim();
+  const where = and(
     inArray(membership.status, DIRECTORY_STATUSES),
     eq(person.stage, "MEMBER"),
     isNull(person.anonymizedAt),
-  ];
-  const q = params.q.trim();
-  if (q) {
-    conditions.push(ilike(person.fullName, `%${q}%`));
-  }
-  if (params.committeeId && term) {
-    conditions.push(inCommittee(params.committeeId, term.id));
-  }
-  const where = and(...conditions);
-  const [rows, totals] = await Promise.all([
-    db
+    q ? ilike(person.fullName, `%${q}%`) : undefined,
+    params.committeeId && term ? inCommittee(params.committeeId, term.id) : undefined,
+  );
+  const { rows, total } = await readPage(
+    params,
+    getDb()
       .select({ ...baseColumns, photoAllowed: liveConsentExists("DIRECTORY_PHOTO") })
       .from(person)
       .innerJoin(membership, eq(membership.personId, person.id))
       .where(where)
-      .orderBy(asc(person.fullName))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db
-      .select({ n: count() })
-      .from(person)
-      .innerJoin(membership, eq(membership.personId, person.id))
-      .where(where),
-  ]);
-  return { rows: await decorate(rows, term), total: totals[0]?.n ?? 0, term };
+      .orderBy(asc(person.fullName)),
+    countPeople(where),
+  );
+  return { rows: await decorate(rows, term), total, term };
 }
 
 const internalCommitteeColumns = {
@@ -225,13 +177,13 @@ export async function listInternalCommittees(): Promise<InternalCommittee[]> {
     db
       .select(internalCommitteeColumns)
       .from(committee)
-      .where(inArray(committee.status, ["ACTIVE", "ON_TRIAL"]))
+      .where(inArray(committee.status, LIVE_COMMITTEE_STATUSES))
       .orderBy(asc(committee.name)),
     term
       ? db
           .select({ committeeId: committeeMembership.committeeId, n: count() })
           .from(committeeMembership)
-          .where(and(eq(committeeMembership.termId, term.id), isNull(committeeMembership.leftAt)))
+          .where(liveMembershipIn(term.id))
           .groupBy(committeeMembership.committeeId)
       : Promise.resolve([]),
   ]);
@@ -264,7 +216,7 @@ export async function listInternalRoster(slug: string): Promise<InternalRoster |
   const [found] = await db
     .select(internalCommitteeColumns)
     .from(committee)
-    .where(and(eq(committee.slug, slug), inArray(committee.status, ["ACTIVE", "ON_TRIAL"])))
+    .where(and(eq(committee.slug, slug), inArray(committee.status, LIVE_COMMITTEE_STATUSES)))
     .limit(1);
   if (!found) {
     return null;
@@ -311,8 +263,7 @@ export async function listInternalRoster(slug: string): Promise<InternalRoster |
 function inRosterOf(committeeId: string, termId: string) {
   return and(
     eq(committeeMembership.committeeId, committeeId),
-    eq(committeeMembership.termId, termId),
-    isNull(committeeMembership.leftAt),
+    liveMembershipIn(termId),
     isNull(person.anonymizedAt),
     inArray(membership.status, DIRECTORY_STATUSES),
   );

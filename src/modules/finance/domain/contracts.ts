@@ -11,14 +11,13 @@ import { listEditionRefs } from "@/modules/events";
 import {
   type BoardDecision,
   currentSeatAuthority,
+  currentSeatDeciders,
   getPeopleByIds,
   listCommitteesByIds,
   notifyApproval,
   readBoardDecision,
   requireEditionOfficer,
-  seatDeciders,
 } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import {
   archiveReviewFile,
   ownsReviewUpload,
@@ -174,19 +173,16 @@ export async function requestContractAs(
       entityId: input.id,
       after: values,
     });
-    const term = await getCurrentTerm(now, ctx.tx);
-    if (term) {
-      const recipients = new Set([
-        ...(await seatDeciders("VP_FINANCE", term.id, ctx.tx)),
-        ...(await seatDeciders("PRESIDENT", term.id, ctx.tx)),
-      ]);
-      await notifyApproval(ctx, [...recipients], {
-        title: tList("T-5175")[0],
-        body: input.title,
-        url: `/admin/avales?contrato=${input.id}`,
-        dedupeKey: `contrato-pedido:${input.id}`,
-      });
-    }
+    const deciders = new Set([
+      ...(await currentSeatDeciders("VP_FINANCE", now, ctx.tx)),
+      ...(await currentSeatDeciders("PRESIDENT", now, ctx.tx)),
+    ]);
+    await notifyApproval(ctx, [...deciders], {
+      title: tList("T-5175")[0],
+      body: input.title,
+      url: `/admin/avales?contrato=${input.id}`,
+      dedupeKey: `contrato-pedido:${input.id}`,
+    });
     return { id: input.id };
   }).catch(async (error: unknown) => {
     // La copia se archiva antes del cierre. Si la transacción falla, también al confirmarse, se borra.
@@ -237,15 +233,9 @@ export async function listContracts(filter: ContractFilter) {
     .where(matching(filter))
     .orderBy(desc(financeContract.requestedAt), desc(financeContract.id));
   const [committees, editions, people] = await Promise.all([
-    listCommitteesByIds([...new Set(rows.flatMap((r) => (r.committeeId ? [r.committeeId] : [])))]),
-    listEditionRefs([...new Set(rows.flatMap((r) => (r.editionId ? [r.editionId] : [])))]),
-    getPeopleByIds([
-      ...new Set(
-        rows.flatMap((r) =>
-          [r.decidedById, r.requestedById].filter((id): id is string => id !== null),
-        ),
-      ),
-    ]),
+    listCommitteesByIds(rows.map((r) => r.committeeId)),
+    listEditionRefs(rows.map((r) => r.editionId)),
+    getPeopleByIds(rows.flatMap((r) => [r.decidedById, r.requestedById])),
   ]);
   const names = new Map(committees.map((c) => [c.id, c.name]));
   return rows.map((row) => {

@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -8,7 +8,7 @@ import type { CommandContext, Executor } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { committee } from "../schema";
+import { committee, committeeMembership } from "../schema";
 import { committeeLifecycleError } from "./committee-lifecycle-pure";
 
 // Comités: ficha editorial con logo, presentación y contacto (03-modelo-de-datos.md).
@@ -97,6 +97,10 @@ export async function listAllCommittees(exec: Executor = getDb()): Promise<Commi
 
 /** Los estados que siguen recibiendo gente (ADR-073). */
 export const LIVE_COMMITTEE_STATUSES = ["ACTIVE", "ON_TRIAL"] as const;
+
+/** Las pertenencias vivas de un término: quien ya salió del comité no cuenta. */
+export const liveMembershipIn = (termId: string) =>
+  and(eq(committeeMembership.termId, termId), isNull(committeeMembership.leftAt));
 
 /**
  * Comités que se pueden elegir: los vivos más los ids que el registro que se está editando ya
@@ -210,17 +214,21 @@ export function toCommitteeRef(
   };
 }
 
-export const listCommitteesByIds = cache(async (ids: string[]): Promise<CommitteeRef[]> => {
-  if (ids.length === 0) {
-    return [];
-  }
-  const rows = await getDb()
-    .select(committeeRefColumns)
-    .from(committee)
-    .where(inArray(committee.id, ids))
-    .orderBy(asc(committee.name));
-  return rows.map(toCommitteeRef);
-});
+/** Los comités de estos ids, que pueden venir repetidos o nulos. */
+export const listCommitteesByIds = cache(
+  async (ids: ReadonlyArray<string | null>): Promise<CommitteeRef[]> => {
+    const wanted = [...new Set(ids)].filter((id) => id !== null);
+    if (wanted.length === 0) {
+      return [];
+    }
+    const rows = await getDb()
+      .select(committeeRefColumns)
+      .from(committee)
+      .where(inArray(committee.id, wanted))
+      .orderBy(asc(committee.name));
+    return rows.map(toCommitteeRef);
+  },
+);
 
 export const getPublishedCommittee = cache(
   async (slug: string): Promise<PublicCommittee | null> => {

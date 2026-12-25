@@ -6,6 +6,7 @@ import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { appointmentChanged } from "@/domain-events/people";
 import {
+  editionLabel,
   getMacroeventEdition,
   isMacroeventSlug,
   listEditionRefs,
@@ -16,10 +17,12 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { APP_TIME_ZONE, dateKeyIn } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { scopeId } from "@/shared/lib/scope-id";
-import { appointment, committee, macroeventRole, membership, person } from "../schema";
+import { appointment, committee, macroeventRole, person } from "../schema";
+import { canParticipate } from "./access-pure";
 import { APPOINTMENT_KINDS, type AppointmentKind } from "./appointment-kinds";
 import { assertNoInhabilities, BOARD_KINDS, type Override } from "./inhabilities";
 import { lockMacroeventGovernance } from "./macroevent-lock";
+import { getMembershipRef } from "./people-reads";
 import { lockMembershipCycles } from "./wallet-member";
 
 // Cargos de junta y de GH (ADR-034): visibles, con historia por término; no otorgan permisos. Y los de
@@ -119,11 +122,23 @@ export interface AppointmentView {
   createdAt: Date;
 }
 
-/** "Evento · Edición" por id de edición, para etiquetar cargos de macroevento. */
-export async function editionLabelsFor(ids: Iterable<string | null>): Promise<Map<string, string>> {
-  const unique = [...new Set([...ids].filter((id): id is string => id !== null))];
-  const refs = await listEditionRefs(unique);
-  return new Map([...refs.values()].map((ref) => [ref.id, `${ref.eventName} · ${ref.name}`]));
+/** Los cargos con el nombre de su edición, si son de un macroevento. */
+export async function withEditionLabels<Row extends { editionId: string | null }>(
+  rows: readonly Row[],
+): Promise<Array<Row & { editionLabel: string | null }>> {
+  const editions = await listEditionRefs(rows.map((row) => row.editionId));
+  return rows.map((row) => {
+    const edition = editions.get(row.editionId ?? "");
+    return { ...row, editionLabel: edition ? editionLabel(edition) : null };
+  });
+}
+
+/** De un cargo, solo lo que su etiqueta lee. */
+export function appointmentLabelInput(
+  item: Required<AppointmentLabelInput>,
+): Required<AppointmentLabelInput> {
+  const { kind, title, roleLabel, editionLabel, coDirector } = item;
+  return { kind, title, roleLabel, editionLabel, coDirector };
 }
 
 export async function listAppointments(personId: string): Promise<AppointmentView[]> {
@@ -148,14 +163,9 @@ export async function listAppointments(personId: string): Promise<AppointmentVie
       .where(eq(appointment.personId, personId)),
     listAllTerms(),
   ]);
-  const editions = await editionLabelsFor(rows.map((row) => row.editionId));
   const termById = new Map(terms.map((term) => [term.id, term]));
-  return rows
-    .map((row) => ({
-      ...row,
-      termCode: termById.get(row.termId)?.code ?? "",
-      editionLabel: editions.get(row.editionId ?? "") ?? null,
-    }))
+  return (await withEditionLabels(rows))
+    .map((row) => ({ ...row, termCode: termById.get(row.termId)?.code ?? "" }))
     .sort(
       (a, b) =>
         (termById.get(b.termId)?.startsOn ?? "").localeCompare(
@@ -264,10 +274,7 @@ export async function removeAppointment(
     if (edition) await lockMacroeventGovernance(ctx.tx, edition.eventId);
   }
   // Quien reserva u opera bajo ese cargo termina primero (ADR-150); después se relee el dueño bajo la barrera.
-  await lockMembershipCycles(ctx.tx, [
-    reference.personId,
-    ...(ctx.actor.personId ? [ctx.actor.personId] : []),
-  ]);
+  await lockMembershipCycles(ctx.tx, [reference.personId, ctx.actor.personId]);
   const [row] = await ctx.tx.select().from(appointment).where(eq(appointment.id, id)).for("update");
   if (!row || !ownsAppointment(row, owner)) throw new DomainError(t("T-032"));
   await ctx.tx.delete(appointment).where(eq(appointment.id, id));
@@ -392,11 +399,7 @@ export async function addMacroeventDirector(
   }
   await lockMacroeventGovernance(ctx.tx, edition.eventId);
   const [titularTomado, codireccionTomada, soloActivos, yaEnLaMesa] = tList("T-2271");
-  const [member] = await ctx.tx
-    .select({ status: membership.status })
-    .from(membership)
-    .where(eq(membership.personId, input.personId))
-    .limit(1);
+  const member = await getMembershipRef(input.personId, ctx.tx);
   if (member?.status !== "ACTIVE") {
     throw new DomainError(soloActivos);
   }
@@ -499,11 +502,8 @@ export async function myEditionOffices(
 ) {
   const term = await getCurrentTerm(now, exec);
   if (!term) return [];
-  const [member] = await exec
-    .select({ status: membership.status })
-    .from(membership)
-    .where(eq(membership.personId, personId));
-  if (!member || !["ACTIVE", "HONORARY"].includes(member.status)) return [];
+  const member = await getMembershipRef(personId, exec);
+  if (!canParticipate(member?.status)) return [];
   return (await listMyMacroeventSeats(personId, term.id, exec)).filter(
     (row) => row.roleCode === "FINANZAS" || row.roleCode === "MERCADEO",
   );

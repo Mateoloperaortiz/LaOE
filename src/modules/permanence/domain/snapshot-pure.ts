@@ -129,19 +129,16 @@ export const committeeResultSchema: z.ZodType<CommitteeResult> = z.object({
   criteria: z.array(criterionSchema),
 });
 
+const assemblyCounts = z.object({
+  ordinary: z.number(),
+  boardElection: z.boolean(),
+  runoff: z.boolean(),
+  runoffCount: z.number().int().nonnegative().optional(),
+});
+
 export const mandatorySchema: z.ZodType<MandatoryView> = z.object({
-  required: z.object({
-    ordinary: z.number(),
-    boardElection: z.boolean(),
-    runoff: z.boolean(),
-    runoffCount: z.number().int().nonnegative().optional(),
-  }),
-  attended: z.object({
-    ordinary: z.number(),
-    boardElection: z.boolean(),
-    runoff: z.boolean(),
-    runoffCount: z.number().int().nonnegative().optional(),
-  }),
+  required: assemblyCounts,
+  attended: assemblyCounts,
   met: z.boolean(),
   missing: z.array(assemblyKind),
   lost: z.array(assemblyKind),

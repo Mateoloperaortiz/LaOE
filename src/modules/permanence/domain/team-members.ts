@@ -7,9 +7,11 @@ import { getEventRef, isMacroeventSlug, listMacroevents } from "@/modules/events
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { groupBy } from "@/shared/lib/group-by";
 import { workGroup, workGroupMembership } from "../schema";
 import { evaluate, loadEvaluationContext } from "./evaluations";
 import { addMembers, loadAddMembersContext } from "./groups";
+import type { Evaluation } from "./permanence-types";
 import { requestRecompute } from "./recompute";
 import { macroeventAreas, TEAM_AREA_CODES, teamAreaLabel } from "./team-areas";
 
@@ -94,7 +96,7 @@ export async function saveMacroeventMemberAs(
 interface TeamParticipation {
   groupId: string;
   label: string;
-  evaluation: "PENDING" | "GOOD" | "INSUFFICIENT";
+  evaluation: Evaluation;
 }
 
 /** Lectura en lote; el llamador ya filtró consentimiento y acceso a las personas. */
@@ -102,8 +104,7 @@ export async function listTeamParticipations(
   personIds: string[],
   termId: string,
 ): Promise<Map<string, TeamParticipation[]>> {
-  const result = new Map<string, TeamParticipation[]>();
-  if (!personIds.length) return result;
+  if (!personIds.length) return new Map();
   const [rows, events] = await Promise.all([
     getDb()
       .select({
@@ -128,17 +129,17 @@ export async function listTeamParticipations(
       .orderBy(asc(workGroup.name)),
     listMacroevents(),
   ]);
-  for (const row of rows) {
+  const participations = rows.flatMap((row) => {
     const kind = row.kind === "GT_MACROEVENT" ? "GT" : row.kind === "GAP_OE" ? "GAP OE" : "GAP";
     const eventName = events.find((event) => event.id === row.eventId)?.name ?? row.name;
     const labels = row.areas.length
       ? row.areas.map((area) => `${kind} · ${teamAreaLabel(area)} · ${eventName}`)
       : [`${kind} · ${eventName}`];
-    const items = result.get(row.personId) ?? [];
-    items.push(
-      ...labels.map((label) => ({ groupId: row.groupId, label, evaluation: row.evaluation })),
-    );
-    result.set(row.personId, items);
-  }
-  return result;
+    return labels.map((label) => ({ ...row, label }));
+  });
+  return groupBy(
+    participations,
+    (row) => row.personId,
+    ({ groupId, label, evaluation }) => ({ groupId, label, evaluation }),
+  );
 }

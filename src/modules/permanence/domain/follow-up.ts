@@ -129,6 +129,14 @@ async function saveTemplate(ctx: CommandContext, raw: TemplateInput): Promise<vo
 
 // --- Acompañantes del CAP ---
 
+async function companionOf({ tx }: CommandContext, termId: string, committeeId: string) {
+  const [row] = await tx
+    .select()
+    .from(capCompanion)
+    .where(and(eq(capCompanion.termId, termId), eq(capCompanion.committeeId, committeeId)));
+  return row;
+}
+
 /** La Presidencia asigna o quita el acompañante de un comité en el semestre. */
 async function assignCompanion(
   ctx: CommandContext,
@@ -140,10 +148,7 @@ async function assignCompanion(
   if (personId && !(await isCapMember(personId, termId, ctx.tx))) {
     throw new DomainError(guard(1), "personId");
   }
-  const [before] = await ctx.tx
-    .select()
-    .from(capCompanion)
-    .where(and(eq(capCompanion.termId, termId), eq(capCompanion.committeeId, committeeId)));
+  const before = await companionOf(ctx, termId, committeeId);
   if (before) await ctx.tx.delete(capCompanion).where(eq(capCompanion.id, before.id));
   if (personId) {
     await ctx.tx
@@ -178,15 +183,19 @@ export async function listCompanions(termId: string): Promise<Map<string, string
 
 const answersSchema = z.array(z.string().trim().max(4000)).max(30);
 
-const capEntryInputSchema = z.object({
-  committeeId: z.string().trim().min(1),
-  kind: z.enum(["CAP_PLAN", "CAP_MEETING"]),
-  /** El mes del plan o el día de la reunión. */
+/** El mes del plan o el día de la reunión. */
+export const entryDateFields = {
   month: z
     .string()
     .regex(/^\d{4}-\d{2}$/)
     .optional(),
   occurredOn: z.iso.date().optional(),
+};
+
+const capEntryInputSchema = z.object({
+  committeeId: z.string().trim().min(1),
+  kind: z.enum(["CAP_PLAN", "CAP_MEETING"]),
+  ...entryDateFields,
   answers: answersSchema,
 });
 
@@ -195,10 +204,7 @@ type CapEntryInput = z.input<typeof capEntryInputSchema>;
 /** Escribe en la bitácora del comité su acompañante o la Presidencia. */
 async function assertWritesFor(ctx: CommandContext, committeeId: string, termId: string) {
   if (await isPresidency(ctx)) return;
-  const [companion] = await ctx.tx
-    .select()
-    .from(capCompanion)
-    .where(and(eq(capCompanion.termId, termId), eq(capCompanion.committeeId, committeeId)));
+  const companion = await companionOf(ctx, termId, committeeId);
   if (!companion || companion.personId !== ctx.actor.personId) {
     throw new DomainError(guard(2));
   }
@@ -252,28 +258,59 @@ export async function reviseEntry(
   return { id: before.id };
 }
 
-/** El plan del mes de un comité o de una edición: uno por mes, guardarlo otra vez lo reemplaza. */
-export async function savePlan(
+/** De quién es una bitácora. */
+type LogSubject = { committeeId: string } | { editionId: string };
+
+function entriesOf(subject: LogSubject) {
+  return "committeeId" in subject
+    ? eq(followUpEntry.committeeId, subject.committeeId)
+    : eq(followUpEntry.editionId, subject.editionId);
+}
+
+type LogEntryValues = Pick<FollowUpEntryValues, "termId" | "answers"> & {
+  kind: Exclude<FollowUpKind, "EDITION_HANDOVER">;
+} & LogSubject;
+
+/** El plan del mes, uno por mes: guardarlo otra vez lo reemplaza. */
+async function savePlan(
   ctx: CommandContext,
-  values: Pick<FollowUpEntryValues, "kind" | "termId" | "answers"> &
-    ({ committeeId: string } | { editionId: string }),
+  values: LogEntryValues,
   month: string,
 ): Promise<{ id: string }> {
   const [before] = await ctx.tx
     .select()
     .from(followUpEntry)
     .where(
-      and(
-        eq(followUpEntry.kind, values.kind),
-        "committeeId" in values
-          ? eq(followUpEntry.committeeId, values.committeeId)
-          : eq(followUpEntry.editionId, values.editionId),
-        eq(followUpEntry.month, month),
-      ),
+      and(eq(followUpEntry.kind, values.kind), entriesOf(values), eq(followUpEntry.month, month)),
     );
   return before
     ? reviseEntry(ctx, before, { answers: values.answers }, "follow-up.entry-updated")
     : insertEntry(ctx, { ...values, month, occurredOn: `${month}-01` });
+}
+
+/** El plan del mes o una nota de reunión; sin fecha, los de hoy. */
+export function saveLogEntry(
+  ctx: CommandContext,
+  values: LogEntryValues,
+  { month, occurredOn }: { month?: string | undefined; occurredOn?: string | undefined },
+  now: Date,
+): Promise<{ id: string }> {
+  const today = todayKey(now);
+  return values.kind === "CAP_PLAN" || values.kind === "EDITION_PLAN"
+    ? savePlan(ctx, values, month ?? today.slice(0, 7))
+    : insertEntry(ctx, { ...values, occurredOn: occurredOn ?? today });
+}
+
+/** Los planes y las reuniones, de lo más nuevo a lo más viejo. */
+export function listLog(
+  subject: LogSubject,
+  kinds: Array<LogEntryValues["kind"]>,
+): Promise<FollowUpEntryRow[]> {
+  return getDb()
+    .select()
+    .from(followUpEntry)
+    .where(and(entriesOf(subject), inArray(followUpEntry.kind, kinds)))
+    .orderBy(desc(followUpEntry.occurredOn), desc(followUpEntry.createdAt));
 }
 
 /** El plan del mes del comité o una nota de reunión. */
@@ -286,24 +323,11 @@ async function saveCapEntry(
   const termId = await currentTermId();
   await assertWritesFor(ctx, committeeId, termId);
   const answers = answersTo(await templateQuestions(kind, null, ctx.tx), input.answers);
-  const today = todayKey(now);
-  const values = { kind, termId, committeeId, answers };
-  return kind === "CAP_PLAN"
-    ? savePlan(ctx, values, input.month ?? today.slice(0, 7))
-    : insertEntry(ctx, { ...values, occurredOn: input.occurredOn ?? today });
+  return saveLogEntry(ctx, { kind, termId, committeeId, answers }, input, now);
 }
 
 export async function listCommitteeLog(committeeId: string): Promise<FollowUpEntryRow[]> {
-  return getDb()
-    .select()
-    .from(followUpEntry)
-    .where(
-      and(
-        eq(followUpEntry.committeeId, committeeId),
-        inArray(followUpEntry.kind, ["CAP_PLAN", "CAP_MEETING"]),
-      ),
-    )
-    .orderBy(desc(followUpEntry.occurredOn), desc(followUpEntry.createdAt));
+  return listLog({ committeeId }, ["CAP_PLAN", "CAP_MEETING"]);
 }
 
 // Comandos (ADR-003).

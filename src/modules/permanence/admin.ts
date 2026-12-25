@@ -31,6 +31,16 @@ import { COMPLIANCE_STATES } from "./domain/snapshot-pure";
 type Empty = Record<string, never>;
 const emptySchema = z.object({}) as unknown as z.ZodType<Empty, unknown>;
 
+async function termOptions() {
+  return (await listAllTerms()).map((term) => ({ value: term.id, label: term.code }));
+}
+
+const termFilter = async () => ({
+  key: "termId",
+  label: tList("T-570")[0],
+  options: await termOptions(),
+});
+
 const CONDITIONS = ["ACTIVE", "NEW", "PROBATION", "TRANSFER"] as const;
 
 function stateLabel(state: ComplianceRow["state"]): string {
@@ -49,11 +59,7 @@ export const complianceResource: ResourceDefinition<ComplianceRow, Empty> = {
   basePath: "/admin/permanencia/cumplimiento",
   columns: [{ key: "personName", label: tList("T-790")[0], render: (row) => row.personName }],
   filters: async () => [
-    {
-      key: "termId",
-      label: tList("T-570")[0],
-      options: (await listAllTerms()).map((term) => ({ value: term.id, label: term.code })),
-    },
+    await termFilter(),
     {
       key: "filtro",
       label: tList("T-789")[0],
@@ -146,7 +152,7 @@ async function toGroupInput(form: GroupForm): Promise<GroupInput> {
 }
 
 async function groupFields(): Promise<FieldDefinition[]> {
-  const [terms, editions] = await Promise.all([listAllTerms(), listEditionOptions()]);
+  const [terms, editions] = await Promise.all([termOptions(), listEditionOptions()]);
   const label = (index: number) => groupFieldLabels[index] ?? "";
   return [
     {
@@ -155,7 +161,7 @@ async function groupFields(): Promise<FieldDefinition[]> {
       type: "select",
       required: true,
       lockedOnEdit: true,
-      options: terms.map((term) => ({ value: term.id, label: term.code })),
+      options: terms,
     },
     { name: "kind", label: label(1), type: "select", required: true, options: kindOptions },
     { name: "name", label: label(2), type: "text", required: true },
@@ -197,11 +203,7 @@ export const workGroupsResource: ResourceDefinition<GroupListRow, GroupForm> = {
     { key: "pending", label: groupColumnLabels[6], render: (row) => row.pending },
   ],
   filters: async () => [
-    {
-      key: "termId",
-      label: groupFilterLabels[0],
-      options: (await listAllTerms()).map((term) => ({ value: term.id, label: term.code })),
-    },
+    { key: "termId", label: groupFilterLabels[0], options: await termOptions() },
     { key: "kind", label: groupFilterLabels[1], options: kindOptions },
   ],
   schema: groupFormSchema,
@@ -215,28 +217,17 @@ export const workGroupsResource: ResourceDefinition<GroupListRow, GroupForm> = {
       pageSize: params.pageSize,
     }),
   get: async (id) => {
-    const rows = await listGroups({
-      q: "",
-      termId: undefined,
-      kind: undefined,
-      page: 1,
-      pageSize: 1,
-    });
-    void rows;
-    const group = await getGroup(id);
-    if (!group) {
+    const detail = await getGroupDetail(id);
+    if (!detail) {
       return null;
     }
-    const detail = await getGroupDetail(id);
+    const live = detail.members.filter((member) => member.leftAt === null);
     return {
-      ...group,
-      leaderName: detail?.leaderName ?? "",
-      members: detail?.members.filter((member) => member.leftAt === null).length ?? 0,
-      evaluators: detail?.evaluators.length ?? 0,
-      pending:
-        detail?.members.filter(
-          (member) => member.leftAt === null && member.evaluation === "PENDING",
-        ).length ?? 0,
+      ...detail.group,
+      leaderName: detail.leaderName,
+      members: live.length,
+      evaluators: detail.evaluators.length,
+      pending: live.filter((member) => member.evaluation === "PENDING").length,
     };
   },
   toFormValues: (row) => ({
@@ -283,13 +274,7 @@ export const boardResource: ResourceDefinition<BoardExportRow, Empty> = {
     { key: "indicator", label: boardHeaders[0], render: (row) => row.indicator },
     { key: "value", label: boardHeaders[3], render: (row) => String(row.value) },
   ],
-  filters: async () => [
-    {
-      key: "termId",
-      label: tList("T-570")[0],
-      options: (await listAllTerms()).map((term) => ({ value: term.id, label: term.code })),
-    },
-  ],
+  filters: async () => [await termFilter()],
   schema: emptySchema,
   fields: [],
   list: async (params) => {

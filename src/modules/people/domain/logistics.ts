@@ -3,8 +3,6 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
-import { eventOf } from "@/domain-events/define";
-import { committeeMembershipChanged } from "@/domain-events/people";
 import { getMacroeventEdition, isMacroeventSlug } from "@/modules/events";
 import { findTermContaining, getCurrentTerm, getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -21,9 +19,10 @@ import {
 import { canParticipate } from "./access-pure";
 import { addMacroeventDirector, removeAppointment } from "./appointments";
 import { seatAuthorityInTerm } from "./board-seats";
-import { liveCommitteesPayload } from "./committee-memberships";
-import { listLiveRolesByMembership, replaceRoles } from "./committee-role-assignments";
+import { changeRoles, requireLiveMembership } from "./committee-memberships";
+import { listLiveRolesByMembership } from "./committee-role-assignments";
 import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
+import { getMembershipRef } from "./people-reads";
 import { lockMembershipCycles } from "./wallet-member";
 
 type LogisticsSource = {
@@ -293,27 +292,7 @@ async function setCommitteeDirector(
     .where(eq(committee.id, scope.committeeId));
   if (!current || scope.termId !== current.id || !group || group.status === "INACTIVE")
     throw new DomainError(t("T-4108"));
-  const entry = await requireRow(
-    ctx.tx
-      .select({
-        id: committeeMembership.id,
-        personId: committeeMembership.personId,
-        committeeId: committeeMembership.committeeId,
-        termId: committeeMembership.termId,
-      })
-      .from(committeeMembership)
-      .where(
-        and(
-          eq(committeeMembership.personId, input.personId),
-          eq(committeeMembership.committeeId, scope.committeeId),
-          eq(committeeMembership.termId, scope.termId),
-          isNull(committeeMembership.leftAt),
-        ),
-      )
-      .limit(1),
-    t("T-2173"),
-    "personId",
-  );
+  const entry = await requireLiveMembership(ctx.tx, input.personId, scope);
   if (input.assigned && memberStatus !== "ACTIVE") throw new DomainError(t("T-2173"), "personId");
   const roles = (await listLiveRolesByMembership(ctx.tx, [entry.id])).get(entry.id) ?? [];
   const wanted = roles
@@ -327,24 +306,7 @@ async function setCommitteeDirector(
     wanted: await leadershipRolesOf(ctx.tx, scope.committeeId, wanted),
     now,
   });
-  const change = await replaceRoles(ctx.tx, entry, wanted, now);
-  if (!change.changed) return { changed: false };
-  await ctx.audit({
-    action: "committee-roles.set",
-    entityType: "person",
-    entityId: input.personId,
-    before: { committeeId: scope.committeeId, termId: scope.termId, roles: change.before },
-    after: { committeeId: scope.committeeId, termId: scope.termId, roles: change.after },
-  });
-  await ctx.emit(
-    eventOf(committeeMembershipChanged, {
-      actorId: ctx.actor.personId,
-      personId: input.personId,
-      termId: scope.termId,
-      committees: await liveCommitteesPayload(ctx.tx, input.personId, scope.termId),
-    }),
-  );
-  return { changed: true };
+  return changeRoles(ctx, entry, wanted, now);
 }
 
 async function setDirector(
@@ -355,14 +317,9 @@ async function setDirector(
   now: Date,
 ): Promise<{ changed: boolean }> {
   await lockMembershipCycles(ctx.tx, [actor.personId, input.personId]);
-  const [operator] = await ctx.tx
-    .select({ status: membership.status })
-    .from(membership)
-    .where(eq(membership.personId, actor.personId))
-    .limit(1);
+  const operator = await getMembershipRef(actor.personId, ctx.tx);
   if (
-    !operator ||
-    !canParticipate(operator.status) ||
+    !canParticipate(operator?.status) ||
     (!actor.isAdmin && !(await currentInventoryManagerRole(actor.personId, ctx.tx, now)))
   )
     throw new DomainError(t("T-4106"));

@@ -9,6 +9,7 @@ import {
   type BoardDecision,
   getPeopleByIds,
   notifyApproval,
+  notifySeat,
   readBoardDecision,
   requireApprovalAuthority,
 } from "@/modules/people";
@@ -21,17 +22,17 @@ import {
   inventoryReservation,
   inventoryReservationLine,
 } from "../schema";
-import { grantedSource, lockActors, notifyManagers, repeatsDecision } from "./access";
+import { grantedSource, idInput, lockActors, repeatsDecision } from "./access";
 import { INVENTORY_SOURCE_KINDS, LOAN_PURPOSES } from "./types";
 
 const lineSchema = z.object({
-  itemId: z.string().min(1).max(160),
+  itemId: idInput,
   quantity: z.number().int().positive().max(10000),
 });
 const requestSchema = z.object({
   id: z.cuid2(),
   sourceKind: z.enum(INVENTORY_SOURCE_KINDS),
-  sourceId: z.string().min(1).max(160),
+  sourceId: idInput,
   purpose: z.enum(LOAN_PURPOSES),
   eventApprovalId: z.string().max(160).default(""),
   title: z.string().trim().min(2).max(180),
@@ -156,7 +157,7 @@ export function requestLoanApprovalAs(actor: Actor, raw: LoanRequest, now = new 
       entityId: input.id,
       after: { sourceId: source.id, eventApprovalId: event?.id, lines },
     });
-    await notifyManagers(ctx, now, {
+    await notifySeat(ctx, "VP_ADMIN", now, {
       title: tList("T-5193")[0],
       body: event?.title ?? input.title,
       url: `/admin/inventario/prestamos#${input.id}`,
@@ -226,13 +227,7 @@ export async function listLoanApprovals(
           : undefined,
     )
     .orderBy(desc(inventoryLoanApproval.requestedAt));
-  const people = await getPeopleByIds([
-    ...new Set(
-      rows
-        .flatMap((row) => [row.requesterId, row.decidedById])
-        .filter((id): id is string => id !== null),
-    ),
-  ]);
+  const people = await getPeopleByIds(rows.flatMap((row) => [row.requesterId, row.decidedById]));
   return rows.map((row) => ({
     ...row,
     requesterName: people.get(row.requesterId)?.fullName,

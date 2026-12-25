@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { committee, committeeMembership, committeeRole, committeeRoleAssignment } from "../schema";
 import { type AppointmentView, appointmentLabel } from "./appointments";
 import { assignedRoleLabel } from "./committee-direction-pure";
+import { termCodesById } from "./persons";
 
 /** Presentación del cargo: no cambia su tipo, sus permisos ni la acreditación institucional. */
 export interface RoleHistoryEntry {
@@ -60,7 +60,7 @@ export function appointmentHistoryEntry(
 
 /** Incluye cargos cerrados, que no aparecen en la lectura del roster vigente. */
 export async function listCommitteeRoleHistory(personId: string): Promise<RoleHistoryEntry[]> {
-  const termCodes = new Map((await listAllTerms()).map((term) => [term.id, term.code]));
+  const termCodes = await termCodesById();
   const rows = await getDb()
     .select({
       id: committeeRoleAssignment.id,

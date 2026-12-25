@@ -85,11 +85,12 @@ async function loadGroups(termId: string, db: Executor = getDb()): Promise<Group
         groups.map((item) => item.id),
       ),
     );
-  const byGroup = groupBy(evaluators, (row) => row.groupId);
-  return groups.map((item) => ({
-    ...item,
-    evaluatorIds: (byGroup.get(item.id) ?? []).map((row) => row.personId),
-  }));
+  const evaluatorIds = groupBy(
+    evaluators,
+    (row) => row.groupId,
+    (row) => row.personId,
+  );
+  return groups.map((item) => ({ ...item, evaluatorIds: evaluatorIds.get(item.id) ?? [] }));
 }
 
 export async function loadRules(termId: string, exec: Executor = getDb()) {
@@ -163,9 +164,12 @@ export async function loadTermFacts(
 
 /** Lo que tiene cada persona entre `rows`, sin repetir su id. */
 function ownRows<T extends { personId: string }>(rows: T[]) {
-  const byPerson = groupBy(rows, (row) => row.personId);
-  return (personId: string) =>
-    (byPerson.get(personId) ?? []).map(({ personId: _personId, ...rest }) => rest);
+  const byPerson = groupBy(
+    rows,
+    (row) => row.personId,
+    ({ personId: _personId, ...rest }) => rest,
+  );
+  return (personId: string) => byPerson.get(personId) ?? [];
 }
 
 async function occasionsByPerson(

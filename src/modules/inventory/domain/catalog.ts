@@ -6,7 +6,7 @@ import type { CommandContext, Tx } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { inventoryItem, inventoryUnit } from "../schema";
-import { lockManager } from "./access";
+import { idInput, lockManager } from "./access";
 import { FOREVER, peakReserved } from "./availability-pure";
 import { allocationsFor, busyUnitIds } from "./reads";
 import { INVENTORY_MODES } from "./types";
@@ -21,14 +21,14 @@ const createSchema = fields.extend({
   total: z.number().int().min(1).max(10000),
 });
 export type CreateItemInput = z.input<typeof createSchema>;
-const updateSchema = fields.extend({ itemId: z.string().min(1).max(160), active: z.boolean() });
+const updateSchema = fields.extend({ itemId: idInput, active: z.boolean() });
 export type UpdateItemInput = z.input<typeof updateSchema>;
 const adjustSchema = z.object({
-  itemId: z.string().min(1).max(160),
+  itemId: idInput,
   delta: z.number().int().min(-10000).max(10000),
   reason: z.string().trim().min(5).max(1000),
   releaseQuarantine: z.number().int().min(0).max(10000).default(0),
-  unitIds: z.array(z.string().min(1).max(160)).max(10000).default([]),
+  unitIds: z.array(idInput).max(10000).default([]),
 });
 export type AdjustStockInput = z.input<typeof adjustSchema>;
 

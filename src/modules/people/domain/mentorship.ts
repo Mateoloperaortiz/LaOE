@@ -13,11 +13,18 @@ import {
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
+import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { committee, committeeMembership, membership, mentorship, person } from "../schema";
-import { canParticipate, type MembershipStatus, signInAccess } from "./access-pure";
+import {
+  canParticipate,
+  type MembershipStatus,
+  OPERATING_STATUSES,
+  signInAccess,
+} from "./access-pure";
+import { liveMembershipIn } from "./committees";
+import { termCodesById } from "./persons";
 
 // Padrinos (ADR-185): un nuevo del semestre tiene a lo sumo un padrino, que es un veterano que
 // participa o un egresado con acceso (ADR-184). Lo asigna ADMIN desde la Operación; cada uno ve al otro
@@ -43,6 +50,13 @@ export interface MentorshipRow {
   createdAt: Date;
 }
 
+const standingColumns = {
+  status: membership.status,
+  endReason: membership.endReason,
+  firstTermId: membership.firstTermId,
+  anonymizedAt: person.anonymizedAt,
+};
+
 type Standing = {
   status: MembershipStatus;
   endReason: string | null;
@@ -52,12 +66,7 @@ type Standing = {
 
 async function standingOf(exec: Executor, personId: string): Promise<Standing | null> {
   const [row] = await exec
-    .select({
-      status: membership.status,
-      endReason: membership.endReason,
-      firstTermId: membership.firstTermId,
-      anonymizedAt: person.anonymizedAt,
-    })
+    .select(standingColumns)
     .from(membership)
     .innerJoin(person, eq(person.id, membership.personId))
     .where(eq(membership.personId, personId));
@@ -233,7 +242,7 @@ function selectMentorships() {
 async function withTermCodes(
   rows: Awaited<ReturnType<typeof selectMentorships>>,
 ): Promise<MentorshipRow[]> {
-  const codes = new Map((await listAllTerms()).map((item) => [item.id, item.code]));
+  const codes = await termCodesById();
   return rows.map((row) => ({
     ...row,
     menteeName: row.menteeName ?? "",
@@ -268,23 +277,13 @@ export async function listMentorshipOptions(): Promise<{
   const current = await getCurrentTerm();
   if (!current) return { mentees: [], mentors: [] };
   const rows = await getDb()
-    .select({
-      id: person.id,
-      name: person.fullName,
-      status: membership.status,
-      endReason: membership.endReason,
-      firstTermId: membership.firstTermId,
-      anonymizedAt: person.anonymizedAt,
-    })
+    .select({ id: person.id, name: person.fullName, ...standingColumns })
     .from(membership)
     .innerJoin(person, eq(person.id, membership.personId))
     .where(
       and(
         isNull(person.anonymizedAt),
-        or(
-          inArray(membership.status, ["ACTIVE", "HONORARY"]),
-          eq(membership.endReason, "GRADUATION"),
-        ),
+        or(inArray(membership.status, OPERATING_STATUSES), eq(membership.endReason, "GRADUATION")),
       ),
     )
     .orderBy(asc(person.fullName), asc(person.id));
@@ -313,14 +312,7 @@ async function peopleViews(personIds: string[], termId: string): Promise<Mentors
   const db = getDb();
   const [people, committees] = await Promise.all([
     db
-      .select({
-        id: person.id,
-        preferred: person.preferredName,
-        fullName: person.fullName,
-        status: membership.status,
-        endReason: membership.endReason,
-        anonymizedAt: person.anonymizedAt,
-      })
+      .select({ id: person.id, name: person.fullName, ...standingColumns })
       .from(person)
       .innerJoin(membership, eq(membership.personId, person.id))
       .where(inArray(person.id, personIds)),
@@ -328,13 +320,7 @@ async function peopleViews(personIds: string[], termId: string): Promise<Mentors
       .select({ personId: committeeMembership.personId, name: committee.name })
       .from(committeeMembership)
       .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
-      .where(
-        and(
-          inArray(committeeMembership.personId, personIds),
-          eq(committeeMembership.termId, termId),
-          isNull(committeeMembership.leftAt),
-        ),
-      )
+      .where(and(inArray(committeeMembership.personId, personIds), liveMembershipIn(termId)))
       .orderBy(asc(committee.name)),
   ]);
   return personIds.flatMap((id) => {
@@ -343,7 +329,7 @@ async function peopleViews(personIds: string[], termId: string): Promise<Mentors
     return [
       {
         personId: id,
-        name: row.fullName ?? "",
+        name: row.name ?? "",
         alumni: signInAccess(row) === "ALUMNI",
         committees: committees.filter((item) => item.personId === id).map((item) => item.name),
       },

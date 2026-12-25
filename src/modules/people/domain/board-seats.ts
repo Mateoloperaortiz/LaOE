@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import { getCurrentTerm } from "@/modules/terms";
 import { appointment, membership, person } from "../schema";
+import { OPERATING_STATUSES } from "./access-pure";
 
 // Quién decide por un cargo de la junta (ADR-195): quien tiene el nombramiento en el término vigente y
 // la membresía activa u honoraria. Si una vicepresidencia no tiene a nadie así, decide la Presidencia;
@@ -22,8 +23,6 @@ export type BoardSeat = (typeof BOARD_SEATS)[number];
 /** Cómo decide: como titular del cargo o como Presidencia que suple a una VP ausente. */
 export type SeatAuthority = "HOLDER" | "PRESIDENCY";
 
-const OPERATING = ["ACTIVE", "HONORARY"] as const;
-
 /** Las personas con ese nombramiento en el término y la membresía activa u honoraria. */
 async function operatingHolders(
   termId: string,
@@ -41,7 +40,7 @@ async function operatingHolders(
         personId === undefined ? undefined : eq(appointment.personId, personId),
         eq(appointment.termId, termId),
         eq(appointment.kind, seat),
-        inArray(membership.status, [...OPERATING]),
+        inArray(membership.status, OPERATING_STATUSES),
         isNull(person.anonymizedAt),
       ),
     );
@@ -96,4 +95,14 @@ export async function seatDeciders(
   const holders = await operatingHolders(termId, seat, exec);
   if (holders.length > 0 || seat === "PRESIDENT") return holders;
   return operatingHolders(termId, "PRESIDENT", exec);
+}
+
+/** Lo mismo en el término vigente; sin término no decide nadie. */
+export async function currentSeatDeciders(
+  seat: BoardSeat,
+  now: Date,
+  exec: Executor,
+): Promise<string[]> {
+  const current = await getCurrentTerm(now, exec);
+  return current ? seatDeciders(seat, current.id, exec) : [];
 }

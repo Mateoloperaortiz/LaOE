@@ -50,6 +50,14 @@ export function sameRole(a: RoleKey, b: RoleKey): boolean {
   return a.roleCode === b.roleCode && a.coDirector === b.coDirector;
 }
 
+/** Los cargos como texto comparable, sin importar el orden. */
+export function rolesKey(roles: readonly RoleKey[]): string {
+  return roles
+    .map((role) => `${role.roleCode}${role.coDirector ? "*" : ""}`)
+    .sort()
+    .join("+");
+}
+
 /** El cargo obligatorio cuyo titular quedaría vacante con el cambio, si hay alguno. */
 export function vacatedRequiredRole(
   current: readonly RoleState[],

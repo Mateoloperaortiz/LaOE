@@ -9,7 +9,7 @@ import {
   macroeventRole,
   person,
 } from "../schema";
-import { APPOINTMENT_KINDS, editionLabelsFor } from "./appointments";
+import { APPOINTMENT_KINDS, withEditionLabels } from "./appointments";
 import { blockedBenefits } from "./benefits";
 import { assignedRoleLabel } from "./committee-direction-pure";
 import { BOARD_KINDS } from "./inhabilities";
@@ -101,20 +101,20 @@ export async function listPreferentialSchedule(termId: string): Promise<Preferen
         asc(committeeRole.sortOrder),
       ),
   ]);
-  const editions = await editionLabelsFor(appointments.map((row) => row.editionId));
   const blocked = await blockedBenefits(
     [...new Set([...appointments, ...roles].map((row) => row.personId))],
     termId,
   );
   const boardLabels = tLabels("T-444", APPOINTMENT_KINDS);
   const isAllowed = (row: { personId: string }) => !blocked.has(row.personId);
-  const appointed = appointments.filter(isAllowed).map((row): PreferentialRow => {
+  const allowed = await withEditionLabels(appointments.filter(isAllowed));
+  const appointed = allowed.map((row): PreferentialRow => {
     const holder = { id: row.id, personId: row.personId, name: row.name ?? "", email: row.email };
     return row.kind === "MACROEVENT_DIRECTOR"
       ? {
           ...holder,
           kind: "MACROEVENT",
-          scope: editions.get(row.editionId ?? "") ?? "",
+          scope: row.editionLabel ?? "",
           roleLabel: assignedRoleLabel(row.roleLabel ?? "", row.coDirector),
         }
       : {

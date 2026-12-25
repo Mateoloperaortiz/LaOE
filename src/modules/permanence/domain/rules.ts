@@ -160,6 +160,11 @@ function toValues(ref: TableRef, input: RuleInput) {
   };
 }
 
+/** El rechazo que se muestra si la clave ya está en la tabla; si no chocó, el mismo error. */
+function duplicateKey(error: unknown): unknown {
+  return isUniqueViolation(error) ? new DomainError(t("T-729"), "key") : error;
+}
+
 export async function createRule(
   ctx: CommandContext,
   ref: TableRef,
@@ -183,7 +188,7 @@ export async function createRule(
     await requestRecompute(ctx, ref.termId);
     return row;
   } catch (error) {
-    throw isUniqueViolation(error) ? new DomainError(t("T-729"), "key") : error;
+    throw duplicateKey(error);
   }
 }
 
@@ -210,7 +215,7 @@ async function updateRule(
   try {
     await ctx.tx.update(permanenceRule).set(toValues(ref, input)).where(eq(permanenceRule.id, id));
   } catch (error) {
-    throw isUniqueViolation(error) ? new DomainError(t("T-729"), "key") : error;
+    throw duplicateKey(error);
   }
   await ctx.audit({
     action: "permanence-rule.updated",
@@ -227,8 +232,7 @@ async function deleteRule(ctx: CommandContext, ref: TableRef, id: string, contex
   await assertEditable(ctx, ref, context);
   let uses = 0;
   for (const table of [leaderScore, manualCredit, permanenceBonusAllocation]) {
-    const row = await ctx.tx.$count(table, eq(table.ruleId, id));
-    uses += row;
+    uses += await ctx.tx.$count(table, eq(table.ruleId, id));
   }
   if (uses > 0) {
     throw new DomainError(t("T-732"));
@@ -255,8 +259,7 @@ async function insertMany(ctx: CommandContext, ref: TableRef, inputs: RuleInput[
 }
 
 async function assertEmpty(ctx: CommandContext, ref: TableRef) {
-  const row = await ctx.tx.$count(permanenceRule, rulesWhere(ref));
-  if (row > 0) {
+  if ((await ctx.tx.$count(permanenceRule, rulesWhere(ref))) > 0) {
     throw new DomainError(t("T-733"));
   }
 }

@@ -12,6 +12,7 @@ import {
   type SQL,
   sql,
 } from "drizzle-orm";
+import type { SelectedFields } from "drizzle-orm/pg-core";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -23,7 +24,7 @@ import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 import { groupBy } from "@/shared/lib/group-by";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { editionCommittee, event, eventEdition } from "../schema";
-import { SLUG_PATTERN } from "./events";
+import { coverAssetIdSchema, PUBLICATION_STATUSES, slugSchema } from "./events";
 
 // Ediciones fechadas de un evento, con lugar, organizadores, portada e inscripción externa (ADR-033).
 
@@ -37,19 +38,15 @@ const localDateTime = z
 export const editionInputSchema = z
   .object({
     eventId: z.string().trim().min(1),
-    slug: z.string().trim().toLowerCase().min(2).max(60).regex(SLUG_PATTERN),
+    slug: slugSchema,
     name: z.string().trim().min(2).max(80),
     description: z.string().max(20_000).default(""),
     startsAt: localDateTime.transform(bogotaInputToUtc),
     endsAt: localDateTime.transform(bogotaInputToUtc).optional(),
     location: z.string().trim().max(200).default(""),
     registrationUrl: z.url().optional(),
-    publicationStatus: z.enum(["DRAFT", "PUBLISHED"]).default("DRAFT"),
-    coverAssetId: z
-      .string()
-      .trim()
-      .regex(/^[a-z0-9]{10,40}$/)
-      .optional(),
+    publicationStatus: z.enum(PUBLICATION_STATUSES).default("DRAFT"),
+    coverAssetId: coverAssetIdSchema,
     committeeIds: z
       .array(z.string().trim().min(1))
       .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") })
@@ -74,6 +71,17 @@ interface EditionListParams extends PageRequest {
   publicationStatus?: string | undefined;
 }
 
+/** Las ediciones con su evento: la base de todas las lecturas. */
+function selectEditions<Columns extends SelectedFields>(
+  columns: Columns,
+  exec: Executor = getDb(),
+) {
+  return exec
+    .select(columns)
+    .from(eventEdition)
+    .innerJoin(event, eq(event.id, eventEdition.eventId));
+}
+
 async function organizersFor(editionIds: string[]): Promise<Map<string, string[]>> {
   if (editionIds.length === 0) {
     return new Map();
@@ -89,6 +97,14 @@ async function organizersFor(editionIds: string[]): Promise<Map<string, string[]
   );
 }
 
+const refColumns = {
+  id: eventEdition.id,
+  eventId: event.id,
+  name: eventEdition.name,
+  eventName: event.name,
+  startsAt: eventEdition.startsAt,
+};
+
 const listColumns = {
   ...getTableColumns(eventEdition),
   eventName: event.name,
@@ -96,27 +112,17 @@ const listColumns = {
 };
 
 export async function listEditions(params: EditionListParams): Promise<Page<EditionListRow>> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(ilike(eventEdition.name, `%${params.q}%`));
-  }
-  if (params.eventId) {
-    conditions.push(eq(eventEdition.eventId, params.eventId));
-  }
-  if (params.publicationStatus === "DRAFT" || params.publicationStatus === "PUBLISHED") {
-    conditions.push(eq(eventEdition.publicationStatus, params.publicationStatus));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
-  const db = getDb();
+  // Un filtro que no es del catálogo no filtra.
+  const publication = PUBLICATION_STATUSES.find((value) => value === params.publicationStatus);
+  const where = and(
+    params.q ? ilike(eventEdition.name, `%${params.q}%`) : undefined,
+    params.eventId ? eq(eventEdition.eventId, params.eventId) : undefined,
+    publication && eq(eventEdition.publicationStatus, publication),
+  );
   const { rows, total } = await readPage(
     params,
-    db
-      .select(listColumns)
-      .from(eventEdition)
-      .innerJoin(event, eq(event.id, eventEdition.eventId))
-      .where(where)
-      .orderBy(desc(eventEdition.startsAt)),
-    db.$count(eventEdition, where),
+    selectEditions(listColumns).where(where).orderBy(desc(eventEdition.startsAt)),
+    getDb().$count(eventEdition, where),
   );
   const organizers = await organizersFor(rows.map((row) => row.id));
   return {
@@ -139,17 +145,7 @@ interface CalendarEdition {
  * para el Calendario de la Operación (ADR-169). Una edición sin fin cuenta solo el día que empieza.
  */
 export async function listEditionsBetween(from: Date, to: Date): Promise<CalendarEdition[]> {
-  return getDb()
-    .select({
-      id: eventEdition.id,
-      eventId: eventEdition.eventId,
-      name: eventEdition.name,
-      eventName: event.name,
-      startsAt: eventEdition.startsAt,
-      endsAt: eventEdition.endsAt,
-    })
-    .from(eventEdition)
-    .innerJoin(event, eq(event.id, eventEdition.eventId))
+  return selectEditions({ ...refColumns, endsAt: eventEdition.endsAt })
     .where(
       and(
         lt(eventEdition.startsAt, to),
@@ -194,22 +190,16 @@ interface EditionOption {
   startsAt: Date;
 }
 
-/** Ediciones como opciones de un select ("Evento · Edición"), de la más reciente a la más vieja. */
+/** Cómo se nombra una edición: "Evento · Edición". */
+export const editionLabel = (edition: { eventName: string; name: string }) =>
+  `${edition.eventName} · ${edition.name}`;
+
+/** Ediciones como opciones de un select, de la más reciente a la más vieja. */
 export async function listEditionOptions(limit = 200): Promise<EditionOption[]> {
-  const rows = await getDb()
-    .select({
-      id: eventEdition.id,
-      name: eventEdition.name,
-      eventName: event.name,
-      startsAt: eventEdition.startsAt,
-    })
-    .from(eventEdition)
-    .innerJoin(event, eq(event.id, eventEdition.eventId))
-    .orderBy(desc(eventEdition.startsAt))
-    .limit(limit);
+  const rows = await selectEditions(refColumns).orderBy(desc(eventEdition.startsAt)).limit(limit);
   return rows.map((row) => ({
     id: row.id,
-    label: `${row.eventName} · ${row.name}`,
+    label: editionLabel(row),
     startsAt: row.startsAt,
   }));
 }
@@ -222,41 +212,21 @@ interface EditionRef {
   startsAt: Date;
 }
 
-const refColumns = {
-  id: eventEdition.id,
-  eventId: event.id,
-  name: eventEdition.name,
-  eventName: event.name,
-  startsAt: eventEdition.startsAt,
-};
-
-/** Nombre y evento de varias ediciones por id (para etiquetar cargos de macroevento, ADR-060). */
+/** Nombre y evento de estas ediciones, cuyos ids pueden venir repetidos o nulos (ADR-060). */
 export async function listEditionRefs(
-  ids: readonly string[],
+  ids: Iterable<string | null>,
   exec: Executor = getDb(),
 ): Promise<Map<string, EditionRef>> {
-  const map = new Map<string, EditionRef>();
-  if (ids.length === 0) {
-    return map;
+  const wanted = [...new Set(ids)].filter((id) => id !== null);
+  if (wanted.length === 0) {
+    return new Map();
   }
-  const rows = await exec
-    .select(refColumns)
-    .from(eventEdition)
-    .innerJoin(event, eq(event.id, eventEdition.eventId))
-    .where(inArray(eventEdition.id, [...ids]));
-  for (const row of rows) {
-    map.set(row.id, row);
-  }
-  return map;
+  const rows = await selectEditions(refColumns, exec).where(inArray(eventEdition.id, wanted));
+  return new Map(rows.map((row) => [row.id, row]));
 }
 
 export async function getEdition(id: string): Promise<EditionListRow | null> {
-  const [row] = await getDb()
-    .select(listColumns)
-    .from(eventEdition)
-    .innerJoin(event, eq(event.id, eventEdition.eventId))
-    .where(eq(eventEdition.id, id))
-    .limit(1);
+  const [row] = await selectEditions(listColumns).where(eq(eventEdition.id, id)).limit(1);
   if (!row) {
     return null;
   }
@@ -373,16 +343,10 @@ const isPublic = and(
   eq(event.audience, "PUBLIC"),
 );
 
-/** La lectura base del portal, de los calendarios y de la agenda; cada una la ordena y la corta. */
-function selectEditions(where: SQL | undefined) {
-  return getDb()
-    .select(publicColumns)
-    .from(eventEdition)
-    .innerJoin(event, eq(event.id, eventEdition.eventId))
-    .where(where);
-}
+/** La lectura base del portal y de los calendarios; cada uno la ordena y la corta. */
+const selectPublic = (where: SQL | undefined) => selectEditions(publicColumns).where(where);
 
-type PublicRow = Awaited<ReturnType<typeof selectEditions>>[number];
+type PublicRow = Awaited<ReturnType<typeof selectPublic>>[number];
 
 async function withOrganizers<T extends PublicRow>(rows: T[]) {
   const organizers = await organizersFor(rows.map((row) => row.id));
@@ -395,7 +359,7 @@ async function withOrganizers<T extends PublicRow>(rows: T[]) {
 
 /** Ediciones publicadas de un evento, de la más reciente a la más antigua. */
 export const listPublishedEditionsOf = cache(async (eventId: string): Promise<PublicEdition[]> => {
-  const rows = await selectEditions(and(isPublic, eq(eventEdition.eventId, eventId))).orderBy(
+  const rows = await selectPublic(and(isPublic, eq(eventEdition.eventId, eventId))).orderBy(
     desc(eventEdition.startsAt),
   );
   return withOrganizers(rows);
@@ -403,7 +367,7 @@ export const listPublishedEditionsOf = cache(async (eventId: string): Promise<Pu
 
 export const getPublishedEdition = cache(
   async (eventSlug: string, editionSlug: string): Promise<PublicEdition | null> => {
-    const rows = await selectEditions(
+    const rows = await selectPublic(
       and(isPublic, eq(event.slug, eventSlug), eq(eventEdition.slug, editionSlug)),
     ).limit(1);
     const [edition] = await withOrganizers(rows);
@@ -414,7 +378,7 @@ export const getPublishedEdition = cache(
 /** La próxima edición pública de cada evento publicado (la más cercana que todavía no empezó). */
 export const findNextPublicEditions = cache(
   async (now = new Date()): Promise<Map<string, PublicEdition>> => {
-    const rows = await selectEditions(and(isPublic, gte(eventEdition.startsAt, now))).orderBy(
+    const rows = await selectPublic(and(isPublic, gte(eventEdition.startsAt, now))).orderBy(
       asc(eventEdition.startsAt),
     );
     const editions = await withOrganizers(rows);
@@ -431,7 +395,7 @@ export const findNextPublicEditions = cache(
 /** El próximo encuentro del inicio: la edición pública más cercana en el futuro. */
 export const findNextPublicEdition = cache(
   async (now = new Date()): Promise<PublicEdition | null> => {
-    const rows = await selectEditions(and(isPublic, gte(eventEdition.startsAt, now)))
+    const rows = await selectPublic(and(isPublic, gte(eventEdition.startsAt, now)))
       .orderBy(asc(eventEdition.startsAt))
       .limit(1);
     const [edition] = await withOrganizers(rows);
@@ -441,7 +405,7 @@ export const findNextPublicEdition = cache(
 
 /** Todas las ediciones públicas para el calendario ICS (pasadas y futuras). */
 export const listPublicEditionsForIcs = cache(async (): Promise<PublicEdition[]> => {
-  const rows = await selectEditions(isPublic).orderBy(asc(eventEdition.startsAt)).limit(500);
+  const rows = await selectPublic(isPublic).orderBy(asc(eventEdition.startsAt)).limit(500);
   return withOrganizers(rows);
 });
 
@@ -457,17 +421,14 @@ const isForMembers = and(
 
 /** El ICS personal (ADR-038): ediciones publicadas públicas o de miembros. */
 export const listMemberEditionsForIcs = cache(async (): Promise<PublicEdition[]> => {
-  const rows = await selectEditions(isForMembers).orderBy(asc(eventEdition.startsAt)).limit(500);
+  const rows = await selectPublic(isForMembers).orderBy(asc(eventEdition.startsAt)).limit(500);
   return withOrganizers(rows);
 });
 
 /** La agenda de Mi OE: ediciones publicadas (públicas o de miembros) que no han terminado. */
 export const findUpcomingEditionsForMembers = cache(
   async (limit = 6, now = new Date()): Promise<MemberEdition[]> => {
-    const rows = await getDb()
-      .select({ ...publicColumns, audience: event.audience })
-      .from(eventEdition)
-      .innerJoin(event, eq(event.id, eventEdition.eventId))
+    const rows = await selectEditions({ ...publicColumns, audience: event.audience })
       .where(and(isForMembers, or(gte(eventEdition.startsAt, now), gte(eventEdition.endsAt, now))))
       .orderBy(asc(eventEdition.startsAt))
       .limit(limit);
@@ -477,16 +438,12 @@ export const findUpcomingEditionsForMembers = cache(
 
 /** La edición anterior del mismo macroevento, la que le pasa su empalme (ADR-197). */
 export async function previousEditionOf(editionId: string): Promise<EditionRef | null> {
-  const db = getDb();
-  const [current] = await db
+  const [current] = await getDb()
     .select({ eventId: eventEdition.eventId, startsAt: eventEdition.startsAt })
     .from(eventEdition)
     .where(eq(eventEdition.id, editionId));
   if (!current) return null;
-  const [row] = await db
-    .select(refColumns)
-    .from(eventEdition)
-    .innerJoin(event, eq(event.id, eventEdition.eventId))
+  const [row] = await selectEditions(refColumns)
     .where(
       and(eq(eventEdition.eventId, current.eventId), lt(eventEdition.startsAt, current.startsAt)),
     )

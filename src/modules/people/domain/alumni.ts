@@ -1,7 +1,6 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { getEnv } from "@/env";
-import { listAllTerms } from "@/modules/terms";
 import { dateKeyIn } from "@/shared/lib/dates";
 import {
   appointment,
@@ -12,8 +11,13 @@ import {
   membership,
   person,
 } from "../schema";
-import { type AppointmentLabelInput, editionLabelsFor } from "./appointments";
+import {
+  type AppointmentLabelInput,
+  appointmentLabelInput,
+  withEditionLabels,
+} from "./appointments";
 import { liveConsentExists } from "./consents";
+import { termCodesById } from "./persons";
 import { appointmentHistoryEntry, type RoleHistoryEntry } from "./role-history";
 
 // Galería de egresados (ADR-030): quienes salieron, con consentimiento MEMORIAL vivo y sin anonimizar,
@@ -59,7 +63,7 @@ function committeeLines(
 export async function listAlumniByYear(): Promise<AlumniYear[]> {
   const db = getDb();
   const timeZone = getEnv().APP_TIMEZONE;
-  const [people, terms] = await Promise.all([
+  const [people, termCodes] = await Promise.all([
     db
       .select({
         id: person.id,
@@ -76,7 +80,7 @@ export async function listAlumniByYear(): Promise<AlumniYear[]> {
         and(eq(person.stage, "ALUMNI"), isNull(person.anonymizedAt), liveConsentExists("MEMORIAL")),
       )
       .orderBy(asc(person.fullName)),
-    listAllTerms(),
+    termCodesById(),
   ]);
   if (people.length === 0) {
     return [];
@@ -112,12 +116,9 @@ export async function listAlumniByYear(): Promise<AlumniYear[]> {
       .leftJoin(committee, eq(committee.id, appointment.committeeId))
       .where(inArray(appointment.personId, ids)),
   ]);
-  const editions = await editionLabelsFor(appointments.map((item) => item.editionId));
-  const termCodes = new Map(terms.map((term) => [term.id, term.code]));
-  const held = appointments.map((item) => ({
+  const held = (await withEditionLabels(appointments)).map((item) => ({
     ...item,
     termCode: termCodes.get(item.termId) ?? "",
-    editionLabel: editions.get(item.editionId ?? "") ?? null,
   }));
   const years = new Map<number, AlumniEntry[]>();
   for (const row of people) {
@@ -130,14 +131,10 @@ export async function listAlumniByYear(): Promise<AlumniYear[]> {
       photoAssetId: row.photoAllowed ? row.photoAssetId : null,
       committees: committeeLines(committees.filter((item) => item.personId === row.id)),
       appointments: own.map((item) => ({
-        kind: item.kind,
-        title: item.title,
-        roleLabel: item.roleLabel,
-        editionLabel: item.editionLabel,
-        coDirector: item.coDirector,
+        ...appointmentLabelInput(item),
         termCode: item.termCode,
       })),
-      roleHistory: own.map((item) => appointmentHistoryEntry(item)),
+      roleHistory: own.map(appointmentHistoryEntry),
       fromTermCode: termCodes.get(row.firstTermId) ?? null,
       toTermCode,
     };

@@ -5,18 +5,18 @@ import { type Actor, type Executor, runCommand } from "@/db/tx";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { candidacyApproval, committee, committeeRole, membership, person } from "../schema";
+import { candidacyApproval, committee, committeeRole, person } from "../schema";
 import { assertBenefitsAvailable } from "./benefits";
 import {
   type BoardDecision,
   boardApprovalLabel,
   notifyApproval,
+  notifySeat,
   readBoardDecision,
   requireApprovalAuthority,
 } from "./board-approval";
-import { seatDeciders } from "./board-seats";
 import { isNewForLeadership } from "./inhabilities";
-import { getPeopleByIds } from "./people-reads";
+import { getMembershipRef, getPeopleByIds } from "./people-reads";
 import { lockMembershipCycle } from "./wallet-member";
 
 async function candidacies(
@@ -53,10 +53,7 @@ export async function pendingCandidacies(now = new Date()) {
 export async function myCandidacies(personId: string, now = new Date()) {
   const term = await getCurrentTerm(now);
   const db = getDb();
-  const [member] = await db
-    .select({ status: membership.status })
-    .from(membership)
-    .where(eq(membership.personId, personId));
+  const member = await getMembershipRef(personId);
   const canRequest =
     term && member?.status === "ACTIVE" && (await isNewForLeadership(db, personId, term.id));
   const [rows, roles] = await Promise.all([
@@ -69,9 +66,7 @@ export async function myCandidacies(personId: string, now = new Date()) {
           .orderBy(asc(committeeRole.sortOrder))
       : [],
   ]);
-  const deciders = await getPeopleByIds([
-    ...new Set(rows.flatMap((row) => (row.decidedById ? [row.decidedById] : []))),
-  ]);
+  const deciders = await getPeopleByIds(rows.map((row) => row.decidedById));
   const history = rows.map((row) => ({
     ...row,
     // Pedida en un semestre que ya no es el vigente y sin decidir: venció y no admite decisión.
@@ -91,10 +86,7 @@ export function requestCandidacyAs(
     const term = await getCurrentTerm(now, ctx.tx);
     if (!personId || !term || term.id !== input.termId) throw new DomainError(t("T-5155"));
     await assertBenefitsAvailable(ctx.tx, personId, term.id, now);
-    const [member] = await ctx.tx
-      .select()
-      .from(membership)
-      .where(eq(membership.personId, personId));
+    const member = await getMembershipRef(personId, ctx.tx);
     if (member?.status !== "ACTIVE" || !(await isNewForLeadership(ctx.tx, personId, term.id)))
       throw new DomainError(t("T-5155"));
     const [target] = await ctx.tx
@@ -138,7 +130,7 @@ export function requestCandidacyAs(
       after: { personId, ...input },
     });
     const [title, body] = tList("T-5156");
-    await notifyApproval(ctx, await seatDeciders("VP_GH", term.id, ctx.tx), {
+    await notifySeat(ctx, "VP_GH", now, {
       title,
       body: body.replace("{comité}", target.name),
       url: `/admin/avales?postulacion=${created.id}`,
@@ -177,10 +169,7 @@ export function decideCandidacyAs(actor: Actor, id: string, raw: BoardDecision, 
     if (row.termId !== term.id) throw new DomainError(tList("T-5205")[1]);
     if (input.decision === "APPROVED") {
       await assertBenefitsAvailable(ctx.tx, row.personId, term.id, now);
-      const [member] = await ctx.tx
-        .select({ status: membership.status })
-        .from(membership)
-        .where(eq(membership.personId, row.personId));
+      const member = await getMembershipRef(row.personId, ctx.tx);
       if (member?.status !== "ACTIVE") throw new DomainError(t("T-5155"));
     }
     await ctx.tx

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { Executor } from "@/db/tx";
 import { getCurrentTerm } from "@/modules/terms";
 import {
@@ -8,6 +8,7 @@ import {
   membershipEvent,
   membershipTerm,
 } from "../schema";
+import { liveMembershipIn } from "./committees";
 
 // La condición con la que alguien sale a licencia (ADR-060, ADR-118): se congela al salir, se
 // guarda en la membresía y se retoma al volver a activo. Vive aparte de `membership.ts` porque
@@ -40,9 +41,8 @@ export async function conditionAtDeparture(
     .where(
       and(
         eq(committeeMembership.personId, current.personId),
-        eq(committeeMembership.termId, term.id),
         eq(committeeMembership.transferredIn, true),
-        isNull(committeeMembership.leftAt),
+        liveMembershipIn(term.id),
       ),
     );
   for (const transfer of transfers) {
