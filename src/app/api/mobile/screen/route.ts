@@ -32,76 +32,67 @@ import { resolveRewardsScreen } from "../_lib/rewards";
 import { resolveAccountScreen } from "../_lib/settings";
 import { wallScreen } from "../_lib/wall";
 
-async function resolveScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
-  switch (url.pathname) {
-    case "/app":
-      return homeScreen(actor);
-    case "/app/normativa":
-      return libraryScreen(url);
-    case "/app/fotos":
-      return galleryScreen();
-    case "/app/personas":
-      return peopleScreen(url);
-    case "/app/directorio-institucional":
-      return institutionScreen(url);
-    case "/app/comites":
-      return committeesScreen(actor, url);
-    case "/app/coordinacion":
-      return coordinationScreen(actor, url);
-    case "/app/mercadeo":
-      return marketingScreen(actor);
-    case "/app/pronosticos":
-      return predictionsScreen(actor, url);
-    case "/app/solicitudes":
-      return requestsScreen(actor, url);
-    case "/app/convocatorias":
-      return callsScreen(actor, url);
-    case "/app/agenda":
-      return agendaScreen(actor, url);
-    case "/app/asistencia":
-      return attendanceScreen();
-    case "/app/carnet":
-      return cardScreen(actor, url);
-    case "/app/juegos":
-      return gamesScreen(actor, url);
-    case "/app/juegos/liga":
-      return leagueScreen(actor);
-    case "/app/yo":
-      return profileScreen(actor);
-    case "/app/avisos":
-      return inboxScreen(actor, url);
-    case "/app/egresados":
-      return alumniScreen(actor);
-    case "/app/padrinos":
-      return mentorshipScreen(actor);
-    case "/app/oportunidades":
-      return opportunitiesScreen(actor);
+type Resolved = MobileScreen | null | Promise<MobileScreen | null>;
 
-    case "/autorizacion":
-      return consentScreen();
+const screens = new Map<string, (actor: Actor, url: URL) => Resolved>([
+  ["/app", homeScreen],
+  ["/app/normativa", (_, url) => libraryScreen(url)],
+  ["/app/fotos", galleryScreen],
+  ["/app/personas", (_, url) => peopleScreen(url)],
+  ["/app/directorio-institucional", (_, url) => institutionScreen(url)],
+  ["/app/comites", committeesScreen],
+  ["/app/coordinacion", coordinationScreen],
+  ["/app/mercadeo", marketingScreen],
+  ["/app/pronosticos", predictionsScreen],
+  ["/app/solicitudes", requestsScreen],
+  ["/app/convocatorias", callsScreen],
+  ["/app/agenda", agendaScreen],
+  ["/app/asistencia", attendanceScreen],
+  ["/app/carnet", cardScreen],
+  ["/app/juegos", gamesScreen],
+  ["/app/juegos/liga", leagueScreen],
+  ["/app/yo", profileScreen],
+  ["/app/avisos", inboxScreen],
+  ["/app/egresados", alumniScreen],
+  ["/app/padrinos", mentorshipScreen],
+  ["/app/oportunidades", opportunitiesScreen],
+  ["/autorizacion", consentScreen],
+]);
+
+/** Las rutas con parámetros: la pantalla recibe lo que captura el patrón. */
+const patterns: [RegExp, (actor: Actor, url: URL, ...params: string[]) => Resolved][] = [
+  [/^\/app\/comites\/([a-z0-9-]{1,80})\/muro$/, (actor, _, slug = "") => wallScreen(actor, slug)],
+  [/^\/app\/asamblea\/([a-z0-9-]{1,64})$/, (actor, _, id = "") => assemblyScreen(actor, id)],
+  [/^\/f\/([a-z0-9-]{2,60})$/, (actor, url, slug = "") => publicFormScreen(actor, slug, url)],
+  [
+    /^\/app\/encuestas\/([a-z0-9]{8,64})$/,
+    (actor, _, inviteId = "") => surveyScreen(actor, { inviteId }),
+  ],
+  [
+    /^\/app\/encuesta\/([A-Za-z0-9_-]{24,64})$/,
+    (actor, _, token = "") => surveyScreen(actor, token),
+  ],
+  [
+    /^\/app\/normativa\/([a-z0-9]{10,40})$/,
+    (actor, url, id = "") => documentScreen(actor, id, url),
+  ],
+  [
+    /^\/app\/fotos\/([a-z0-9-]+)\/([a-z0-9-]+)$/,
+    (_, url, collection = "", album = "") => albumScreen(collection, album, url),
+  ],
+  [/^\/app\/comites\/([a-z0-9-]+)$/, (actor, _, slug = "") => committeeScreen(actor, slug)],
+  [/^\/app\/convocatorias\/([a-z0-9-]{10,40})$/, (actor, _, id = "") => callScreen(actor, id)],
+  [/^\/a\/([a-z0-9]{10})$/, (actor, url, id = "") => checkInScreen(actor, id, url)],
+  [/^\/app\/cartelera\/([a-z0-9]{10,40})$/, (actor, _, id = "") => announcementScreen(actor, id)],
+];
+
+async function resolveScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
+  const screen = screens.get(url.pathname);
+  if (screen) return screen(actor, url);
+  for (const [pattern, resolve] of patterns) {
+    const match = pattern.exec(url.pathname);
+    if (match) return resolve(actor, url, ...match.slice(1));
   }
-  const wall = /^\/app\/comites\/([a-z0-9-]{1,80})\/muro$/.exec(url.pathname)?.[1];
-  if (wall) return wallScreen(actor, wall);
-  const assembly = /^\/app\/asamblea\/([a-z0-9-]{1,64})$/.exec(url.pathname)?.[1];
-  if (assembly) return assemblyScreen(actor, assembly);
-  const form = /^\/f\/([a-z0-9-]{2,60})$/.exec(url.pathname)?.[1];
-  if (form) return publicFormScreen(actor, form, url);
-  const invite = /^\/app\/encuestas\/([a-z0-9]{8,64})$/.exec(url.pathname)?.[1];
-  if (invite) return surveyScreen(actor, { inviteId: invite });
-  const token = /^\/app\/encuesta\/([A-Za-z0-9_-]{24,64})$/.exec(url.pathname)?.[1];
-  if (token) return surveyScreen(actor, token);
-  const doc = /^\/app\/normativa\/([a-z0-9]{10,40})$/.exec(url.pathname)?.[1];
-  if (doc) return documentScreen(actor, doc, url);
-  const album = /^\/app\/fotos\/([a-z0-9-]+)\/([a-z0-9-]+)$/.exec(url.pathname);
-  if (album?.[1] && album[2]) return albumScreen(album[1], album[2], url);
-  const committee = /^\/app\/comites\/([a-z0-9-]+)$/.exec(url.pathname)?.[1];
-  if (committee) return committeeScreen(actor, committee);
-  const call = /^\/app\/convocatorias\/([a-z0-9-]{10,40})$/.exec(url.pathname)?.[1];
-  if (call) return callScreen(actor, call);
-  const attendance = /^\/a\/([a-z0-9]{10})$/.exec(url.pathname)?.[1];
-  if (attendance) return checkInScreen(actor, attendance, url);
-  const board = /^\/app\/cartelera\/([a-z0-9]{10,40})$/.exec(url.pathname)?.[1];
-  if (board) return announcementScreen(actor, board);
   return (
     (await resolveFieldOperationScreen(actor, url)) ??
     (await resolveLogisticsScreen(actor, url)) ??

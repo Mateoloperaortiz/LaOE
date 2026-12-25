@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { actorContext } from "@/app/_lib/actor";
+import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import {
   abandonSudokuAs,
   finishGame2048As,
@@ -48,6 +48,27 @@ const guess = z.object({
 });
 const message = z.object({ command: z.string(), input: z.record(z.string(), z.unknown()) });
 
+const invalidInput = { ok: false, reason: "INVALID_INPUT" };
+type GameCommand = (who: CommandActor, input: Record<string, unknown>) => unknown;
+const commands: Record<string, GameCommand> = {
+  "wordle/start": (who) => startWordleAs(who),
+  "wordle/guess": (who, input) => {
+    const attempt = guess.safeParse(input);
+    return attempt.success ? submitWordleGuessAs(who, attempt.data) : invalidInput;
+  },
+  "panal/start": (who, { day }) =>
+    typeof day === "string" ? startPanalAs(who, day) : invalidInput,
+  "panal/word": submitPanalWordAs,
+  "2048/start": startGame2048As,
+  "2048/finish": finishGame2048As,
+  "sudoku/start": startSudokuAs,
+  "sudoku/finish": finishSudokuAs,
+  "sudoku/abandon": abandonSudokuAs,
+  "color/start": startColorAs,
+  "color/next": nextColorRoundAs,
+  "color/submit": submitColorRoundAs,
+};
+
 export async function POST(request: Request, context: Context) {
   if (!mobileWriteAllowed(request)) return mobileJson({ error: t("T-412") }, 403);
   const game = games.safeParse((await context.params).game);
@@ -56,44 +77,9 @@ export async function POST(request: Request, context: Context) {
   if (actor instanceof Response) return actor;
   const parsed = message.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return mobileJson({ error: t("T-4357") }, 400);
-  const { input, command } = parsed.data;
-  const who = await actorContext(actor);
-  switch (`${game.data}/${command}`) {
-    case "wordle/start":
-      return mobileJson(await startWordleAs(who));
-    case "wordle/guess": {
-      const attempt = guess.safeParse(input);
-      return mobileJson(
-        attempt.success
-          ? await submitWordleGuessAs(who, attempt.data)
-          : { ok: false, reason: "INVALID_INPUT" },
-      );
-    }
-    case "panal/start":
-      return mobileJson(
-        typeof input.day === "string"
-          ? await startPanalAs(who, input.day)
-          : { ok: false, reason: "INVALID_INPUT" },
-      );
-    case "panal/word":
-      return mobileJson(await submitPanalWordAs(who, input));
-    case "2048/start":
-      return mobileJson(await startGame2048As(who, input));
-    case "2048/finish":
-      return mobileJson(await finishGame2048As(who, input));
-    case "sudoku/start":
-      return mobileJson(await startSudokuAs(who, input));
-    case "sudoku/finish":
-      return mobileJson(await finishSudokuAs(who, input));
-    case "sudoku/abandon":
-      return mobileJson(await abandonSudokuAs(who, input));
-    case "color/start":
-      return mobileJson(await startColorAs(who, input));
-    case "color/next":
-      return mobileJson(await nextColorRoundAs(who, input));
-    case "color/submit":
-      return mobileJson(await submitColorRoundAs(who, input));
-    default:
-      return mobileJson({ error: t("T-4357") }, 400);
-  }
+  const { input, command: name } = parsed.data;
+  const id = `${game.data}/${name}`;
+  const command = Object.hasOwn(commands, id) ? commands[id] : undefined;
+  if (!command) return mobileJson({ error: t("T-4357") }, 400);
+  return mobileJson(await command(await actorContext(actor), input));
 }
