@@ -18,7 +18,7 @@ const MARKER = /\{([a-zA-Zñáéíóú ]+)\}/g;
  * muestra con sus llaves. Una llamada nueva de esas entra acá; una fila que sobra también cae.
  */
 const TEMPLATES: Record<string, readonly string[]> = {
-  "T-208": ["src/modules/comms/domain/events.ts", "src/modules/comms/domain/templates.ts"],
+  "T-208": ["src/modules/comms/domain/event-emails.ts", "src/modules/comms/domain/templates.ts"],
   "T-359": [
     "src/app/admin/documentos/page.tsx",
     "src/app/admin/medios/page.tsx",
@@ -28,13 +28,6 @@ const TEMPLATES: Record<string, readonly string[]> = {
   "T-754": ["src/app/admin/permanencia/grupos/[id]/page.tsx"],
   "T-845": ["src/app/admin/permanencia/grupos/[id]/page.tsx"],
   "T-1118": ["src/app/admin/plantillas/[id]/page.tsx", "src/modules/comms/admin.ts"],
-  "T-2922": [
-    "src/app/admin/the-games/[id]/_ui/Extras.tsx",
-    "src/app/admin/the-games/[id]/_ui/Powers.tsx",
-    "src/app/admin/the-games/[id]/_ui/Rotations.tsx",
-    "src/app/admin/the-games/[id]/_ui/Staff.tsx",
-    "src/app/admin/the-games/[id]/_ui/Teams.tsx",
-  ],
   "T-3595": ["src/modules/crm/jobs.ts"],
   "T-5000": ["src/app/_lib/poll-labels.ts"],
 };
