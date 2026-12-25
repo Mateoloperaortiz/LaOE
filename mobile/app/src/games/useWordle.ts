@@ -24,10 +24,8 @@ export function useWordle(onSessionExpired: () => void) {
       word: update(previous.turn === turn ? previous.word : "").slice(0, 5),
     }));
   function apply(result: WordleResult) {
-    if (result.game) {
-      const next = result.game;
-      c.setDay((previous) => previous && { ...previous, game: next });
-    }
+    const { game: next } = result;
+    if (next) c.updateDay((day) => ({ ...day, game: next }));
     if (!result.ok) c.setMessage(t(wordleError[result.reason]));
   }
   return {

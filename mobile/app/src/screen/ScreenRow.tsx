@@ -7,13 +7,13 @@ import { LoanReminderButton } from "../logistics/LoanReminderButton";
 import { Markdown } from "../Markdown";
 import { PrivateImage } from "../Media";
 import { FieldTimer } from "../operations/FieldTimer";
-import { brand, Label, useColors } from "../theme";
+import { brand, Label, Pill, useColors } from "../theme";
 import type { RowLine } from "./lines";
 import type { ScreenActions } from "./useScreenActions";
 
 const featuredTones = {
   surface: "#0b3158",
-  meta: "#b2c6e8",
+  meta: brand.blueSoft,
   title: brand.paper,
   detail: brand.sky,
   action: "#fff",
@@ -73,7 +73,7 @@ export function ScreenRow({
 }) {
   const c = useColors();
   const { row } = line;
-  const { busy, pressRow, activate } = actions;
+  const { busy, pressRow } = actions;
   const tones = useTones(line.section.style === "feature");
   const onboarding = isOnboarding(row);
   const style = rowStyle(line, tones.surface, c.line);
@@ -99,11 +99,7 @@ export function ScreenRow({
           interactive && <Icon name="ChevronRight" color={tones.icon} />
         )}
       </View>
-      {!row.avatar && row.image && <PrivateImage path={row.image} label={row.title} />}
-      {row.timer && focused && <FieldTimer timer={row.timer} />}
-      {row.loanReminder && focused && <LoanReminderButton id={row.id} {...row.loanReminder} />}
-      {row.markdown && <Markdown source={row.markdown} open={activate} />}
-      {row.qr && <RowQr value={row.qr} label={row.title} />}
+      <RowExtras row={row} focused={focused} open={actions.activate} />
     </>
   );
   if (!interactive) return <View style={style}>{content}</View>;
@@ -116,6 +112,27 @@ export function ScreenRow({
     >
       {content}
     </Pressable>
+  );
+}
+
+/** Lo que la fila lleva debajo del texto. */
+function RowExtras({
+  row,
+  focused,
+  open,
+}: {
+  row: Row;
+  focused: boolean;
+  open: ScreenActions["activate"];
+}) {
+  return (
+    <>
+      {!row.avatar && row.image && <PrivateImage path={row.image} label={row.title} />}
+      {row.timer && focused && <FieldTimer timer={row.timer} />}
+      {row.loanReminder && focused && <LoanReminderButton id={row.id} {...row.loanReminder} />}
+      {row.markdown && <Markdown source={row.markdown} open={open} />}
+      {row.qr && <RowQr value={row.qr} label={row.title} />}
+    </>
   );
 }
 
@@ -194,19 +211,17 @@ function RowText({
 function RowBadge({ label, active }: { label: string; active: boolean }) {
   const c = useColors();
   return (
-    <View
+    <Pill
+      color={active ? brand.navy : c.ink}
       style={{
-        alignSelf: "flex-start",
         borderRadius: 8,
         paddingVertical: 3,
         paddingHorizontal: 8,
         backgroundColor: active ? "#ffd64a" : c.selected,
       }}
     >
-      <Label kind="label" color={active ? brand.navy : c.ink}>
-        {label}
-      </Label>
-    </View>
+      {label}
+    </Pill>
   );
 }
 

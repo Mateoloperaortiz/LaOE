@@ -19,6 +19,11 @@ export function isTabletReadingPage(path: string) {
   );
 }
 
+/** Las páginas con buscador de tarjetas, que pinta `TabletDirectory`. */
+export const directoryRoutes = ["/app/personas", "/app/directorio-institucional", "/app/comites"];
+export const rowsOf = (screen: MobileScreen, id: string) =>
+  screen.sections.find((section) => section.id === id)?.rows ?? [];
+
 const toolFields = new Set(["id", "title", "action", "href", "browser"]);
 const linkFields = new Set(["id", "title", "detail", "meta", "href", "browser"]);
 
@@ -34,10 +39,7 @@ export function tabletTools(screen: MobileScreen, page: string): MobileSection[]
       section.rows.length > 0 &&
       section.rows.length <= 20 &&
       section.rows.every((row) => (row.href || row.action) && usesOnlyFields(row, toolFields)) &&
-      !(
-        section.id === "search" &&
-        ["/app/personas", "/app/directorio-institucional", "/app/comites"].includes(page)
-      ),
+      !(section.id === "search" && directoryRoutes.includes(page)),
   );
   return sections.length < screen.sections.length ? sections : [];
 }

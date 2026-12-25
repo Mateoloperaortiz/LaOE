@@ -5,9 +5,8 @@ import { t } from "./copy";
 import { Icon } from "./Icon";
 import { PrivateImage } from "./Media";
 import { NativeField } from "./NativeField";
+import { directoryRoutes } from "./tabletPageLayout";
 import { Button, Card, Label, useColors } from "./theme";
-
-const directoryRoutes = ["/app/personas", "/app/directorio-institucional", "/app/comites"];
 
 export function usesTabletDirectory(path: string, section: Section) {
   if (!directoryRoutes.includes(path)) return false;
@@ -226,11 +225,7 @@ export function TabletDirectory({
               </View>
               <View style={{ flex: 1, gap: 4 }}>
                 <Label kind="card">{row.title}</Label>
-                {row.meta && (
-                  <Label kind="label" color={c.muted}>
-                    {row.meta}
-                  </Label>
-                )}
+                {row.meta && <Label kind="meta">{row.meta}</Label>}
               </View>
             </View>
             {row.detail && <Label kind="secondary">{row.detail}</Label>}

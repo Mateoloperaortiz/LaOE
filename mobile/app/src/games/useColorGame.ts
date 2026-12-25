@@ -9,6 +9,7 @@ import { useIsFocused } from "@react-navigation/native";
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
+import { onForeground } from "../appState";
 import { t } from "../copy";
 import { colorError } from "./errors";
 import { useGame } from "./game";
@@ -63,12 +64,10 @@ function useWatch(key: string | null) {
       tick();
     }
     if (AppState.currentState === "active") resume();
-    const sub = AppState.addEventListener("change", (state) =>
-      state === "active" ? resume() : pause(),
-    );
+    const unsubscribe = onForeground(resume, pause);
     return () => {
       pause();
-      sub.remove();
+      unsubscribe();
     };
   }, [key, focused]);
   return { seconds, watched: watched === key };
@@ -100,16 +99,13 @@ export function useColorGame(onSessionExpired: () => void) {
       const next = result.run;
       const finished = next.status === "FINISHED";
       setDone(finished ? next : null);
-      c.setDay(
-        (day) =>
-          day && {
-            ...day,
-            serverNow: result.serverNow,
-            open: finished ? null : next,
-            best: finished ? Math.max(day.best, next.average ?? 0) : day.best,
-            credited: finished && next.points > 0 ? next : day.credited,
-          },
-      );
+      c.updateDay((day) => ({
+        ...day,
+        serverNow: result.serverNow,
+        open: finished ? null : next,
+        best: finished ? Math.max(day.best, next.average ?? 0) : day.best,
+        credited: finished && next.points > 0 ? next : day.credited,
+      }));
       if (!next.target && next.watchUntil && next.results.length < next.round)
         c.setMessage(t("T-3547"));
     });

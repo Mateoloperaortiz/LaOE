@@ -5,8 +5,6 @@ import { Panal } from "./Panal";
 import { Sudoku } from "./Sudoku";
 import { Wordle } from "./Wordle";
 
-export type { GameSlug } from "./game";
-
 export function GameScreen({ game, ...props }: GameProps & { game: GameSlug }) {
   switch (game) {
     case "wordle":

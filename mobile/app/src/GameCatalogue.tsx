@@ -3,9 +3,9 @@ import Svg, { G, Path, Rect, Text as SvgText } from "react-native-svg";
 import type { Row } from "./api";
 import { t } from "./copy";
 import { Icon } from "./Icon";
-import { brand, Label, useColors } from "./theme";
+import { brand, Label, Pill, useColors } from "./theme";
 
-const { navy, blue, sky, yellow, paper } = brand;
+const { navy, blue, sky, yellow, paper, orangeSoft } = brand;
 const cream = "#f6f8ed";
 
 type Board = {
@@ -159,7 +159,7 @@ export function GameHero({ row, title, open }: GameProps & { title: string }) {
           justifyContent: "flex-end",
         }}
       >
-        {[blue, yellow, "#eba15e"].map((col, i) => (
+        {[blue, yellow, orangeSoft].map((col, i) => (
           <View
             key={col}
             style={{
@@ -209,19 +209,17 @@ export function GameHero({ row, title, open }: GameProps & { title: string }) {
         {t("T-3491")}
       </Label>
       {row.meta && (
-        <View
+        <Pill
+          color={navy}
           style={{
-            alignSelf: "flex-start",
             backgroundColor: sky,
             borderRadius: 12,
             paddingHorizontal: 10,
             paddingVertical: 3,
           }}
         >
-          <Label kind="label" color={navy}>
-            {row.meta}
-          </Label>
-        </View>
+          {row.meta}
+        </Pill>
       )}
     </View>
   );
@@ -247,17 +245,16 @@ export function GameRow({ row, open }: GameProps) {
         <Label kind="section">{row.title}</Label>
         {row.detail && <Label kind="secondary">{row.detail}</Label>}
         {row.meta && (
-          <View
+          <Pill
             style={{
-              alignSelf: "flex-start",
               backgroundColor: c.selected,
               paddingVertical: 3,
               paddingHorizontal: 10,
               borderRadius: 14,
             }}
           >
-            <Label kind="label">{row.meta}</Label>
-          </View>
+            {row.meta}
+          </Pill>
         )}
       </View>
       <Icon name="ChevronRight" size={17} color={c.ink} />

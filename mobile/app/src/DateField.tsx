@@ -2,16 +2,9 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { useState } from "react";
 import { Platform, View } from "react-native";
 import { t } from "./copy";
+import { civilDate } from "./dates";
 import { isTabletDevice } from "./tabletDevice";
 import { Button, useColors } from "./theme";
-
-function civilDate(date: Date) {
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
-}
 
 export default function DateField({
   label,

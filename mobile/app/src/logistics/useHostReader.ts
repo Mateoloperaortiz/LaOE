@@ -2,6 +2,7 @@ import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { ApiError, origin, request } from "../api";
+import { onForeground } from "../appState";
 import { t, tList } from "../copy";
 import {
   changeQueue,
@@ -181,15 +182,14 @@ export function useHostReader({ operatorId, occasionId }: HostPanelData, reload:
       }
     }
     void initialize();
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s !== "active") return retry.cancel();
+    const unsubscribe = onForeground(() => {
       retry.reset();
       void flush();
-    });
+    }, retry.cancel);
     return () => {
       abort.abort();
       retry.cancel();
-      sub.remove();
+      unsubscribe();
       connect.current = null;
     };
   }, [occasionId, operatorId, focused]);

@@ -1,29 +1,17 @@
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
 import type { Row, Screen, Section } from "./api";
 import { t, tList } from "./copy";
 import { Emblem } from "./Emblem";
 import { GamePreview } from "./GameCatalogue";
-import { Icon } from "./Icon";
-import { brand, Label, useColors } from "./theme";
+import { Icon, LineIcon } from "./Icon";
+import { brand, Label, Pill, useColors } from "./theme";
 
-const { navy, blue, sky, yellow, paper } = brand;
+const { navy, blue, sky, yellow, paper, yellowSoft, orangeSoft, blueSoft } = brand;
 type Kind = "games" | "profile";
 type Open = (href: string) => void;
 
 function Arrow({ color }: { color: string }) {
-  return (
-    <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
-      <Path
-        d="M5 12h14m-7-7 7 7-7 7"
-        fill="none"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
+  return <LineIcon path="M5 12h14m-7-7 7 7-7 7" color={color} size={17} strokeWidth={1.8} />;
 }
 
 export function TabletGamesHeader({ screen, open }: { screen: Screen; open: Open }) {
@@ -31,11 +19,7 @@ export function TabletGamesHeader({ screen, open }: { screen: Screen; open: Open
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
       <View style={{ flexGrow: 1, flexBasis: 300, gap: 10 }}>
-        {screen.eyebrow && (
-          <Label kind="label" color={c.muted}>
-            {screen.eyebrow}
-          </Label>
-        )}
+        {screen.eyebrow && <Label kind="meta">{screen.eyebrow}</Label>}
         <Label kind="title">{screen.title}</Label>
         {screen.subtitle && <Label kind="secondary">{screen.subtitle}</Label>}
       </View>
@@ -70,19 +54,12 @@ function GameStatus({ value }: { value: string }) {
   const [available, credited] = tList("T-2623");
   const backgroundColor = value === credited ? yellow : value === available ? sky : paper;
   return (
-    <View
-      style={{
-        alignSelf: "flex-start",
-        borderRadius: 16,
-        paddingHorizontal: 11,
-        paddingVertical: 4,
-        backgroundColor,
-      }}
+    <Pill
+      color={navy}
+      style={{ borderRadius: 16, paddingHorizontal: 11, paddingVertical: 4, backgroundColor }}
     >
-      <Label kind="label" color={navy}>
-        {value}
-      </Label>
-    </View>
+      {value}
+    </Pill>
   );
 }
 
@@ -104,7 +81,7 @@ function ColorArt({ wide }: { wide: boolean }) {
       {[
         { color: blue, fraction: 0.74, offset: -12 },
         { color: yellow, fraction: 0.88, offset: 18 },
-        { color: "#eba15e", fraction: 0.58, offset: -26 },
+        { color: orangeSoft, fraction: 0.58, offset: -26 },
       ].map(({ color, fraction, offset }) => (
         <View
           key={color}
@@ -173,7 +150,7 @@ function ColorFeature({
               paddingHorizontal: 20,
               marginTop: 24,
               borderRadius: 24,
-              backgroundColor: pressed ? "#ffe279" : yellow,
+              backgroundColor: pressed ? yellowSoft : yellow,
               flexDirection: "row",
               gap: 9,
               alignItems: "center",
@@ -187,7 +164,7 @@ function ColorFeature({
         )}
         <Label
           kind="secondary"
-          color="#b2c6e8"
+          color={blueSoft}
           style={{ marginTop: 16, fontSize: 12, lineHeight: 18 }}
         >
           {t("T-3491")}

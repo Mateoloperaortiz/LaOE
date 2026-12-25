@@ -20,11 +20,7 @@ export function TabletPageHeading({ screen, layout, actions, path, selected }: P
   return (
     <View testID="tablet-page-heading" style={{ gap: 20 }}>
       <View style={{ gap: 8 }}>
-        {screen.eyebrow && (
-          <Label kind="label" color={c.muted}>
-            {screen.eyebrow}
-          </Label>
-        )}
+        {screen.eyebrow && <Label kind="meta">{screen.eyebrow}</Label>}
         <Label kind="title" style={{ fontSize: sidebar ? 30 : 28, lineHeight: sidebar ? 37 : 34 }}>
           {screen.title}
         </Label>
@@ -152,11 +148,11 @@ function SectionIndex({
 
 export function TabletLinks({
   rows,
-  open,
+  pressRow,
   busy,
 }: {
   rows: Row[];
-  open: (row: Row) => void;
+  pressRow: (row: Row) => void;
   busy: boolean;
 }) {
   const c = useColors();
@@ -167,7 +163,7 @@ export function TabletLinks({
           key={row.id}
           accessibilityRole="link"
           disabled={busy}
-          onPress={() => open(row)}
+          onPress={() => pressRow(row)}
           style={({ pressed }) => ({
             flex: 1,
             minWidth: 0,
@@ -183,11 +179,7 @@ export function TabletLinks({
           })}
         >
           <View style={{ flex: 1, gap: 4 }}>
-            {!!row.meta && (
-              <Label kind="label" color={c.muted}>
-                {row.meta}
-              </Label>
-            )}
+            {!!row.meta && <Label kind="meta">{row.meta}</Label>}
             <Label kind="card">{row.title}</Label>
             {!!row.detail && <Label kind="secondary">{row.detail}</Label>}
           </View>

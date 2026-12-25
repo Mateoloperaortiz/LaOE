@@ -8,50 +8,68 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { errorMessage, type Row, request, type Screen } from "./api";
+import { errorMessage, loadScreen, type Row, type Screen } from "./api";
 import { t } from "./copy";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
 import type { LoadedScreen } from "./screen/useScreen";
 import type { ScreenActions } from "./screen/useScreenActions";
 import { desktopPageWidth } from "./tabletLayout";
-import { Button, brand, Card, ErrorText, Label, useColors } from "./theme";
+import { rowsOf } from "./tabletPageLayout";
+import { Button, brand, Card, ErrorText, Label, Pill, useColors } from "./theme";
 
-function TabletAgendaHeader({ screen, open }: { screen: Screen; open: (href: string) => void }) {
+function TabletAgendaHeader({
+  screen,
+  missing,
+  loaded: { error, refresh },
+  actions,
+}: {
+  screen: Screen;
+  /** La actividad del enlace ya no está en la agenda. */
+  missing: boolean;
+  loaded: LoadedScreen;
+  actions: ScreenActions;
+}) {
   const c = useColors();
-  const links = screen.sections.find((s) => s.id === "availability")?.rows ?? [];
+  const open = actions.activate;
+  const links = rowsOf(screen, "availability");
   const calendar = links.find((row) => row.href === "/app/ajustes/calendario");
   return (
-    <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
-        <View style={{ flex: 1, minWidth: 260, gap: 6 }}>
-          <Label kind="title">{screen.title}</Label>
-          {screen.subtitle && <Label color={c.muted}>{screen.subtitle}</Label>}
+    <View style={{ gap: 10, marginBottom: 16 }}>
+      <View style={{ gap: 12 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
+          <View style={{ flex: 1, minWidth: 260, gap: 6 }}>
+            <Label kind="title">{screen.title}</Label>
+            {screen.subtitle && <Label color={c.muted}>{screen.subtitle}</Label>}
+          </View>
+          {calendar?.href && (
+            <Button
+              label={calendar.title}
+              secondary
+              onPress={() => calendar.href && open(calendar.href)}
+            />
+          )}
         </View>
-        {calendar?.href && (
-          <Button
-            label={calendar.title}
-            secondary
-            onPress={() => calendar.href && open(calendar.href)}
-          />
-        )}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 24 }}>
+          {links
+            .filter((row) => row !== calendar && row.href)
+            .map((row) => (
+              <Pressable
+                key={row.id}
+                accessibilityRole="link"
+                onPress={() => row.href && open(row.href)}
+                style={{ minHeight: 44, justifyContent: "center" }}
+              >
+                <Label kind="card" style={{ fontSize: 14, textDecorationLine: "underline" }}>
+                  {row.title}
+                </Label>
+              </Pressable>
+            ))}
+        </View>
       </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 24 }}>
-        {links
-          .filter((row) => row !== calendar && row.href)
-          .map((row) => (
-            <Pressable
-              key={row.id}
-              accessibilityRole="link"
-              onPress={() => row.href && open(row.href)}
-              style={{ minHeight: 44, justifyContent: "center" }}
-            >
-              <Label kind="card" style={{ fontSize: 14, textDecorationLine: "underline" }}>
-                {row.title}
-              </Label>
-            </Pressable>
-          ))}
-      </View>
+      {missing && <Label kind="secondary">{t("T-1687")}</Label>}
+      <ErrorText text={actions.form ? null : actions.error} />
+      {error && <AgendaError error={error} retry={refresh} />}
     </View>
   );
 }
@@ -80,19 +98,17 @@ function AgendaDetail({
       style={{ padding: 22, gap: 10, borderWidth: 1, borderColor: c.line, borderRadius: 16 }}
     >
       {(row.badge || row.meta) && (
-        <View
+        <Pill
+          color={row.badge?.active ? brand.navy : c.ink}
           style={{
-            alignSelf: "flex-start",
             borderRadius: 7,
             paddingVertical: 3,
             paddingHorizontal: 8,
             backgroundColor: row.badge?.active ? brand.yellow : c.selected,
           }}
         >
-          <Label kind="label" color={row.badge?.active ? brand.navy : c.ink}>
-            {row.badge?.label ?? row.meta}
-          </Label>
-        </View>
+          {row.badge?.label ?? row.meta}
+        </Pill>
       )}
       <Label kind="section">{row.title}</Label>
       <View style={{ gap: 4 }}>
@@ -100,10 +116,7 @@ function AgendaDetail({
         {location && <Label color={c.muted}>{location}</Label>}
       </View>
       {error ? (
-        <>
-          <ErrorText text={error} />
-          <SmallRetry onPress={retry} />
-        </>
+        <AgendaError error={error} retry={retry} />
       ) : !detail ? (
         <ActivityIndicator accessibilityLabel={t("T-3020")} color={c.action} />
       ) : entries ? (
@@ -133,11 +146,14 @@ function AgendaEntry({ entry, actions }: { entry: Row; actions: ScreenActions })
   return <Label kind="secondary">{[entry.title, entry.detail].filter(Boolean).join(" · ")}</Label>;
 }
 
-function SmallRetry({ onPress }: { onPress: () => void }) {
+function AgendaError({ error, retry }: { error: string; retry: () => void }) {
   return (
-    <View style={{ alignSelf: "flex-start" }}>
-      <Button secondary label={t("T-245")} onPress={onPress} />
-    </View>
+    <>
+      <ErrorText text={error} />
+      <View style={{ alignSelf: "flex-start" }}>
+        <Button secondary label={t("T-245")} onPress={retry} />
+      </View>
+    </>
   );
 }
 
@@ -154,9 +170,7 @@ function useActivityDetail(row: Row | undefined, focused: boolean) {
     const settle = (result: Pick<DetailResult, "data" | "error">) => {
       if (!controller.signal.aborted) setResponse({ attempt, row, ...result });
     };
-    request<Screen>(`/api/mobile/screen?path=${encodeURIComponent(href)}`, {
-      signal: controller.signal,
-    })
+    loadScreen(href, controller.signal)
       .then((data) => settle({ data, error: null }))
       .catch((err) => settle({ data: null, error: errorMessage(err) }));
     return () => controller.abort();
@@ -208,10 +222,23 @@ function useAgendaScroll(rows: Row[], selectedId: string | null, wide: boolean) 
   };
 }
 
+function DayHeading({ day, first }: { day: string; first: boolean }) {
+  const c = useColors();
+  return (
+    <Label
+      kind="card"
+      accessibilityRole="header"
+      color={c.muted}
+      style={{ marginBottom: 8, marginTop: first ? 0 : 18, fontSize: 14, lineHeight: 20 }}
+    >
+      {day[0].toLocaleUpperCase("es") + day.slice(1)}
+    </Label>
+  );
+}
+
 function AgendaRow({
   row,
-  day,
-  first,
+  heading,
   current,
   wide,
   timeWidth,
@@ -220,8 +247,7 @@ function AgendaRow({
 }: {
   row: Row;
   /** El día, solo en la primera actividad de cada uno. */
-  day: string | undefined;
-  first: boolean;
+  heading: ReactNode;
   current: boolean;
   wide: boolean;
   timeWidth: number;
@@ -238,21 +264,7 @@ function AgendaRow({
     );
   return (
     <View>
-      {day && (
-        <Label
-          kind="card"
-          accessibilityRole="header"
-          color={c.muted}
-          style={{
-            marginBottom: 8,
-            marginTop: first ? 0 : 18,
-            fontSize: 14,
-            lineHeight: 20,
-          }}
-        >
-          {day[0].toLocaleUpperCase("es") + day.slice(1)}
-        </Label>
-      )}
+      {heading}
       <Pressable
         testID={`agenda-event-${row.id}`}
         accessibilityRole="button"
@@ -310,7 +322,7 @@ export function TabletAgenda({
   screen,
   initialActivity,
   focused,
-  loaded: { loading, error, refresh },
+  loaded,
   actions,
 }: {
   screen: Screen;
@@ -320,27 +332,25 @@ export function TabletAgenda({
   actions: ScreenActions;
 }) {
   const c = useColors();
+  const { loading, refresh } = loaded;
   const { width, height, fontScale } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState(width);
   const pad = measuredWidth >= 720 ? 24 : 16;
   const wide = (measuredWidth - pad * 2) / Math.max(1, fontScale) >= 1000 && height >= 500;
   const [selectedId, setSelectedId] = useState<string | null>(initialActivity);
-  const rows = screen.sections.find((s) => s.id === "agenda")?.rows ?? [];
+  const rows = rowsOf(screen, "agenda");
   const selected =
     rows.find((row) => row.href && row.id === selectedId) ?? rows.find((row) => row.href);
   const scroll = useAgendaScroll(rows, selectedId, wide);
   const activity = useActivityDetail(selected, focused);
   const detail = selected && <AgendaDetail row={selected} actions={actions} {...activity} />;
   const header = (
-    <View style={{ gap: 10, marginBottom: 16 }}>
-      <TabletAgendaHeader screen={screen} open={actions.activate} />
-      {initialActivity && !rows.some((row) => row.id === initialActivity) && (
-        <Label kind="secondary">{t("T-1687")}</Label>
-      )}
-      <ErrorText text={actions.form ? null : actions.error} />
-      <ErrorText text={error} />
-      {error && <SmallRetry onPress={refresh} />}
-    </View>
+    <TabletAgendaHeader
+      screen={screen}
+      missing={!!initialActivity && !rows.some((row) => row.id === initialActivity)}
+      loaded={loaded}
+      actions={actions}
+    />
   );
   return (
     <View
@@ -377,8 +387,12 @@ export function TabletAgenda({
             return (
               <AgendaRow
                 row={item}
-                day={day && day !== rows[index - 1]?.agenda?.day ? day : undefined}
-                first={index === 0}
+                heading={
+                  day &&
+                  day !== rows[index - 1]?.agenda?.day && (
+                    <DayHeading day={day} first={index === 0} />
+                  )
+                }
                 current={item.id === selected?.id}
                 wide={wide}
                 timeWidth={Math.min(measuredWidth * 0.32, 83 * Math.max(1, fontScale))}

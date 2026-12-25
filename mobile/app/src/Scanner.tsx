@@ -8,7 +8,7 @@ import { origin } from "./api";
 import { t, tList } from "./copy";
 import { attendanceRoute } from "./routes";
 import { isTabletDevice } from "./tabletDevice";
-import { Button, ErrorText } from "./theme";
+import { Button, brand, ErrorText } from "./theme";
 
 type Labels = {
   buttons: string[];
@@ -179,7 +179,7 @@ export function QRReader({
         )
       ) : (
         <Modal visible={visible} animationType="slide" onRequestClose={stop}>
-          <View style={{ flex: 1, backgroundColor: "#001f3e" }}>
+          <View style={{ flex: 1, backgroundColor: brand.navy }}>
             {camera}
             <SafeAreaView edges={["bottom", "left", "right"]} style={{ padding: 16, gap: 8 }}>
               <ErrorText text={error} />

@@ -13,12 +13,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t, tList } from "./copy";
 import { Icon, type IconName } from "./Icon";
 import { desktopPageWidth } from "./tabletLayout";
-import { Label, useColors } from "./theme";
+import { brand, Label, useColors } from "./theme";
 
 export type Tab = { path: string; label: string; icon: IconName; central?: boolean };
 type NavigationProps = { tabs: Tab[]; selected: string; choose: (path: string) => void };
-
-const onOrange = "#001f3e";
 
 /** Con letra grande las pestañas se desplazan; esto mantiene a la vista la elegida. */
 function useSelectedInView(selected: string, scrollable: boolean) {
@@ -139,7 +137,7 @@ function TabButton({
           paddingVertical: 8,
           flexDirection: "row",
           gap: 8,
-          backgroundColor: tab.central ? c.orange : active ? c.subtle : "transparent",
+          backgroundColor: tab.central ? brand.orange : active ? c.subtle : "transparent",
         }
       : {
           flex: scrollable ? undefined : 1,
@@ -152,7 +150,7 @@ function TabButton({
           backgroundColor: "transparent",
         }),
   };
-  const ink = top && tab.central ? onOrange : active ? c.ink : c.muted;
+  const ink = top && tab.central ? brand.navy : active ? c.ink : c.muted;
   return (
     <Pressable
       testID={"tab-" + tab.icon}
@@ -203,7 +201,7 @@ function TabButton({
 function BottomTabIcon({ tab, active, raised }: { tab: Tab; active: boolean; raised: boolean }) {
   const c = useColors();
   const shape = tab.central
-    ? { backgroundColor: c.orange, width: 46, height: 46, borderRadius: 24 }
+    ? { backgroundColor: brand.orange, width: 46, height: 46, borderRadius: 24 }
     : {
         backgroundColor: active ? c.selected : "transparent",
         width: 38,
@@ -219,7 +217,7 @@ function BottomTabIcon({ tab, active, raised }: { tab: Tab; active: boolean; rai
         alignItems: "center",
       }}
     >
-      <Icon name={tab.icon} color={tab.central ? onOrange : active ? c.action : c.muted} />
+      <Icon name={tab.icon} color={tab.central ? brand.navy : active ? c.action : c.muted} />
     </View>
   );
 }
@@ -274,20 +272,7 @@ export function MemberHeader({
             gap: tablet ? 12 : 8,
           }}
         >
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={t("T-1660")}
-            disabled={!canNavigate}
-            onPress={() => choose(home)}
-            style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}
-          >
-            <Image
-              source={require("../assets/logo.png")}
-              resizeMode="contain"
-              style={{ width: tablet ? 32 : 35, height: tablet ? 40 : 42, tintColor: c.ink }}
-            />
-            <Label kind={tablet ? "card" : "section"}>{t("T-1660")}</Label>
-          </Pressable>
+          <HomeLink tablet={tablet} disabled={!canNavigate} onPress={() => choose(home)} />
           {!secondRow && nav}
           <View style={{ flex: 1 }} />
           {goBack && <HeaderButton label={t("T-5278")} icon="ArrowLeft" onPress={goBack} />}
@@ -319,6 +304,28 @@ export function MemberHeader({
         {secondRow && nav}
       </View>
     </View>
+  );
+}
+
+function HomeLink({
+  tablet,
+  ...props
+}: Pick<PressableProps, "disabled" | "onPress"> & { tablet: boolean }) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={t("T-1660")}
+      style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}
+      {...props}
+    >
+      <Image
+        source={require("../assets/logo.png")}
+        resizeMode="contain"
+        style={{ width: tablet ? 32 : 35, height: tablet ? 40 : 42, tintColor: c.ink }}
+      />
+      <Label kind={tablet ? "card" : "section"}>{t("T-1660")}</Label>
+    </Pressable>
   );
 }
 

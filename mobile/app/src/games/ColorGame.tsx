@@ -4,9 +4,9 @@ import Slider from "@react-native-community/slider";
 import { View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
-import { useColors } from "../theme";
+import { Label, useColors } from "../theme";
 import { colorError } from "./errors";
-import { Button, type GameProps, GameWorkspace, Label, reward, Stage } from "./game";
+import { Button, type GameProps, GameWorkspace, reward, Stage } from "./game";
 import { type ColorGameState, useColorGame } from "./useColorGame";
 
 const channels = ["h", "s", "l"] as const;
@@ -30,7 +30,7 @@ function Swatch({ color, label, small }: { color: HslColor; label: string; small
           backgroundColor: `hsl(${color.h}, ${color.s}%, ${color.l}%)`,
         }}
       />
-      {small && <Label muted>{label}</Label>}
+      {small && <Label kind="secondary">{label}</Label>}
     </View>
   );
 }
@@ -46,7 +46,7 @@ function Comparison({ result }: { result: ColorRoundResult }) {
 function RunSummary({ run }: { run: ColorRunView }) {
   return (
     <>
-      <Label variant="heading">{t("T-3514")}</Label>
+      <Label kind="section">{t("T-3514")}</Label>
       <Label>{t("T-3526", { n: format.format(run.average ?? 0) })}</Label>
       <Label>{run.points > 0 ? t("T-3523", { premio: reward(run.points) }) : t("T-3548")}</Label>
       {run.results.map((result) => (
@@ -64,7 +64,7 @@ function PhaseBoard({ game: { phase, answer } }: { game: ColorGameState }) {
     case "ready":
       return (
         <>
-          <Label variant="heading">{t("T-3496")}</Label>
+          <Label kind="section">{t("T-3496")}</Label>
           <Label>{t("T-3497")}</Label>
         </>
       );
@@ -73,7 +73,7 @@ function PhaseBoard({ game: { phase, answer } }: { game: ColorGameState }) {
     case "result":
       return (
         <>
-          <Label variant="heading">{t("T-3510")}</Label>
+          <Label kind="section">{t("T-3510")}</Label>
           <Label>{t("T-3528", { n: phase.run.round, total: COLOR_ROUNDS })}</Label>
           <Comparison result={phase.last} />
         </>
@@ -81,14 +81,14 @@ function PhaseBoard({ game: { phase, answer } }: { game: ColorGameState }) {
     case "watch":
       return (
         <>
-          <Label variant="heading">{t("T-3500")}</Label>
+          <Label kind="section">{t("T-3500")}</Label>
           <Swatch color={phase.target} label={t("T-3499")} />
         </>
       );
     case "mix":
       return (
         <>
-          <Label variant="heading">{t("T-3505")}</Label>
+          <Label kind="section">{t("T-3505")}</Label>
           <Label>{t("T-3530")}</Label>
           <Swatch color={answer} label={t("T-3503")} />
         </>
@@ -173,15 +173,15 @@ export function ColorGame({ onSessionExpired }: GameProps) {
         <GameWorkspace
           board={
             <>
-              <Label muted>{t(day.credited ? "T-3524" : "T-3522")}</Label>
+              <Label kind="secondary">{t(day.credited ? "T-3524" : "T-3522")}</Label>
               {day.availability !== "AVAILABLE" && <Label>{t(colorError[day.availability])}</Label>}
               <PhaseBoard game={game} />
             </>
           }
         >
           <PhaseControls game={game} />
-          <Label variant="heading">{t("T-3534")}</Label>
-          <Label muted>{tList("T-3535").join("\n")}</Label>
+          <Label kind="section">{t("T-3534")}</Label>
+          <Label kind="secondary">{tList("T-3535").join("\n")}</Label>
           {COLOR_POINT_THRESHOLDS.map(({ minAverage, points }) => (
             <Label key={minAverage}>
               {t("T-3539", { minimo: minAverage })} · {reward(points)}

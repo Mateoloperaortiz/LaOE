@@ -1,8 +1,9 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useRef, useState } from "react";
 import { Platform, Pressable, TextInput, View } from "react-native";
-import { request } from "../api";
+import { errorMessage, runCommand } from "../api";
 import { t } from "../copy";
+import { civilDate, twoDigits } from "../dates";
 import { Button, Label, useColors } from "../theme";
 
 type Values = Record<string, string>;
@@ -16,13 +17,10 @@ export function useSubmit() {
     setBusy(true);
     setMessage("");
     try {
-      const { href } = await request<{ href: string }>("/api/mobile/action", {
-        method: "POST",
-        body: { id, values },
-      });
+      const { href } = await runCommand(id, values);
       success(href);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t("T-033"));
+      setMessage(errorMessage(error));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -111,7 +109,6 @@ export function Field({
     </View>
   );
 }
-const pad = (n: number) => String(n).padStart(2, "0");
 function wallDate(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/.exec(value);
   return match
@@ -123,9 +120,6 @@ function wallDate(value: string) {
         Number(match[5] ?? 0),
       )
     : new Date();
-}
-function dateString(d: Date) {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 export function DateField({
   label,
@@ -145,10 +139,10 @@ export function DateField({
   const [mode, setMode] = useState<"date" | "time" | null>(null);
   const date = wallDate(value);
   function update(next: Date) {
-    const day = mode === "time" ? value.slice(0, 10) || dateString(next) : dateString(next);
+    const day = mode === "time" ? value.slice(0, 10) || civilDate(next) : civilDate(next);
     const hour =
       mode === "time"
-        ? `${pad(next.getHours())}:${pad(next.getMinutes())}`
+        ? `${twoDigits(next.getHours())}:${twoDigits(next.getMinutes())}`
         : value.slice(11, 16) || "08:00";
     change(day + (time ? `T${hour}` : ""));
   }

@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { ApiError, origin, request } from "../api";
+import { onForeground } from "../appState";
 import { t } from "../copy";
 import { changeQueue } from "./hostQueue";
 import { type ReturnLoan, reminderTime, returnSchedule } from "./returnSchedule";
@@ -192,16 +193,14 @@ export function useLoanReminderSession(personId: string | null | undefined) {
     };
     refreshSelection = refresh;
     refresh();
-    const listener = AppState.addEventListener("change", (state) => {
-      if (state === "active") refresh();
-    });
+    const unsubscribe = onForeground(refresh);
     const interval = setInterval(() => {
       if (AppState.currentState === "active" && selection?.length) refresh();
     }, 60_000);
     return () => {
       controller.abort();
       refreshSelection = undefined;
-      listener.remove();
+      unsubscribe();
       clearInterval(interval);
     };
   }, [personId]);

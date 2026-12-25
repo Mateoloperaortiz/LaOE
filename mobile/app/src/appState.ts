@@ -14,3 +14,12 @@ export function everyWhileActive(run: () => void, ms: number) {
     sub.remove();
   };
 }
+
+/** Corre `enter` cada vez que la app vuelve a estar a la vista y `leave` cuando deja de estarlo. */
+export function onForeground(enter: () => void, leave?: () => void) {
+  const sub = AppState.addEventListener("change", (state) => {
+    if (state === "active") enter();
+    else leave?.();
+  });
+  return () => sub.remove();
+}

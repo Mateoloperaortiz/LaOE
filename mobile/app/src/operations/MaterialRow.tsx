@@ -9,13 +9,7 @@ type Props = { item: DeliveryItem; task: DeliveryTask };
 
 /** Marca «leído» o «falta leer» de la entrega con reserva; lo leído se quita tocándola. */
 function ReadMark({ item, task }: Props) {
-  const c = useColors();
-  if (!task.draft.scans.includes(item.code))
-    return (
-      <Label kind="label" color={c.muted}>
-        {t("T-5293")}
-      </Label>
-    );
+  if (!task.draft.scans.includes(item.code)) return <Label kind="meta">{t("T-5293")}</Label>;
   return (
     <Pressable
       disabled={task.blocked}

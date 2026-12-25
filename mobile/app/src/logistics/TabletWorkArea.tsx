@@ -6,12 +6,12 @@ export function TabletWorkArea({
   first,
   second,
   compact,
-  firstShare = 0.42,
+  firstShare,
 }: {
   first: ReactNode;
   second?: ReactNode;
   compact?: ReactNode;
-  firstShare?: number;
+  firstShare: number;
 }) {
   const [width, setWidth] = useState(0);
   const { fontScale } = useWindowDimensions();

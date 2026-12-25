@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import type { SportMatch } from "../../../../src/shared/sport-match";
 import { ApiError, request } from "../api";
+import { onForeground } from "../appState";
 import { clearSportsSurfaces, syncSportsSurfaces } from "./surfaces";
 
 export const sportsEndpoint = "/api/mobile/sports";
@@ -35,13 +36,11 @@ export function useSportsSession(account: string | null | undefined) {
     };
     refresh.current = load;
     load();
-    const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") load();
-    });
+    const unsubscribe = onForeground(load);
     return () => {
       controller?.abort();
       refresh.current = () => {};
-      sub.remove();
+      unsubscribe();
     };
   }, [account]);
   return useCallback(() => refresh.current(), []);

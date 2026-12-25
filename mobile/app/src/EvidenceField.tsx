@@ -1,7 +1,7 @@
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { useRef, useState } from "react";
 import { View } from "react-native";
-import { request, uploadEvidence } from "./api";
+import { runCommand, uploadEvidence } from "./api";
 import { t, tList } from "./copy";
 import { isTabletDevice } from "./tabletDevice";
 import { Button, ErrorText, Label } from "./theme";
@@ -51,10 +51,7 @@ export function EvidenceField({
     });
   const remove = (key: string) =>
     runLocked(async () => {
-      await request("/api/mobile/action", {
-        method: "POST",
-        body: { id: "rewards.discard", values: { challengeId, key } },
-      });
+      await runCommand("rewards.discard", { challengeId, key });
       onChange(JSON.stringify(keys.filter((k) => k !== key)));
     });
   return (

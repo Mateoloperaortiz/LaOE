@@ -9,7 +9,7 @@ import { PhotoViewer } from "./screen/PhotoViewer";
 import { ScreenHeader } from "./screen/ScreenHeader";
 import { ScreenLine } from "./screen/ScreenLine";
 import { useLineScroll } from "./screen/useLineScroll";
-import { useScreen } from "./screen/useScreen";
+import { type LoadedScreen, useScreen } from "./screen/useScreen";
 import { type ScreenActions, useScreenActions } from "./screen/useScreenActions";
 import { TabletAgenda } from "./TabletAgenda";
 import { TabletPageHeading } from "./TabletPage";
@@ -39,7 +39,6 @@ export function ScreenView({
   refreshRef,
   onActionCommitted,
 }: Props) {
-  const c = useColors();
   const { width, height, fontScale } = useWindowDimensions();
   const [viewportWidth, setViewportWidth] = useState(width);
   const frame = useMemo(
@@ -47,7 +46,7 @@ export function ScreenView({
     [path, sidePane, viewportWidth, width, height, fontScale],
   );
   const loaded = useScreen({ path, requestPath: frame.requestPath, focused, open, refreshRef });
-  const { screen, loading, refresh } = loaded;
+  const { screen, refresh } = loaded;
   const layout = useMemo(() => screenLayout(frame, screen), [frame, screen]);
   const lines = useMemo(() => screenLines(layout, screen), [layout, screen]);
   const scroll = useLineScroll(lines, focused);
@@ -60,20 +59,6 @@ export function ScreenView({
     refresh,
     scroll,
   });
-  const { form, photo } = actions;
-  const { desktop, album, sidebar } = layout;
-
-  const [visibleSection, onSectionsVisible] = useVisibleSection(sidebar);
-
-  const pageHeading = layout.workspace && screen && (
-    <TabletPageHeading
-      screen={screen}
-      layout={layout}
-      actions={actions}
-      path={path}
-      selected={visibleSection}
-    />
-  );
   return (
     <>
       {layout.agenda && screen ? (
@@ -90,55 +75,108 @@ export function ScreenView({
           style={{
             flex: 1,
             flexDirection: "row",
-            maxWidth: desktop ? desktopPageWidth : undefined,
+            maxWidth: layout.desktop ? desktopPageWidth : undefined,
             width: "100%",
             alignSelf: "center",
           }}
         >
-          {sidebar && <Sidebar layout={layout}>{pageHeading}</Sidebar>}
-          <FlatList
-            ref={scroll.list}
-            style={{ flex: 1, minWidth: 0 }}
-            onViewableItemsChanged={onSectionsVisible}
-            onScrollBeginDrag={scroll.cancelRetry}
-            onScrollToIndexFailed={scroll.onFailed}
-            data={lines}
-            keyExtractor={(item) => item.key}
-            initialNumToRender={album ? 4 : 12}
-            maxToRenderPerBatch={album ? 3 : 10}
-            windowSize={album ? 3 : 7}
-            keyboardShouldPersistTaps="handled"
-            contentInsetAdjustmentBehavior="automatic"
-            refreshControl={
-              <RefreshControl
-                refreshing={loading && !!screen}
-                onRefresh={refresh}
-                tintColor={c.action}
-              />
-            }
-            contentContainerStyle={listStyle(layout)}
-            ListHeaderComponent={
-              <ScreenHeader layout={layout} loaded={loaded} focused={focused} actions={actions}>
-                {!sidebar && pageHeading}
-              </ScreenHeader>
-            }
-            renderItem={({ item }) =>
-              screen && (
-                <ScreenLine
-                  line={item}
-                  layout={layout}
-                  screen={screen}
-                  focused={focused}
-                  actions={actions}
-                />
-              )
-            }
-            ListFooterComponent={
-              <Footer screen={screen} album={album} path={path} actions={actions} />
-            }
+          <ScreenList
+            path={path}
+            layout={layout}
+            lines={lines}
+            loaded={loaded}
+            scroll={scroll}
+            focused={focused}
+            actions={actions}
           />
         </View>
       )}
+      <Dialogs screen={screen} actions={actions} />
+    </>
+  );
+}
+
+/** La lista de la pantalla, con su índice al lado cuando cabe. */
+function ScreenList({
+  path,
+  layout,
+  lines,
+  loaded,
+  scroll,
+  focused,
+  actions,
+}: {
+  path: string;
+  layout: Layout;
+  lines: Line[];
+  loaded: LoadedScreen;
+  scroll: ReturnType<typeof useLineScroll>;
+  focused: boolean;
+  actions: ScreenActions;
+}) {
+  const c = useColors();
+  const { screen, loading, refresh } = loaded;
+  const { album, sidebar } = layout;
+  const [visibleSection, onSectionsVisible] = useVisibleSection(sidebar);
+  const pageHeading = layout.workspace && screen && (
+    <TabletPageHeading
+      screen={screen}
+      layout={layout}
+      actions={actions}
+      path={path}
+      selected={visibleSection}
+    />
+  );
+  return (
+    <>
+      {sidebar && <Sidebar layout={layout}>{pageHeading}</Sidebar>}
+      <FlatList
+        ref={scroll.list}
+        style={{ flex: 1, minWidth: 0 }}
+        onViewableItemsChanged={onSectionsVisible}
+        onScrollBeginDrag={scroll.cancelRetry}
+        onScrollToIndexFailed={scroll.onFailed}
+        data={lines}
+        keyExtractor={(item) => item.key}
+        initialNumToRender={album ? 4 : 12}
+        maxToRenderPerBatch={album ? 3 : 10}
+        windowSize={album ? 3 : 7}
+        keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior="automatic"
+        refreshControl={
+          <RefreshControl
+            refreshing={loading && !!screen}
+            onRefresh={refresh}
+            tintColor={c.action}
+          />
+        }
+        contentContainerStyle={listStyle(layout)}
+        ListHeaderComponent={
+          <ScreenHeader layout={layout} loaded={loaded} focused={focused} actions={actions}>
+            {!sidebar && pageHeading}
+          </ScreenHeader>
+        }
+        renderItem={({ item }) =>
+          screen && (
+            <ScreenLine
+              line={item}
+              layout={layout}
+              screen={screen}
+              focused={focused}
+              actions={actions}
+            />
+          )
+        }
+        ListFooterComponent={<Footer screen={screen} album={album} path={path} actions={actions} />}
+      />
+    </>
+  );
+}
+
+function Dialogs({ screen, actions }: { screen: Screen | null; actions: ScreenActions }) {
+  const { form, photo } = actions;
+  return (
+    <>
       {photo && (
         <PhotoViewer
           url={photo}

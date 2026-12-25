@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import type { FieldTimer as Timer } from "../../../../src/shared/lib/mobile-delivery";
+import { everyWhileActive } from "../appState";
+import { twoDigits } from "../dates";
 import { isTabletDevice } from "../tabletDevice";
-import { Label, useColors } from "../theme";
-import { everyWhileActive } from "./everyWhileActive";
+import { brand, Label } from "../theme";
 
 export function FieldTimer({ timer }: { timer: Timer }) {
-  const colors = useColors();
   const [remaining, setRemaining] = useState(() => Date.parse(timer.ends) - Date.parse(timer.now));
   useEffect(() => {
     const offset = Date.parse(timer.now) - Date.now(),
@@ -26,23 +26,19 @@ export function FieldTimer({ timer }: { timer: Timer }) {
     };
   }, [timer.ends, timer.now]);
   const seconds = Math.ceil(remaining / 1000);
-  const value = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const value = `${Math.floor(seconds / 60)}:${twoDigits(seconds % 60)}`;
   if (isTabletDevice)
     return (
       <View
         style={{
           alignSelf: "flex-start",
-          borderLeftColor: colors.orange,
+          borderLeftColor: brand.orange,
           borderLeftWidth: 3,
           paddingLeft: 12,
           gap: 4,
         }}
       >
-        {seconds > 0 && (
-          <Label kind="label" color={colors.muted}>
-            {timer.left}
-          </Label>
-        )}
+        {seconds > 0 && <Label kind="meta">{timer.left}</Label>}
         <Label kind="title" accessibilityRole="timer" style={{ fontVariant: ["tabular-nums"] }}>
           {seconds > 0 ? value : timer.done}
         </Label>

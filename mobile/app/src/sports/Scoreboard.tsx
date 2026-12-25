@@ -2,21 +2,23 @@ import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import type { SportMatch } from "../../../../src/shared/sport-match";
 import { t, tList } from "../copy";
-import { Label, useColors } from "../theme";
+import { brand, Label, useColors } from "../theme";
 import { matchTeams, setsOf, sides } from "./match";
 import type { SportsFeed } from "./useSportsFeed";
 
 const statusIndex = { scheduled: 0, live: 1, final: 2 };
+/** Los tonos de lo que va sobre el tablero, que es azul en los dos temas. */
+const onBoard = { ink: "#ffffff", muted: "#dbe5f0", accent: "#ffae62" };
 
 function Board({ padding, gap, children }: { padding: number; gap: number; children: ReactNode }) {
   const c = useColors();
   return (
     <View
       style={{
-        backgroundColor: "#001f3e",
+        backgroundColor: brand.navy,
         borderRadius: 20,
         borderWidth: 1,
-        borderColor: c.dark ? c.line : "#001f3e",
+        borderColor: c.dark ? c.line : brand.navy,
         padding,
         gap,
       }}
@@ -51,7 +53,7 @@ function PointButton({
         opacity: disabled ? 0.55 : pressed ? 0.8 : 1,
       })}
     >
-      <Label color="#001f3e" kind="section" accessibilityRole="text">
+      <Label color={brand.navy} kind="section" accessibilityRole="text">
         {t("T-5284")}
       </Label>
     </Pressable>
@@ -76,7 +78,7 @@ function UndoPoint({ match, feed }: { match: SportMatch; feed: SportsFeed }) {
         opacity: pressed ? 0.75 : 1,
       })}
     >
-      <Label kind="card" color={side ? "#ffffff" : "#a7b7c8"}>
+      <Label kind="card" color={side ? onBoard.ink : "#a7b7c8"}>
         {side ? t("T-5283", { equipo: matchTeams(match)[side] }) : t("T-5285")}
       </Label>
     </Pressable>
@@ -112,16 +114,16 @@ export function TabletScoreboard({
     <Board padding={wide ? 28 : 20} gap={16}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
         {live && (
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#ffae62" }} />
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: onBoard.accent }} />
         )}
-        <Label kind="card" color="#ffae62">
+        <Label kind="card" color={onBoard.accent}>
           {[tList("T-5231")[statusIndex[status]], score?.period].filter(Boolean).join(" · ")}
         </Label>
       </View>
       <View style={{ gap: 4 }}>
         <View style={{ flexDirection: "row", gap: 16 }}>
           {sides.map((side) => (
-            <Label key={side} color="#dbe5f0" kind="card" style={{ flex: 1 }}>
+            <Label key={side} color={onBoard.muted} kind="card" style={{ flex: 1 }}>
               {teams[side]}
             </Label>
           ))}
@@ -133,7 +135,7 @@ export function TabletScoreboard({
               <View key={side} style={{ flex: 1, gap: 8 }}>
                 <Label
                   accessibilityLabel={[teams[side], value, unit].join(", ")}
-                  color="#ffffff"
+                  color={onBoard.ink}
                   style={{
                     fontFamily: "SofiaNumeral",
                     fontSize: wide ? 68 : 52,
@@ -156,7 +158,7 @@ export function TabletScoreboard({
         </View>
       </View>
       {detail && (
-        <Label kind="secondary" color="#dbe5f0">
+        <Label kind="secondary" color={onBoard.muted}>
           {detail}
         </Label>
       )}
@@ -173,7 +175,7 @@ export function PhoneScoreboard({ match }: { match: SportMatch }) {
   const bySets = match.scoreMode === "sets";
   return (
     <Board padding={20} gap={12}>
-      <Label kind="label" color="#ffae62">
+      <Label kind="label" color={onBoard.accent}>
         {[tList("T-5231")[live ? 1 : 2], bySets && tList("T-5229")[3], score.period]
           .filter(Boolean)
           .join(" · ")}
@@ -181,11 +183,11 @@ export function PhoneScoreboard({ match }: { match: SportMatch }) {
       <View style={{ flexDirection: "row", gap: 16 }}>
         {sides.map((side) => (
           <View key={side} style={{ flex: 1 }}>
-            <Label color="#ffffff" kind="card">
+            <Label color={onBoard.ink} kind="card">
               {teams[side]}
             </Label>
             <Label
-              color="#ffffff"
+              color={onBoard.ink}
               style={{ fontFamily: "SofiaNumeral", fontSize: 52, lineHeight: 60 }}
             >
               {score[bySets ? setsOf[side] : side] ?? "–"}
@@ -194,7 +196,9 @@ export function PhoneScoreboard({ match }: { match: SportMatch }) {
         ))}
       </View>
       {bySets && live && (
-        <Label color="#ffffff">{t("T-5234", { local: score.home, visitante: score.away })}</Label>
+        <Label color={onBoard.ink}>
+          {t("T-5234", { local: score.home, visitante: score.away })}
+        </Label>
       )}
     </Board>
   );

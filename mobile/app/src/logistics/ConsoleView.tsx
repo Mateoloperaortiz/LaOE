@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { Modal, ScrollView, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { ConsolePanelData } from "../../../../src/shared/lib/mobile-logistics";
+import { errorMessage } from "../api";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Button, Card, ErrorText, Label, useColors } from "../theme";
@@ -19,7 +20,7 @@ function Actions({ data, present }: { data: ConsolePanelData; present: (mode: Mo
     try {
       await printAttendance(data.print);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("T-033"));
+      setError(errorMessage(e));
     }
   }
   return (

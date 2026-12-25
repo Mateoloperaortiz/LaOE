@@ -63,8 +63,7 @@ export function useSudoku(onSessionExpired: () => void) {
     clearGame("sudoku");
     setBoard(null);
     if (solved) setFinished(solved);
-    c.setDay((day) => {
-      if (!day) return day;
+    c.updateDay((day) => {
       const closed = { ...day, open: null };
       if (!solved) return closed;
       const d = solved.difficulty;
@@ -120,7 +119,7 @@ export function useSudoku(onSessionExpired: () => void) {
           return;
         }
         setFinished(null);
-        c.setDay((day) => day && { ...day, open: result.run });
+        c.updateDay((day) => ({ ...day, open: result.run }));
       },
     );
   }

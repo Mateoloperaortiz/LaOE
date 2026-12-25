@@ -1,14 +1,7 @@
 import { type ReactNode, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Modal, ScrollView, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { allOrientations, isTabletDevice } from "./tabletDevice";
+import { allOrientations, isTabletDevice, keyboardBehavior } from "./tabletDevice";
 import { Label, useColors } from "./theme";
 
 type SheetProps = {
@@ -51,7 +44,7 @@ export function CommandSheet({ close, ...sheet }: SheetProps & { close: () => vo
               padding: tabletInset(width),
             },
           ]}
-          behavior={Platform.OS === "ios" ? "padding" : isTabletDevice ? "height" : undefined}
+          behavior={keyboardBehavior}
         >
           {isTabletDevice ? (
             <TabletSheet {...sheet} availableHeight={availableHeight} />

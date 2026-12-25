@@ -7,22 +7,21 @@ import { useIsFocused } from "@react-navigation/native";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  AppState,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  type TextStyle,
   useWindowDimensions,
   View,
 } from "react-native";
 import { ApiError, request } from "../api";
+import { onForeground } from "../appState";
 import { t } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { desktopPageWidth } from "../tabletLayout";
-import { Background, Label as BrandLabel, useColors } from "../theme";
+import { Background, Label, useColors } from "../theme";
 
 interface GameDays {
   wordle: TodayWordle;
@@ -32,7 +31,17 @@ interface GameDays {
   color: TodayColor;
 }
 export type GameSlug = keyof GameDays;
-export type GameProps = { onSessionExpired: () => void; accountKey: string };
+export type GameProps = { onSessionExpired: () => void };
+
+/** Pide el juego de nuevo cuando empieza el día siguiente. */
+function useNextDay(startsAt: string | undefined, refresh: () => void) {
+  useEffect(() => {
+    if (!startsAt) return;
+    const wait = Math.max(1000, Date.parse(startsAt) - Date.now());
+    const timer = setTimeout(refresh, Math.min(2_147_483_647, wait));
+    return () => clearTimeout(timer);
+  }, [startsAt, refresh]);
+}
 
 export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => void) {
   const focused = useIsFocused();
@@ -83,24 +92,14 @@ export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => voi
   useEffect(() => {
     if (!focused) return;
     void refresh();
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") void refresh();
-    });
+    const unsubscribe = onForeground(refresh);
     return () => {
       read.current?.abort();
-      subscription.remove();
+      unsubscribe();
     };
   }, [focused, refresh]);
 
-  const nextDay = day?.nextAvailableAt;
-  useEffect(() => {
-    if (!nextDay || !focused) return;
-    const timer = setTimeout(
-      refresh,
-      Math.min(2_147_483_647, Math.max(1000, Date.parse(nextDay) - Date.now())),
-    );
-    return () => clearTimeout(timer);
-  }, [focused, refresh, nextDay]);
+  useNextDay(focused ? day?.nextAvailableAt : undefined, refresh);
 
   function send<R>(command: string, input: object, apply: (result: R) => void) {
     if (locked.current) return;
@@ -126,9 +125,11 @@ export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => voi
         if (alive.current) setBusy(false);
       });
   }
+  const updateDay = (change: (day: GameDays[G]) => GameDays[G]) =>
+    setDay((previous) => previous && change(previous));
   return {
     day,
-    setDay,
+    updateDay,
     busy,
     locked: busy || !!retry,
     loading,
@@ -156,8 +157,8 @@ function StageHeader({
 }) {
   const heading = (
     <>
-      <Label variant="title">{title}</Label>
-      <Label muted>{description}</Label>
+      <Label kind="title">{title}</Label>
+      <Label kind="secondary">{description}</Label>
     </>
   );
   if (!isTabletDevice) return heading;
@@ -289,27 +290,6 @@ export function GameWorkspace({
         {children}
       </View>
     </View>
-  );
-}
-
-export function Label({
-  children,
-  variant,
-  muted,
-  style,
-}: {
-  children: ReactNode;
-  variant?: "title" | "heading";
-  muted?: boolean;
-  style?: TextStyle;
-}) {
-  return (
-    <BrandLabel
-      kind={variant === "title" ? "title" : variant ? "section" : muted ? "secondary" : "body"}
-      style={style}
-    >
-      {children}
-    </BrandLabel>
   );
 }
 

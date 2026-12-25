@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import type { SportMatch, SportScore } from "../../../../src/shared/sport-match";
-import { ApiError, request } from "../api";
-import { t, tList } from "../copy";
+import { ApiError, errorMessage, request } from "../api";
+import { onForeground } from "../appState";
+import { tList } from "../copy";
 import { sportsEndpoint } from "./feed";
 import { prepareMatchFollow } from "./surfaces";
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : t("T-033"));
 const hasStatus = (e: unknown, statuses: number[]) =>
   e instanceof ApiError && statuses.includes(e.status);
 
@@ -57,7 +57,7 @@ export function useSportsFeed(id: string | undefined, focused: boolean, sync: ()
         setMatch(null);
         setEditor(null);
       }
-      setReadError(messageOf(e));
+      setReadError(errorMessage(e));
     } finally {
       if (!signal.aborted) setRefreshing(false);
     }
@@ -68,15 +68,13 @@ export function useSportsFeed(id: string | undefined, focused: boolean, sync: ()
     active.current = focused;
     if (!focused) return;
     void reload();
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") void reload();
-    });
+    const unsubscribe = onForeground(reload);
     const timer =
       refreshInterval === null ? null : setInterval(() => void reload(), refreshInterval);
     return () => {
       active.current = false;
       ctrl.current?.abort();
-      sub.remove();
+      unsubscribe();
       if (timer !== null) clearInterval(timer);
     };
   }, [refreshInterval, focused, reload]);
@@ -101,7 +99,7 @@ export function useSportsFeed(id: string | undefined, focused: boolean, sync: ()
       sync();
     } catch (e) {
       if (active.current) {
-        setError(messageOf(e));
+        setError(errorMessage(e));
         if (hasStatus(e, [403, 404, 409, 428])) setEditor(null);
       }
     } finally {

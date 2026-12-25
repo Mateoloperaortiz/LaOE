@@ -11,6 +11,7 @@ import {
 import {
   createContext,
   lazy,
+  type Ref,
   Suspense,
   useCallback,
   useContext,
@@ -59,7 +60,6 @@ function tabsFor(access: Member["access"]): Tab[] {
 type NavigationActions = {
   refreshSidePane: () => void;
   syncSports: () => void;
-  member: Member;
   open: (p: string) => void;
   refreshMember: () => Promise<void>;
   logout: () => Promise<void>;
@@ -68,7 +68,7 @@ type NavigationActions = {
 const Actions = createContext<NavigationActions | null>(null);
 const gamePaths = ["wordle", "panal", "2048", "sudoku", "color"] as const;
 function Destination({ route }: NativeStackScreenProps<StackParams, keyof StackParams>) {
-  const { member, open, refreshMember, logout, expired, syncSports, refreshSidePane } =
+  const { open, refreshMember, logout, expired, syncSports, refreshSidePane } =
     useContext(Actions)!;
   const focused = useIsFocused();
   const { width, height } = useWindowDimensions();
@@ -81,11 +81,7 @@ function Destination({ route }: NativeStackScreenProps<StackParams, keyof StackP
         {sport ? (
           <SportsScreen key={path} id={sport[1]} focused={focused} open={open} sync={syncSports} />
         ) : game ? (
-          <GameScreen
-            game={game}
-            accountKey={member.email.toLowerCase()}
-            onSessionExpired={expired}
-          />
+          <GameScreen game={game} onSessionExpired={expired} />
         ) : (
           <ScreenView
             key={path}
@@ -136,11 +132,11 @@ export function MemberApp({
     await request("/api/mobile/session", { method: "DELETE" });
     expired();
   }, [expired]);
-  const sidePane = useRef<(() => void) | null>(null);
-  const refreshSidePane = useCallback(() => sidePane.current?.(), []);
+  const sidePaneRefresh = useRef<(() => void) | null>(null);
+  const refreshSidePane = useCallback(() => sidePaneRefresh.current?.(), []);
   const actions = useMemo(
-    () => ({ member, open, refreshMember, logout, expired, syncSports, refreshSidePane }),
-    [member, open, refreshMember, logout, expired, syncSports, refreshSidePane],
+    () => ({ open, refreshMember, logout, expired, syncSports, refreshSidePane }),
+    [open, refreshMember, logout, expired, syncSports, refreshSidePane],
   );
   const split = tablet && member.hasConsent && showsContextPane(root, path, width, fontScale);
   return (
@@ -180,25 +176,7 @@ export function MemberApp({
                   flexDirection: "row",
                 }}
               >
-                {split && (
-                  <View
-                    style={{
-                      width: Math.min(364, width * 0.32),
-                      borderRightWidth: 1,
-                      borderColor: c.line,
-                    }}
-                  >
-                    <ScreenView
-                      key={root}
-                      sidePane
-                      refreshRef={sidePane}
-                      path={root}
-                      open={open}
-                      afterConsent={refreshMember}
-                      signOut={logout}
-                    />
-                  </View>
-                )}
+                {split && <SidePane path={root} refreshRef={sidePaneRefresh} />}
                 <View style={{ flex: 1 }}>
                   <MemberStack start={start} tablet={tablet} />
                 </View>
@@ -211,6 +189,26 @@ export function MemberApp({
         </SafeAreaView>
       </View>
     </Actions.Provider>
+  );
+}
+
+/** El panel de la pestaña, al lado de lo que se abrió desde ella. */
+function SidePane({ path, refreshRef }: { path: string; refreshRef: Ref<() => void> }) {
+  const c = useColors();
+  const { width } = useWindowDimensions();
+  const { open, refreshMember, logout } = useContext(Actions)!;
+  return (
+    <View style={{ width: Math.min(364, width * 0.32), borderRightWidth: 1, borderColor: c.line }}>
+      <ScreenView
+        key={path}
+        sidePane
+        refreshRef={refreshRef}
+        path={path}
+        open={open}
+        afterConsent={refreshMember}
+        signOut={logout}
+      />
+    </View>
   );
 }
 
