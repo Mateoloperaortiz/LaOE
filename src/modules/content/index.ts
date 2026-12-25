@@ -49,7 +49,7 @@ export {
   parseArticlesJson,
 } from "./domain/documents-pure";
 export {
-  CURRENT_COLLECTION,
+  CURRENT_GALLERY_COLLECTION,
   getGalleryAlbum,
   getGalleryCollection,
   openGalleryPhoto,

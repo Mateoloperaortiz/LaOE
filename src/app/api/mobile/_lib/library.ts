@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { actorContext } from "@/app/_lib/actor";
 import {
   type ArticleRow,
-  CURRENT_COLLECTION,
+  CURRENT_GALLERY_COLLECTION,
   DOCUMENT_KINDS,
   type GalleryPhoto,
   getGalleryAlbum,
@@ -175,7 +175,7 @@ function photoRow(photo: GalleryPhoto): MobileRow {
   };
 }
 export async function galleryScreen(): Promise<MobileScreen> {
-  const collection = await getGalleryCollection(CURRENT_COLLECTION);
+  const collection = await getGalleryCollection(CURRENT_GALLERY_COLLECTION);
   if (!collection)
     return {
       title: t("T-3270"),
