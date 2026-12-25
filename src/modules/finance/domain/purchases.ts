@@ -166,7 +166,7 @@ function readNote(note: string): string {
  * Deja la anulación aparte de la decisión, en la auditoría, y avisa a la otra parte: a quien decide por
  * la VP si el comité retira o desiste, y a quien pidió la compra si la anula quien decide.
  */
-async function cancelPurchase(
+async function recordCancellation(
   ctx: CommandContext,
   row: Approval,
   change: {
@@ -242,7 +242,7 @@ function cancelAsCommittee(
     if (row.expenseId) throw new DomainError(alreadyPaid);
     if (row.status !== (kind === "WITHDRAWN" ? "PENDING" : "APPROVED"))
       throw new DomainError(stale);
-    await cancelPurchase(ctx, row, { kind, as: null, note, now });
+    await recordCancellation(ctx, row, { kind, as: null, note, now });
   });
 }
 
@@ -257,7 +257,7 @@ export function withdrawPurchaseAs(
 }
 
 /** El comité desiste de una aprobada sin pago y su saldo vuelve al rubro. Repetirlo no cambia nada. */
-export function desistPurchaseAs(
+export function cancelPurchaseAs(
   actor: Actor,
   raw: z.input<typeof purchaseCancellationSchema>,
   scope: MovementScope,
@@ -292,6 +292,6 @@ export function revokePurchaseAs(
     }
     if (row.expenseId) throw new DomainError(alreadyPaid);
     if (row.status !== "APPROVED") throw new DomainError(stale);
-    await cancelPurchase(ctx, row, { kind: "REVOKED", as, note, now });
+    await recordCancellation(ctx, row, { kind: "REVOKED", as, note, now });
   });
 }

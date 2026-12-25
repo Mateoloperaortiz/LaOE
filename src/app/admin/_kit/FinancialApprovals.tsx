@@ -15,7 +15,7 @@ type Action = (data: FormData) => Promise<void>;
 type FormProps = { row: Row; slug: string; budgetId: string; action: Action };
 
 /** Lo que el comité hace con sus compras desde Finanzas; en la revisión de la VP no viaja. */
-type PurchaseActions = Partial<Record<"pay" | "withdraw" | "desist", Action | undefined>>;
+type PurchaseActions = Partial<Record<"pay" | "withdraw" | "cancel", Action | undefined>>;
 
 /** El comité retira la compra pendiente o desiste de la aprobada sin pago, con motivo (ADR-207). */
 function CancelForm({ row, slug, budgetId, action, label }: FormProps & { label: string }) {
@@ -67,7 +67,7 @@ function PurchaseSteps({
   actions: PurchaseActions;
 }) {
   const [, , awaitingPayment, paid] = tList("T-5165");
-  const [withdraw, desist] = tList("T-5212");
+  const [withdraw, cancel] = tList("T-5212");
   const form = slug && !row.expenseId ? { row, slug, budgetId: budget.id } : null;
   if (row.status === "PENDING") {
     return form && actions.withdraw ? (
@@ -82,8 +82,8 @@ function PurchaseSteps({
       {form && actions.pay && budget.status === "OPEN" ? (
         <PaymentForm {...form} action={actions.pay} />
       ) : null}
-      {form && actions.desist ? (
-        <CancelForm {...form} action={actions.desist} label={desist} />
+      {form && actions.cancel ? (
+        <CancelForm {...form} action={actions.cancel} label={cancel} />
       ) : null}
     </>
   );
@@ -121,7 +121,7 @@ export function FinancialApprovals({
   action,
   paymentAction,
   withdrawAction,
-  desistAction,
+  cancelAction,
   slug,
 }: {
   budget: BudgetSummary["budget"];
@@ -129,7 +129,7 @@ export function FinancialApprovals({
   action: Action;
   paymentAction?: Action;
   withdrawAction?: Action;
-  desistAction?: Action;
+  cancelAction?: Action;
   slug?: string;
 }) {
   const [heading, ask] = tList("T-5159");
@@ -146,7 +146,7 @@ export function FinancialApprovals({
   const purchaseActions = {
     pay: paymentAction,
     withdraw: withdrawAction,
-    desist: desistAction,
+    cancel: cancelAction,
   };
   return (
     <section className="flex flex-col gap-2" aria-label={heading}>

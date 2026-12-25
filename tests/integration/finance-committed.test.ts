@@ -3,8 +3,8 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import {
+  cancelPurchaseAs,
   decideFinancialApprovalAs,
-  desistPurchaseAs,
   getBudgetSummary,
   pendingFinancialApprovals,
   recordPurchasePaymentAs,
@@ -237,7 +237,7 @@ describe("anular una compra", () => {
       ),
     ).rejects.toThrow(t("T-032"));
     await expect(
-      desistPurchaseAs(f.finance, { ...input, note: "Mal botón" }, f.scope, now),
+      cancelPurchaseAs(f.finance, { ...input, note: "Mal botón" }, f.scope, now),
     ).rejects.toThrow(stale);
     await withdrawPurchaseAs(f.finance, { ...input, note: "Ya no hace falta" }, f.scope, now);
     await withdrawPurchaseAs(f.finance, { ...input, note: "Ya no hace falta" }, f.scope, now);
@@ -260,12 +260,12 @@ describe("anular una compra", () => {
     const f = await fixture();
     const purchase = await f.purchase(600, "Carpas");
     const input = { budgetId: f.budgetId, purchaseId: purchase.id, note: "Se canceló la función" };
-    await expect(desistPurchaseAs(f.finance, input, f.scope, now)).rejects.toThrow(stale);
+    await expect(cancelPurchaseAs(f.finance, input, f.scope, now)).rejects.toThrow(stale);
     await f.approve(purchase.id);
     await expect(withdrawPurchaseAs(f.finance, input, f.scope, now)).rejects.toThrow(stale);
     expect(await logisticsLineOf(f.budgetId)).toMatchObject({ committed: 600, available: 400 });
-    await desistPurchaseAs(f.finance, input, f.scope, now);
-    await desistPurchaseAs(f.finance, input, f.scope, now);
+    await cancelPurchaseAs(f.finance, input, f.scope, now);
+    await cancelPurchaseAs(f.finance, input, f.scope, now);
     expect(await logisticsLineOf(f.budgetId)).toMatchObject({ committed: 0, available: 1000 });
     expect(await rowOf(purchase.id)).toMatchObject({
       status: "APPROVED",
@@ -321,7 +321,7 @@ describe("anular una compra", () => {
       alreadyPaid,
     );
     await expect(
-      desistPurchaseAs(
+      cancelPurchaseAs(
         f.finance,
         { budgetId: f.budgetId, purchaseId: paid.id, note: "Tarde" },
         f.scope,

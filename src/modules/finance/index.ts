@@ -81,7 +81,7 @@ export {
 } from "./domain/movements";
 export {
   BUDGET_APPROVAL_CANCELLATIONS,
-  desistPurchaseAs,
+  cancelPurchaseAs,
   purchaseCancellationSchema,
   purchasePaymentSchema,
   recordPurchasePaymentAs,

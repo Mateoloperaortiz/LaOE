@@ -21,7 +21,7 @@ import { todayKey } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import {
-  desistPurchaseAction,
+  cancelPurchaseAction,
   recordPurchasePaymentAction,
   requestBudgetApprovalAction,
   submitContractAction,
@@ -144,7 +144,7 @@ function Budget({
         action={requestBudgetApprovalAction}
         paymentAction={recordPurchasePaymentAction}
         withdrawAction={withdrawPurchaseAction}
-        desistAction={desistPurchaseAction}
+        cancelAction={cancelPurchaseAction}
         slug={slug}
       />
       <BudgetLinesTable label={`${linesLabel} ${budgetLabel}`.trim()} lines={lines} />

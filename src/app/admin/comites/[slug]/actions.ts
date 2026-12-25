@@ -12,8 +12,8 @@ import { formChecked, formOptional, formRaw, formText, idSchema } from "@/app/_l
 import { creativeRequestSchema, publishCreativeAs, requestCreativeAs } from "@/modules/comms";
 import { committeeAnnouncementSchema, createCommitteeAnnouncementAs } from "@/modules/content";
 import {
+  cancelPurchaseAs,
   contractRequestSchema,
-  desistPurchaseAs,
   eventApprovalRequestSchema,
   eventApprovalVersionSchema,
   getBudget,
@@ -421,9 +421,9 @@ export async function recordPurchasePaymentAction(formData: FormData): Promise<v
 }
 
 /** El comité retira la compra pendiente o desiste de la aprobada sin pago, con motivo (ADR-207). */
-async function cancelPurchase(
+async function endPurchase(
   formData: FormData,
-  command: typeof withdrawPurchaseAs | typeof desistPurchaseAs,
+  command: typeof withdrawPurchaseAs | typeof cancelPurchaseAs,
   saved: string,
 ): Promise<void> {
   const { origin, budgetId, actor, scope } = await financeForm(formData);
@@ -439,11 +439,11 @@ async function cancelPurchase(
 }
 
 export async function withdrawPurchaseAction(formData: FormData): Promise<void> {
-  await cancelPurchase(formData, withdrawPurchaseAs, "retirada");
+  await endPurchase(formData, withdrawPurchaseAs, "retirada");
 }
 
-export async function desistPurchaseAction(formData: FormData): Promise<void> {
-  await cancelPurchase(formData, desistPurchaseAs, "desistida");
+export async function cancelPurchaseAction(formData: FormData): Promise<void> {
+  await endPurchase(formData, cancelPurchaseAs, "desistida");
 }
 
 export async function requestBudgetApprovalAction(formData: FormData): Promise<void> {
