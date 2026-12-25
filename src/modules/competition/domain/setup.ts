@@ -29,8 +29,10 @@ import {
   assertDirector,
   dayField,
   idField,
+  inCompetition,
   lockedCompetition,
   openCompetition,
+  ownedTeam,
   purgeCaptains,
 } from "./command-scope";
 import {
@@ -45,18 +47,6 @@ import { extraDelta } from "./scoring-pure";
 // Preparación de The Games (ADR-089): la competencia, sus equipos y códigos, bases, personal,
 // anuncios, competencias extra y ajustes. Cada comando recibe el alcance `competitionId` y relee
 // quién opera dentro de la transacción (ADR-072).
-
-/** Un equipo de la competencia; uno ajeno se responde como inexistente. */
-async function ownedTeam(ctx: CommandContext, competitionId: string, teamId: string) {
-  return requireRow(
-    ctx.tx
-      .select()
-      .from(competitionTeam)
-      .where(and(eq(competitionTeam.id, teamId), eq(competitionTeam.competitionId, competitionId)))
-      .limit(1),
-    t("T-2764"),
-  );
-}
 
 // --- Competencia ---------------------------------------------------------------------------------
 
@@ -407,9 +397,7 @@ export async function saveBase(
         ctx.tx
           .select()
           .from(competitionBase)
-          .where(
-            and(eq(competitionBase.id, baseId), eq(competitionBase.competitionId, competitionId)),
-          )
+          .where(inCompetition(competitionBase, competitionId, baseId))
           .limit(1),
         t("T-2764"),
       );
@@ -473,9 +461,7 @@ export async function assignStaff(
       ? await ctx.tx
           .select({ id: competitionBase.id })
           .from(competitionBase)
-          .where(
-            and(eq(competitionBase.id, baseId), eq(competitionBase.competitionId, competitionId)),
-          )
+          .where(inCompetition(competitionBase, competitionId, baseId))
           .limit(1)
       : [];
     if (!base) throw new DomainError(t("T-2764"), "baseId");
@@ -526,9 +512,7 @@ export async function removeStaff(
     ctx.tx
       .select()
       .from(competitionStaff)
-      .where(
-        and(eq(competitionStaff.id, staffId), eq(competitionStaff.competitionId, competitionId)),
-      )
+      .where(inCompetition(competitionStaff, competitionId, staffId))
       .limit(1),
     t("T-2764"),
   );
@@ -555,12 +539,7 @@ export async function removeSupport(
     ctx.tx
       .select()
       .from(competitionSupport)
-      .where(
-        and(
-          eq(competitionSupport.id, supportId),
-          eq(competitionSupport.competitionId, competitionId),
-        ),
-      )
+      .where(inCompetition(competitionSupport, competitionId, supportId))
       .limit(1),
     t("T-2764"),
   );
@@ -612,17 +591,14 @@ export async function setAnnouncementActive(
   active: boolean,
 ): Promise<void> {
   await openCompetition(ctx, actor, competitionId);
-  const updated = await ctx.tx
-    .update(competitionAnnouncement)
-    .set({ active })
-    .where(
-      and(
-        eq(competitionAnnouncement.id, announcementId),
-        eq(competitionAnnouncement.competitionId, competitionId),
-      ),
-    )
-    .returning({ id: competitionAnnouncement.id });
-  if (updated.length === 0) throw new DomainError(t("T-2764"));
+  await requireRow(
+    ctx.tx
+      .update(competitionAnnouncement)
+      .set({ active })
+      .where(inCompetition(competitionAnnouncement, competitionId, announcementId))
+      .returning({ id: competitionAnnouncement.id }),
+    t("T-2764"),
+  );
   await ctx.audit({
     action: "competition.announcement.active",
     entityType: "competition_announcement",
@@ -696,9 +672,7 @@ async function lockedExtra(ctx: CommandContext, competitionId: string, extraId: 
     ctx.tx
       .select()
       .from(competitionExtra)
-      .where(
-        and(eq(competitionExtra.id, extraId), eq(competitionExtra.competitionId, competitionId)),
-      )
+      .where(inCompetition(competitionExtra, competitionId, extraId))
       .for("update"),
     t("T-2764"),
   );
@@ -796,8 +770,7 @@ export async function setRubricScores(
     input.scores.every(
       (score) => Number.isInteger(score) && score >= RUBRIC_MIN_SCORE && score <= RUBRIC_MAX_SCORE,
     );
-  if (!valid) throw new DomainError(t("T-2898"), "scores");
-  const total = rubricTotal(criteria, input.scores);
+  const total = valid ? rubricTotal(criteria, input.scores) : null;
   if (total === null) throw new DomainError(t("T-2898"), "scores");
   for (const [index, criterion] of criteria.entries()) {
     const score = input.scores[index] as number;

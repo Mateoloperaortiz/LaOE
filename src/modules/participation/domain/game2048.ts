@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { writtenRow } from "@/db/rows";
@@ -23,17 +23,19 @@ import type {
 } from "../game2048-types";
 import { game2048Run } from "../schema";
 import {
+  closedAnswer,
   type DailyGameRules,
   gameRequestId,
   hasCreditedRun,
   lockDailyGame,
+  lockOpenRun,
   type MemberActor,
   readToday,
   refusalToContinue,
+  runsOf,
   startDailyGame,
   visibleStatus,
 } from "./daily-game-guard";
-import { nextDayAt } from "./gamification-pure";
 import { creditGame } from "./ledger";
 
 // 2048 diario (ADR-075). El servidor nunca lee un puntaje del cliente: reparte la semilla, recibe la
@@ -81,22 +83,15 @@ function startedView(row: RunRow, now: Date): Game2048StartedView {
 
 /** Lectura sin crear partidas; el personId siempre lo resuelve el servidor desde la sesión. */
 export async function getTodayGame2048(personId: string): Promise<TodayGame2048> {
-  return readToday(personId, async (db, { now, day, term, availability }) => {
-    const mine = await db
-      .select()
-      .from(game2048Run)
-      .where(eq(game2048Run.personId, personId))
-      .orderBy(desc(game2048Run.createdAt));
-    const open = mine.find((row) => row.status === "IN_PROGRESS" && row.day === day) ?? null;
-    const credited = mine.find((row) => row.day === day && row.creditedAt !== null) ?? null;
+  return readToday(personId, async (db, { now, day, term, header }) => {
+    const mine = await runsOf(db, game2048Run, personId);
+    const open = mine.find((row) => row.status === "IN_PROGRESS" && row.day === day);
+    const credited = mine.find((row) => row.day === day && row.creditedAt !== null);
     const best = mine
       .filter((row) => row.termId === term?.id)
       .reduce((top, row) => Math.max(top, row.score), 0);
     return {
-      day,
-      nextAvailableAt: nextDayAt(day),
-      termId: term?.id ?? null,
-      availability,
+      ...header,
       open: open ? startedView(open, now) : null,
       credited: credited ? runView(credited, now) : null,
       best,
@@ -128,19 +123,12 @@ export async function startGame2048As(
     return { ok: false, reason: "INVALID_INPUT" };
   }
   return runCommand(actor, async (ctx) => {
-    const start = await startDailyGame(ctx, DAILY_RULES, {
-      personId: actor.personId,
-    });
+    const start = await startDailyGame(ctx, DAILY_RULES, { personId: actor.personId });
     if (!start.ok) {
       return { ok: false, reason: start.reason };
     }
     const { day, term: current, open, now } = start;
-    const [existing] = await ctx.tx
-      .select()
-      .from(game2048Run)
-      .where(and(eq(game2048Run.personId, actor.personId), eq(game2048Run.status, "IN_PROGRESS")))
-      .limit(1)
-      .for("update");
+    const existing = await lockOpenRun(ctx, game2048Run, actor.personId);
     // Repetir el requestId, o volver a pedir partida con una abierta de hoy, devuelve la misma.
     if (existing?.day === day) {
       return { ok: true, run: startedView(existing, now) };
@@ -175,21 +163,14 @@ export async function startGame2048As(
   });
 }
 
-/** Lo que responde una partida ya cerrada: el mismo envío la repite, otro contenido se rechaza. */
 function closedResult(
   row: RunRow,
   requestId: string,
   moves: string | null,
   now: Date,
 ): Game2048Result | null {
-  if (row.finishRequestId === requestId) {
-    return row.moves === moves
-      ? { ok: true, run: runView(row, now) }
-      : { ok: false, reason: "REQUEST_CONFLICT", run: runView(row, now) };
-  }
-  return row.status === "IN_PROGRESS"
-    ? null
-    : { ok: false, reason: "FINISHED", run: runView(row, now) };
+  const closed = closedAnswer(row, requestId, row.moves === moves);
+  return closed && { ...closed, run: runView(row, now) };
 }
 
 /** Guarda la partida rejugada y acredita si alcanza el primer umbral y hoy no se ha acreditado. */
@@ -311,10 +292,6 @@ export async function finishGame2048As(
 /** Historial propio para Mis datos: sin semillas ni listas de movimientos. */
 export async function listGame2048RunsFor(personId: string): Promise<Game2048RunView[]> {
   const now = new Date();
-  const rows = await getDb()
-    .select()
-    .from(game2048Run)
-    .where(eq(game2048Run.personId, personId))
-    .orderBy(desc(game2048Run.day), desc(game2048Run.createdAt));
+  const rows = await runsOf(getDb(), game2048Run, personId);
   return rows.map((row) => runView(row, now));
 }

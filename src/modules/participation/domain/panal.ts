@@ -27,7 +27,6 @@ import {
   refusalToContinue,
   startDailyGame,
 } from "./daily-game-guard";
-import { nextDayAt } from "./gamification-pure";
 import { creditGame } from "./ledger";
 import {
   getPanalPuzzle,
@@ -99,7 +98,7 @@ function panalAvailability(
 }
 
 export async function getTodayPanal(personId: string): Promise<TodayPanal> {
-  return readToday(personId, async (db, { day, term, availability }) => {
+  return readToday(personId, async (db, { day, term, header }) => {
     const [row] = await db
       .select()
       .from(panalGame)
@@ -110,9 +109,9 @@ export async function getTodayPanal(personId: string): Promise<TodayPanal> {
       : panalPuzzleForDay(day);
     return {
       day,
-      nextAvailableAt: nextDayAt(day),
+      nextAvailableAt: header.nextAvailableAt,
       checkpointsEnabled: hasPanalCheckpoints(day),
-      availability: panalAvailability(availability, row, term?.id, puzzle),
+      availability: panalAvailability(header.availability, row, term?.id, puzzle),
       puzzle: puzzle ? panalPuzzleView(puzzle) : null,
       game: row ? await gameView(row, db) : null,
     };

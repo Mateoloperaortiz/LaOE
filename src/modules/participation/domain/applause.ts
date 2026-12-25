@@ -11,6 +11,7 @@ import { atHourIn } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { applause } from "../schema";
 import { dayKeyFor, GAMIFICATION_TIMEZONE } from "./gamification-pure";
+import { nameOf } from "./person-names";
 
 // Aplausos entre miembros de un comité (ADR-176): un mensaje corto a alguien del mismo comité en el
 // semestre, hasta cinco al día. Quien lo recibe siempre lo ve; en el muro solo sale si los dos tienen
@@ -36,8 +37,7 @@ export function giveApplauseAs(
   now = new Date(),
 ): Promise<{ id: string }> {
   return runCommand(actor, async (ctx) => {
-    const fromPersonId = ctx.actor.personId;
-    if (!fromPersonId) throw new DomainError(t("T-032"));
+    const fromPersonId = requireFound(ctx.actor.personId);
     const message = input.message.trim();
     if (message.length < 2 || message.length > APPLAUSE_MAX) {
       throw new DomainError(t("T-4968", { n: APPLAUSE_MAX }), "message");
@@ -96,8 +96,7 @@ export function giveApplauseAs(
 /** Quien aplaudió borra su aplauso. */
 export function deleteApplauseAs(actor: Actor, id: string): Promise<void> {
   return runCommand(actor, async (ctx) => {
-    const personId = ctx.actor.personId;
-    if (!personId) throw new DomainError(t("T-032"));
+    const personId = requireFound(ctx.actor.personId);
     await requireRow(
       ctx.tx
         .delete(applause)
@@ -114,8 +113,8 @@ async function withNames(
   const people = await getPeopleByIds(rows.flatMap((row) => [row.fromPersonId, row.toPersonId]));
   return rows.map((row) => ({
     ...row,
-    fromName: people.get(row.fromPersonId)?.fullName?.trim() ?? "",
-    toName: people.get(row.toPersonId)?.fullName?.trim() ?? "",
+    fromName: nameOf(people, row.fromPersonId),
+    toName: nameOf(people, row.toPersonId),
   }));
 }
 

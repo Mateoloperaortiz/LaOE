@@ -14,10 +14,10 @@ import {
   type PresenceWeek,
 } from "../presence-types";
 import { checkIn, occasion, pointEntry, presenceBonus, termStanding } from "../schema";
-import { lockParticipationBatch, lockPersonRewards } from "./batch-lock";
 import { getGamificationLaunch } from "./gamification-launch";
 import { weekKeyFor } from "./gamification-pure";
 import { creditPresenceBonus, type PointEntryRow, reversePresenceBonus } from "./ledger";
+import { lockParticipationBatch, lockPersonRewards } from "./locks";
 import { presenceNoticeEffectiveAt } from "./presence-notice-policy";
 import { presenceStreakFromFacts } from "./presence-streak-pure";
 

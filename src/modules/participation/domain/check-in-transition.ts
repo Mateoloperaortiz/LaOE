@@ -14,7 +14,6 @@ import {
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { checkIn } from "../schema";
-import { lockPersonRewards } from "./batch-lock";
 import { type BoosterRow, setBoosterTarget } from "./boosters";
 import { applyPresentialCheckIn } from "./challenge-participation";
 import {
@@ -29,6 +28,7 @@ import {
 } from "./check-in-pure";
 import { applyCheckInBoost, type CheckInBoostOutcome } from "./checkin-boost";
 import { creditCheckIn, reverseCheckInCredit } from "./ledger";
+import { lockPersonRewards } from "./locks";
 import type { GamificationSettings, MemberContext } from "./member-context";
 import type { OccasionRow } from "./occasions";
 import { reconcilePresenceBonuses } from "./presence-streak";

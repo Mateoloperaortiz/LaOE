@@ -186,20 +186,23 @@ export interface StaffRow {
   baseId: string | null;
 }
 
+async function withFullNames<Row extends { personId: string }>(rows: Row[]) {
+  const people = await getPeopleByIds(rows.map((row) => row.personId));
+  return rows.map((row) => ({ ...row, fullName: people.get(row.personId)?.fullName ?? "" }));
+}
+
 export async function listStaff(competitionId: string): Promise<StaffRow[]> {
   const rows = await getDb()
-    .select()
+    .select({
+      id: competitionStaff.id,
+      personId: competitionStaff.personId,
+      role: competitionStaff.role,
+      baseId: competitionStaff.baseId,
+    })
     .from(competitionStaff)
     .where(eq(competitionStaff.competitionId, competitionId))
     .orderBy(asc(competitionStaff.createdAt));
-  const people = await getPeopleByIds(rows.map((row) => row.personId));
-  return rows.map((row) => ({
-    id: row.id,
-    personId: row.personId,
-    fullName: people.get(row.personId)?.fullName ?? "",
-    role: row.role,
-    baseId: row.baseId,
-  }));
+  return withFullNames(rows);
 }
 
 export interface SupportRow {
@@ -213,18 +216,16 @@ export interface SupportRow {
 /** El apoyo de las bases: calificador, veedores y VAR (ADR-101). */
 export async function listSupport(competitionId: string): Promise<SupportRow[]> {
   const rows = await getDb()
-    .select()
+    .select({
+      id: competitionSupport.id,
+      baseId: competitionSupport.baseId,
+      personId: competitionSupport.personId,
+      role: competitionSupport.role,
+    })
     .from(competitionSupport)
     .where(eq(competitionSupport.competitionId, competitionId))
     .orderBy(asc(competitionSupport.createdAt));
-  const people = await getPeopleByIds(rows.map((row) => row.personId));
-  return rows.map((row) => ({
-    id: row.id,
-    baseId: row.baseId,
-    personId: row.personId,
-    fullName: people.get(row.personId)?.fullName ?? "",
-    role: row.role,
-  }));
+  return withFullNames(rows);
 }
 
 /** Para «Mis datos»: dónde está asignada una persona, como personal o como apoyo de una base
@@ -834,11 +835,10 @@ async function baseCrew(baseIds: string[]): Promise<Map<string, BaseCrew>> {
     .from(competitionSupport)
     .where(inArray(competitionSupport.baseId, baseIds))
     .orderBy(asc(competitionSupport.createdAt));
-  const people = await getPeopleByIds(rows.map((row) => row.personId));
   const crew = new Map<string, BaseCrew>();
-  for (const row of rows) {
+  for (const row of await withFullNames(rows)) {
     const entry = crew.get(row.baseId) ?? { GRADER: [], OVERSEER: [], VAR: [] };
-    entry[row.role].push(people.get(row.personId)?.fullName ?? "");
+    entry[row.role].push(row.fullName);
     crew.set(row.baseId, entry);
   }
   return crew;

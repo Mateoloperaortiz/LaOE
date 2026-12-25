@@ -40,14 +40,7 @@ async function settle(
     if (await isRegistered(item.ticket.occasionId, item.ticket.personId)) eligible.push(item);
     else refunds.push(item.ticket);
   }
-  const outcome = distributePool(
-    eligible.map((item) => ({
-      id: item.ticket.id,
-      stake: item.ticket.stake,
-      createdAt: item.ticket.createdAt,
-      won: item.won,
-    })),
-  );
+  const outcome = distributePool(eligible.map(({ ticket, won }) => ({ ...ticket, won })));
   if (outcome.kind === "REFUNDED") refunds.push(...eligible.map((item) => item.ticket));
   for (const ticket of refunds) await close(ctx, ticket, "REFUNDED", ticket.stake, match, now);
   if (outcome.kind === "PAID") {

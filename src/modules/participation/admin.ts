@@ -82,6 +82,7 @@ import {
   type OccasionListRow,
   occasionInputSchema,
 } from "./domain/occasions";
+import { contactOf, nameOf } from "./domain/person-names";
 import { type Board, peopleBoards } from "./domain/rankings";
 import type { GamerRankingMetric } from "./gamer-types";
 import { occasionApproval, sportScoreMode } from "./schema";
@@ -96,7 +97,7 @@ const assemblyLabels = tLabels("T-565", ASSEMBLY_KINDS);
 const categoryLabels = tLabels("T-566", OCCASION_CATEGORIES);
 const approvalLabels = tLabels("T-567", occasionApproval.enumValues);
 const statusLabels = tLabels("T-568", OCCASION_STATUSES);
-const [abrir, cerrar, consola] = tList("T-569");
+const [openLabel, closeLabel, consoleLabel] = tList("T-569");
 const filterLabels = tList("T-570");
 const columnLabels = tList("T-571");
 const shortCategoryLabels = tLabels("T-521", OCCASION_CATEGORIES);
@@ -189,21 +190,23 @@ export function occasionKindLabel(row: {
   return shortCategoryLabels[row.category] ?? "";
 }
 
+const byName = (item: { id: string; name: string }) => ({ value: item.id, label: item.name });
+
+async function termOptions(): Promise<{ value: string; label: string }[]> {
+  return (await listAllTerms()).map((term) => ({ value: term.id, label: term.code }));
+}
+
+async function termFilter(label: string): Promise<FilterDefinition> {
+  return { key: "termId", label, options: await termOptions() };
+}
+
 async function filters(): Promise<FilterDefinition[]> {
-  const [terms, committees] = await Promise.all([listAllTerms(), listAllCommittees()]);
+  const [term, committees] = await Promise.all([termFilter(filterLabels[0]), listAllCommittees()]);
   return [
-    {
-      key: "termId",
-      label: filterLabels[0],
-      options: terms.map((term) => ({ value: term.id, label: term.code })),
-    },
+    term,
     { key: "kind", label: filterLabels[1], options: kindOptions },
     { key: "status", label: filterLabels[2], options: statusOptions },
-    {
-      key: "committeeId",
-      label: filterLabels[3],
-      options: committees.map((item) => ({ value: item.id, label: item.name })),
-    },
+    { key: "committeeId", label: filterLabels[3], options: committees.map(byName) },
   ];
 }
 
@@ -258,7 +261,7 @@ async function fields(): Promise<FieldDefinition[]> {
       label: label(14),
       type: "select",
       emptyOption: t("T-582"),
-      options: committees.map((item) => ({ value: item.id, label: item.name })),
+      options: committees.map(byName),
     },
     {
       name: "editionId",
@@ -311,8 +314,8 @@ export const occasionsResource: ResourceDefinition<OccasionListRow, OccasionInpu
     { key: "approvedCount", label: columnLabels[6], render: (row) => row.approvedCount },
     {
       key: "console",
-      label: consola,
-      render: (row) => ({ text: consola, href: `/admin/ocasiones/${row.id}` }),
+      label: consoleLabel,
+      render: (row) => ({ text: consoleLabel, href: `/admin/ocasiones/${row.id}` }),
     },
   ],
   filters,
@@ -320,13 +323,11 @@ export const occasionsResource: ResourceDefinition<OccasionListRow, OccasionInpu
   fields,
   list: (params) =>
     listOccasions({
-      q: params.q,
+      ...params,
       termId: params.filters.termId,
       kind: params.filters.kind,
       status: params.filters.status,
       committeeId: params.filters.committeeId,
-      page: params.page,
-      pageSize: params.pageSize,
     }),
   get: getOccasion,
   toFormValues: (row) => ({
@@ -360,8 +361,8 @@ export const occasionsResource: ResourceDefinition<OccasionListRow, OccasionInpu
       scoreMode: input.scoreMode ?? "points",
     }),
   rowActions: [
-    { key: "open", label: abrir, applies: (row) => row.status === "DRAFT" },
-    { key: "close", label: cerrar, applies: (row) => row.status === "OPEN" },
+    { key: "open", label: openLabel, applies: (row) => row.status === "DRAFT" },
+    { key: "close", label: closeLabel, applies: (row) => row.status === "OPEN" },
   ],
   runRowAction: async (actor, actionKey, id) => {
     if (actionKey === "open") {
@@ -410,15 +411,6 @@ async function exportTerm(termId: string | undefined) {
   return { term, terms };
 }
 
-async function termFilter(label: string): Promise<FilterDefinition> {
-  const terms = await listAllTerms();
-  return {
-    key: "termId",
-    label,
-    options: terms.map((term) => ({ value: term.id, label: term.code })),
-  };
-}
-
 const [checkInsPlural, checkInsSingular] = tList("T-662");
 
 export const checkInsResource: ResourceDefinition<CheckInExportRow, Empty> = {
@@ -432,11 +424,9 @@ export const checkInsResource: ResourceDefinition<CheckInExportRow, Empty> = {
   ],
   list: (params) =>
     listCheckInsForExport({
-      q: params.q,
+      ...params,
       termId: params.filters.termId,
       occasionId: params.filters.occasionId,
-      page: params.page,
-      pageSize: params.pageSize,
     }),
   ...readOnly,
   personalData: true,
@@ -480,11 +470,10 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
   list: async (params) => {
     const [result, terms] = await Promise.all([
       listLedger({
+        ...params,
         personId: params.filters.personId,
         termId: params.filters.termId,
         kind: params.filters.kind,
-        page: params.page,
-        pageSize: params.pageSize,
       }),
       listAllTerms(),
     ]);
@@ -494,8 +483,7 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
       total: result.total,
       rows: result.rows.map((row) => ({
         ...row,
-        personName: people.get(row.personId)?.fullName?.trim() ?? "",
-        email: people.get(row.personId)?.email ?? "",
+        ...contactOf(people, row.personId),
         termCode: termCode.get(row.termId) ?? "",
       })),
     };
@@ -516,7 +504,7 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
 };
 
 const [rankingsPlural, rankingsSingular] = tList("T-664");
-const [tabNuevos, tabVeteranos] = tList("T-083");
+const [newMembersTab, veteransTab] = tList("T-083");
 
 interface RankingExportRow {
   id: string;
@@ -538,8 +526,8 @@ export const rankingsResource: ResourceDefinition<RankingExportRow, Empty> = {
       key: "board",
       label: tList("T-083").join(" · "),
       options: [
-        { value: "NEW", label: tabNuevos },
-        { value: "VETERAN", label: tabVeteranos },
+        { value: "NEW", label: newMembersTab },
+        { value: "VETERAN", label: veteransTab },
       ],
     },
   ],
@@ -574,7 +562,7 @@ export const rankingsResource: ResourceDefinition<RankingExportRow, Empty> = {
   personalData: true,
   exportRow: (row) => ({
     puesto: row.rank,
-    tablero: row.board === "NEW" ? tabNuevos : tabVeteranos,
+    tablero: row.board === "NEW" ? newMembersTab : veteransTab,
     nombre: row.name,
     semestre_de_ingreso: row.firstTermCode,
     puntos: row.total,
@@ -685,10 +673,9 @@ export const challengeParticipationsResource: ResourceDefinition<
   filters: async () => [await termFilter(tList("T-2565")[0])],
   list: (params) =>
     listParticipationsForExport({
+      ...params,
       termId: params.filters.termId,
       challengeId: params.filters.challengeId,
-      page: params.page,
-      pageSize: params.pageSize,
     }),
   ...readOnly,
   personalData: true,
@@ -728,9 +715,8 @@ export const achievementsResource: ResourceDefinition<AchievementExportRow, Empt
   filters: async () => [await termFilter(tList("T-2565")[0])],
   list: (params) =>
     listAchievementsForExport({
+      ...params,
       termId: params.filters.termId,
-      page: params.page,
-      pageSize: params.pageSize,
     }),
   ...readOnly,
   personalData: true,
@@ -804,7 +790,7 @@ export const aliasesResource: ResourceDefinition<AliasRow, AliasInput> = {
     ];
   },
   list: async (params) => {
-    const result = await listAliases({ q: params.q, page: params.page, pageSize: params.pageSize });
+    const result = await listAliases(params);
     return { total: result.total, rows: await aliasRows(result.rows) };
   },
   get: async (id) => {
@@ -823,8 +809,8 @@ export const aliasesResource: ResourceDefinition<AliasRow, AliasInput> = {
 
 // La capa social en la Operación (ADR-177): metas colectivas, recompensas por umbral y sus entregas.
 
-const [metasPlural, metasSingular] = tList("T-4986");
-const metaCampos = tList("T-4987");
+const [goalsPlural, goalsSingular] = tList("T-4986");
+const goalLabels = tList("T-4987");
 const goalMetricLabels = tLabels("T-4977", COLLECTIVE_GOAL_METRICS);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -841,19 +827,19 @@ export const goalInputSchema = z
 
 export const collectiveGoalsResource: ResourceDefinition<CollectiveGoalRow, GoalInput> = {
   key: "metas-colectivas",
-  names: { plural: metasPlural, singular: metasSingular },
+  names: { plural: goalsPlural, singular: goalsSingular },
   basePath: "/admin/gamificacion/metas",
   columns: [
-    { key: "title", label: metaCampos[0], render: (row) => row.title },
+    { key: "title", label: goalLabels[0], render: (row) => row.title },
     {
       key: "metric",
-      label: metaCampos[1],
+      label: goalLabels[1],
       render: (row) => goalMetricLabels[row.metric] ?? row.metric,
     },
-    { key: "target", label: metaCampos[2], render: (row) => row.target },
+    { key: "target", label: goalLabels[2], render: (row) => row.target },
     {
       key: "dates",
-      label: `${metaCampos[4]} – ${metaCampos[5]}`,
+      label: `${goalLabels[4]} – ${goalLabels[5]}`,
       render: (row) => `${row.startsOn} – ${row.endsOn}`,
     },
   ],
@@ -861,26 +847,26 @@ export const collectiveGoalsResource: ResourceDefinition<CollectiveGoalRow, Goal
   fields: async () => {
     const committees = await listCommitteesForSelection();
     return [
-      { name: "title", label: metaCampos[0], type: "text", required: true },
+      { name: "title", label: goalLabels[0], type: "text", required: true },
       {
         name: "metric",
-        label: metaCampos[1],
+        label: goalLabels[1],
         type: "select",
         required: true,
         options: optionsOf(COLLECTIVE_GOAL_METRICS, goalMetricLabels),
       },
-      { name: "target", label: metaCampos[2], type: "number", required: true },
+      { name: "target", label: goalLabels[2], type: "number", required: true },
       {
         name: "committeeId",
-        label: metaCampos[3],
+        label: goalLabels[3],
         type: "select",
-        options: committees.map((item) => ({ value: item.id, label: item.name })),
+        options: committees.map(byName),
       },
-      { name: "startsOn", label: metaCampos[4], type: "date", required: true },
-      { name: "endsOn", label: metaCampos[5], type: "date", required: true },
+      { name: "startsOn", label: goalLabels[4], type: "date", required: true },
+      { name: "endsOn", label: goalLabels[5], type: "date", required: true },
     ];
   },
-  list: (params) => listGoals({ page: params.page, pageSize: params.pageSize }),
+  list: listGoals,
   get: getGoal,
   toFormValues: (row) => ({
     title: row.title,
@@ -904,8 +890,8 @@ export const collectiveGoalsResource: ResourceDefinition<CollectiveGoalRow, Goal
   }),
 };
 
-const [recompensasPlural, recompensasSingular] = tList("T-4988");
-const recompensaCampos = tList("T-4989");
+const [rewardsPlural, rewardsSingular] = tList("T-4988");
+const rewardLabels = tList("T-4989");
 
 export const rewardInputSchema = z.object({
   termId: z.string().trim().min(1),
@@ -916,29 +902,26 @@ export const rewardInputSchema = z.object({
 
 export const thresholdRewardsResource: ResourceDefinition<ThresholdRewardRow, RewardInput> = {
   key: "recompensas",
-  names: { plural: recompensasPlural, singular: recompensasSingular },
+  names: { plural: rewardsPlural, singular: rewardsSingular },
   basePath: "/admin/gamificacion/recompensas",
   columns: [
-    { key: "title", label: recompensaCampos[2], render: (row) => row.title },
-    { key: "points", label: recompensaCampos[1], render: (row) => row.points },
+    { key: "title", label: rewardLabels[2], render: (row) => row.title },
+    { key: "points", label: rewardLabels[1], render: (row) => row.points },
   ],
   schema: rewardInputSchema,
-  fields: async () => {
-    const terms = await listAllTerms();
-    return [
-      {
-        name: "termId",
-        label: recompensaCampos[0],
-        type: "select",
-        required: true,
-        options: terms.map((term) => ({ value: term.id, label: term.code })),
-      },
-      { name: "points", label: recompensaCampos[1], type: "number", required: true },
-      { name: "title", label: recompensaCampos[2], type: "text", required: true },
-      { name: "description", label: recompensaCampos[3], type: "textarea" },
-    ];
-  },
-  list: (params) => listRewards({ page: params.page, pageSize: params.pageSize }),
+  fields: async () => [
+    {
+      name: "termId",
+      label: rewardLabels[0],
+      type: "select",
+      required: true,
+      options: await termOptions(),
+    },
+    { name: "points", label: rewardLabels[1], type: "number", required: true },
+    { name: "title", label: rewardLabels[2], type: "text", required: true },
+    { name: "description", label: rewardLabels[3], type: "textarea" },
+  ],
+  list: listRewards,
   get: getReward,
   toFormValues: (row) => ({
     termId: row.termId,
@@ -954,14 +937,14 @@ export const thresholdRewardsResource: ResourceDefinition<ThresholdRewardRow, Re
 };
 
 const [
-  entregasPlural,
-  entregasSingular,
-  entregaPersona,
-  entregaRecompensa,
-  entregaReclamada,
-  entregaEntregada,
-  marcarEntregada,
-  entregaPendiente,
+  claimsPlural,
+  claimsSingular,
+  claimPersonLabel,
+  claimRewardLabel,
+  claimedLabel,
+  deliveredLabel,
+  markDeliveredLabel,
+  pendingLabel,
 ] = tList("T-4990");
 
 interface RewardClaimView extends RewardClaimRow {
@@ -972,59 +955,56 @@ async function claimViews(rows: RewardClaimRow[]): Promise<RewardClaimView[]> {
   const people = await getPeopleByIds(rows.map((row) => row.personId));
   return rows.map((row) => ({
     ...row,
-    personName: people.get(row.personId)?.fullName?.trim() ?? "",
+    personName: nameOf(people, row.personId),
   }));
 }
 
-export const rewardClaimsResource: ResourceDefinition<RewardClaimView, Record<string, never>> = {
+export const rewardClaimsResource: ResourceDefinition<RewardClaimView, Empty> = {
   key: "entregas-de-recompensas",
-  names: { plural: entregasPlural, singular: entregasSingular },
+  names: { plural: claimsPlural, singular: claimsSingular },
   basePath: "/admin/gamificacion/entregas",
   columns: [
-    { key: "person", label: entregaPersona, render: (row) => row.personName },
-    { key: "reward", label: entregaRecompensa, render: (row) => row.rewardTitle },
+    { key: "person", label: claimPersonLabel, render: (row) => row.personName },
+    { key: "reward", label: claimRewardLabel, render: (row) => row.rewardTitle },
     {
       key: "claimedAt",
-      label: entregaReclamada,
+      label: claimedLabel,
       render: (row) => formatDateTime(row.claimedAt),
     },
     {
       key: "deliveredAt",
-      label: entregaEntregada,
+      label: deliveredLabel,
       render: (row) =>
         row.deliveredAt
           ? formatDateTime(row.deliveredAt)
-          : { text: entregaPendiente, badge: "naranja" },
+          : { text: pendingLabel, badge: "naranja" },
     },
   ],
   filters: [
     {
       key: "estado",
-      label: entregaEntregada,
+      label: deliveredLabel,
       options: [
-        { value: "pendiente", label: entregaPendiente },
-        { value: "entregada", label: entregaEntregada },
+        { value: "pendiente", label: pendingLabel },
+        { value: "entregada", label: deliveredLabel },
       ],
     },
   ],
-  schema: z.object({}),
-  fields: [],
   list: async (params) => {
     const state = params.filters.estado;
     const result = await listRewardClaims({
+      ...params,
       pending: state === "pendiente" ? true : state === "entregada" ? false : null,
-      page: params.page,
-      pageSize: params.pageSize,
     });
     return { total: result.total, rows: await claimViews(result.rows) };
   },
+  ...readOnly,
   get: async (id) => {
     const row = await getRewardClaim(id);
     return row ? ((await claimViews([row]))[0] ?? null) : null;
   },
-  toFormValues: () => ({}),
   rowActions: [
-    { key: "deliver", label: marcarEntregada, applies: (row) => row.deliveredAt === null },
+    { key: "deliver", label: markDeliveredLabel, applies: (row) => row.deliveredAt === null },
   ],
   batchActions: ["deliver"],
   runRowAction: async (actor, actionKey, id) => {

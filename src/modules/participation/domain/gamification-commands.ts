@@ -1,9 +1,8 @@
 import { requireFound } from "@/db/rows";
-import { type Actor, runCommand, type Tx } from "@/db/tx";
+import { type Actor, runCommand } from "@/db/tx";
 import { findTermContaining, getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
 import type { BoosterKind } from "../gamification-types";
 import { createSpecialBadge, markSeen, type SpecialBadgeInput, setFeatured } from "./badges";
 import {
@@ -25,13 +24,12 @@ import {
   submitTrivia,
 } from "./challenge-participation";
 import {
-  activeCampaignFor,
   type ChallengeInput,
   cancelChallenge,
+  challengeBoosts,
   createChallenge,
   duplicateChallenge,
   findChallenge,
-  findTargetedBooster,
   publishChallenge,
   updateChallenge,
 } from "./challenges";
@@ -86,13 +84,12 @@ export function publishChallengeAs(actor: Actor & { personId: string }, id: stri
   return runCommand(actor, (ctx) => publishChallenge(ctx, id));
 }
 
-export async function cancelChallengeAs(
+export function cancelChallengeAs(
   actor: Actor & { personId: string },
   id: string,
   reason: string,
 ): Promise<{ released: number; granted: number }> {
-  const settings = await loadGamificationSettings();
-  return runCommand(actor, (ctx) => cancelChallenge(ctx, id, reason, { caps: settings.caps }));
+  return runCommand(actor, (ctx) => cancelChallenge(ctx, id, reason));
 }
 
 export function duplicateChallengeAs(
@@ -100,19 +97,6 @@ export function duplicateChallengeAs(
   id: string,
 ): Promise<{ id: string }> {
   return runCommand(actor, (ctx) => duplicateChallenge(ctx, id));
-}
-
-/** El booster apuntado al reto y la campaña vigente, leídos con la transacción de la entrega. */
-async function boostsFor(
-  tx: Tx,
-  row: Awaited<ReturnType<typeof findChallenge>>,
-  personId: string,
-  now: Date,
-) {
-  if (!row) return { booster: null, campaign: null };
-  const target = { challengeId: row.id };
-  const booster = await findTargetedBooster(tx, personId, target, now);
-  return { booster, campaign: await activeCampaignFor(tx, target, now) };
 }
 
 interface TriviaSubmitInput {
@@ -131,7 +115,7 @@ export async function submitTriviaAs(
   const member = row ? await resolveMemberContext(actor.personId, row.termId) : null;
   return runCommand(actor, async (ctx) => {
     const now = input.now ?? new Date();
-    const boosts = await boostsFor(ctx.tx, row, actor.personId, now);
+    const boosts = await challengeBoosts(ctx.tx, actor.personId, input.challengeId, now);
     return submitTrivia(
       ctx,
       { ...input, personId: actor.personId, now },
@@ -176,7 +160,7 @@ export async function submitEvidenceAs(
       throw error;
     }
     const now = input.now ?? new Date();
-    const boosts = await boostsFor(ctx.tx, row, actor.personId, now);
+    const boosts = await challengeBoosts(ctx.tx, actor.personId, input.challengeId, now);
     return submitEvidence(
       ctx,
       { ...input, personId: actor.personId, files, now },
@@ -202,12 +186,11 @@ interface ReviewInput {
   now?: Date | undefined;
 }
 
-export async function reviewParticipationAs(
+export function reviewParticipationAs(
   actor: Actor & { personId: string },
   input: ReviewInput,
 ): Promise<void> {
-  const settings = await loadGamificationSettings();
-  return runCommand(actor, (ctx) => reviewParticipation(ctx, input, { settings }));
+  return runCommand(actor, (ctx) => reviewParticipation(ctx, input));
 }
 
 export function annulParticipationAs(
@@ -218,6 +201,15 @@ export function annulParticipationAs(
   return runCommand(actor, (ctx) => annulParticipation(ctx, participationId, reason));
 }
 
+/** El término de la ocasión o del reto al que se apunta, si existe. */
+async function targetTermId(target: {
+  occasionId?: string | null | undefined;
+  challengeId?: string | null | undefined;
+}): Promise<string | undefined> {
+  if (target.occasionId) return (await getOccasion(target.occasionId))?.termId;
+  return target.challengeId ? (await findChallenge(target.challengeId))?.termId : undefined;
+}
+
 // Boosters y campañas (ADR-067): la membresía se resuelve en el término del objetivo porque el
 // público del reto compara `firstTermId` y los comités vigentes son por término.
 
@@ -226,15 +218,7 @@ export async function setBoosterTargetAs(
   input: { boosterId: string; target: BoosterTarget | null; now?: Date },
 ): Promise<BoosterRow> {
   const settings = await loadGamificationSettings();
-  let termId: string | null = null;
-  if (input.target?.challengeId) {
-    termId = (await findChallenge(input.target.challengeId))?.termId ?? null;
-  } else if (input.target?.occasionId) {
-    termId = (await getOccasion(input.target.occasionId))?.termId ?? null;
-  }
-  if (!termId) {
-    termId = (await getCurrentTerm())?.id ?? null;
-  }
+  const termId = (await targetTermId(input.target ?? {})) ?? (await getCurrentTerm())?.id;
   const member = termId ? await resolveMemberContext(actor.personId, termId) : null;
   return runCommand(actor, (ctx) =>
     setBoosterTarget(ctx, { personId: actor.personId, ...input }, { member, settings }),
@@ -280,15 +264,8 @@ export async function createSpecialBadgeAs(
   actor: Actor & { personId: string },
   input: SpecialBadgeInput,
 ): Promise<{ id: string }> {
-  let termId: string | null = null;
-  if (input.specialOccasionId) {
-    termId = (await getOccasion(input.specialOccasionId))?.termId ?? null;
-  } else if (input.specialChallengeId) {
-    termId = (await findChallenge(input.specialChallengeId))?.termId ?? null;
-  }
-  if (!termId) {
-    throw new DomainError(t("T-675"));
-  }
+  const { specialOccasionId: occasionId, specialChallengeId: challengeId } = input;
+  const termId = requireFound(await targetTermId({ occasionId, challengeId }), t("T-675"));
   return runCommand(actor, (ctx) => createSpecialBadge(ctx, input, { termId }));
 }
 

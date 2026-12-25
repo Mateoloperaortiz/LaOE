@@ -9,7 +9,6 @@ import { DomainError } from "@/shared/lib/errors";
 import { asScopeId } from "@/shared/lib/scope-id";
 import { checkIn, occasion } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
-import { lockParticipationBatch } from "./batch-lock";
 import {
   type AttendanceExtent,
   type AttendanceList,
@@ -29,6 +28,7 @@ import {
   statusForDecision,
 } from "./check-in-pure";
 import { AlreadyCheckedIn, checkInStatusLabel, transitionCheckIn } from "./check-in-transition";
+import { lockParticipationBatch, lockTermIfOpen } from "./locks";
 import type { GamificationSettings, MemberContext } from "./member-context";
 import { type OccasionRow, occasionStateError } from "./occasions";
 import { verifyRotatingCode } from "./rotating-code-pure";
@@ -144,19 +144,6 @@ export type SelfCheckInResult =
   | { ok: false; reason: SelfCheckInDenial; opensAt?: Date; message?: string }
   | { ok: false; reason: "ALREADY"; existing: CheckInRow };
 
-/** Toma el término si sus puntos siguen abiertos: haberlos cerrado es un dato del motivo, no un error. */
-async function lockTermIfOpen(ctx: CommandContext, termId: string): Promise<boolean> {
-  try {
-    await lockOpenTermPoints(ctx.tx, termId);
-    return true;
-  } catch (error) {
-    if (error instanceof DomainError && error.message === t("T-629")) {
-      return false;
-    }
-    throw error;
-  }
-}
-
 function rotatingCodeDenial(
   row: OccasionRow,
   code: string,
@@ -193,7 +180,7 @@ export async function checkInSelf(
   if (closed) {
     return { ok: false, reason: closed };
   }
-  const termClosed = !(await lockTermIfOpen(ctx, observed.termId));
+  const termClosed = !(await lockTermIfOpen(ctx.tx, observed.termId));
   // El estado se vuelve a leer con la ocasión tomada. Con el término cerrado no se toma: nada se escribe.
   const row = termClosed ? observed : await lockOccasion(ctx, observed);
   const denial = selfCheckInEligibilityDenial({

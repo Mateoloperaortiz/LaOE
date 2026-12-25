@@ -18,7 +18,7 @@ import {
 import type { CompetitionActor } from "./access";
 import { marketState, settleParimutuel } from "./betting-pure";
 import { lockAfterFailure, teamCodeMatches } from "./codes-pure";
-import { idField, openCompetition, writableCompetition } from "./command-scope";
+import { idField, inCompetition, openCompetition, writableCompetition } from "./command-scope";
 import { HUB_TERMS_VERSION, HubBetError, type HubSession } from "./hub-pure";
 
 // Apuestas de The Games (ADR-091): puntos virtuales en un libro propio, cuyo saldo suma a la tabla
@@ -31,9 +31,7 @@ async function lockedMarket(ctx: CommandContext, competitionId: string, marketId
     ctx.tx
       .select()
       .from(competitionMarket)
-      .where(
-        and(eq(competitionMarket.id, marketId), eq(competitionMarket.competitionId, competitionId)),
-      )
+      .where(inCompetition(competitionMarket, competitionId, marketId))
       .for("update"),
     t("T-2764"),
   );
@@ -257,8 +255,7 @@ export async function placeBet(
       .from(competitionTeam)
       .where(
         and(
-          eq(competitionTeam.id, input.teamId),
-          eq(competitionTeam.competitionId, competitionId),
+          inCompetition(competitionTeam, competitionId, input.teamId),
           eq(competitionTeam.status, "ACTIVE"),
         ),
       )
@@ -390,8 +387,7 @@ export async function placeHubBet(
     .from(competitionTeam)
     .where(
       and(
-        eq(competitionTeam.id, session.teamId),
-        eq(competitionTeam.competitionId, session.competitionId),
+        inCompetition(competitionTeam, session.competitionId, session.teamId),
         eq(competitionTeam.status, "ACTIVE"),
       ),
     )
@@ -444,16 +440,7 @@ async function settle(
   if (settlement.length > 0) {
     await ctx.tx
       .insert(competitionCreditEntry)
-      .values(
-        settlement.map((item) => ({
-          competitionId,
-          teamId: item.teamId,
-          kind: item.kind,
-          amount: item.amount,
-          betId: item.betId,
-          createdById: actor.personId,
-        })),
-      )
+      .values(settlement.map((item) => ({ competitionId, ...item, createdById: actor.personId })))
       .onConflictDoNothing();
   }
   return settlement;

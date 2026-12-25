@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, gt, inArray, lte, or, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Page, type PageRequest, requireRow, writtenRow } from "@/db/rows";
+import { type Page, type PageRequest, requireFound, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { challengePublished, challengeRejected } from "@/domain-events/participation";
@@ -33,8 +33,8 @@ import {
 } from "../schema";
 import { audienceIncludes, challengeState, memberChallengeStatus } from "./gamification-pure";
 import { resolveMemberContext } from "./member-context";
-import type { RewardRow } from "./rewards";
-import { releaseReward } from "./rewards";
+import { nameOf } from "./person-names";
+import { extraPercent, type RewardBoosts, type RewardRow, releaseReward } from "./rewards";
 
 // Retos relámpago (ADR-067): el editor del admin escribe borradores; publicar congela formato,
 // público, premio, umbral, preguntas y ocasión. Las lecturas del miembro son proyecciones
@@ -332,18 +332,13 @@ export async function cancelChallenge(
   ctx: CommandContext,
   id: string,
   reason: string,
-  context: { caps: { daily: number; weekly: number } },
   now = new Date(),
 ): Promise<{ released: number; granted: number }> {
-  void context;
   const row = await lockChallenge(ctx, id);
   if (row.status === "CANCELLED") {
     throw new DomainError(t("T-676", { estado: tList("T-2511")[4] }));
   }
-  const cleanReason = reason.trim();
-  if (!cleanReason) {
-    throw new DomainError(t("T-2564"), "reason");
-  }
+  const cleanReason = requireFound(reason.trim(), t("T-2564"), "reason");
   const pending = await ctx.tx
     .select()
     .from(challengeParticipation)
@@ -556,7 +551,7 @@ export async function listParticipantRows(
   return rows.map((row) => ({
     ...row,
     personId: row.participation.personId,
-    personName: people.get(row.participation.personId)?.fullName?.trim() ?? "",
+    personName: nameOf(people, row.participation.personId),
     files: filesByParticipation.get(row.participation.id) ?? [],
   }));
 }
@@ -617,8 +612,8 @@ export async function findTargetedBooster(
   exec: Executor,
   personId: string,
   target: BoostTarget,
-  now = new Date(),
-): Promise<{ id: string; kind: BoosterKind } | null> {
+  now: Date,
+): Promise<RewardBoosts["booster"]> {
   const [row] = await exec
     .select({ id: boosterItem.id, kind: boosterItem.kind })
     .from(boosterItem)
@@ -636,32 +631,47 @@ export async function findTargetedBooster(
   return row ?? null;
 }
 
+export function campaignIsLive(now: Date): SQL | undefined {
+  const { status, startsAt, endsAt } = boostCampaign;
+  return and(eq(status, "ACTIVE"), lte(startsAt, now), gt(endsAt, now));
+}
+
 /** Campaña vigente de mayor porcentaje sobre el objetivo. */
 export async function activeCampaignFor(
   exec: Executor,
   target: BoostTarget,
-  now = new Date(),
-): Promise<{ id: string; percent: CampaignPercent; endsAt: Date } | null> {
+  now: Date,
+): Promise<RewardBoosts["campaign"]> {
   const rows = await exec
-    .select({ id: boostCampaign.id, percent: boostCampaign.percent, endsAt: boostCampaign.endsAt })
+    .select({ id: boostCampaign.id, percent: boostCampaign.percent })
     .from(boostCampaign)
     .where(
       and(
-        eq(boostCampaign.status, "ACTIVE"),
-        lte(boostCampaign.startsAt, now),
-        gt(boostCampaign.endsAt, now),
+        campaignIsLive(now),
         "challengeId" in target
           ? eq(boostCampaign.challengeId, target.challengeId)
           : eq(boostCampaign.occasionId, target.occasionId),
       ),
     );
-  let best: { id: string; percent: CampaignPercent; endsAt: Date } | null = null;
-  for (const row of rows) {
-    if (!best || row.percent > best.percent) {
-      best = { id: row.id, percent: row.percent as CampaignPercent, endsAt: row.endsAt };
-    }
-  }
-  return best;
+  const [best] = rows.sort((a, b) => b.percent - a.percent);
+  return best ? { ...best, percent: best.percent as CampaignPercent } : null;
+}
+
+/**
+ * Solo lo apuntado al reto: un booster o campaña sobre la ocasión potencia el premio de la
+ * asistencia, no el del reto. En serie: la conexión de una transacción es una sola.
+ */
+export async function challengeBoosts(
+  exec: Executor,
+  personId: string,
+  challengeId: string,
+  now: Date,
+): Promise<RewardBoosts> {
+  const target = { challengeId };
+  return {
+    booster: await findTargetedBooster(exec, personId, target, now),
+    campaign: await activeCampaignFor(exec, target, now),
+  };
 }
 
 // Lecturas del miembro: proyecciones explícitas; correctIndex solo cuando el reto cerró.
@@ -745,9 +755,7 @@ type MemberReadRow = Awaited<ReturnType<typeof memberSelect>>[number];
 
 /** El premio guardado en su forma de entrega, para el replay idempotente y el detalle del reto. */
 export function breakdownOf(row: RewardRow): RewardBreakdown {
-  const extraRequested = Math.floor(
-    (row.basePoints * Math.min(row.personalPercent + row.campaignPercent, 100)) / 100,
-  );
+  const extraRequested = Math.floor((row.basePoints * extraPercent(row)) / 100);
   return {
     base: row.basePoints,
     personalPercent: row.personalPercent as RewardBreakdown["personalPercent"],
@@ -824,9 +832,7 @@ async function campaignPercentsFor(
     .from(boostCampaign)
     .where(
       and(
-        eq(boostCampaign.status, "ACTIVE"),
-        lte(boostCampaign.startsAt, now),
-        gt(boostCampaign.endsAt, now),
+        campaignIsLive(now),
         occasionIds.length > 0
           ? or(
               inArray(boostCampaign.challengeId, challengeIds),

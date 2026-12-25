@@ -3,10 +3,13 @@ import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { type boosterItem, type checkIn, reward } from "../schema";
 import { activeCampaignFor, findTargetedBooster } from "./challenges";
-import { boosterPercent, isVoluntaryOccasion } from "./gamification-pure";
+import { isVoluntaryOccasion } from "./gamification-pure";
 import type { GamificationSettings } from "./member-context";
 import type { OccasionRow } from "./occasions";
 import {
+  boostValues,
+  type ExtraPercents,
+  extraReason,
   grantReward,
   type ReserveRewardInput,
   releaseReward,
@@ -53,8 +56,7 @@ export async function applyCheckInBoost(
   // (el booster quedó RESERVED y `findTargetedBooster` solo mira los AVAILABLE).
   if (existing?.status === "RESERVED") {
     if (outcome === "APPROVED") {
-      const percent = existing.personalPercent + existing.campaignPercent;
-      await grantReward(ctx, existing.id, boostReasons(row, percent), now);
+      await grantReward(ctx, existing.id, boostReasons(row, existing), now);
     }
     return;
   }
@@ -65,7 +67,7 @@ export async function applyCheckInBoost(
   if (!reserveInput) {
     return;
   }
-  const reasons = boostReasons(row, reserveInput.personalPercent + reserveInput.campaignPercent);
+  const reasons = boostReasons(row, reserveInput);
   const { caps } = context.settings;
   if (outcome === "APPROVED" && existing) {
     // Reaprobación tras un rechazo: el unique por checkInId no admite otra fila.
@@ -94,11 +96,9 @@ async function undoBoost(
   }
 }
 
-function boostReasons(occasion: OccasionRow, percent: number): { base: string; extra: string } {
-  return {
-    base: "",
-    extra: t("T-2470", { porcentaje: Math.min(percent, 100), origen: occasion.title }),
-  };
+// La base no lleva motivo: la acredita la asistencia con el suyo.
+function boostReasons(occasion: OccasionRow, percents: ExtraPercents) {
+  return { base: "", extra: extraReason(percents, occasion.title) };
 }
 
 /** El extra que le toca a la asistencia por su booster o por la campaña, o `null` si no hay. */
@@ -125,11 +125,8 @@ async function findBoost(
     source: "CHECKIN",
     checkInId: current.id,
     base: row.points,
-    boosterItemId: booster?.id ?? null,
     expectedTarget: target,
-    personalPercent: booster ? boosterPercent(booster.kind) : 0,
-    campaignId: campaign?.id ?? null,
-    campaignPercent: campaign?.percent ?? 0,
+    ...boostValues({ booster, campaign }),
     now,
   };
 }

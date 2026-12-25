@@ -1,6 +1,6 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { writtenRow } from "@/db/rows";
+import { requireFound, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { listActiveMemberRefs } from "@/modules/people";
 import { t } from "@/shared/copy";
@@ -218,10 +218,7 @@ export async function adjustRequirement(
   ctx: CommandContext,
   input: AdjustRequirementInput,
 ): Promise<{ id: string }> {
-  const reason = input.reason.trim();
-  if (!reason) {
-    throw new DomainError(t("T-628"), "reason");
-  }
+  const reason = requireFound(input.reason.trim(), t("T-628"), "reason");
   if (!Number.isInteger(input.requiredOrdinary) || input.requiredOrdinary < 0) {
     throw new DomainError(t("T-260"), "requiredOrdinary");
   }

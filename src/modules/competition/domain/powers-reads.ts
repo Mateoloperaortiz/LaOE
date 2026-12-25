@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import type { Executor } from "@/db/tx";
 import {
   competition,
   competitionBase,
@@ -41,6 +42,27 @@ async function finishedDaysOf(competitionId: string) {
     .from(competitionRotation)
     .where(eq(competitionRotation.competitionId, competitionId));
   return finishedDays(row?.status ?? "LIVE", rotations);
+}
+
+/** Los poderes activos de unos equipos en una rotación, en el orden en que se recibieron. */
+export function activePowerUses(exec: Executor, rotationId: string, teamIds: string[]) {
+  return exec
+    .select({
+      id: competitionPowerUse.id,
+      teamId: competitionPowerUse.teamId,
+      power: competitionPowerGrant.power,
+      receivedAt: competitionPowerUse.createdAt,
+    })
+    .from(competitionPowerUse)
+    .innerJoin(competitionPowerGrant, eq(competitionPowerGrant.id, competitionPowerUse.grantId))
+    .where(
+      and(
+        eq(competitionPowerUse.rotationId, rotationId),
+        eq(competitionPowerUse.status, "ACTIVE"),
+        inArray(competitionPowerUse.teamId, teamIds),
+      ),
+    )
+    .orderBy(asc(competitionPowerUse.createdAt), asc(competitionPowerUse.id));
 }
 
 /** El efecto de cada uso en el resultado vigente de su base, si ya lo hay. */
@@ -120,23 +142,7 @@ export async function judgePowers(
   if (matchups.length === 0) return new Map();
   const db = getDb();
   const teamIds = matchups.flatMap((matchup) => [matchup.teamAId, matchup.teamBId]);
-  const uses = await db
-    .select({
-      id: competitionPowerUse.id,
-      teamId: competitionPowerUse.teamId,
-      power: competitionPowerGrant.power,
-      receivedAt: competitionPowerUse.createdAt,
-    })
-    .from(competitionPowerUse)
-    .innerJoin(competitionPowerGrant, eq(competitionPowerGrant.id, competitionPowerUse.grantId))
-    .where(
-      and(
-        eq(competitionPowerUse.rotationId, rotation.id),
-        eq(competitionPowerUse.status, "ACTIVE"),
-        inArray(competitionPowerUse.teamId, teamIds),
-      ),
-    )
-    .orderBy(asc(competitionPowerUse.createdAt), asc(competitionPowerUse.id));
+  const uses = await activePowerUses(db, rotation.id, teamIds);
   const delivered = await db
     .select({
       id: competitionPowerGrant.id,

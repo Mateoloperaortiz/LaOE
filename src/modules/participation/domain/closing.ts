@@ -10,7 +10,7 @@ import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import type { CommitteeStanding } from "../committee-ranking-types";
-import type { GamerRankingMetric } from "../gamer-types";
+import type { GamerRankingMetric, GamerStanding } from "../gamer-types";
 import type { PresenceRecognitionSnapshot } from "../presence-types";
 import { checkIn, occasion, pointEntry, termStanding } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
@@ -92,6 +92,14 @@ async function termTotals(exec: Executor, termId: string) {
   };
 }
 
+const gamerPosition = (item: GamerStanding) => ({
+  personId: item.personId,
+  rank: item.rank,
+  points: item.points,
+  participations: item.participations,
+  activeDays: item.activeDays,
+});
+
 /** Agregados definitivos, dentro de la transacción que mantiene el término bloqueado. */
 export async function buildStanding(
   termId: string,
@@ -143,12 +151,8 @@ export async function buildStanding(
     topNew: top(newMembers),
     topVeteran: top(veterans),
     topGamer: gamers.slice(0, TOP_SIZE).map((item) => ({
-      rank: item.rank,
-      personId: item.personId,
+      ...gamerPosition(item),
       name: item.anonymized ? t("T-223") : item.name,
-      points: item.points,
-      participations: item.participations,
-      activeDays: item.activeDays,
     })),
     topCommittees: committeeRanking.map((item) => ({
       ...item.row,
@@ -164,13 +168,7 @@ export async function buildStanding(
       gamerParticipations: gamers.reduce((sum, item) => sum + item.participations, 0),
       gamerPlayers: gamers.length,
       gamerRankingMetric: "POINTS",
-      gamerPositions: gamers.map((item) => ({
-        personId: item.personId,
-        rank: item.rank,
-        points: item.points,
-        participations: item.participations,
-        activeDays: item.activeDays,
-      })),
+      gamerPositions: gamers.map(gamerPosition),
       ...(context.presenceRecognitions
         ? { presenceRecognitions: context.presenceRecognitions }
         : {}),

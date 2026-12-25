@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, type Column, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { requireRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
@@ -16,6 +16,26 @@ export const dayField = z.coerce
   .int()
   .pipe(z.union([z.literal(1), z.literal(2)]));
 export const idField = z.string().trim().min(1);
+
+/** La fila `id`, solo si es de la competencia: una ajena se responde como inexistente. */
+export function inCompetition(
+  table: { id: Column; competitionId: Column },
+  competitionId: string,
+  id: string,
+) {
+  return and(eq(table.id, id), eq(table.competitionId, competitionId));
+}
+
+export async function ownedTeam(ctx: CommandContext, competitionId: string, teamId: string) {
+  return requireRow(
+    ctx.tx
+      .select()
+      .from(competitionTeam)
+      .where(inCompetition(competitionTeam, competitionId, teamId))
+      .limit(1),
+    t("T-2764"),
+  );
+}
 
 /** Bloquea la competencia sin mirar su estado. */
 export async function lockedCompetition(ctx: CommandContext, competitionId: string) {

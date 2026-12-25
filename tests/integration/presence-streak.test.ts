@@ -15,7 +15,7 @@ import {
   listPresenceHistoryFor,
   loadGamificationSettings,
 } from "@/modules/participation";
-import { lockParticipationBatch } from "@/modules/participation/domain/batch-lock";
+import { lockParticipationBatch } from "@/modules/participation/domain/locks";
 import { reconcilePresenceBonuses } from "@/modules/participation/domain/presence-streak";
 import { checkIn, pointEntry, presenceBonus } from "@/modules/participation/schema";
 import { changeMembershipStatus, endMembership } from "@/modules/people";

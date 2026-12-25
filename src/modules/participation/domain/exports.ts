@@ -21,6 +21,7 @@ import type {
   CheckInSource,
   CheckInStatus,
 } from "./check-in-pure";
+import { contactOf, nameOf } from "./person-names";
 import { getPresenceStreak } from "./presence-streak";
 
 /** Reconocimientos propios: no incluye clasificaciones ni nombres de otras personas. */
@@ -41,15 +42,6 @@ export async function listPresenceHistoryFor(personId: string) {
 }
 
 // Lecturas planas para los exportes CSV (ADR-035): con nombre y correo, solo para ADMIN.
-
-type People = Awaited<ReturnType<typeof getPeopleByIds>>;
-
-const nameOf = (people: People, id: string) => people.get(id)?.fullName.trim() ?? "";
-
-const contactOf = (people: People, id: string) => ({
-  personName: nameOf(people, id),
-  email: people.get(id)?.email ?? "",
-});
 
 export interface CheckInExportRow {
   id: string;
@@ -106,17 +98,10 @@ export async function listCheckInsForExport(
     db.$count(checkIn, where),
   );
   const people = await getPeopleByIds(rows.map((item) => item.row.personId));
-  const mapped = rows.map((item) => ({
-    id: item.row.id,
-    ...contactOf(people, item.row.personId),
-    occasionTitle: item.occasionTitle,
-    occasionId: item.row.occasionId,
-    at: item.row.at,
-    source: item.row.source,
-    status: item.row.status,
-    attendanceExtent: item.row.attendanceExtent,
-    attendanceList: item.row.attendanceList,
-    reason: item.row.reason,
+  const mapped = rows.map(({ row, occasionTitle }) => ({
+    ...row,
+    ...contactOf(people, row.personId),
+    occasionTitle,
   }));
   return { rows: mapped, total };
 }
@@ -227,15 +212,12 @@ export async function listAchievementsForExport(
     db.$count(achievement, where),
   );
   const people = await getPeopleByIds(rows.map((item) => item.achievement.personId));
-  const mapped = rows.map((item) => ({
-    id: item.achievement.id,
-    ...contactOf(people, item.achievement.personId),
-    badgeCode: item.badge.code,
-    badgeName: item.badge.name,
-    level: item.badge.level,
-    unlockedAt: item.achievement.unlockedAt,
-    historical: item.achievement.historical,
-    revokedAt: item.achievement.revokedAt,
+  const mapped = rows.map(({ achievement: row, badge }) => ({
+    ...row,
+    ...contactOf(people, row.personId),
+    badgeCode: badge.code,
+    badgeName: badge.name,
+    level: badge.level,
   }));
   return { rows: mapped, total };
 }

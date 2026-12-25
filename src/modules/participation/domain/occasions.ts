@@ -2,7 +2,14 @@ import { and, asc, desc, eq, gte, ilike, inArray, lt, ne, or, sql } from "drizzl
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
+import {
+  type Page,
+  type PageRequest,
+  readPage,
+  requireFound,
+  requireRow,
+  writtenRow,
+} from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { occasionCancelled, occasionClosed, scoreRecompute } from "@/domain-events/participation";
@@ -11,7 +18,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { occasion, occasionKind, sportMatchBoard, sportScoreMode } from "../schema";
-import { lockParticipationBatch } from "./batch-lock";
+import { lockParticipationBatch } from "./locks";
 import {
   ASSEMBLY_KINDS,
   canOpenOccasion,
@@ -247,14 +254,10 @@ export async function createOccasion(
       });
       return row;
     } catch (error) {
-      const domain = boardElectionError(error);
-      if (domain) {
-        throw domain;
-      }
       if (isUniqueViolation(error, "occasion_public_id_unique") && attempt < 2) {
         continue;
       }
-      throw error;
+      throw boardElectionError(error) ?? error;
     }
   }
   throw new Error("No se pudo asignar un publicId");
@@ -415,10 +418,7 @@ export async function cancelOccasion(
   now = new Date(),
 ): Promise<OccasionRow> {
   const before = await transition(ctx, id, "CANCELLED");
-  const cancelReason = reason.trim();
-  if (!cancelReason) {
-    throw new DomainError(t("T-609"), "reason");
-  }
+  const cancelReason = requireFound(reason.trim(), t("T-609"), "reason");
   await ctx.tx
     .update(occasion)
     .set({ status: "CANCELLED", cancelReason })

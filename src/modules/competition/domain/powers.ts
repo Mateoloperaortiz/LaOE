@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, ne, notExists, or, sql } from "drizzle-orm";
+import { and, asc, eq, ne, notExists, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isUniqueViolation } from "@/db/errors";
 import { requireFound, requireRow, writtenRow } from "@/db/rows";
@@ -9,19 +9,20 @@ import {
   competitionMatchup,
   competitionPowerGrant,
   competitionPowerUse,
-  competitionResult,
   competitionTeam,
 } from "../schema";
 import { assertCanRecordAt, type CompetitionActor } from "./access";
 import {
   dayField,
   idField,
+  inCompetition,
   openCompetition,
+  ownedTeam,
   sheetTeams,
   writableCompetition,
 } from "./command-scope";
 import { dayName, powerName } from "./labels";
-import { lockedMatchup, rescoreMatchup } from "./play";
+import { currentResult, lockedMatchup, rescoreMatchup } from "./play";
 import {
   checkGrantLimits,
   MAX_POWERS_TEXT,
@@ -131,27 +132,12 @@ export async function addPowerGrant(
 ): Promise<{ id: string }> {
   await openCompetition(ctx, actor, competitionId);
   const input = addPowerInputSchema.parse(raw);
-  const team = await requireRow(
-    ctx.tx
-      .select({ number: competitionTeam.number, name: competitionTeam.name })
-      .from(competitionTeam)
-      .where(
-        and(eq(competitionTeam.id, input.teamId), eq(competitionTeam.competitionId, competitionId)),
-      )
-      .limit(1),
-    t("T-2764"),
-  );
+  const team = await ownedTeam(ctx, competitionId, input.teamId);
   const label = `${team.number} ${team.name}`;
   const [problem] = checkGrantLimits(await activeGrants(ctx, competitionId, input.teamId), [
     { teamId: input.teamId, day: input.day },
   ]);
-  if (problem) {
-    throw new DomainError(
-      problem.kind === "TEAM_TOTAL"
-        ? t("T-3073", { equipo: label })
-        : t("T-3074", { equipo: label, dia: dayName(problem.day) }),
-    );
-  }
+  if (problem) throw new DomainError(describeProblem({ ...problem, team: label }));
   const row = await writtenRow(
     ctx.tx
       .insert(competitionPowerGrant)
@@ -242,12 +228,7 @@ export async function voidPowerGrant(
     ctx.tx
       .select()
       .from(competitionPowerGrant)
-      .where(
-        and(
-          eq(competitionPowerGrant.id, input.grantId),
-          eq(competitionPowerGrant.competitionId, competitionId),
-        ),
-      )
+      .where(inCompetition(competitionPowerGrant, competitionId, input.grantId))
       .for("update"),
     t("T-2764"),
   );
@@ -280,16 +261,6 @@ const declarePowerInputSchema = z.object({
   power: z.enum(POWER_TYPES),
 });
 export type DeclarePowerInput = z.input<typeof declarePowerInputSchema>;
-
-/** Si el enfrentamiento ya tiene un resultado vigente. */
-async function hasResult(ctx: CommandContext, matchupId: string): Promise<boolean> {
-  const [row] = await ctx.tx
-    .select({ id: competitionResult.id })
-    .from(competitionResult)
-    .where(and(eq(competitionResult.matchupId, matchupId), isNull(competitionResult.supersededAt)))
-    .limit(1);
-  return row !== undefined;
-}
 
 /** La tarjeta entregada y sin usar más antigua de un equipo para ese poder y esa jornada. */
 async function lockAvailableGrant(
@@ -394,7 +365,7 @@ export async function declarePower(
   if (rotation.status === "PENDING" || (!operator && rotation.status !== "ACTIVE")) {
     throw new DomainError(t("T-3051"));
   }
-  if (matchup.startedAt || (await hasResult(ctx, matchup.id))) {
+  if (matchup.startedAt || (await currentResult(ctx, matchup.id))) {
     throw new DomainError(t("T-3050"));
   }
   const grant = requireFound(
@@ -457,12 +428,7 @@ export async function revertPowerUse(
     ctx.tx
       .select()
       .from(competitionPowerUse)
-      .where(
-        and(
-          eq(competitionPowerUse.id, input.useId),
-          eq(competitionPowerUse.competitionId, competitionId),
-        ),
-      )
+      .where(inCompetition(competitionPowerUse, competitionId, input.useId))
       .limit(1),
     t("T-2764"),
   );
@@ -485,7 +451,7 @@ export async function revertPowerUse(
     t("T-2764"),
   );
   const { matchup } = await lockedMatchup(ctx, competitionId, found.id);
-  const withResult = await hasResult(ctx, matchup.id);
+  const withResult = (await currentResult(ctx, matchup.id)) !== undefined;
   const started = matchup.startedAt !== null || withResult;
   if (started && !operator) throw new DomainError(t("T-3056"));
   const reason = revertReason(input.reason, started);

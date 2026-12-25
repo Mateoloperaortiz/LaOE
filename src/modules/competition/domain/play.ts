@@ -9,16 +9,22 @@ import {
   competitionMarket,
   competitionMatchup,
   competitionPointEntry,
-  competitionPowerGrant,
   competitionPowerUse,
   competitionResult,
   competitionRotation,
   competitionTeam,
 } from "../schema";
 import { assertCanRecordAt, type CompetitionActor } from "./access";
-import { dayField, idField, openCompetition, writableCompetition } from "./command-scope";
+import {
+  dayField,
+  idField,
+  inCompetition,
+  openCompetition,
+  writableCompetition,
+} from "./command-scope";
 import { powerName } from "./labels";
 import { type PowerUseInput, resolvePowers } from "./powers-pure";
+import { activePowerUses } from "./powers-reads";
 import { scheduleRows } from "./reads";
 import {
   type Day,
@@ -307,12 +313,7 @@ async function ownedRotation(ctx: CommandContext, competitionId: string, rotatio
     ctx.tx
       .select()
       .from(competitionRotation)
-      .where(
-        and(
-          eq(competitionRotation.id, rotationId),
-          eq(competitionRotation.competitionId, competitionId),
-        ),
-      )
+      .where(inCompetition(competitionRotation, competitionId, rotationId))
       .for("update"),
     t("T-2764"),
   );
@@ -483,6 +484,15 @@ export async function lockedMatchup(ctx: CommandContext, competitionId: string, 
 
 type LockedMatchup = Awaited<ReturnType<typeof lockedMatchup>>;
 
+export async function currentResult(ctx: CommandContext, matchupId: string) {
+  const [row] = await ctx.tx
+    .select()
+    .from(competitionResult)
+    .where(and(eq(competitionResult.matchupId, matchupId), isNull(competitionResult.supersededAt)))
+    .limit(1);
+  return row;
+}
+
 /** Reemplaza el resultado vigente, si lo hay, y revierte sus filas del libro. */
 async function supersede(
   ctx: CommandContext,
@@ -523,28 +533,13 @@ async function supersede(
   return current;
 }
 
-/** Los poderes activos de un enfrentamiento, con su lado, en el orden en que se recibieron las
- *  tarjetas. */
+/** Los poderes activos de un enfrentamiento, con su lado. */
 async function matchupPowerUses(
   ctx: CommandContext,
   matchup: { rotationId: string; teamAId: string; teamBId: string },
 ): Promise<PowerUseInput[]> {
-  const rows = await ctx.tx
-    .select({
-      id: competitionPowerUse.id,
-      teamId: competitionPowerUse.teamId,
-      power: competitionPowerGrant.power,
-    })
-    .from(competitionPowerUse)
-    .innerJoin(competitionPowerGrant, eq(competitionPowerGrant.id, competitionPowerUse.grantId))
-    .where(
-      and(
-        eq(competitionPowerUse.rotationId, matchup.rotationId),
-        eq(competitionPowerUse.status, "ACTIVE"),
-        inArray(competitionPowerUse.teamId, [matchup.teamAId, matchup.teamBId]),
-      ),
-    )
-    .orderBy(asc(competitionPowerUse.createdAt), asc(competitionPowerUse.id));
+  const teamIds = [matchup.teamAId, matchup.teamBId];
+  const rows = await activePowerUses(ctx.tx, matchup.rotationId, teamIds);
   return rows.map((row) => ({
     id: row.id,
     side: row.teamId === matchup.teamAId ? ("A" as const) : ("B" as const),
@@ -623,18 +618,10 @@ export async function recordResult(
       .set({ startedAt: now, startedById: actor.personId })
       .where(eq(competitionMatchup.id, matchup.id));
   }
-  const [current] = await ctx.tx
-    .select()
-    .from(competitionResult)
-    .where(and(eq(competitionResult.matchupId, matchup.id), isNull(competitionResult.supersededAt)))
-    .limit(1);
-  // Para el juez, repetirlo no hace nada (un doble toque), ni siquiera sobre las notas.
-  if (current && !operator) {
-    if (current.outcome === input.outcome) return { changed: false, resultId: current.id };
-    throw new DomainError(t("T-3200"));
-  }
-  if (current && current.outcome === input.outcome) {
-    if (current.notes !== input.notes) {
+  const current = await currentResult(ctx, matchup.id);
+  if (current?.outcome === input.outcome) {
+    // Para el juez, repetirlo no hace nada (un doble toque), ni siquiera sobre las notas.
+    if (operator && current.notes !== input.notes) {
       await ctx.tx
         .update(competitionResult)
         .set({ notes: input.notes })
@@ -642,6 +629,7 @@ export async function recordResult(
     }
     return { changed: false, resultId: current.id };
   }
+  if (current && !operator) throw new DomainError(t("T-3200"));
   const previous = await supersede(ctx, actor, competitionId, matchup.id, t("T-2794"), now);
   const written = await writeResult(ctx, actor, competitionId, locked, input.outcome, input.notes);
   await ctx.audit({
