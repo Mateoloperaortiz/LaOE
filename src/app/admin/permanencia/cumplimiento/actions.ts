@@ -13,7 +13,7 @@ import {
   requestRecomputeAs,
 } from "@/modules/permanence";
 import { t } from "@/shared/copy";
-import { parseBonusTotal } from "./bonus-input";
+import { type BonusState, parseBonusTotal } from "./bonus-input";
 
 const PATH = "/admin/permanencia/cumplimiento";
 
@@ -21,9 +21,9 @@ export async function grantBonusAction(
   termId: string,
   personId: string,
   filter: string,
-  _previous: { error: string; refresh?: boolean } | null,
+  _previous: BonusState,
   formData: FormData,
-): Promise<{ error: string; refresh?: boolean }> {
+): Promise<BonusState> {
   const back = withQuery(PATH, { termId, filtro: filter });
   const actor = await requireAdminContext(back);
   const parsed = permanenceBonusInputSchema.safeParse({

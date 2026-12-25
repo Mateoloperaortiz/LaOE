@@ -5,7 +5,7 @@ import { type Page, type PageRequest, readPage } from "@/db/rows";
 import { listTermRoster } from "@/modules/people";
 import { permanenceRule, workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { loadCommitteeNames, loadPersonNames } from "./names";
-import { groupParamsSchema, WORK_GROUP_KINDS } from "./params";
+import { groupParamsSchema, WORK_GROUP_KINDS, type WorkGroupKind } from "./params";
 import type { Evaluation } from "./permanence-types";
 
 // Los grupos de trabajo (ADR-036): sus lecturas y los roles que se derivan de sus datos.
@@ -13,7 +13,7 @@ import type { Evaluation } from "./permanence-types";
 export interface GroupRef {
   id: string;
   name: string;
-  kind: (typeof workGroup.$inferSelect)["kind"];
+  kind: WorkGroupKind;
   code: string | null;
 }
 

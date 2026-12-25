@@ -252,11 +252,6 @@ export async function lockOpenTermPoints(
   return row;
 }
 
-/** Reserva el cierre antes de liquidar sus premios pendientes, sin estampar todavía el término. */
-export async function lockOpenTermForClosing(tx: Tx, termId: string): Promise<TermRow> {
-  return lockOpenTermPoints(tx, termId, "exclusive");
-}
-
 /** Estampa el cierre de puntos: desde ahí el ledger del término no acepta entradas. Sin reapertura. */
 export async function closeTermPoints(
   ctx: CommandContext,

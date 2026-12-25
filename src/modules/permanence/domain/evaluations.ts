@@ -10,8 +10,9 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { loadPermanenceConfig } from "./facts";
-import { type GroupRef, liveMembersOf } from "./group-reads";
+import { liveMembersOf } from "./group-reads";
 import { loadPersonNames } from "./names";
+import type { WorkGroupKind } from "./params";
 import { evaluationWindow } from "./permanence-pure";
 import { EVALUATIONS, type Evaluation } from "./permanence-types";
 import { requestRecompute } from "./recompute";
@@ -155,7 +156,7 @@ interface TrayMember {
 interface TrayGroup {
   id: string;
   name: string;
-  kind: GroupRef["kind"];
+  kind: WorkGroupKind;
   code: string | null;
   pending: number;
   members: TrayMember[];

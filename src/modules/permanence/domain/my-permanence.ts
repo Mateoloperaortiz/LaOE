@@ -2,8 +2,8 @@ import type { TermRow } from "@/modules/terms";
 import { countPendingFor } from "./evaluations";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
 import { listMyGroupRoles } from "./group-reads";
-import { computePerson, evaluationWindow, type Notice, noticesFor } from "./permanence-pure";
-import type { PermanenceConfig, PersonPermanence, TermLike } from "./permanence-types";
+import { computePerson, type Notice, noticesFor } from "./permanence-pure";
+import type { PersonPermanence, TermLike } from "./permanence-types";
 import { EMPTY_MANDATORY } from "./snapshot-pure";
 import { getSnapshot, snapshotToResult } from "./snapshots";
 
@@ -12,14 +12,11 @@ import { getSnapshot, snapshotToResult } from "./snapshots";
 
 interface PersonPermanenceView {
   term: TermLike;
-  config: PermanenceConfig;
   result: PersonPermanence;
   /** true cuando se calculó ahora; false cuando viene del snapshot congelado. */
   live: boolean;
   computedAt: Date;
   notices: Notice[];
-  /** La ventana de evaluación, para la bandeja del evaluador. */
-  window: { opensOn: string; open: boolean };
 }
 
 function emptyResult(personId: string): PersonPermanence {
@@ -66,11 +63,9 @@ export async function getPersonPermanence(
   });
   return {
     term: facts.term,
-    config: facts.config,
     result,
     live,
     computedAt: live ? now : (snapshot?.computedAt ?? now),
     notices,
-    window: evaluationWindow(facts.term, facts.config, now),
   };
 }
