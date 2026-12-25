@@ -79,7 +79,7 @@ export interface ClosingPersonRow {
   effective: PersonDecision;
 }
 
-interface ClosingSummary {
+export interface ClosingSummary {
   people: number;
   continues: number;
   probation: number;

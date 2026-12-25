@@ -144,7 +144,7 @@ export async function evaluateAs(
   return runCommand(actor, (ctx) => evaluate(ctx, input, context));
 }
 
-interface TrayMember {
+export interface TrayMember {
   personId: string;
   name: string;
   evaluation: Evaluation;

@@ -13,6 +13,7 @@ export {
   applyDecisions,
   CLOSING_FILTERS,
   type ClosingPersonRow,
+  type ClosingSummary,
   closeTermPermanenceAs,
   confirmAllProposedAs,
   confirmDecisionsAs,
@@ -23,6 +24,7 @@ export {
 } from "./domain/closing";
 export {
   COMPLIANCE_FILTERS,
+  type ComplianceRow,
   complianceSummary,
   listCompliance,
 } from "./domain/compliance";
@@ -42,6 +44,7 @@ export {
   evaluateAs,
   evaluationInputSchema,
   listEvaluationTray,
+  type TrayMember,
 } from "./domain/evaluations";
 export { loadPeopleFacts, loadPermanenceConfig, loadRules, loadTermFacts } from "./domain/facts";
 export {
@@ -57,6 +60,8 @@ export {
 export { FOLLOW_UP_KINDS, questionsFromText } from "./domain/follow-up-pure";
 export { applyMemberImportAs, previewMemberImport } from "./domain/group-import";
 export {
+  type GroupDetail,
+  type GroupMemberView,
   type GroupRef,
   getGroup,
   getGroupDetail,

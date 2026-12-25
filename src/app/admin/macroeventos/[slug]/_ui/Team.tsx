@@ -4,7 +4,8 @@ import { memberOptions } from "@/app/admin/_kit/members";
 import {
   EVALUATIONS,
   evaluationLabel,
-  type getGroupDetail,
+  type GroupDetail,
+  type GroupMemberView,
   teamAreaLabel,
 } from "@/modules/permanence";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -14,8 +15,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Areas } from "./Areas";
 import { type MacroContext, MacroForm, MemberSelect } from "./Fields";
 
-type Detail = NonNullable<Awaited<ReturnType<typeof getGroupDetail>>>;
-type Member = Detail["members"][number];
 type MemberRef = { personId: string; fullName: string };
 type Edition = { id: string; name: string };
 
@@ -42,7 +41,7 @@ function MissingGroup({
   );
 }
 
-function MemberActions({ context, member }: { context: MacroContext; member: Member }) {
+function MemberActions({ context, member }: { context: MacroContext; member: GroupMemberView }) {
   const removeLabel = tList("T-748")[1];
   const hidden = { personId: member.personId };
   return (
@@ -117,7 +116,7 @@ function MemberItem({
   closed,
 }: {
   context: MacroContext;
-  member: Member;
+  member: GroupMemberView;
   closed: boolean;
 }) {
   return (
@@ -169,7 +168,7 @@ function ConfigureForm({
   editions,
 }: {
   context: MacroContext;
-  detail: Detail;
+  detail: GroupDetail;
   members: MemberRef[];
   editions: Edition[];
 }) {
@@ -209,7 +208,7 @@ function ConfigureForm({
 
 type TeamProps = {
   context: MacroContext;
-  detail: Detail;
+  detail: GroupDetail;
   members: MemberRef[];
   editions: Edition[];
   closed: boolean;
@@ -251,7 +250,7 @@ export function Team({
   members,
   editions,
   closed,
-}: Omit<TeamProps, "detail"> & { detail: Detail | null }) {
+}: Omit<TeamProps, "detail"> & { detail: GroupDetail | null }) {
   const gap = context.area === "gap";
   if (!detail) return <MissingGroup context={context} gap={gap} closed={closed} />;
   const live = detail.members.filter((row) => !row.leftAt);

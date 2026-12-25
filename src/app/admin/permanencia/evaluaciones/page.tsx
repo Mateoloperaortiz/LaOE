@@ -4,7 +4,12 @@ import { requireEvaluator } from "@/app/_authz/group";
 import { single } from "@/app/_lib/search";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
-import { evaluationWindow, listEvaluationTray, loadPermanenceConfig } from "@/modules/permanence";
+import {
+  evaluationWindow,
+  listEvaluationTray,
+  loadPermanenceConfig,
+  type TrayMember,
+} from "@/modules/permanence";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
@@ -88,9 +93,7 @@ export default async function EvaluationsPage({
   );
 }
 
-type Member = Awaited<ReturnType<typeof listEvaluationTray>>[number]["members"][number];
-
-function EvaluatedMember({ member, children }: { member: Member; children: ReactNode }) {
+function EvaluatedMember({ member, children }: { member: TrayMember; children: ReactNode }) {
   return (
     <li className="flex min-w-0 flex-col gap-3 border-b border-borde py-4 last:border-b-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -115,7 +118,7 @@ function EvaluationForm({
 }: {
   groupId: string;
   termId: string;
-  member: Member;
+  member: TrayMember;
 }) {
   const [good, insufficient] = tList("T-167");
   const noteId = `nota-${groupId}-${member.personId}`;

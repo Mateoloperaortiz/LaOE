@@ -1,11 +1,9 @@
 import { StatCard } from "@/app/admin/_kit/StatCard";
-import type { listClosingRows } from "@/modules/permanence";
+import type { ClosingSummary } from "@/modules/permanence";
 import type { TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-
-export type ClosingSummary = Awaited<ReturnType<typeof listClosingRows>>["summary"];
 
 /** Por qué el cierre no se puede tocar: ya se aplicó o los puntos siguen abiertos. */
 export function ClosingStatus({ term, summary }: { term: TermRow; summary: ClosingSummary }) {

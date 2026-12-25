@@ -1,6 +1,6 @@
 import type { AvailabilityGroup } from "@/modules/availability";
 
-type GroupRef = Pick<AvailabilityGroup, "type" | "id">;
+export type GroupRef = Pick<AvailabilityGroup, "type" | "id">;
 
 export const groupParam = ({ type, id }: GroupRef): string => `${type}:${id}`;
 

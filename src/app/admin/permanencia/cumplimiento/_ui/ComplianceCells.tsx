@@ -1,12 +1,10 @@
 import { withQuery } from "@/app/_lib/search";
 import { complianceTone } from "@/app/admin/_kit/compliance-tone";
 import { statusLabel } from "@/modules/people/admin";
-import { complianceLabel, conditionLabel, type listCompliance } from "@/modules/permanence";
+import { type ComplianceRow, complianceLabel, conditionLabel } from "@/modules/permanence";
 import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-
-type ComplianceRow = Awaited<ReturnType<typeof listCompliance>>[number];
 
 /** Dar un bono a la persona de la fila, si se la evalúa. */
 export function BonusLink({ row, bonusHref }: { row: ComplianceRow; bonusHref: string }) {

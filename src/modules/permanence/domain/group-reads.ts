@@ -76,7 +76,7 @@ export interface GroupListRow extends WorkGroupRow {
   pending: number;
 }
 
-interface GroupMemberView {
+export interface GroupMemberView {
   personId: string;
   name: string;
   joinedAt: Date;
@@ -91,7 +91,7 @@ interface GroupMemberView {
   committees: string[];
 }
 
-interface GroupDetail {
+export interface GroupDetail {
   group: WorkGroupRow;
   leaderName: string;
   evaluators: Array<{ personId: string; name: string }>;

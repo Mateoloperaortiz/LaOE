@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { groupParam, parseGroup } from "@/app/_lib/group-param";
+import { type GroupRef, groupParam, parseGroup } from "@/app/_lib/group-param";
 import {
   closeMeetingPollAs,
   createMeetingPollAs,
@@ -19,7 +19,7 @@ import { link, type MobileCommand, rowsOr } from "./model";
 const path = "/app/disponibilidad";
 const meetingPath = `${path}/reuniones/`;
 
-const groupHref = (group: Parameters<typeof groupParam>[0]) =>
+const groupHref = (group: GroupRef) =>
   `${path}?${new URLSearchParams({ grupo: groupParam(group) })}`;
 function ownData(own: { slots: number[]; revision: string } | null) {
   return { slots: own?.slots ?? [], revision: own?.revision ?? "0" };

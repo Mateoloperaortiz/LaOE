@@ -1,5 +1,6 @@
 import {
   type ClosingPersonRow,
+  type ClosingSummary,
   COMMITTEE_DECISIONS,
   type DecisionKind,
   decisionLabel,
@@ -10,7 +11,6 @@ import { t, tList } from "@/shared/copy";
 import { LabeledControl } from "@/shared/ui/LabeledField";
 import { PanelForm } from "../../../_kit/PanelForm";
 import { applyAction, confirmAction, confirmAllAction } from "../actions";
-import type { ClosingSummary } from "./Summary";
 
 const controlClass = "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta";
 
