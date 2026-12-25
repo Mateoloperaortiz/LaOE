@@ -13,9 +13,9 @@ export async function loadCardDetails(personIds: string[], termId: string | null
   ]);
   const featured = enabled ? await listFeaturedBadgesFor(personIds) : null;
   return (personId: string) => ({
-    equipos: (teams?.get(personId) ?? []).map((item) => item.label),
-    insignias: recognitionBadges(recognitions?.get(personId)),
-    destacadas: (featured?.get(personId) ?? []).map(
+    teams: (teams?.get(personId) ?? []).map((item) => item.label),
+    recognitions: recognitionBadges(recognitions?.get(personId)),
+    featuredBadges: (featured?.get(personId) ?? []).map(
       (item) => `${item.name} · ${t("T-2482", { nivel: item.level })}`,
     ),
   });

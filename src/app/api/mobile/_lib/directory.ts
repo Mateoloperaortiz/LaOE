@@ -112,7 +112,7 @@ async function personRows({ rows, term }: Directory): Promise<MobileRow[]> {
     term?.id ?? null,
   );
   return rows.map((p) => {
-    const { equipos, insignias, destacadas } = detailsOf(p.personId);
+    const { teams, recognitions, featuredBadges } = detailsOf(p.personId);
     return {
       id: p.personId,
       title: p.fullName,
@@ -121,9 +121,9 @@ async function personRows({ rows, term }: Directory): Promise<MobileRow[]> {
       detail: [
         ...p.committees.map((c) => roleInCommittee(c, c.name)),
         ...p.appointments.map(appointmentLabel),
-        ...equipos,
-        ...insignias,
-        ...destacadas,
+        ...teams,
+        ...recognitions,
+        ...featuredBadges,
       ].join("\n"),
     };
   });

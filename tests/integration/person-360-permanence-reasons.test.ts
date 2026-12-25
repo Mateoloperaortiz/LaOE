@@ -47,7 +47,7 @@ async function decisionsShown(personId: string, termId: string): Promise<string[
     throw new Error("la pantalla no montó la pestaña de permanencia");
   }
   const drawn = await TabPermanencia(tab.props as Parameters<typeof TabPermanencia>[0]);
-  const block = elements(drawn).find((element) => element.props.titulo === decisionsTitle);
+  const block = elements(drawn).find((element) => element.props.title === decisionsTitle);
   return block
     ? elements(block)
         .filter((element) => element.type === "li")
