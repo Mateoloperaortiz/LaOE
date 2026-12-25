@@ -20,7 +20,7 @@ import { card, organization, pipeline, pipelineStage } from "../schema";
 import { addNote, addOrganizationNote } from "./interactions";
 import { assertInPipeline, type PipelineScope } from "./pipeline-scope";
 import { closedAtForStage } from "./pipelines-pure";
-import { createTask, openTaskForReason, taskInputSchema } from "./tasks";
+import { createTask, openTaskForReason, organizationNames, taskInputSchema } from "./tasks";
 
 // Tarjetas (02-crm.md, ADR-037): una persona o una organización avanzando por un pipeline. Mover es
 // un comando con interacción en el sujeto; llegar a una etapa ganada o perdida cierra la tarjeta;
@@ -80,6 +80,23 @@ interface BoardColumn {
   cards: CardView[];
 }
 
+function subjectOf(
+  row: CardRecord,
+  people: Awaited<ReturnType<typeof getPeopleByIds>>,
+  organizations: Map<string, string>,
+): Pick<CardView, "subjectName" | "subjectHref"> {
+  if (row.personId) {
+    return {
+      subjectName: people.get(row.personId)?.fullName ?? "",
+      subjectHref: `/admin/personas/${row.personId}`,
+    };
+  }
+  return {
+    subjectName: organizations.get(row.organizationId ?? "") ?? "",
+    subjectHref: `/admin/organizaciones/${row.organizationId}`,
+  };
+}
+
 async function decorate(rows: CardRecord[]): Promise<CardView[]> {
   if (rows.length === 0) {
     return [];
@@ -90,15 +107,7 @@ async function decorate(rows: CardRecord[]): Promise<CardView[]> {
       ...rows.flatMap((row) => (row.personId ? [row.personId] : [])),
       ...rows.flatMap((row) => (row.ownerId ? [row.ownerId] : [])),
     ]),
-    db
-      .select({ id: organization.id, name: organization.name })
-      .from(organization)
-      .where(
-        inArray(
-          organization.id,
-          rows.flatMap((row) => (row.organizationId ? [row.organizationId] : [])).concat("-"),
-        ),
-      ),
+    organizationNames(rows.flatMap((row) => (row.organizationId ? [row.organizationId] : []))),
     db
       .select()
       .from(pipeline)
@@ -109,7 +118,6 @@ async function decorate(rows: CardRecord[]): Promise<CardView[]> {
       .where(inArray(pipelineStage.id, [...new Set(rows.map((row) => row.stageId))])),
     rows.some((row) => row.editionId) ? listEditionOptions() : Promise.resolve([]),
   ]);
-  const orgById = new Map(organizations.map((row) => [row.id, row.name]));
   const pipelineById = new Map(pipelines.map((row) => [row.id, row]));
   const stageById = new Map(stages.map((row) => [row.id, row]));
   const editionById = new Map(editions.map((row) => [row.id, row.label]));
@@ -118,12 +126,7 @@ async function decorate(rows: CardRecord[]): Promise<CardView[]> {
     const own = pipelineById.get(row.pipelineId);
     return {
       ...row,
-      subjectName: row.personId
-        ? (people.get(row.personId)?.fullName ?? "")
-        : (orgById.get(row.organizationId ?? "") ?? ""),
-      subjectHref: row.personId
-        ? `/admin/personas/${row.personId}`
-        : `/admin/organizaciones/${row.organizationId}`,
+      ...subjectOf(row, people, organizations),
       editionName: row.editionId ? (editionById.get(row.editionId) ?? null) : null,
       ownerName: row.ownerId ? (people.get(row.ownerId)?.fullName ?? null) : null,
       pipelineName: own?.name ?? "",
@@ -161,8 +164,8 @@ export async function getBoard(pipelineId: string): Promise<BoardColumn[]> {
 }
 
 export async function getCard(id: string): Promise<CardView | null> {
-  const [row] = await getDb().select().from(card).where(eq(card.id, id)).limit(1);
-  return row ? ((await decorate([row]))[0] ?? null) : null;
+  const rows = await getDb().select().from(card).where(eq(card.id, id)).limit(1);
+  return (await decorate(rows))[0] ?? null;
 }
 
 export async function listCardsByPerson(personId: string): Promise<CardView[]> {
@@ -226,11 +229,9 @@ async function requirePipeline(ctx: CommandContext, pipelineId: string) {
 const isOpenStage = (stage: { isWon: boolean; isLost: boolean }) => !stage.isWon && !stage.isLost;
 
 /**
- * La primera etapa abierta del pipeline, o la primera si todas cierran, ya tomada con candado
- * compartido, el mismo de `moveCard` sobre su destino (ADR-118, ADR-122): guardar su marca espera a
- * que esta tarjeta confirme, y esta espera a una marca sin confirmar. Se toma solo la elegida, y
- * compartida: dos tarjetas nuevas no se esperan entre sí. Si mientras esperaba la etapa cambió de
- * marca o se borró, se elige de nuevo sobre lo ya confirmado.
+ * La primera etapa abierta, o la primera si todas cierran, tomada con el mismo candado compartido de
+ * `moveCard` (ADR-118, ADR-122): guardar su marca espera a esta tarjeta, y dos tarjetas nuevas no se
+ * esperan entre sí. Si mientras esperaba la etapa cambió de marca o se borró, se elige de nuevo.
  */
 async function firstStage(
   ctx: CommandContext,
@@ -263,6 +264,50 @@ interface CreateCardOptions {
   personStage?: string | null;
 }
 
+async function organizationName(
+  ctx: CommandContext,
+  organizationId: string,
+): Promise<string | undefined> {
+  const [row] = await ctx.tx
+    .select({ name: organization.name })
+    .from(organization)
+    .where(eq(organization.id, organizationId));
+  return row?.name;
+}
+
+/** El nombre del sujeto y, si es una persona, su etapa. */
+async function requireSubject(
+  ctx: CommandContext,
+  input: CardInput,
+  knownStage: string | null,
+): Promise<{ name: string; personStage: string | null }> {
+  if (input.personId) {
+    const who = await getPersonRecord(input.personId);
+    if (!who && !knownStage) {
+      throw new DomainError(t("T-032"), "personId");
+    }
+    return {
+      name: who ? `${who.firstName} ${who.lastName}`.trim() : "",
+      personStage: knownStage ?? who?.stage ?? null,
+    };
+  }
+  const name = input.organizationId ? await organizationName(ctx, input.organizationId) : "";
+  if (name === undefined) {
+    throw new DomainError(t("T-032"), "organizationId");
+  }
+  return { name, personStage: null };
+}
+
+/** Sin título propio, la tarjeta se llama como su sujeto, con la edición si es de una. */
+async function cardTitle(input: CardInput, subjectName: string): Promise<string> {
+  const title = input.title?.trim();
+  if (title) {
+    return title;
+  }
+  const edition = input.editionId ? await getEdition(input.editionId) : null;
+  return edition ? `${subjectName} · ${edition.name}` : subjectName;
+}
+
 async function insertCard(
   ctx: CommandContext,
   own: typeof pipeline.$inferSelect,
@@ -270,31 +315,8 @@ async function insertCard(
   input: CardInput,
   options: CreateCardOptions,
 ): Promise<{ id: string; created: boolean }> {
-  let title = input.title?.trim() ?? "";
-  let personStage = options.personStage ?? null;
-  if (input.personId) {
-    const who = await getPersonRecord(input.personId);
-    if (!who && !options.personStage) {
-      throw new DomainError(t("T-032"), "personId");
-    }
-    title ||= who ? `${who.firstName} ${who.lastName}`.trim() : "";
-    personStage ??= who?.stage ?? null;
-  } else if (input.organizationId) {
-    const [org] = await ctx.tx
-      .select({ name: organization.name })
-      .from(organization)
-      .where(eq(organization.id, input.organizationId));
-    if (!org) {
-      throw new DomainError(t("T-032"), "organizationId");
-    }
-    title ||= org.name;
-  }
-  if (input.editionId) {
-    const edition = await getEdition(input.editionId);
-    if (edition && !input.title) {
-      title = `${title} · ${edition.name}`;
-    }
-  }
+  const { name, personStage } = await requireSubject(ctx, input, options.personStage ?? null);
+  const title = await cardTitle(input, name);
   const values = {
     pipelineId: own.id,
     stageId: stage.id,
@@ -308,16 +330,14 @@ async function insertCard(
     closedAt: closedAtForStage(stage),
     createdById: ctx.actor.personId,
   };
-  const [row] = options.submissionId
-    ? await ctx.tx
-        .insert(card)
-        .values(values)
-        .onConflictDoNothing({
-          target: card.submissionId,
-          where: sql`${card.submissionId} is not null`,
-        })
-        .returning({ id: card.id })
-    : await ctx.tx.insert(card).values(values).returning({ id: card.id });
+  const [row] = await ctx.tx
+    .insert(card)
+    .values(values)
+    .onConflictDoNothing({
+      target: card.submissionId,
+      where: sql`${card.submissionId} is not null`,
+    })
+    .returning({ id: card.id });
   if (!row) {
     // Ya había una tarjeta para esa respuesta (el handler del outbox se procesó dos veces).
     const [existing] = await ctx.tx
@@ -337,8 +357,8 @@ async function insertCard(
     after: {
       pipelineId: own.id,
       stageId: stage.id,
-      personId: input.personId ?? null,
-      organizationId: input.organizationId ?? null,
+      personId: values.personId,
+      organizationId: values.organizationId,
     },
   });
   await ctx.emit(
@@ -348,8 +368,8 @@ async function insertCard(
       pipelineId: own.id,
       pipelineName: own.name,
       stageName: stage.name,
-      personId: input.personId ?? null,
-      organizationId: input.organizationId ?? null,
+      personId: values.personId,
+      organizationId: values.organizationId,
     }),
   );
   return { id: row.id, created: true };
@@ -435,13 +455,10 @@ export async function moveCard(
     .set({ stageId: target.id, enteredStageAt: now, closedAt: closedAtForStage(target, now) })
     .where(eq(card.id, cardId));
   if (own.kind === "SPONSORSHIP" && target.isWon && row.organizationId) {
-    const [org] = await ctx.tx
-      .select({ name: organization.name })
-      .from(organization)
-      .where(eq(organization.id, row.organizationId));
+    const name = await organizationName(ctx, row.organizationId);
     await openTaskForReason(ctx, {
       reason: { type: "SPONSORSHIP_WON", cardId, organizationId: row.organizationId },
-      title: t("T-994", { organización: org?.name ?? row.title }),
+      title: t("T-994", { organización: name ?? row.title }),
       assigneeId: row.ownerId,
       due: null,
       requestedById: ctx.actor.personId,
@@ -538,11 +555,7 @@ async function admitFromCard(
   return result;
 }
 
-/**
- * La tarjeta de la página, leída sin tomarla: quien escribe sobre su sujeto no la cambia, y de qué
- * pipeline es y cuál es su sujeto no cambian. El pipeline de la página es obligatorio: la tarjeta
- * de otro responde como una que no existe.
- */
+/** La tarjeta de la página, leída sin tomarla: ni su pipeline ni su sujeto cambian nunca. */
 async function cardOfPage(
   ctx: CommandContext,
   cardId: string,
