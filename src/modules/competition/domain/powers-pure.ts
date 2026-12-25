@@ -62,15 +62,13 @@ interface PowerResolution {
   detail: PowerDetail;
 }
 
-const rivalOf = (side: PowerSide): PowerSide => (side === "A" ? "B" : "A");
-
 /** Cancelar poder, antes que todo: anula el poder del rival y queda usado; sin poder del rival se gasta
  *  sin efecto, y dos Cancelar se anulan entre sí. Devuelve el efecto de los usos que resuelve. */
 function cancelStage(uses: readonly PowerUseInput[]): Map<string, PowerEffect> {
   const effects = new Map<string, PowerEffect>();
   for (const own of uses) {
     if (own.power !== "CANCEL_POWER") continue;
-    const rival = uses.find((use) => use.side === rivalOf(own.side));
+    const rival = uses.find((use) => use.side !== own.side);
     if (!rival) {
       effects.set(own.id, "NO_EFFECT");
     } else if (rival.power === "CANCEL_POWER") {
@@ -87,12 +85,14 @@ function cancelStage(uses: readonly PowerUseInput[]): Map<string, PowerEffect> {
 /** Los usos que cuentan y los efectos que ya se saben antes del resultado. Cuenta un poder por equipo en
  *  cada base; en una inflable, ninguno. */
 function countedUses(baseKind: BaseKind, uses: readonly PowerUseInput[]) {
-  const counted =
-    baseKind === "MACRO"
-      ? []
-      : uses.filter((use, index) => uses.findIndex((other) => other.side === use.side) === index);
+  const counted: PowerUseInput[] = [];
+  const ignored: PowerUseInput[] = [];
+  for (const use of uses) {
+    if (baseKind === "MACRO" || counted.some((other) => other.side === use.side)) ignored.push(use);
+    else counted.push(use);
+  }
   const effects = cancelStage(counted);
-  for (const use of uses) if (!counted.includes(use)) effects.set(use.id, "NO_EFFECT");
+  for (const use of ignored) effects.set(use.id, "NO_EFFECT");
   return { effects, counted };
 }
 
@@ -112,9 +112,8 @@ export function resolvePowers(input: {
 }): PowerResolution {
   const { effects, counted } = countedUses(input.baseKind, input.uses);
   const alive = counted.filter((use) => !effects.has(use.id));
-  const swaps = alive.filter((use) => use.power === "RESULT_SWAP");
+  const [swap, secondSwap] = alive.filter((use) => use.power === "RESULT_SWAP");
   let official = input.outcome;
-  const [swap, secondSwap] = swaps;
   if (swap && secondSwap) {
     effects.set(swap.id, "NEUTRALIZED");
     effects.set(secondSwap.id, "NEUTRALIZED");
@@ -164,10 +163,10 @@ export function resolvePowers(input: {
  *  contar; si no, lo que ya resolvió Cancelar poder o la base inflable. */
 export type PowerNoticeState = "ACTIVE" | Exclude<PowerEffect, "APPLIED">;
 
-export function powerNotices(
+export function powerNotices<T extends PowerUseInput>(
   baseKind: BaseKind,
-  uses: readonly PowerUseInput[],
-): Array<PowerUseInput & { state: PowerNoticeState }> {
+  uses: readonly T[],
+): Array<T & { state: PowerNoticeState }> {
   const { effects } = countedUses(baseKind, uses);
   return uses.map((use) => {
     const effect = effects.get(use.id);
