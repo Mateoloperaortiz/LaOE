@@ -253,10 +253,9 @@ export async function importPowersAction(
 
 /** La revisión del personal como la muestra la pantalla: cada base con sus cuatro funciones. */
 function staffPreviewState(
-  { preview, summary }: ImportStaffResult,
+  { preview, summary }: Extract<ImportStaffResult, { kind: "REVIEW" }>,
   day: Day,
-): StaffPreviewState | null {
-  if (!preview) return null;
+): StaffPreviewState {
   const [leader, grader, overseers, vars] = tList("T-3155");
   const empty = t("T-3159");
   const names = (items: string[]) => (items.length > 0 ? items.join(", ") : empty);
@@ -313,8 +312,8 @@ export async function importStaffAction(
       fingerprint:
         formText(form, "intent") === "apply" ? (formOptional(form, "fingerprint") ?? null) : null,
     });
-    if (result.errors.length > 0) return { ...state, errors: result.errors };
-    if (result.saved) {
+    if (result.kind === "BLOCKED") return { ...state, errors: result.errors };
+    if (result.kind === "SAVED") {
       const notice = result.unchanged
         ? t("T-3140")
         : t("T-3139", {
