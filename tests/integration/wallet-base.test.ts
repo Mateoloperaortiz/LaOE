@@ -43,7 +43,7 @@ describe("datos y registro de pases", () => {
     expect(await getCarnetCredential(personId)).toBeNull();
     expect(await listPassesFor(personId)).toEqual([]);
     const firstTermId = await seedTerm("2025-1");
-    const currentTermId = await seedTerm(currentTermCode());
+    const currentTermId = await seedTerm();
     await getDb().update(membership).set({ firstTermId }).where(eq(membership.personId, personId));
     const committee = await seedCommittee("wallet-comite", "Comité sintético");
     await seedCommitteeMembership(personId, committee, currentTermId, "GENERAL");

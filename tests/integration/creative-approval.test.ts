@@ -27,7 +27,7 @@ import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t, tLabels } from "@/shared/copy";
 import { sha256 } from "../../scripts/lib/sha256";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
-import { outboxRows } from "../helpers/records";
+import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
 beforeEach(truncateAll);
@@ -103,14 +103,14 @@ it("la titular decide una sola vez y el comité recibe el motivo del rechazo", a
   });
   const decisions = await getDb().select().from(auditLog).where(eq(auditLog.entityId, piece.id));
   expect(decisions.filter((row) => row.action === "creative.decided")).toHaveLength(1);
-  const notices = await outboxRows("notification.requested");
-  expect(notices.map((row) => row.payload)).toContainEqual(
+  const notices = await requestedNotices();
+  expect(notices).toContainEqual(
     expect.objectContaining({
       recipients: [{ personId: vp }],
       url: `/admin/avales?pieza=${piece.id}`,
     }),
   );
-  expect(notices.map((row) => row.payload)).toContainEqual(
+  expect(notices).toContainEqual(
     expect.objectContaining({
       recipients: [{ personId: author }],
       body: expect.stringContaining(note),

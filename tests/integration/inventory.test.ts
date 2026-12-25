@@ -39,6 +39,7 @@ import {
 } from "../factories";
 import { actor, memberActor } from "../factories/actor";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
+import { first } from "../helpers/first";
 import { inventoryWorld, manager, seedCables } from "../helpers/inventory";
 import { firstThenSecond, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
@@ -309,8 +310,7 @@ describe("inventario y préstamos de la OE", () => {
       collectorId: world.delegate,
       barcodes: [catalogItem.barcode],
     });
-    const line = (await reservationView(world.cml, reservation.id)).lines[0];
-    if (!line) throw new Error("Falta la línea");
+    const line = first((await reservationView(world.cml, reservation.id)).lines);
     const returned = {
       reservationId: reservation.id,
       requestId: "entrada-sintetica-2",
@@ -409,8 +409,7 @@ describe("inventario y préstamos de la OE", () => {
     const futureUnitId = (await reservationView(world.cml, future.id)).lines[0]?.units[0]?.id;
     expect(await reservationView(world.cml, future.id)).toMatchObject({ conflicted: false });
     vi.setSystemTime(new Date(interval.startsAt));
-    const line = (await reservationView(world.cml, reservation.id)).lines[0];
-    if (!line) throw new Error("Falta la línea por unidad");
+    const line = first((await reservationView(world.cml, reservation.id)).lines);
     expect(new Set(line.units.map((unit) => unit.barcode)).size).toBe(2);
     await checkoutAs(actor(world.cml), {
       reservationId: reservation.id,

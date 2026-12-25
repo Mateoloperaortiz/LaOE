@@ -1,11 +1,9 @@
 import { execFile } from "node:child_process";
-import { randomBytes } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import sharp from "sharp";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
@@ -24,6 +22,8 @@ import { auditLog, outbox } from "@/modules/system/schema";
 import { deleteObject, getObject } from "@/shared/adapters/storage";
 import { sha256 } from "../../scripts/lib/sha256";
 import { leaveUntilSoon, seedMember } from "../factories";
+import { first } from "../helpers/first";
+import { noisePng } from "../helpers/noise-png";
 import { sampleDocumentPdf } from "../helpers/pdf";
 import { truncateAll } from "./db";
 import { isTestDatabaseUrl } from "./test-database";
@@ -95,11 +95,7 @@ async function runCli(manifest: string, args: string[] = []) {
 async function fixture(kind: "ESTATUTOS" | "REGLAMENTO" = "ESTATUTOS", wrongHash = false) {
   const name = kind.toLowerCase();
   const pdf = sampleDocumentPdf();
-  const png = await sharp(randomBytes(96 * 96 * 3), {
-    raw: { width: 96, height: 96, channels: 3 },
-  })
-    .png({ compressionLevel: 0 })
-    .toBuffer();
+  const png = await noisePng(96, 96);
   const json = {
     format: "oe-normativa/2",
     kind,
@@ -223,8 +219,7 @@ describe("comando operativo de normativa", () => {
       expect(applied.code, applied.stderr).toBe(0);
       const documents = await listDocuments(FULL_PAGE);
       expect(documents.total).toBe(1);
-      const document = documents.rows[0];
-      if (!document) throw new Error("Falta el documento cargado por el CLI");
+      const document = first(documents.rows);
       expect(document).toMatchObject({
         status: "DRAFT",
         articleCount: 1,
@@ -237,8 +232,7 @@ describe("comando operativo de normativa", () => {
       expect(detail?.articles.map((article) => article.articleKey)).toEqual(["art-1", "anexo-1"]);
       const media = await listMedia(FULL_PAGE);
       expect(media.total).toBe(1);
-      const image = media.rows[0];
-      if (!image) throw new Error("Falta la imagen cargada por el CLI");
+      const image = first(media.rows);
       expect(image).toMatchObject({
         visibility: "PRIVATE",
         status: "READY",

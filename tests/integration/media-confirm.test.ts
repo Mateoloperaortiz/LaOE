@@ -5,7 +5,8 @@ import { lockPersonAnonymization } from "@/modules/people";
 import { deleteObject, headObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
-import { noisePng, uploadAsBrowser } from "../helpers/media";
+import { uploadAsBrowser } from "../helpers/media";
+import { noisePng } from "../helpers/noise-png";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 

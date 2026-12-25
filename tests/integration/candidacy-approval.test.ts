@@ -20,7 +20,7 @@ import {
   seedTerm,
 } from "../factories";
 import { ghActor } from "../helpers/gh";
-import { outboxRows } from "../helpers/records";
+import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
 async function setup() {
@@ -82,8 +82,8 @@ describe("aval de postulación a la mesa", () => {
       decidedByName: decider?.fullName,
       decidedAs: "HOLDER",
     });
-    const notices = await outboxRows("notification.requested");
-    expect(notices.map((row) => row.payload)).toEqual(
+    const notices = await requestedNotices();
+    expect(notices).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           recipients: [{ personId: gh.personId }],

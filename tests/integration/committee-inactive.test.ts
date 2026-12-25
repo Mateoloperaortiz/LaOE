@@ -22,7 +22,6 @@ import {
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
-  currentTermCode,
   seedCommittee,
   seedCommitteeMembership,
   seedMember,
@@ -91,7 +90,7 @@ describe("comité desactivado", () => {
   });
 
   it("no compite en el ranking ni se le calculan filas nuevas", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const a3 = await seedCommittee("a3");
     const pixel = await seedCommittee("pixel");
     const sos = await seedCommittee("sos", "SOS", { status: "INACTIVE" });

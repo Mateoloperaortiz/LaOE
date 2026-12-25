@@ -1,11 +1,9 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import {
   achievementsResource,
   challengeParticipationsResource,
 } from "@/modules/participation/admin";
-import { badgeDefinition } from "@/modules/participation/schema";
 import {
   seedAchievement,
   seedChallenge,
@@ -13,7 +11,8 @@ import {
   seedParticipation,
   seedTerm,
 } from "../factories";
-import { db, truncateAll } from "./db";
+import { badgeIdOf } from "../helpers/challenge-reads";
+import { truncateAll } from "./db";
 
 // Exportes personales de la gamificación (ADR-067): "retos" lista entregas con premio e "insignias"
 // los logros de la colección; ambos piden step-up (personalData) en la interfaz.
@@ -56,11 +55,7 @@ describe("exportes de gamificación", () => {
       correo: "exportes@test.dev",
     });
 
-    const [badge] = await db()
-      .select()
-      .from(badgeDefinition)
-      .where(eq(badgeDefinition.code, "EN_PARCHE_1"));
-    await seedAchievement(personId, badge?.id ?? "", termId, {
+    await seedAchievement(personId, await badgeIdOf("EN_PARCHE_1"), termId, {
       sourceKind: "CHECKIN",
       sourceRef: "ref-test",
       historical: true,

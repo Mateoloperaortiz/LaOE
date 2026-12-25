@@ -23,7 +23,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
-import { outboxRows } from "../helpers/records";
+import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
 beforeEach(truncateAll);
@@ -91,8 +91,8 @@ it("solo Finanzas de la edición puede preparar, entregar y consultar sus tres P
     expect(await listContracts({ ...scope, personId: owner.personId })).toMatchObject([
       { id, status: "APPROVED", decidedSeat: "VP_FINANCE" },
     ]);
-    const notices = await outboxRows("notification.requested");
-    expect(notices.map((notice) => notice.payload)).toContainEqual(
+    const notices = await requestedNotices();
+    expect(notices).toContainEqual(
       expect.objectContaining({
         dedupeKey: `contrato-decidido:${id}`,
         url: `/app/macroeventos/${editionId}/contratos`,

@@ -30,6 +30,7 @@ import { membership } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { seedMember, seedTerm, seedVeteran } from "../factories";
 import { gamesAdmin, gamesMember, seedTheGames } from "../factories/competition";
+import { first } from "../helpers/first";
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -394,8 +395,7 @@ describe("personal desde la hoja del GAP", () => {
     expect(removal?.entityId).toBe(row.id);
     await expect(removeSupportAs(gamesMember(operatorId), id, row.id)).rejects.toThrow(t("T-2764"));
     const outsiderId = await seedMember("sin-rol-quita@example.com");
-    const other = (await listSupport(id))[0];
-    if (!other) throw new Error("sin apoyo");
+    const other = first(await listSupport(id));
     await expect(removeSupportAs(gamesMember(outsiderId), id, other.id)).rejects.toThrow(
       t("T-2764"),
     );

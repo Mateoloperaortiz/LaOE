@@ -4,11 +4,11 @@ import { t } from "@/shared/copy";
 import {
   seedCommittee,
   seedCommitteeMembership,
-  seedConsent,
   seedMember,
   seedMembership,
   seedPerson,
 } from "../factories";
+import { seedMemberWithConsent } from "../factories/consented-member";
 import { copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
@@ -31,14 +31,12 @@ let committeeId: string;
 test.beforeEach(async () => {
   const current = await currentTerm();
   committeeId = await seedCommittee(prefix, `${prefix} comité`, { publicationStatus: "DRAFT" });
-  personId = await seedMember(`${prefix}@eafit.edu.co`, {
+  // ADR-048: sin autorización viva no se llega a Mi OE, y esta suite prueba el acceso.
+  personId = await seedMemberWithConsent(`${prefix}@eafit.edu.co`, {
     firstName: "Acceso",
     lastName: "Sintético",
     source: "E2E",
   });
-
-  // ADR-048: sin autorización viva no se llega a Mi OE, y esta suite prueba el acceso.
-  await seedConsent(personId);
   await seedCommitteeMembership(personId, committeeId, current.id, "MIEMBRO", { joinedAt: null });
 
   // Dos pertenencias del término que la lista del comité no muestra: quien se cambió de comité y

@@ -5,12 +5,12 @@ import { DEFAULT_PREFERENCES, setPushSenderForTests, updatePreferencesAs } from 
 import { message } from "@/modules/comms/schema";
 import { runWordleReminder, startWordleAs } from "@/modules/participation";
 import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
-import { outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
 import { seedMember, seedTerm } from "../factories";
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
+import { requestedNotices } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // Aviso diario del Wordle (ADR-074): a los activos que todavía no abrieron la partida, una sola vez
@@ -57,9 +57,8 @@ describe("aviso diario del Wordle", () => {
     });
     expect(delivered).toEqual([fcmEndpoint("juega")]);
     // El aviso lleva al tablero, en la biblioteca de juegos (ADR-075).
-    const queued = await db().select().from(outbox);
-    const notice = queued.find((row) => row.eventType === "notification.requested");
-    expect((notice?.payload as { url?: string } | null)?.url).toBe("/app/juegos/wordle");
+    const [notice] = await requestedNotices();
+    expect(notice?.url).toBe("/app/juegos/wordle");
 
     // El mismo día otra vez: el outbox no duplica y comms descarta la clave ya entregada.
     expect((await runWordleReminder()).enqueued).toBe(1);

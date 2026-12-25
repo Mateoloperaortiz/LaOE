@@ -18,7 +18,8 @@ import { deleteObject, headObject } from "@/shared/adapters/storage";
 import { tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { IMAGE_MAX_OUTPUT_PIXELS } from "@/shared/lib/image-decoder";
-import { noisePng, uploadAsBrowser } from "../helpers/media";
+import { uploadAsBrowser } from "../helpers/media";
+import { noisePng } from "../helpers/noise-png";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 

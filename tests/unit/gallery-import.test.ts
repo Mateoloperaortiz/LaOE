@@ -26,7 +26,7 @@ import {
   validatePreparedGalleryPhoto,
 } from "../../scripts/gallery-import-remote";
 import { sha256 } from "../../scripts/lib/sha256";
-import { first } from "../helpers/ghpoints";
+import { first } from "../helpers/first";
 
 const mocks = vi.hoisted(() => ({
   close: vi.fn(),

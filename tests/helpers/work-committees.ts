@@ -1,7 +1,9 @@
 import { listGroups, seedWorkCommitteesAs } from "@/modules/permanence";
 
+type SevenIds = [string, string, string, string, string, string, string];
+
 /** Siembra los siete comités de trabajo del término y devuelve sus ids, en el orden en que se listan. */
-export async function seedWorkCommittees(termId: string): Promise<string[]> {
+export async function seedWorkCommittees(termId: string): Promise<SevenIds> {
   await seedWorkCommitteesAs({ personId: null, ip: null }, termId);
   const { rows } = await listGroups({
     q: "",
@@ -10,5 +12,6 @@ export async function seedWorkCommittees(termId: string): Promise<string[]> {
     page: 1,
     pageSize: 20,
   });
-  return rows.map((row) => row.id);
+  if (rows.length !== 7) throw new Error(`se listan ${rows.length} comités de trabajo y no siete`);
+  return rows.map((row) => row.id) as SevenIds;
 }

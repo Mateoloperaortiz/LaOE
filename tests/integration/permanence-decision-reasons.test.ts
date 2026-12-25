@@ -12,7 +12,8 @@ import {
 } from "@/modules/permanence";
 import { permanenceDecision } from "@/modules/permanence/schema";
 import { seedTerm } from "../factories";
-import { type ClosingWorld, closingWorld, type Profile } from "../helpers/closing-world";
+import { CLOSING_ARRIVALS, CLOSING_DRIFTS } from "../helpers/closing-drifts";
+import { closingWorld } from "../helpers/closing-world";
 import { truncateAll } from "./db";
 
 // El motivo automático con que el cierre de permanencia propuso una decisión se guarda con la
@@ -179,56 +180,10 @@ function shownByOldTab(mandatoryMet: boolean, proposed: Kind): number {
   return KINDS.indexOf(proposed);
 }
 
-/** Con qué llega cada persona al cierre: la que continúa y cada salida, sola y de a dos causas. */
-const ARRIVALS: ReadonlyArray<{ name: string; profile: Profile }> = [
-  { name: "continúa", profile: { level: "MEETS" } },
-  { name: "sin comité", profile: { level: "BELOW" } },
-  { name: "asamblea perdida", profile: { level: "MEETS", attends: false } },
-  { name: "sanciones", profile: { level: "MEETS", sanctioned: true } },
-  { name: "asamblea perdida y sin comité", profile: { level: "BELOW", attends: false } },
-  { name: "sanciones y sin comité", profile: { level: "BELOW", sanctioned: true } },
-  {
-    name: "asamblea perdida y sanciones",
-    profile: { level: "MEETS", attends: false, sanctioned: true },
-  },
-];
-
-/** Lo que puede cambiar después de confirmar, cada cosa con su comando y solo para quien aplica. */
-const DRIFTS: ReadonlyArray<{
-  name: string;
-  applies: (profile: Profile) => boolean;
-  apply: (world: ClosingWorld, personId: string) => Promise<unknown>;
-}> = [
-  { name: "nada cambia", applies: () => true, apply: async () => {} },
-  {
-    name: "le ajustan el requisito",
-    applies: () => true,
-    apply: (world, personId) => world.adjustRequirement(personId),
-  },
-  {
-    name: "le revocan la falta grave",
-    applies: (profile) => profile.sanctioned === true,
-    apply: (world, personId) => world.revokeMajor(personId),
-  },
-  {
-    name: "lo sancionan después",
-    applies: (profile) => !profile.sanctioned,
-    apply: (world, personId) => world.sanction(personId),
-  },
-  {
-    name: "su comité deja de cumplir",
-    applies: (profile) => profile.level === "MEETS",
-    apply: (world, personId) => world.setLevel(personId, "BELOW"),
-  },
-  {
-    name: "su comité pasa a cumplir",
-    applies: (profile) => profile.level === "BELOW",
-    apply: (world, personId) => world.setLevel(personId, "MEETS"),
-  },
-];
+const DRIFTS = Object.values(CLOSING_DRIFTS);
 
 /** Cada caso de la tabla: una persona, veterana o nueva con la inducción pendiente, y un cambio. */
-const CASES = ARRIVALS.flatMap(({ name, profile }) =>
+const CASES = Object.values(CLOSING_ARRIVALS).flatMap(({ name, profile }) =>
   [false, true].flatMap((isNew) =>
     DRIFTS.filter((drift) => drift.applies(profile)).map((drift) => ({
       name: `${name} (${isNew ? "nuevo" : "veterano"}) · ${drift.name}`,

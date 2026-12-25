@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import {
@@ -10,11 +9,11 @@ import {
   hostCheckInAs,
 } from "@/modules/participation";
 import { OCCASION_STATUSES } from "@/modules/participation/domain/occasion-pure";
-import { challenge } from "@/modules/participation/schema";
 import { t, tLabels } from "@/shared/copy";
 import { seedChallenge, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
-import { firstThenSecond, type Held, holdTransaction, outcome } from "../helpers/locks";
+import { firstThenSecond, type Held, outcome } from "../helpers/locks";
+import { holdPresentialChallenge } from "../helpers/presential-challenge";
 import { truncateAll } from "./db";
 
 // ADR-119: una asistencia no nace ni se reaprueba en una ocasión cancelada. Crear y decidir leen el
@@ -53,13 +52,7 @@ async function holdPresenceChallenge(f: Fixture): Promise<Held> {
     personName: NAME,
     source: "HOST",
   });
-  return holdTransaction((tx) =>
-    tx
-      .select({ id: challenge.id })
-      .from(challenge)
-      .where(eq(challenge.occasionId, f.occasion.id))
-      .for("update"),
-  );
+  return holdPresentialChallenge(f.occasion.id);
 }
 
 /** Lanza `command` con la cancelación de la ocasión a medias y dice cómo terminó, ya cancelada. */

@@ -9,6 +9,7 @@ import { seedMember, seedTask } from "../factories";
 import { adminActor } from "../factories/actor";
 import { IP } from "../helpers/admin-session";
 import { session } from "../helpers/current-actor";
+import { first } from "../helpers/first";
 import { formData, kitForm, settle } from "../helpers/next";
 import { auditActors, auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -60,8 +61,7 @@ describe("vistas guardadas", () => {
     const seen = await listSavedViews(other, "/admin/tareas");
 
     expect(seen.map((view) => view.name)).toEqual(["Del equipo"]);
-    const shared = seen[0];
-    if (!shared) throw new Error("falta la compartida");
+    const shared = first(seen);
     const data = formData({ __id: shared.id, __returnTo: "/admin/tareas" });
     expect(await settle(deleteViewAction(data))).toBe(
       `redirect:/admin/tareas?error=${encodeURIComponent(t("T-032"))}`,

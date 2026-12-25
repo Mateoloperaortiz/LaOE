@@ -34,6 +34,8 @@ import {
   seedTerm,
 } from "../factories";
 import { copyExact } from "../helpers/copy";
+import { dateIn } from "../helpers/date-in";
+import { first } from "../helpers/first";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows, outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
@@ -271,8 +273,7 @@ describe("asambleas", () => {
       pageSize: 100,
       filters: { termId },
     });
-    const row = listed.rows[0];
-    if (!row) throw new Error("falta fila de exporte");
+    const row = first(listed.rows);
     expect(assembliesResource.exportRow(row)).toMatchObject({
       vueltas_requeridas: 3,
       vueltas_firmadas: 1,
@@ -403,7 +404,7 @@ describe("asambleas", () => {
     expect((await getOccasion(recent.id))?.status).toBe("OPEN");
 
     // El término termina en diez días y no existe el siguiente: una sola tarea aunque corra dos veces.
-    const soon = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+    const soon = dateIn(10);
     await db().update(term).set({ endsOn: soon }).where(eq(term.id, termId));
     for (let run = 0; run < 2; run += 1) {
       await runCommand(SYSTEM_ACTOR, (ctx) =>

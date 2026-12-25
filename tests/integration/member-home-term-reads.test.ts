@@ -4,8 +4,8 @@ import { getDb } from "@/db/client";
 import { getPersonPermanence } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { term } from "@/modules/terms/schema";
-import { seedConsent, seedMember } from "../factories";
 import { memberActor } from "../factories/actor";
+import { seedMemberWithConsent } from "../factories/consented-member";
 import { type CountedQuery, countQueries } from "../helpers/queries";
 import { session } from "../helpers/session";
 import { truncateAll } from "./db";
@@ -36,8 +36,7 @@ let personId = "";
 
 beforeEach(async () => {
   await truncateAll();
-  personId = await seedMember("miembro.inicio@eafit.edu.co");
-  await seedConsent(personId);
+  personId = await seedMemberWithConsent("miembro.inicio@eafit.edu.co");
   session.actor = memberActor(personId);
 });
 

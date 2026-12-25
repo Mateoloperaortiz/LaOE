@@ -34,6 +34,7 @@ import {
   seedWorkGroup,
   seedWorkGroupMembership,
 } from "../factories";
+import { personFacts } from "../helpers/person-facts";
 import { type CountedQuery, countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
@@ -258,15 +259,6 @@ describe("cargador de hechos", () => {
   });
 });
 
-/** Los hechos de una sola persona, como los piden Mi OE y el recálculo por persona. */
-async function personFacts(termId: string, personId: string) {
-  const facts = await loadTermFacts(termId);
-  if (!facts) throw new Error("sin hechos");
-  const [person] = await loadPeopleFacts(facts, [personId]);
-  if (!person) throw new Error("la persona no está en el roster");
-  return person;
-}
-
 // Lo que el cargador decide de cada persona antes de que el cálculo la vea. Nuevo es quien ingresó
 // en este término o retomó como nuevo, salvo que se reporte como activo (Est. art. 5 par. 1); el
 // estado y la prueba son de la persona, no del comité.
@@ -282,7 +274,7 @@ describe("cargador de hechos: quién llega como nuevo, y con qué estado y prueb
   }
 
   async function standing(termId: string, personId: string) {
-    const { status, isNew, probation } = await personFacts(termId, personId);
+    const { status, isNew, probation } = (await personFacts(termId, personId)).person;
     return { status, isNew, probation };
   }
 
@@ -359,7 +351,7 @@ describe("cargador de hechos: quién llega como nuevo, y con qué estado y prueb
     });
     expect(await standing(termId, general)).toMatchObject({ isNew: false, probation: true });
     expect(await standing(termId, scoped)).toMatchObject({ isNew: false, probation: false });
-    const { committees } = await personFacts(termId, scoped);
+    const { committees } = (await personFacts(termId, scoped)).person;
     expect(committees.map((item) => [item.committeeId, item.probation]).sort()).toEqual(
       [
         [committeeId, false],
@@ -451,7 +443,7 @@ describe("cargador de hechos: el requisito de asambleas de cada persona", () => 
   }
 
   async function requirementOf(termId: string, personId: string) {
-    const { status, assemblyRequirement } = await personFacts(termId, personId);
+    const { status, assemblyRequirement } = (await personFacts(termId, personId)).person;
     return { status, requirement: assemblyRequirement };
   }
 

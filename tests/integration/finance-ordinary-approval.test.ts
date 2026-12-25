@@ -23,7 +23,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
-import { auditRows, outboxRows } from "../helpers/records";
+import { auditRows, requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // ADMIN prepara el presupuesto ordinario y la VP Financiera decide (ADR-208): ADMIN crea el borrador,
@@ -128,8 +128,8 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
       decidedAs: "HOLDER",
       decidedAt: now,
     });
-    const notices = await outboxRows("notification.requested");
-    expect(notices.map((n) => n.payload)).toEqual(
+    const notices = await requestedNotices();
+    expect(notices).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ recipients: [{ personId: f.vp.personId }] }),
       ]),

@@ -29,12 +29,10 @@ import {
   seedCommittee,
   seedCommitteeMembership,
   seedConfig,
-  seedConsent,
   seedCredential,
   seedEdition,
   seedEvent,
   seedMacroeventDirector,
-  seedMember,
   seedOccasion,
   seedPermission,
   seedTerm,
@@ -42,6 +40,7 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { actor } from "../factories/actor";
+import { seedMemberWithConsent } from "../factories/consented-member";
 import { TEST_POLICY_VERSION } from "../factories/policy-version";
 
 const roles = {
@@ -73,14 +72,13 @@ async function reviewer(key: keyof typeof roles, previousTerm: string) {
   const label = roles[key];
   const email = `${key.toLowerCase()}@junta.example`;
   const password = randomBytes(18).toString("base64url");
-  const id = await seedMember(email, {
+  const id = await seedMemberWithConsent(email, {
     firstName: label,
     lastName: "de ensayo",
     source: "BOARD_REVIEW",
     ...(key === "candidate" ? {} : { entryTermCode: previousTerm }),
   });
   await seedCredential(id, password);
-  await seedConsent(id);
   return { key, label, id, email, password };
 }
 

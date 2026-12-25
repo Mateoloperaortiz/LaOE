@@ -43,6 +43,7 @@ import {
   seedTerm,
 } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { first } from "../helpers/first";
 import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { auditRows } from "../helpers/records";
@@ -739,8 +740,7 @@ describe("campañas de impulso", () => {
 
     await answerTrivia(personId, challengeId);
     const row = await rewardOfParticipation(challengeId, personId);
-    const campaignId = ids[0];
-    if (!campaignId) throw new Error("sin campaña");
+    const campaignId = first(ids);
     expect(row?.campaignPercent).toBe(50);
     expect(row?.campaignId).toBe(campaignId);
 

@@ -7,7 +7,8 @@ import {
   legacyKey,
   planGhImport,
 } from "../../scripts/lib/ghpoints-plan";
-import { first, ghManifest } from "../helpers/ghpoints";
+import { first } from "../helpers/first";
+import { ghManifest } from "../helpers/ghpoints";
 
 const ghSnapshot = (): GhSnapshot => ({
   queriedAt: "2025-09-14T18:00:00Z",

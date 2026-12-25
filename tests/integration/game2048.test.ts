@@ -20,7 +20,6 @@ import {
   game2048Reward,
   newGame2048,
 } from "@/modules/participation/game2048-engine";
-import type { Game2048Move } from "@/modules/participation/game2048-types";
 import { game2048Run, pointEntry } from "@/modules/participation/schema";
 import { auditLog } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
@@ -33,11 +32,10 @@ import { db, truncateAll } from "./db";
 
 /** Prefijo de una lista válida: sigue siendo válido, y sirve para quedarse bajo un puntaje. */
 function prefixUnder(seed: string, limit: number): { moves: string; score: number } {
-  const full = playOut(seed).moves;
   let state = newGame2048(seed);
   const kept: string[] = [];
-  for (const move of full) {
-    const next = applyGame2048Move(state, move as Game2048Move);
+  for (const move of playOut(seed).steps) {
+    const next = applyGame2048Move(state, move);
     if (!next || next.score >= limit) break;
     state = next;
     kept.push(move);

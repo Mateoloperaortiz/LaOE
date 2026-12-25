@@ -10,27 +10,11 @@ import {
   replayGame2048,
 } from "@/modules/participation/game2048-engine";
 import type { Game2048Move, Game2048State } from "@/modules/participation/game2048-types";
+import { playOut } from "../helpers/game2048";
 
 const SEED = "0123456789abcdef";
 const OTHER_SEED = "fedcba9876543210";
 const ORDER: Game2048Move[] = ["L", "U", "R", "D"];
-
-/** Partida completa con un jugador simple: sirve de material para el resto de las pruebas. */
-function playOut(seed: string): { state: Game2048State; moves: string } {
-  let state = newGame2048(seed);
-  const moves: Game2048Move[] = [];
-  while (!state.over && moves.length < GAME2048_MAX_MOVES) {
-    const next = ORDER.map((move) => ({ move, state: applyGame2048Move(state, move) })).find(
-      (option) => option.state !== null,
-    );
-    if (!next?.state) {
-      break;
-    }
-    state = next.state;
-    moves.push(next.move);
-  }
-  return { state, moves: moves.join("") };
-}
 
 function boardOf(cells: number[]): Game2048State {
   return {

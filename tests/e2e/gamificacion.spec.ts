@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
@@ -19,6 +18,7 @@ import { t, tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
 import { seedOccasion, seedWordleGame } from "../factories";
 import { copyPattern } from "../helpers/copy";
+import { noisePng } from "../helpers/noise-png";
 import { expectNoViolations } from "./axe";
 import { rejectBucketUploads } from "./bucket-helper";
 import { test } from "./fixtures";
@@ -80,13 +80,6 @@ async function memberBalance(): Promise<number> {
 
 function openWindow(): { opensAt: Date; closesAt: Date } {
   return { opensAt: new Date(Date.now() - 3_600_000), closesAt: new Date(Date.now() + 86_400_000) };
-}
-
-/** Un PNG de ruido sin comprimir: pesa lo que mide, así pasa el mínimo de bytes de una evidencia. */
-function noisePng(width: number, height: number): Promise<Buffer> {
-  return sharp(randomBytes(width * height * 3), { raw: { width, height, channels: 3 } })
-    .png({ compressionLevel: 0 })
-    .toBuffer();
 }
 
 test.beforeEach(async ({ browser }) => {

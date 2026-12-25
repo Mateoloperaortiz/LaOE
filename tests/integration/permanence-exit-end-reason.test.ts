@@ -11,7 +11,8 @@ import {
 } from "@/modules/permanence";
 import { permanenceSnapshot } from "@/modules/permanence/schema";
 import { t } from "@/shared/copy";
-import { type ClosingWorld, closingWorld, type Profile } from "../helpers/closing-world";
+import { CLOSING_ARRIVALS, CLOSING_DRIFTS } from "../helpers/closing-drifts";
+import { type ClosingWorld, closingWorld } from "../helpers/closing-world";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -30,49 +31,8 @@ import { truncateAll } from "./db";
 /** Cómo queda la membresía cuando el trabajo del cierre termina: activa, o de baja con su causal. */
 type Outcome = "ACTIVE" | "PERMANENCE" | "EXPULSION";
 
-/** Con qué llega cada persona al cierre: la que continúa y cada salida, sola y de a dos causas. */
-const ARRIVALS = {
-  continues: { level: "MEETS" },
-  noCommittee: { level: "BELOW" },
-  mandatoryLost: { level: "MEETS", attends: false },
-  sanctions: { level: "MEETS", sanctioned: true },
-  mandatoryLostAndNoCommittee: { level: "BELOW", attends: false },
-  sanctionsAndNoCommittee: { level: "BELOW", sanctioned: true },
-  mandatoryLostAndSanctions: { level: "MEETS", attends: false, sanctioned: true },
-} as const satisfies Record<string, Profile>;
-type Arrival = keyof typeof ARRIVALS;
-
-/** Lo que puede cambiar entre confirmar y aplicar el cierre, cada cosa con su comando. */
-const DRIFTS = {
-  none: { applies: () => true, apply: async () => {} },
-  requirementAdjusted: {
-    applies: () => true,
-    apply: (world, personId) => world.adjustRequirement(personId),
-  },
-  majorRevoked: {
-    applies: (profile) => profile.sanctioned === true,
-    apply: (world, personId) => world.revokeMajor(personId),
-  },
-  sanctionedLater: {
-    applies: (profile) => !profile.sanctioned,
-    apply: (world, personId) => world.sanction(personId),
-  },
-  committeeStopsMeeting: {
-    applies: (profile) => profile.level === "MEETS",
-    apply: (world, personId) => world.setLevel(personId, "BELOW"),
-  },
-  committeeStartsMeeting: {
-    applies: (profile) => profile.level === "BELOW",
-    apply: (world, personId) => world.setLevel(personId, "MEETS"),
-  },
-} satisfies Record<
-  string,
-  {
-    applies: (profile: Profile) => boolean;
-    apply: (world: ClosingWorld, personId: string) => Promise<unknown>;
-  }
->;
-type Drift = keyof typeof DRIFTS;
+type Arrival = keyof typeof CLOSING_ARRIVALS;
+type Drift = keyof typeof CLOSING_DRIFTS;
 
 /**
  * Lo que queda de un caso: el motivo, en el orden de T-801, de lo que el cierre propone sobre el
@@ -160,9 +120,9 @@ const EXPECTED: Record<Arrival, ArrivalLines> = {
 };
 
 /** Cada caso de la tabla: una llegada y un cambio que le aplica. */
-const CASES = (Object.keys(ARRIVALS) as Arrival[]).flatMap((arrival) =>
-  (Object.keys(DRIFTS) as Drift[])
-    .filter((drift) => DRIFTS[drift].applies(ARRIVALS[arrival]))
+const CASES = (Object.keys(CLOSING_ARRIVALS) as Arrival[]).flatMap((arrival) =>
+  (Object.keys(CLOSING_DRIFTS) as Drift[])
+    .filter((drift) => CLOSING_DRIFTS[drift].applies(CLOSING_ARRIVALS[arrival].profile))
     .map((drift) => ({ arrival, drift })),
 );
 
@@ -204,7 +164,7 @@ async function observe(isNew: boolean): Promise<Record<string, ArrivalLines>> {
   const people: Array<{ arrival: Arrival; drift: Drift; personId: string }> = [];
   for (const [index, { arrival, drift }] of CASES.entries()) {
     const personId = await world.member(`caso${index}.causal@eafit.edu.co`, {
-      ...ARRIVALS[arrival],
+      ...CLOSING_ARRIVALS[arrival].profile,
       isNew,
     });
     people.push({ arrival, drift, personId });
@@ -213,7 +173,7 @@ async function observe(isNew: boolean): Promise<Record<string, ArrivalLines>> {
   expect(await confirmAllProposedAs(world.actor, world.termId)).toBe(CASES.length);
   const confirmed = await closingRows(world.termId);
   for (const { drift, personId } of people) {
-    await DRIFTS[drift].apply(world, personId);
+    await CLOSING_DRIFTS[drift].apply(world, personId);
   }
   await closeTermPermanenceAs(world.actor, world.termId);
   // Las filas del cierre leen ya el snapshot congelado: el mismo que lee el trabajo al aplicar.
@@ -265,11 +225,17 @@ describe("la causal con que queda la baja de quien el cierre de permanencia saca
 
   it("cuando los hechos cambian entre confirmar y aplicar, la causal es la de los hechos al aplicar y no la del motivo con que se confirmó, y de ella cuelga quién puede volver (decisión abierta 80)", async () => {
     const world = await closingWorld();
-    const revoked = await world.member("revocada.causal@eafit.edu.co", ARRIVALS.sanctions);
-    const adjusted = await world.member("ajustada.causal@eafit.edu.co", ARRIVALS.mandatoryLost);
+    const revoked = await world.member(
+      "revocada.causal@eafit.edu.co",
+      CLOSING_ARRIVALS.sanctions.profile,
+    );
+    const adjusted = await world.member(
+      "ajustada.causal@eafit.edu.co",
+      CLOSING_ARRIVALS.mandatoryLost.profile,
+    );
     const sanctionedLater = await world.member(
       "sancionada.causal@eafit.edu.co",
-      ARRIVALS.noCommittee,
+      CLOSING_ARRIVALS.noCommittee.profile,
     );
     await world.closePoints();
     await confirmAllProposedAs(world.actor, world.termId);
@@ -304,11 +270,11 @@ describe("la causal con que queda la baja de quien el cierre de permanencia saca
     const world = await closingWorld();
     const revokedLate = await world.member(
       "revocada-tarde.causal@eafit.edu.co",
-      ARRIVALS.sanctions,
+      CLOSING_ARRIVALS.sanctions.profile,
     );
     const sanctionedLate = await world.member(
       "sancionada-tarde.causal@eafit.edu.co",
-      ARRIVALS.noCommittee,
+      CLOSING_ARRIVALS.noCommittee.profile,
     );
     await world.closePoints();
     await confirmAllProposedAs(world.actor, world.termId);
@@ -324,12 +290,18 @@ describe("la causal con que queda la baja de quien el cierre de permanencia saca
 
   it("cuando GH decide otra cosa que la propuesta, la salida que GH decidió también toma su causal del snapshot congelado (decisión abierta 80)", async () => {
     const world = await closingWorld();
-    const leaves = await world.member("se-retira.causal@eafit.edu.co", ARRIVALS.continues);
+    const leaves = await world.member(
+      "se-retira.causal@eafit.edu.co",
+      CLOSING_ARRIVALS.continues.profile,
+    );
     const leavesAndIsSanctioned = await world.member(
       "se-retira-sancionada.causal@eafit.edu.co",
-      ARRIVALS.continues,
+      CLOSING_ARRIVALS.continues.profile,
     );
-    const pardoned = await world.member("perdonada.causal@eafit.edu.co", ARRIVALS.sanctions);
+    const pardoned = await world.member(
+      "perdonada.causal@eafit.edu.co",
+      CLOSING_ARRIVALS.sanctions.profile,
+    );
     await world.closePoints();
     for (const personId of [leaves, leavesAndIsSanctioned]) {
       await confirmDecisionsAs(world.actor, world.termId, {
@@ -360,9 +332,12 @@ describe("la causal con que queda la baja de quien el cierre de permanencia saca
 
   it("quien ya estaba de baja cuando corre el trabajo conserva la causal de esa baja", async () => {
     const world = await closingWorld();
-    const resigned = await world.member("renuncia.causal@eafit.edu.co", ARRIVALS.sanctions);
+    const resigned = await world.member(
+      "renuncia.causal@eafit.edu.co",
+      CLOSING_ARRIVALS.sanctions.profile,
+    );
     // Alguien más a quien cerrar: sin nadie evaluado el cierre no se aplica.
-    await world.member("sigue.causal@eafit.edu.co", ARRIVALS.continues);
+    await world.member("sigue.causal@eafit.edu.co", CLOSING_ARRIVALS.continues.profile);
     await world.closePoints();
     await confirmAllProposedAs(world.actor, world.termId);
     expect((await world.savedReasons(resigned)).person).toBe(5);
@@ -381,7 +356,7 @@ describe("la causal con que queda la baja de quien el cierre de permanencia saca
     const world = await closingWorld();
     const both = await world.member(
       "sin-snapshot.causal@eafit.edu.co",
-      ARRIVALS.mandatoryLostAndSanctions,
+      CLOSING_ARRIVALS.mandatoryLostAndSanctions.profile,
     );
     await world.closePoints();
     await confirmAllProposedAs(world.actor, world.termId);

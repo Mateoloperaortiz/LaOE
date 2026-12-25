@@ -19,12 +19,12 @@ import type { SportMatch, SportScore } from "@/shared/sport-match";
 import {
   seedCommittee,
   seedConsent,
-  seedMember,
   seedMembership,
   seedOccasion,
   seedPerson,
   seedTerm,
 } from "../factories";
+import { seedMemberWithConsent } from "../factories/consented-member";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -50,11 +50,6 @@ async function visible(id: string) {
   expect(response.status).toBe(200);
   return (await response.json()).match as SportMatch;
 }
-async function joined(email: string) {
-  const id = await seedMember(email);
-  await seedConsent(id);
-  return id;
-}
 describe("partidos de los equipos de la OE", () => {
   beforeEach(async () => {
     auth.member = "";
@@ -63,8 +58,8 @@ describe("partidos de los equipos de la OE", () => {
   afterAll(closeDb);
 
   it("solo un voluntario ocupa el turno, el inicio es explícito y una copia atrasada no pisa una corrección", async () => {
-    const alice = await joined("voluntaria1@example.org");
-    const bob = await joined("voluntario2@example.org");
+    const alice = await seedMemberWithConsent("voluntaria1@example.org");
+    const bob = await seedMemberWithConsent("voluntario2@example.org");
     const { id } = await seedOccasion(await seedTerm(), {
       category: "ATHLETIC_MATCH",
       startsAt: new Date(Date.now() - 5_000),
@@ -109,12 +104,11 @@ describe("partidos de los equipos de la OE", () => {
   });
 
   it("anota una sola vez, deshace el último punto confirmado y conserva quién reporta ante el público", async () => {
-    const reporter = await seedMember("reportera.deportes@example.org", {
+    const reporter = await seedMemberWithConsent("reportera.deportes@example.org", {
       firstName: "Sara",
       lastName: "Gómez",
     });
-    await seedConsent(reporter);
-    const viewer = await joined("publico.deportes@example.org");
+    const viewer = await seedMemberWithConsent("publico.deportes@example.org");
     const { id } = await seedOccasion(await seedTerm(), {
       category: "ATHLETIC_MATCH",
       startsAt: new Date(Date.now() - 60_000),
@@ -170,7 +164,7 @@ describe("partidos de los equipos de la OE", () => {
   });
 
   it("un partido conserva el título sin transmitir, y permite informar el resultado después", async () => {
-    auth.member = await joined("partido.tardio@example.org");
+    auth.member = await seedMemberWithConsent("partido.tardio@example.org");
     const term = await seedTerm();
     const { id } = await seedOccasion(term, {
       status: "CLOSED",
@@ -197,7 +191,7 @@ describe("partidos de los equipos de la OE", () => {
   });
 
   it("publica la programación desde Ocasiones, congela el tipo de marcador en vivo y retira una cancelación", async () => {
-    auth.member = await joined("programacion.deportes@example.org");
+    auth.member = await seedMemberWithConsent("programacion.deportes@example.org");
     const actor = { personId: auth.member, ip: null };
     const input = occasionInputSchema.parse({
       category: "ATHLETIC_MATCH",
@@ -233,7 +227,7 @@ describe("partidos de los equipos de la OE", () => {
   });
 
   it("la agenda refleja la fecha y la categoría que se publicaron tras editar el borrador", async () => {
-    auth.member = await joined("agenda.deportes@example.org");
+    auth.member = await seedMemberWithConsent("agenda.deportes@example.org");
     const actor = { personId: auth.member, ip: null };
     const input = occasionInputSchema.parse({
       category: "ATHLETIC_MATCH",
@@ -272,7 +266,7 @@ describe("partidos de los equipos de la OE", () => {
   });
 
   it("entrega al widget sólo encuentros futuros y revoca su credencial al cerrar la sesión", async () => {
-    const personId = await joined("widget.deportes@example.org");
+    const personId = await seedMemberWithConsent("widget.deportes@example.org");
     const session = await createSession(getDb(), {
       personId,
       remember: true,
@@ -324,7 +318,7 @@ describe("partidos de los equipos de la OE", () => {
 
   it("protege el calendario privado y exige una membresía habilitada para llevar el marcador", async () => {
     expect((await GET(new Request(url))).status).toBe(401);
-    const member = await joined("consulta.deportes@example.org");
+    const member = await seedMemberWithConsent("consulta.deportes@example.org");
     const term = await seedTerm();
     const match = await seedOccasion(term, { category: "ATHLETIC_MATCH" });
     const hidden = await Promise.all([

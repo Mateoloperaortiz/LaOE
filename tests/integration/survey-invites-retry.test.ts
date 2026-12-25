@@ -20,7 +20,7 @@ import {
   seedPeople,
   seedTerm,
 } from "../factories";
-import { fcmEndpoint, subscribeDevice } from "../helpers/comms";
+import { acceptPushes, fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
@@ -86,10 +86,11 @@ describe("las invitaciones a la encuesta toleran el reintento", () => {
     await acceptSurveyNotices();
     await truncateAll();
     pushed.length = 0;
-    setPushSenderForTests(async (subscription, payload) => {
-      pushed.push({ endpoint: subscription.endpoint, url: payload.url });
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(
+      acceptPushes((endpoint, { url }) => {
+        pushed.push({ endpoint, url });
+      }),
+    );
   });
   afterEach(acceptSurveyNotices);
   afterAll(async () => {

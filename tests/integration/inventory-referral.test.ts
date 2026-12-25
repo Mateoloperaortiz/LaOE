@@ -11,6 +11,7 @@ import { completeTask } from "@/modules/crm/domain/tasks";
 import { task } from "@/modules/crm/schema";
 import { sanction } from "@/modules/people/schema";
 import { seedMember, seedTerm } from "../factories";
+import { first } from "../helpers/first";
 import { deliver } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -69,11 +70,10 @@ describe("Remisión de novedades de inventario", () => {
       Array.from({ length: 12 }, () => openTaskForReasonAs(SYSTEM_ACTOR, input)),
     );
     expect(new Set(results.map((row) => row.id)).size).toBe(1);
-    const first = results[0];
-    if (!first) throw new Error("Falta la tarea concurrente");
-    await runCommand(SYSTEM_ACTOR, (ctx) => completeTask(ctx, first.id));
+    const opened = first(results);
+    await runCommand(SYSTEM_ACTOR, (ctx) => completeTask(ctx, opened.id));
     expect(await openTaskForReasonAs(SYSTEM_ACTOR, input)).toEqual({
-      id: first.id,
+      id: opened.id,
       created: false,
     });
     await openTaskForReasonAs(SYSTEM_ACTOR, {

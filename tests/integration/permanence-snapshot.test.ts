@@ -11,8 +11,6 @@ import {
   getSnapshot,
   listCompliance,
   listSnapshots,
-  loadPeopleFacts,
-  loadTermFacts,
   recomputeSnapshots,
   ruleInputSchema,
 } from "@/modules/permanence";
@@ -30,6 +28,7 @@ import {
   seedTerm,
 } from "../factories";
 import { deliver, drainOutbox } from "../helpers/outbox";
+import { personFacts } from "../helpers/person-facts";
 import { pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -73,10 +72,8 @@ describe("snapshot de permanencia", () => {
     expect(await pendingEvents("permanence.recompute")).toHaveLength(0);
     const snapshot = await getSnapshot(personId, termId);
     expect(snapshot).not.toBeNull();
-    const facts = await loadTermFacts(termId);
-    if (!facts || !snapshot) throw new Error("sin hechos");
-    const [person] = await loadPeopleFacts(facts, [personId]);
-    if (!person) throw new Error("sin persona");
+    if (!snapshot) throw new Error("sin snapshot");
+    const { facts, person } = await personFacts(termId, personId);
     const expected = computePerson(facts, person, snapshot.computedAt);
     expect(snapshot.generalTotal).toBe(2);
     expect(snapshot.results.map((item) => item.total)).toEqual(

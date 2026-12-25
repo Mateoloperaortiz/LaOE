@@ -25,15 +25,9 @@ import {
   seedWorkGroup,
   seedWorkGroupMembership,
 } from "../factories";
+import { seedMemberWithConsent } from "../factories/consented-member";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
-
-/** Un miembro activo que ya autorizó el tratamiento de sus datos: sin eso no hay disponibilidad. */
-async function seedMemberWithConsent(email: string): Promise<string> {
-  const personId = await seedMember(email);
-  await seedConsent(personId);
-  return personId;
-}
 
 describe("disponibilidad privada", () => {
   beforeEach(truncateAll);

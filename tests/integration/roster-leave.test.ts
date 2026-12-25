@@ -12,6 +12,7 @@ import { membership, person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import { todayKey } from "@/shared/lib/dates";
 import { currentTermCode, seedCommittee, seedMember, seedPerson, seedTerm } from "../factories";
+import { dateIn } from "../helpers/date-in";
 import { deliver } from "../helpers/outbox";
 import { rosterCsv } from "../helpers/roster";
 import { db, truncateAll } from "./db";
@@ -24,17 +25,12 @@ const DAY = 24 * 60 * 60 * 1000;
 const NEW_EMAIL = "nueva.licencia@eafit.edu.co";
 const EXISTING_EMAIL = "sin.membresia@eafit.edu.co";
 
-/** La fecha de dentro de `days` días (o de hace, si es negativo). */
-function dayIn(days: number): string {
-  return new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
-}
-
 /** El término del roster, con el fin que le pone la prueba y no el de la convención del semestre. */
 async function seedTermEnding(endsOn: string): Promise<string> {
   const termId = await seedTerm();
   await db()
     .update(term)
-    .set({ startsOn: dayIn(-90), endsOn })
+    .set({ startsOn: dateIn(-90), endsOn })
     .where(eq(term.id, termId));
   return termId;
 }
@@ -89,7 +85,7 @@ describe("licencias que nacen del roster", () => {
   afterAll(() => closeDb());
 
   it("la persona nueva y la que no tenía membresía quedan en licencia hasta el fin del término del roster, y pasada esa fecha vencen y abren su tarea", async () => {
-    const until = dayIn(30);
+    const until = dateIn(30);
 
     await applyRosterWithLeaves(await seedTermEnding(until));
 
@@ -123,7 +119,7 @@ describe("licencias que nacen del roster", () => {
     ["ya terminó", "mañana, el primer regreso válido", -1, "min"],
     ["termina a más de un año", "al año, que es el tope", 730, "max"],
   ] as const)("si el término del roster %s, la licencia no sale de la ventana: vence %s", async (_case, _until, days, bound) => {
-    await applyRosterWithLeaves(await seedTermEnding(dayIn(days)));
+    await applyRosterWithLeaves(await seedTermEnding(dateIn(days)));
 
     const until = leaveWindow(todayKey())[bound];
     expect(await leaves()).toEqual([
@@ -149,6 +145,6 @@ describe("licencias que nacen del roster", () => {
     // Qué fecha se les pone a las licencias que ya existen sin ella es la decisión abierta 24: el
     // roster no la elige. Mientras tanto no vencen, ni pasado el tope de un año.
     expect(await leaves()).toEqual([{ email: oldEmail, status: "ON_LEAVE", leaveUntil: null }]);
-    expect(await listExpiredLeaves(dayIn(400))).toEqual([]);
+    expect(await listExpiredLeaves(dateIn(400))).toEqual([]);
   });
 });

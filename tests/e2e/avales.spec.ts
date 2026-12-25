@@ -9,6 +9,7 @@ import { recordSanctionAs } from "@/modules/people";
 import { sanction } from "@/modules/people/schema";
 import { t, tLabels, tList } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
+import { dateIn } from "../helpers/date-in";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
@@ -20,7 +21,6 @@ import { currentTerm, memberPerson } from "./identities";
 // versión nueva, y el aval se imprime o se guarda en PDF.
 
 const stamp = randomBytes(3).toString("hex");
-const inOneMonth = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 let requestCount = 0;
 
 async function requestedApproval(title: string) {
@@ -38,7 +38,7 @@ async function requestedApproval(title: string) {
     {
       committeeId: committee,
       title,
-      eventOn: inOneMonth(),
+      eventOn: dateIn(30),
       riskLevel: "GREEN",
       riskJustification: "Actividad de rutina, sin publicaciones sensibles",
     },

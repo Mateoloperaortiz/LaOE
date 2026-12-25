@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
 import { finishSudokuAs, startSudokuAs } from "@/modules/participation/domain/sudoku";
-import { badgeDefinition, sudokuRun } from "@/modules/participation/schema";
+import { sudokuRun } from "@/modules/participation/schema";
 import {
   seedAchievement,
   seedBooster,
@@ -15,6 +15,7 @@ import {
   seedTerm,
 } from "../factories";
 import { memberActor } from "../factories/actor";
+import { badgeIdOf } from "../helpers/challenge-reads";
 import { session } from "../helpers/current-actor";
 import { db, truncateAll } from "./db";
 
@@ -54,11 +55,7 @@ describe("mis datos: gamificación", () => {
       decidedAt: new Date(),
     });
     await seedBooster(personId, termId, "PLUS_50");
-    const [badge] = await db()
-      .select()
-      .from(badgeDefinition)
-      .where(eq(badgeDefinition.code, "EN_PARCHE_1"));
-    await seedAchievement(personId, badge?.id ?? "", termId, {
+    await seedAchievement(personId, await badgeIdOf("EN_PARCHE_1"), termId, {
       sourceKind: "CHECKIN",
       sourceRef: "ref-test",
       historical: true,

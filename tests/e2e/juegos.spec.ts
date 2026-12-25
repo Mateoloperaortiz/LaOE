@@ -1,16 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import {
-  applyGame2048Move,
-  GAME2048_MAX_MOVES,
-  game2048Reward,
-  newGame2048,
-} from "@/modules/participation/game2048-engine";
+import { applyGame2048Move, game2048Reward } from "@/modules/participation/game2048-engine";
 import type { Game2048Move } from "@/modules/participation/game2048-types";
 import { game2048Run, pointEntry } from "@/modules/participation/schema";
 import { t, tList } from "@/shared/copy";
 import { copyExact, copyPattern } from "../helpers/copy";
+import { playOut } from "../helpers/game2048";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
@@ -217,27 +213,12 @@ test("recargar a mitad de partida la retoma donde iba", async ({ page }) => {
   expect(await runs()).toHaveLength(1);
 });
 
-/** Los movimientos que llevan la semilla a un tablero al que no le queda jugada. */
-function movesUntilFinished(seed: string): string {
-  let state = newGame2048(seed);
-  let moves = "";
-  while (!state.over && moves.length < GAME2048_MAX_MOVES) {
-    const step = ORDER.map((move) => ({ move, next: applyGame2048Move(state, move) })).find(
-      (candidate) => candidate.next !== null,
-    );
-    if (!step?.next) break;
-    state = step.next;
-    moves += step.move;
-  }
-  return moves;
-}
-
 /** Recarga con la partida abierta en la casa y, en el navegador, un tablero al que no le queda jugada. */
 async function resumeWithoutMoves(page: Page): Promise<void> {
   const open = await lastRun();
   await page.evaluate(
     ([runId, moves]) => window.localStorage.setItem("oe-2048", JSON.stringify({ runId, moves })),
-    [open.id, movesUntilFinished(open.seed)],
+    [open.id, playOut(open.seed).moves],
   );
   await page.reload();
 }

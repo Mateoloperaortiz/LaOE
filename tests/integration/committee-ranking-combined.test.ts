@@ -33,6 +33,7 @@ import {
   seedTerm,
   seedWordleGame,
 } from "../factories";
+import { first } from "../helpers/first";
 import { creditGameOf } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
@@ -53,8 +54,7 @@ async function cohort(termId: string, slug: string, count = 1, joinedAt = JOINED
       joinedAt,
     });
   }
-  const member = people[0];
-  if (!member) throw new Error("El comité sintético necesita una persona");
+  const member = first(people);
   return { committeeId, member };
 }
 
