@@ -23,38 +23,32 @@ export async function TasksTab({ personId }: { personId: string }) {
         <p className="text-tinta-suave">{t("T-256")}</p>
       ) : (
         <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
-          <table className="admin-data-table w-full text-left text-sm">
+          <table className="admin-data-table text-left">
             <TableHead columns={[title, assignee, due, status]}>
-              <th scope="col" className="px-3 py-2">
+              <th scope="col">
                 <span className="sr-only">{t("T-462")}</span>
               </th>
             </TableHead>
             <tbody>
               {tasks.map((item) => (
                 <tr key={item.id} className="border-t border-borde">
-                  <td data-label={title} className="px-3 py-2 font-semibold">
+                  <td data-label={title} className="font-semibold">
                     {item.title}
                   </td>
-                  <td data-label={assignee} className="px-3 py-2">
-                    {item.assigneeName ?? unassigned}
-                  </td>
-                  <td data-label={due} className="px-3 py-2">
-                    {item.dueAt ? formatDateTime(item.dueAt) : "—"}
-                  </td>
-                  <td data-label={status} className="px-3 py-2">
+                  <td data-label={assignee}>{item.assigneeName ?? unassigned}</td>
+                  <td data-label={due}>{item.dueAt ? formatDateTime(item.dueAt) : "—"}</td>
+                  <td data-label={status}>
                     <Insignia background={item.status === "OPEN" ? "amarillo" : "paper"}>
                       {item.status === "OPEN" ? open : done}
                     </Insignia>
                   </td>
-                  <td data-label={t("T-462")} className="px-3 py-2 text-right">
+                  <td data-label={t("T-462")} className="text-right">
                     {item.status === "OPEN" ? (
                       <RecordForm
                         action={completeTaskAction}
                         hidden={{ personId, taskId: item.id }}
                       >
-                        <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-xs">
-                          {t("T-462")}
-                        </SubmitButton>
+                        <SubmitButton className="boton-secundario">{t("T-462")}</SubmitButton>
                       </RecordForm>
                     ) : null}
                   </td>

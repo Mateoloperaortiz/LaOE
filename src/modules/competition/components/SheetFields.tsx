@@ -101,7 +101,7 @@ export function SheetSubmit({
   pendingLabel?: string;
 }) {
   return (
-    <button type="submit" className="boton-primario min-h-11 self-start" disabled={pending}>
+    <button type="submit" className="boton-primario self-start" disabled={pending}>
       {pending ? pendingLabel : label}
     </button>
   );

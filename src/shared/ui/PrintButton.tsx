@@ -12,7 +12,7 @@ export function PrintButton() {
     <button
       type="button"
       data-no-imprimir
-      className="boton-secundario inline-flex min-h-11 items-center gap-2 px-4 py-2 text-sm"
+      className="boton-secundario inline-flex items-center gap-2"
       onClick={() => {
         const closed = Array.from(
           document.querySelectorAll<HTMLDetailsElement>("[data-imprimir] details:not([open])"),

@@ -104,7 +104,7 @@ type Jury = NonNullable<ExtraView["jury"]>;
 function JuryRanking({ jury, teams }: { jury: Jury; teams: TeamRow[] }) {
   return (
     <AdminTableRegion label={t("T-3180")}>
-      <table className="w-full min-w-[44rem] border-collapse text-sm">
+      <table className="min-w-[44rem] border-collapse text-sm">
         <caption className="mb-2 text-left font-semibold">{t("T-3180")}</caption>
         <thead>
           <tr className="border-b border-borde text-left">
@@ -138,7 +138,7 @@ function JuryRankingRow({
   const podium = row.rank === null ? undefined : PODIUM_POINTS[row.rank - 1];
   return (
     <tr className="border-b border-borde align-top">
-      <td className="whitespace-nowrap px-2 py-1 tabular-nums">
+      <td className="whitespace-nowrap tabular-nums">
         {row.rank ?? "—"}
         {row.tied ? (
           <span className="ml-1 rounded-full bg-oe-yellow-soft px-2 text-xs font-semibold text-oe-navy">
@@ -146,7 +146,7 @@ function JuryRankingRow({
           </span>
         ) : null}
       </td>
-      <th scope="row" className="whitespace-nowrap px-2 py-1 text-left font-normal">
+      <th scope="row" className="whitespace-nowrap text-left">
         {team ? teamLabel(team) : ""}
         {podium !== undefined ? (
           <span className="ml-1 block text-xs font-semibold">
@@ -158,16 +158,16 @@ function JuryRankingRow({
         <td
           // biome-ignore lint/suspicious/noArrayIndexKey: los criterios van en orden fijo.
           key={index}
-          className="px-2 py-1 tabular-nums"
+          className="tabular-nums"
         >
           {value === null ? "—" : decimal(value, 1)}
         </td>
       ))}
-      <td className="whitespace-nowrap px-2 py-1 font-semibold tabular-nums">
+      <td className="whitespace-nowrap font-semibold tabular-nums">
         {row.total === null ? "—" : decimal(row.total, 2)}
       </td>
-      <td className="whitespace-nowrap px-2 py-1">{row.level ? (levels[row.level] ?? "") : "—"}</td>
-      <td className="px-2 py-1 tabular-nums">{row.judges}</td>
+      <td className="whitespace-nowrap">{row.level ? (levels[row.level] ?? "") : "—"}</td>
+      <td className="tabular-nums">{row.judges}</td>
     </tr>
   );
 }

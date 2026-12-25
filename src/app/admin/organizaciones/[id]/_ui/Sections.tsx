@@ -52,10 +52,7 @@ function PanelLink({
   children: ReactNode;
 }) {
   return (
-    <Link
-      href={`/admin/organizaciones/${organizationId}?accion=${panel}`}
-      className={`${look} min-h-10 px-4 py-2 text-sm`}
-    >
+    <Link href={`/admin/organizaciones/${organizationId}?accion=${panel}`} className={look}>
       {children}
     </Link>
   );

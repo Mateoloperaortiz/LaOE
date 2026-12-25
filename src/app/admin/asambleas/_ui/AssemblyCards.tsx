@@ -46,9 +46,7 @@ function AssemblyCard({
         >
           <HiddenFields values={{ occasionId: assembly.id, termId }} />
           <span className="text-tinta-suave">{t("T-2252", { n: represented, m: total })}</span>
-          <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-xs">
-            {t("T-2254")}
-          </SubmitButton>
+          <SubmitButton className="boton-secundario">{t("T-2254")}</SubmitButton>
         </ActionForm>
       ) : null}
     </li>

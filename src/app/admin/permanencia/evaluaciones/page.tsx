@@ -134,18 +134,10 @@ function EvaluationForm({
         </label>
         <input id={noteId} name="note" defaultValue={member.note ?? ""} className={inputClass} />
       </div>
-      <SubmitButton
-        name="evaluation"
-        value="GOOD"
-        className="boton-calido min-h-10 px-4 py-2 text-sm"
-      >
+      <SubmitButton name="evaluation" value="GOOD" className="boton-calido">
         {good}
       </SubmitButton>
-      <SubmitButton
-        name="evaluation"
-        value="INSUFFICIENT"
-        className="boton-secundario min-h-10 px-4 py-2 text-sm"
-      >
+      <SubmitButton name="evaluation" value="INSUFFICIENT" className="boton-secundario">
         {insufficient}
       </SubmitButton>
     </RecordForm>

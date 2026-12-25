@@ -69,9 +69,7 @@ export function ManualCheckIn({
               hidden={{ occasionId: occasion.id, personId: item.id, back: "consola" }}
             >
               {isAssembly ? <AttendanceChoice /> : null}
-              <SubmitButton className="boton-primario min-h-9 px-4 py-1 text-sm">
-                {register}
-              </SubmitButton>
+              <SubmitButton className="boton-primario">{register}</SubmitButton>
             </RecordForm>
           </li>
         )}

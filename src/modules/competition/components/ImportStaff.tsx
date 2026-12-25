@@ -158,7 +158,7 @@ function StaffForm({
           type="submit"
           name="intent"
           value="preview"
-          className={`${preview?.canSave ? "boton-secundario" : "boton-primario"} min-h-11`}
+          className={preview?.canSave ? "boton-secundario" : "boton-primario"}
           disabled={pending}
         >
           {pending ? t("T-3020") : t("T-3128")}
@@ -168,7 +168,7 @@ function StaffForm({
             type="submit"
             name="intent"
             value="apply"
-            className="boton-primario min-h-11"
+            className="boton-primario"
             disabled={pending}
           >
             {preview.save}

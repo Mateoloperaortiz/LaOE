@@ -86,7 +86,7 @@ function Header({
           scroll={false}
           data-admin-panel-trigger
           data-shortcut="crear-aqui"
-          className="boton-calido min-h-11 px-5 py-2 text-sm"
+          className="boton-calido"
         >
           {t("T-251")}
         </Link>

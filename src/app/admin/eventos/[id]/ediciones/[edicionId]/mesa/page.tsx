@@ -43,33 +43,30 @@ function BoardTable({
 }) {
   const [roleLabel, personLabel, , remove] = tList("T-2270");
   return (
-    <AdminTableRegion
-      label={t("T-2266")}
-      className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
-    >
-      <table className="admin-data-table w-full text-left text-sm">
+    <AdminTableRegion label={t("T-2266")}>
+      <table className="admin-data-table text-left">
         <TableHead columns={[roleLabel, personLabel]}>
-          <th scope="col" className="px-3 py-2">
+          <th scope="col">
             <span className="sr-only">{remove}</span>
           </th>
         </TableHead>
         <tbody>
           {board.map((row) => (
             <tr key={row.id} className="border-t border-borde">
-              <td className="px-3 py-2">
+              <td>
                 {row.roleLabel}{" "}
                 {row.coDirector ? <Insignia background="paper">{t("T-2153")}</Insignia> : null}
               </td>
-              <td className="px-3 py-2">
+              <td>
                 <Link href={`/admin/personas/${row.personId}`} className="underline">
                   {row.fullName}
                 </Link>
               </td>
-              <td className="px-3 py-2 text-right">
+              <td className="text-right">
                 <RecordButton
                   action={removeDirectorAction}
                   hidden={{ eventId, editionId, appointmentId: row.id }}
-                  className="boton-secundario min-h-8 px-3 py-1 text-xs"
+                  className="boton-secundario"
                 >
                   {remove}
                 </RecordButton>

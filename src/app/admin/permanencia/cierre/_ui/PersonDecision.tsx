@@ -114,12 +114,12 @@ export function DecisionButtons({
         <RecordButton
           action={confirmAction}
           hidden={{ ...fields, personId: row.personId, persona: row.personProposed }}
-          className="boton-calido min-h-9 px-4 py-1 text-sm"
+          className="boton-calido"
         >
           {confirm}
         </RecordButton>
       )}
-      <Link href={changeHref} className="boton-secundario min-h-9 px-4 py-1 text-sm">
+      <Link href={changeHref} className="boton-secundario">
         {change}
       </Link>
     </div>

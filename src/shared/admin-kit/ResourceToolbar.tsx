@@ -120,7 +120,7 @@ function FilterFields({
           </select>
         </div>
       ))}
-      <button type="submit" className="boton-secundario min-h-11 px-4 py-2 text-sm">
+      <button type="submit" className="boton-secundario">
         {t("T-1421")}
       </button>
     </div>
@@ -195,7 +195,7 @@ export function ResourceToolbar({
             visibleColumns={visibleColumns}
           />
         ) : null}
-        <a href={exportHref} className="boton-secundario min-h-11 px-4 py-2 text-sm">
+        <a href={exportHref} className="boton-secundario">
           {t("T-255")}
         </a>
       </div>

@@ -37,15 +37,13 @@ export function Scores({
       {rules.length === 0 ? (
         <p className="text-tinta-suave">{t("T-777")}</p>
       ) : (
-        <AdminTableRegion label={title} className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <AdminTableRegion label={title}>
+          <table>
             <thead>
               <tr className="text-left">
-                <th scope="col" className="eyebrow py-2 pr-3 text-xs">
-                  {tList("T-820")[0]}
-                </th>
+                <th scope="col">{tList("T-820")[0]}</th>
                 {rules.map((rule) => (
-                  <th scope="col" key={rule.id} className="eyebrow py-2 pr-3 text-xs">
+                  <th scope="col" key={rule.id}>
                     {rule.label} · {rule.weight}
                   </th>
                 ))}
@@ -54,11 +52,11 @@ export function Scores({
             <tbody>
               {membersByName.map((member) => (
                 <tr key={member.personId} className="border-borde border-t">
-                  <td className="py-2 pr-3 font-semibold">{member.fullName}</td>
+                  <td className="font-semibold">{member.fullName}</td>
                   {rules.map((rule) => {
                     const score = scoreOf(scores, rule, member);
                     return (
-                      <td key={rule.id} className="py-2 pr-3">
+                      <td key={rule.id}>
                         <span className="tabular-nums">
                           {score ? `${score.value} / ${rule.weight}` : "—"}
                         </span>

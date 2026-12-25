@@ -45,10 +45,7 @@ export async function ParticipationTab({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
-        <Link
-          href={`/admin/ledger?personId=${personId}&accion=ajustar`}
-          className="boton-primario min-h-9 px-4 py-1 text-sm"
-        >
+        <Link href={`/admin/ledger?personId=${personId}&accion=ajustar`} className="boton-primario">
           {t("T-625")}
         </Link>
         <Link href={`/admin/ledger?personId=${personId}`} className="text-sm underline">
@@ -88,7 +85,7 @@ function CheckIns({
         <p className="text-tinta-suave">{t("T-669")}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="admin-data-table w-full text-sm">
+          <table className="admin-data-table">
             <PlainTableHead
               columns={[
                 occasionHeader,
@@ -104,7 +101,7 @@ function CheckIns({
                 const occasion = occasions.get(item.occasionId);
                 return (
                   <tr key={item.id} className="border-borde border-t">
-                    <td data-label={occasionHeader} className="py-2 pr-4 font-semibold">
+                    <td data-label={occasionHeader} className="font-semibold">
                       {occasion ? (
                         <>
                           <Link href={`/admin/ocasiones/${occasion.id}`}>{occasion.title}</Link>
@@ -117,19 +114,13 @@ function CheckIns({
                         "—"
                       )}
                     </td>
-                    <td data-label={timeHeader} className="py-2 pr-4 whitespace-nowrap">
+                    <td data-label={timeHeader} className="whitespace-nowrap">
                       {formatDateTime(item.at)}
                     </td>
-                    <td data-label={sourceHeader} className="py-2 pr-4">
-                      {sourceLabels[item.source] ?? item.source}
-                    </td>
-                    <td data-label={statusHeader} className="py-2 pr-4">
-                      {statusLabels[item.status] ?? item.status}
-                    </td>
-                    <td data-label={attendanceHeader} className="py-2 pr-4">
-                      {attendanceCell(item)}
-                    </td>
-                    <td data-label={excuseHeader} className="py-2 pr-4">
+                    <td data-label={sourceHeader}>{sourceLabels[item.source] ?? item.source}</td>
+                    <td data-label={statusHeader}>{statusLabels[item.status] ?? item.status}</td>
+                    <td data-label={attendanceHeader}>{attendanceCell(item)}</td>
+                    <td data-label={excuseHeader}>
                       {excuseCell(item, excuseStates.get(item.occasionId))}
                     </td>
                   </tr>
@@ -152,29 +143,23 @@ function Ledger({ entries, termCodes }: { entries: LedgerListRow[]; termCodes: T
         <p className="text-tinta-suave">{t("T-086")}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="admin-data-table w-full text-sm">
+          <table className="admin-data-table">
             <PlainTableHead columns={[date, term, movement, points, reason]} />
             <tbody>
               {entries.map((entry) => (
                 <tr key={entry.id} className="border-borde border-t">
-                  <td data-label={date} className="py-2 pr-4 whitespace-nowrap">
+                  <td data-label={date} className="whitespace-nowrap">
                     {formatDateTime(entry.createdAt)}
                   </td>
-                  <td data-label={term} className="py-2 pr-4">
-                    {termCodes.get(entry.termId) ?? ""}
-                  </td>
-                  <td data-label={movement} className="py-2 pr-4">
-                    {kindLabels[entry.kind] ?? entry.kind}
-                  </td>
+                  <td data-label={term}>{termCodes.get(entry.termId) ?? ""}</td>
+                  <td data-label={movement}>{kindLabels[entry.kind] ?? entry.kind}</td>
                   <td
                     data-label={points}
-                    className={`py-2 pr-4 tabular-nums ${entry.points < 0 ? "text-oe-orange" : ""}`}
+                    className={`tabular-nums ${entry.points < 0 ? "text-oe-orange" : ""}`}
                   >
                     {entry.points > 0 ? `+${entry.points}` : entry.points}
                   </td>
-                  <td data-label={reason} className="py-2 pr-4">
-                    {entry.reason}
-                  </td>
+                  <td data-label={reason}>{entry.reason}</td>
                 </tr>
               ))}
             </tbody>

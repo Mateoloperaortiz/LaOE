@@ -132,11 +132,7 @@ export function OperationShortcuts({ spaces }: { spaces: ShortcutSpace[] }) {
         <h2 id={titleId} className="text-display-md">
           {mapTitle}
         </h2>
-        <button
-          type="button"
-          className="boton-secundario min-h-11 px-4 py-2 text-sm"
-          onClick={() => dialog.current?.close()}
-        >
+        <button type="button" className="boton-secundario" onClick={() => dialog.current?.close()}>
           {t("T-291")}
         </button>
       </div>

@@ -17,16 +17,13 @@ export function CommitteeRepresentation({ rows }: { rows: CommitteeRepresentatio
       {rows.length === 0 ? (
         <p className="text-sm text-tinta-suave">{noAssemblies}</p>
       ) : (
-        <AdminTableRegion
-          label={t("T-2253")}
-          className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
-        >
-          <table className="admin-data-table w-full text-left text-sm">
+        <AdminTableRegion label={t("T-2253")}>
+          <table className="admin-data-table text-left">
             <TableHead columns={tList("T-2249")} />
             <tbody>
               {rows.map((row) => (
                 <tr key={row.committeeId} className="border-borde border-t">
-                  <td className="px-3 py-2 font-semibold">
+                  <td className="font-semibold">
                     <Link
                       href={`/admin/comites/${row.committeeSlug}?area=personas`}
                       className="underline"
@@ -34,19 +31,19 @@ export function CommitteeRepresentation({ rows }: { rows: CommitteeRepresentatio
                       {row.committeeName}
                     </Link>
                   </td>
-                  <td className="px-3 py-2">{row.primary?.fullName ?? noDelegate}</td>
-                  <td className="px-3 py-2">{row.alternate?.fullName ?? noDelegate}</td>
-                  <td className="px-3 py-2">
+                  <td>{row.primary?.fullName ?? noDelegate}</td>
+                  <td>{row.alternate?.fullName ?? noDelegate}</td>
+                  <td>
                     {row.represented}/{row.assemblies}
                   </td>
-                  <td className="px-3 py-2">{row.unexcused}</td>
-                  <td className="px-3 py-2">
+                  <td>{row.unexcused}</td>
+                  <td>
                     {row.excused}
                     {row.excusedOverflow ? (
                       <span className="block text-xs text-oe-orange">{t("T-2251")}</span>
                     ) : null}
                   </td>
-                  <td className="px-3 py-2">
+                  <td>
                     <Insignia background={row.ladder === 0 ? "paper" : "naranja"}>
                       {ladderLabels[row.ladder]}
                     </Insignia>

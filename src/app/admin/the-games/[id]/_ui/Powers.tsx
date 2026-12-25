@@ -69,14 +69,14 @@ function TeamGrants({ context, team }: { context: PanelContext; team: PowerBoard
   const [completeLabel, incompleteLabel] = tList("T-3086");
   return (
     <tr className="border-t border-borde align-top">
-      <td data-label={columns[0]} className="py-2">
+      <td data-label={columns[0]}>
         <TeamChip team={team} />
         <span className="block text-xs text-tinta-suave">
           {team.complete ? completeLabel : incompleteLabel} · {team.dayOne}/{team.dayTwo}
         </span>
       </td>
       {DAYS.map((day) => (
-        <td key={day} data-label={columns[day]} className="py-2">
+        <td key={day} data-label={columns[day]}>
           <ul className="flex flex-col gap-2">
             {team.grants
               .filter((grant) => grant.day === day)
@@ -96,7 +96,7 @@ function TeamGrants({ context, team }: { context: PanelContext; team: PowerBoard
           ) : null}
         </td>
       ))}
-      <td data-label={columns[3]} className="py-2 tabular-nums">
+      <td data-label={columns[3]} className="tabular-nums">
         {team.delivered}/{team.dayOne + team.dayTwo}
       </td>
     </tr>
@@ -119,7 +119,7 @@ function Distribution({ context, teams }: { context: PanelContext; teams: PowerB
           </OperationForm>
         ))}
       </div>
-      <table className="admin-data-table w-full text-left text-sm">
+      <table className="admin-data-table text-left">
         <thead>
           <tr>
             <HeadCells columns={tList("T-3078")} look="bare" />
@@ -190,28 +190,20 @@ function RegisteredUse({ context, use }: { context: PanelContext; use: PowerBoar
   const columns = tList("T-3088");
   return (
     <tr className="border-t border-borde align-top">
-      <td data-label={columns[0]} className="py-2">
-        {t("T-2837", { n: use.rotation, dia: use.day })}
-      </td>
-      <td data-label={columns[1]} className="py-2">
-        {use.base}
-      </td>
-      <td data-label={columns[2]} className="py-2">
+      <td data-label={columns[0]}>{t("T-2837", { n: use.rotation, dia: use.day })}</td>
+      <td data-label={columns[1]}>{use.base}</td>
+      <td data-label={columns[2]}>
         {use.team.number} {use.team.name}
       </td>
-      <td data-label={columns[3]} className="py-2">
+      <td data-label={columns[3]}>
         <span className="inline-flex items-center gap-2">
           <PowerMedal power={use.power} size={28} />
           {powerName(use.power)}
         </span>
       </td>
-      <td data-label={columns[4]} className="py-2">
-        {formatTime(use.receivedAt)}
-      </td>
-      <td data-label={columns[5]} className="py-2">
-        {outcomeOf(use)}
-      </td>
-      <td className="py-2">
+      <td data-label={columns[4]}>{formatTime(use.receivedAt)}</td>
+      <td data-label={columns[5]}>{outcomeOf(use)}</td>
+      <td>
         {use.status === "ACTIVE" ? (
           <details>
             <summary className="cursor-pointer underline">{t("T-3089")}</summary>
@@ -267,11 +259,11 @@ export function Powers({ context, board }: { context: PanelContext; board: Power
         {board.uses.length === 0 ? (
           <p>{t("T-3095")}</p>
         ) : (
-          <table className="admin-data-table w-full text-left text-sm">
+          <table className="admin-data-table text-left">
             <thead>
               <tr>
                 <HeadCells columns={tList("T-3088")} look="bare" />
-                <th scope="col" className="py-2">
+                <th scope="col">
                   <span className="sr-only">{t("T-3089")}</span>
                 </th>
               </tr>

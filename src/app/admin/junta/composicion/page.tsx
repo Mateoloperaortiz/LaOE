@@ -26,8 +26,6 @@ const STATE_TONE = {
 
 type Seat = Awaited<ReturnType<typeof boardComposition>>["seats"][number];
 
-const CELL = "py-2 pr-3 align-top";
-
 function Holders({ holders }: { holders: Seat["holders"] }) {
   const [vacant, inactive] = tList("T-5081");
   if (holders.length === 0) {
@@ -60,14 +58,14 @@ function SeatRow({ seat }: { seat: Seat }) {
   const [committee] = seat.committees;
   const name = committee ? `${committee.name} (${committee.code})` : "—";
   return (
-    <tr className="border-borde border-t">
-      <th scope="row" className={`${CELL} text-left font-semibold`}>
+    <tr className="border-borde border-t align-top">
+      <th scope="row" className="text-left">
         {boardSeatLabel(seat.kind)}
       </th>
-      <td className={CELL}>
+      <td>
         <Holders holders={seat.holders} />
       </td>
-      <td className={CELL}>
+      <td>
         {committee?.groupId ? (
           <Link href={`/admin/permanencia/grupos/${committee.groupId}`} className="underline">
             {name}
@@ -76,7 +74,7 @@ function SeatRow({ seat }: { seat: Seat }) {
           name
         )}
       </td>
-      <td className={CELL}>
+      <td>
         {committee?.leader ? (
           <Link href={`/admin/personas/${committee.leader.personId}`} className="underline">
             {committee.leader.name}
@@ -85,7 +83,7 @@ function SeatRow({ seat }: { seat: Seat }) {
           "—"
         )}
       </td>
-      <td className={CELL}>
+      <td>
         {committee ? (
           <Badge tone={STATE_TONE[committee.state]} className="whitespace-nowrap">
             {tLabels("T-5080", BOARD_COMMITTEE_STATES)[committee.state]}

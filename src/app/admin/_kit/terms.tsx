@@ -54,9 +54,7 @@ export function TermFilter({
           </option>
         ))}
       </select>
-      <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
-        {t("T-250")}
-      </SubmitButton>
+      <SubmitButton className="boton-secundario">{t("T-250")}</SubmitButton>
     </ActionForm>
   );
 }

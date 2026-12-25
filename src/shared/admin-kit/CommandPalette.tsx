@@ -188,7 +188,7 @@ export function CommandPalette({ endpoint, labels, destinations = [] }: Props) {
         type="button"
         data-shortcut="buscar"
         onClick={() => dialog.current?.showModal()}
-        className="boton-secundario min-h-10 px-4 py-2 text-sm"
+        className="boton-secundario"
         aria-label={labels.open}
         aria-haspopup="dialog"
       >
@@ -218,7 +218,7 @@ export function CommandPalette({ endpoint, labels, destinations = [] }: Props) {
             <button
               type="button"
               onClick={() => dialog.current?.close()}
-              className="boton-secundario min-h-10 px-3 py-1 text-sm"
+              className="boton-secundario"
             >
               {labels.close}
             </button>

@@ -141,7 +141,7 @@ function Actions({ data }: { data: Person360 }) {
         <Link
           key={action.href}
           href={action.href}
-          className={`${action.warm ? "boton-calido" : "boton-secundario"} min-h-10 px-4 py-2 text-sm`}
+          className={action.warm ? "boton-calido" : "boton-secundario"}
         >
           {action.label}
         </Link>

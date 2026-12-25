@@ -71,9 +71,7 @@ export function ResourceRows({
                 __returnTo: href,
               }}
             />
-            <SubmitButton className="boton-secundario min-h-11 px-4 py-2 text-sm disabled:cursor-wait disabled:opacity-60">
-              {action.label}
-            </SubmitButton>
+            <SubmitButton className="boton-secundario">{action.label}</SubmitButton>
           </ActionForm>
         )}
         inlineCell={(row, column, display) => {
@@ -126,7 +124,7 @@ export function BatchControls({ view: { resource, basePath, params } }: { view: 
           </option>
         ))}
       </select>
-      <button type="submit" className="boton-primario min-h-9 px-3 py-1 text-sm">
+      <button type="submit" className="boton-primario">
         {preview}
       </button>
     </BatchBar>

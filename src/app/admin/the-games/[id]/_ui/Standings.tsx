@@ -47,7 +47,7 @@ export function StandingsPanel({
           current: key === selected,
         }))}
       />
-      <table className="admin-data-table w-full text-left text-sm">
+      <table className="admin-data-table text-left">
         <caption className="sr-only">{scopes[selected]}</caption>
         <thead>
           <tr>
@@ -57,15 +57,15 @@ export function StandingsPanel({
         <tbody>
           {standings[selected].map((row) => (
             <tr key={row.teamId} className="border-t border-borde">
-              <td className="py-2 tabular-nums">{row.rank}</td>
-              <td className="py-2">
+              <td className="tabular-nums">{row.rank}</td>
+              <td>
                 <TeamChip team={row} />
               </td>
-              <td className="py-2 font-semibold tabular-nums">{row.points}</td>
-              <td className="py-2 tabular-nums">{row.played}</td>
-              <td className="py-2 tabular-nums">{row.wins}</td>
-              <td className="py-2 tabular-nums">{row.draws}</td>
-              <td className="py-2 tabular-nums">{row.losses}</td>
+              <td className="font-semibold tabular-nums">{row.points}</td>
+              <td className="tabular-nums">{row.played}</td>
+              <td className="tabular-nums">{row.wins}</td>
+              <td className="tabular-nums">{row.draws}</td>
+              <td className="tabular-nums">{row.losses}</td>
             </tr>
           ))}
         </tbody>
@@ -93,7 +93,7 @@ export function OperationsRoom({
         <Link
           href={`/presentar/the-games/${competition.id}`}
           target="_blank"
-          className="boton-secundario min-h-11 px-4 py-2 text-sm"
+          className="boton-secundario"
         >
           {t("T-5005")}
         </Link>

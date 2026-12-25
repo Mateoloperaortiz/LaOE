@@ -35,7 +35,7 @@ function IssuedGrant({ state }: { state: IssueGrantState }) {
       <code className="break-all rounded-lg bg-fondo-suave px-3 py-2 text-sm">{url}</code>
       <button
         type="button"
-        className="boton-secundario self-start text-sm"
+        className="boton-secundario self-start"
         onClick={() => {
           navigator.clipboard?.writeText(url).then(
             () => setCopied(true),
@@ -80,7 +80,7 @@ export function IssueGrantPanel({ personId, returnTo }: { personId: string; retu
             <option value="RECOVERY">{t("T-2121")}</option>
           </select>
         </div>
-        <button type="submit" disabled={pending} className="boton-secundario disabled:opacity-60">
+        <button type="submit" disabled={pending} className="boton-secundario">
           {t("T-2119")}
         </button>
       </ActionForm>

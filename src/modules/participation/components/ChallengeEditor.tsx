@@ -341,7 +341,7 @@ function Questions({ questions, locked, onChange }: QuestionsProps) {
       {questions.length < TRIVIA_MAX_QUESTIONS && !locked ? (
         <button
           type="button"
-          className="boton-secundario self-start min-h-8 px-3 py-1 text-xs"
+          className="boton-secundario self-start"
           onClick={() =>
             onChange([...questions, { prompt: "", options: ["", ""], correctIndex: 0 }])
           }

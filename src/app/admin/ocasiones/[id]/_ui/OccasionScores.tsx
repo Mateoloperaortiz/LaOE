@@ -19,13 +19,11 @@ export function OccasionScores({
         <PlainTable label={t("T-604")} columns={tList("T-605")}>
           {scores.map((row) => (
             <tr key={row.id} className="border-borde border-t">
-              <td className="py-2 pr-4 font-semibold">
-                {committeeName.get(row.committeeId) ?? ""}
-              </td>
-              <td className="py-2 pr-4">{row.present}</td>
-              <td className="py-2 pr-4">{row.eligible}</td>
-              <td className="py-2 pr-4">{Math.round(row.rate * 100)} %</td>
-              <td className="py-2 pr-4">{Math.round(row.smoothedRate * 100)} %</td>
+              <td className="font-semibold">{committeeName.get(row.committeeId) ?? ""}</td>
+              <td>{row.present}</td>
+              <td>{row.eligible}</td>
+              <td>{Math.round(row.rate * 100)} %</td>
+              <td>{Math.round(row.smoothedRate * 100)} %</td>
             </tr>
           ))}
         </PlainTable>

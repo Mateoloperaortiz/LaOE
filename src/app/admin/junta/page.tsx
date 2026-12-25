@@ -17,8 +17,6 @@ export const metadata: Metadata = { title: t("T-821") };
 
 type Indicators = NonNullable<Awaited<ReturnType<typeof boardIndicators>>>;
 
-const cellClass = "py-2 pr-3 tabular-nums";
-
 function Cards({ cards }: { cards: Indicators["cards"] }) {
   const [
     active,
@@ -51,11 +49,11 @@ function Retention({ rows, title }: { rows: Indicators["retention"]; title: stri
     <PlainTable label={title} columns={tList("T-825")} look="tight">
       {rows.map((row) => (
         <tr key={row.termCode} className="border-borde border-t">
-          <td className="py-2 pr-3 font-semibold">{row.termCode}</td>
-          <td className={cellClass}>{row.withCommittee}</td>
-          <td className={cellClass}>{row.continued ?? "—"}</td>
-          <td className={cellClass}>{formatPercent(row.retention)}</td>
-          <td className={cellClass}>{row.newcomers}</td>
+          <td className="font-semibold">{row.termCode}</td>
+          <td className="tabular-nums">{row.withCommittee}</td>
+          <td className="tabular-nums">{row.continued ?? "—"}</td>
+          <td className="tabular-nums">{formatPercent(row.retention)}</td>
+          <td className="tabular-nums">{row.newcomers}</td>
         </tr>
       ))}
     </PlainTable>
@@ -84,13 +82,13 @@ function CommitteeTable({ rows, title }: { rows: Indicators["committees"]; title
     <PlainTable label={title} columns={tList("T-828")} look="tight">
       {rows.map((item) => (
         <tr key={item.committeeId} className="border-borde border-t">
-          <td className="py-2 pr-3 font-semibold">{item.committeeName}</td>
-          <td className={cellClass}>{item.members}</td>
-          <td className={cellClass}>{item.onTrack}</td>
-          <td className={cellClass}>{item.atRisk}</td>
-          <td className={cellClass}>{item.outOfReach}</td>
-          <td className={cellClass}>{item.meetings}</td>
-          <td className={cellClass}>{formatPercent(item.attendance)}</td>
+          <td className="font-semibold">{item.committeeName}</td>
+          <td className="tabular-nums">{item.members}</td>
+          <td className="tabular-nums">{item.onTrack}</td>
+          <td className="tabular-nums">{item.atRisk}</td>
+          <td className="tabular-nums">{item.outOfReach}</td>
+          <td className="tabular-nums">{item.meetings}</td>
+          <td className="tabular-nums">{formatPercent(item.attendance)}</td>
         </tr>
       ))}
     </PlainTable>
@@ -151,10 +149,7 @@ export default async function BoardPage({ searchParams }: PageProps<"/admin/junt
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <TermFilter action="/admin/junta" term={term} terms={terms} />
-          <a
-            href={`/api/export/junta?termId=${term.id}`}
-            className="boton-secundario min-h-8 px-3 py-1 text-sm"
-          >
+          <a href={`/api/export/junta?termId=${term.id}`} className="boton-secundario">
             {t("T-255")}
           </a>
         </div>

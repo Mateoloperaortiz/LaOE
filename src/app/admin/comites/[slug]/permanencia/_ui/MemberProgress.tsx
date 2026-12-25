@@ -20,7 +20,7 @@ export function MemberProgress({
       <PlainTable label={title} look="tight" columns={tList("T-820")}>
         {members.map((member) => (
           <tr key={member.personId} className="border-borde border-t">
-            <td className="py-2 pr-3 font-semibold">{member.fullName}</td>
+            <td className="font-semibold">{member.fullName}</td>
             <ResultCells result={results.get(member.personId)} />
           </tr>
         ))}
@@ -33,10 +33,10 @@ function ResultCells({ result }: { result: CommitteeResult | undefined }) {
   if (!result) {
     return (
       <>
-        <td className="py-2 pr-3" />
-        <td className="py-2 pr-3 tabular-nums">—</td>
-        <td className="py-2 pr-3 tabular-nums">{t("T-797")}</td>
-        <td className="py-2 pr-3" />
+        <td />
+        <td className="tabular-nums">—</td>
+        <td className="tabular-nums">{t("T-797")}</td>
+        <td />
       </>
     );
   }
@@ -45,14 +45,10 @@ function ResultCells({ result }: { result: CommitteeResult | undefined }) {
     .find((detail) => detail.type === "CHECKIN_RATE");
   return (
     <>
-      <td className="py-2 pr-3">{conditionLabel(result.condition)}</td>
-      <td className="py-2 pr-3 tabular-nums">
-        {meetings ? `${meetings.attended} / ${meetings.held}` : "—"}
-      </td>
-      <td className="py-2 pr-3 tabular-nums">
-        {`${Math.round(result.total)} / ${result.threshold}`}
-      </td>
-      <td className="py-2 pr-3">
+      <td>{conditionLabel(result.condition)}</td>
+      <td className="tabular-nums">{meetings ? `${meetings.attended} / ${meetings.held}` : "—"}</td>
+      <td className="tabular-nums">{`${Math.round(result.total)} / ${result.threshold}`}</td>
+      <td>
         <Insignia background={complianceTone(result.state)}>
           {complianceLabel(result.state)}
         </Insignia>

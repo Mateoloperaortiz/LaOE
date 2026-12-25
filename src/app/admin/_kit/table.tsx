@@ -50,7 +50,7 @@ export function PlainTableHead({
     <thead>
       <tr className="text-left">
         <HeadCells columns={columns} look={look} />
-        {withActions ? <th scope="col" className="py-2" /> : null}
+        {withActions ? <th scope="col" /> : null}
       </tr>
     </thead>
   );
@@ -63,8 +63,8 @@ export function PlainTable({
   ...head
 }: Parameters<typeof PlainTableHead>[0] & { label: string; children: ReactNode }) {
   return (
-    <AdminTableRegion label={label} className="overflow-x-auto">
-      <table className="w-full text-sm">
+    <AdminTableRegion label={label}>
+      <table>
         <PlainTableHead {...head} />
         <tbody>{children}</tbody>
       </table>

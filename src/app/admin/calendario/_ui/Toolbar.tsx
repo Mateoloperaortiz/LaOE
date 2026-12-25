@@ -11,7 +11,7 @@ import { HiddenFields } from "@/shared/ui/HiddenFields";
 
 export type HrefFor = (params: Record<string, string>) => string;
 
-const STEP = "boton-secundario min-h-11 px-3 py-2 text-sm";
+const STEP = "boton-secundario";
 
 /** El paso entre semanas o meses, el de hoy y el cambio de vista. */
 export function CalendarNav({
@@ -87,7 +87,7 @@ export function LayersForm({
             {layerLabels[layer]}
           </label>
         ))}
-        <button type="submit" className="boton-secundario min-h-9 px-3 py-1 text-sm">
+        <button type="submit" className="boton-secundario">
           {apply}
         </button>
       </fieldset>

@@ -1,5 +1,6 @@
 /* La Operación (ADR-159), con el aspecto sobrio de ADR-163. El marco es de escritorio: la barra lateral
-   va sobre el fondo con degradado y el contenido, en una superficie blanca. */
+   va sobre el fondo con degradado y el contenido, en una superficie blanca. Esta hoja va sin capa y le
+   gana a las utilidades: el tamaño de botones, celdas y campos se cambia acá. */
 .admin-shell {
   /* Acá los tokens de la marca valen lo de la capa funcional (ADR-188): una caja es una superficie
      plana, separada por la línea neutra, con las esquinas de una tarjeta. */

@@ -102,12 +102,12 @@ function CommitteeHealth({
   const [caption, committee, members, attendance, risk, seats] = tList("T-4927");
   return (
     <div className="admin-table-region overflow-x-auto">
-      <table className="admin-data-table w-full text-sm">
+      <table className="admin-data-table">
         <caption className="etiqueta-corta text-left text-tinta-secundaria">{caption}</caption>
         <thead>
           <tr className="text-left">
             {[committee, members, attendance, risk, seats].map((label) => (
-              <th key={label} scope="col" className="py-2 pr-3 text-xs">
+              <th key={label} scope="col">
                 {label}
               </th>
             ))}
@@ -116,11 +116,11 @@ function CommitteeHealth({
         <tbody>
           {committees.map((row) => (
             <tr key={row.committeeId} className="border-t border-borde">
-              <td className="py-2 pr-3 font-semibold">{row.committeeName}</td>
-              <td className="py-2 pr-3 tabular-nums">{row.members}</td>
-              <td className="py-2 pr-3 tabular-nums">{formatPercent(row.attendance)}</td>
-              <td className="py-2 pr-3 tabular-nums">{belowPace(row)}</td>
-              <td className="py-2 pr-3 tabular-nums">{missingBy.get(row.committeeId) ?? 0}</td>
+              <td className="font-semibold">{row.committeeName}</td>
+              <td className="tabular-nums">{row.members}</td>
+              <td className="tabular-nums">{formatPercent(row.attendance)}</td>
+              <td className="tabular-nums">{belowPace(row)}</td>
+              <td className="tabular-nums">{missingBy.get(row.committeeId) ?? 0}</td>
             </tr>
           ))}
         </tbody>

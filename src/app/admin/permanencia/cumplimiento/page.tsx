@@ -30,7 +30,7 @@ function complianceTable(rows: ComplianceRow[], bonusHref: string | null) {
     <PlainTable label={t("T-788")} look="tight" columns={tList("T-790")}>
       {rows.map((row) => (
         <tr key={row.id} className="border-borde border-t">
-          <td className="py-2 pr-3 font-semibold">
+          <td className="font-semibold">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <Link
                 href={`/admin/personas/${row.personId}?pestana=permanencia`}
@@ -42,7 +42,7 @@ function complianceTable(rows: ComplianceRow[], bonusHref: string | null) {
             </div>
           </td>
           <ComplianceCells row={row} />
-          <td className="py-2 pr-3 tabular-nums">
+          <td className="tabular-nums">
             {row.state ? `${row.mandatoryAttended} / ${row.mandatoryTotal}` : ""}
           </td>
         </tr>
@@ -81,22 +81,18 @@ export default async function CompliancePage({
           <RecordButton
             action={recomputeAction}
             hidden={{ termId: term.id }}
-            className="boton-secundario min-h-8 px-3 py-1 text-sm"
+            className="boton-secundario"
           >
             {t("T-794")}
           </RecordButton>
           {bonusHref ? (
-            <Link
-              href={bonusHref}
-              scroll={false}
-              className="boton-calido min-h-8 px-3 py-1 text-sm"
-            >
+            <Link href={bonusHref} scroll={false} className="boton-calido">
               {t("T-4860")}
             </Link>
           ) : null}
           <a
             href={`/api/export/permanencia?termId=${term.id}&filtro=${filter}`}
-            className="boton-secundario min-h-8 px-3 py-1 text-sm"
+            className="boton-secundario"
           >
             {t("T-255")}
           </a>

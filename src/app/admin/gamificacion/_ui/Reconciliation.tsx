@@ -52,11 +52,11 @@ function RunsTable({ runs }: { runs: readonly Run[] }) {
     <div className="flex flex-col gap-3">
       <h3 className="eyebrow text-xs">{t("T-2588")}</h3>
       <div className="overflow-x-auto">
-        <table className="admin-data-table w-full text-sm">
+        <table className="admin-data-table">
           <thead>
             <tr className="text-left">
               <HeadCells columns={columns} />
-              <th scope="col" className="eyebrow py-2 pr-4 text-xs">
+              <th scope="col">
                 <span className="sr-only">{tList("T-2558")[0]}</span>
               </th>
             </tr>
@@ -64,36 +64,30 @@ function RunsTable({ runs }: { runs: readonly Run[] }) {
           <tbody>
             {runs.map((run) => (
               <tr key={run.id} className="border-borde border-t">
-                <td data-label={columns[0]} className="py-2 pr-4">
+                <td data-label={columns[0]}>
                   <Link href={`/admin/gamificacion?corrida=${run.id}`} className="underline">
                     {modeLabel(run)}
                   </Link>
                 </td>
-                <td data-label={columns[1]} className="py-2 pr-4">
-                  {statusLabel(run)}
-                </td>
-                <td data-label={columns[2]} className="py-2 pr-4 tabular-nums">
+                <td data-label={columns[1]}>{statusLabel(run)}</td>
+                <td data-label={columns[2]} className="tabular-nums">
                   {run.processed}
                 </td>
-                <td data-label={columns[3]} className="py-2 pr-4 tabular-nums">
+                <td data-label={columns[3]} className="tabular-nums">
                   {run.unlocked}
                 </td>
-                <td data-label={columns[4]} className="py-2 pr-4 tabular-nums">
+                <td data-label={columns[4]} className="tabular-nums">
                   {run.revoked}
                 </td>
-                <td data-label={columns[5]} className="py-2 pr-4">
-                  {formatDateTime(run.startedAt)}
-                </td>
-                <td data-label={columns[6]} className="py-2 pr-4">
+                <td data-label={columns[5]}>{formatDateTime(run.startedAt)}</td>
+                <td data-label={columns[6]}>
                   {run.finishedAt ? formatDateTime(run.finishedAt) : "—"}
                 </td>
-                <td className="py-2 pr-4">
+                <td>
                   {run.status === "FAILED" ? (
                     <ActionForm action={resumeReconciliationAction}>
                       <input type="hidden" name="runId" value={run.id} />
-                      <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
-                        {t("T-2587")}
-                      </SubmitButton>
+                      <SubmitButton className="boton-secundario">{t("T-2587")}</SubmitButton>
                     </ActionForm>
                   ) : null}
                 </td>

@@ -180,13 +180,11 @@ function ParticipantActions({
             <HiddenFields
               values={{ participationId: participation.id, decision: "APPROVE", back }}
             />
-            <SubmitButton className="boton-primario min-h-8 px-3 py-1 text-xs">
-              {approve}
-            </SubmitButton>
+            <SubmitButton className="boton-primario">{approve}</SubmitButton>
           </ActionForm>
           <Link
             href={`${back}?accion=rechazar&participationId=${participation.id}`}
-            className="boton-secundario min-h-8 px-3 py-1 text-xs"
+            className="boton-secundario"
           >
             {reject}
           </Link>
@@ -195,7 +193,7 @@ function ParticipantActions({
       {participation.status === "COMPLETED" ? (
         <Link
           href={`${back}?accion=anular&participationId=${participation.id}`}
-          className="boton-secundario min-h-8 px-3 py-1 text-xs"
+          className="boton-secundario"
         >
           {annul}
         </Link>
@@ -271,30 +269,26 @@ export function participantsSection({
         <p className="text-tinta-suave">{t("T-256")}</p>
       ) : (
         <AdminTableRegion label={t("T-2517")}>
-          <table className="admin-data-table w-full text-sm">
+          <table className="admin-data-table">
             <PlainTableHead columns={columns} withActions />
             <tbody>
               {participants.map((row) => (
                 <tr key={row.participation.id} className="border-borde border-t align-top">
-                  <td data-label={columns[0]} className="py-2 pr-4 font-semibold">
+                  <td data-label={columns[0]} className="font-semibold">
                     {row.personName}
                   </td>
-                  <td data-label={columns[1]} className="py-2 pr-4">
-                    {deliveryStatusLabel(row.participation.status)}
-                  </td>
-                  <td data-label={columns[2]} className="py-2 pr-4 whitespace-nowrap">
+                  <td data-label={columns[1]}>{deliveryStatusLabel(row.participation.status)}</td>
+                  <td data-label={columns[2]} className="whitespace-nowrap">
                     {formatDateTime(row.participation.submittedAt)}
                   </td>
-                  <td data-label={columns[3]} className="py-2 pr-4 tabular-nums">
+                  <td data-label={columns[3]} className="tabular-nums">
                     {row.reward ? `${row.reward.baseGranted} + ${row.reward.extraPoints}` : "—"}
                   </td>
-                  <td data-label={columns[4]} className="py-2 pr-4">
-                    {row.boosterKind ?? "—"}
-                  </td>
-                  <td data-label={columns[5]} className="py-2 pr-4">
+                  <td data-label={columns[4]}>{row.boosterKind ?? "—"}</td>
+                  <td data-label={columns[5]}>
                     {deciders.get(row.participation.decidedById ?? "")?.fullName.trim() ?? "—"}
                   </td>
-                  <td className="py-2">
+                  <td>
                     <ParticipantActions participation={row.participation} kind={kind} back={back} />
                     {evidenceFiles(row.files, back, {
                       className: "mt-2 flex list-none flex-col gap-1 p-0 text-xs",

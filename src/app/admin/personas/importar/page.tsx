@@ -114,30 +114,26 @@ function RowGroup({
         {title}
       </h3>
       <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
-        <table className="admin-data-table w-full text-left text-sm">
+        <table className="admin-data-table text-left">
           <TableHead columns={["#", fields[0], fields[2], t("T-431"), fields[9], result]} />
           <tbody>
             {rows.map((row) => (
               <tr key={row.row} className="border-t border-borde align-top">
-                <td data-label="#" className="px-3 py-2 text-tinta-suave">
+                <td data-label="#" className="text-tinta-suave">
                   {t("T-491", { n: row.row })}
                 </td>
-                <td data-label={fields[0]} className="px-3 py-2 font-semibold">
+                <td data-label={fields[0]} className="font-semibold">
                   {[row.firstName ?? row.values.firstName, row.lastName ?? row.values.lastName]
                     .filter(Boolean)
                     .join(" ")}
                 </td>
-                <td data-label={fields[2]} className="px-3 py-2">
-                  {row.email ?? row.values.email}
-                </td>
-                <td data-label={t("T-431")} className="px-3 py-2">
-                  {committeesText(row) || row.values.committees}
-                </td>
-                <td data-label={fields[9]} className="px-3 py-2">
+                <td data-label={fields[2]}>{row.email ?? row.values.email}</td>
+                <td data-label={t("T-431")}>{committeesText(row) || row.values.committees}</td>
+                <td data-label={fields[9]}>
                   {row.status ? membershipStatusLabel(row.status) : row.values.status}
                   {row.probation ? ` · ${t("T-449")}` : ""}
                 </td>
-                <td data-label={result} className="px-3 py-2">
+                <td data-label={result}>
                   {showChanges ? (
                     row.changes.map(columnLabel).join(", ")
                   ) : (

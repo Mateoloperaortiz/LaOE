@@ -61,7 +61,7 @@ export function Submit({
   children: ReactNode;
   variant?: "primario" | "secundario" | "calido";
 }) {
-  return <SubmitButton className={`boton-${variant} min-h-11`}>{children}</SubmitButton>;
+  return <SubmitButton className={`boton-${variant}`}>{children}</SubmitButton>;
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -185,7 +185,7 @@ export function ViewLinks({
           key={view.href}
           href={view.href}
           aria-current={view.current ? "page" : undefined}
-          className={`${view.current ? "boton-primario" : "boton-secundario"} min-h-11`}
+          className={view.current ? "boton-primario" : "boton-secundario"}
         >
           {view.label}
         </Link>

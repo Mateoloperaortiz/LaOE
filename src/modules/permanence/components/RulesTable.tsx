@@ -100,8 +100,8 @@ export function RulesTable({
         <div className="flex flex-wrap gap-2">{actions}</div>
       </div>
       {isEmpty ? null : (
-        <AdminTableRegion label={title} className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <AdminTableRegion label={title}>
+          <table>
             <thead>
               <tr className="text-left">
                 {[
@@ -112,26 +112,24 @@ export function RulesTable({
                   appliesToHeader,
                   computationHeader,
                 ].map((column) => (
-                  <th key={column} scope="col" className="eyebrow py-2 pr-3 text-xs">
+                  <th key={column} scope="col">
                     {column}
                   </th>
                 ))}
-                {editHref ? <th scope="col" className="py-2" /> : null}
+                {editHref ? <th scope="col" /> : null}
               </tr>
             </thead>
             <tbody>
               {rules.map((rule) => (
                 <tr key={rule.id} className="border-borde border-t">
-                  <td className="py-2 pr-3 tabular-nums">{rule.sortOrder}</td>
-                  <td className="py-2 pr-3 font-semibold">{rule.label}</td>
-                  <td className="py-2 pr-3 font-mono text-xs">{rule.key}</td>
-                  <td className="py-2 pr-3 tabular-nums">{rule.weight}</td>
-                  <td className="py-2 pr-3">{appliesLabels[rule.appliesTo] ?? ""}</td>
-                  <td className="py-2 pr-3">
-                    {computationLabels[rule.computation] ?? rule.computation}
-                  </td>
+                  <td className="tabular-nums">{rule.sortOrder}</td>
+                  <td className="font-semibold">{rule.label}</td>
+                  <td className="font-mono text-xs">{rule.key}</td>
+                  <td className="tabular-nums">{rule.weight}</td>
+                  <td>{appliesLabels[rule.appliesTo] ?? ""}</td>
+                  <td>{computationLabels[rule.computation] ?? rule.computation}</td>
                   {editHref ? (
-                    <td className="py-2 text-right whitespace-nowrap">
+                    <td className="text-right whitespace-nowrap">
                       <Link href={editHref(rule.id)} className="underline">
                         {t("T-252")}
                       </Link>

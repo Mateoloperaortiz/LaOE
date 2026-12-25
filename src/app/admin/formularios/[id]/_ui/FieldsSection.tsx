@@ -16,7 +16,7 @@ export function FieldsSection({ view }: { view: FormView }) {
         <h2 id="campos" className="text-display-md">
           {t("T-918")}
         </h2>
-        <Link href={`${base}?campo=nuevo`} className="boton-calido min-h-10 px-4 py-2 text-sm">
+        <Link href={`${base}?campo=nuevo`} className="boton-calido">
           {t("T-922")}
         </Link>
       </div>
@@ -24,42 +24,30 @@ export function FieldsSection({ view }: { view: FormView }) {
         <p className="text-tinta-suave">{t("T-921")}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="admin-data-table w-full min-w-[40rem] text-left text-sm">
+          <table className="admin-data-table min-w-[40rem] text-left">
             <thead>
               <tr className="border-b border-borde">
-                <th scope="col" className="py-2 pr-4">
-                  {label}
-                </th>
-                <th scope="col" className="py-2 pr-4">
-                  {key}
-                </th>
-                <th scope="col" className="py-2 pr-4">
-                  {type}
-                </th>
-                <th scope="col" className="py-2 pr-4">
-                  {required}
-                </th>
-                <th scope="col" className="py-2 pr-4" />
+                <th scope="col">{label}</th>
+                <th scope="col">{key}</th>
+                <th scope="col">{type}</th>
+                <th scope="col">{required}</th>
+                <th scope="col" />
               </tr>
             </thead>
             <tbody>
               {view.parsedFields.map((field, index) => (
                 <tr key={field.key} className="border-b border-borde">
-                  <td data-label={label} className="py-2 pr-4 font-semibold">
+                  <td data-label={label} className="font-semibold">
                     <Link href={`${base}?campo=${field.key}`} className="underline">
                       {field.label}
                     </Link>
                   </td>
-                  <td data-label={key} className="py-2 pr-4">
+                  <td data-label={key}>
                     <code>{field.key}</code>
                   </td>
-                  <td data-label={type} className="py-2 pr-4">
-                    {types[field.type] ?? field.type}
-                  </td>
-                  <td data-label={required} className="py-2 pr-4">
-                    {field.required ? yes : no}
-                  </td>
-                  <td data-label={t("T-1500")} className="py-2 pr-4">
+                  <td data-label={type}>{types[field.type] ?? field.type}</td>
+                  <td data-label={required}>{field.required ? yes : no}</td>
+                  <td data-label={t("T-1500")}>
                     <div className="flex flex-wrap gap-2">
                       {index > 0 ? (
                         <RecordButton

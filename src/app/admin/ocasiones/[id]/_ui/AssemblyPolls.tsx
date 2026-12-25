@@ -20,7 +20,7 @@ export async function AssemblyPolls({ occasionId }: { occasionId: string }) {
         <Link
           href={`/presentar/asamblea/${occasionId}`}
           target="_blank"
-          className="boton-secundario min-h-11 px-4 py-2 text-sm"
+          className="boton-secundario"
         >
           {present}
         </Link>

@@ -58,7 +58,7 @@ export function ResourcePanel({
             type="button"
             onClick={close}
             disabled={closing || busy}
-            className="boton-secundario min-h-11 shrink-0 px-4 py-2 text-sm disabled:opacity-60"
+            className="boton-secundario shrink-0"
           >
             {t("T-291")}
           </button>

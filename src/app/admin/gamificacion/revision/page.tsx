@@ -32,14 +32,14 @@ function ReviewForms({ participationId, back }: { participationId: string; back:
     <div className="flex flex-wrap items-start gap-4">
       <ActionForm action={reviewAction}>
         <HiddenFields values={{ participationId, decision: "APPROVE", back }} />
-        <SubmitButton className="boton-primario min-h-9 px-4 py-1 text-sm">{approve}</SubmitButton>
+        <SubmitButton className="boton-primario">{approve}</SubmitButton>
       </ActionForm>
       <ActionForm action={reviewAction} className="flex flex-wrap items-end gap-2">
         <HiddenFields values={{ participationId, decision: "REJECT", back }} />
         <LabeledField label={t("T-2526")}>
           <input name="reason" required className={inputClass} />
         </LabeledField>
-        <SubmitButton className="boton-secundario min-h-9 px-4 py-1 text-sm">{reject}</SubmitButton>
+        <SubmitButton className="boton-secundario">{reject}</SubmitButton>
       </ActionForm>
     </div>
   );
@@ -96,7 +96,7 @@ function submission(row: PendingReview, back: string, recentStepUp: boolean) {
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href={`${back}&accion=anular&participationId=${participation.id}`}
-            className="boton-calido min-h-9 px-4 py-1 text-sm"
+            className="boton-calido"
           >
             {tList("T-2525")[2]}
           </Link>

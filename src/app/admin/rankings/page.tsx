@@ -17,8 +17,6 @@ export const metadata: Metadata = { title: tList("T-664")[0] };
 type PersonRank = Awaited<ReturnType<ReturnType<typeof peopleBoards>["rank"]>>[number];
 type CommitteeRank = Awaited<ReturnType<typeof rankCommittees>>[number];
 
-const cellClass = "py-2 pr-4 tabular-nums";
-
 // Son funciones y no componentes porque las pruebas buscan las filas en el árbol de la página.
 
 /** Un tablero con su tabla, o la frase de que todavía no hay a quién ordenar. */
@@ -49,7 +47,7 @@ function board({
 
 function rankCell(rank: number) {
   return (
-    <td className="py-2 pr-4">
+    <td>
       <Numeral value={rank} className="text-display-md text-titulo" />
     </td>
   );
@@ -62,15 +60,15 @@ function peopleBoard(title: string, ranked: PersonRank[], termCode: Map<string, 
     rows: ranked.map((item) => (
       <tr key={item.row.personId} className="border-borde border-t">
         {rankCell(item.rank)}
-        <td className="py-2 pr-4 font-semibold">
+        <td className="font-semibold">
           {item.row.anonymized ? (
             t("T-223")
           ) : (
             <Link href={`/admin/personas/${item.row.personId}`}>{item.row.name}</Link>
           )}
         </td>
-        <td className="py-2 pr-4">{termCode.get(item.row.firstTermId) ?? ""}</td>
-        <td className={cellClass}>{item.total}</td>
+        <td>{termCode.get(item.row.firstTermId) ?? ""}</td>
+        <td className="tabular-nums">{item.total}</td>
       </tr>
     )),
   });
@@ -89,22 +87,22 @@ function CommitteeRow({
   return (
     <tr className="border-borde border-t">
       {rankCell(item.rank)}
-      <td className="py-2 pr-4 font-semibold">{name}</td>
-      <td className={cellClass}>
+      <td className="font-semibold">{name}</td>
+      <td className="tabular-nums">
         {row.rankingMetric === "COMBINED"
           ? formatScore(item.total / 100)
           : formatShare(item.total / 10_000)}
       </td>
       {combined ? (
         <>
-          <td className={cellClass}>
+          <td className="tabular-nums">
             {row.ghAverage === null ? t("T-3574") : formatScore(row.ghAverage)}
           </td>
-          <td className={cellClass}>{row.activeMembers ?? t("T-3574")}</td>
-          <td className={cellClass}>{formatShare(row.attendanceScore)}</td>
+          <td className="tabular-nums">{row.activeMembers ?? t("T-3574")}</td>
+          <td className="tabular-nums">{formatShare(row.attendanceScore)}</td>
         </>
       ) : (
-        <td className={cellClass}>{formatShare(row.rawScore)}</td>
+        <td className="tabular-nums">{formatShare(row.rawScore)}</td>
       )}
     </tr>
   );

@@ -116,28 +116,28 @@ export function BoosterTable({
   const [revoke, revokeReason] = tList("T-2547");
   return (
     <ScrollRegion>
-      <table className="w-full min-w-[40rem] border-collapse text-sm">
+      <table className="min-w-[40rem] border-collapse">
         <thead>
           <tr className="border-b border-borde text-left">
-            <th className="py-2 pr-4">{person}</th>
-            <th className="py-2 pr-4">{kind}</th>
-            <th className="py-2 pr-4">{tList("T-2518")[1]}</th>
-            <th className="py-2 pr-4">{tList("T-2533")[4]}</th>
-            <th className="py-2 pr-4">{reason}</th>
-            <th className="py-2" aria-label={revoke} />
+            <th>{person}</th>
+            <th>{kind}</th>
+            <th>{tList("T-2518")[1]}</th>
+            <th>{tList("T-2533")[4]}</th>
+            <th>{reason}</th>
+            <th aria-label={revoke} />
           </tr>
         </thead>
         <tbody>
           {boosters.map((item) => (
             <tr key={item.id} className="border-b border-borde align-top">
-              <td className="py-2 pr-4 font-semibold">
+              <td className="font-semibold">
                 {people.get(item.personId)?.fullName.trim() ?? item.personId}
               </td>
-              <td className="py-2 pr-4">{boosterName(item.kind)}</td>
-              <td className="py-2 pr-4">{states[item.state] ?? item.state}</td>
-              <td className="py-2 pr-4">{formatDate(item.expiresAt)}</td>
-              <td className="py-2 pr-4">{boosterOriginText(item) ?? "—"}</td>
-              <td className="py-2">
+              <td>{boosterName(item.kind)}</td>
+              <td>{states[item.state] ?? item.state}</td>
+              <td>{formatDate(item.expiresAt)}</td>
+              <td>{boosterOriginText(item) ?? "—"}</td>
+              <td>
                 {item.state === "AVAILABLE" ? (
                   <ActionForm action={revokeBoosterAction} className="flex items-center gap-2">
                     <HiddenFields values={{ boosterId: item.id, termId }} />
@@ -149,9 +149,7 @@ export function BoosterTable({
                       aria-label={revokeReason}
                       className="rounded-xl border-2 border-borde bg-fondo px-3 py-1 text-sm"
                     />
-                    <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
-                      {revoke}
-                    </SubmitButton>
+                    <SubmitButton className="boton-secundario">{revoke}</SubmitButton>
                   </ActionForm>
                 ) : null}
               </td>

@@ -24,12 +24,7 @@ export function RecordForm({ action, hidden = {}, className, children }: Props) 
 }
 
 /** Un botón que solo envía los ids: quitar, subir, marcar. */
-export function RecordButton({
-  action,
-  hidden,
-  className = "boton-secundario min-h-9 px-3 py-1 text-sm",
-  children,
-}: Props) {
+export function RecordButton({ action, hidden, className = "boton-secundario", children }: Props) {
   return (
     <RecordForm action={action} hidden={hidden}>
       <SubmitButton className={className}>{children}</SubmitButton>

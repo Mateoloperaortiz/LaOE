@@ -40,7 +40,7 @@ function ComplianceRow({ row, base }: { row: AssemblyOverviewRow; base: string }
   const election = compliance.boardElectionAttended ? yes : no;
   return (
     <tr className="border-borde border-t">
-      <td className="py-2 pr-4 font-semibold">
+      <td className="font-semibold">
         {row.anonymized ? (
           t("T-223")
         ) : (
@@ -50,24 +50,21 @@ function ComplianceRow({ row, base }: { row: AssemblyOverviewRow; base: string }
           <span className="ml-2 text-xs text-tinta-suave">{adjusted}</span>
         ) : null}
       </td>
-      <td className="py-2 pr-4 tabular-nums">{requirement.requiredOrdinary}</td>
-      <td className="py-2 pr-4 tabular-nums">{compliance.ordinaryAttended}</td>
-      <td className="py-2 pr-4">{requirement.requiresBoardElection ? election : "—"}</td>
-      <td className="py-2 pr-4 tabular-nums">
+      <td className="tabular-nums">{requirement.requiredOrdinary}</td>
+      <td className="tabular-nums">{compliance.ordinaryAttended}</td>
+      <td>{requirement.requiresBoardElection ? election : "—"}</td>
+      <td className="tabular-nums">
         {requirement.requiresRunoff
           ? `${compliance.runoffAttendedCount} / ${requirement.requiredRunoffs}`
           : "—"}
       </td>
-      <td className="py-2 pr-4">
+      <td>
         <Insignia background={compliance.compliant ? "amarillo" : "naranja"}>
           {compliance.compliant ? meets : failing}
         </Insignia>
       </td>
-      <td className="py-2">
-        <Link
-          href={`${base}&accion=ajustar&personId=${row.personId}`}
-          className="boton-secundario min-h-8 px-3 py-1 text-xs"
-        >
+      <td>
+        <Link href={`${base}&accion=ajustar&personId=${row.personId}`} className="boton-secundario">
           {tList("T-640")[0]}
         </Link>
       </td>
