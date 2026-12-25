@@ -26,6 +26,7 @@ import { t, tList } from "@/shared/copy";
 import { addBusinessDays, bogotaInputToUtc, todayKey } from "@/shared/lib/dates";
 import {
   currentTermCode,
+  leaveUntilSoon,
   seedCommittee,
   seedCommitteeMembership,
   seedMember,
@@ -46,10 +47,6 @@ const director = { isAdmin: false, allCapabilities: false };
 const MINUTE = 60_000;
 /** Más comandos a la vez que conexiones tiene el pool, que son 10 (`src/db/client.ts`). */
 const BURST = 24;
-
-/** La fecha UTC de acá a esos días. */
-const dateIn = (days: number) =>
-  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 /** El vencimiento se calcula con el reloj del handler: se compara con un minuto de margen. */
 function near(actual: Date | null | undefined, expected: Date): boolean {
@@ -120,7 +117,7 @@ async function expiredLeave(email = "vencida@eafit.edu.co") {
 async function endingTerm() {
   const code = currentTermCode();
   const termId = await seedTerm(code);
-  const endsOn = dateIn(10);
+  const endsOn = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
   await db().update(term).set({ endsOn }).where(eq(term.id, termId));
   return { termId, code, next: nextTermCode(code), endsOn };
 }
@@ -154,7 +151,7 @@ async function activeMember() {
     lastName: "Solicita",
   });
   await seedCommitteeMembership(personId, await seedCommittee("a3", "A3"), termId);
-  return { personId, actor: { personId, ip: null }, until: dateIn(60) };
+  return { personId, actor: { personId, ip: null }, until: leaveUntilSoon(60) };
 }
 
 beforeEach(truncateAll);
@@ -644,7 +641,7 @@ describe("abrir una tarea por motivo", () => {
   it("más solicitudes a la vez que conexiones tiene el pool, con la configuración sin leer, quedan todas con su tarea", async () => {
     const termId = await seedTerm();
     const committeeId = await seedCommittee("a3", "A3");
-    const until = dateIn(60);
+    const until = leaveUntilSoon(60);
     const actors: Array<{ personId: string; ip: null }> = [];
     for (let index = 0; index < BURST; index += 1) {
       const personId = await seedMember(`pide-${index}@eafit.edu.co`);

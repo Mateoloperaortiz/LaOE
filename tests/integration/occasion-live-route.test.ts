@@ -7,7 +7,6 @@ import {
   secondsUntilRotation,
 } from "@/modules/participation";
 import {
-  currentTermCode,
   seedCheckIn,
   seedCommittee,
   seedCommitteeMembership,
@@ -43,7 +42,7 @@ describe("sondeo de la consola en vivo: lo que responde la ruta", () => {
   afterAll(closeDb);
 
   it("sin sesión responde 401 y nada de la ocasión", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const { id } = await seedOccasion(termId);
 
     const response = await poll(id);
@@ -62,7 +61,7 @@ describe("sondeo de la consola en vivo: lo que responde la ruta", () => {
   });
 
   it("a quien no opera la ocasión le responde 403 y nada de la ocasión", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const { id } = await seedOccasion(termId);
     session.actor = memberActor(await seedMember("socia@test.dev"));
 
@@ -73,7 +72,7 @@ describe("sondeo de la consola en vivo: lo que responde la ruta", () => {
   });
 
   it("a quien la opera por su cargo en el comité de la ocasión le responde el snapshot, y a quien solo es miembro de ese comité, 403", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const committeeId = await seedCommittee("c1");
     const { id } = await seedOccasion(termId, { committeeId });
     const operator = await seedMember("logistica@test.dev");
@@ -95,7 +94,7 @@ describe("sondeo de la consola en vivo: lo que responde la ruta", () => {
   });
 
   it("a quien la opera le responde el snapshot sin caché: estado, conteos, últimos registros y el código vigente en el enlace y el QR", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const secret = "secreto-de-prueba";
     const { id, publicId } = await seedOccasion(termId, {
       requireRotatingCode: true,
@@ -145,7 +144,7 @@ describe("sondeo de la consola en vivo: lo que responde la ruta", () => {
   });
 
   it("sin código rotativo el snapshot no trae código y el enlace va limpio", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const { id, publicId } = await seedOccasion(termId);
     session.actor = adminActor(await seedMember("admin@test.dev"));
 
@@ -165,7 +164,7 @@ describe("sondeo de la consola en vivo: cuánto lee la ruta (DT-308)", () => {
   afterAll(closeDb);
 
   it("lee la ocasión una sola vez: la que leyó para decidir el permiso es la que arma el snapshot", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const { id } = await seedOccasion(termId);
     await seedCheckIn(id, await seedMember("ana@test.dev", { firstName: "Ana", lastName: "Uno" }));
     session.actor = adminActor(await seedMember("admin@test.dev"));
@@ -181,7 +180,7 @@ describe("sondeo de la consola en vivo: cuánto lee la ruta (DT-308)", () => {
   });
 
   it("a quien la opera por su cargo, y no por ser admin, también le lee la ocasión una sola vez", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const committeeId = await seedCommittee("c1");
     const { id } = await seedOccasion(termId, { committeeId });
     const operator = await seedMember("logistica@test.dev");

@@ -13,8 +13,8 @@ import {
 } from "@/modules/crm/domain/interactions";
 import { completeTask, countOpenTasksFor, createTask, listTasks } from "@/modules/crm/domain/tasks";
 import { interaction, task } from "@/modules/crm/schema";
+import { recordConsentAs } from "@/modules/people";
 import { setCommitteeMemberships } from "@/modules/people/domain/committee-memberships";
-import { recordConsent } from "@/modules/people/domain/consents";
 import { changeMembershipStatus, endMembership } from "@/modules/people/domain/membership";
 import { listPeople } from "@/modules/people/domain/persons";
 import {
@@ -160,9 +160,7 @@ describe("etiquetas y segmentos", () => {
         ]),
       );
     }
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      recordConsent(ctx, bruno, { purpose: "COMMUNICATIONS", source: "SELF" }),
-    );
+    await recordConsentAs(SYSTEM_ACTOR, bruno, "COMMUNICATIONS", "SELF");
     const vip = await runCommand(SYSTEM_ACTOR, (ctx) => createTag(ctx, { name: "VIP" }));
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) => createTag(ctx, { name: "vip" })),

@@ -64,7 +64,7 @@ function shown(tree: Awaited<ReturnType<typeof render>>) {
  * puntos y los datos ya anonimizados, y el admin sin puntos.
  */
 async function seedBoards() {
-  const termId = await seedTerm(currentTermCode());
+  const termId = await seedTerm();
   const adminId = await seedVeteran("admin@test.dev", { firstName: "Admin", lastName: "Veterano" });
   session.actor = adminActor(adminId);
   const give = (personId: string, points: number) =>

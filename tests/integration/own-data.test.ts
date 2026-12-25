@@ -4,7 +4,7 @@ import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { listInteractions } from "@/modules/crm/domain/interactions";
 import { task } from "@/modules/crm/schema";
-import { recordConsent } from "@/modules/people/domain/consents";
+import { recordConsentAs } from "@/modules/people";
 import {
   listDirectory,
   listInternalCommittees,
@@ -131,9 +131,7 @@ describe("directorio y comités internos", () => {
     await seedCommitteeMembership(bruno, pixel, termId);
     await db().update(person).set({ photoAssetId: "foto-ana" }).where(eq(person.id, ana));
     await db().update(person).set({ photoAssetId: "foto-bruno" }).where(eq(person.id, bruno));
-    await runCommand({ personId: ana, ip: null }, (ctx) =>
-      recordConsent(ctx, ana, { purpose: "DIRECTORY_PHOTO", source: "SELF" }),
-    );
+    await recordConsentAs({ personId: ana, ip: null }, ana, "DIRECTORY_PHOTO", "SELF");
 
     const all = await listDirectory({ q: "", committeeId: null, page: 1, pageSize: 10 });
     expect(all.total).toBe(2);
