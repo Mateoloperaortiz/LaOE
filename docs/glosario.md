@@ -19,7 +19,7 @@ Los nombres de la interfaz van en español; los identificadores del código, en 
 | Prospecto | `stage=PROSPECT` | Persona que llenó un formulario público o fue creada a mano sin membresía |
 | Postulante | `stage=APPLICANT` | Persona con tarjeta en un pipeline de admisión; si no es admitida, sigue postulante con su tarjeta perdida como historia |
 | Miembro | `stage=MEMBER` + `Membership` | Persona con membresía: activo, en licencia u honorario |
-| Egresado | `stage=ALUMNI` | Persona que dejó la OE (retiro o graduación); no puede entrar (pierde el correo institucional) y conserva su historia como perfil de egresado |
+| Egresado | `stage=ALUMNI` | Persona que dejó la OE (retiro o graduación) y conserva su historia como perfil de egresado. Solo quien salió por graduación vuelve a entrar, y a las rutas de su red ([ADR-184](adr/ADR-184-egresados-con-acceso.md)) |
 | Perfil de egresado (memorial) | `stage=ALUMNI` + `Consent MEMORIAL` | Historia institucional de quien salió: comités, cargos, años, puntos; visible en la galería de egresados si hay consentimiento |
 | Galería de egresados | `/app/egresados` | Lista por año de salida con cartel por año; "memorial" es el nombre interno |
 | Membresía | `Membership` | Estado de miembro con primer término, fin y motivo; una por persona |
