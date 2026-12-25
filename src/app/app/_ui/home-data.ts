@@ -16,6 +16,8 @@ import { getPersonPermanence, listTeamParticipations } from "@/modules/permanenc
 import { agendaItems } from "./MemberAgenda";
 import { loadTodo } from "./today";
 
+export type MemberHome = Awaited<ReturnType<typeof loadMemberHome>>;
+
 export async function loadMemberHome(actor: Actor) {
   const participationAllowed = canParticipate(actor.membershipStatus);
   const [mine, editions, announcements, devices, gamification, unread] = await Promise.all([
@@ -30,10 +32,10 @@ export async function loadMemberHome(actor: Actor) {
   const nextChallengeTerm = gamification.enabled && participationAllowed ? mine.term : null;
   const [steps, saldo, ocasiones, permanence, todo, goals, teams, nextChallenge] =
     await Promise.all([
-      onboardingTermId ? getOnboarding(actor.personId, onboardingTermId) : Promise.resolve([]),
-      mine.term ? balanceFor(actor.personId, mine.term.id) : Promise.resolve(0),
-      mine.term ? listMemberAgenda(mine.term.id) : Promise.resolve([]),
-      mine.term ? getPersonPermanence(actor.personId, mine.term) : Promise.resolve(null),
+      onboardingTermId ? getOnboarding(actor.personId, onboardingTermId) : [],
+      mine.term ? balanceFor(actor.personId, mine.term.id) : 0,
+      mine.term ? listMemberAgenda(mine.term.id) : [],
+      mine.term ? getPersonPermanence(actor.personId, mine.term) : null,
       loadTodo(actor.personId, mine.term?.id ?? null, participationAllowed),
       // La meta colectiva más cercana a cumplirse (ADR-177): una suma sin nombres.
       listActiveGoals(

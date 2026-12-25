@@ -5,7 +5,6 @@ import { listCommitteeRecognitions } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import {
   APPLAUSE_MAX,
-  COLLECTIVE_GOAL_METRICS,
   dayKeyFor,
   listActiveGoals,
   listCommitteeApplause,
@@ -13,10 +12,11 @@ import {
 import { listCommitteeMates, listInternalRoster } from "@/modules/people";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { MomentoExito } from "@/shared/brand";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { GoalProgress } from "../../../_ui/GoalProgress";
 import { applaudAction, deleteApplauseAction } from "./actions";
 
 // El muro del comité (ADR-176): lo ven sus miembros del semestre. Trae los aplausos entre personas
@@ -55,8 +55,6 @@ export default async function MuroPage({
     sinAplausos,
     borrar,
   ] = tList("T-4972");
-  const metricLabels = tLabels("T-4977", COLLECTIVE_GOAL_METRICS);
-  const [, cumplida] = tList("T-4975");
   const error = single(search.error);
   return (
     <div className="flex max-w-2xl flex-col gap-8">
@@ -121,22 +119,8 @@ export default async function MuroPage({
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {committeeGoals.map((goal) => (
               <li key={goal.id} className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4">
-                <span className="font-semibold">{goal.title}</span>
-                <progress
-                  max={goal.target}
-                  value={Math.min(goal.progress, goal.target)}
-                  aria-label={goal.title}
-                />
-                <span className="text-secundario text-tinta-secundaria">
-                  {t("T-4976", { n: goal.progress, meta: goal.target })} ·{" "}
-                  {metricLabels[goal.metric]}
-                </span>
-                {goal.done ? (
-                  <>
-                    <span className="font-semibold">{cumplida}</span>
-                    <MomentoExito clave={`meta:${goal.id}`} tamano="md" />
-                  </>
-                ) : null}
+                <GoalProgress goal={goal} />
+                {goal.done ? <MomentoExito clave={`meta:${goal.id}`} tamano="md" /> : null}
               </li>
             ))}
           </ul>
