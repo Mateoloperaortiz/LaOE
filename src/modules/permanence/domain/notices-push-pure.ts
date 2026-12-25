@@ -21,6 +21,9 @@ export function isoWeek(date: Date): string {
   return `${day.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
+/** El texto de los avisos de cómo va la persona en un comité. */
+const STATE_TEXTS = { MID_TERM: "T-184", CLOSING_WARNING: "T-185", NO_ALCANZA: "T-186" } as const;
+
 export function noticePush(
   notice: Notice,
   context: { termId: string; personId: string; committeeName: string; now: Date },
@@ -29,22 +32,12 @@ export function noticePush(
   const values = { ...notice.values, comité: context.committeeName };
   switch (notice.kind) {
     case "MID_TERM":
-      return {
-        text: t("T-184", values),
-        url: "/app/permanencia",
-        dedupeKey: `${base}:MID_TERM:${notice.committeeId ?? ""}`,
-      };
     case "CLOSING_WARNING":
-      return {
-        text: t("T-185", values),
-        url: "/app/permanencia",
-        dedupeKey: `${base}:CLOSING_WARNING:${notice.committeeId ?? ""}`,
-      };
     case "NO_ALCANZA":
       return {
-        text: t("T-186", values),
+        text: t(STATE_TEXTS[notice.kind], values),
         url: "/app/permanencia",
-        dedupeKey: `${base}:NO_ALCANZA:${notice.committeeId ?? ""}`,
+        dedupeKey: `${base}:${notice.kind}:${notice.committeeId ?? ""}`,
       };
     case "TERM_CLOSED":
       return {
