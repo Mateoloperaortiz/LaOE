@@ -258,8 +258,6 @@ function staffPreviewState(
   day: Day,
 ): StaffPreviewState {
   const labels = tLabels("T-3155", STAFF_SHEET_ROLES);
-  const empty = t("T-3159");
-  const names = (items: string[]) => (items.length > 0 ? items.join(", ") : empty);
   return {
     summary: t("T-3130", {
       bases: summary.bases,
@@ -277,7 +275,7 @@ function staffPreviewState(
       location: base.location,
       roles: STAFF_SHEET_ROLES.map((role) => ({
         label: labels[role],
-        names: names(base.crew[role]),
+        names: base.crew[role].join(", ") || t("T-3159"),
       })),
     })),
     canSave: summary.added > 0 || summary.removed > 0,
