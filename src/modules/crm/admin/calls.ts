@@ -1,7 +1,7 @@
 import { runCommand } from "@/db/tx";
 import { listFormOptions } from "@/modules/forms";
 import { listGroupOptions, listGroupRefs } from "@/modules/permanence";
-import { listAllTerms, termCodesById } from "@/modules/terms";
+import { listAllTerms } from "@/modules/terms";
 import { labeledOptions, optionsOf, termOptions } from "@/shared/admin-kit/options";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -47,12 +47,12 @@ export function callStatusCell(status: CallListRow["status"]) {
 type CallRow = CallListRow & { groupName?: string };
 
 async function callFields(): Promise<FieldDefinition[]> {
-  const [terms, forms, groups, termCode] = await Promise.all([
+  const [terms, forms, groups] = await Promise.all([
     listAllTerms(),
     listFormOptions(),
     listGroupOptions(),
-    termCodesById(),
   ]);
+  const termCode = new Map(terms.map((term) => [term.id, term.code]));
   return [
     {
       name: "termId",

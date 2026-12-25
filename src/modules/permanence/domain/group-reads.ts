@@ -245,14 +245,11 @@ export async function listGroupRefs(ids: string[]): Promise<Map<string, GroupRef
   return new Map(rows.map((row) => [row.id, row]));
 }
 
-/** Grupos de un término (o de todos) como opciones "código o nombre" para el kit de convocatorias. */
-export async function listGroupOptions(
-  termId?: string,
-): Promise<Array<GroupRef & { termId: string }>> {
+/** Todos los grupos con su término, por nombre. */
+export async function listGroupOptions(): Promise<Array<GroupRef & { termId: string }>> {
   return getDb()
     .select({ ...REF_COLUMNS, termId: workGroup.termId })
     .from(workGroup)
-    .where(termId ? eq(workGroup.termId, termId) : undefined)
     .orderBy(asc(workGroup.name));
 }
 
