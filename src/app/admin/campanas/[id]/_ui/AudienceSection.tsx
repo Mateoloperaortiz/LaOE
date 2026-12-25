@@ -1,6 +1,6 @@
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { estimateAudience } from "@/modules/comms";
-import { inputClass } from "@/shared/admin-kit/AdminFields";
+import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
@@ -26,12 +26,10 @@ function ScheduleForm({ campaign }: { campaign: Campaign }) {
           type="datetime-local"
           required
           defaultValue={utcToBogotaInput(campaign.scheduledAt ?? inOneHour)}
-          className={inputClass}
+          className={adminFieldClass}
         />
       </LabeledControl>
-      <AdminSubmitButton type="submit" className="boton-secundario">
-        {submitLabel}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-secundario">{submitLabel}</AdminSubmitButton>
     </RecordForm>
   );
 }
@@ -47,7 +45,7 @@ function ConfirmSend({ campaign, eligible }: { campaign: Campaign; eligible: num
         {t("T-1131", { plantilla: campaign.templateName, n: eligible })}
       </p>
       <div className="flex flex-wrap gap-3">
-        <AdminSubmitButton type="submit" className="boton-calido" disabled={eligible === 0}>
+        <AdminSubmitButton className="boton-calido" disabled={eligible === 0}>
           {t("T-1130")}
         </AdminSubmitButton>
         <Link href={`/admin/campanas/${campaign.id}`} className="boton-secundario">

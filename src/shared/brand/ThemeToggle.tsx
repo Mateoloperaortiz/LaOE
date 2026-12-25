@@ -3,10 +3,9 @@
 import { useEffect, useState } from "react";
 import { MoonIcon } from "@/shared/ui/icons/MoonIcon";
 import { SunIcon } from "@/shared/ui/icons/SunIcon";
+import { THEME_STORAGE_KEY } from "./theme";
 
 type Theme = "light" | "dark";
-
-const STORAGE_KEY = "oe-tema";
 
 type ThemeRoot = Pick<HTMLElement, "setAttribute" | "removeAttribute" | "offsetHeight">;
 
@@ -55,7 +54,7 @@ export function ThemeToggle({ labels }: Props) {
     const next: Theme = currentTheme() === "dark" ? "light" : "dark";
     applyTheme(next);
     try {
-      localStorage.setItem(STORAGE_KEY, next);
+      localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
       // Sin almacenamiento: el tema dura mientras la página esté abierta.
     }

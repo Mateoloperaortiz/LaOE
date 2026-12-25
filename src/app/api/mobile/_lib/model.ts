@@ -91,7 +91,7 @@ export function avatar(photoAssetId: string | null) {
 
 export function emblem(
   badge: { family: keyof typeof FAMILY_ELEMENT; level: number },
-  unlocked: boolean,
+  { unlocked }: { unlocked: boolean },
 ) {
   return { element: FAMILY_ELEMENT[badge.family], level: badge.level, unlocked };
 }

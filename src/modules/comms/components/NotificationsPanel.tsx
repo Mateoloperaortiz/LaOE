@@ -163,15 +163,13 @@ export function NotificationsPanel({ vapidPublicKey, serverEndpointsKey, labels 
       // Una suscripción huérfana (local sí, en el servidor no) cae a Activar, que con el gesto la
       // reemplaza.
       const serverEndpoints = serverEndpointsKey ? serverEndpointsKey.split("\n") : [];
-      const local = await registration?.pushManager.getSubscription();
-      const known = Boolean(local && serverEndpoints.includes(local.endpoint));
       const state = registration ? await checkSubscription(registration, serverEndpoints) : "none";
       if (cancelled) {
         return;
       }
-      if (state === "subscribed") {
+      if (state === "subscribed" || state === "registered") {
         setStatus("subscribed");
-        if (!known) {
+        if (state === "registered") {
           router.refresh();
         }
       } else if (state === "unregistered") {

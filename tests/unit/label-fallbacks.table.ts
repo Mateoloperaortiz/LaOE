@@ -74,7 +74,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/admin/personas/[id]/_ui/Tabs.tsx": [1, 0, 0, 0],
   "src/app/admin/personas/[id]/_ui/person-tabs.ts": [1, 0, 0, 0],
   "src/app/admin/pipelines/[id]/page.tsx": [1, 0, 0, 0],
-  "src/app/admin/sistema/importaciones/page.tsx": [1, 0, 0, 0],
+  "src/app/admin/sistema/importaciones/page.tsx": [2, 0, 0, 0],
   "src/app/admin/solicitudes/page.tsx": [0, 0, 0, 2],
   "src/app/admin/the-games/[id]/_ui/Community.tsx": [2, 0, 0, 0],
   "src/app/admin/the-games/[id]/_ui/Extras.tsx": [0, 2, 0, 0],
@@ -168,4 +168,5 @@ export const FALLBACKS_BY_FILE: Record<
   "src/modules/permanence/components/criterion-text.ts": [1, 1, 0, 0],
   "src/modules/permanence/domain/team-areas.ts": [1, 0, 0, 0],
   "src/modules/predictions/domain/predictions.ts": [2, 0, 0, 0],
+  "src/shared/lib/image-decoder.ts": [0, 0, 0, 1],
 };

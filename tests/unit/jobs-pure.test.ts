@@ -3,7 +3,7 @@ import { BACKOFF_MS, backoffFor, isDeadAfter, MAX_ATTEMPTS } from "@/jobs/backof
 import { campaignCeiling, campaignRoom, chooseRoute, splitPush } from "@/modules/comms/domain/pure";
 import { buildPushPayload, PUSH_BODY_MAX, PUSH_TITLE_MAX } from "@/shared/adapters/pusher";
 import { t, tList } from "@/shared/copy";
-import { startOfTodayIn } from "@/shared/lib/dates";
+import { startOfTodayIn } from "@/shared/lib/dates-pure";
 
 describe("backoff del outbox", () => {
   it("sigue la escala 1 min, 5 min, 30 min, 2 h, 12 h y muere al quinto fallo", () => {
@@ -20,11 +20,10 @@ describe("backoff del outbox", () => {
 });
 
 describe("enrutamiento del correo", () => {
-  it("usa Resend hasta el límite diario y luego SES; sin SES, siempre Resend", () => {
-    expect(chooseRoute(0, 95, true)).toBe("primary");
-    expect(chooseRoute(94, 95, true)).toBe("primary");
-    expect(chooseRoute(95, 95, true)).toBe("overflow");
-    expect(chooseRoute(500, 95, false)).toBe("primary");
+  it("usa Resend hasta el límite diario y luego SES", () => {
+    expect(chooseRoute(0, 95)).toBe("primary");
+    expect(chooseRoute(94, 95)).toBe("primary");
+    expect(chooseRoute(95, 95)).toBe("overflow");
   });
 });
 

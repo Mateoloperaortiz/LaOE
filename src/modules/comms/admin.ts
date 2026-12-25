@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { runCommand } from "@/db/tx";
 import { listAllSegments } from "@/modules/people";
+import { MAIL_PROVIDERS, QUOTA_REASONS } from "@/shared/adapters/mail-values";
 import { namedOptions, optionsOf } from "@/shared/admin-kit/options";
-import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
+import type { Badge, FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import {
@@ -27,6 +28,7 @@ import {
   templateInputSchema,
   updateTemplate,
 } from "./domain/templates";
+import { messageChannel, messageKind, messageStatus } from "./schema";
 
 // Recursos del admin de Comunicaciones (ADR-017, ADR-038): plantillas y campañas por el kit (la
 // campaña solo se edita en borrador; su detalle es UI a medida) y el registro de mensajes de solo
@@ -40,23 +42,14 @@ const [colDate, colPerson, colChannel, colKind, colSubject, colStatus, colProvid
   tList("T-1144");
 const [filterChannel, filterKind, filterStatus, filterCampaign] = tList("T-1148");
 
-const CHANNELS = ["EMAIL", "PUSH"] as const;
-const MESSAGE_KINDS = [
-  "TRANSACTIONAL",
-  "ANNOUNCEMENT",
-  "POINTS",
-  "REMINDER",
-  "SURVEY",
-  "CAMPAIGN",
-  "WORDLE",
-  "GAMER_STREAK",
-] as const;
-const STATUSES = ["SENT", "FAILED"] as const;
 const PROVIDERS = ["console", "resend", "ses", "webpush"] as const;
 // Un valor que el orden no trae llega acá como texto y cae al respaldo: por eso el tipo es abierto.
-const channelLabels: Readonly<Record<string, string>> = tLabels("T-1145", CHANNELS);
-const kindLabels: Readonly<Record<string, string>> = tLabels("T-1146", MESSAGE_KINDS);
-const statusLabels: Readonly<Record<string, string>> = tLabels("T-1147", STATUSES);
+const channelLabels: Readonly<Record<string, string>> = tLabels(
+  "T-1145",
+  messageChannel.enumValues,
+);
+const kindLabels: Readonly<Record<string, string>> = tLabels("T-1146", messageKind.enumValues);
+const statusLabels: Readonly<Record<string, string>> = tLabels("T-1147", messageStatus.enumValues);
 const providerLabels: Readonly<Record<string, string>> = tLabels("T-1150", PROVIDERS);
 
 export function channelLabel(channel: string): string {
@@ -118,17 +111,17 @@ export const messagesResource: ResourceDefinition<MessageAdminRow, Empty> = {
     {
       key: "channel",
       label: filterChannel,
-      options: optionsOf(CHANNELS, channelLabels),
+      options: optionsOf(messageChannel.enumValues, channelLabels),
     },
     {
       key: "kind",
       label: filterKind,
-      options: optionsOf(MESSAGE_KINDS, kindLabels),
+      options: optionsOf(messageKind.enumValues, kindLabels),
     },
     {
       key: "status",
       label: filterStatus,
-      options: optionsOf(STATUSES, statusLabels),
+      options: optionsOf(messageStatus.enumValues, statusLabels),
     },
     {
       key: "campaignId",
@@ -237,9 +230,7 @@ export function campaignStatusLabel(status: string): string {
   return campaignStatusLabels[status] ?? status;
 }
 
-const QUOTA_PROVIDERS = ["console", "resend", "ses"] as const;
-const quotaProviderLabels: Readonly<Record<string, string>> = tLabels("T-3226", QUOTA_PROVIDERS);
-const QUOTA_REASONS = ["BURST", "DAILY", "MONTHLY"] as const;
+const quotaProviderLabels: Readonly<Record<string, string>> = tLabels("T-3226", MAIL_PROVIDERS);
 const quotaReasonLabels: Readonly<Record<string, string>> = tLabels("T-3225", QUOTA_REASONS);
 
 /** Cómo nombra el cupo de correo a un proveedor; uno que no conoce sale como vino. */
@@ -252,7 +243,7 @@ export function quotaReasonLabel(reason: string): string {
   return quotaReasonLabels[reason] ?? reason;
 }
 
-function campaignBadge(status: string): "sky" | "amarillo" | "naranja" | "azul" | "paper" {
+function campaignBadge(status: string): Badge {
   switch (status) {
     case "SCHEDULED":
       return "amarillo";

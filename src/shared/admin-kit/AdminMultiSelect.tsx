@@ -3,8 +3,8 @@
 import { useId, useState } from "react";
 import { t } from "@/shared/copy/client";
 import { stripAccents } from "@/shared/lib/accents";
-import { adminInputClass } from "@/shared/ui/field-class";
-import { type FieldDefinition, MULTI_SEPARATOR } from "./types";
+import { resourceInputClass } from "./AdminFields";
+import { type FieldDefinition, MULTI_SEPARATOR, selectedValues } from "./types";
 
 export type FieldProps = {
   field: FieldDefinition;
@@ -24,7 +24,7 @@ export function describedBy(id: string, help: string | undefined, error: string 
 export function ResourceMultiSelect({ field, value, error, editing, onChange }: FieldProps) {
   const id = useId();
   const [query, setQuery] = useState("");
-  const selected = value ? value.split(MULTI_SEPARATOR) : [];
+  const selected = selectedValues(value);
   const locked = editing && (field.lockedOnEdit ?? false);
   const options = field.options ?? [];
   const wanted = normalize(query.trim());
@@ -59,7 +59,7 @@ export function ResourceMultiSelect({ field, value, error, editing, onChange }: 
           onChange={(event) => setQuery(event.target.value)}
           aria-label={`${t("T-1428")} · ${field.label}`}
           placeholder={t("T-1428")}
-          className={adminInputClass}
+          className={resourceInputClass}
         />
       ) : null}
       <p className="text-xs text-tinta-suave" aria-live="polite">

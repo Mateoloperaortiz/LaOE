@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { getEnv } from "@/env";
 import { fontDisplay, fontSans } from "@/shared/brand";
+import { THEME_STORAGE_KEY } from "@/shared/brand/theme";
 import { t } from "@/shared/copy";
 import "./globals.css";
 
@@ -31,7 +32,7 @@ export const viewport: Viewport = {
 };
 
 // Aplica el tema guardado antes del primer pintado para evitar el destello.
-const savedThemeScript = `(()=>{try{const t=localStorage.getItem("oe-tema");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch{}})();`;
+const savedThemeScript = `(()=>{try{const t=localStorage.getItem("${THEME_STORAGE_KEY}");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch{}})();`;
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;

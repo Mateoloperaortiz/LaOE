@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { trapFocus } from "@/app/_ui/trap-focus";
 import { LogoOE, ThemeToggle } from "@/shared/brand";
 import { t, tList } from "@/shared/copy/client";
+import { activeHref } from "@/shared/lib/active-href";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Menu2Icon } from "@/shared/ui/icons/Menu2Icon";
 
@@ -48,9 +49,11 @@ export function PublicHeader({ destinations }: { destinations: Destination[] }) 
   const dialogId = useId();
   const titleId = useId();
   const themes = tList("T-034");
-  const active = destinations
-    .filter(({ href }) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`)))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const active = activeHref(
+    pathname,
+    destinations.map(({ href }) => href),
+    "/",
+  );
 
   function closeMenu() {
     dialog.current?.close();

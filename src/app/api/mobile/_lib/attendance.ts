@@ -1,6 +1,6 @@
 import { passState } from "@/app/_lib/pass-state";
 import { roleInCommittee } from "@/app/_lib/person-labels";
-import { checkInView, resolveOccasion } from "@/app/_reads/check-in";
+import { type CheckIn, checkInView, resolveOccasion } from "@/app/_reads/check-in";
 import { type Actor, getCarnetMetadata, issueCarnet } from "@/modules/identity";
 import { boosterName, boosterOptions } from "@/modules/participation";
 import { excuseCell } from "@/modules/participation/admin";
@@ -107,7 +107,6 @@ export async function cardScreen(actor: Actor, url: URL): Promise<MobileScreen> 
   };
 }
 type Occasion = NonNullable<Awaited<ReturnType<typeof resolveOccasion>>>;
-type CheckIn = Awaited<ReturnType<typeof checkInView>>;
 
 function detailRows(occasion: Occasion, pointsText: string): MobileRow[] {
   const [when, where, points] = tList("T-528");

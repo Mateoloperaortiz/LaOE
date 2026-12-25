@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { type FocusEvent, type ReactNode, ViewTransition } from "react";
 import { LogoOE } from "@/shared/brand";
 import { t } from "@/shared/copy/client";
+import { isUnder } from "@/shared/lib/internal-path";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { AreaSwitch } from "@/shared/ui/AreaSwitch";
 import { NewBarWelcome } from "./NewBarWelcome";
@@ -20,10 +21,6 @@ export type Tab = {
   also?: string[];
   central?: boolean;
 };
-
-function isUnder(pathname: string, href: string): boolean {
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
 
 // El navegador puede dejar un campo enfocado parcialmente detrás de la barra fija.
 // Al tabular se respeta el espacio reservado por scroll-padding y el control real de un archivo.

@@ -78,11 +78,11 @@ export async function saveSubscription(
   }
 }
 
-type SubscriptionState = "subscribed" | "none" | "unregistered";
+type SubscriptionState = "subscribed" | "registered" | "none" | "unregistered";
 
 /**
  * Tener una suscripción local no basta para decir que este dispositivo recibe: si el servidor no la
- * conoce se le registra en el acto, y si tampoco la acepta queda huérfana.
+ * conoce se le registra en el acto (`registered`), y si tampoco la acepta queda huérfana.
  */
 export async function checkSubscription(
   registration: ServiceWorkerRegistration,
@@ -95,7 +95,7 @@ export async function checkSubscription(
   if (serverEndpoints.includes(current.endpoint)) {
     return "subscribed";
   }
-  return (await saveSubscription(registration, current)) ? "subscribed" : "unregistered";
+  return (await saveSubscription(registration, current)) ? "registered" : "unregistered";
 }
 
 /**

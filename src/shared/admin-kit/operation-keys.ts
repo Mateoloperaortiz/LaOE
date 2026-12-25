@@ -4,20 +4,20 @@ import type { AdminSpaceIcon } from "@/shared/admin-kit/navigation";
 // que se puedan probar solas. El componente `OperationShortcuts` las escucha y las ejecuta.
 
 /** La letra de cada espacio después de G. La Mesa, el Panorama (inicio) y el Calendario no son espacios, pero también van. */
-export const SPACE_KEYS: Record<AdminSpaceIcon | "mesa" | "inicio" | "calendario", string> = {
-  mesa: "m",
-  inicio: "i",
-  calendario: "l",
-  personas: "p",
-  comites: "c",
-  admision: "a",
-  comunicacion: "o",
-  participacion: "t",
-  permanencia: "r",
-  finanzas: "f",
-  macroeventos: "e",
-  junta: "j",
-  sistema: "s",
+export const SPACE_KEYS: Record<AdminSpaceIcon | "desk" | "home" | "calendar", string> = {
+  desk: "m",
+  home: "i",
+  calendar: "l",
+  people: "p",
+  committees: "c",
+  admission: "a",
+  communication: "o",
+  participation: "t",
+  permanence: "r",
+  finance: "f",
+  macroevents: "e",
+  board: "j",
+  system: "s",
 };
 
 type OperationCommand =

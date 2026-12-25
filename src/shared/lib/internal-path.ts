@@ -50,7 +50,8 @@ function hasSpaceOrControl(value: string): boolean {
   return false;
 }
 
-function isUnder(path: string, base: string): boolean {
+/** Si la ruta es `base` o queda debajo de ella; `"/"` es todo el origen. */
+export function isUnder(path: string, base: string): boolean {
   return base === "/" || path === base || path.startsWith(`${base}/`);
 }
 

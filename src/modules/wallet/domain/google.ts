@@ -7,10 +7,11 @@ import { walletSync } from "@/domain-events/wallet";
 import { getEnv } from "@/env";
 import { getCarnetCredential, getOrCreateCarnetCredential } from "@/modules/identity";
 import { canParticipate, getWalletMemberState, type MembershipStatus } from "@/modules/people";
+import type { GoogleTransport } from "@/shared/adapters/google-auth";
 import {
   googleWalletRequest,
   isGoogleWalletConfigured,
-  setGoogleWalletTransportForTests as setTransport,
+  setGoogleWalletTransportForTests,
   signSaveJwt,
 } from "@/shared/adapters/google-wallet";
 import { WalletError } from "@/shared/adapters/wallet-error";
@@ -260,10 +261,8 @@ export async function refreshGooglePass(personId: string): Promise<void> {
   });
 }
 
-/** Intercepta OAuth y REST; restablece también el memo de clase. */
-export function setGoogleWalletTransportForTests(
-  transport?: Parameters<typeof setTransport>[0],
-): void {
+/** Olvida la clase que ya se creó y pone el transporte dado, o el de verdad si no llega ninguno. */
+export function resetGoogleWalletForTests(transport?: GoogleTransport): void {
   classMemo = undefined;
-  setTransport(transport);
+  setGoogleWalletTransportForTests(transport);
 }

@@ -1,7 +1,7 @@
 import { and, asc, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import type { Tx } from "@/db/tx";
+import { inQueue, type Tx } from "@/db/tx";
 import { OUTBOX_PENDING_KEY_INDEX, outbox } from "@/modules/system/schema";
 import { withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { withTimeout } from "@/shared/lib/timeout";
@@ -25,8 +25,6 @@ type ProcessOutcome = "idle" | "processed" | "failed";
 
 type OutboxRow = typeof outbox.$inferSelect;
 type Failure = Pick<OutboxRow, "lastError" | "nextAttemptAt"> & { deadLetterAt?: Date };
-
-const inQueue = [isNull(outbox.processedAt), isNull(outbox.deadLetterAt)];
 
 /**
  * Los intentos pueden no ser suyos: un pendiente hereda los de la fila de su clave que murió tomada

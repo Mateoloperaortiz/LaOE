@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type Executor, runCommand } from "@/db/tx";
+import { type Actor, type Executor, requirePersonId, runCommand } from "@/db/tx";
 import { notificationPreference } from "../schema";
 import { DEFAULT_PREFERENCES, type PreferenceFlags } from "./pure";
 
@@ -98,10 +98,7 @@ export async function ensureUnsubscribeToken(
 
 /** La persona cambia sus propias preferencias (Ajustes). */
 export async function updatePreferencesAs(actor: Actor, input: PreferenceFlags): Promise<void> {
-  const personId = actor.personId;
-  if (!personId) {
-    throw new Error("Sin persona");
-  }
+  const personId = requirePersonId(actor);
   const parsed = preferencesInputSchema.parse(input);
   await runCommand(actor, async (ctx) => {
     await ensureUnsubscribeToken(personId, ctx.tx);
@@ -123,8 +120,11 @@ export async function updatePreferencesAs(actor: Actor, input: PreferenceFlags):
   });
 }
 
+/** La forma del token de baja que va en el pie de cada correo de campaña. */
+export const unsubscribeTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+
 async function findTokenOwner(token: string): Promise<string | null> {
-  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) {
+  if (!unsubscribeTokenSchema.safeParse(token).success) {
     return null;
   }
   const [row] = await getDb()

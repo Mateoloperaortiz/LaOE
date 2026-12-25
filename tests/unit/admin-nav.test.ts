@@ -24,16 +24,16 @@ describe("navegación del área de administración", () => {
 
   it("son los diez espacios de ADR-159, en su orden y cada uno con su icono", () => {
     expect(groups.map((group) => group.icon)).toEqual([
-      "personas",
-      "comites",
-      "admision",
-      "comunicacion",
-      "participacion",
-      "permanencia",
-      "finanzas",
-      "macroeventos",
-      "junta",
-      "sistema",
+      "people",
+      "committees",
+      "admission",
+      "communication",
+      "participation",
+      "permanence",
+      "finance",
+      "macroevents",
+      "board",
+      "system",
     ]);
   });
 

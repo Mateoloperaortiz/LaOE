@@ -20,7 +20,6 @@ export const GAME2048_REWARDS: ReadonlyArray<readonly [score: number, points: nu
 
 const SIZE = 4;
 const CELLS = SIZE * SIZE;
-const MOVES = "UDLR";
 
 type Rng = Game2048State["rng"];
 
@@ -211,8 +210,4 @@ export function game2048Reward(score: number): number {
     return 0;
   }
   return GAME2048_REWARDS.find(([threshold]) => score >= threshold)?.[1] ?? 0;
-}
-
-export function isGame2048Move(value: string): value is Game2048Move {
-  return value.length === 1 && MOVES.includes(value);
 }

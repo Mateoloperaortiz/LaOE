@@ -13,7 +13,8 @@ import {
 } from "@/modules/comms";
 import { getConfig } from "@/modules/system";
 import { appConfig, auditLog } from "@/modules/system/schema";
-import { type MailProvider, QuotaExceededError } from "@/shared/adapters/mail";
+import { QuotaExceededError } from "@/shared/adapters/mail";
+import type { MailProvider } from "@/shared/adapters/mail-values";
 import { t } from "@/shared/copy";
 import { seedSentEmails } from "../factories";
 import {

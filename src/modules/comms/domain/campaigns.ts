@@ -24,7 +24,14 @@ import {
 } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { campaign, campaignRecipient, emailTemplate } from "../schema";
+import {
+  campaign,
+  campaignRecipient,
+  campaignStatus,
+  emailTemplate,
+  recipientStatus,
+  skipReason,
+} from "../schema";
 import { listPreferencesFor } from "./preferences";
 import { listTemplateOptions } from "./templates";
 import { campaignEligibility, type SkipReason } from "./templates-pure";
@@ -34,15 +41,9 @@ import { campaignEligibility, type SkipReason } from "./templates-pure";
 
 export type CampaignRow = typeof campaign.$inferSelect;
 
-export const CAMPAIGN_STATUSES = ["DRAFT", "SCHEDULED", "SENDING", "SENT", "CANCELLED"] as const;
-export const RECIPIENT_STATUSES = ["PENDING", "SENT", "FAILED", "SKIPPED"] as const;
-export const SKIP_REASONS = [
-  "NO_EMAIL",
-  "OPTED_OUT",
-  "NO_CONSENT",
-  "CANCELLED",
-  "ANONYMIZED",
-] as const;
+export const CAMPAIGN_STATUSES = campaignStatus.enumValues;
+export const RECIPIENT_STATUSES = recipientStatus.enumValues;
+export const SKIP_REASONS = skipReason.enumValues;
 
 export const campaignInputSchema = z.object({
   name: z.string().trim().min(2).max(120),

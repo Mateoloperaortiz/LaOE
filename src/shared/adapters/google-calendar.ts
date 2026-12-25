@@ -1,19 +1,33 @@
-import { createPrivateKey, sign } from "node:crypto";
 import { getEnv } from "@/env";
-import type { GoogleCalendarEvent, GoogleCalendarEventBody } from "./google-calendar-types";
-
-export type { GoogleCalendarEvent, GoogleCalendarEventBody } from "./google-calendar-types";
+import { type GoogleTransport, googleToken, guardedInit, realTransport } from "./google-auth";
+import { signJwt } from "./jwt";
 
 // Google Calendar de la junta (ADR-197): usa la cuenta de servicio de Google Wallet sobre un
 // calendario compartido con ella. Sin ese calendario o sin la cuenta, la sincronización queda
 // apagada.
 
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API_URL = "https://www.googleapis.com/calendar/v3/calendars/";
-const SCOPE = "https://www.googleapis.com/auth/calendar.events";
-const TIMEOUT_MS = 10_000;
 
-type GoogleCalendarTransport = (url: string, init: RequestInit) => Promise<Response>;
+interface GoogleCalendarTime {
+  dateTime?: string;
+  date?: string;
+  timeZone?: string;
+}
+
+export interface GoogleCalendarEvent {
+  id: string;
+  status?: "confirmed" | "tentative" | "cancelled";
+  summary?: string;
+  description?: string;
+  location?: string;
+  start?: GoogleCalendarTime;
+  end?: GoogleCalendarTime;
+  updated?: string;
+  htmlLink?: string;
+  extendedProperties?: { private?: Record<string, string> };
+}
+
+export type GoogleCalendarEventBody = Omit<GoogleCalendarEvent, "id" | "updated" | "htmlLink">;
 
 export class GoogleCalendarError extends Error {
   constructor(
@@ -26,14 +40,8 @@ export class GoogleCalendarError extends Error {
   }
 }
 
-const defaultTransport: GoogleCalendarTransport = (url, init) => {
-  if (process.env.NODE_ENV === "test") {
-    throw new Error("Las pruebas de Google Calendar necesitan un transporte explícito");
-  }
-  return fetch(url, init);
-};
-let transport: GoogleCalendarTransport = defaultTransport;
-let tokenCache: { token: string; expiresAt: number } | undefined;
+const defaultTransport = realTransport("Google Calendar");
+let transport = defaultTransport;
 
 export function isGoogleCalendarConfigured(): boolean {
   const env = getEnv();
@@ -43,20 +51,16 @@ export function isGoogleCalendarConfigured(): boolean {
 }
 
 /** Para las pruebas: un transporte falso y un caché de token limpio. */
-export function setGoogleCalendarTransport(next: GoogleCalendarTransport | null): void {
+export function setGoogleCalendarTransport(next: GoogleTransport | null): void {
   transport = next ?? defaultTransport;
-  tokenCache = undefined;
+  accessToken.forget();
 }
 
-function signJwt(claims: Record<string, unknown>): string {
-  const key = getEnv().GOOGLE_WALLET_SA_KEY_BASE64;
+function signClaims(claims: object): string {
+  const { GOOGLE_WALLET_SA_KEY_BASE64: key, GOOGLE_WALLET_SA_EMAIL: iss } = getEnv();
   if (!key) throw new GoogleCalendarError("NOT_CONFIGURED", "Google Calendar sin configurar");
   try {
-    const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })).toString("base64url");
-    const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
-    const message = `${header}.${payload}`;
-    const privateKey = createPrivateKey(Buffer.from(key, "base64"));
-    return `${message}.${sign("RSA-SHA256", Buffer.from(message), privateKey).toString("base64url")}`;
+    return signJwt("RS256", key, { iss, ...claims });
   } catch {
     throw new GoogleCalendarError(
       "SIGNING_FAILED",
@@ -67,48 +71,21 @@ function signJwt(claims: Record<string, unknown>): string {
 
 async function send(url: string, init: RequestInit): Promise<Response> {
   try {
-    return await transport(url, {
-      ...init,
-      redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    return await transport(url, guardedInit(init));
   } catch {
     // No reenviar mensajes que puedan llevar el token o el cuerpo.
     throw new GoogleCalendarError("UNREACHABLE", "Google Calendar no respondió dentro del plazo");
   }
 }
 
-async function accessToken(): Promise<string> {
-  if (tokenCache && tokenCache.expiresAt > Date.now() + 60_000) return tokenCache.token;
-  const issuedAt = Math.floor(Date.now() / 1000);
-  const assertion = signJwt({
-    iss: getEnv().GOOGLE_WALLET_SA_EMAIL,
-    scope: SCOPE,
-    aud: TOKEN_URL,
-    iat: issuedAt,
-    exp: issuedAt + 3600,
-  });
-  const response = await send(TOKEN_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion,
-    }).toString(),
-  });
-  const body = (await response.json().catch(() => null)) as {
-    access_token?: string;
-    expires_in?: number;
-  } | null;
-  if (!response.ok || !body?.access_token) {
-    throw new GoogleCalendarError("REJECTED", "Google no entregó el token", response.status);
-  }
-  tokenCache = {
-    token: body.access_token,
-    expiresAt: Date.now() + (body.expires_in ?? 3600) * 1000,
-  };
-  return body.access_token;
-}
+const accessToken = googleToken({
+  scope: "https://www.googleapis.com/auth/calendar.events",
+  signClaims,
+  send,
+  rejection: ({ status }) =>
+    new GoogleCalendarError("REJECTED", "Google no entregó el token", status),
+  assumedLifetime: 3600,
+});
 
 function calendarUrl(path: string, query?: URLSearchParams): string {
   const id = getEnv().GOOGLE_CALENDAR_JUNTA_ID;
@@ -126,7 +103,7 @@ async function call(
   const response = await send(url, {
     method,
     headers: {
-      Authorization: `Bearer ${await accessToken()}`,
+      Authorization: `Bearer ${await accessToken.get()}`,
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { isForeignKeyViolation, isUniqueViolation } from "@/db/errors";
 import { advisoryLock } from "@/db/locks";
 import { type Actor, type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { sportSurfaceRegistered } from "@/domain-events/comms";
@@ -10,7 +10,6 @@ import { eventOf } from "@/domain-events/define";
 import { getSportMatchDelivery } from "@/modules/participation";
 import { sendSportPush } from "@/shared/adapters/native-push";
 import { t } from "@/shared/copy";
-import { errorCode } from "@/shared/lib/error-sanitizer";
 import { DomainError } from "@/shared/lib/errors";
 import { sportSurfaceState } from "@/shared/sport-surface";
 import { sportSurfaceDevice as device, sportSurfaceValidity as validity } from "../schema";
@@ -139,8 +138,7 @@ export async function registerSportSurface(actor: (Actor & Owner) | null, input:
   try {
     await runCommand(actor ?? SYSTEM_ACTOR, (ctx) => saveDevice(ctx, input, owner, match));
   } catch (error) {
-    if (isUniqueViolation(error) || (error instanceof Error && errorCode(error) === "23503"))
-      throw unavailable();
+    if (isUniqueViolation(error) || isForeignKeyViolation(error)) throw unavailable();
     throw error;
   }
 }

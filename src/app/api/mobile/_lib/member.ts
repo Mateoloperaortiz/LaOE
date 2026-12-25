@@ -3,7 +3,7 @@ import { asksForEvaluation, isUrgentNotice, noticeText } from "@/app/_lib/notice
 import { roleInCommittee } from "@/app/_lib/person-labels";
 import { TODO_KINDS } from "@/app/_lib/today-items";
 import { loadAgenda } from "@/app/_reads/agenda";
-import { loadMemberHome } from "@/app/_reads/member-home";
+import { loadMemberHome, type MemberHome } from "@/app/_reads/member-home";
 import { getEnv } from "@/env";
 import { INBOX_FILTER_KEYS, kindFilter, listInbox } from "@/modules/comms";
 import { excerpt } from "@/modules/content";
@@ -43,7 +43,6 @@ import { challengeRow } from "./rewards-challenges";
 import { goalDetail } from "./wall";
 
 type Agenda = Awaited<ReturnType<typeof loadAgenda>>[number];
-type Home = Awaited<ReturnType<typeof loadMemberHome>>;
 
 function agendaDayFormatter() {
   return new Intl.DateTimeFormat("es-CO", {
@@ -201,7 +200,7 @@ function nextSection(item: Agenda, allowed: boolean): MobileSection {
   };
 }
 
-function tasksSection({ mine, pendingSteps, todo }: Home): MobileSection[] {
+function tasksSection({ mine, pendingSteps, todo }: MemberHome): MobileSection[] {
   const labels = tLabels("T-4891", TODO_KINDS);
   const rows: MobileRow[] = [
     ...pendingSteps.map((s) =>
@@ -229,7 +228,7 @@ function tasksSection({ mine, pendingSteps, todo }: Home): MobileSection[] {
   ];
 }
 
-function permanenceSection(personId: string, home: Home): MobileSection[] {
+function permanenceSection(personId: string, home: MemberHome): MobileSection[] {
   const { showPermanence, permanence, committeeNames, teams } = home;
   if (!showPermanence || !permanence) return [];
   const { result, notices } = permanence;
@@ -264,7 +263,7 @@ function permanenceSection(personId: string, home: Home): MobileSection[] {
   return [{ id: "permanencia", title: t("T-110"), rows }];
 }
 
-function goalSection(goal: NonNullable<Home["goal"]>): MobileSection {
+function goalSection(goal: NonNullable<MemberHome["goal"]>): MobileSection {
   return {
     id: "goal",
     title: tList("T-4975")[0],
@@ -283,7 +282,7 @@ function goalSection(goal: NonNullable<Home["goal"]>): MobileSection {
   };
 }
 
-function gamesSection(challenge: Home["nextChallenge"]): MobileSection {
+function gamesSection(challenge: MemberHome["nextChallenge"]): MobileSection {
   const edition = gameEditionFor(dayKeyFor(new Date()));
   return {
     id: "games",
@@ -380,7 +379,7 @@ export async function profileScreen(actor: Actor): Promise<MobileScreen> {
       rows: [
         ...badges.slice(0, 6).map((b) => ({
           ...textRow(b.id, b.badge.name),
-          emblem: emblem(b.badge, true),
+          emblem: emblem(b.badge, { unlocked: true }),
         })),
         link("/app/gh-points/coleccion", collection),
       ],

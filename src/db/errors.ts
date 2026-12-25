@@ -2,6 +2,7 @@ import { DomainError } from "@/shared/lib/errors";
 
 // Traduce los errores de PostgreSQL que el dominio necesita distinguir.
 
+const FOREIGN_KEY_VIOLATION = "23503";
 const UNIQUE_VIOLATION = "23505";
 const CHECK_VIOLATION = "23514";
 
@@ -50,6 +51,10 @@ export function onDuplicate(constraint: string, message: string, field?: string)
   return (error: unknown): never => {
     throw duplicateError(error, constraint, message, field);
   };
+}
+
+export function isForeignKeyViolation(error: unknown, constraint?: string): boolean {
+  return isViolation(error, FOREIGN_KEY_VIOLATION, constraint);
 }
 
 export function isCheckViolation(error: unknown, constraint?: string): boolean {

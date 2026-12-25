@@ -88,18 +88,6 @@ const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex">
     reason: `${BY_HAND} el tipo de un reto en su detalle, T-2409.`,
   },
   {
-    path: "src/app/admin/sistema/importaciones/page.tsx",
-    form: "positionConstant",
-    read: "estados[STATUS_INDEX[job.status]]",
-    reason: `${BY_HAND} el estado de una importación, T-493.`,
-  },
-  {
-    path: "src/shared/lib/image-decoder.ts",
-    form: "positionConstant",
-    read: 'tList("T-3207")[MOTIVES[reason]]',
-    reason: `${BY_HAND} el motivo por el que una imagen no se abre, T-3207; sus posiciones son literales y la tupla de \`tList\` sí cuida el largo.`,
-  },
-  {
     path: "src/app/admin/gamificacion/campanas/_ui/CampaignForm.tsx",
     form: "traversal",
     read: "percents[index]",

@@ -10,7 +10,7 @@ import { retryOutboxAction } from "./actions";
 
 export const metadata: Metadata = { title: t("T-241") };
 
-function OutboxTable({ rows, retry }: { rows: OutboxRow[]; retry: boolean }) {
+function OutboxTable({ rows, retry = false }: { rows: OutboxRow[]; retry?: boolean }) {
   const [
     eventLabel,
     attemptsLabel,
@@ -87,19 +87,19 @@ export default async function JobsPage() {
         <BarraTitulo color="azul" level="h2" className="self-start text-display-md">
           {t("T-242")} <Insignia background="azul">{pending.length}</Insignia>
         </BarraTitulo>
-        <OutboxTable rows={pending} retry={false} />
+        <OutboxTable rows={pending} />
       </section>
       <section className="flex flex-col gap-4">
         <BarraTitulo color="naranja" level="h2" className="self-start text-display-md">
           {t("T-244")} <Insignia background="naranja">{dead.length}</Insignia>
         </BarraTitulo>
-        <OutboxTable rows={dead} retry={true} />
+        <OutboxTable rows={dead} retry />
       </section>
       <section className="flex flex-col gap-4">
         <BarraTitulo color="sky" level="h2" className="self-start text-display-md">
           {t("T-243")}
         </BarraTitulo>
-        <OutboxTable rows={done} retry={false} />
+        <OutboxTable rows={done} />
       </section>
     </div>
   );

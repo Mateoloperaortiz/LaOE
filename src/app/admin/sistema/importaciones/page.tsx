@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { TableHead } from "@/app/admin/_kit/table";
 import { requireAdminActor } from "@/modules/identity";
 import { getPeopleByIds, personNameOf } from "@/modules/people";
-import { type ImportJobRow, listImportJobs } from "@/modules/system";
+import { IMPORT_JOB_STATUSES, type ImportJobRow, listImportJobs } from "@/modules/system";
 import { termCodesById } from "@/modules/terms";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -15,13 +15,6 @@ export const metadata: Metadata = { title: t("T-426") };
 
 // Los cuatro grupos de la vista previa, en el orden de T-482.
 const IMPORT_GROUPS = ["NEW", "CHANGED", "UNCHANGED", "ERROR"] as const;
-
-const STATUS_INDEX: Record<ImportJobRow["status"], number> = {
-  PREVIEW: 0,
-  APPLIED: 1,
-  DISCARDED: 2,
-  FAILED: 3,
-};
 
 function summaryCount(summary: Record<string, unknown>, key: string): number {
   const value = summary[key];
@@ -45,7 +38,7 @@ export default async function ImportsPage() {
   const [jobs, termCode] = await Promise.all([listImportJobs(), termCodesById()]);
   const people = await getPeopleByIds(jobs.map((job) => job.createdById));
   const columns = tList("T-492");
-  const estados = tList("T-493");
+  const statusLabels = tLabels("T-493", IMPORT_JOB_STATUSES);
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-display-lg">{t("T-426")}</h1>
@@ -81,7 +74,7 @@ export default async function ImportsPage() {
                             : "paper"
                       }
                     >
-                      {estados[STATUS_INDEX[job.status]] ?? job.status}
+                      {statusLabels[job.status] ?? job.status}
                     </Insignia>
                   </td>
                   <td data-label={columns[4]} className="px-3 py-2 text-xs">

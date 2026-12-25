@@ -7,7 +7,7 @@ import { requireAdminActor } from "@/modules/identity";
 import { listActiveMemberRefs, listMacroeventBoard, listMacroeventRoles } from "@/modules/people";
 import { findMacroeventGroup, getGroupDetail } from "@/modules/permanence";
 import type { TermRow } from "@/modules/terms";
-import { inputClass } from "@/shared/admin-kit/AdminFields";
+import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { SectionNav } from "@/shared/admin-kit/SectionNav";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -49,7 +49,7 @@ function ViewFilter({
         <label htmlFor="termId" className="text-sm font-semibold">
           {tList("T-570")[0]}
         </label>
-        <select id="termId" name="termId" className={inputClass} defaultValue={context.termId}>
+        <select id="termId" name="termId" className={adminFieldClass} defaultValue={context.termId}>
           {terms.map((row) => (
             <option key={row.id} value={row.id}>
               {row.code}
@@ -65,7 +65,7 @@ function ViewFilter({
           <select
             id="editionId"
             name="editionId"
-            className={inputClass}
+            className={adminFieldClass}
             defaultValue={context.editionId}
           >
             {editions.map((row) => (

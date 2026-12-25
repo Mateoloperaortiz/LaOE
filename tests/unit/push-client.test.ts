@@ -151,12 +151,12 @@ describe("qué sabe la casa de la suscripción de este navegador", () => {
     expect(received).toHaveLength(0);
   });
 
-  it("si el servidor no la conoce pero acepta registrarla, queda suscrito", async () => {
+  it("si el servidor no la conoce pero acepta registrarla, queda registrado", async () => {
     const received = house(200);
     const current = subscription("https://web.push.apple.com/nueva-para-la-casa");
     const sw = registrationWith(current);
 
-    expect(await checkSubscription(sw as never, [])).toBe("subscribed");
+    expect(await checkSubscription(sw as never, [])).toBe("registered");
     expect(received).toEqual([current.endpoint]);
   });
 
@@ -250,7 +250,7 @@ describe("cerrar sesión en este navegador", () => {
   it("un navegador que no responde no frena la salida más que el plazo", async () => {
     vi.useFakeTimers();
     browser(NEVER);
-    const silent = readPushEndpoint(2000);
+    const silent = readPushEndpoint();
     await vi.advanceTimersByTimeAsync(2000);
     expect(await silent).toBeNull();
   });

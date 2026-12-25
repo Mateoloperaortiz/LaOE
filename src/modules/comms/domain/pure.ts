@@ -1,5 +1,5 @@
 import type { NotificationKind } from "@/domain-events/comms";
-import type { QuotaReason } from "@/shared/adapters/mail";
+import type { QuotaReason } from "@/shared/adapters/mail-values";
 import { atHourIn, dateKeyIn, startOfNextDayIn, startOfTodayIn } from "@/shared/lib/dates-pure";
 
 // Reglas de comunicaciones sin I/O (ADR-023, ADR-038).
@@ -7,14 +7,7 @@ import { atHourIn, dateKeyIn, startOfNextDayIn, startOfTodayIn } from "@/shared/
 type Route = "primary" | "overflow";
 
 /** Resend mientras el contador del día esté por debajo del límite; desde ahí, SES. */
-export function chooseRoute(
-  sentTodayViaPrimary: number,
-  dailyLimit: number,
-  overflowAvailable: boolean,
-): Route {
-  if (!overflowAvailable) {
-    return "primary";
-  }
+export function chooseRoute(sentTodayViaPrimary: number, dailyLimit: number): Route {
   return sentTodayViaPrimary >= dailyLimit ? "overflow" : "primary";
 }
 

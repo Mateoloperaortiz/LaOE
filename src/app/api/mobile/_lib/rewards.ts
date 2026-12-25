@@ -63,7 +63,7 @@ function unseenSection(items: Collection["unseen"]): MobileSection[] {
     items.map(({ achievement, badge }) => ({
       id: achievement.id,
       title: badge.name,
-      emblem: emblem(badge, true),
+      emblem: emblem(badge, { unlocked: true }),
       detail: t("T-2482", { nivel: badge.level }),
       action: {
         id: "rewards.seen",
@@ -349,7 +349,7 @@ async function badgesScreen(actor: Actor, url: URL): Promise<MobileScreen> {
           return {
             id: badge.id,
             title: badge.name,
-            emblem: emblem(badge, !!live),
+            emblem: emblem(badge, { unlocked: !!live }),
             meta: t("T-2482", { nivel: badge.level }),
             detail: levelDetail(family, level),
             action: live ? featureAction(live.id, !!live.featuredPosition) : undefined,
@@ -365,7 +365,7 @@ async function badgesScreen(actor: Actor, url: URL): Promise<MobileScreen> {
       rows: data.specials.map(({ achievement, badge, origin }) => ({
         id: achievement.id,
         title: badge.name,
-        emblem: emblem(badge, !achievement.revokedAt),
+        emblem: emblem(badge, { unlocked: !achievement.revokedAt }),
         detail: lines(
           t("T-2501", { origen: origin }),
           t("T-2485", { fecha: formatDate(achievement.unlockedAt), origen: origin }),

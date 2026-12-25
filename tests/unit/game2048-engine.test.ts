@@ -4,7 +4,6 @@ import {
   GAME2048_MAX_MOVES,
   GAME2048_REWARDS,
   game2048Reward,
-  isGame2048Move,
   isGame2048Moves,
   isGame2048Seed,
   newGame2048,
@@ -222,11 +221,5 @@ describe("formatos del 2048", () => {
     expect(isGame2048Moves("udlr")).toBe(false);
     expect(isGame2048Moves("L".repeat(GAME2048_MAX_MOVES))).toBe(true);
     expect(isGame2048Moves("L".repeat(GAME2048_MAX_MOVES + 1))).toBe(false);
-  });
-
-  it("reconoce un movimiento suelto", () => {
-    expect(ORDER.every(isGame2048Move)).toBe(true);
-    expect(isGame2048Move("X")).toBe(false);
-    expect(isGame2048Move("LL")).toBe(false);
   });
 });

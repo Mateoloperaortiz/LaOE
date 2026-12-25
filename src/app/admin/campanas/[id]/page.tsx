@@ -87,9 +87,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
           className="self-start"
           hidden={{ campaignId: campaign.id }}
         >
-          <AdminSubmitButton type="submit" className="boton-secundario">
-            {t("T-1132")}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-secundario">{t("T-1132")}</AdminSubmitButton>
         </RecordForm>
       ) : null}
 

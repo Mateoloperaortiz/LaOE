@@ -3,7 +3,7 @@ import { BudgetLinesTable } from "@/app/admin/_kit/BudgetLinesTable";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { Section } from "@/app/admin/_kit/Section";
 import type { BudgetSummary } from "@/modules/finance";
-import { inputClass } from "@/shared/admin-kit/AdminFields";
+import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { setLinesAction } from "../actions";
@@ -19,7 +19,7 @@ function LineField({
   return (
     <label className="flex flex-col gap-1 text-xs" htmlFor={id}>
       {label}
-      <input id={id} name={id} {...input} className={inputClass} />
+      <input id={id} name={id} {...input} className={adminFieldClass} />
     </label>
   );
 }

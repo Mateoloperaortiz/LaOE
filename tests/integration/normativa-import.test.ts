@@ -32,7 +32,7 @@ const runFile = promisify(execFile);
 const root = fileURLToPath(new URL("../../", import.meta.url));
 let directory = "";
 
-/** Solo las variables de la base/bucket de pruebas; el hijo nunca carga.env ni hereda NODE_OPTIONS. */
+/** Solo las variables de la base/bucket de pruebas; el hijo nunca carga `.env` ni hereda NODE_OPTIONS. */
 function childEnvironment(): NodeJS.ProcessEnv {
   const env = getEnv();
   if (!isTestDatabaseUrl(env.DATABASE_URL)) {

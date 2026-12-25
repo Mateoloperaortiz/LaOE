@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { inputClass } from "@/shared/admin-kit/AdminFields";
+import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { SheetErrors, SheetField, SheetHelp, useSheetAction } from "./SheetFields";
@@ -145,7 +145,7 @@ function StaffForm({
           name="day"
           defaultValue={state.day}
           onChange={() => setDirty(true)}
-          className={inputClass}
+          className={adminFieldClass}
         >
           {labels.days.map((label, index) => (
             <option key={label} value={String(index + 1)}>

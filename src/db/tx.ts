@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { isNull, sql } from "drizzle-orm";
 import type { DomainEvent } from "@/domain-events/define";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { type Db, getDb } from "./client";
@@ -22,6 +22,14 @@ export interface Actor {
 
 export const SYSTEM_ACTOR: Actor = { personId: null, ip: null };
 
+/** El id de quien ejecuta un comando que el sistema no puede correr. */
+export function requirePersonId(actor: Actor): string {
+  if (!actor.personId) {
+    throw new Error("Sin persona");
+  }
+  return actor.personId;
+}
+
 interface AuditEntry {
   action: string;
   entityType: string;
@@ -36,6 +44,9 @@ export interface CommandContext {
   audit(entry: AuditEntry): Promise<void>;
   emit(event: DomainEvent): Promise<void>;
 }
+
+/** La fila espera su entrega: el predicado de los índices parciales del outbox. */
+export const inQueue = [isNull(outbox.processedAt), isNull(outbox.deadLetterAt)];
 
 /**
  * Encola un evento de dominio; con dedupeKey no duplica un pendiente igual. `nextAttemptAt` lleva

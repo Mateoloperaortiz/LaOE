@@ -4,12 +4,13 @@ import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { importJob } from "../schema";
+import { importJob, importJobStatus } from "../schema";
 
 // Importaciones (03-modelo-de-datos.md): el archivo del roster con su vista previa, estado y resumen.
 
 export type ImportJobRow = typeof importJob.$inferSelect;
 type ImportJobStatus = ImportJobRow["status"];
+export const IMPORT_JOB_STATUSES = importJobStatus.enumValues;
 
 /**
  * Los tipos de trabajo que existen: el roster (`people`) y las asistencias de GH Points

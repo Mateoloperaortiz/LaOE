@@ -54,6 +54,7 @@ export {
   type PreferencesView,
   unsubscribeByToken,
   unsubscribeTokenExists,
+  unsubscribeTokenSchema,
   updatePreferencesAs,
 } from "./domain/preferences";
 export { DEFAULT_PREFERENCES, splitPush } from "./domain/pure";

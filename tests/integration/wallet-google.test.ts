@@ -9,7 +9,7 @@ import { walletFailure } from "@/modules/wallet/domain/failure";
 import {
   issueGoogleSaveUrl,
   refreshGooglePass,
-  setGoogleWalletTransportForTests,
+  resetGoogleWalletForTests,
 } from "@/modules/wallet/domain/google";
 import * as passRecords from "@/modules/wallet/domain/passes";
 import { listPassesFor } from "@/modules/wallet/domain/passes";
@@ -28,11 +28,11 @@ describe("emisión y reconciliación Google Wallet", () => {
     original = { ...getEnv() };
     getEnv().APP_URL = "https://oe-sintetica.example";
     server = new FakeGoogleWallet();
-    setGoogleWalletTransportForTests(server.transport);
+    resetGoogleWalletForTests(server.transport);
     await truncateAll();
   });
   afterEach(() => {
-    setGoogleWalletTransportForTests();
+    resetGoogleWalletForTests();
     Object.assign(getEnv(), original);
     vi.useRealTimers();
     vi.restoreAllMocks();

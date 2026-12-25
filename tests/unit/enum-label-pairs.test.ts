@@ -135,7 +135,7 @@ describe("la tabla de los pares", () => {
     // con DT-370.
     // Los tres nuevos fijan cobertura, lista acreditada y estado de excusa por separado.
     // Los tableros de GH Points de web y del cliente nativo comparten T-083.
-    expect(UNSEEN_PAIRS).toHaveLength(26);
+    expect(UNSEEN_PAIRS).toHaveLength(28);
     expect(UNEVEN_PAIRS.filter((pair) => !pair.seen)).toHaveLength(0);
     expect(UNDONE_UNEVEN_PAIRS.filter((pair) => !pair.seen)).toHaveLength(1);
   });
@@ -300,11 +300,11 @@ describe("los pares de largo distinto que la migración deshizo", () => {
 });
 
 describe("las constantes que guardan la posición de cada valor", () => {
-  it("son cinco en cinco archivos, con cinco lecturas, y en dos la tupla de la lista no cuida el largo", () => {
-    expect(INDEX_PAIRS).toHaveLength(5);
-    expect(new Set(INDEX_PAIRS.map((pair) => pair.file)).size).toBe(5);
-    expect(INDEX_PAIRS.flatMap((pair) => pair.reads)).toHaveLength(5);
-    expect(INDEX_PAIRS.filter((pair) => !pair.literal)).toHaveLength(2);
+  it("son tres en tres archivos, con tres lecturas, y en una la tupla de la lista no cuida el largo", () => {
+    expect(INDEX_PAIRS).toHaveLength(3);
+    expect(new Set(INDEX_PAIRS.map((pair) => pair.file)).size).toBe(3);
+    expect(INDEX_PAIRS.flatMap((pair) => pair.reads)).toHaveLength(3);
+    expect(INDEX_PAIRS.filter((pair) => !pair.literal)).toHaveLength(1);
   });
 
   it.each(
@@ -355,9 +355,7 @@ describe("las constantes que guardan la posición de cada valor", () => {
           Object.keys(index.positions).every((value) => valuesOf(pair).includes(value)),
       );
     expect(INDEX_PAIRS.filter((index) => !twin(index)).map(named)).toEqual([
-      "T-493 × STATUS_INDEX de src/app/admin/sistema/importaciones/page.tsx",
       "T-2511 × STATE_INDEX de src/app/admin/gamificacion/campanas/page.tsx",
-      "T-3207 × MOTIVES de src/shared/lib/image-decoder.ts",
     ]);
     for (const index of INDEX_PAIRS) {
       expect(twin(index)?.positions ?? index.positions).toMatchObject(index.positions);
