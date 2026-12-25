@@ -8,7 +8,7 @@ import { unsubscribeAction } from "@/app/baja/[token]/actions";
 import { closeDb, getDb } from "@/db/client";
 import { DEFAULT_PREFERENCES, getPreferences, updatePreferencesAs } from "@/modules/comms";
 import { decideEntryAs } from "@/modules/crm";
-import { groupJoinBlocker, listGroupIdsOf } from "@/modules/permanence";
+import { listGroupIdsOf } from "@/modules/permanence";
 import { auditLog } from "@/modules/system/schema";
 import { seedCall, seedCallEntry, seedMember, seedTerm } from "../factories";
 import { memberActor } from "../factories/actor";
@@ -173,9 +173,7 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
     const entryId = await seedCallEntry(callId, personId, "APPLIED");
 
     // Aceptar es el comando del request: lleva la IP de quien aceptó.
-    await decideEntryAs({ personId: adminId, ip: IP }, callId, entryId, "ACCEPTED", undefined, {
-      joinBlocker: groupJoinBlocker,
-    });
+    await decideEntryAs({ personId: adminId, ip: IP }, callId, entryId, "ACCEPTED");
     await drainOutbox();
 
     expect(await listGroupIdsOf(personId)).toContain(groupId);

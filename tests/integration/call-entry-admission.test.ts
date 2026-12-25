@@ -2,12 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { callEntryChanged } from "@/domain-events/crm";
 import { applyToCallAs, decideEntryAs, listCallEntries, listTasks } from "@/modules/crm";
-import {
-  addMembersAs,
-  createGroupAs,
-  groupJoinBlocker,
-  listGroupIdsOf,
-} from "@/modules/permanence";
+import { addMembersAs, createGroupAs, listGroupIdsOf } from "@/modules/permanence";
 import { t } from "@/shared/copy";
 import {
   seedCall,
@@ -28,8 +23,6 @@ import { truncateAll } from "./db";
 // GH.
 
 const admin = { personId: null, ip: null };
-/** Lo que compone la capa de la app: crm pregunta y permanence responde. */
-const admission = { joinBlocker: groupJoinBlocker };
 
 async function setup() {
   const termId = await seedTerm();
@@ -45,7 +38,7 @@ async function acceptedThenOverbooked() {
   await addMembersAs(admin, cap, [personId]);
   const callId = await seedCall(termId, cml, { selection: "MANUAL", title: "Logística 2026" });
   const entryId = await seedCallEntry(callId, personId, "APPLIED");
-  await decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, admission);
+  await decideEntryAs(admin, callId, entryId, "ACCEPTED");
   await addMembersAs(admin, cgh, [personId]);
   return { cml, personId, callId };
 }
@@ -59,9 +52,6 @@ async function openTasks() {
 }
 
 const twoCommittees = t("T-2284", { nombre: "Tere Tres" });
-// Errores de quien programa, no copy: la comprobación falta o respondió algo que no se reconoce.
-const MISSING_CHECK = /exige la comprobación del grupo/;
-const NOT_A_REASON = /respondió algo que no es un motivo/;
 
 const neighbour = flakyNeighbour();
 
@@ -84,16 +74,14 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
     const callId = await seedCall(termId, cml, { selection: "MANUAL" });
     const entryId = await seedCallEntry(callId, personId, "APPLIED");
 
-    await expect(
-      decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, admission),
-    ).rejects.toThrow(twoCommittees);
+    await expect(decideEntryAs(admin, callId, entryId, "ACCEPTED")).rejects.toThrow(twoCommittees);
 
     expect(await statusesOf(callId)).toEqual(["APPLIED"]);
     // Nada queda fallando en el outbox ni esperando un reintento.
     await drainOutbox();
     expect(await listGroupIdsOf(personId)).not.toContain(cml);
     // Rechazar no pregunta por el grupo.
-    await decideEntryAs(admin, callId, entryId, "REJECTED", "Ya está en dos comités", admission);
+    await decideEntryAs(admin, callId, entryId, "REJECTED", "Ya está en dos comités");
     expect(await statusesOf(callId)).toEqual(["REJECTED"]);
   });
 
@@ -105,9 +93,9 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
     const callId = await seedCall(termId, groupId, { selection: "MANUAL" });
     const entryId = await seedCallEntry(callId, onLeave, "APPLIED");
 
-    await expect(
-      decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, admission),
-    ).rejects.toThrow(t("T-752", { nombre: "Persona Sintética" }));
+    await expect(decideEntryAs(admin, callId, entryId, "ACCEPTED")).rejects.toThrow(
+      t("T-752", { nombre: "Persona Sintética" }),
+    );
 
     expect(await statusesOf(callId)).toEqual(["APPLIED"]);
     await drainOutbox();
@@ -119,9 +107,7 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
     await addMembersAs(admin, cgh, [personId]);
     const callId = await seedCall(termId, cml, { selection: "FIRST_COME", capacity: 5 });
 
-    await expect(
-      applyToCallAs({ personId, ip: null }, callId, {}, { inGroup: false, ...admission }),
-    ).rejects.toThrow(twoCommittees);
+    await expect(applyToCallAs({ personId, ip: null }, callId, {})).rejects.toThrow(twoCommittees);
 
     expect(await statusesOf(callId)).toEqual([]);
     await drainOutbox();
@@ -135,12 +121,7 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
     const callId = await seedCall(termId, cml, { selection: "FIRST_COME", capacity: 1 });
     await seedCallEntry(callId, other, "ACCEPTED");
 
-    const result = await applyToCallAs(
-      { personId, ip: null },
-      callId,
-      {},
-      { inGroup: false, ...admission },
-    );
+    const result = await applyToCallAs({ personId, ip: null }, callId, {});
 
     expect(result.status).toBe("WAITLISTED");
   });
@@ -193,53 +174,10 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
     const callId = await seedCall(termId, cml, { selection: "MANUAL" });
     const entryId = await seedCallEntry(callId, personId, "APPLIED");
 
-    await decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, admission);
+    await decideEntryAs(admin, callId, entryId, "ACCEPTED");
     await drainOutbox();
 
     expect(await listGroupIdsOf(personId)).toContain(cml);
     expect(await openTasks()).toEqual([]);
-  });
-
-  it("sin la comprobación del grupo no se acepta a nadie", async () => {
-    const { termId, cgh, cml, personId } = await setup();
-    const callId = await seedCall(termId, cml, { selection: "MANUAL" });
-    const entryId = await seedCallEntry(callId, personId, "APPLIED");
-    // Otra convocatoria, con cupo y sin inscripción suya: lo único que la frena es que falta la
-    // comprobación, no que ya esté inscrita.
-    const openCallId = await seedCall(termId, cgh, { selection: "FIRST_COME", capacity: 5 });
-    const missing = {} as typeof admission;
-
-    await expect(
-      decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, missing),
-    ).rejects.toThrow(MISSING_CHECK);
-    await expect(
-      applyToCallAs({ personId, ip: null }, openCallId, {}, { inGroup: false, ...missing }),
-    ).rejects.toThrow(MISSING_CHECK);
-
-    expect(await statusesOf(callId)).toEqual(["APPLIED"]);
-    expect(await statusesOf(openCallId)).toEqual([]);
-  });
-
-  it("una respuesta del grupo que no es un motivo ni «la admite» tampoco deja pasar", async () => {
-    const { termId, cgh, cml, personId } = await setup();
-    const callId = await seedCall(termId, cml, { selection: "MANUAL" });
-    const entryId = await seedCallEntry(callId, personId, "APPLIED");
-    const openCallId = await seedCall(termId, cgh, { selection: "FIRST_COME", capacity: 5 });
-
-    for (const answer of [undefined, "", "   ", true, false, 0, {}]) {
-      const broken = { joinBlocker: async () => answer } as unknown as typeof admission;
-
-      await expect(
-        decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, broken),
-      ).rejects.toThrow(NOT_A_REASON);
-      await expect(
-        applyToCallAs({ personId, ip: null }, openCallId, {}, { inGroup: false, ...broken }),
-      ).rejects.toThrow(NOT_A_REASON);
-    }
-
-    expect(await statusesOf(callId)).toEqual(["APPLIED"]);
-    expect(await statusesOf(openCallId)).toEqual([]);
-    await drainOutbox();
-    expect(await listGroupIdsOf(personId)).toEqual([]);
   });
 });

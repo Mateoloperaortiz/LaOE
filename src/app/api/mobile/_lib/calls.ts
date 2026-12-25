@@ -4,7 +4,6 @@ import { loadCall, loadCalls } from "@/app/_reads/calls";
 import { applyToCallAs, CALL_ENTRY_STATUSES, callEntryMessage, getCall } from "@/modules/crm";
 import { getFormView } from "@/modules/forms";
 import type { Actor } from "@/modules/identity";
-import { groupJoinBlocker, listGroupIdsOf } from "@/modules/permanence";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -100,17 +99,13 @@ export const applyCommand: MobileCommand = {
     const id = values.callId ?? "";
     const call = isRecordId(id) ? await getCall(id) : null;
     if (!call) throw new DomainError(t("T-2721"));
-    const [groups, form, policy] = await Promise.all([
-      listGroupIdsOf(actor.personId),
+    const [form, policy] = await Promise.all([
       call.formId ? getFormView(call.formId) : null,
       getPrivacyPolicyState(),
     ]);
     if (form?.consentRequired && !policy.ready) throw new DomainError(t("T-1178"));
     const answers = nativeAnswers(values, form?.parsedFields ?? []);
-    await applyToCallAs(await actorContext(actor), id, answers, {
-      inGroup: groups.includes(call.groupId),
-      joinBlocker: groupJoinBlocker,
-    });
+    await applyToCallAs(await actorContext(actor), id, answers);
     return `${base}?convocatoria=${id}`;
   },
 };

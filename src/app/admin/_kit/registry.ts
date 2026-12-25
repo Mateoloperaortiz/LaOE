@@ -36,14 +36,12 @@ import {
   segmentsResource,
   tagsResource,
 } from "@/modules/people/admin";
-import { listGroupOptions, listGroupRefs } from "@/modules/permanence";
 import { boardResource, complianceResource, workGroupsResource } from "@/modules/permanence/admin";
-import { termCodesById } from "@/modules/terms";
 import { termsResource } from "@/modules/terms/admin";
 import type { AnyResource } from "@/shared/admin-kit";
 import { namedOptions } from "@/shared/admin-kit/options";
 import { indexResources, type ResourceDefinition } from "@/shared/admin-kit/types";
-import { t, tList } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { resourceFields } from "./resource-fields";
 
 async function committeeOptions() {
@@ -115,52 +113,6 @@ export const editionsWithRegistrationsResource = {
   },
 };
 
-// Las convocatorias ganan el selector y la columna del grupo: `crm` no importa `permanence`, así
-// que se componen aquí. La opción lleva el código del semestre para distinguir grupos homónimos.
-type CallRowWithGroup = Parameters<typeof callsResource.exportRow>[0] & { groupName: string };
-export const callsWithGroupResource = {
-  ...callsResource,
-  fields: async () => {
-    const [fields, groups, termCode] = await Promise.all([
-      resourceFields(callsResource),
-      listGroupOptions(),
-      termCodesById(),
-    ]);
-    const groupField = {
-      name: "groupId",
-      label: tList("T-1017")[1],
-      type: "select" as const,
-      required: true,
-      options: groups.map((group) => ({
-        value: group.id,
-        label: `${termCode.get(group.termId) ?? ""} · ${group.name}`,
-      })),
-    };
-    return [fields[0], groupField, ...fields.slice(1)].filter((field) => field !== undefined);
-  },
-  columns: [
-    callsResource.columns[0],
-    {
-      key: "group",
-      label: tList("T-1017")[1],
-      render: (row: CallRowWithGroup) => ({
-        text: row.groupName,
-        href: `/admin/permanencia/grupos/${row.groupId}`,
-      }),
-    },
-    ...callsResource.columns.slice(1),
-  ].filter((column) => column !== undefined),
-  list: async (params: Parameters<typeof callsResource.list>[0]) => {
-    const result = await callsResource.list(params);
-    const groups = await listGroupRefs(result.rows.map((row) => row.groupId));
-    return {
-      ...result,
-      rows: result.rows.map((row) => ({ ...row, groupName: groups.get(row.groupId)?.name ?? "" })),
-    };
-  },
-  exportRow: (row: CallRowWithGroup) => ({ ...callsResource.exportRow(row), grupo: row.groupName }),
-};
-
 // Recursos administrables por clave (ADR-017). Cada módulo declara los suyos en su admin.ts.
 
 /**
@@ -182,7 +134,7 @@ const registered: AnyResource[] = [
   erased(tasksResource),
   erased(organizationsResource),
   erased(pipelinesResource),
-  erased(callsWithGroupResource),
+  erased(callsResource),
   erased(termsResource),
   erased(complianceResource),
   erased(workGroupsResource),

@@ -237,9 +237,6 @@ export async function getGroupDetail(id: string): Promise<GroupDetail | null> {
   };
 }
 
-// Lecturas para las convocatorias internas: crm no importa permanence, así que la capa de la app
-// compone con estas referencias.
-
 export async function listGroupRefs(ids: string[]): Promise<Map<string, GroupRef>> {
   if (ids.length === 0) {
     return new Map();
