@@ -8,8 +8,7 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { workGroup } from "../schema";
 import { createGroup, setEvaluators, updateGroup } from "./groups";
-
-type MacroeventGroupKind = "GT_MACROEVENT" | "GAP";
+import { isMacroeventGroup, type MacroeventGroupKind } from "./params";
 
 export async function findMacroeventGroup(
   eventId: string,
@@ -67,8 +66,7 @@ export function configureMacroeventGroupAs(
 ) {
   return runCommand(actor, async (ctx) => {
     const [group] = await ctx.tx.select().from(workGroup).where(eq(workGroup.id, groupId));
-    if (!group || (group.kind !== "GT_MACROEVENT" && group.kind !== "GAP") || !group.eventId)
-      throw new DomainError(t("T-2353"));
+    if (!group?.eventId || !isMacroeventGroup(group.kind)) throw new DomainError(t("T-2353"));
     const term = await getTerm(group.termId);
     if (!term || term.permanenceClosedAt) throw new DomainError(t("T-834"));
     await updateGroup(ctx, groupId, {

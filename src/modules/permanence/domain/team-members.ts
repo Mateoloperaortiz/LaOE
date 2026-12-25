@@ -12,6 +12,7 @@ import { groupBy } from "@/shared/lib/group-by";
 import { workGroup, workGroupMembership } from "../schema";
 import { evaluate, loadEvaluationContext } from "./evaluations";
 import { addMembers, loadAddMembersContext } from "./groups";
+import { isMacroeventGroup, MACROEVENT_GROUP_KINDS } from "./params";
 import type { Evaluation } from "./permanence-types";
 import { requestRecompute } from "./recompute";
 import { macroeventAreas, TEAM_AREA_CODES, teamAreaLabel } from "./team-areas";
@@ -29,7 +30,7 @@ export const teamMemberInputSchema = z.object({
 /** El término del equipo, si el grupo es de un macroevento, el término sigue abierto y las áreas son suyas. */
 async function requireOpenTeam(tx: Tx, groupId: string, areas: string[]): Promise<string> {
   const [group] = await tx.select().from(workGroup).where(eq(workGroup.id, groupId));
-  if (!group?.eventId || !["GT_MACROEVENT", "GAP"].includes(group.kind)) {
+  if (!group?.eventId || !isMacroeventGroup(group.kind)) {
     throw new DomainError(t("T-2353"));
   }
   const term = await getTerm(group.termId);
@@ -124,7 +125,7 @@ export async function listTeamParticipations(
           inArray(workGroupMembership.personId, personIds),
           eq(workGroup.termId, termId),
           isNull(workGroupMembership.leftAt),
-          inArray(workGroup.kind, ["GT_MACROEVENT", "GAP", "GAP_OE"]),
+          inArray(workGroup.kind, [...MACROEVENT_GROUP_KINDS, "GAP_OE"]),
         ),
       )
       .orderBy(asc(workGroup.name)),

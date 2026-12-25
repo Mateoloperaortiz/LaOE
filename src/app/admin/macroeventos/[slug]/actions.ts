@@ -7,7 +7,7 @@ import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { formChecked, formOptional, formText } from "@/app/_lib/form";
 import { getMacroeventEdition, listMacroevents } from "@/modules/events";
-import { assertAdmin, requireAdminActor } from "@/modules/identity";
+import { requireAdminActor } from "@/modules/identity";
 import {
   addMacroeventDirectorAs,
   listActiveMemberRefs,
@@ -142,7 +142,6 @@ async function changeGroup(
 /** Cada POST vuelve a comprobar ADMIN y deriva el grupo desde evento y término, nunca desde un id ajeno. */
 export async function macroeventAction(form: FormData): Promise<void> {
   const identity = await requireAdminActor("/admin/macroeventos");
-  assertAdmin(identity);
   const parsed = inputSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) redirect("/admin/macroeventos");
   const input = parsed.data;

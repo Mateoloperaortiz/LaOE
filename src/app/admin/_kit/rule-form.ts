@@ -8,6 +8,8 @@ import {
   type Computation,
   GROUP_MODES,
   NEW_MEMBERS_FILTERS,
+  RULE_CATEGORIES,
+  RULE_OCCASION_KINDS,
   type Rule,
   type RuleInputValues,
   WORK_GROUP_KINDS,
@@ -18,19 +20,6 @@ import { t, tLabels, tList } from "@/shared/copy";
 
 // Ayudas del editor de reglas compartidas por GH (/admin/permanencia/reglas) y el líder
 // (/admin/comites/[slug]/permanencia).
-
-// Las siete categorías que admite una regla (`src/modules/permanence/domain/params.ts`): las de una
-// ocasión menos `INDUCTION`. Su etiqueta se lee por valor con el par de las ocho (ADR-126).
-const CATEGORIES = [
-  "INTEGRATION",
-  "ATHLETIC_MATCH",
-  "COMMITTEE_MEETING",
-  "TALK",
-  "WORKSHOP",
-  "SOCIAL",
-  "OTHER",
-] as const;
-const KINDS = ["ACTIVITY", "ASSEMBLY", "EDITION_SESSION"] as const;
 
 export function ruleFormLabels(): RuleFormLabels {
   const names = tLabels("T-718", COMPUTATIONS);
@@ -46,8 +35,8 @@ export function ruleFormLabels(): RuleFormLabels {
     occasionParams: tList("T-720"),
     newMembersFilters: optionsOf(NEW_MEMBERS_FILTERS, tLabels("T-721", NEW_MEMBERS_FILTERS)),
     committeeFilters: optionsOf(COMMITTEE_FILTERS, tLabels("T-722", COMMITTEE_FILTERS)),
-    categories: optionsOf(CATEGORIES, tLabels("T-566", OCCASION_CATEGORIES)),
-    kinds: optionsOf(KINDS, tLabels("T-564", KINDS)),
+    categories: optionsOf(RULE_CATEGORIES, tLabels("T-566", OCCASION_CATEGORIES)),
+    kinds: optionsOf(RULE_OCCASION_KINDS, tLabels("T-564", RULE_OCCASION_KINDS)),
     any: t("T-740"),
     groupParams: tList("T-723"),
     groupModes: optionsOf(GROUP_MODES, tLabels("T-724", GROUP_MODES)),
@@ -63,7 +52,7 @@ export function ruleFormLabels(): RuleFormLabels {
   };
 }
 
-/** Una lista queda separada por comas, como la parte `ReglaForm`. */
+/** Una lista queda separada por comas, como la parte `RuleForm`. */
 function paramTexts(params: object): Record<string, string> {
   return Object.fromEntries(
     Object.entries(params).map(([key, value]) => [key, String(value ?? "")]),

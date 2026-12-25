@@ -372,7 +372,6 @@ export const PAIRS: readonly LabelPair[] = [
     order: "OCCASION_KINDS",
     positions: { ACTIVITY: 0, ASSEMBLY: 1, EDITION_SESSION: 2 },
     canonical: OCCASION_KINDS,
-    copies: ["src/app/admin/_kit/rule-form.ts"],
   },
   {
     code: "T-565",
@@ -1494,7 +1493,7 @@ export const UNDONE_UNEVEN_PAIRS: readonly {
       SOCIAL: 5,
       OTHER: 6,
     },
-    read: 'categories: optionsOf(CATEGORIES, tLabels("T-566", OCCASION_CATEGORIES))',
+    read: 'categories: optionsOf(RULE_CATEGORIES, tLabels("T-566", OCCASION_CATEGORIES))',
     gone: ["function options(", "labels[index]"],
     seen: false,
   },

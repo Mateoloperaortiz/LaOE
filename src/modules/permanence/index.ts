@@ -108,6 +108,8 @@ export {
   type Computation,
   GROUP_MODES,
   NEW_MEMBERS_FILTERS,
+  RULE_CATEGORIES,
+  RULE_OCCASION_KINDS,
   type Rule,
   type RuleInputValues,
   ruleInputSchema,
