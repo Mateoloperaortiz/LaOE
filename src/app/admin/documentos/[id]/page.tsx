@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { downloadHref, isDownloadPending } from "@/app/_lib/download";
-import { single } from "@/app/_lib/search";
 import { DOCUMENT_KINDS, type DocumentRow, getDocumentWithArticles } from "@/modules/content";
 import { DocumentReader } from "@/modules/content/components/DocumentReader";
 import { requireAdminActor } from "@/modules/identity";
@@ -100,8 +99,8 @@ export default async function DocumentPreviewPage({
   const detail = await loadPreview((await params).id);
   if (!detail) notFound();
   const search = await searchParams;
-  const error = single(search.error);
-  const loaded = single(search.cargado);
+  const error = typeof search.error === "string" ? search.error : "";
+  const loaded = typeof search.cargado === "string" ? search.cargado : "";
   const [draft, published] = tList("T-288");
   const [publicAudience, memberAudience] = tList("T-339");
   const kinds = tLabels("T-394", DOCUMENT_KINDS);
@@ -124,8 +123,9 @@ export default async function DocumentPreviewPage({
       </header>
       {search.subido === "1" ? <Done>{t("T-1292")}</Done> : null}
       {loaded ? <Done>{t("T-1290", { n: loaded })}</Done> : null}
-      {search.estado === "publicado" ? <Done>{t("T-1469")}</Done> : null}
-      {search.estado === "borrador" ? <Done>{t("T-1470")}</Done> : null}
+      {search.estado === "publicado" || search.estado === "borrador" ? (
+        <Done>{t(search.estado === "publicado" ? "T-1469" : "T-1470")}</Done>
+      ) : null}
       {error ? (
         <p
           role="alert"
