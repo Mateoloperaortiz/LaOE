@@ -33,7 +33,7 @@ export default async function InsigniasPage({
   if (!term) return <NoTerms title={tList("T-2405")[4]} />;
   const [catalog, found, boosters, challenges, occasions, revokedUsed] = await Promise.all([
     listBadgeCatalogAdmin(),
-    q ? searchPeople(q) : Promise.resolve([]),
+    q ? searchPeople(q) : [],
     listBoostersForTerm(term.id),
     listChallengesAdmin({ termId: term.id, page: 1, pageSize: 200 }),
     listOccasionsForTerm(term.id),
@@ -48,12 +48,7 @@ export default async function InsigniasPage({
     <div className="flex flex-col gap-10">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-display-lg">{tList("T-2405")[4]}</h1>
-        <TermFilter
-          action="/admin/gamificacion/insignias"
-          label={tList("T-2565")[0]}
-          term={term}
-          terms={terms}
-        />
+        <TermFilter action="/admin/gamificacion/insignias" term={term} terms={terms} />
       </header>
       <DoneNotice look="blue">{single(search.guardado) === "1" ? created : null}</DoneNotice>
 

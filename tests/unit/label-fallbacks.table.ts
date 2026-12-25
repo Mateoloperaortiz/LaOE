@@ -47,7 +47,6 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/admin/documentos/_ui/DocumentsTable.tsx": [1, 0, 0, 0],
   "src/app/admin/formularios/[id]/_ui/FieldPanel.tsx": [1, 0, 0, 0],
   "src/app/admin/formularios/[id]/_ui/FieldsSection.tsx": [1, 0, 0, 0],
-  "src/app/admin/gamificacion/retos/page.tsx": [4, 0, 0, 0],
   "src/app/admin/ledger/_ui/EntriesTable.tsx": [1, 0, 0, 0],
   "src/app/admin/ledger/_ui/Filters.tsx": [1, 0, 0, 0],
   "src/app/admin/macroeventos/[slug]/_ui/Team.tsx": [1, 0, 0, 0],

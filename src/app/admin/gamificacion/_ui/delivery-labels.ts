@@ -1,7 +1,7 @@
 import type { listPendingReviews } from "@/modules/participation";
 import { tLabels, tList } from "@/shared/copy";
 
-type EvidenceFile = Awaited<ReturnType<typeof listPendingReviews>>[number]["files"][number];
+export type EvidenceFile = Awaited<ReturnType<typeof listPendingReviews>>[number]["files"][number];
 
 const MEMBER_STATES = ["AVAILABLE", "SENT", "PENDING", "COMPLETED", "REJECTED", "EXPIRED"] as const;
 

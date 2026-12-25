@@ -1,6 +1,5 @@
-import { RecordForm } from "@/app/admin/_kit/RecordForm";
+import { PanelForm } from "@/app/admin/_kit/PanelForm";
 import { type listReconciliationRuns, reconciliationReport } from "@/modules/participation";
-import { ResourcePanel } from "@/shared/admin-kit";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -34,23 +33,16 @@ function runCounts(run: Run): string {
 function ApplyPanel() {
   const apply = tList("T-2558")[1];
   return (
-    <ResourcePanel title={apply} closeHref="/admin/gamificacion" closeLabel={t("T-291")}>
-      <RecordForm
-        action={startReconciliationAction}
-        className="flex flex-col gap-4"
-        hidden={{ mode: "APPLY" }}
-      >
-        <p>{t("T-2591")}</p>
-        <div className="flex items-center gap-3">
-          <AdminSubmitButton type="submit" className="boton-calido">
-            {apply}
-          </AdminSubmitButton>
-          <Link href="/admin/gamificacion" className="boton-secundario">
-            {t("T-254")}
-          </Link>
-        </div>
-      </RecordForm>
-    </ResourcePanel>
+    <PanelForm
+      title={apply}
+      closeHref="/admin/gamificacion"
+      action={startReconciliationAction}
+      hidden={{ mode: "APPLY" }}
+      submit={apply}
+      warm
+    >
+      <p>{t("T-2591")}</p>
+    </PanelForm>
   );
 }
 

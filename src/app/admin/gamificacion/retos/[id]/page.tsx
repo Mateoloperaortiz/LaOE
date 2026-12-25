@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireStepUp } from "@/app/_lib/actor";
-import { downloadHref } from "@/app/_lib/download";
 import { single } from "@/app/_lib/search";
 import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
-import { PlainTableHead } from "@/app/admin/_kit/table";
 import { requireAdminActor } from "@/modules/identity";
 import {
   getChallengeAdmin,
@@ -13,18 +11,15 @@ import {
   loadGamificationSettings,
 } from "@/modules/participation";
 import { getPeopleByIds, listCommitteesForSelection } from "@/modules/people";
-import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tList } from "@/shared/copy";
-import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { deliveryStatusLabel, evidenceUnavailableReason } from "../../_ui/delivery-labels";
 import {
   ActionPanel,
   ChallengeActions,
   ChallengeForm,
   ChallengePreview,
-  ParticipantActions,
+  participantsSection,
   TriviaQuestions,
 } from "./_ui/ChallengeSections";
 
@@ -51,7 +46,6 @@ export default async function RetoPage({
   // Un comité desactivado después de publicar el reto sigue visible en su audiencia.
   const committees = await listCommitteesForSelection(detail.challenge.audienceCommitteeIds);
   const { challenge, participants } = detail;
-  const columns = tList("T-2518");
   const granted = challenge.status !== "CANCELLED" ? await hasGrantedRewards(id) : false;
   if (accion === "cancelar" && granted) {
     requireStepUp(actor, `${back}?accion=cancelar`);
@@ -94,70 +88,7 @@ export default async function RetoPage({
       <ChallengePreview challenge={challenge} occasion={detail.occasion} />
       {challenge.kind === "TRIVIA" ? <TriviaQuestions questions={detail.questions} /> : null}
 
-      <section aria-label={t("T-2517")} className="flex flex-col gap-3">
-        <h2 className="text-display-md">{t("T-2517")}</h2>
-        {participants.length === 0 ? (
-          <p className="text-tinta-suave">{t("T-256")}</p>
-        ) : (
-          <AdminTableRegion label={t("T-2517")}>
-            <table className="admin-data-table w-full text-sm">
-              <PlainTableHead columns={columns} withActions />
-              <tbody>
-                {participants.map((row) => (
-                  <tr key={row.participation.id} className="border-borde border-t align-top">
-                    <td data-label={columns[0]} className="py-2 pr-4 font-semibold">
-                      {row.personName}
-                    </td>
-                    <td data-label={columns[1]} className="py-2 pr-4">
-                      {deliveryStatusLabel(row.participation.status)}
-                    </td>
-                    <td data-label={columns[2]} className="py-2 pr-4 whitespace-nowrap">
-                      {formatDateTime(row.participation.submittedAt)}
-                    </td>
-                    <td data-label={columns[3]} className="py-2 pr-4 tabular-nums">
-                      {row.reward ? `${row.reward.baseGranted} + ${row.reward.extraPoints}` : "—"}
-                    </td>
-                    <td data-label={columns[4]} className="py-2 pr-4">
-                      {row.boosterKind ?? "—"}
-                    </td>
-                    <td data-label={columns[5]} className="py-2 pr-4">
-                      {deciders.get(row.participation.decidedById ?? "")?.fullName?.trim() ?? "—"}
-                    </td>
-                    <td className="py-2">
-                      <ParticipantActions
-                        participation={row.participation}
-                        kind={challenge.kind}
-                        back={back}
-                      />
-                      {row.files.length > 0 ? (
-                        <ul className="mt-2 flex list-none flex-col gap-1 p-0 text-xs">
-                          {row.files.map((file) => {
-                            const unavailable = evidenceUnavailableReason(file);
-                            return (
-                              <li key={file.id}>
-                                {unavailable ? (
-                                  <span className="text-tinta-suave">{unavailable}</span>
-                                ) : (
-                                  <Link
-                                    href={downloadHref(`/api/retos/evidencia/${file.id}`, back)}
-                                    className="underline"
-                                  >
-                                    {file.objectKey}
-                                  </Link>
-                                )}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </AdminTableRegion>
-        )}
-      </section>
+      {participantsSection({ kind: challenge.kind, participants, deciders, back })}
 
       {/* La `key` cierra un panel y abre otro al cambiar de acción: el motivo escrito no se hereda. */}
       <ActionPanel

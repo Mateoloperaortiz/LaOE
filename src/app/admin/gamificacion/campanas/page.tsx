@@ -48,12 +48,7 @@ export default async function CampanasPage({
           <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
           <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
-        <TermFilter
-          action="/admin/gamificacion/campanas"
-          label={tList("T-2565")[0]}
-          term={term}
-          terms={terms}
-        />
+        <TermFilter action="/admin/gamificacion/campanas" term={term} terms={terms} />
       </header>
 
       {campaigns.length === 0 ? (

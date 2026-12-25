@@ -1,14 +1,19 @@
 import type { ComponentProps } from "react";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
+import { PlainTableHead } from "@/app/admin/_kit/table";
 import type { getChallengeAdmin, listOccasionsForTerm } from "@/modules/participation";
 import { ChallengeCard } from "@/modules/participation/components/ChallengeCard";
 import { ChallengeEditor } from "@/modules/participation/components/ChallengeEditor";
+import type { getPeopleByIds } from "@/modules/people";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { deliveryStatusLabel } from "../../../_ui/delivery-labels";
+import { evidenceFiles } from "../../../_ui/evidence-files";
 import { AnnulPanel, ReasonPanel } from "../../../_ui/ReasonPanel";
 import { reviewAction } from "../../../revision/actions";
 import {
@@ -163,7 +168,7 @@ export function TriviaQuestions({ questions }: Pick<ChallengeDetail, "questions"
   );
 }
 
-export function ParticipantActions({
+function ParticipantActions({
   participation,
   kind,
   back,
@@ -225,9 +230,9 @@ export function ActionPanel({
         title={tList("T-2510")[2]}
         label={t("T-2514")}
         action={cancelChallengeAction}
+        hidden={{ id: challenge.id }}
         back={back}
       >
-        <HiddenFields values={{ id: challenge.id, back }} />
         {granted ? (
           <p className="rounded-xl bg-oe-yellow-soft px-4 py-3 text-oe-navy">{t("T-2515")}</p>
         ) : null}
@@ -236,13 +241,77 @@ export function ActionPanel({
   }
   if (action === "rechazar" && participationId) {
     return (
-      <ReasonPanel title={t("T-2526")} submit={t("T-253")} action={reviewAction} back={back}>
-        <HiddenFields values={{ participationId, decision: "REJECT", back }} />
-      </ReasonPanel>
+      <ReasonPanel
+        title={t("T-2526")}
+        submit={t("T-253")}
+        action={reviewAction}
+        hidden={{ participationId, decision: "REJECT" }}
+        back={back}
+      />
     );
   }
   if (action === "anular" && participationId) {
     return <AnnulPanel participationId={participationId} back={back} />;
   }
   return null;
+}
+
+/** Quiénes participaron, con su entrega y su premio. Va como función, no como componente: así sus
+ *  enlaces de descarga siguen en el árbol de la página. */
+export function participantsSection({
+  kind,
+  participants,
+  deciders,
+  back,
+}: {
+  kind: Challenge["kind"];
+  participants: ChallengeDetail["participants"];
+  deciders: Awaited<ReturnType<typeof getPeopleByIds>>;
+  back: string;
+}) {
+  const columns = tList("T-2518");
+  return (
+    <section aria-label={t("T-2517")} className="flex flex-col gap-3">
+      <h2 className="text-display-md">{t("T-2517")}</h2>
+      {participants.length === 0 ? (
+        <p className="text-tinta-suave">{t("T-256")}</p>
+      ) : (
+        <AdminTableRegion label={t("T-2517")}>
+          <table className="admin-data-table w-full text-sm">
+            <PlainTableHead columns={columns} withActions />
+            <tbody>
+              {participants.map((row) => (
+                <tr key={row.participation.id} className="border-borde border-t align-top">
+                  <td data-label={columns[0]} className="py-2 pr-4 font-semibold">
+                    {row.personName}
+                  </td>
+                  <td data-label={columns[1]} className="py-2 pr-4">
+                    {deliveryStatusLabel(row.participation.status)}
+                  </td>
+                  <td data-label={columns[2]} className="py-2 pr-4 whitespace-nowrap">
+                    {formatDateTime(row.participation.submittedAt)}
+                  </td>
+                  <td data-label={columns[3]} className="py-2 pr-4 tabular-nums">
+                    {row.reward ? `${row.reward.baseGranted} + ${row.reward.extraPoints}` : "—"}
+                  </td>
+                  <td data-label={columns[4]} className="py-2 pr-4">
+                    {row.boosterKind ?? "—"}
+                  </td>
+                  <td data-label={columns[5]} className="py-2 pr-4">
+                    {deciders.get(row.participation.decidedById ?? "")?.fullName?.trim() ?? "—"}
+                  </td>
+                  <td className="py-2">
+                    <ParticipantActions participation={row.participation} kind={kind} back={back} />
+                    {evidenceFiles(row.files, back, {
+                      className: "mt-2 flex list-none flex-col gap-1 p-0 text-xs",
+                    })}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </AdminTableRegion>
+      )}
+    </section>
+  );
 }
