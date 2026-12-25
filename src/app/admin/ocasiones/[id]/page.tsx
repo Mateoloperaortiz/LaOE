@@ -129,7 +129,6 @@ export default async function OccasionConsolePage({
       <LiveConsole
         occasionId={id}
         initial={snapshot}
-        locale="es-CO"
         timeZone={getEnv().APP_TIMEZONE}
         labels={consoleLabels()}
       />

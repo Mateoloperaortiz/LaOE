@@ -32,7 +32,6 @@ function consoleHtml(recent: Recent[]): string {
         qrSvg: "<svg></svg>",
         generatedAt: "2026-10-12T15:00:00.000Z",
       },
-      locale: "es-CO",
       timeZone: "America/Bogota",
       labels: {
         qrTitle: "",
