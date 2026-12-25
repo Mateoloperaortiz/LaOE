@@ -1,5 +1,6 @@
 "use server";
 
+import { siteUrl } from "@/shared/lib/site-url";
 import "server-only";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
@@ -7,7 +8,6 @@ import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
 import { idSchema } from "@/app/_lib/form";
-import { getEnv } from "@/env";
 import {
   assertBoard,
   ForbiddenError,
@@ -50,7 +50,7 @@ export async function issueGrantAction(
   }
   try {
     const { token, expiresAt } = await issueAccessGrantAs(await actorContext(actor), parsed.data);
-    const url = `${getEnv().APP_URL}/activar/${token}`;
+    const url = siteUrl(`/activar/${token}`);
     // El QR se dibuja en el servidor, en el mismo paso: así el enlace no viaja por ningún otro lado.
     const qrSvg = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
     return {

@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { advisoryLock } from "@/db/locks";
 import { type Actor, type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { sportSurfaceRegistered } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
@@ -83,9 +84,7 @@ async function saveDevice(
   owner: Owner,
   match: Snapshot["match"],
 ): Promise<void> {
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`sport-token:${owner.personId}:${input.matchId}`},0))`,
-  );
+  await advisoryLock(ctx.tx, `sport-token:${owner.personId}:${input.matchId}`);
   const rows = await ctx.tx
     .select()
     .from(device)

@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { containsText } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { getCurrentTerm } from "@/modules/terms";
@@ -194,7 +195,7 @@ async function withCount(row: typeof segment.$inferSelect): Promise<SegmentRow> 
 }
 
 export async function listSegments(params: PageRequest & { q: string }): Promise<Page<SegmentRow>> {
-  const where = params.q ? ilike(segment.name, `%${params.q}%`) : undefined;
+  const where = containsText(params.q, segment.name);
   const db = getDb();
   const { rows, total } = await readPage(
     params,

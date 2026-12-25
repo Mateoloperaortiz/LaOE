@@ -26,7 +26,7 @@ import { truncateAll } from "./db";
 // acompañante (o la Presidencia) guarda el plan del mes y una nota por reunión, con las preguntas
 // de plantillas que la Presidencia cambia sin código. Lo escrito guarda las preguntas como estaban.
 
-const guard = (index: number) => tList("T-5129")[index] ?? "";
+const rejection = (index: number) => tList("T-5129")[index] ?? "";
 
 async function setup() {
   const termId = await seedTerm();
@@ -62,10 +62,10 @@ describe("los acompañantes del CAP", () => {
     const f = await setup();
 
     await expect(assignCompanionAs(f.companion, f.committee, f.companionId)).rejects.toThrow(
-      guard(0),
+      rejection(0),
     );
     await expect(assignCompanionAs(f.president, f.committee, f.outsiderId)).rejects.toThrow(
-      guard(1),
+      rejection(1),
     );
 
     await assignCompanionAs(f.president, f.committee, f.companionId);
@@ -88,14 +88,14 @@ describe("la bitácora de un comité", () => {
 
     await expect(
       saveCapEntryAs(f.otherCap, { committeeId: f.committee, kind: "CAP_PLAN", answers: ["x"] }),
-    ).rejects.toThrow(guard(2));
+    ).rejects.toThrow(rejection(2));
     await expect(
       saveCapEntryAs(f.companion, {
         committeeId: f.committee,
         kind: "CAP_PLAN",
         answers: ["", " "],
       }),
-    ).rejects.toThrow(guard(3));
+    ).rejects.toThrow(rejection(3));
 
     const { id } = await saveCapEntryAs(f.companion, {
       committeeId: f.committee,
@@ -145,7 +145,7 @@ describe("la bitácora de un comité", () => {
 
     await expect(
       saveTemplateAs(f.companion, { kind: "CAP_MEETING", questions: ["¿Algo más?"] }),
-    ).rejects.toThrow(guard(0));
+    ).rejects.toThrow(rejection(0));
     await saveTemplateAs(f.president, { kind: "CAP_MEETING", questions: ["¿Algo más?"] });
     expect(await templateQuestions("CAP_MEETING")).toEqual(["¿Algo más?"]);
   });

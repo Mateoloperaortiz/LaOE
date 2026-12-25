@@ -1,11 +1,12 @@
-import { and, asc, count, eq, gt, inArray, isNull, lte, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, isNull, lte, type SQL } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import type { Executor, Tx } from "@/db/tx";
-import { getEnv } from "@/env";
 import { listLiveConsentHolders, listMailingRefs } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
 import { groupBy } from "@/shared/lib/group-by";
+import { siteUrl } from "@/shared/lib/site-url";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 import { logger } from "@/shared/log";
 import { campaign, campaignRecipient } from "../schema";
@@ -35,7 +36,7 @@ import { type SendSkipReason, sendEligibility } from "./templates-pure";
 /** Congela la audiencia de una campaña programada y la pasa a SENDING. Idempotente por campaña. */
 async function startCampaign(id: string, now: Date): Promise<boolean> {
   return getDb().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`campaign:${id}`}))`);
+    await shortAdvisoryLock(tx, `campaign:${id}`);
     const row = await lockCampaignRow(tx, id);
     if (row?.status !== "SCHEDULED") {
       return false;
@@ -132,7 +133,7 @@ export async function countClaimed(db: Executor, claim: SQL): Promise<number> {
  * puede seguir vivo y mandarlo.
  */
 async function quotaRoom(tx: Tx, quota: CampaignQuota, now: Date): Promise<QuotaRoom> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${QUOTA_LOCK}))`);
+  await shortAdvisoryLock(tx, QUOTA_LOCK);
   const sent = await sentTodayVia(quota.provider, now, tx);
   const retake = campaignRoom(quota.ceiling, sent, await countClaimed(tx, claimIsLive(now)));
   return { retake, fresh: Math.max(0, retake - (await countClaimed(tx, claimHasLapsed(now)))) };
@@ -366,7 +367,7 @@ async function prepareEmail(
   // El enlace de baja se pide recién acá: a quien se omite no se le vuelve a crear la fila de
   // preferencias que comms le borró al salir o al anonimizarse (ADR-030).
   const token = await ensureUnsubscribeToken(personId);
-  const base = getEnv().APP_URL.replace(/\/$/, "");
+  const base = siteUrl();
   const unsubscribeUrl = token ? `${base}/baja/${token}` : null;
   const { subject, text, html } = renderEmail(
     template,

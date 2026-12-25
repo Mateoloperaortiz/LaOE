@@ -15,7 +15,7 @@ module.exports = ({ config }) => ({
       "com.apple.security.application-groups": ["group.com.oeeafit.mioe.sports"],
     },
     ...(process.env.OE_APPLE_TEAM_ID ? { appleTeamId: process.env.OE_APPLE_TEAM_ID } : {}),
-    ...(verified ? { associatedDomains: ["applinks:" + origin.host] } : {}),
+    ...(verified ? { associatedDomains: [`applinks:${origin.host}`] } : {}),
   },
   android: {
     ...config.android,

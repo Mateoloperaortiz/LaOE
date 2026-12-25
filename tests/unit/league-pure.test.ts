@@ -18,10 +18,12 @@ describe("nextTiers", () => {
   it("los primeros cinco que sumaron suben y los últimos cinco que sumaron bajan", () => {
     const silver = Array.from({ length: 12 }, (_, index) => row(`p${index}`, "PLATA", 100 - index));
     const next = nextTiers(silver);
-    expect(["p0", "p1", "p2", "p3", "p4"].map((id) => next.get(id))).toEqual(Array(5).fill("ORO"));
+    expect(["p0", "p1", "p2", "p3", "p4"].map((id) => next.get(id))).toEqual(
+      new Array(5).fill("ORO"),
+    );
     expect(["p5", "p6"].map((id) => next.get(id))).toEqual(["PLATA", "PLATA"]);
     expect(["p7", "p8", "p9", "p10", "p11"].map((id) => next.get(id))).toEqual(
-      Array(5).fill("BRONCE"),
+      new Array(5).fill("BRONCE"),
     );
   });
 
@@ -37,8 +39,8 @@ describe("nextTiers", () => {
       ...Array.from({ length: 3 }, (_, index) => row(`d${index}`, "DIAMANTE", 10 + index)),
       ...Array.from({ length: 3 }, (_, index) => row(`b${index}`, "BRONCE", 10 + index)),
     ]);
-    expect(["d0", "d1", "d2"].map((id) => next.get(id))).toEqual(Array(3).fill("ORO"));
-    expect(["b0", "b1", "b2"].map((id) => next.get(id))).toEqual(Array(3).fill("PLATA"));
+    expect(["d0", "d1", "d2"].map((id) => next.get(id))).toEqual(new Array(3).fill("ORO"));
+    expect(["b0", "b1", "b2"].map((id) => next.get(id))).toEqual(new Array(3).fill("PLATA"));
   });
 });
 

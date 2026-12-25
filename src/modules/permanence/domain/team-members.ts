@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import { requireRow } from "@/db/rows";
 import { type Actor, runCommand, type Tx } from "@/db/tx";
 import { getEventRef, isMacroeventSlug, listMacroevents } from "@/modules/events";
@@ -56,9 +57,7 @@ export async function saveMacroeventMemberAs(
     ? await loadEvaluationContext(actor, groupId, editor)
     : null;
   return runCommand(actor, async (ctx) => {
-    await ctx.tx.execute(
-      sql`select pg_advisory_xact_lock(hashtext(${`team-member:${groupId}:${input.personId}`}))`,
-    );
+    await shortAdvisoryLock(ctx.tx, `team-member:${groupId}:${input.personId}`);
     const termId = await requireOpenTeam(ctx.tx, groupId, input.areas);
     const match = and(
       eq(workGroupMembership.groupId, groupId),

@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
+import { shortAdvisoryLock } from "@/db/locks";
 import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { getOccasion, ghBalanceIn, recordPredictionEntry } from "@/modules/participation";
@@ -50,9 +51,7 @@ async function athleticMatch(occasionId: string) {
 // pronóstico, y dos cierres a la vez no lo verían. Va antes que la fila del pronóstico, que el candado
 // por persona y que el del semestre.
 async function lockMatch(ctx: CommandContext, occasionId: string): Promise<void> {
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtext(${`prediction-match:${occasionId}`}))`,
-  );
+  await shortAdvisoryLock(ctx.tx, `prediction-match:${occasionId}`);
 }
 
 /** Lee el pronóstico sin candado para saber de qué partido es, toma el partido y después la fila. */
@@ -353,7 +352,7 @@ async function placePrediction(
   await assertPicks(ctx, input);
   const { id: termId } = requireFound(await getCurrentTerm());
   // Uno a la vez por persona: dos pronósticos simultáneos no gastan el mismo saldo ni el mismo tope.
-  await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`prediction:${personId}`}))`);
+  await shortAdvisoryLock(ctx.tx, `prediction:${personId}`);
   await assertWithinCap(ctx, personId, input);
   if ((await ghBalanceIn(ctx, personId, termId)) < input.stake) {
     throw new DomainError(guardMessage(12), "stake");

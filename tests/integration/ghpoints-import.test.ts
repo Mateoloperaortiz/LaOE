@@ -31,7 +31,10 @@ import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-let termId: string, actorId: string, personId: string, m: GhManifest;
+let termId: string;
+let actorId: string;
+let personId: string;
+let m: GhManifest;
 beforeEach(async () => {
   await truncateAll();
   termId = await seedTerm("2025-2");
@@ -238,7 +241,7 @@ describe("importación administrativa de GH Points", () => {
     for (const e of events)
       expect(e.payload).toMatchObject({ kind: "ASSEMBLY", source: "IMPORT", points: 0 });
     const facts = await loadTermFacts(termId);
-    if (!facts) throw Error("Faltan hechos");
+    if (!facts) throw new Error("Faltan hechos");
     const result = computePerson(
       facts,
       first(await loadPeopleFacts(facts, [personId])),

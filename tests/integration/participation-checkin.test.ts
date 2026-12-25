@@ -16,7 +16,6 @@ import { rotatingCodeAt } from "@/modules/participation/domain/rotating-code-pur
 import { listOccasionScores } from "@/modules/participation/domain/scores";
 import { checkIn, committeeParticipation, pointEntry } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
-import { outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";

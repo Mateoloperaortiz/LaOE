@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
-import { getEnv } from "@/env";
 import { linkedInAddUrl, listTrajectory } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
+import { siteUrl } from "@/shared/lib/site-url";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
@@ -93,7 +93,7 @@ function PublishedActions({
           title,
           organization: t("T-001"),
           publishedAt: credential.publishedAt,
-          url: `${getEnv().APP_URL}/verificar/${credential.publicId}`,
+          url: siteUrl(`/verificar/${credential.publicId}`),
           certId: credential.publicId,
         })}
         target="_blank"

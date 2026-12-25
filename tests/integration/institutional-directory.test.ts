@@ -13,7 +13,7 @@ import { truncateAll } from "./db";
 // El directorio institucional (ADR-197): lo edita la Presidencia sobre las dependencias («Unidad
 // EAFIT») del CRM; Mi OE ve solo lo publicado y nunca el correo; la foto exige autorización.
 
-const guard = (index: number) => tList("T-5143")[index] ?? "";
+const rejection = (index: number) => tList("T-5143")[index] ?? "";
 
 async function setup() {
   const termId = await seedTerm();
@@ -34,7 +34,7 @@ describe("el directorio institucional", () => {
     const f = await setup();
 
     await expect(createUnitAs(f.member, { name: "Desarrollo Estudiantil" })).rejects.toThrow(
-      guard(0),
+      rejection(0),
     );
     const { id: unit } = await createUnitAs(f.president, { name: "Desarrollo Estudiantil" });
     await expect(
@@ -44,7 +44,7 @@ describe("el directorio institucional", () => {
         email: "ana.sintetica@example.org",
         role: "Coordinadora de grupos estudiantiles",
       }),
-    ).rejects.toThrow(guard(0));
+    ).rejects.toThrow(rejection(0));
     await addUnitContactAs(f.president, unit, {
       firstName: "Ana",
       lastName: "Sintética",
@@ -82,7 +82,7 @@ describe("el directorio institucional", () => {
         photoAssetId: photo,
         photoAuthorized: false,
       }),
-    ).rejects.toThrow(guard(2));
+    ).rejects.toThrow(rejection(2));
     await saveDirectoryEntryAs(f.president, contact, {
       functions: "Acompaña a los grupos",
       handles: "Préstamo de espacios de bienestar",

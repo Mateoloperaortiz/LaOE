@@ -1,6 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
-import type { Actor } from "@/modules/identity";
 import {
   checkInLink,
   getOccasion,

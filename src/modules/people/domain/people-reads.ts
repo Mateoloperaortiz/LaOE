@@ -1,6 +1,7 @@
-import { and, asc, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db/client";
+import { containsText, resembles } from "@/db/filters";
 import type { Executor } from "@/db/tx";
 import { listEntityAuditFacts } from "@/modules/system";
 import { uniqueIds } from "@/shared/lib/unique-ids";
@@ -73,17 +74,12 @@ export async function findPersonByEmail(
   return row ? named(row) : null;
 }
 
-/** Parecido del nombre (`pg_trgm`) o el texto tal cual, adentro del nombre. */
-export function nameMatches(q: string) {
-  return or(sql`similarity(${person.fullName}, ${q}) > 0.2`, ilike(person.fullName, `%${q}%`));
-}
-
 /** Búsqueda por similitud (pg_trgm) sobre nombre y correo, para la paleta ⌘K y los listados. */
 export async function searchPeople(q: string, limit = 8): Promise<PersonRef[]> {
   const rows = await getDb()
     .select(refColumns)
     .from(person)
-    .where(or(nameMatches(q), ilike(person.email, `%${q}%`)))
+    .where(or(resembles(person.fullName, q), containsText(q, person.email)))
     .orderBy(
       sql`greatest(similarity(${person.fullName}, ${q}), similarity(${person.email}, ${q})) desc`,
     )
@@ -230,7 +226,7 @@ export async function searchMembersByName(q: string, limit = 8): Promise<MemberR
     })
     .from(person)
     .innerJoin(membership, eq(membership.personId, person.id))
-    .where(nameMatches(q))
+    .where(resembles(person.fullName, q))
     .orderBy(sql`similarity(${person.fullName}, ${q}) desc`)
     .limit(limit);
   return rows.map(named);

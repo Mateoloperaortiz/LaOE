@@ -5,8 +5,8 @@ import { tabletPhotoRows } from "../src/tabletPhotoLayout.ts";
 const photo = (id, ratio) => ({
   id,
   title: id,
-  href: "/api/fotos/" + id,
-  image: "/api/fotos/" + id + "?w=480",
+  href: `/api/fotos/${id}`,
+  image: `/api/fotos/${id}?w=480`,
   imageAspectRatio: ratio,
 });
 

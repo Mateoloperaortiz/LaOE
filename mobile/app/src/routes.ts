@@ -76,7 +76,7 @@ export function attendanceRoute(raw: string, origin: string): string | null {
 export type VerifiedDestination = { kind: "screen" | "activation"; value: string };
 export function verifiedDestination(raw: string, origin: string): VerifiedDestination | null {
   const sport = /^mioe:\/\/deportes(?:\/([a-z0-9]{1,64}))?$/.exec(raw);
-  if (sport) return { kind: "screen", value: "/app/deportes" + (sport[1] ? "/" + sport[1] : "") };
+  if (sport) return { kind: "screen", value: `/app/deportes${sport[1] ? `/${sport[1]}` : ""}` };
   // El esquema personalizado admite destinos sin secretos. El enlace de acceso
   // llega por HTTPS, donde el sistema operativo puede verificar quién firma la aplicación.
   if (raw.startsWith("mioe://a/")) {

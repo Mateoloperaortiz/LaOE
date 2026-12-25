@@ -1,5 +1,6 @@
-import { and, asc, count, eq, ilike, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { containsText } from "@/db/filters";
 import { type Page, type PageRequest, readPage } from "@/db/rows";
 import { listTermRoster } from "@/modules/people";
 import { permanenceRule, workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
@@ -112,7 +113,7 @@ export async function listGroups(params: GroupListParams): Promise<Page<GroupLis
   const where = and(
     params.termId ? eq(workGroup.termId, params.termId) : undefined,
     kind ? eq(workGroup.kind, kind) : undefined,
-    params.q ? ilike(workGroup.name, `%${params.q}%`) : undefined,
+    containsText(params.q, workGroup.name),
   );
   const { rows, total } = await readPage(
     params,

@@ -1,5 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { getEventRef, isMacroeventSlug } from "@/modules/events";
 import { getTerm } from "@/modules/terms";
@@ -35,9 +36,7 @@ export async function prepareMacroeventGroup(
   const term = await getTerm(termId);
   if (!event || !isMacroeventSlug(event.slug) || !term) throw new DomainError(t("T-2353"));
   if (term.permanenceClosedAt) throw new DomainError(t("T-834"));
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtext(${`macroevent:${kind}:${eventId}:${termId}`}))`,
-  );
+  await shortAdvisoryLock(ctx.tx, `macroevent:${kind}:${eventId}:${termId}`);
   const existing = await findMacroeventGroup(eventId, termId, kind, ctx.tx);
   if (existing) return { id: existing.id };
   return createGroup(ctx, {

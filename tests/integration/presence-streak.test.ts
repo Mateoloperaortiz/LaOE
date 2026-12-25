@@ -1,6 +1,7 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import { type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   balanceFor,
@@ -161,9 +162,7 @@ describe("bonos por constancia presencial", () => {
     await attend(personId, (await activity(termId, "2026-09-08")).id);
     const one = await activity(termId, "2026-09-15");
     const two = await activity(termId, "2026-09-16");
-    const held = await holdTransaction((tx) =>
-      tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`reward:${personId}`}, 0))`),
-    );
+    const held = await holdTransaction((tx) => advisoryLock(tx, `reward:${personId}`));
     const attended = await firstThenSecond(
       held,
       () => attend(personId, one.id),
@@ -218,9 +217,7 @@ describe("bonos por constancia presencial", () => {
       await seedCheckIn(second.id, firstId, "PENDING", { id: "presence-batch-2-a" }),
       await seedCheckIn(second.id, lastId, "PENDING", { id: "presence-batch-2-b" }),
     ];
-    const held = await holdTransaction((tx) =>
-      tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`reward:${lastId}`}, 0))`),
-    );
+    const held = await holdTransaction((tx) => advisoryLock(tx, `reward:${lastId}`));
     const results = await firstThenSecond(
       held,
       () => decideManyAs(actor, first.id, firstRows, "APPROVE"),
@@ -459,9 +456,7 @@ describe("bonos por constancia presencial", () => {
     const held = await holdTransaction((tx) =>
       first === "excusa"
         ? tx.select().from(person).where(eq(person.id, personId)).for("update")
-        : tx.execute(
-            sql`select pg_advisory_xact_lock(hashtextextended(${`reward:${personId}`}, 0))`,
-          ),
+        : advisoryLock(tx, `reward:${personId}`),
     );
     const results =
       first === "excusa"

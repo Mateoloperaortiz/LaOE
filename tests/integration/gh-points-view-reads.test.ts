@@ -197,8 +197,8 @@ describe("GH Points: lo que la vista muestra", () => {
       section.rows.map((row) => row.href),
     );
     expect(challenges?.links?.map((link) => link.href)).toEqual(HREFS);
-    expect(challengePaths).toContain(HREFS[1] + "/" + challenge);
-    expect(challengePaths).not.toContain(HREFS[1] + "/" + draft);
+    expect(challengePaths).toContain(`${HREFS[1]}/${challenge}`);
+    expect(challengePaths).not.toContain(`${HREFS[1]}/${draft}`);
     expect(boosters?.sections.find((section) => section.id === ownBooster)?.rows).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ action: expect.objectContaining({ id: "rewards.booster" }) }),

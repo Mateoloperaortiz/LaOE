@@ -186,9 +186,9 @@ function bookingActionRows(
   manager: boolean,
 ): MobileRow[] {
   const can = bookingActions(booking, actor.personId, manager);
-  const [withdraw, cancel, revoke, revokeNote] = tList("T-5207"),
-    [, , , , , , , , , note, approve, reject] = tList("T-5197"),
-    values = { id: booking.id, fecha: day };
+  const [withdraw, cancel, revoke, revokeNote] = tList("T-5207");
+  const [, , , , , , , , , note, approve, reject] = tList("T-5197");
+  const values = { id: booking.id, fecha: day };
   const decide = (decision: "APPROVED" | "REJECTED", label: string) => ({
     ...action("space.decide", label, { ...values, decision }, [
       field("note", note, "multiline", false),
@@ -237,8 +237,8 @@ function spaceSections(actor: Actor, day: string, loaded: Spaces): MobileSection
 type Conflict = Awaited<ReturnType<typeof reportedConflictsFor>>[number];
 
 function conflictRow(conflict: Conflict, weekStart: string): MobileRow {
-  const [, , , , , , , prompt, save, pending, resolved] = tList("T-5195"),
-    [closed, closedText] = tList("T-5210");
+  const [, , , , , , , prompt, save, pending, resolved] = tList("T-5195");
+  const [closed, closedText] = tList("T-5210");
   const settled = conflict.resolvedById ? resolved : closed;
   const resolution =
     conflict.resolvedAt &&

@@ -34,7 +34,7 @@ const DEFAULT_QUESTIONS: Record<FollowUpKind, Parameters<typeof tList>[0]> = {
   EDITION_HANDOVER: "T-5128",
 };
 
-const guard = (index: number) => tList("T-5129")[index] ?? "";
+const rejection = (index: number) => tList("T-5129")[index] ?? "";
 
 /** Las preguntas vigentes de un formato; con `roleCode`, las generales más las propias del cargo. */
 export async function templateQuestions(
@@ -68,7 +68,7 @@ export async function roleQuestions(kind: FollowUpKind, roleCode: string): Promi
 
 /** Solo quien ocupa hoy la Presidencia. */
 export async function assertPresidency(ctx: CommandContext): Promise<void> {
-  if (!(await isPresidency(ctx))) throw new DomainError(guard(0));
+  if (!(await isPresidency(ctx))) throw new DomainError(rejection(0));
 }
 
 export async function currentTermId(): Promise<string> {
@@ -90,7 +90,7 @@ async function saveTemplate(ctx: CommandContext, raw: TemplateInput): Promise<vo
   const input = templateInputSchema.parse(raw);
   await assertPresidency(ctx);
   // La plantilla general necesita al menos una pregunta; la de un cargo puede quedar vacía.
-  if (input.questions.length === 0 && !input.roleCode) throw new DomainError(guard(4));
+  if (input.questions.length === 0 && !input.roleCode) throw new DomainError(rejection(4));
   const [before] = await ctx.tx
     .select()
     .from(followUpTemplate)
@@ -138,7 +138,7 @@ async function assignCompanion(
   await assertPresidency(ctx);
   const termId = await currentTermId();
   if (personId && !(await isCapMember(personId, termId, ctx.tx))) {
-    throw new DomainError(guard(1), "personId");
+    throw new DomainError(rejection(1), "personId");
   }
   const before = await companionOf(ctx, termId, committeeId);
   if (before) await ctx.tx.delete(capCompanion).where(eq(capCompanion.id, before.id));
@@ -198,13 +198,13 @@ async function assertWritesFor(ctx: CommandContext, committeeId: string, termId:
   if (await isPresidency(ctx)) return;
   const companion = await companionOf(ctx, termId, committeeId);
   if (!companion || companion.personId !== ctx.actor.personId) {
-    throw new DomainError(guard(2));
+    throw new DomainError(rejection(2));
   }
 }
 
 /** Las preguntas con sus respuestas; al menos una tiene que decir algo. */
 export function answersTo(questions: string[], answers: string[]) {
-  if (!answers.some((answer) => answer.trim().length > 0)) throw new DomainError(guard(3));
+  if (!answers.some((answer) => answer.trim().length > 0)) throw new DomainError(rejection(3));
   return questions.map((question, index) => ({ question, answer: (answers[index] ?? "").trim() }));
 }
 

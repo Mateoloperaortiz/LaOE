@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import { shortAdvisoryLock } from "@/db/locks";
 import type { Executor, Tx } from "@/db/tx";
 import { membership, person } from "../schema";
 import type { MembershipStatus } from "./reads";
@@ -48,7 +49,7 @@ export async function lockMembershipCycle(
   personId: string,
   options: { lockStatus?: boolean } = {},
 ): Promise<WalletMemberState | null> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${LOCK_PREFIX}${personId}`}))`);
+  await shortAdvisoryLock(tx, `${LOCK_PREFIX}${personId}`);
   if (options.lockStatus) {
     // Una transacción con foto fija debe reintentar si cambió el estado mientras esperaba.
     await tx

@@ -1,10 +1,10 @@
-import { getEnv } from "@/env";
 import { buildIcs, listMemberEditionsForIcs } from "@/modules/events";
 import { resolveCalendarToken } from "@/modules/identity";
 import { agendaEntries, listAgendaForPerson } from "@/modules/participation";
 import { canParticipate, getMembershipRef } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
+import { siteUrl } from "@/shared/lib/site-url";
 
 // Calendario personal (ADR-038): sin sesión, con el token de Ajustes; solo activos y honorarios.
 
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   if (!membership || !canParticipate(membership.status)) {
     return new Response("No existe", { status: 404 });
   }
-  const base = getEnv().APP_URL.replace(/\/$/, "");
+  const base = siteUrl();
   const host = new URL(base).host;
   const term = await getCurrentTerm();
   const [editions, occasions] = await Promise.all([

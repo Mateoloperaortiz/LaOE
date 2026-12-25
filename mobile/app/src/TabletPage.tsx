@@ -127,7 +127,7 @@ function SectionIndex({
           key={section.id}
           accessibilityRole="button"
           accessibilityState={{ selected: selected === section.id }}
-          onPress={() => activate("#" + section.id)}
+          onPress={() => activate(`#${section.id}`)}
           style={({ pressed }) => ({
             minHeight: 44,
             justifyContent: "center",

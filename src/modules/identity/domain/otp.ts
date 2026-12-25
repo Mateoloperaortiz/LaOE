@@ -1,5 +1,6 @@
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import type { Tx } from "@/db/tx";
 import { getEnv } from "@/env";
 import { sendTransactionalEmail, wrapEmail } from "@/modules/comms";
@@ -45,7 +46,7 @@ async function countRecent(column: "email" | "ip", value: string, since: Date): 
 
 /** Pone en fila, por correo, las solicitudes y los intentos hasta que cierre la transacción. */
 async function lockEmail(tx: Tx, email: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`otp:${email}`}, 0))`);
+  await advisoryLock(tx, `otp:${email}`);
 }
 
 /**

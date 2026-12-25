@@ -1,6 +1,6 @@
-import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import { runCommand } from "@/db/tx";
 import {
   adjustPointsAs,
@@ -229,7 +229,7 @@ describe("ligas semanales (ADR-178)", () => {
       const opening = () => myLeague(ana, nextWeek);
       // Se retiene el cierre de esa semana: los dos hacen cola y entran de a uno.
       const held = await holdTransaction((tx) =>
-        tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`league-close:${weekStart}`}))`),
+        shortAdvisoryLock(tx, `league-close:${weekStart}`),
       );
       const results =
         first === "el cierre"

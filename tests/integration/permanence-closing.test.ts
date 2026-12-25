@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import { runCommand, SYSTEM_ACTOR, type Tx } from "@/db/tx";
 import { permanenceClosed, permanenceDecided } from "@/domain-events/permanence";
 import { message } from "@/modules/comms/schema";
@@ -482,7 +483,7 @@ describe("cierre de permanencia", () => {
     try {
       await expect.poll(() => waitingOn(held.pid)).toBe(1);
       recompute = getDb().transaction(async (tx) => {
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`permanence:${termId}`}))`);
+        await shortAdvisoryLock(tx, `permanence:${termId}`);
         await touch(tx, last);
         state.writer = await backendPid(tx);
         await next.promise;
@@ -523,8 +524,7 @@ describe("cierre de permanencia", () => {
     await runCommand(SYSTEM_ACTOR, (ctx) => closeTermPoints(ctx, termId));
     await confirmAllProposedAs(GH, termId);
     const termsBefore = (await getDb().select({ id: term.id }).from(term)).length;
-    const lockTerm = (tx: Tx) =>
-      tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`permanence:${termId}`}))`);
+    const lockTerm = (tx: Tx) => shortAdvisoryLock(tx, `permanence:${termId}`);
     // La cola del candado de los recálculos del término, en el orden en que PostgreSQL lo entrega:
     // el recálculo del propio cierre, una transacción que solo lo retiene y un recálculo ajeno.
     const first = await holdTransaction(lockTerm);

@@ -13,7 +13,7 @@ describe("asociación del dominio con el binario nativo firmado", () => {
     expect(await apple().json()).toEqual({ applinks: { details: [] } });
     expect(await android().json()).toEqual([]);
     config.MOBILE_IOS_APP_PREFIX = "TESTTEAM00";
-    const fingerprint = Array(32).fill("AB").join(":");
+    const fingerprint = new Array(32).fill("AB").join(":");
     config.MOBILE_ANDROID_CERT_SHA256 = [fingerprint];
     const association = await apple().json();
     expect(association.applinks.details).toEqual([

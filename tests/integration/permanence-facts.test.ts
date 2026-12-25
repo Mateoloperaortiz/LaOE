@@ -649,7 +649,7 @@ describe("la permanencia de una persona lee las ocasiones del término una sola 
     const recalc = await countQueries(() => recomputeSnapshots(termId, target, now));
     const read = await countQueries(() => getPersonPermanence(target, termId, now));
 
-    expect(read.result?.result?.mandatory).toBeDefined();
+    expect(read.result?.result.mandatory).toBeDefined();
     expect(occasionReads(read.queries)).toHaveLength(1);
     expect(occasionReads(recalc.queries)).toHaveLength(1);
     // El bono agrega una consulta acotada a las personas solicitadas. El recálculo también lee las

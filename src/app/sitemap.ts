@@ -1,14 +1,14 @@
 import type { MetadataRoute } from "next";
-import { getEnv } from "@/env";
 import { listPublicAnnouncements, listPublishedPublicPages } from "@/modules/content";
 import { listPublicEditionsForIcs, listPublishedEvents } from "@/modules/events";
 import { listPublishedCommittees } from "@/modules/people";
+import { siteUrl } from "@/shared/lib/site-url";
 
 // sitemap.xml (ADR-033): solo lo publicado con audiencia pública. Lee la base: se fuerza dinámico.
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = getEnv().APP_URL.replace(/\/$/, "");
+  const base = siteUrl();
   const [pages, announcements, events, editions, committees] = await Promise.all([
     listPublishedPublicPages(),
     listPublicAnnouncements(500),

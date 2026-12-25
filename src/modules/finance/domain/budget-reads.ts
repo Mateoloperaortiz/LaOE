@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, getTableColumns, ilike, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { containsText } from "@/db/filters";
 import { type Page, type PageRequest, readPage } from "@/db/rows";
 import { tLabels } from "@/shared/copy";
 import {
@@ -52,12 +53,7 @@ export async function listBudgets(params: BudgetListParams): Promise<Page<Budget
   const status = BUDGET_STATUSES.find((value) => value === params.status);
   const kind = BUDGET_KINDS.find((value) => value === params.kind);
   const where = and(
-    params.q
-      ? or(
-          ilike(committeeBudget.title, `%${params.q}%`),
-          ilike(committeeBudget.notes, `%${params.q}%`),
-        )
-      : undefined,
+    containsText(params.q, committeeBudget.title, committeeBudget.notes),
     params.committeeId ? eq(committeeBudget.committeeId, params.committeeId) : undefined,
     status && eq(committeeBudget.status, status),
     kind && eq(committeeBudget.kind, kind),

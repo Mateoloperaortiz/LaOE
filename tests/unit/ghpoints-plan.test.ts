@@ -246,8 +246,8 @@ describe("preparación de GH Points", () => {
     expect(row(s, m)?.reason).toBe("EXISTING_ATTENDANCE_CONFLICT");
   });
   it("exige clasificar las asambleas y no admite tipo de asamblea en actividades", () => {
-    const m = ghManifest(),
-      a = first(m.activities);
+    const m = ghManifest();
+    const a = first(m.activities);
     for (const invalid of [
       { ...a, type: "ASAMBLEA", newMembersOnly: false },
       { ...a, assemblyKind: "ORDINARY" },
@@ -278,9 +278,9 @@ describe("preparación de GH Points", () => {
     ).toThrow("mismo día");
   });
   it("reconoce la asamblea aprobada sin crédito y retiene ledger o tipo incompatibles", () => {
-    const m = ghManifest(),
-      a = first(m.activities),
-      s = snapshot();
+    const m = ghManifest();
+    const a = first(m.activities);
+    const s = snapshot();
     Object.assign(a, {
       type: "ASAMBLEA",
       assemblyKind: "ORDINARY",
@@ -330,9 +330,9 @@ describe("preparación de GH Points", () => {
     expect(row(s, m)?.reason).toBe("OCCASION_METADATA_CONFLICT");
   });
   it("retiene asambleas del mismo día sin conciliar y la permanencia cerrada", () => {
-    const m = ghManifest(),
-      a = first(m.activities),
-      s = snapshot();
+    const m = ghManifest();
+    const a = first(m.activities);
+    const s = snapshot();
     Object.assign(a, {
       type: "ASAMBLEA",
       assemblyKind: "ORDINARY",
@@ -360,9 +360,9 @@ describe("preparación de GH Points", () => {
     expect(row(s, m)?.reason).toBe("PERMANENCE_CLOSED");
   });
   it("admite varias vueltas adicionales en el lote aunque ya exista otra en el término", () => {
-    const m = ghManifest(),
-      a = first(m.activities),
-      s = snapshot();
+    const m = ghManifest();
+    const a = first(m.activities);
+    const s = snapshot();
     Object.assign(a, {
       type: "ASAMBLEA",
       assemblyKind: "RUNOFF",
@@ -524,9 +524,9 @@ describe("preparación de GH Points", () => {
     ).toThrow();
   });
   it("reconoce el crédito existente y no reactiva uno revertido", () => {
-    const s = snapshot(),
-      m = ghManifest(),
-      a = first(m.activities);
+    const s = snapshot();
+    const m = ghManifest();
+    const a = first(m.activities);
     s.occasions = [
       {
         id: "occasion-test",
@@ -619,8 +619,8 @@ describe("preparación de GH Points", () => {
     expect(row(s, m)?.reason).toBe("PERMANENCE_RULE_CONFLICT");
   });
   it("el hash ignora la hora de consulta y el orden de claves JSON", () => {
-    const s = snapshot(),
-      m = ghManifest();
+    const s = snapshot();
+    const m = ghManifest();
     expect(planGhImport(m, s).planHash).toBe(
       planGhImport(m, { ...s, queriedAt: "2025-09-14T19:00:00Z" }).planHash,
     );

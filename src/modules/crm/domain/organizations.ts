@@ -1,8 +1,8 @@
-import { and, asc, desc, eq, getTableColumns, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
-import { containsText, filterBy } from "@/db/filters";
+import { containsText, filterBy, resembles } from "@/db/filters";
 import {
   type Page,
   type PageRequest,
@@ -215,9 +215,7 @@ export async function searchOrganizations(q: string, limit = 8): Promise<Organiz
   return getDb()
     .select({ id: organization.id, name: organization.name, kind: organization.kind, contactCount })
     .from(organization)
-    .where(
-      or(sql`similarity(${organization.name}, ${q}) > 0.2`, ilike(organization.name, `%${q}%`)),
-    )
+    .where(resembles(organization.name, q))
     .orderBy(sql`similarity(${organization.name}, ${q}) desc`, asc(organization.name))
     .limit(limit);
 }

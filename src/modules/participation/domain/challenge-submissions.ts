@@ -1,5 +1,6 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { isUniqueViolation } from "@/db/errors";
+import { advisoryLock } from "@/db/locks";
 import { writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -141,9 +142,7 @@ async function lockSubmission(
   challengeId: string,
   personId: string,
 ): Promise<void> {
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`submission:${challengeId}:${personId}`}, 0))`,
-  );
+  await advisoryLock(ctx.tx, `submission:${challengeId}:${personId}`);
 }
 
 /** El duplicado aborta la transacción: el wrapper lee la fila y devuelve ALREADY. */

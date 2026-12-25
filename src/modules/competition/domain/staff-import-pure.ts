@@ -207,7 +207,7 @@ export function resolveDayBase(bases: readonly StaffBase[], day: Day, n: number)
 function realign(cells: readonly string[]): readonly string[] {
   if (cells.length <= 3) return cells;
   const [person = "", ...rest] = cells;
-  const role = rest[rest.length - 1] ?? "";
+  const role = rest.at(-1) ?? "";
   if (person === "" || !parseStaffRole(role)) return cells;
   const filled = rest.filter((cell) => cell !== "");
   if (filled.length === 1) return [person, "", role];

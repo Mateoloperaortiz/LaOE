@@ -118,11 +118,12 @@ function useEvidenceFiles(
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [uploading, setUploading] = useState(false);
 
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       for (const file of files) URL.revokeObjectURL(file.preview);
-    };
-  }, [files]);
+    },
+    [files],
+  );
 
   async function addFile(file: File) {
     tell("");

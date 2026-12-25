@@ -1,5 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { advisoryLock } from "@/db/locks";
 import { requireFound, writtenRow } from "@/db/rows";
 import type { CommandContext, Tx } from "@/db/tx";
 import {
@@ -174,9 +175,7 @@ export async function reserve(ctx: CommandContext, raw: ReserveInput): Promise<{
     throw new DomainError(t("T-4202"));
   // Ordena las reservas de una misma fuente. Revocar el permiso no toma este candado: se ordena con
   // reservar por el ciclo de membresía de quien reserva.
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`inventory-source:${input.sourceKind}:${input.sourceId}`}, 0))`,
-  );
+  await advisoryLock(ctx.tx, `inventory-source:${input.sourceKind}:${input.sourceId}`);
   const source = await grantedSource(ctx.tx, actorId, input);
   const collectorId = input.collectorId ?? actorId;
   const collectorName = await assertCollector(

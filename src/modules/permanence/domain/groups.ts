@@ -1,7 +1,8 @@
-import { and, count, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, count, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { duplicateError, isUniqueViolation } from "@/db/errors";
+import { advisoryLock } from "@/db/locks";
 import { requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -283,9 +284,7 @@ export async function addMembers(
   for (const personId of [...new Set(personIds)].sort()) {
     // Contar y escribir bajo el mismo candado: dos altas a la vez de la misma persona se esperan.
     if (group.kind === "WORK_COMMITTEE") {
-      await ctx.tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`work-committees:${group.termId}:${personId}`}, 0))`,
-      );
+      await advisoryLock(ctx.tx, `work-committees:${group.termId}:${personId}`);
     }
     const blocker = await joinBlocker(ctx.tx, group, personId, context.statuses.get(personId));
     if (blocker) {

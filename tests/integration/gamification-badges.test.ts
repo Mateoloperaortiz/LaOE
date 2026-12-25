@@ -6,7 +6,6 @@ import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { occasionClosed, wordleCompleted } from "@/domain-events/participation";
 import { setPushSenderForTests } from "@/modules/comms";
-import { message } from "@/modules/comms/schema";
 import { interaction } from "@/modules/crm/schema";
 import {
   collectionFor,

@@ -5,7 +5,7 @@ import { t } from "./copy";
 import { casaOrigin, localRoute, signedStorageUrl } from "./routes";
 
 export const origin = casaOrigin(process.env.EXPO_PUBLIC_CASA_ORIGIN);
-const sessionKey = "oe.session." + origin.replace(/[^A-Za-z0-9.-]/g, "_");
+const sessionKey = `oe.session.${origin.replace(/[^A-Za-z0-9.-]/g, "_")}`;
 const keychainOptions = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 let cookie: string | null = null;
 let restoration: Promise<void> | undefined;
@@ -28,7 +28,7 @@ function restore() {
     });
   return restoration;
 }
-const sessionHeader = () => (cookie ? { Cookie: "oe_sesion=" + cookie } : undefined);
+const sessionHeader = () => (cookie ? { Cookie: `oe_sesion=${cookie}` } : undefined);
 async function forget() {
   cookie = null;
   await SecureStore.deleteItemAsync(sessionKey, keychainOptions);
@@ -128,7 +128,7 @@ export async function watchAssembly(
   if (!/^[a-z0-9-]{1,64}$/.test(id)) throw new Error(t("T-032"));
   await restore();
   if (signal.aborted || !cookie) return;
-  const res = await fetch(origin + "/api/asambleas/" + id + "/vivo", {
+  const res = await fetch(`${origin}/api/asambleas/${id}/vivo`, {
     credentials: "omit",
     redirect: "error",
     signal,
@@ -257,7 +257,7 @@ async function shareDownload(path: string, res: Response) {
     import("expo-sharing"),
     import("expo-crypto"),
   ]);
-  const file = new File(Paths.cache, "Mi-OE-" + randomUUID() + "." + extensions[type]);
+  const file = new File(Paths.cache, `Mi-OE-${randomUUID()}.${extensions[type]}`);
   try {
     file.write(new Uint8Array(await res.arrayBuffer()));
     if (isPass) await presentPass(file.uri);

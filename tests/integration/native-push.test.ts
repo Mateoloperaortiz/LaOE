@@ -34,8 +34,8 @@ describe("push de la instalación iOS o Android", () => {
   afterAll(closeDb);
   it("rota el token, reubica una reinstalación propia y retira la suscripción al salir", async () => {
     const member = await seedMember("instalacion@example.org");
-    const first = await device(member),
-      second = await device(member);
+    const first = await device(member);
+    const second = await device(member);
     await registerNativeDeviceAs(first, ios);
     await registerNativeDeviceAs(first, { ...ios, token: "ab".repeat(32) });
     expect(await listSubscriptionsFor(member)).toHaveLength(1);

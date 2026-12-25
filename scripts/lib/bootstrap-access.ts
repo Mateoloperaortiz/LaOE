@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { SYSTEM_ACTOR } from "@/db/tx";
-import { getEnv } from "@/env";
 import { issueAccessGrantAs } from "@/modules/identity";
 import { findEligibleMemberByEmail } from "@/modules/people";
+import { siteUrl } from "@/shared/lib/site-url";
 
 // Arranque del acceso (ADR-051), hermano del bootstrap de ADR-039: emite un enlace de activación
 // sin sesión, para la primera contraseña de la junta y como único camino de vuelta si todos los
@@ -31,7 +31,7 @@ export async function bootstrapAccess(raw: unknown): Promise<BootstrapAccessResu
   }
   // El origen se lee ANTES de emitir: emitir consume el enlace vivo de esa persona, así que fallar
   // después por un `APP_URL` mal puesto la dejaría peor que antes, justo en una recuperación.
-  const base = getEnv().APP_URL.replace(/\/$/, "");
+  const base = siteUrl();
   // El esquema ya bajó el correo a minúsculas, que es como se guarda la identidad.
   const member = await findEligibleMemberByEmail(parsed.data.email);
   if (!member) {

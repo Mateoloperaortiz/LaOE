@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import { type CommandContext, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { badgeUnlocked } from "@/domain-events/participation";
@@ -72,9 +73,7 @@ async function liveAchievementsFor(personId: string, exec: Executor): Promise<He
 }
 
 export async function lockBadges(ctx: CommandContext, personId: string): Promise<void> {
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`badges:${personId}`}, 0))`,
-  );
+  await advisoryLock(ctx.tx, `badges:${personId}`);
 }
 
 function badgeFields(badge: BadgeRow) {

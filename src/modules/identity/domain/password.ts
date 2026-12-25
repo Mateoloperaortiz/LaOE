@@ -1,5 +1,6 @@
-import { and, count, eq, gt, inArray, lte, sql } from "drizzle-orm";
+import { and, count, eq, gt, inArray, lte } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import type { Executor, Tx } from "@/db/tx";
 import { getEnv } from "@/env";
 import { findEligibleMemberByEmail } from "@/modules/people";
@@ -203,7 +204,7 @@ async function openPersonAttempt({ personId, ip, now }: OwnAttempt): Promise<str
   const key = personAttemptKey(personId);
   const since = new Date(now.getTime() - PERSON_PASSWORD_WINDOW_MS);
   return getDb().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`password:${key}`}, 0))`);
+    await advisoryLock(tx, `password:${key}`);
     const failures = await countFailures(tx, "email", key, since);
     // Negado a propósito: con una cuenta que no es un número no hay intento.
     if (!(failures < PERSON_PASSWORD_MAX_FAILED)) {

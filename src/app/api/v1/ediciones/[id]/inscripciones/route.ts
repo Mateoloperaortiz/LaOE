@@ -5,6 +5,7 @@ import { findOpenRegistrationForm, submitFormAs } from "@/modules/forms";
 import { writeCorsHeaders } from "@/shared/lib/cors";
 import { isRecordId } from "@/shared/lib/record-id";
 import { ipFromHeaders } from "@/shared/lib/request";
+import { siteUrl } from "@/shared/lib/site-url";
 
 // Inscribirse a una edición desde un frontend delgado (ADR-187). Pasa por el mismo `submitFormAs`
 // del formulario propio, con su campo trampa, su tope por IP y su consentimiento. Nunca lee la
@@ -81,7 +82,7 @@ export async function POST(
     {
       version: 1,
       registered: result.registered,
-      ticketUrl: result.ticket ? `${getEnv().APP_URL}/entrada/${result.ticket}` : null,
+      ticketUrl: result.ticket ? siteUrl(`/entrada/${result.ticket}`) : null,
     },
     { status: 201, headers: headers(request) },
   );

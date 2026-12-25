@@ -27,7 +27,7 @@ import { truncateAll } from "./db";
 // y las propias del cargo; sin todos los empalmes el seguimiento no se cierra, y la mesa de la
 // edición siguiente recibe el empalme de su cargo.
 
-const guard = (index: number) => tList("T-5136")[index] ?? "";
+const rejection = (index: number) => tList("T-5136")[index] ?? "";
 const DAY = 86_400_000;
 
 async function setup() {
@@ -99,7 +99,7 @@ describe("el seguimiento de un macroevento", () => {
         roleCode: "LOGISTICA",
         answers: ["x"],
       }),
-    ).rejects.toThrow(guard(1));
+    ).rejects.toThrow(rejection(1));
 
     const generals = tList("T-5128");
     const responses = generals.map(() => "");
@@ -128,7 +128,7 @@ describe("el seguimiento de un macroevento", () => {
       answers: ["Empezar la convocatoria antes"],
     });
     await expect(closeEditionFollowUpAs(f.president, f.past)).rejects.toThrow(
-      guard(2).replace("{cargos}", "Dirección de Logística"),
+      rejection(2).replace("{cargos}", "Dirección de Logística"),
     );
 
     await saveEditionHandoverAs(f.logistics, {
@@ -148,7 +148,7 @@ describe("el seguimiento de un macroevento", () => {
         roleCode: "GENERAL",
         answers: ["Otra"],
       }),
-    ).rejects.toThrow(guard(0));
+    ).rejects.toThrow(rejection(0));
   });
 
   it("la mesa de la edición siguiente recibe en Mi OE el empalme de su cargo", async () => {

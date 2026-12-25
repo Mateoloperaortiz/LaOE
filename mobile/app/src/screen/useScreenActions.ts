@@ -8,7 +8,7 @@ import type { LineScroll } from "./useLineScroll";
 /** Convierte un enlace de la casa en su ruta; los anclajes de Ajustes tienen pantalla propia. */
 function localTarget(href: string) {
   let target = href;
-  if (href.startsWith(origin + "/")) {
+  if (href.startsWith(`${origin}/`)) {
     const { pathname, search, hash } = new URL(href);
     target = pathname + search + hash;
   }

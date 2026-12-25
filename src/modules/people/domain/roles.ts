@@ -1,7 +1,8 @@
-import { asc, eq, ilike, or } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { containsText } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -69,9 +70,7 @@ async function assertReplacement(
 export async function listRoles(
   params: PageRequest & { q: string },
 ): Promise<Page<CommitteeRoleRow>> {
-  const where = params.q
-    ? or(ilike(committeeRole.code, `%${params.q}%`), ilike(committeeRole.label, `%${params.q}%`))
-    : undefined;
+  const where = containsText(params.q, committeeRole.code, committeeRole.label);
   const db = getDb();
   const { rows, total } = await readPage(
     params,

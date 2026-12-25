@@ -1,6 +1,7 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { appConfig } from "../schema";
 
@@ -261,9 +262,7 @@ export function reviseConfig<K extends ConfigKey>(
   next: (current: ConfigValue<K> | null) => ConfigValue<K> | undefined,
 ): Promise<void> {
   return changeConfig(actor, key, async (ctx) => {
-    await ctx.tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`config:${key}`}, 0))`,
-    );
+    await advisoryLock(ctx.tx, `config:${key}`);
     const value = next(await readConfig(ctx.tx, key));
     if (value !== undefined) {
       await setConfig(ctx, key, value);

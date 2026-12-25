@@ -62,7 +62,7 @@ function sectionLines(layout: Layout, section: Section): Line[] {
   if (layout.album && id === "photos")
     return tabletPhotoRows(section.rows, innerWidth).map((group) => ({
       kind: "photo-strip",
-      key: "strip-" + group.id,
+      key: `strip-${group.id}`,
       section,
       group,
     }));

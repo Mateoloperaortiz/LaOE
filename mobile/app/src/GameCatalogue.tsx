@@ -53,7 +53,7 @@ function previewBoard(slug: string, tablet: boolean): Board {
         ).map((fill) => ({ fill })),
       };
     default:
-      return { columns: 5, size: 9, left: 7, top: 7, tiles: Array(5).fill({ fill: cream }) };
+      return { columns: 5, size: 9, left: 7, top: 7, tiles: new Array(5).fill({ fill: cream }) };
   }
 }
 

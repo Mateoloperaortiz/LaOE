@@ -30,14 +30,14 @@ import {
 // Presidencia, y el empalme de cada cargo de la mesa. No se cierra sin todos los empalmes, y la mesa
 // de la edición siguiente los encuentra (Regl. art. 66).
 
-const guard = (index: number) => tList("T-5136")[index] ?? "";
+const rejection = (index: number) => tList("T-5136")[index] ?? "";
 
 async function assertOpen(ctx: CommandContext, editionId: string) {
   const [closed] = await ctx.tx
     .select()
     .from(editionFollowUp)
     .where(eq(editionFollowUp.editionId, editionId));
-  if (closed) throw new DomainError(guard(0));
+  if (closed) throw new DomainError(rejection(0));
 }
 
 const editionEntryInputSchema = z.object({
@@ -80,7 +80,7 @@ async function saveEditionHandover(
   const holdsRole =
     ctx.actor.personId !== null &&
     (await isMacroeventDirector(ctx.actor.personId, editionId, roleCode, ctx.tx));
-  if (!holdsRole) throw new DomainError(guard(1));
+  if (!holdsRole) throw new DomainError(rejection(1));
   await assertOpen(ctx, editionId);
   const questions = await templateQuestions("EDITION_HANDOVER", roleCode, ctx.tx);
   const answers = answersTo(questions, input.answers);
@@ -138,7 +138,7 @@ async function closeEditionFollowUp(ctx: CommandContext, editionId: string): Pro
   const missing = (await editionHandovers(editionId)).filter((item) => !item.entry);
   if (missing.length > 0) {
     throw new DomainError(
-      guard(2).replace("{cargos}", missing.map((item) => item.roleLabel).join(", ")),
+      rejection(2).replace("{cargos}", missing.map((item) => item.roleLabel).join(", ")),
     );
   }
   await ctx.tx

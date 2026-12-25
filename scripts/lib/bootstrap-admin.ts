@@ -1,5 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { shortAdvisoryLock } from "@/db/locks";
 import { type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { permissionGranted } from "@/domain-events/identity";
@@ -164,7 +165,7 @@ export async function bootstrapAdmin(raw: unknown): Promise<BootstrapAdminResult
     throw new BootstrapAdminError("El primer ADMIN necesita un correo institucional permitido");
   }
   return runCommand(SYSTEM_ACTOR, async (ctx) => {
-    await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtext('bootstrap:first-admin'))`);
+    await shortAdvisoryLock(ctx.tx, "bootstrap:first-admin");
     const existing = await existingAdmin(ctx, input.email);
     if (existing) {
       return { status: "already-exists", personId: existing };

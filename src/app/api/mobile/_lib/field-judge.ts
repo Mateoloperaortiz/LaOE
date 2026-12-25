@@ -193,8 +193,8 @@ function matchupSection(
   if (stage.confirmFirst) rows.push(textRow("confirm-first", t("T-3201")));
   if (stage.results)
     for (const outcome of OUTCOME_BUTTON_ORDER) {
-      const preview = powers?.preview?.[outcome],
-        result = outcomeLabel(matchup, outcome);
+      const preview = powers?.preview?.[outcome];
+      const result = outcomeLabel(matchup, outcome);
       const detail = lines(
         t("T-3196", { resultado: result }),
         preview &&

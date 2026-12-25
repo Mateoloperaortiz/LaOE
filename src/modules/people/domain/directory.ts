@@ -1,5 +1,6 @@
-import { and, asc, count, eq, ilike, inArray, isNull } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { containsText } from "@/db/filters";
 import { type PageRequest, readPage } from "@/db/rows";
 import type { Executor } from "@/db/tx";
 import { getCurrentTerm, type TermRow } from "@/modules/terms";
@@ -137,7 +138,7 @@ export async function listDirectory(params: DirectoryParams): Promise<DirectoryP
     inArray(membership.status, DIRECTORY_STATUSES),
     eq(person.stage, "MEMBER"),
     isNull(person.anonymizedAt),
-    q ? ilike(person.fullName, `%${q}%`) : undefined,
+    containsText(q, person.fullName),
     params.committeeId && term ? inCommittee(params.committeeId, term.id) : undefined,
   );
   const { rows, total } = await readPage(

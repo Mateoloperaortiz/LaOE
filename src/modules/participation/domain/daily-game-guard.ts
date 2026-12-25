@@ -1,5 +1,6 @@
-import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
+import { advisoryLock } from "@/db/locks";
 import { type Actor, type CommandContext, type Executor, readSnapshot } from "@/db/tx";
 import { isOperative } from "@/modules/people";
 import { findTermContaining } from "@/modules/terms";
@@ -164,9 +165,7 @@ export function closedAnswer(
 }
 
 async function lockOwn(ctx: CommandContext, key: string, subject: string): Promise<void> {
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`${key}:${subject}`}, 0))`,
-  );
+  await advisoryLock(ctx.tx, `${key}:${subject}`);
 }
 
 /**

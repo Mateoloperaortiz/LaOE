@@ -1,7 +1,8 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { closeDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import { interaction, task } from "@/modules/crm/schema";
 import {
   addCommitteeMemberAs,
@@ -306,11 +307,7 @@ describe("agregar, cargos y pedido de retiro", () => {
     await requestDeletionAs(actor(f.member));
     // El cambio de cargos ya tomó la fila de la membresía de Mila y se detiene en el consultivo de las
     // inhabilidades, antes de escribir el cargo, que es lo que referencia su fila de `person`.
-    const held = await holdTransaction((tx) =>
-      tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`leadership:${f.member}`}, 0))`,
-      ),
-    );
+    const held = await holdTransaction((tx) => advisoryLock(tx, `leadership:${f.member}`));
 
     const [changed, anonymized] = await firstThenSecond(
       held,

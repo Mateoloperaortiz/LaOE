@@ -16,7 +16,6 @@ import {
 } from "@/modules/content/domain/media-backfill";
 import { processMedia } from "@/modules/content/domain/media-process";
 import { mediaAsset } from "@/modules/content/schema";
-import { outbox } from "@/modules/system/schema";
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { seedMediaAsset, seedMember } from "../factories";
 import { noisePng, uploadMedia } from "../helpers/media";

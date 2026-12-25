@@ -1,11 +1,6 @@
 import { expect, vi } from "vitest";
 import { GET } from "@/app/api/wallet/google/route";
-import {
-  describeWalletRoute,
-  getActor,
-  issuePass,
-  walletAvailability,
-} from "../helpers/wallet-route";
+import { describeWalletRoute, issuePass } from "../helpers/wallet-route";
 
 vi.mock("@/env", () => import("../helpers/wallet-route"));
 vi.mock("@/modules/identity", async () => {

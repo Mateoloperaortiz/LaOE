@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, ne } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
 import { containsText } from "@/db/filters";
+import { advisoryLock } from "@/db/locks";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor, Tx } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -115,7 +116,7 @@ function toValues(input: TermInput) {
  * con él tomado. Va antes que la fila de cualquier término.
  */
 async function lockTermCalendar(tx: Tx): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('term-calendar', 0))`);
+  await advisoryLock(tx, "term-calendar");
 }
 
 /**

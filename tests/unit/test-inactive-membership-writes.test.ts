@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: los casos son código fuente escrito como texto.
 import { describe, expect, it } from "vitest";
 import { countByKey, expectReasonedOnce, sourceFiles, type TextFile } from "../helpers/ratchet";
 

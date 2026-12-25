@@ -22,7 +22,7 @@ import { truncateAll } from "./db";
 // cambia el semáforo, con su motivo. Todo queda en la historia del aval y en la auditoría.
 
 const presidency = tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT;
-const guard = (index: number) => tList("T-5113")[index] ?? "";
+const rejection = (index: number) => tList("T-5113")[index] ?? "";
 const GREEN = {
   riskLevel: "GREEN" as const,
   riskJustification: "Actividad de rutina, sin publicaciones sensibles",
@@ -113,7 +113,7 @@ describe("el semáforo al pedir el aval", () => {
         riskLevel: "RED",
         riskJustification: " ",
       }),
-    ).rejects.toThrow(guard(6));
+    ).rejects.toThrow(rejection(6));
   });
 });
 
@@ -128,7 +128,7 @@ describe("devolver con comentarios", () => {
       returnEventApprovalAs(f.requester, f.aval, { note: "Ajusten el plan" }),
     ).rejects.toThrow(t("T-5088", { cargo: presidency }));
     await expect(returnEventApprovalAs(f.president, f.aval, { note: " " })).rejects.toThrow(
-      guard(2),
+      rejection(2),
     );
 
     await returnEventApprovalAs(f.president, f.aval, {
@@ -156,9 +156,9 @@ describe("devolver con comentarios", () => {
 
     await expect(
       decideEventApprovalAs(f.president, f.aval, { decision: "APPROVED" }),
-    ).rejects.toThrow(guard(0));
+    ).rejects.toThrow(rejection(0));
     await expect(returnEventApprovalAs(f.president, f.aval, { note: "Otra vez" })).rejects.toThrow(
-      guard(0),
+      rejection(0),
     );
   });
 
@@ -235,7 +235,7 @@ describe("la versión nueva", () => {
 
     await expect(
       resubmitEventApprovalAs(f.editor, f.aval, version, { committeeId: f.pixel }),
-    ).rejects.toThrow(guard(1));
+    ).rejects.toThrow(rejection(1));
 
     await returnEventApprovalAs(f.president, f.aval, { note: "Ajusten" });
     await expect(
@@ -257,10 +257,10 @@ describe("cambiar el semáforo", () => {
     ).rejects.toThrow(t("T-5088", { cargo: presidency }));
     await expect(
       changeEventApprovalRiskAs(f.president, f.aval, { riskLevel: "RED", note: "" }),
-    ).rejects.toThrow(guard(3));
+    ).rejects.toThrow(rejection(3));
     await expect(
       changeEventApprovalRiskAs(f.president, f.aval, { riskLevel: "YELLOW", note: "Igual" }),
-    ).rejects.toThrow(guard(5));
+    ).rejects.toThrow(rejection(5));
 
     await changeEventApprovalRiskAs(f.president, f.aval, {
       riskLevel: "RED",
@@ -304,7 +304,7 @@ describe("cambiar el semáforo", () => {
     });
     await expect(
       changeEventApprovalRiskAs(f.president, rejected, { riskLevel: "RED", note: "Tarde" }),
-    ).rejects.toThrow(guard(4));
+    ).rejects.toThrow(rejection(4));
   });
 });
 

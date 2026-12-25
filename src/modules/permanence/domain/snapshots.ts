@@ -1,5 +1,6 @@
-import { and, asc, eq, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, notInArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import { type Actor, type CommandContext, type Executor, runCommand, type Tx } from "@/db/tx";
 import { getTerm } from "@/modules/terms";
 import { permanenceSnapshot } from "../schema";
@@ -87,7 +88,7 @@ export function latestComputedAt(snapshots: readonly SnapshotView[]): Date | nul
  * (ADR-116). Dura hasta que termina la transacción que lo toma.
  */
 export async function lockTermSnapshots(tx: Tx, termId: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`permanence:${termId}`}))`);
+  await shortAdvisoryLock(tx, `permanence:${termId}`);
 }
 
 /** Persiste un resultado bajo el candado de snapshots del término. */

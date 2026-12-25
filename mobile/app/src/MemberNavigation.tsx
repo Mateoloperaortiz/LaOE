@@ -153,7 +153,7 @@ function TabButton({
   const ink = top && tab.central ? brand.navy : active ? c.ink : c.muted;
   return (
     <Pressable
-      testID={"tab-" + tab.icon}
+      testID={`tab-${tab.icon}`}
       accessibilityRole="tab"
       accessibilityLabel={tab.label}
       accessibilityState={{ selected: active }}

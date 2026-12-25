@@ -23,7 +23,7 @@ const background: Record<number, string> = {
   1024: "#212121",
   2048: brand.navy,
 };
-const blank = Array<number>(16).fill(0);
+const blank = new Array<number>(16).fill(0);
 const indices = [0, 1, 2, 3];
 
 function Tile({ n }: { n: number }) {

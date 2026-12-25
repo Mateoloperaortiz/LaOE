@@ -1,7 +1,8 @@
-import { and, asc, count, eq, exists, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, eq, exists, inArray, or, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { containsText, resembles } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor, Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -14,7 +15,6 @@ import { committeeMembership, membership, membershipStatus, person, personStage 
 import { committeeRolesLabel } from "./committee-direction-pure";
 import { listLiveCommitteesOf } from "./committee-memberships";
 import { liveMembershipIn } from "./committees";
-import { nameMatches } from "./people-reads";
 import { birthDateSchema, cardUidSchema, documentTypeSchema, normalizePhone } from "./person-pure";
 
 // La persona como eje del CRM (ADR-002): alta manual, edición por ADMIN y listado del admin.
@@ -271,7 +271,7 @@ function peopleWhere(params: PersonListParams, termId: string | undefined): SQL 
   const stage = personStage.enumValues.find((value) => value === params.stage);
   const status = membershipStatus.enumValues.find((value) => value === params.status);
   return and(
-    q ? or(nameMatches(q), ilike(person.email, `%${q}%`)) : undefined,
+    q ? or(resembles(person.fullName, q), containsText(q, person.email)) : undefined,
     stage && eq(person.stage, stage),
     status && eq(membership.status, status),
     committeeId && termId ? inCommittee(committeeId, termId) : undefined,

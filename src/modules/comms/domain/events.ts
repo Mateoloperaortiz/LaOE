@@ -10,7 +10,6 @@ import type {
   checkinApproved,
 } from "@/domain-events/participation";
 import type { permanenceDecided } from "@/domain-events/permanence";
-import { getEnv } from "@/env";
 import { markAnnouncementPushSent } from "@/modules/content";
 import { balanceFor } from "@/modules/participation";
 import { listActiveMemberRefs, listMailingRefs, listTermCommitteeMembers } from "@/modules/people";
@@ -18,6 +17,7 @@ import { getTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { renderHtml, renderPlain } from "@/shared/copy/render";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
+import { siteUrl } from "@/shared/lib/site-url";
 import { committeeAudience, membersAudience } from "./audiences";
 import { countSentNotifications } from "./messages";
 import { type DeliveryStats, deliverNotification, emptyDeliveryStats } from "./notify";
@@ -181,7 +181,7 @@ export async function emailPermanenceOutcome(
       return null;
     }
     const { title, body } = splitPush(t("T-202", { término: term.code }));
-    const link = `${getEnv().APP_URL}/app/permanencia`;
+    const link = siteUrl("/app/permanencia");
     const footer = plainMailFooter();
     return sendTransactionalEmail(
       {

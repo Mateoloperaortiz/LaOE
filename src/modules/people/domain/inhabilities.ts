@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { advisoryLock } from "@/db/locks";
 import type { CommandContext, Executor } from "@/db/tx";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
@@ -219,9 +220,7 @@ export async function assertNoInhabilities(
   ctx: CommandContext,
   check: InhabilityCheck,
 ): Promise<InhabilityCode[]> {
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`leadership:${check.personId}`}, 0))`,
-  );
+  await advisoryLock(ctx.tx, `leadership:${check.personId}`);
   const context = await leadershipContext(ctx.tx, check.personId, check.termId, check.now);
   const existing = context.existing.filter(
     (role) =>

@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { segmentsResource } from "@/modules/people/admin";
 import { exportLimitWarning } from "@/shared/admin-kit/export-limit";
 import { ResourceTable } from "@/shared/admin-kit/ResourceTable";

@@ -1,8 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { boardApprovalStatus } from "@/db/enums";
+import { advisoryLock } from "@/db/locks";
 import { requireRow } from "@/db/rows";
 import { type Actor, type Executor, enqueueEvent, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -194,7 +195,7 @@ export async function requestContractAs(
 
 /** Serializa los envíos de un mismo expediente, que archivan en las mismas claves. */
 function lockContract(exec: Executor, id: string) {
-  return exec.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`contract:${id}`}, 0))`);
+  return advisoryLock(exec, `contract:${id}`);
 }
 
 /**

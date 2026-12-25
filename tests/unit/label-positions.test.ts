@@ -426,7 +426,7 @@ const SEEDED: { title: string; form: PositionalForm; path: string; text: string 
     title: "un recorrido del orden que lee con su índice una lista, las dos por props",
     form: "paramTraversal",
     path: "src/app/sembrado/Selector.tsx",
-    text: `export function Selector({ kindCodes, labels }: { kindCodes: string[]; labels: { kinds: string[] } }) {\n  return (\n    <select>\n      {kindCodes.map((code, index) => (\n        <option key={code} value={code}>\n          {labels.kinds[index] ?? code}\n        </option>\n      ))}\n    </select>\n  );\n}\n`,
+    text: "export function Selector({ kindCodes, labels }: { kindCodes: string[]; labels: { kinds: string[] } }) {\n  return (\n    <select>\n      {kindCodes.map((code, index) => (\n        <option key={code} value={code}>\n          {labels.kinds[index] ?? code}\n        </option>\n      ))}\n    </select>\n  );\n}\n",
   },
   {
     title: "un recorrido de un orden del archivo sobre las props sin desestructurar",
@@ -444,7 +444,7 @@ const SEEDED: { title: string; form: PositionalForm; path: string; text: string 
     title: "un ayudante de un componente que recibe la lista y su orden por parámetro",
     form: "paramTraversal",
     path: "src/app/sembrado/Selector.tsx",
-    text: `export const options = (codes: readonly string[], names: readonly string[]) =>\n  codes.map((code, index) => <option key={code}>{names[index] ?? code}</option>);\n`,
+    text: "export const options = (codes: readonly string[], names: readonly string[]) =>\n  codes.map((code, index) => <option key={code}>{names[index] ?? code}</option>);\n",
   },
   // DT-371: anotado con claves abiertas, `tsc` deja pasar el número y la lectura da `undefined`;
   // sin anotar ya lo rechaza el tipo de `tLabels`.
@@ -482,7 +482,7 @@ const ALLOWED: { title: string; text: string; path?: string }[] = [
   },
   {
     title: "buscar una posición en una lista y leer esa misma lista",
-    text: `export function next(stages: { id: string }[], id: string) {\n  const index = stages.findIndex((item) => item.id === id);\n  return stages[index + 1] ?? stages[stages.findIndex((item) => item.id === id)];\n}\n`,
+    text: "export function next(stages: { id: string }[], id: string) {\n  const index = stages.findIndex((item) => item.id === id);\n  return stages[index + 1] ?? stages[stages.findIndex((item) => item.id === id)];\n}\n",
   },
   {
     title: "la última pieza con at() y un número escrito",
@@ -494,7 +494,7 @@ const ALLOWED: { title: string; text: string; path?: string }[] = [
   },
   {
     title: "buscar una posición con tope en una lista y leer esa misma lista",
-    text: `export const current = (stages: { id: string }[], id: string) =>\n  stages[Math.max(0, stages.findIndex((item) => item.id === id))];\n`,
+    text: "export const current = (stages: { id: string }[], id: string) =>\n  stages[Math.max(0, stages.findIndex((item) => item.id === id))];\n",
   },
   {
     title: "Array.from sobre la lista con una función que no lee otra secuencia",
@@ -502,7 +502,7 @@ const ALLOWED: { title: string; text: string; path?: string }[] = [
   },
   {
     title: "un recorrido de dos arreglos paralelos que no son del catálogo",
-    text: `export const pairs = (keys: string[], values: number[]) => keys.map((item, index) => [item, values[index]]);\n`,
+    text: "export const pairs = (keys: string[], values: number[]) => keys.map((item, index) => [item, values[index]]);\n",
   },
   // Lo que la forma `paramTraversal` deja pasar en un componente.
   {
@@ -513,17 +513,17 @@ const ALLOWED: { title: string; text: string; path?: string }[] = [
   {
     title: "recorrer la lista que llega por props y leer esa misma lista con el índice",
     path: "src/app/sembrado/Selector.tsx",
-    text: `export function Pasos({ steps }: { steps: string[] }) {\n  return <ol>{steps.slice(1).map((step, index) => <li key={step}>{steps[index]} → {step}</li>)}</ol>;\n}\n`,
+    text: "export function Pasos({ steps }: { steps: string[] }) {\n  return <ol>{steps.slice(1).map((step, index) => <li key={step}>{steps[index]} → {step}</li>)}</ol>;\n}\n",
   },
   {
     title: "el contador de un for sobre una lista por props, que no dice qué recorre",
     path: "src/app/sembrado/Selector.tsx",
-    text: `export function total(cells: number[]) {\n  let sum = 0;\n  for (let i = 0; i < cells.length; i += 1) {\n    sum += cells[i] ?? 0;\n  }\n  return sum;\n}\n`,
+    text: "export function total(cells: number[]) {\n  let sum = 0;\n  for (let i = 0; i < cells.length; i += 1) {\n    sum += cells[i] ?? 0;\n  }\n  return sum;\n}\n",
   },
   {
     title: "una lista del archivo, que no llega por parámetro, leída con el índice de un recorrido",
     path: "src/app/sembrado/Selector.tsx",
-    text: `const WIDTHS = [1, 2, 3];\nexport function Fila({ cells }: { cells: string[] }) {\n  return <tr>{cells.map((cell, index) => <td key={cell} colSpan={WIDTHS[index]}>{cell}</td>)}</tr>;\n}\n`,
+    text: "const WIDTHS = [1, 2, 3];\nexport function Fila({ cells }: { cells: string[] }) {\n  return <tr>{cells.map((cell, index) => <td key={cell} colSpan={WIDTHS[index]}>{cell}</td>)}</tr>;\n}\n",
   },
 ];
 

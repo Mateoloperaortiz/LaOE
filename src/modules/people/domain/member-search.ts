@@ -1,8 +1,8 @@
 import { and, asc, eq, inArray, isNull, not, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { resembles } from "@/db/filters";
 import { committeeMembership, membership, person } from "../schema";
 import { liveMembershipIn } from "./committees";
-import { nameMatches } from "./people-reads";
 import { inCommittee } from "./persons";
 
 /** Del más parecido al menos, y por nombre entre iguales. */
@@ -48,7 +48,7 @@ export async function searchEligibleMembers(
         eq(person.stage, "MEMBER"),
         isNull(person.anonymizedAt),
         not(inCommittee(committeeId, termId)),
-        nameMatches(q),
+        resembles(person.fullName, q),
       ),
     )
     .orderBy(...byNameSimilarity(q))
@@ -88,7 +88,7 @@ export async function searchCommitteeMembers(
         inArray(committeeMembership.committeeId, committeeIds),
         liveMembershipIn(termId),
         isNull(person.anonymizedAt),
-        nameMatches(q),
+        resembles(person.fullName, q),
       ),
     )
     .orderBy(...byNameSimilarity(q))

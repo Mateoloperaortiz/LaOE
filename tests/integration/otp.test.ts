@@ -465,7 +465,7 @@ describe("tope acumulado del ingreso por código (ADR-113)", () => {
     expect(inside?.at(-2)).toEqual({ ok: false, reason: "EXPIRED", attemptsLeft: 0 });
     expect(inside?.at(-1)).toEqual({ ok: false, reason: "INVALID", attemptsLeft: 4 });
     expect(outside).toEqual(inside);
-    expect(sent.map((mail) => mail.to)).toEqual(Array(4).fill("adentro@eafit.edu.co"));
+    expect(sent.map((mail) => mail.to)).toEqual(new Array(4).fill("adentro@eafit.edu.co"));
   });
 
   it("la depuración diaria no levanta el tope antes de que corra la ventana", async () => {

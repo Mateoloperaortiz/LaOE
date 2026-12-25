@@ -1,6 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import type { CommandContext, Tx } from "@/db/tx";
 import {
   deleteObject,
@@ -126,9 +127,7 @@ export async function verifyEvidenceObjects(
  * bucket y hasta su commit, para no quedar apuntando a una imagen quitada en el medio.
  */
 export async function lockEvidenceUploads(tx: Tx, personId: string): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`evidence-uploads:${personId}`}, 0))`,
-  );
+  await advisoryLock(tx, `evidence-uploads:${personId}`);
 }
 
 export type EvidenceDiscardOutcome = "DISCARDED" | "IN_USE";

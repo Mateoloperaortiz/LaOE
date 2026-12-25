@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { advisoryLock } from "@/db/locks";
 import type { Tx } from "@/db/tx";
 import type { PushOutcome } from "@/shared/adapters/pusher";
 import { message, pushDelivery, pushSubscription } from "../schema";
@@ -13,9 +14,7 @@ export async function lockPushNotification(
   personId: string,
   dedupeKey: string,
 ): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify(["push", personId, dedupeKey])}, 0))`,
-  );
+  await advisoryLock(tx, JSON.stringify(["push", personId, dedupeKey]));
 }
 
 export async function reservePushDeliveries(

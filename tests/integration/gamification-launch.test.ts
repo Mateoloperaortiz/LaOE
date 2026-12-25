@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   balanceFor,
@@ -62,9 +63,7 @@ describe("primer lanzamiento efectivo de gamificación", () => {
       );
     }
     vi.setSystemTime(at("2026-09-25"));
-    const held = await holdTransaction((tx) =>
-      tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('gamification-launch', 0))`),
-    );
+    const held = await holdTransaction((tx) => advisoryLock(tx, "gamification-launch"));
     const activated = await firstThenSecond(
       held,
       () => setGamificationEnabledAs(SYSTEM_ACTOR, true),

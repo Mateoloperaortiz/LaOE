@@ -1,5 +1,6 @@
-import { and, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lte } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import { writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -177,9 +178,7 @@ async function hasPermissions(tx: Tx, personId: string): Promise<boolean> {
  * ningún enlace nace con los permisos de antes de una concesión simultánea.
  */
 export async function lockAccessGrantsOf(tx: Tx, personId: string): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`access-grant:${personId}`}, 0))`,
-  );
+  await advisoryLock(tx, `access-grant:${personId}`);
 }
 
 /**

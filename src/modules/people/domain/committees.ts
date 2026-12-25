@@ -1,8 +1,9 @@
-import { and, asc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { duplicateError } from "@/db/errors";
+import { containsText, resembles } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -63,12 +64,11 @@ interface CommitteeListParams extends PageRequest {
 }
 
 export async function listCommittees(params: CommitteeListParams): Promise<Page<CommitteeRow>> {
-  const pattern = `%${params.q}%`;
   // Un filtro que no es del catálogo no filtra.
   const status = COMMITTEE_STATUSES.find((value) => value === params.status);
   const publication = PUBLICATION_STATUSES.find((value) => value === params.publicationStatus);
   const where = and(
-    params.q ? or(ilike(committee.name, pattern), ilike(committee.slug, pattern)) : undefined,
+    containsText(params.q, committee.name, committee.slug),
     status && eq(committee.status, status),
     publication && eq(committee.publicationStatus, publication),
   );
@@ -139,17 +139,10 @@ export async function searchCommittees(
   q: string,
   limit = 6,
 ): Promise<Array<{ id: string; slug: string; name: string }>> {
-  const pattern = `%${q}%`;
   return getDb()
     .select({ id: committee.id, slug: committee.slug, name: committee.name })
     .from(committee)
-    .where(
-      or(
-        sql`similarity(${committee.name}, ${q}) > 0.2`,
-        ilike(committee.name, pattern),
-        ilike(committee.slug, pattern),
-      ),
-    )
+    .where(or(resembles(committee.name, q), containsText(q, committee.slug)))
     .orderBy(
       sql`greatest(similarity(${committee.name}, ${q}), similarity(${committee.slug}, ${q})) desc`,
     )
@@ -180,9 +173,10 @@ const isPublic = and(
   eq(committee.publicationStatus, "PUBLISHED"),
 );
 
-export const listPublishedCommittees = cache(async (): Promise<PublicCommittee[]> => {
-  return getDb().select(publicColumns).from(committee).where(isPublic).orderBy(asc(committee.name));
-});
+export const listPublishedCommittees = cache(
+  async (): Promise<PublicCommittee[]> =>
+    getDb().select(publicColumns).from(committee).where(isPublic).orderBy(asc(committee.name)),
+);
 
 /** Un comité para nombrarlo en otra pantalla, con su logo; solo los publicados enlazan a su ficha. */
 export interface CommitteeRef {

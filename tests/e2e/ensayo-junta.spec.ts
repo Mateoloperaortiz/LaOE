@@ -175,9 +175,9 @@ test("dos solicitudes de ensayo para la misma sala conservan la ocupación y amb
   const session = await prepareBoardScenarios();
   const week = `/app/coordinacion?fecha=${session.startDay}`;
   const vp = await signIn(browser, session, "administrative", week);
-  const space = "Sala de ensayo",
-    catalog = tList("T-5196"),
-    booking = tList("T-5197");
+  const space = "Sala de ensayo";
+  const catalog = tList("T-5196");
+  const booking = tList("T-5197");
   await vp.getByLabel(catalog[1], { exact: true }).fill(space);
   await vp.getByRole("button", { name: catalog[2] }).click();
   await expect(vp.getByText(`${space} · ${catalog[5]}`, { exact: true })).toBeVisible();
@@ -185,8 +185,8 @@ test("dos solicitudes de ensayo para la misma sala conservan la ocupación y amb
   const form = logistics
     .locator("form")
     .filter({ has: logistics.getByRole("heading", { name: booking[0], exact: true }) });
-  const first = "Taller del comité",
-    second = "Reunión de cierre";
+  const first = "Taller del comité";
+  const second = "Reunión de cierre";
   for (const purpose of [first, second]) {
     await form
       .getByRole("combobox", { name: booking[1], exact: true })

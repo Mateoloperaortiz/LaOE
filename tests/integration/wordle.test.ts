@@ -287,7 +287,7 @@ describe("Wordle diario persistido", () => {
       game: {
         status: "WON",
         answer: "NIÑOS",
-        attempts: [{ guess: "NIÑOS", feedback: Array(5).fill("correct") }],
+        attempts: [{ guess: "NIÑOS", feedback: new Array(5).fill("correct") }],
       },
     });
   });

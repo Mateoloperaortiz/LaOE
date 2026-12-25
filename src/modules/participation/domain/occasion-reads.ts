@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, gte, ilike, inArray, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { containsText, resembles } from "@/db/filters";
 import { type Page, type PageRequest, readPage } from "@/db/rows";
 import type { Executor } from "@/db/tx";
 import { occasion, occasionKind } from "../schema";
@@ -36,7 +37,7 @@ function listConditions(params: OccasionListParams) {
   const kind = occasionKind.enumValues.find((value) => value === params.kind);
   const status = OCCASION_STATUSES.find((value) => value === params.status);
   return and(
-    params.q ? ilike(occasion.title, `%${params.q}%`) : undefined,
+    containsText(params.q, occasion.title),
     params.termId ? eq(occasion.termId, params.termId) : undefined,
     kind ? eq(occasion.kind, kind) : undefined,
     status ? eq(occasion.status, status) : undefined,
@@ -156,7 +157,7 @@ export async function searchOccasions(q: string): Promise<OccasionRef[]> {
   return getDb()
     .select(occasionRefColumns)
     .from(occasion)
-    .where(or(sql`similarity(${occasion.title}, ${q}) > 0.2`, ilike(occasion.title, `%${q}%`)))
+    .where(resembles(occasion.title, q))
     .orderBy(sql`similarity(${occasion.title}, ${q}) desc`, asc(occasion.startsAt))
     .limit(8);
 }

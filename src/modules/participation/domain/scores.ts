@@ -1,5 +1,6 @@
-import { and, eq, getTableColumns, inArray, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import { checkIn, committeeParticipation, occasion } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import type { MembershipRef } from "./check-in-pure";
@@ -54,7 +55,7 @@ export async function recomputeOccasionScore(
   now = new Date(),
 ): Promise<number> {
   return getDb().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`score:${occasionId}`}))`);
+    await shortAdvisoryLock(tx, `score:${occasionId}`);
     const [row] = await tx.select().from(occasion).where(eq(occasion.id, occasionId)).limit(1);
     if (!row || row.points === 0) {
       return 0;

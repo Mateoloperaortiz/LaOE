@@ -33,7 +33,7 @@ describe("errores controlados de colecciones que ya tenían máximo", () => {
   it("el formulario convierte el exceso de opciones en DomainError antes de consultar", async () => {
     await expect(
       setFormFieldsAs({ personId: "admin-sintetico", ip: null }, "form-sintetico", [
-        { key: "opcion", label: "Opción", type: "SELECT", options: Array(51).fill(null) },
+        { key: "opcion", label: "Opción", type: "SELECT", options: new Array(51).fill(null) },
       ]),
     ).rejects.toBeInstanceOf(DomainError);
     expect(state.read).not.toHaveBeenCalled();
@@ -56,7 +56,7 @@ describe("errores controlados de colecciones que ya tenían máximo", () => {
           number: "1",
           title: "Artículo de prueba",
           pages: [1],
-          blocks: [{ type: "table", headers: Array(21).fill("Columna"), rows: [["Valor"]] }],
+          blocks: [{ type: "table", headers: new Array(21).fill("Columna"), rows: [["Valor"]] }],
           body: "Texto de prueba",
         },
       ],

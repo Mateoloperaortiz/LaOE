@@ -1,5 +1,6 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { advisoryLock } from "@/db/locks";
 import { requireFound, requireRow } from "@/db/rows";
 import type { CommandContext, Tx } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -72,9 +73,7 @@ const isDistinct = (ids: string[], count: number) =>
 
 /** `true` si es el reenvío del mismo movimiento; la misma clave con otro contenido se rechaza. */
 async function alreadyRecorded(ctx: CommandContext, movement: Movement): Promise<boolean> {
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`inventory-movement:${movement.requestId}`}, 0))`,
-  );
+  await advisoryLock(ctx.tx, `inventory-movement:${movement.requestId}`);
   const [existing] = await ctx.tx
     .select()
     .from(inventoryMovement)

@@ -19,12 +19,12 @@ import {
 } from "@/domain-events/participation";
 import { personAdmitted, personAnonymized } from "@/domain-events/people";
 import { permanenceDecided } from "@/domain-events/permanence";
-import { getEnv } from "@/env";
 import { type JobContext, onEvent, registerHandler } from "@/jobs/registry";
 import { onMembershipEnded } from "@/modules/people";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
 import { renderHtml, renderPlain, splitTitleBody } from "@/shared/copy/render";
+import { siteUrl } from "@/shared/lib/site-url";
 import { runCampaignTick } from "./domain/campaign-batch";
 import {
   emailPermanenceOutcome,
@@ -201,7 +201,7 @@ onEvent(personAdmitted, async ({ personId, email, firstName, committees }, ctx) 
   const receipt = await unlessAnonymized(personId, () =>
     sendEventEmail(ctx, personId, email, "T-200", {
       nombre: firstName || t("T-1056"),
-      url: `${getEnv().APP_URL}/ingresar`,
+      url: siteUrl("/ingresar"),
       comités: committees.join(", "),
     }),
   );

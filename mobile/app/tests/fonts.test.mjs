@@ -5,7 +5,7 @@ import test from "node:test";
 // CoreText registra por nombre PostScript. Dos instancias estáticas con el mismo nombre
 // se ven iguales en iOS aunque Android respete los distintos pesos de sus contornos.
 function face(file) {
-  const font = readFileSync(new URL("../assets/" + file, import.meta.url));
+  const font = readFileSync(new URL(`../assets/${file}`, import.meta.url));
   const tables = new Map();
   for (let i = 0; i < font.readUInt16BE(4); i++) {
     const entry = 12 + i * 16;
@@ -23,7 +23,7 @@ function face(file) {
       weight: font.readUInt16BE(tables.get("OS/2") + 4),
     };
   }
-  throw new Error("Falta el nombre PostScript en " + file);
+  throw new Error(`Falta el nombre PostScript en ${file}`);
 }
 
 test("regular, seminegrita y cartel registran las mismas caras distintas en iOS y Android", () => {

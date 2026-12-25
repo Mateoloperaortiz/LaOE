@@ -1,14 +1,14 @@
-import { getEnv } from "@/env";
 import { excerpt } from "@/modules/content";
 import { buildIcs, listPublicEditionsForIcs } from "@/modules/events";
 import { t } from "@/shared/copy";
+import { siteUrl } from "@/shared/lib/site-url";
 
 // Calendario público (06-mapa-del-sitio.md): las ediciones publicadas de los eventos públicos.
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const base = getEnv().APP_URL.replace(/\/$/, "");
+  const base = siteUrl();
   const host = new URL(base).host;
   const editions = await listPublicEditionsForIcs();
   const body = buildIcs({

@@ -107,8 +107,8 @@ function managementSection(
   cancelling: boolean,
 ): MobileSection[] {
   const { id, status } = occasion;
-  const [open, close] = tList("T-589"),
-    [enable, rotate, disable] = tList("T-588");
+  const [open, close] = tList("T-589");
+  const [enable, rotate, disable] = tList("T-588");
   const rows: MobileRow[] = [];
   if (status === "DRAFT")
     rows.push(
@@ -307,8 +307,8 @@ type Registration = { check: CheckIn; name: string; cells: string[] };
 
 /** Cada registro con las celdas que van en la lista y en la hoja impresa. */
 function registrations(entries: Console["entries"]): Registration[] {
-  const statuses = tLabels("T-597", CHECK_IN_STATUSES),
-    sources = tLabels("T-596", CHECK_IN_SOURCES);
+  const statuses = tLabels("T-597", CHECK_IN_STATUSES);
+  const sources = tLabels("T-596", CHECK_IN_SOURCES);
   return entries.map(({ checkIn: check, name = "", committees, excuse }) => ({
     check,
     name,
@@ -330,21 +330,20 @@ export async function occasionConsole(
 ): Promise<MobileScreen | null> {
   const occasion = await fieldOccasion(actor, id);
   if (!occasion) return null;
-  const operation = url.searchParams.get("accion"),
-    q = url.searchParams.get("q")?.trim().slice(0, 160) ?? "",
-    status = CHECK_IN_STATUSES.find((s) => s === url.searchParams.get("estado")),
-    canRegister = canRegisterByHand(actor, occasion);
+  const operation = url.searchParams.get("accion");
+  const q = url.searchParams.get("q")?.trim().slice(0, 160) ?? "";
+  const status = CHECK_IN_STATUSES.find((s) => s === url.searchParams.get("estado"));
+  const canRegister = canRegisterByHand(actor, occasion);
   const [live, loaded, survey] = await Promise.all([
     occasionLive(occasion),
     loadOccasionConsole(occasion, { q: canRegister ? q : "", status }),
     occasion.status === "CLOSED" ? surveySummary(id) : null,
   ]);
   const records = registrations(loaded.entries);
-  const title = t("T-584", { título: occasion.title }),
-    subtitle = summary(occasion),
-    columns = [...tList("T-595"), t("T-3577"), t("T-3581")],
-    assembly = occasion.kind === "ASSEMBLY",
-    annullingId = operation === "anular" ? url.searchParams.get("checkIn") : null;
+  const title = t("T-584", { título: occasion.title });
+  const subtitle = summary(occasion);
+  const assembly = occasion.kind === "ASSEMBLY";
+  const annullingId = operation === "anular" ? url.searchParams.get("checkIn") : null;
   return {
     title,
     subtitle,

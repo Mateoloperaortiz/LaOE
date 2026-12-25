@@ -1398,8 +1398,8 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
       }
       // Las doce situaciones, en su orden: sin nada que obligue, con la advertencia y con la perdida.
       expect(situations.map(({ result }) => exitEndReason(result))).toEqual([
-        ...Array<string>(4).fill("PERMANENCE"),
-        ...Array<string>(8).fill("EXPULSION"),
+        ...new Array(4).fill("PERMANENCE"),
+        ...new Array(8).fill("EXPULSION"),
       ]);
       // La baja la lee del snapshot, que trae lo obligatorio y la advertencia igual que el resultado.
       expect(exitEndReason({ mandatory: absent.mandatory, expulsionWarning: false })).toBe(

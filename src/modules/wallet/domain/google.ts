@@ -1,5 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import { enqueueEvent, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { walletSync } from "@/domain-events/wallet";
@@ -87,7 +88,7 @@ async function ensureGoogleClass(classId: string): Promise<void> {
 }
 
 async function lockGoogle(tx: Tx, personId: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`wallet-google:${personId}`}))`);
+  await shortAdvisoryLock(tx, `wallet-google:${personId}`);
 }
 
 type GooglePass = typeof walletPass.$inferSelect;

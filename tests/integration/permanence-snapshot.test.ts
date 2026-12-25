@@ -17,7 +17,6 @@ import {
   ruleInputSchema,
 } from "@/modules/permanence";
 import { permanenceSnapshot } from "@/modules/permanence/schema";
-import { outbox } from "@/modules/system/schema";
 import { closeTermPermanence, closeTermPoints } from "@/modules/terms";
 import {
   seedCheckIn,

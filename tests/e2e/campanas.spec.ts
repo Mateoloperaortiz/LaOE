@@ -93,7 +93,7 @@ test("crear campaña, darse de baja y comprobar la exclusión de la siguiente", 
     const row = page.getByRole("row", { name: /Miembro E2E/ });
     await expect(row).toContainText(tList("T-1135")[1]);
 
-    await page.goto(`/admin/mensajes?kind=CAMPAIGN`);
+    await page.goto("/admin/mensajes?kind=CAMPAIGN");
     await expect(page.getByRole("row", { name: /Miembro E2E/ }).first()).toContainText(
       "Hola Miembro",
     );

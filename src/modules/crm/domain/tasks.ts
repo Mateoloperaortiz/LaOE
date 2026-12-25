@@ -2,6 +2,7 @@ import { and, asc, desc, eq, isNull, lt, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { containsText, filterBy } from "@/db/filters";
+import { advisoryLock } from "@/db/locks";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { getPeopleByIds } from "@/modules/people";
@@ -347,9 +348,7 @@ export async function openTaskForReason(
     throw new ReasonTaskInputError("A la tarea le falta su título");
   }
   const dueAt = await dueInstant(ctx, input.due, input.now ?? new Date());
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`task:${spec.key}`}, 0))`,
-  );
+  await advisoryLock(ctx.tx, `task:${spec.key}`);
   // Una novedad de inventario tiene una sola tarea, aunque ya esté completada.
   const findExisting = (where: SQL | undefined) =>
     ctx.tx

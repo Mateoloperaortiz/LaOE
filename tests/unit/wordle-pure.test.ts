@@ -37,7 +37,7 @@ describe("reglas de Wordle", () => {
       "correct",
       "correct",
     ]);
-    expect(scoreWordleGuess("CALMA", "CALMA")).toEqual(Array(5).fill("correct"));
+    expect(scoreWordleGuess("CALMA", "CALMA")).toEqual(new Array(5).fill("correct"));
     expect(() => scoreWordleGuess("NO", "CALMA")).toThrow();
   });
 

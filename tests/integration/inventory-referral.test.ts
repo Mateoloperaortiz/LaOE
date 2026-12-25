@@ -44,7 +44,7 @@ describe("Remisión de novedades de inventario", () => {
     });
     if (!row) throw new Error("Falta la tarea de la incidencia");
     expect(
-      tasksResource.columns.find((column) => column.key === "kind")?.render?.(row),
+      tasksResource.columns.find((column) => column.key === "kind")?.render(row),
     ).toMatchObject({
       href: `/admin/inventario?incidencia=incidencia-ficticia&persona=${personId}`,
     });

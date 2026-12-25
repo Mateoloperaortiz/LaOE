@@ -36,14 +36,14 @@ test("Logística pide un espacio y las direcciones elevan a GH un cruce de macro
   const term = await seedTerm();
   const admin = await adminPerson();
   const member = await memberPerson();
-  const stamp = Date.now().toString(36),
-    space = `Sala de ensayo ${stamp}`;
-  const day = addDays(dateKeyIn(APP_TIME_ZONE, new Date()), 2),
-    start = atHourIn(APP_TIME_ZONE, day, 10),
-    end = atHourIn(APP_TIME_ZONE, day, 11);
-  const c = tList("T-5195"),
-    s = tList("T-5196"),
-    b = tList("T-5197");
+  const stamp = Date.now().toString(36);
+  const space = `Sala de ensayo ${stamp}`;
+  const day = addDays(dateKeyIn(APP_TIME_ZONE, new Date()), 2);
+  const start = atHourIn(APP_TIME_ZONE, day, 10);
+  const end = atHourIn(APP_TIME_ZONE, day, 11);
+  const c = tList("T-5195");
+  const s = tList("T-5196");
+  const b = tList("T-5197");
   const vp = await openAs(browser, "admin");
   await seedAppointment(admin.id, term, "VP_ADMIN");
   const committee = await seedCommittee(`log-espacio-${stamp}`);
@@ -103,8 +103,8 @@ test("Logística pide un espacio y las direcciones elevan a GH un cruce de macro
     .filter({ hasText: `dias-eafit ${stamp}` });
   await pair.getByLabel(c[4]).fill("Las dos direcciones siguieron sin acordar una hora");
   await pair.getByRole("button", { name: c[5] }).click();
-  const caseTitle = `dias-eafit ${stamp}`,
-    decision = "DÍAS cambia el ensayo a las once";
+  const caseTitle = `dias-eafit ${stamp}`;
+  const decision = "DÍAS cambia el ensayo a las once";
   await expect(page.locator("article").filter({ hasText: caseTitle })).toContainText(c[9]);
   await vp.goto(`${origin}/app/coordinacion?fecha=${day}`);
   const reported = vp
@@ -126,16 +126,16 @@ test("Logística cancela un espacio aprobado y la VP revoca otro con motivo desd
   const admin = await adminPerson();
   const member = await memberPerson();
   const stamp = Date.now().toString(36);
-  const day = addDays(dateKeyIn(APP_TIME_ZONE, new Date()), 3),
-    start = atHourIn(APP_TIME_ZONE, day, 14),
-    end = atHourIn(APP_TIME_ZONE, day, 15);
+  const day = addDays(dateKeyIn(APP_TIME_ZONE, new Date()), 3);
+  const start = atHourIn(APP_TIME_ZONE, day, 14);
+  const end = atHourIn(APP_TIME_ZONE, day, 15);
   const [, cancelled, revoked] = tList("T-5206");
   const [, cancel, revoke, revokeNote] = tList("T-5207");
   await seedAppointment(admin.id, term, "VP_ADMIN");
   const committee = await seedCommittee(`log-libera-${stamp}`);
   await seedCommitteeMembership(member.id, committee, term, "LOGISTICA");
   const [source] = await listLogisticsSources(member.id);
-  if (!source) throw Error("Falta Logística");
+  if (!source) throw new Error("Falta Logística");
   const vpActor = { personId: admin.id, ip: null };
   const names = [`Sala cancelada ${stamp}`, `Sala revocada ${stamp}`];
   for (const name of names) {

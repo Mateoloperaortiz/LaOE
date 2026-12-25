@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getEnv } from "@/env";
+import { siteUrl } from "@/shared/lib/site-url";
 
 // Solo producción indexa (ADR-033). Se fuerza dinámico para que `next build` no lo fije con el
 // entorno del build.
@@ -10,7 +11,7 @@ export default function robots(): MetadataRoute.Robots {
   if (!env.PUBLIC_INDEXING) {
     return { rules: { userAgent: "*", disallow: "/" } };
   }
-  const base = env.APP_URL.replace(/\/$/, "");
+  const base = siteUrl();
   return {
     rules: {
       userAgent: "*",

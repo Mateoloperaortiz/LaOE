@@ -232,8 +232,8 @@ async function challengeBoosters(
 ): Promise<MobileSection[]> {
   const { available, targeted: here } = await loadChallengeBoosters(actor.personId, challenge);
   if (!available.length) return [];
-  const [, , , , change, remove] = tList("T-2420"),
-    back = `${challengesPath}/${challenge.id}`;
+  const [, , , , change, remove] = tList("T-2420");
+  const back = `${challengesPath}/${challenge.id}`;
   const rows: MobileRow[] = [
     boosterRow("set", change, { target: `challenge:${challenge.id}`, back }, [
       selectField(

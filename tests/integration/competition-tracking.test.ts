@@ -75,13 +75,13 @@ describe("seguimiento del registro", () => {
   it("la consola móvil del juez muestra su base, exige confirmar y vuelve a consultar su asignación", async () => {
     const { id, adminId, judgeA, baseA, baseB } = await seedField();
     await advanceRotationAs(gamesAdmin(adminId), id);
-    const judge = memberActor(judgeA),
-      outsider = memberActor(await seedMember("sin-base@example.org"));
+    const judge = memberActor(judgeA);
+    const outsider = memberActor(await seedMember("sin-base@example.org"));
     expect(await judgeScreen(outsider, id)).toBeNull();
     expect(await judgeScreen({ ...judge, membershipStatus: "ON_LEAVE" }, id)).toBeNull();
-    const screen = await judgeScreen(judge, id),
-      matchup = await currentMatchup(id, baseA),
-      other = await currentMatchup(id, baseB);
+    const screen = await judgeScreen(judge, id);
+    const matchup = await currentMatchup(id, baseA);
+    const other = await currentMatchup(id, baseB);
     expect(screen?.sections.find((s) => s.id === other.id)).toBeUndefined();
     const result = screen?.sections
       .find((s) => s.id === matchup.id)

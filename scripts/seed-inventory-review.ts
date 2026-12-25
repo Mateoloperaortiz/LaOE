@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createId } from "@paralleldrive/cuid2";
 import { count, eq, inArray, sql } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import { runCommand, SYSTEM_ACTOR, type Tx } from "@/db/tx";
 import { getEnv } from "@/env";
 import { page } from "@/modules/content/schema";
@@ -296,9 +297,7 @@ async function seedBase(accounts: Account[], editionStart: Date): Promise<Review
   const year = Number(current.code.slice(0, 4));
   const previous = semesterAt(current.semester === 1 ? `${year - 1}-07-01` : `${year}-01-01`);
   return getDb().transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended('inventory-review-seed', 0))`,
-    );
+    await advisoryLock(tx, "inventory-review-seed");
     const [occupied] = await tx.select({ n: count() }).from(person);
     if (occupied?.n) throw new Error("La base ya contiene personas de revisión.");
     const [policy] = await tx.select().from(pointSeparationPolicy);

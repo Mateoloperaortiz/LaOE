@@ -72,7 +72,7 @@ describe("inventario y préstamos de la OE", () => {
       ...interval,
       lines: [{ itemId: item.id, quantity: 3 }],
     });
-    const url = new URL("https://mi-oe.test/admin/inventario/entregas?reserva=" + reservation.id);
+    const url = new URL(`https://mi-oe.test/admin/inventario/entregas?reserva=${reservation.id}`);
     const director = memberActor(f.director, { isAdmin: true });
     expect(await resolveFieldOperationScreen(director, url)).toBeNull();
     expect(

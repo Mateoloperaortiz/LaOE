@@ -3,7 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type Actor, readSnapshot, runCommand } from "@/db/tx";
-import { canParticipate, listAvailabilityPeople } from "@/modules/people";
+import { listAvailabilityPeople } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { weeklyAvailability } from "../schema";

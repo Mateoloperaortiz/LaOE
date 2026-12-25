@@ -9,6 +9,7 @@ import { getEnv } from "@/env";
 import { listCommitteesByIds, listMailingRefs, listTermCommitteeMembers } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
+import { siteUrl } from "@/shared/lib/site-url";
 import { emailTemplate } from "../schema";
 import { sendTransactionalEmail } from "./send";
 import {
@@ -191,7 +192,7 @@ export async function previewTemplateFor(
   return renderEmail(
     template,
     templateValuesFor(ref, committees.get(personId) ?? [], term?.code ?? ""),
-    `${getEnv().APP_URL}/baja/ejemplo`,
+    siteUrl("/baja/ejemplo"),
   );
 }
 

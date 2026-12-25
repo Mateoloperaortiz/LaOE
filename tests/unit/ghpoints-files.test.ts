@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadGhEvidence } from "../../scripts/lib/ghpoints-files";
 import { sha256 } from "../../scripts/lib/sha256";
 
-let directory: string, root: string;
+let directory: string;
+let root: string;
 beforeEach(async () => {
   directory = await mkdtemp(path.join(os.tmpdir(), "gh-import-test-"));
   root = path.join(directory, "package");

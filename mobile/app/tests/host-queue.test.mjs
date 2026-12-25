@@ -42,7 +42,7 @@ test("la cola durable conserva el orden y una respuesta perdida se reintenta con
       db,
       async (v) => {
         seen.add(v);
-        throw Error("sin señal");
+        throw new Error("sin señal");
       },
       signal(),
       () => {},
@@ -80,7 +80,7 @@ test("no se pierde una lectura al llenarse la cola ni se confirma una escritura 
   const broken = {
     read: async () => [],
     write: async () => {
-      throw Error("disco lleno");
+      throw new Error("disco lleno");
     },
   };
   await assert.rejects(enqueue("broken", broken, token("D"), 1));
@@ -117,7 +117,7 @@ test("salir mientras se envía conserva el carnet para su operador y detiene el 
       assert.equal(queued, false);
       assert.equal((await store.read())[0].at, 17);
       controller.abort();
-      throw Error("se cerró la pantalla");
+      throw new Error("se cerró la pantalla");
     },
   );
   assert.equal(first.kind, "queued");

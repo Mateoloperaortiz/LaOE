@@ -66,15 +66,20 @@ type NavigationActions = {
   onSessionExpired: () => void;
 };
 const Actions = createContext<NavigationActions | null>(null);
+function useNavigationActions(): NavigationActions {
+  const actions = useContext(Actions);
+  if (!actions) throw new Error("Falta el proveedor de la navegación");
+  return actions;
+}
 const gamePaths = ["wordle", "panal", "2048", "sudoku", "color"] as const;
 function Destination({ route }: NativeStackScreenProps<StackParams, keyof StackParams>) {
   const { open, refreshMember, logout, onSessionExpired, syncSports, refreshSidePane } =
-    useContext(Actions)!;
+    useNavigationActions();
   const focused = useIsFocused();
   const { width, height } = useWindowDimensions();
   const { path } = route.params;
   const sport = /^\/app\/deportes(?:\/([a-z0-9]{1,64}))?$/.exec(path);
-  const game = gamePaths.find((g) => path === "/app/juegos/" + g);
+  const game = gamePaths.find((g) => path === `/app/juegos/${g}`);
   return (
     <Background enabled={!isTabletWindow(width, height, isTabletDevice)}>
       <Suspense fallback={<ActivityIndicator accessibilityLabel={t("T-3020")} />}>
@@ -196,7 +201,7 @@ export function MemberApp({
 function SidePane({ path, refreshRef }: { path: string; refreshRef: Ref<() => void> }) {
   const c = useColors();
   const { width } = useWindowDimensions();
-  const { open, refreshMember, logout } = useContext(Actions)!;
+  const { open, refreshMember, logout } = useNavigationActions();
   return (
     <View style={{ width: Math.min(364, width * 0.32), borderRightWidth: 1, borderColor: c.line }}>
       <ScreenView

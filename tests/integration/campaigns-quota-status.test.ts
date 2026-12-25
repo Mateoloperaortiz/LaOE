@@ -49,11 +49,11 @@ function stubMail(name: MailProvider, accept: MailAccept | null = null): void {
   setMailTransportsForTests({ primary: mailInto([], accept, name), overflow: null });
 }
 
-const rejecting = (error: QuotaExceededError): MailAccept => {
-  return () => {
+const rejecting =
+  (error: QuotaExceededError): MailAccept =>
+  () => {
     throw error;
   };
-};
 
 /** Una campaña a todas las personas de la prueba, programada para `NIGHT`; `suffix` distingue una segunda. */
 async function seedCampaign(suffix = ""): Promise<string> {

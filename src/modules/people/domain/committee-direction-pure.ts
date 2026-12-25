@@ -20,7 +20,7 @@ export function assignedRoleLabel(roleLabel: string, coDirector: boolean): strin
  */
 export function committeeRolesLabel(roles: readonly RoleView[], fallback: string): string {
   const labels = roles.map((role) => assignedRoleLabel(role.roleLabel, role.coDirector));
-  const last = labels[labels.length - 1];
+  const last = labels.at(-1);
   if (last === undefined) {
     return fallback;
   }

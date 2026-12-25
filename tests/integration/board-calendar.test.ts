@@ -25,7 +25,7 @@ import { truncateAll } from "./db";
 // la junta en pleno; lo edita quien lo agregó o quien decide por su área; lo de la casa se escribe
 // en Google y lo de Google llega a la casa; cada evento gana donde nació.
 
-const guard = (index: number) => tList("T-5120")[index] ?? "";
+const rejection = (index: number) => tList("T-5120")[index] ?? "";
 
 /** Un Google Calendar en memoria: guarda los eventos y responde como la API. */
 class FakeCalendar {
@@ -132,12 +132,12 @@ describe("agendar en el calendario de la junta", () => {
   it("agenda quien tiene un cargo, por su área o por la junta en pleno, y pide escribirlo en Google", async () => {
     const f = await setup();
 
-    await expect(createBoardEventAs(f.member, week)).rejects.toThrow(guard(0));
+    await expect(createBoardEventAs(f.member, week)).rejects.toThrow(rejection(0));
     await expect(createBoardEventAs(f.gh, { ...week, area: "VP_FINANCE" })).rejects.toThrow(
-      guard(1),
+      rejection(1),
     );
     await expect(createBoardEventAs(f.gh, { ...week, endsAt: "2099-03-02T17:00" })).rejects.toThrow(
-      guard(4),
+      rejection(4),
     );
 
     const { id } = await createBoardEventAs(f.gh, {
@@ -154,11 +154,11 @@ describe("agendar en el calendario de la junta", () => {
     const { id } = await createBoardEventAs(f.gh, { ...week, area: "VP_GH" });
 
     await expect(updateBoardEventAs(f.member, id, { ...week, area: "VP_GH" })).rejects.toThrow(
-      guard(3),
+      rejection(3),
     );
     // La Presidencia no decide por una VP que está: no edita lo de GH.
     await expect(updateBoardEventAs(f.president, id, { ...week, area: "VP_GH" })).rejects.toThrow(
-      guard(3),
+      rejection(3),
     );
 
     await updateBoardEventAs(f.gh, id, {
@@ -254,7 +254,7 @@ describe("la sincronización con Google Calendar", () => {
       startsAt: new Date("2099-03-03T19:00:00Z"),
     });
     await expect(updateBoardEventAs(f.president, arrived?.id ?? "", week)).rejects.toThrow(
-      guard(2),
+      rejection(2),
     );
 
     google.put({

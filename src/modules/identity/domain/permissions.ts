@@ -1,8 +1,9 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
 import { filterBy } from "@/db/filters";
+import { advisoryLock } from "@/db/locks";
 import { type Page, type PageRequest, readPage, requireFound, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -167,7 +168,7 @@ export function grantPermissionAs(actor: Actor, input: PermissionInput): Promise
  * final, después del `wallet-member` de quien pierde el permiso, y nada se bloquea después de él.
  */
 async function countAdminsToRevoke(tx: Tx): Promise<number> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('permission:last-admin', 0))`);
+  await advisoryLock(tx, "permission:last-admin");
   return tx.$count(permission, eq(permission.code, "ADMIN"));
 }
 

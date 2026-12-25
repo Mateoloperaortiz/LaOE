@@ -52,7 +52,7 @@ const entries = Object.entries(sportResources).map(([name, code]) => {
 });
 writeOrCheck(
   "targets/DeportesOE/Localizable.strings",
-  entries.map(({ code, text }) => `"${code}" = ${JSON.stringify(text)};`).join("\n") + "\n",
+  `${entries.map(({ code, text }) => `"${code}" = ${JSON.stringify(text)};`).join("\n")}\n`,
 );
 writeOrCheck(
   "modules/oe-sports/android/src/main/res/values/strings.xml",

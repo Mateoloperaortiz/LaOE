@@ -142,7 +142,7 @@ describe("gameEditionFor: el número de edición de los juegos del día (plan ma
       days.push(new Date(at).toISOString().slice(0, 10));
     }
     const editions = days.map(gameEditionFor);
-    expect(editions.slice(1).map((n, i) => n - (editions[i] ?? 0))).toEqual(Array(13).fill(1));
+    expect(editions.slice(1).map((n, i) => n - (editions[i] ?? 0))).toEqual(new Array(13).fill(1));
   });
 
   it("un día anterior a la biblioteca no tiene edición", () => {

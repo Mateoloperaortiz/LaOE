@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { attendedRequired, requiredTotal } from "@/modules/participation/domain/assembly-pure";
 import { type MandatoryView, mandatoryCounts, type PersonPermanence } from "@/modules/permanence";
 import { PermanenceBreakdown } from "@/modules/permanence/components/PermanenceBreakdown";

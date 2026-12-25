@@ -1,7 +1,8 @@
-import { and, asc, eq, ilike, notInArray } from "drizzle-orm";
+import { and, asc, eq, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { duplicateError } from "@/db/errors";
+import { containsText } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -23,7 +24,7 @@ export const tagInputSchema = z.object({
 export type TagInput = z.infer<typeof tagInputSchema>;
 
 export async function listTags(params: PageRequest & { q: string }): Promise<Page<TagRow>> {
-  const where = params.q ? ilike(tag.name, `%${params.q}%`) : undefined;
+  const where = containsText(params.q, tag.name);
   const db = getDb();
   return readPage(
     params,

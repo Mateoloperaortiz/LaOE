@@ -1,6 +1,6 @@
 import { Cron } from "croner";
-import { sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import { enqueueEvent } from "@/db/tx";
 import { logger } from "@/shared/log";
 import type { ScheduleEntry } from "./schedule";
@@ -11,7 +11,7 @@ import type { ScheduleEntry } from "./schedule";
 export async function enqueueScheduled(entry: ScheduleEntry, now = new Date()): Promise<number> {
   const bucket = now.toISOString().slice(0, 16); // minuto
   return getDb().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`scheduler:${entry.name}`}))`);
+    await shortAdvisoryLock(tx, `scheduler:${entry.name}`);
     let enqueued = 0;
     for (const eventType of entry.events) {
       await enqueueEvent(tx, {

@@ -12,7 +12,7 @@ import { membership, person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import { todayKey } from "@/shared/lib/dates";
 import { currentTermCode, seedCommittee, seedMember, seedPerson, seedTerm } from "../factories";
-import { deliver, drainOutbox } from "../helpers/outbox";
+import { deliver } from "../helpers/outbox";
 import { rosterCsv } from "../helpers/roster";
 import { db, truncateAll } from "./db";
 

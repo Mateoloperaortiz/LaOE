@@ -92,13 +92,12 @@ export interface PublicPage {
 
 /** Páginas públicas y publicadas, para el sitemap. */
 export const listPublishedPublicPages = cache(
-  async (): Promise<Array<{ slug: string; updatedAt: Date }>> => {
-    return getDb()
+  async (): Promise<Array<{ slug: string; updatedAt: Date }>> =>
+    getDb()
       .select({ slug: page.slug, updatedAt: page.updatedAt })
       .from(page)
       .where(and(eq(page.audience, "PUBLIC"), eq(page.status, "PUBLISHED")))
-      .orderBy(asc(page.slug));
-  },
+      .orderBy(asc(page.slug)),
 );
 
 /** Página de audiencia pública por su slug, publicada o no; se comparte entre metadata y página. */

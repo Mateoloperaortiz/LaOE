@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import {
   type Page,
   type PageRequest,
@@ -130,9 +131,7 @@ export async function assignMentor(
 ): Promise<{ id: string }> {
   const { id: termId } = requireFound(await getCurrentTerm(), t("T-5013"));
   if (input.menteeId === input.mentorId) throw new DomainError(t("T-5011"));
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtext(${`mentorship:${input.mentorId}`}))`,
-  );
+  await shortAdvisoryLock(ctx.tx, `mentorship:${input.mentorId}`);
   if (!isNewcomer(await standingOf(ctx.tx, input.menteeId), termId)) {
     throw new DomainError(t("T-5010"));
   }

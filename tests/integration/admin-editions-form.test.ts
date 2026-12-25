@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { getResource } from "@/app/admin/_kit/registry";
 import { closeDb } from "@/db/client";
 import { t } from "@/shared/copy";

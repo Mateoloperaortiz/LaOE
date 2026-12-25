@@ -100,7 +100,7 @@ function House({ toggleTheme }: { toggleTheme: () => void }) {
   return (
     <MemberApp
       syncSports={syncSports}
-      key={member.email + "-" + member.hasConsent}
+      key={`${member.email}-${member.hasConsent}`}
       member={member}
       refreshMember={refresh}
       onSessionExpired={clearMember}

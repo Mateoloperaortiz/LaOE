@@ -209,8 +209,8 @@ export async function permanenceScreen(actor: Actor, url: URL): Promise<MobileSc
   const title = t("T-110");
   if (!loaded) return { title, subtitle: t("T-548"), sections: [] };
   const { terms, term, closed, view, committeeNames, personNames, history } = loaded;
-  const result = view?.result,
-    results = result?.results ?? [];
+  const result = view?.result;
+  const results = result?.results ?? [];
   const alerts = alertRows(actor, view?.notices ?? [], loaded.suspendedUntil, committeeNames);
   const sections: MobileSection[] = [
     {

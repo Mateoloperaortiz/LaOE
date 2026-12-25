@@ -69,9 +69,9 @@ const roles = {
   support: "Operación de soporte",
 } as const;
 async function reviewer(key: keyof typeof roles, previousTerm: string) {
-  const label = roles[key],
-    email = `${key.toLowerCase()}@junta.example`,
-    password = randomBytes(18).toString("base64url");
+  const label = roles[key];
+  const email = `${key.toLowerCase()}@junta.example`;
+  const password = randomBytes(18).toString("base64url");
   const id = await seedMember(email, {
     firstName: label,
     lastName: "de ensayo",
@@ -111,10 +111,10 @@ async function workCommittee(
 
 /** Actores y casos ficticios comunes al ensayo de la Junta y a su verificación. La base la crea el lanzador. */
 export async function prepareBoardScenarios() {
-  const day = dateKeyIn(APP_TIME_ZONE, new Date()),
-    year = Number(day.slice(0, 4)),
-    termCode = currentTermCode(),
-    termId = await seedTerm(termCode);
+  const day = dateKeyIn(APP_TIME_ZONE, new Date());
+  const year = Number(day.slice(0, 4));
+  const termCode = currentTermCode();
+  const termId = await seedTerm(termCode);
   const previous = termCode.endsWith("-2") ? `${year}-1` : `${year - 1}-2`;
   await seedConfig("privacy.policyVersion", TEST_POLICY_VERSION);
   const accounts: Array<Awaited<ReturnType<typeof reviewer>>> = [];
@@ -137,8 +137,8 @@ export async function prepareBoardScenarios() {
     await seedAppointment(who(key), termId, seat);
   }
   await seedPermission(who("support"), "ADMIN");
-  const slug = "comite-ensayo-junta",
-    committeeId = await seedCommittee(slug, "Comité de ensayo de la Junta");
+  const slug = "comite-ensayo-junta";
+  const committeeId = await seedCommittee(slug, "Comité de ensayo de la Junta");
   for (const [key, role] of [
     ["general", "GENERAL"],
     ["treasurer", "FINANCIERO"],
@@ -159,10 +159,10 @@ export async function prepareBoardScenarios() {
   await workCommittee(termId, "CAF", who("finance"), who("caf"));
   await workCommittee(termId, "CCM", who("communications"), who("ccm"));
   await workCommittee(termId, "CML", who("administrative"), who("cml"));
-  const startDay = addDays(day, 1),
-    endDay = addDays(startDay, 1);
-  const start = atHourIn(APP_TIME_ZONE, startDay, 10),
-    end = atHourIn(APP_TIME_ZONE, startDay, 11);
+  const startDay = addDays(day, 1);
+  const endDay = addDays(startDay, 1);
+  const start = atHourIn(APP_TIME_ZONE, startDay, 10);
+  const end = atHourIn(APP_TIME_ZONE, startDay, 11);
   for (const [key, slug, name] of [
     ["inventiva", "inventiva", "INVENTIVA"],
     ["dias", "dias-eafit", "DÍAS"],

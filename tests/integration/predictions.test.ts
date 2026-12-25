@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import { runCommand } from "@/db/tx";
 import { adjustPointsAs, balanceFor, cancelOccasionAs, myLeague } from "@/modules/participation";
 import { checkIn, pointEntry } from "@/modules/participation/schema";
@@ -33,7 +34,7 @@ import { truncateAll } from "./db";
 // tope lo fija Gestión Humana; pronostica quien registró su asistencia, hasta que el partido
 // empieza, con sus GH Points; se paga por bolsa, y el parley tiene su propia bolsa.
 
-const guard = (index: number) => tList("T-5149")[index] ?? "";
+const rejection = (index: number) => tList("T-5149")[index] ?? "";
 const HOUR = 3_600_000;
 
 async function setup() {
@@ -106,8 +107,8 @@ describe("quién maneja los pronósticos", () => {
     const f = await setup();
     const market = await marketWithOptions(f, "Resultado");
 
-    await expect(openMarketAs(f.leader, market.id)).rejects.toThrow(guard(6));
-    await expect(setMatchCapAs(f.leader, 20)).rejects.toThrow(guard(2));
+    await expect(openMarketAs(f.leader, market.id)).rejects.toThrow(rejection(6));
+    await expect(setMatchCapAs(f.leader, 20)).rejects.toThrow(rejection(2));
     await setMatchCapAs(f.gh, 20);
     expect(await getMatchCap()).toBe(20);
     await openMarketAs(f.leader, market.id);
@@ -117,14 +118,14 @@ describe("quién maneja los pronósticos", () => {
     const f = await setup();
     await expect(
       createMarketAs(f.gh, { occasionId: f.match, title: "Resultado", options: ["Sí", "No"] }),
-    ).rejects.toThrow(guard(0));
+    ).rejects.toThrow(rejection(0));
     const other = await seedOccasion(f.termId, { startsAt: new Date(Date.now() + HOUR) });
     await expect(
       createMarketAs(f.leader, { occasionId: other.id, title: "Resultado", options: ["Sí", "No"] }),
-    ).rejects.toThrow(guard(1));
+    ).rejects.toThrow(rejection(1));
     await expect(
       createMarketAs(f.leader, { occasionId: f.match, title: "Resultado", options: ["Sí", "Sí"] }),
-    ).rejects.toThrow(guard(4));
+    ).rejects.toThrow(rejection(4));
   });
 });
 
@@ -154,7 +155,7 @@ describe("pronosticar", () => {
         { personId: withoutAttendance, ip: null },
         { occasionId: f.match, stake: 5, picks: [pick] },
       ),
-    ).rejects.toThrow(guard(9));
+    ).rejects.toThrow(rejection(9));
 
     const broke = await seedMember("sin.saldo@eafit.edu.co");
     await giveGh(broke, f.termId, 3);
@@ -164,7 +165,7 @@ describe("pronosticar", () => {
         { personId: broke, ip: null },
         { occasionId: f.match, stake: 5, picks: [pick] },
       ),
-    ).rejects.toThrow(guard(12));
+    ).rejects.toThrow(rejection(12));
   });
 
   it("reparte la bolsa al registrar el resultado, y devuelve a quien ya no figura como asistente", async () => {
@@ -220,7 +221,7 @@ describe("pronosticar", () => {
         stake: 5,
         picks: [{ marketId: market.id, optionId: market.options[0] ?? "" }],
       }),
-    ).rejects.toThrow(guard(11));
+    ).rejects.toThrow(rejection(11));
   });
 });
 
@@ -262,7 +263,7 @@ describe("el parley", () => {
           { marketId: result.id, optionId: result.options[1] ?? "" },
         ],
       }),
-    ).rejects.toThrow(guard(10));
+    ).rejects.toThrow(rejection(10));
 
     await resolveAfterKickoff(f.leader.personId, result.id, result.options[0] ?? "");
     // Falta un pronóstico del parley: todavía nadie cobra.
@@ -371,7 +372,7 @@ describe("cancelar el partido", () => {
 
     // Otra vuelta del aviso, o cancelar a mano lo ya anulado, no devuelve dos veces.
     await expect(cancelOccasionAs(f.gh, f.match, "Otra vez")).rejects.toThrow();
-    await expect(cancelMarketAs(f.leader, result.id)).rejects.toThrow(guard(5));
+    await expect(cancelMarketAs(f.leader, result.id)).rejects.toThrow(rejection(5));
     await drainOutbox();
     expect(await balanceFor(beto.id, f.termId)).toBe(50);
     const refunds = await getDb()
@@ -426,9 +427,7 @@ describe("el tope por partido", () => {
 // los dos en cola. Si el segundo termina sin esperar al primero, nada los serializa.
 
 const retainPerson = (personId: string) =>
-  holdTransaction((tx) =>
-    tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`prediction:${personId}`}))`),
-  );
+  holdTransaction((tx) => shortAdvisoryLock(tx, `prediction:${personId}`));
 
 const retainTerm = (termId: string) =>
   holdTransaction((tx) => tx.execute(sql`select id from term where id = ${termId} for update`));

@@ -155,13 +155,14 @@ const publicColumns = {
 
 const isPublic = and(eq(event.audience, "PUBLIC"), eq(event.publicationStatus, "PUBLISHED"));
 
-export const listPublishedEvents = cache(async (): Promise<PublicEvent[]> => {
-  return getDb()
-    .select(publicColumns)
-    .from(event)
-    .where(isPublic)
-    .orderBy(asc(event.sortOrder), asc(event.name));
-});
+export const listPublishedEvents = cache(
+  async (): Promise<PublicEvent[]> =>
+    getDb()
+      .select(publicColumns)
+      .from(event)
+      .where(isPublic)
+      .orderBy(asc(event.sortOrder), asc(event.name)),
+);
 
 export const getPublishedEvent = cache(async (slug: string): Promise<PublicEvent | null> => {
   const [row] = await getDb()

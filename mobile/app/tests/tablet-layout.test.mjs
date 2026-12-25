@@ -59,7 +59,7 @@ test("el panel de lectura responde al área de la página y al tamaño del texto
 });
 
 test("las herramientas de sección y las filas conservan las acciones, el orden y los estados con datos", () => {
-  const link = (id) => ({ id, title: id, href: "/app/" + id });
+  const link = (id) => ({ id, title: id, href: `/app/${id}` });
   const filters = { id: "filters", rows: [link("todo")] };
   const messages = { id: "messages", rows: [link("a"), link("b"), link("c")] };
   assert.deepEqual(tabletTools({ sections: [filters, messages] }, "/app/avisos"), [filters]);

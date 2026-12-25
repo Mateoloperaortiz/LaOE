@@ -1,5 +1,6 @@
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import type { Executor } from "@/db/tx";
 import { getPeopleByIds, isOperative, personNameOf, socialVisibleIds } from "@/modules/people";
 import { addDays, atHourIn } from "@/shared/lib/dates-pure";
@@ -153,7 +154,7 @@ export async function closeLeagueWeek(now = new Date()): Promise<{ moved: number
 async function closeWeek(weekStart: string): Promise<{ moved: number }> {
   const previousWeek = addDays(weekStart, -7);
   return getDb().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`league-close:${weekStart}`}))`);
+    await shortAdvisoryLock(tx, `league-close:${weekStart}`);
     const rows = await tx
       .select({ personId: leagueStanding.personId, tier: leagueStanding.tier })
       .from(leagueStanding)

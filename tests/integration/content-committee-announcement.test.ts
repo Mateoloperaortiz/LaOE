@@ -13,7 +13,7 @@ import {
   getAnnouncement,
 } from "@/modules/content";
 import { committeeMembership } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { auditLog } from "@/modules/system/schema";
 import {
   seedCommittee,
   seedCommitteeMembership,

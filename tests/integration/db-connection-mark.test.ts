@@ -16,7 +16,7 @@ const DATABASE = "base_sintetica_c11";
 /** Un `ErrorResponse` del protocolo de PostgreSQL: severidad, SQLSTATE y mensaje. */
 function errorResponse(message: string): Buffer {
   const fields = Buffer.concat(
-    [`SFATAL`, `VFATAL`, `C08004`, `M${message}`].map((field) => Buffer.from(`${field}\0`)),
+    ["SFATAL", "VFATAL", "C08004", `M${message}`].map((field) => Buffer.from(`${field}\0`)),
   );
   const header = Buffer.alloc(5);
   header.write("E");

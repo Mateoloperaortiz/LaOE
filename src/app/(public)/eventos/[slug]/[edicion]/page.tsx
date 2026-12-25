@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { getEnv } from "@/env";
 import { excerpt, type MediaRef } from "@/modules/content";
 import { getPublishedEdition, type PublicEdition } from "@/modules/events";
 import { findOpenRegistrationForm, isRegistered } from "@/modules/forms";
@@ -11,6 +10,7 @@ import { CommitteeLogo } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { mediaUrl } from "@/shared/lib/media";
 import { pageMetadata } from "@/shared/lib/seo";
+import { siteUrl } from "@/shared/lib/site-url";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "../../../_ui/Afiche";
@@ -40,7 +40,7 @@ export async function generateMetadata({
 }
 
 function eventJsonLd(edition: PublicEdition, cover: MediaRef | null) {
-  const base = getEnv().APP_URL.replace(/\/$/, "");
+  const base = siteUrl();
   return {
     "@context": "https://schema.org",
     "@type": "Event",

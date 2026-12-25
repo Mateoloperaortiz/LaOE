@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
-import { getEnv } from "@/env";
 import { getTicket } from "@/modules/forms";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime, formatTime } from "@/shared/lib/dates";
+import { siteUrl } from "@/shared/lib/site-url";
 import { Afiche } from "../../_ui/Afiche";
 
 // La entrada propia de un inscrito (ADR-187): el enlace es el código, así que esta página no se
@@ -23,7 +23,7 @@ export default async function TicketPage({ params }: PageProps<"/entrada/[codigo
   if (!ticket) {
     notFound();
   }
-  const url = `${getEnv().APP_URL}/entrada/${code}`;
+  const url = siteUrl(`/entrada/${code}`);
   const qrSvg = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
   const [title, instructions] = tList("T-5024");
   return (

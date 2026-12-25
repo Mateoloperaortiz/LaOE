@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import type { ComponentProps, ReactNode } from "react";
 import { isDownloadPending } from "@/app/_lib/download";
-import { getEnv } from "@/env";
 import { getPreferences, listSubscriptionsFor } from "@/modules/comms";
 import {
   getOrCreateCalendarToken,
@@ -14,6 +13,7 @@ import { getPrivacyPolicyState, requireConfig } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { BarraTitulo } from "@/shared/brand";
 import { t, tLabels } from "@/shared/copy";
+import { siteUrl } from "@/shared/lib/site-url";
 import { DoneNotice } from "@/shared/ui/Notice";
 import { AccountDeletion } from "./_ui/AccountDeletion";
 import { Calendar } from "./_ui/Calendar";
@@ -64,7 +64,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/aju
   ]);
 
   const calendarUrl = canParticipate(actor.membershipStatus)
-    ? `${getEnv().APP_URL.replace(/\/$/, "")}/api/ics/mi-agenda.ics?t=${await getOrCreateCalendarToken(actor.personId)}`
+    ? siteUrl(`/api/ics/mi-agenda.ics?t=${await getOrCreateCalendarToken(actor.personId)}`)
     : null;
   const sectionLabels = tLabels("T-133", SECTION_IDS);
   const sections = SECTION_IDS.filter((id) => id !== "calendario" || calendarUrl !== null).map(

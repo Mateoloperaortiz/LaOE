@@ -254,7 +254,7 @@ describe("disponibilidad privada", () => {
     const personId = await seedMember("validacion@example.test");
     await seedConsent(personId);
     const actor = { personId, ip: null };
-    for (const slots of [[-1], [336], [1.5], ["18"], Array(337).fill(0)]) {
+    for (const slots of [[-1], [336], [1.5], ["18"], new Array(337).fill(0)]) {
       await expect(saveAvailabilityAs(actor, { termId, slots, revision: 0 })).rejects.toThrow();
     }
     await saveAvailabilityAs(actor, { termId, slots: [19, 18, 18], revision: 0 });
@@ -284,7 +284,7 @@ describe("disponibilidad privada", () => {
       ["2030-04-09"],
       ["2030-07-01"],
       ["2030-02-30"],
-      Array(15).fill("2030-04-11"),
+      new Array(15).fill("2030-04-11"),
     ]) {
       await expect(createMeetingPollAs(actor, { ...input, dates })).rejects.toThrow();
     }

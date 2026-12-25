@@ -11,10 +11,10 @@ import {
   max,
   or,
   type SQL,
-  sql,
 } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import { type Actor, type CommandContext, type Executor, runCommand, type Tx } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -63,9 +63,7 @@ export class SubscriptionTakenError extends DomainError {
 
 /** Los registros simultáneos de una persona hacen fila: así el tope de dispositivos no se pasa. */
 export async function lockPersonDevices(tx: Tx, personId: string): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`push-subscription:${personId}`}, 0))`,
-  );
+  await advisoryLock(tx, `push-subscription:${personId}`);
 }
 
 export async function reachedDeviceLimit(tx: Tx, personId: string): Promise<boolean> {

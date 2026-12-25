@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { advisoryLock } from "@/db/locks";
 import type { Tx } from "@/db/tx";
 import { lockOpenTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -10,12 +10,12 @@ import { DomainError } from "@/shared/lib/errors";
  * tampoco invierten A → B y B → A. Los escritores de una persona conservan su paralelismo.
  */
 export async function lockParticipationBatch(tx: Tx): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('participation-batch', 0))`);
+  await advisoryLock(tx, "participation-batch");
 }
 
 /** Serializa los premios de la persona: el cupo del día y su booster se deciden dentro de este candado. */
 export async function lockPersonRewards(tx: Tx, personId: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`reward:${personId}`}, 0))`);
+  await advisoryLock(tx, `reward:${personId}`);
 }
 
 /**

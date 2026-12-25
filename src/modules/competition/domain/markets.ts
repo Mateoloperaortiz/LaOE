@@ -1,5 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import { advisoryLock } from "@/db/locks";
 import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { getEnv } from "@/env";
@@ -47,9 +48,7 @@ async function optionsOf(ctx: CommandContext, marketId: string): Promise<string[
 
 /** El candado del saldo de un equipo. Va después del de la apuesta y antes del de la fila del equipo. */
 async function lockCredits(ctx: CommandContext, teamId: string): Promise<void> {
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`competition-credits:${teamId}`}, 0))`,
-  );
+  await advisoryLock(ctx.tx, `competition-credits:${teamId}`);
 }
 
 async function balance(ctx: CommandContext, competitionId: string, teamId: string) {

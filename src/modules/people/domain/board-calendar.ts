@@ -1,6 +1,7 @@
-import { and, asc, eq, gt, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import { writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -262,7 +263,7 @@ export async function pushBoardEvent(id: string): Promise<void> {
 
 async function pushInTransaction(id: string): Promise<void> {
   await getDb().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`board-calendar:${id}`}))`);
+    await shortAdvisoryLock(tx, `board-calendar:${id}`);
     const [row] = await tx
       .select()
       .from(boardCalendarEvent)

@@ -1,6 +1,7 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import type { Tx } from "@/db/tx";
 import { createRequestAs, decideRequestAs } from "@/modules/crm";
 import {
@@ -90,8 +91,7 @@ interface Case {
 }
 
 /** El consultivo de las inhabilidades, que los tres cambios de comités piden después de la membresía. */
-const atLeadershipLock = (tx: Tx, s: Scenario) =>
-  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`leadership:${s.member}`}, 0))`);
+const atLeadershipLock = (tx: Tx, s: Scenario) => advisoryLock(tx, `leadership:${s.member}`);
 
 /** La pertenencia a A3, que el nombramiento lee bajo candado después de la membresía. */
 const atOwnCommitteeMembership = (tx: Tx, s: Scenario) =>

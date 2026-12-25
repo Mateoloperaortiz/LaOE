@@ -1,6 +1,7 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import { requireFound } from "@/db/rows";
 import { type Actor, type Executor, enqueueEvent, runCommand, type Tx } from "@/db/tx";
 import { creativeUploadExpires } from "@/domain-events/comms";
@@ -177,7 +178,7 @@ export async function requestCreativeAs(
 
 /** Serializa los envíos de una misma pieza, que archivan en la misma clave. */
 function lockCreative(exec: Executor, id: string) {
-  return exec.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`creative:${id}`}, 0))`);
+  return advisoryLock(exec, `creative:${id}`);
 }
 
 /** Borra la copia de un envío que no se confirmó, salvo que otro envío del mismo id ya la use. */
