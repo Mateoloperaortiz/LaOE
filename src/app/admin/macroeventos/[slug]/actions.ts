@@ -6,7 +6,7 @@ import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { formChecked, formOptional, formText } from "@/app/_lib/form";
-import { getMacroeventEdition, listMacroevents, MACROEVENT_SLUGS } from "@/modules/events";
+import { getMacroevent, getMacroeventEdition, MACROEVENT_SLUGS } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import {
   addMacroeventDirectorAs,
@@ -146,7 +146,7 @@ export async function macroeventAction(form: FormData): Promise<void> {
   const parsed = inputSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) redirect("/admin/macroeventos");
   const input = parsed.data;
-  const event = (await listMacroevents()).find((item) => item.slug === input.slug);
+  const event = await getMacroevent(input.slug);
   const term = await getTerm(input.termId);
   if (!event || !term) redirect("/admin/macroeventos");
   const editionId = formText(form, "editionId");

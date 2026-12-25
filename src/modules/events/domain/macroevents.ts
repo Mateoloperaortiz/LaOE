@@ -13,6 +13,10 @@ export async function listMacroevents() {
   return rows.sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug));
 }
 
+export async function getMacroevent(slug: string) {
+  return (await listMacroevents()).find((row) => row.slug === slug) ?? null;
+}
+
 export async function getEventRef(id: string, exec: Executor = getDb()) {
   const [row] = await exec
     .select({ id: event.id, slug: event.slug, name: event.name })

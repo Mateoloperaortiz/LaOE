@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { TextField } from "@/app/admin/_kit/fields";
-import { listMacroevents } from "@/modules/events";
+import { getMacroevent } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import {
   GOVERNANCE_YEARS,
@@ -43,7 +43,7 @@ export default async function GovernancePage({
   await requireAdminActor("/admin/macroeventos");
   const { slug } = await params;
   const search = await searchParams;
-  const event = (await listMacroevents()).find((row) => row.slug === slug);
+  const event = await getMacroevent(slug);
   if (!event) notFound();
   const currentYear = Number(dateKeyIn(APP_TIME_ZONE, new Date()).slice(0, 4));
   const year = governanceYearSchema.safeParse(Number(single(search.year))).data ?? currentYear;
