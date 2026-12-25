@@ -91,8 +91,8 @@ describe("un error de socket que trae el destino como campos, sin `syscall`", ()
 });
 
 describe("los renglones `at …` de la traza", () => {
-  // La forma que le da Node, con un host que también es una carpeta de este archivo.
   it("quitar un host corto del mensaje no lo borra de las rutas de la traza", async () => {
+    // «unit» también es una carpeta de la ruta de este archivo.
     const error = hostNotFound("unit");
     const original = frames(error.stack);
     expect(original.some((line) => line.includes("/unit/log-connection-target.test.ts"))).toBe(
