@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TableHead } from "@/app/admin/_kit/table";
 import { requireAdminActor } from "@/modules/identity";
-import { getPeopleByIds } from "@/modules/people";
+import { getPeopleByIds, personNameOf } from "@/modules/people";
 import { type ImportJobRow, listImportJobs } from "@/modules/system";
 import { listAllTerms } from "@/modules/terms";
 import { Insignia } from "@/shared/brand";
@@ -94,9 +94,7 @@ export default async function ImportacionesPage() {
                     {formatDateTime(job.createdAt)}
                   </td>
                   <td data-label={columnas[6]} className="px-3 py-2">
-                    {job.createdById
-                      ? (people.get(job.createdById)?.fullName?.trim() ?? "")
-                      : t("T-515")}
+                    {job.createdById ? personNameOf(people, job.createdById) : t("T-515")}
                   </td>
                 </tr>
               ))}

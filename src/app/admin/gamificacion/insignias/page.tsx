@@ -71,7 +71,7 @@ export default async function InsigniasPage({
           <GrantBoosterForm
             termId={term.id}
             personId={persona}
-            name={people.get(persona)?.fullName?.trim()}
+            name={people.get(persona)?.fullName.trim()}
           />
         ) : null}
 

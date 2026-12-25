@@ -298,7 +298,7 @@ export function participantsSection({
                     {row.boosterKind ?? "—"}
                   </td>
                   <td data-label={columns[5]} className="py-2 pr-4">
-                    {deciders.get(row.participation.decidedById ?? "")?.fullName?.trim() ?? "—"}
+                    {deciders.get(row.participation.decidedById ?? "")?.fullName.trim() ?? "—"}
                   </td>
                   <td className="py-2">
                     <ParticipantActions participation={row.participation} kind={kind} back={back} />

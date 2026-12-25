@@ -47,7 +47,7 @@ export default async function AsambleasPage({ searchParams }: PageProps<"/admin/
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-637", { término: term.code })}</h1>
           <DoneNotice look="blue">
-            {savedId ? t("T-641", { nombre: saved?.fullName?.trim() ?? "" }) : null}
+            {savedId ? t("T-641", { nombre: saved?.fullName.trim() ?? "" }) : null}
           </DoneNotice>
           <ErrorNotice>{accion ? null : error}</ErrorNotice>
         </div>
