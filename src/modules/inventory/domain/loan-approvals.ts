@@ -22,17 +22,17 @@ import {
   inventoryReservation,
   inventoryReservationLine,
 } from "../schema";
-import { grantedSource, lockActors, repeatsDecision } from "./access";
+import { grantedSource, idInput, lockActors, repeatsDecision } from "./access";
 import { INVENTORY_SOURCE_KINDS, LOAN_PURPOSES } from "./types";
 
 const lineSchema = z.object({
-  itemId: z.string().min(1).max(160),
+  itemId: idInput,
   quantity: z.number().int().positive().max(10000),
 });
 const requestSchema = z.object({
   id: z.cuid2(),
   sourceKind: z.enum(INVENTORY_SOURCE_KINDS),
-  sourceId: z.string().min(1).max(160),
+  sourceId: idInput,
   purpose: z.enum(LOAN_PURPOSES),
   eventApprovalId: z.string().max(160).default(""),
   title: z.string().trim().min(2).max(180),

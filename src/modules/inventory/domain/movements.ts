@@ -14,31 +14,31 @@ import {
   inventoryReservationUnit,
   inventoryUnit,
 } from "../schema";
-import { assertNotAnonymized, lockManager, lockOperator } from "./access";
+import { assertNotAnonymized, idInput, lockManager, lockOperator } from "./access";
 import { outstanding } from "./availability-pure";
 import { type Item, lockItem, lockItems } from "./catalog";
 import { allocationsFor, unitsStillOut } from "./reads";
 import { assertCollector, lockReservation, reservationLines } from "./reservations";
 
 const checkoutSchema = z.object({
-  reservationId: z.string().min(1).max(160),
+  reservationId: idInput,
   requestId: z.string().min(8).max(160),
-  collectorId: z.string().min(1).max(160),
+  collectorId: idInput,
   barcodes: z.array(z.string().min(1).max(160)).min(1).max(10000),
 });
 export type CheckoutInput = z.input<typeof checkoutSchema>;
 const returnSchema = z.object({
-  reservationId: z.string().min(1).max(160),
+  reservationId: idInput,
   requestId: z.string().min(8).max(160),
   note: z.string().trim().max(2000).optional(),
   lines: z
     .array(
       z.object({
-        lineId: z.string().min(1).max(160),
+        lineId: idInput,
         quantity: z.number().int().min(1).max(10000),
         damagedQuantity: z.number().int().min(0).max(10000).default(0),
-        unitIds: z.array(z.string().min(1).max(160)).max(10000).default([]),
-        damagedUnitIds: z.array(z.string().min(1).max(160)).max(10000).default([]),
+        unitIds: z.array(idInput).max(10000).default([]),
+        damagedUnitIds: z.array(idInput).max(10000).default([]),
       }),
     )
     .min(1)
@@ -47,10 +47,10 @@ const returnSchema = z.object({
 export type ReturnInput = z.input<typeof returnSchema>;
 const writeOffSchema = z.object({
   requestId: z.string().min(8).max(160),
-  reservationId: z.string().min(1).max(160),
-  lineId: z.string().min(1).max(160),
+  reservationId: idInput,
+  lineId: idInput,
   quantity: z.number().int().min(1).max(10000),
-  unitIds: z.array(z.string().min(1).max(160)).max(10000).default([]),
+  unitIds: z.array(idInput).max(10000).default([]),
   reason: z.string().trim().min(5).max(2000),
 });
 export type WriteOffInput = z.input<typeof writeOffSchema>;

@@ -7,15 +7,15 @@ import { inventoryIncidentReferred } from "@/domain-events/inventory";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { inventoryIncident, inventoryReservation } from "../schema";
-import { assertNotAnonymized, lockManager, lockOperator } from "./access";
+import { assertNotAnonymized, idInput, lockManager, lockOperator } from "./access";
 
 const noteSchema = z.object({
-  reservationId: z.string().min(1).max(160),
+  reservationId: idInput,
   note: z.string().trim().min(5).max(2000),
 });
 export type RecordIncidentInput = z.input<typeof noteSchema>;
 const managementSchema = z.object({
-  incidentId: z.string().min(1).max(160),
+  incidentId: idInput,
   management: z.string().trim().min(5).max(4000),
   status: z.enum(["OPEN", "RESOLVED"]).optional(),
 });

@@ -1,4 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
 import { getDb } from "@/db/client";
 import type { Actor, CommandContext, Executor, Tx } from "@/db/tx";
 import {
@@ -17,6 +18,9 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { inventoryGrant } from "../schema";
 import type { InventoryContext, InventorySourceKind } from "./types";
+
+/** Un id que llega de un formulario. */
+export const idInput = z.string().min(1).max(160);
 
 export async function getInventoryContext(
   personId: string,

@@ -18,7 +18,7 @@ import {
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { inventorySpace, spaceBooking, spaceBookingRelease } from "../schema";
-import { lockActors, repeatsDecision } from "./access";
+import { idInput, lockActors, repeatsDecision } from "./access";
 import { INVENTORY_SOURCE_KINDS } from "./types";
 
 const path = "/app/coordinacion";
@@ -32,7 +32,7 @@ const bookingInput = z.object({
   id: z.cuid2(),
   spaceId: z.cuid2(),
   sourceKind: z.enum(INVENTORY_SOURCE_KINDS),
-  sourceId: z.string().min(1).max(160),
+  sourceId: idInput,
   startsAt: z.date(),
   endsAt: z.date(),
   purpose: z.string().trim().min(3).max(1000),
