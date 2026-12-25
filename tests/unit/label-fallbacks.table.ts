@@ -62,6 +62,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/admin/permanencia/cumplimiento/page.tsx": [1, 0, 0, 0],
   "src/app/admin/personas/[id]/_ui/ParticipationTab.tsx": [4, 0, 0, 0],
   "src/app/admin/personas/[id]/_ui/TimelineTab.tsx": [1, 0, 0, 0],
+  "src/app/admin/personas/[id]/_ui/person.ts": [0, 0, 0, 1],
   "src/app/admin/pipelines/[id]/page.tsx": [1, 0, 0, 0],
   "src/app/admin/sistema/importaciones/page.tsx": [2, 0, 0, 0],
   "src/app/admin/solicitudes/page.tsx": [0, 0, 0, 2],

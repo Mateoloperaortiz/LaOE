@@ -1,6 +1,6 @@
-import type { ActorPermission } from "@/modules/identity";
+import { type ActorPermission, PERMISSION_CODES } from "@/modules/identity";
 import { type CurrentCommittees, type Person360, partitionRoleHistory } from "@/modules/people";
-import { tList } from "@/shared/copy";
+import { tLabels } from "@/shared/copy";
 import type { Tab } from "./person-tabs";
 
 export type Person = Person360["person"];
@@ -32,13 +32,8 @@ export function permissionLabel(
   permission: ActorPermission,
   committeeNames: Map<string, string>,
 ): string {
-  const [admin, leader, board] = tList("T-289");
-  switch (permission.code) {
-    case "ADMIN":
-      return admin;
-    case "BOARD":
-      return board;
-    case "COMMITTEE_LEADER":
-      return `${leader} · ${committeeNames.get(permission.committeeId ?? "") ?? ""}`;
-  }
+  const label = tLabels("T-289", PERMISSION_CODES)[permission.code];
+  return permission.code === "COMMITTEE_LEADER"
+    ? `${label} · ${committeeNames.get(permission.committeeId ?? "") ?? ""}`
+    : label;
 }
