@@ -25,7 +25,7 @@ import {
 } from "./roster-parse-pure";
 
 /** Columnas sin las cuales una persona nueva no se puede crear (el correo siempre es obligatoria). */
-export const REQUIRED_FOR_NEW: readonly RosterColumn[] = [
+const REQUIRED_FOR_NEW: readonly RosterColumn[] = [
   "firstName",
   "lastName",
   "email",

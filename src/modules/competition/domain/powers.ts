@@ -79,7 +79,7 @@ async function activeGrants(ctx: CommandContext, competitionId: string, teamId?:
 // --- Reparto y entregas --------------------------------------------------------------------------
 
 const importPowersInputSchema = z.object({ text: z.string().max(MAX_POWERS_TEXT) });
-export type ImportPowersInput = z.input<typeof importPowersInputSchema>;
+type ImportPowersInput = z.input<typeof importPowersInputSchema>;
 
 export interface ImportPowersResult {
   saved: boolean;
@@ -122,7 +122,7 @@ const addPowerInputSchema = z.object({
   day: dayField,
   delivered: z.coerce.boolean().default(false),
 });
-export type AddPowerInput = z.input<typeof addPowerInputSchema>;
+type AddPowerInput = z.input<typeof addPowerInputSchema>;
 
 /** Suma una tarjeta a un equipo, para corregir el reparto sin volver a pegarlo. */
 export async function addPowerGrant(
@@ -169,7 +169,7 @@ const deliverPowersInputSchema = z.object({
   teamId: idField.optional(),
   grantId: idField.optional(),
 });
-export type DeliverPowersInput = z.input<typeof deliverPowersInputSchema>;
+type DeliverPowersInput = z.input<typeof deliverPowersInputSchema>;
 
 /** Marca entregadas las tarjetas de una jornada: de todos, de un equipo o una sola. Solo cambian las
  *  que estaban sin entregar, así que repetir la orden no cambia nada. */
@@ -211,7 +211,7 @@ export async function deliverPowerGrants(
 }
 
 const voidPowerInputSchema = z.object({ grantId: idField, reason: reasonField });
-export type VoidPowerInput = z.input<typeof voidPowerInputSchema>;
+type VoidPowerInput = z.input<typeof voidPowerInputSchema>;
 
 /** Anula una tarjeta mal asignada, con motivo. Una tarjeta usada no se anula: primero se revierte el
  *  uso. */
@@ -262,7 +262,7 @@ const declarePowerInputSchema = z.object({
   teamId: idField,
   power: z.enum(POWER_TYPES),
 });
-export type DeclarePowerInput = z.input<typeof declarePowerInputSchema>;
+type DeclarePowerInput = z.input<typeof declarePowerInputSchema>;
 
 /** La tarjeta entregada y sin usar más antigua de un equipo para ese poder y esa jornada. */
 async function lockAvailableGrant(
@@ -403,7 +403,7 @@ const revertPowerInputSchema = z.object({
   useId: idField,
   reason: z.string().trim().max(200).default(""),
 });
-export type RevertPowerInput = z.input<typeof revertPowerInputSchema>;
+type RevertPowerInput = z.input<typeof revertPowerInputSchema>;
 
 /** El motivo de una reversión: obligatorio si la base ya empezó. */
 function revertReason(raw: string, started: boolean): string {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { z } from "zod";
 import { mediaProcess } from "@/domain-events/content";
 import { cardCreated, requestDecided } from "@/domain-events/crm";
+import type { DomainEventDefinition } from "@/domain-events/define";
 import { submissionReceived } from "@/domain-events/forms";
 import { permissionGranted } from "@/domain-events/identity";
 import { checkinPartial, sudokuCompleted } from "@/domain-events/participation";
@@ -21,9 +23,11 @@ import {
   workGroupMembershipChanged,
 } from "@/domain-events/permanence";
 import {
-  summarizeEvent,
+  entryFor,
   TIMELINE_RULES,
+  type TimelineEntry,
   type TimelineLabels,
+  type TimelineLookup,
 } from "@/modules/crm/domain/timeline-pure";
 import { BOOSTER_KINDS } from "@/modules/participation/gamification-types";
 import { normalizePhone } from "@/modules/people/domain/person-pure";
@@ -59,6 +63,17 @@ const lookup = {
 };
 
 const person = { actorId: null, personId: "p" };
+
+/** La entrada que deja un evento: su payload pasa por el contrato y después por la regla de su tipo. */
+function summarizeEvent<Definition extends DomainEventDefinition>(
+  definition: Definition,
+  payload: z.input<Definition["schema"]>,
+  labels: TimelineLabels,
+  lookup: TimelineLookup,
+): TimelineEntry | null {
+  const rule = TIMELINE_RULES.find((item) => item.definition.type === definition.type);
+  return rule ? entryFor(rule, definition.schema.parse(payload), labels, lookup) : null;
+}
 
 describe("línea de tiempo", () => {
   it("conserva una presencia parcial como tal en la historia de la persona", () => {

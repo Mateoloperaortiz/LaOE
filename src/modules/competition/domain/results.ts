@@ -23,7 +23,7 @@ const resultInputSchema = z.object({
   outcome: z.enum(OUTCOMES),
   notes: z.string().trim().max(500).default(""),
 });
-export type ResultInput = z.input<typeof resultInputSchema>;
+type ResultInput = z.input<typeof resultInputSchema>;
 
 /** El enfrentamiento con su rotación y el tipo de base, bloqueado para escribir. Uno de otra
  *  competencia se responde como inexistente (ADR-072). */

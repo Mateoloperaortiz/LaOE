@@ -3,7 +3,7 @@ import type { MediaVariant, MediaVariants } from "../schema";
 
 // Reglas puras de medios (ADR-022, ADR-033): tipos y tamaños, claves del bucket, variantes.
 
-export const MEDIA_TYPES: Record<string, string> = {
+const MEDIA_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",

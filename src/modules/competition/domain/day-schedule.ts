@@ -33,7 +33,7 @@ const generateDayInputSchema = z.object({
   rotations: z.coerce.number().int().min(1).max(99),
   plannedMinutes: z.coerce.number().int().min(1).max(240),
 });
-export type GenerateDayInput = z.input<typeof generateDayInputSchema>;
+type GenerateDayInput = z.input<typeof generateDayInputSchema>;
 
 /** Las rotaciones de una jornada, en orden. */
 export async function dayRotations(ctx: CommandContext, competitionId: string, dayNumber: Day) {
@@ -206,7 +206,7 @@ const rotationMatchupsSchema = z.object({
     .max(99),
   confirmWarnings: z.coerce.boolean().default(false),
 });
-export type RotationMatchupsInput = z.input<typeof rotationMatchupsSchema>;
+type RotationMatchupsInput = z.input<typeof rotationMatchupsSchema>;
 
 export interface RotationMatchupsResult {
   saved: boolean;

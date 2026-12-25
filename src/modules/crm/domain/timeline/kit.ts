@@ -69,7 +69,7 @@ interface TimelineTools {
 
 export interface TimelineRule {
   readonly definition: DomainEventDefinition;
-  /** `payload` ya pasó por el contrato: lo valida `onEvent` en el job y `summarizeEvent` en las pruebas. */
+  /** `payload` ya pasó por el contrato: lo valida `onEvent`. */
   draft(payload: unknown, tools: TimelineTools): TimelineDraft | null;
 }
 
