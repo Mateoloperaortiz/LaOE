@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type Dispatch, type SetStateAction, useEffect, useId, useRef, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useId, useRef } from "react";
 import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
 import { APP_TIME_ZONE, atHourIn } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -19,7 +19,7 @@ import type {
 } from "../wordle-types";
 import { RewardTable } from "./GameParts";
 import { dayLabel, prizeLabel } from "./game-copy";
-import { useGameRequest, useNewDay } from "./use-game";
+import { useDailyGame } from "./use-game";
 
 const KEYS = ["QWERTYUIOP", "ASDFGHJKLÑ", "ZXCVBNM"];
 const ROWS = Array.from({ length: WORDLE_MAX_ATTEMPTS }, (_, index) => index);
@@ -307,24 +307,19 @@ type Props = {
 
 /** La partida del día y lo que se puede hacer con ella. */
 function useWordleGame({ initial, onStart, onGuess }: Props) {
-  const { busy, message, setMessage, retry, setRetry, pending, ask } =
-    useGameRequest<SubmitWordleInput>("T-1254");
-  const newDay = useNewDay(initial.nextAvailableAt, busy);
-  const [game, setGame] = useState(initial.game);
-  const [draft, setDraft] = useState("");
-  const [blocked, setBlocked] = useState(false);
-  const canPlay = initial.availability === "AVAILABLE" && !newDay && !blocked;
+  const today = useDailyGame<SubmitWordleInput, WordleGameView>(initial, "T-1254");
+  const { busy, ask, setMessage, retry, setRetry, game, draft, setDraft, canPlay } = today;
   const active = canPlay && game?.status === "IN_PROGRESS";
 
   function act(request?: SubmitWordleInput) {
     ask(async () => {
       const result = request ? await onGuess(request) : await onStart();
       setRetry(null);
-      if (result.game) setGame(result.game);
+      if (result.game) today.setGame(result.game);
       if (result.ok || result.reason === "STALE_ATTEMPT") setDraft("");
       if (!result.ok) {
         setMessage(t(ERROR_COPY[result.reason]));
-        if (BLOCKING.has(result.reason)) setBlocked(true);
+        if (BLOCKING.has(result.reason)) today.setBlocked(true);
       }
     }, request);
   }
@@ -341,20 +336,7 @@ function useWordleGame({ initial, onStart, onGuess }: Props) {
     });
   }
 
-  return {
-    message,
-    retry,
-    pending,
-    newDay,
-    blocked,
-    game,
-    canPlay,
-    active,
-    draft,
-    setDraft,
-    act,
-    submit,
-  };
+  return { ...today, active, act, submit };
 }
 
 export function Wordle(props: Props) {

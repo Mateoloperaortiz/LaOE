@@ -40,7 +40,7 @@ export function useGameRequest<Request>(lostCopy: ClientCopyCode) {
  * `true` cuando se acaba el día del juego. Al volver a la pestaña pide a la casa el estado actual.
  * Con `byClock` lo decide la hora, que se mira al vencer el temporizador y también al volver.
  */
-export function useNewDay(
+function useNewDay(
   nextAvailableAt: string,
   busy: RefObject<boolean>,
   { byClock = false } = {},
@@ -71,18 +71,40 @@ export function useNewDay(
   return newDay;
 }
 
-/**
- * La partida del tablero. Retoma la que quedó abierta en la casa y pregunta antes de seguirla
- * (`resuming`). `restore` va fuera del componente: es dependencia del efecto.
- */
-export function useLiveRun<Run extends { id: string }, Live extends { run: Run }>(
-  open: Run | null,
-  restore: (run: Run) => Live,
+/** La partida única del día, con lo que se va escribiendo y si todavía se puede jugar. */
+export function useDailyGame<Request, Game>(
+  initial: { game: Game | null; availability: string; nextAvailableAt: string },
+  lostCopy: ClientCopyCode,
+  options?: { byClock: boolean },
 ) {
+  const request = useGameRequest<Request>(lostCopy);
+  const newDay = useNewDay(initial.nextAvailableAt, request.busy, options);
+  const [game, setGame] = useState(initial.game);
+  const [draft, setDraft] = useState("");
+  const [blocked, setBlocked] = useState(false);
+  const canPlay = initial.availability === "AVAILABLE" && !blocked && !newDay;
+  return { ...request, newDay, game, setGame, draft, setDraft, blocked, setBlocked, canPlay };
+}
+
+/**
+ * La partida de un tablero (Sudoku y 2048). Retoma la que quedó abierta en la casa y pregunta antes
+ * de seguirla (`resuming`). `restore` va fuera del componente: es dependencia del efecto.
+ */
+export function useBoardGame<
+  Request,
+  Run extends { id: string },
+  Live extends { run: Run },
+  Finished,
+>(initial: { open: Run | null; credited: unknown }, restore: (run: Run) => Live) {
+  const { open } = initial;
+  const request = useGameRequest<Request>("T-2662");
   // Evita que un refresco del servidor reabra el aviso sobre la partida que se está jugando.
   const adopted = useRef<string | null>(null);
   const [live, setLive] = useState<Live | null>(null);
   const [resuming, setResuming] = useState(false);
+  const [done, setDone] = useState<Finished | null>(null);
+  const [announce, setAnnounce] = useState("");
+  const [creditedToday, setCreditedToday] = useState(initial.credited !== null);
 
   useEffect(() => {
     if (!open || adopted.current === open.id) return;
@@ -97,5 +119,18 @@ export function useLiveRun<Run extends { id: string }, Live extends { run: Run }
     setResuming(false);
   }
 
-  return { live, setLive, resuming, setResuming, startRun };
+  return {
+    ...request,
+    live,
+    setLive,
+    resuming,
+    setResuming,
+    startRun,
+    done,
+    setDone,
+    announce,
+    setAnnounce,
+    creditedToday,
+    setCreditedToday,
+  };
 }

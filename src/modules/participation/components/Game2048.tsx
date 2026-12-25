@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { type ClientCopyCode, t, tLabels, tList } from "@/shared/copy/client";
 import { ArrowDownIcon } from "@/shared/ui/icons/ArrowDownIcon";
 import { ArrowLeftIcon } from "@/shared/ui/icons/ArrowLeftIcon";
@@ -29,7 +29,7 @@ import { GameHeader, GameQuestion, GameRules } from "./GameParts";
 import { prizeLabel } from "./game-copy";
 import { game2048Finished, game2048ReleasedBy } from "./game2048-resume";
 import { clearStoredRun, readStoredRun, writeStoredRun } from "./stored-run";
-import { useGameRequest, useLiveRun } from "./use-game";
+import { useBoardGame } from "./use-game";
 
 // Tablero del 2048 (ADR-075). El juego corre entero en el navegador con el motor puro; al terminar
 // manda solo la lista de movimientos y el servidor la rejuega. Cada ficha lleva su número, así que
@@ -201,13 +201,12 @@ type Props = {
 /** La partida en curso y lo que se puede hacer con ella. */
 function useGame2048({ initial, onStart, onFinish }: Props) {
   const router = useRouter();
-  const { message, setMessage, retry, setRetry, pending, ask } =
-    useGameRequest<FinishGame2048Input>("T-2662");
-  const { live, setLive, resuming, setResuming, startRun } = useLiveRun(initial.open, openRun);
-  const [done, setDone] = useState<Game2048RunView | null>(null);
-  const [announce, setAnnounce] = useState("");
-  const [creditedToday, setCreditedToday] = useState(initial.credited !== null);
-  const playing = live !== null && !resuming && !done;
+  const board = useBoardGame<FinishGame2048Input, Game2048StartedView, Live, Game2048RunView>(
+    initial,
+    openRun,
+  );
+  const { ask, setMessage, live, setLive, setDone, setAnnounce } = board;
+  const playing = live !== null && !board.resuming && !board.done;
 
   function fail(reason: Game2048Denial) {
     setMessage(t(ERROR_COPY[reason]));
@@ -221,12 +220,12 @@ function useGame2048({ initial, onStart, onFinish }: Props) {
   function send(request: FinishGame2048Input) {
     ask(async () => {
       const result = await onFinish(request);
-      setRetry(null);
+      board.setRetry(null);
       if (!result.ok) return fail(result.reason);
       clearStoredRun(STORAGE);
       setLive(null);
       setDone(result.run);
-      if (result.run.points > 0) setCreditedToday(true);
+      if (result.run.points > 0) board.setCreditedToday(true);
       router.refresh();
     }, request);
   }
@@ -240,12 +239,12 @@ function useGame2048({ initial, onStart, onFinish }: Props) {
     ask(async () => {
       const result = await onStart({ requestId: crypto.randomUUID() });
       if (!result.ok) return fail(result.reason);
-      startRun(result.run);
+      board.startRun(result.run);
     });
   }
 
   function move(direction: Game2048Move) {
-    if (!live || !playing || pending || retry) return;
+    if (!live || !playing || board.pending || board.retry) return;
     const state = applyGame2048Move(live.state, direction);
     if (!state) return;
     const next = { ...live, state, moves: live.moves + direction };
@@ -259,28 +258,14 @@ function useGame2048({ initial, onStart, onFinish }: Props) {
   // Un tablero retomado que ya terminó no tiene jugada que lo cierre: se cierra acá (ADR-122).
   function keepGoing() {
     if (!live) return;
-    setResuming(false);
+    board.setResuming(false);
     if (game2048Finished(live.state)) {
       setAnnounce(closingText(live.state));
       finish(live);
     }
   }
 
-  return {
-    live,
-    resuming,
-    playing,
-    done,
-    creditedToday,
-    status: message || announce,
-    pending,
-    retry,
-    send,
-    finish,
-    begin,
-    move,
-    keepGoing,
-  };
+  return { ...board, playing, send, finish, begin, move, keepGoing };
 }
 
 export function Game2048(props: Props) {
@@ -311,7 +296,7 @@ export function Game2048(props: Props) {
       {game.playing ? <ArrowPad onMove={move} /> : null}
 
       <output aria-live="polite" className="block min-h-6 text-sm font-semibold">
-        {game.status}
+        {game.message || game.announce}
       </output>
 
       {done ? (

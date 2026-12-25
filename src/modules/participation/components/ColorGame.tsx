@@ -124,8 +124,8 @@ type Props = {
 /** La partida del día y los pedidos a la casa. */
 function useColorGame({ initial, onStart, onNextRound, onSubmit }: Props) {
   const router = useRouter();
-  const { message, setMessage, retry, setRetry, sending, pending, ask } =
-    useGameRequest<Request>("T-3519");
+  const house = useGameRequest<Request>("T-3519");
+  const { ask, setMessage, setRetry } = house;
   const heading = useRef<HTMLHeadingElement>(null);
   const previousPhase = useRef<string | null>(null);
   const requestedRefresh = useRef(false);
@@ -179,22 +179,9 @@ function useColorGame({ initial, onStart, onNextRound, onSubmit }: Props) {
     router.refresh();
   }
 
-  return {
-    heading,
-    run,
-    phase,
-    setWatched,
-    creditedToday,
-    blocked,
-    message,
-    retry,
-    sending,
-    pending,
-    /** Hoy se puede jugar y la casa no negó el último pedido. */
-    available: initial.availability === "AVAILABLE" && !blocked,
-    act,
-    refresh,
-  };
+  const available = initial.availability === "AVAILABLE" && !blocked;
+  const view = { heading, run, phase, setWatched, creditedToday, blocked, available };
+  return { ...house, ...view, act, refresh };
 }
 
 /** La pantalla de la fase en la que va la partida. */

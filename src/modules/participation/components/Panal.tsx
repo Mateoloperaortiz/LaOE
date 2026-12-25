@@ -26,7 +26,7 @@ import type {
 } from "../panal-types";
 import { dayLabel, prizeLabel } from "./game-copy";
 import styles from "./Panal.module.css";
-import { useGameRequest, useNewDay } from "./use-game";
+import { useDailyGame } from "./use-game";
 
 const ERROR_COPY: Record<PanalDenial, ClientCopyCode> = {
   INVALID_INPUT: "T-2756",
@@ -299,26 +299,21 @@ type Props = {
 
 /** La partida del día y lo que se puede hacer con ella. */
 function usePanalGame({ initial, onStart, onWord }: Props) {
-  const { busy, message, setMessage, retry, setRetry, pending, ask } =
-    useGameRequest<SubmitPanalInput>("T-2751");
-  const newDay = useNewDay(initial.nextAvailableAt, busy, { byClock: true });
-  const [game, setGame] = useState(initial.game);
-  const [draft, setDraft] = useState("");
-  const [blocked, setBlocked] = useState(false);
+  const today = useDailyGame<SubmitPanalInput, PanalGameView>(initial, "T-2751", { byClock: true });
+  const { busy, ask, setMessage, retry, setRetry, draft, setDraft, canPlay } = today;
   const { puzzle } = initial;
-  const current = latestGame(game, initial.game);
+  const current = latestGame(today.game, initial.game);
   const words = current?.words ?? [];
-  const canPlay = initial.availability === "AVAILABLE" && !blocked && !newDay;
   const active = canPlay && current !== null && !current.complete;
 
   function act(request?: SubmitPanalInput) {
     ask(async () => {
       const result = request ? await onWord(request) : await onStart(initial.day);
       setRetry(null);
-      if (result.game) setGame(result.game);
+      if (result.game) today.setGame(result.game);
       if (!result.ok) {
         setMessage(t(ERROR_COPY[result.reason]));
-        if (BLOCKING.has(result.reason)) setBlocked(true);
+        if (BLOCKING.has(result.reason)) today.setBlocked(true);
         return;
       }
       setDraft("");
@@ -339,22 +334,7 @@ function usePanalGame({ initial, onStart, onWord }: Props) {
     act({ gameId: current.id, word });
   }
 
-  return {
-    busy,
-    message,
-    retry,
-    pending,
-    newDay,
-    blocked,
-    current,
-    words,
-    canPlay,
-    active,
-    draft,
-    setDraft,
-    act,
-    submit,
-  };
+  return { ...today, current, words, active, act, submit };
 }
 
 export function Panal(props: Props) {
