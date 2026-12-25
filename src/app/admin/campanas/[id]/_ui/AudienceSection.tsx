@@ -29,9 +29,7 @@ function ScheduleForm({ campaign }: { campaign: Campaign }) {
           className={adminFieldClass}
         />
       </LabeledControl>
-      <AdminSubmitButton type="submit" className="boton-secundario">
-        {submitLabel}
-      </AdminSubmitButton>
+      <AdminSubmitButton className="boton-secundario">{submitLabel}</AdminSubmitButton>
     </RecordForm>
   );
 }
@@ -47,7 +45,7 @@ function ConfirmSend({ campaign, eligible }: { campaign: Campaign; eligible: num
         {t("T-1131", { plantilla: campaign.templateName, n: eligible })}
       </p>
       <div className="flex flex-wrap gap-3">
-        <AdminSubmitButton type="submit" className="boton-calido" disabled={eligible === 0}>
+        <AdminSubmitButton className="boton-calido" disabled={eligible === 0}>
           {t("T-1130")}
         </AdminSubmitButton>
         <Link href={`/admin/campanas/${campaign.id}`} className="boton-secundario">

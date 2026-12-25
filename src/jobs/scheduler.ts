@@ -12,16 +12,14 @@ export async function enqueueScheduled(entry: ScheduleEntry, now = new Date()): 
   const bucket = now.toISOString().slice(0, 16); // minuto
   return getDb().transaction(async (tx) => {
     await shortAdvisoryLock(tx, `scheduler:${entry.name}`);
-    let enqueued = 0;
     for (const eventType of entry.events) {
       await enqueueEvent(tx, {
         type: eventType,
         payload: { scheduled: entry.name, at: now.toISOString() },
         dedupeKey: `scheduled:${eventType}:${bucket}`,
       });
-      enqueued += 1;
     }
-    return enqueued;
+    return entry.events.length;
   });
 }
 

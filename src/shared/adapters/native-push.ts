@@ -23,7 +23,7 @@ export function nativePushConfigured(): Record<NativePlatform, boolean> {
   };
 }
 
-function appleToken() {
+function apnsToken() {
   if (appleAuth && appleAuth.until > Date.now()) return appleAuth.token;
   const env = getEnv();
   if (!env.APNS_KEY_BASE64 || !env.APNS_KEY_ID || !env.APNS_TEAM_ID)
@@ -65,7 +65,7 @@ async function sendToApple(
   pushType: "alert" | "liveactivity",
 ): Promise<PushOutcome> {
   const env = getEnv();
-  const auth = appleToken();
+  const auth = apnsToken();
   const live = pushType === "liveactivity";
   const origin =
     env.APNS_ENVIRONMENT === "production"

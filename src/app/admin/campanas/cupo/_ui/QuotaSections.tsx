@@ -32,15 +32,11 @@ export function ReserveSection({ status }: { status: QuotaStatus }) {
             className={adminFieldClass}
           />
         </LabeledControl>
-        <AdminSubmitButton type="submit" className="boton-secundario">
-          {submitLabel}
-        </AdminSubmitButton>
+        <AdminSubmitButton className="boton-secundario">{submitLabel}</AdminSubmitButton>
       </RecordForm>
       {status.reserveSetting !== null ? (
         <RecordForm action={resetReserveAction} className="self-start">
-          <AdminSubmitButton type="submit" className="boton-secundario">
-            {t("T-3242")}
-          </AdminSubmitButton>
+          <AdminSubmitButton className="boton-secundario">{t("T-3242")}</AdminSubmitButton>
         </RecordForm>
       ) : null}
     </CampaignCard>
@@ -62,9 +58,7 @@ export function CutSection({ cut }: { cut: QuotaStatus["cut"] }) {
           </p>
           <p className="max-w-prose text-sm text-tinta-suave">{t("T-3239")}</p>
           <RecordForm action={liftCutAction} className="self-start">
-            <AdminSubmitButton type="submit" className="boton-calido">
-              {t("T-3238")}
-            </AdminSubmitButton>
+            <AdminSubmitButton className="boton-calido">{t("T-3238")}</AdminSubmitButton>
           </RecordForm>
         </>
       ) : (

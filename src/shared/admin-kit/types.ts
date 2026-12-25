@@ -199,6 +199,11 @@ export const EXPORT_ROW_LIMIT = 10_000;
 /** Separador de los valores de un multiselect dentro de `FormState.values`. */
 export const MULTI_SEPARATOR = "\u001f";
 
+/** Lo elegido en un campo múltiple, desde el valor que lo lleva unido. */
+export function selectedValues(value: string): string[] {
+  return value ? value.split(MULTI_SEPARATOR) : [];
+}
+
 /** Convierte un FormData en un objeto plano según los campos: vacíos a undefined, checkbox a booleano, multiselect a lista. */
 export function formDataToInput(
   formData: FormData,
@@ -253,9 +258,7 @@ export function withLockedFormValues(
     result.delete(field.name);
     const value = storedValues[field.name] ?? "";
     if (field.type === "multiselect") {
-      for (const selected of value ? value.split(MULTI_SEPARATOR) : []) {
-        result.append(field.name, selected);
-      }
+      for (const selected of selectedValues(value)) result.append(field.name, selected);
     } else {
       result.set(field.name, value);
     }
@@ -291,9 +294,7 @@ export function storedFormData(
   for (const field of fields) {
     const value = storedValues[field.name] ?? "";
     if (field.type === "multiselect") {
-      for (const selected of value ? value.split(MULTI_SEPARATOR) : []) {
-        data.append(field.name, selected);
-      }
+      for (const selected of selectedValues(value)) data.append(field.name, selected);
     } else if (field.type === "checkbox") {
       if (value === "true" || value === "on") data.set(field.name, "on");
     } else {
