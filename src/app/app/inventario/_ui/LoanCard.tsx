@@ -1,6 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { t, tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { reserveAction } from "../actions";
 import type { MemberLoan } from "../member-inventory";
 import { LoanDetails } from "./LoanDetails";
@@ -15,11 +16,15 @@ export function LoanCard({ loan: { row, source, pending } }: { loan: MemberLoan 
       <LoanDetails row={row} />
       {source && pending.length > 0 && (
         <form action={reserveAction} className="grid min-w-0 grid-cols-1 gap-3">
-          <input type="hidden" name="requestKey" value={createId()} />
-          <input type="hidden" name="approvalId" value={row.id} />
-          <input type="hidden" name="source" value={source.value} />
-          <input type="hidden" name="startsAt" value={utcToBogotaInput(row.startsAt)} />
-          <input type="hidden" name="endsAt" value={utcToBogotaInput(row.endsAt)} />
+          <HiddenFields
+            values={{
+              requestKey: createId(),
+              approvalId: row.id,
+              source: source.value,
+              startsAt: utcToBogotaInput(row.startsAt),
+              endsAt: utcToBogotaInput(row.endsAt),
+            }}
+          />
           {pending.map((line) => (
             <label key={line.itemId} className="grid min-w-0 gap-1">
               {tList("T-5193")[6]} · {line.name}

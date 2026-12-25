@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { t, tLabels, tList } from "@/shared/copy/client";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import type { LoanSource } from "../member-inventory";
 
 const LOAN_PURPOSES = ["COMMITTEE_EVENT", "MACROEVENT", "OTHER", "EXCEPTION"] as const;
@@ -12,6 +13,15 @@ type Source = Omit<LoanSource, "delegates">;
 
 const fieldClass = "campo min-h-11 w-full min-w-0 max-w-full";
 const selectClass = `${fieldClass} truncate`;
+
+function LabeledInput({ label, ...input }: { label: string } & ComponentProps<"input">) {
+  return (
+    <label>
+      {label}
+      <input className={fieldClass} {...input} />
+    </label>
+  );
+}
 
 function Reservar({ count }: { count: number }) {
   const { pending } = useFormStatus();
@@ -44,8 +54,9 @@ function EventDates({
   if (purpose === "OTHER") {
     return (
       <>
-        <input type="hidden" name="eventStartsOn" value={startsAt.slice(0, 10)} />
-        <input type="hidden" name="eventEndsOn" value={endsAt.slice(0, 10)} />
+        <HiddenFields
+          values={{ eventStartsOn: startsAt.slice(0, 10), eventEndsOn: endsAt.slice(0, 10) }}
+        />
         <p>
           {labels[11]} · {endsAt.replace("T", " ")}
         </p>
@@ -54,28 +65,22 @@ function EventDates({
   }
   return (
     <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2" key={event?.id ?? purpose}>
-      <label>
-        {labels[8]}
-        <input
-          className={fieldClass}
-          name="eventStartsOn"
-          type="date"
-          readOnly={!!event}
-          defaultValue={event?.eventOn}
-          required
-        />
-      </label>
-      <label>
-        {labels[9]}
-        <input
-          className={fieldClass}
-          name="eventEndsOn"
-          type="date"
-          defaultValue={event?.eventOn}
-          min={event?.eventOn}
-          required
-        />
-      </label>
+      <LabeledInput
+        label={labels[8]}
+        name="eventStartsOn"
+        type="date"
+        readOnly={!!event}
+        defaultValue={event?.eventOn}
+        required
+      />
+      <LabeledInput
+        label={labels[9]}
+        name="eventEndsOn"
+        type="date"
+        defaultValue={event?.eventOn}
+        min={event?.eventOn}
+        required
+      />
     </div>
   );
 }
@@ -175,10 +180,7 @@ function LoanFields({
       {event ? (
         <input type="hidden" name="title" value={event.title} />
       ) : (
-        <label>
-          {t("T-335")}
-          <input className={fieldClass} name="title" required minLength={2} maxLength={180} />
-        </label>
+        <LabeledInput label={t("T-335")} name="title" required minLength={2} maxLength={180} />
       )}
       <EventDates purpose={purpose} event={event} startsAt={startsAt} endsAt={endsAt} />
       <label>
@@ -186,10 +188,7 @@ function LoanFields({
         <textarea className={fieldClass} name="minutes" required minLength={3} maxLength={6000} />
       </label>
       {purpose !== "OTHER" && (
-        <label>
-          {labels[14]}
-          <input className={fieldClass} name="lateReason" maxLength={2000} />
-        </label>
+        <LabeledInput label={labels[14]} name="lateReason" maxLength={2000} />
       )}
     </>
   );
@@ -212,8 +211,7 @@ function CartItem({
           {item.location} · {item.box} · {t("T-4309")}: {item.available}
         </p>
       </div>
-      <input type="hidden" name="itemId" value={item.id} />
-      <input type="hidden" name={`quantity-${item.id}`} value={value} />
+      <HiddenFields values={{ itemId: item.id, [`quantity-${item.id}`]: String(value) }} />
       <div className="flex shrink-0 items-center gap-1">
         <button
           type="button"
@@ -267,9 +265,7 @@ export function Carrito({
   const [one, other] = tList("T-5069");
   return (
     <form action={action} className="flex flex-col gap-4">
-      <input type="hidden" name="requestKey" value={requestKey} />
-      <input type="hidden" name="startsAt" value={startsAt} />
-      <input type="hidden" name="endsAt" value={endsAt} />
+      <HiddenFields values={{ requestKey, startsAt, endsAt }} />
       <LoanFields sources={sources} startsAt={startsAt} endsAt={endsAt} />
       <ul className="flex list-none flex-col gap-2 p-0">
         {items.map((item) => (

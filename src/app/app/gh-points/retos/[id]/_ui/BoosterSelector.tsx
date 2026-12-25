@@ -2,6 +2,7 @@ import { BOOSTER_KINDS, type BoosterView } from "@/modules/participation";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { setBoosterTargetAction } from "../../../boosters/actions";
 
@@ -36,9 +37,13 @@ export function BoosterSelector({
         </p>
       ) : null}
       <ActionForm action={setBoosterTargetAction} className="flex flex-wrap items-end gap-3">
-        <input type="hidden" name="target" value={`challenge:${challengeId}`} />
-        <input type="hidden" name="back" value={`/app/gh-points/retos/${challengeId}`} />
-        <input type="hidden" name="currentBoosterId" value={targeted?.id ?? ""} />
+        <HiddenFields
+          values={{
+            target: `challenge:${challengeId}`,
+            back: `/app/gh-points/retos/${challengeId}`,
+            currentBoosterId: targeted?.id ?? "",
+          }}
+        />
         <label className="flex flex-col gap-1 text-sm font-semibold">
           <select
             name="boosterId"

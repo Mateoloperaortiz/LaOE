@@ -53,52 +53,57 @@ export default async function EgresadosPage() {
             />
             <ul className="grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
               {group.entries.map((entry) => (
-                <li
-                  key={entry.personId}
-                  className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5"
-                >
-                  <div className="flex items-center gap-4">
-                    {entry.photoAssetId ? (
-                      // biome-ignore lint/performance/noImgElement: ADR-022, los bytes no atraviesan la app
-                      <img
-                        src={mediaUrl(entry.photoAssetId, 480)}
-                        alt={t("T-388", { nombre: entry.fullName })}
-                        width={64}
-                        height={64}
-                        loading="lazy"
-                        className="size-16 rounded-full object-cover"
-                      />
-                    ) : null}
-                    <div className="flex flex-col">
-                      <p className="text-display-md">{entry.fullName}</p>
-                      {entry.fromTermCode && entry.toTermCode ? (
-                        <p className="text-sm text-tinta-suave">
-                          {t("T-387", { desde: entry.fromTermCode, hasta: entry.toTermCode })}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-                  {entry.committees.length > 0 ? (
-                    <ul className="flex list-none flex-wrap gap-2 p-0">
-                      {entry.committees.map((item) => (
-                        <li key={item}>
-                          <Insignia fondo="sky">{item}</Insignia>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {entry.appointments.length > 0 ? (
-                    <div className="flex flex-col gap-1">
-                      <p className="eyebrow text-xs text-tinta-suave">{tList("T-443")[2]}</p>
-                      <RoleHistoryList entries={entry.roleHistory} />
-                    </div>
-                  ) : null}
-                </li>
+                <AlumniCard key={entry.personId} entry={entry} />
               ))}
             </ul>
           </section>
         ))
       )}
     </div>
+  );
+}
+
+type Alumni = Awaited<ReturnType<typeof listAlumniByYear>>[number]["entries"][number];
+
+function AlumniCard({ entry }: { entry: Alumni }) {
+  return (
+    <li className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">
+      <div className="flex items-center gap-4">
+        {entry.photoAssetId ? (
+          // biome-ignore lint/performance/noImgElement: ADR-022, los bytes no atraviesan la app
+          <img
+            src={mediaUrl(entry.photoAssetId, 480)}
+            alt={t("T-388", { nombre: entry.fullName })}
+            width={64}
+            height={64}
+            loading="lazy"
+            className="size-16 rounded-full object-cover"
+          />
+        ) : null}
+        <div className="flex flex-col">
+          <p className="text-display-md">{entry.fullName}</p>
+          {entry.fromTermCode && entry.toTermCode ? (
+            <p className="text-sm text-tinta-suave">
+              {t("T-387", { desde: entry.fromTermCode, hasta: entry.toTermCode })}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      {entry.committees.length > 0 ? (
+        <ul className="flex list-none flex-wrap gap-2 p-0">
+          {entry.committees.map((item) => (
+            <li key={item}>
+              <Insignia fondo="sky">{item}</Insignia>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {entry.appointments.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <p className="eyebrow text-xs text-tinta-suave">{tList("T-443")[2]}</p>
+          <RoleHistoryList entries={entry.roleHistory} />
+        </div>
+      ) : null}
+    </li>
   );
 }

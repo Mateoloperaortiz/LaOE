@@ -10,8 +10,28 @@ import { TextField } from "./_ui/fields";
 import { ResignationFields } from "./_ui/ResignationFields";
 import { TransferFields } from "./_ui/TransferFields";
 import { createRequestAction } from "./actions";
-import type { CauseOption, CommitteeOption, OccasionOption } from "./form-state";
+import type {
+  CauseOption,
+  CommitteeOption,
+  OccasionOption,
+  RequestActionState,
+} from "./form-state";
 import { useRequestAction } from "./use-request-action";
+
+/** Al volver con error, el foco va al primer campo inválido a la vista o, si no hay, al aviso. */
+function useErrorFocus(state: RequestActionState) {
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state.error) {
+      const invalid = Array.from(
+        formRef.current?.querySelectorAll<HTMLElement>('[aria-invalid="true"]:not(:disabled)') ??
+          [],
+      ).find((element) => element.getClientRects().length > 0);
+      (invalid ?? formRef.current?.querySelector<HTMLElement>('[role="alert"]'))?.focus();
+    }
+  }, [state]);
+  return formRef;
+}
 
 export function RequestForm({
   kind,
@@ -38,24 +58,14 @@ export function RequestForm({
   closeHref: string;
   successHref: string;
 }) {
-  const formRef = useRef<HTMLFormElement>(null);
   const { state, action, blocked, onSubmit } = useRequestAction(
     createRequestAction,
     successHref,
     t("T-1588"),
   );
+  const formRef = useErrorFocus(state);
   const errors = state.fieldErrors ?? {};
   const waiting = pendingNotice !== null;
-
-  useEffect(() => {
-    if (state.error) {
-      const invalid = Array.from(
-        formRef.current?.querySelectorAll<HTMLElement>('[aria-invalid="true"]:not(:disabled)') ??
-          [],
-      ).find((element) => element.getClientRects().length > 0);
-      (invalid ?? formRef.current?.querySelector<HTMLElement>('[role="alert"]'))?.focus();
-    }
-  }, [state]);
 
   return (
     <section

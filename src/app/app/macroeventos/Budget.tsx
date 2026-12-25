@@ -4,6 +4,8 @@ import { boardApprovalLabel } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { formatDay, todayKey } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { LabeledInput } from "./_ui/LabeledInput";
 import { editionFinanceAction } from "./actions";
 
 const [order, concept, price, reference, submit, orders, noOrders] = tList("T-6045");
@@ -16,13 +18,8 @@ function Decision({ id, kind }: { id: string; kind: "budget" | "purchase" }) {
   const [approve, reject, reason] = tList("T-6048");
   return (
     <form action={editionFinanceAction} className="grid gap-2">
-      <input type="hidden" name="operation" value="review" />
-      <input type="hidden" name="kind" value={kind} />
-      <input type="hidden" name="id" value={id} />
-      <label className="grid gap-1">
-        {reason}
-        <input name="note" className="campo w-full" maxLength={500} />
-      </label>
+      <HiddenFields values={{ operation: "review", kind, id }} />
+      <LabeledInput label={reason} name="note" maxLength={500} />
       <div className="flex flex-wrap gap-2">
         <button className="boton-primario" name="decision" value="APPROVED" type="submit">
           {approve}
@@ -62,12 +59,8 @@ function BudgetLine({ line }: { line: Budget["lines"][number] }) {
 function AuthorizationForm({ budgetId }: { budgetId: string }) {
   return (
     <form action={editionFinanceAction} className="grid gap-2">
-      <input type="hidden" name="operation" value="authorize" />
-      <input type="hidden" name="id" value={budgetId} />
-      <label className="grid gap-1">
-        {authorizedOn}
-        <input type="date" name="day" className="campo w-full" required max={todayKey()} />
-      </label>
+      <HiddenFields values={{ operation: "authorize", id: budgetId }} />
+      <LabeledInput label={authorizedOn} type="date" name="day" required max={todayKey()} />
       <button type="submit" className="boton-secundario justify-self-start">
         {record}
       </button>
@@ -78,9 +71,7 @@ function AuthorizationForm({ budgetId }: { budgetId: string }) {
 function PaymentForm({ item, editionId }: { item: Purchase; editionId: string }) {
   return (
     <form action={editionFinanceAction} className="flex flex-wrap items-end gap-2">
-      <input type="hidden" name="operation" value="pay" />
-      <input type="hidden" name="id" value={item.id} />
-      <input type="hidden" name="edition" value={editionId} />
+      <HiddenFields values={{ operation: "pay", id: item.id, edition: editionId }} />
       <label className="grid min-w-0 gap-1">
         {payDay}
         <input
@@ -135,10 +126,9 @@ function PurchaseForm({ row }: { row: Budget }) {
     <details>
       <summary className="cursor-pointer py-3 font-semibold text-enlace">{order}</summary>
       <form action={editionFinanceAction} className="grid gap-3">
-        <input type="hidden" name="operation" value="buy" />
-        <input type="hidden" name="edition" value={row.editionId} />
-        <input type="hidden" name="budget" value={row.id} />
-        <input type="hidden" name="id" value={createId()} />
+        <HiddenFields
+          values={{ operation: "buy", edition: row.editionId, budget: row.id, id: createId() }}
+        />
         <label className="grid gap-1">
           {tList("T-6043")[1]}
           <select name="line" className="campo w-full" required>
@@ -149,24 +139,9 @@ function PurchaseForm({ row }: { row: Budget }) {
             ))}
           </select>
         </label>
-        <label className="grid gap-1">
-          {concept}
-          <input name="title" className="campo w-full" required minLength={2} maxLength={160} />
-        </label>
-        <label className="grid gap-1">
-          {price}
-          <input name="amount" inputMode="decimal" className="campo w-full" required />
-        </label>
-        <label className="grid gap-1">
-          {reference}
-          <input
-            name="prerequest"
-            className="campo w-full"
-            required
-            minLength={2}
-            maxLength={140}
-          />
-        </label>
+        <LabeledInput label={concept} name="title" required minLength={2} maxLength={160} />
+        <LabeledInput label={price} name="amount" inputMode="decimal" required />
+        <LabeledInput label={reference} name="prerequest" required minLength={2} maxLength={140} />
         <button type="submit" className="boton-primario justify-self-start">
           {submit}
         </button>

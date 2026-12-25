@@ -43,6 +43,63 @@ function EstadoDeHoy({ estado }: { estado: Estado }) {
   return <Insignia fondo={fondos[estado]}>{tList("T-2623")[estado]}</Insignia>;
 }
 
+const CATALOGUE = [
+  { game: "WORDLE", href: "/app/juegos/wordle", name: "T-2626", summary: "T-2627" },
+  { game: "GAME2048", href: "/app/juegos/2048", name: "T-2628", summary: "T-2629" },
+  { game: "SUDOKU", href: "/app/juegos/sudoku", name: "T-2675", summary: "T-2676" },
+  { game: "PANAL", href: "/app/juegos/panal", name: "T-2722", summary: "T-2723" },
+] as const;
+
+function Catalogue({ states }: { states: Record<(typeof CATALOGUE)[number]["game"], Estado> }) {
+  return (
+    <section aria-labelledby="games-catalogue-title">
+      <h2 id="games-catalogue-title" className={styles.catalogueTitle}>
+        {t("T-3492")}
+      </h2>
+      <ul className={styles.catalogue}>
+        {CATALOGUE.map(({ game, href, name, summary }) => (
+          <li key={href}>
+            <Link href={href} className={styles.gameLink}>
+              <GamePreview game={game} />
+              <div className={styles.gameCopy}>
+                <h3 className={styles.gameName}>{t(name)}</h3>
+                <p className={styles.gameDescription}>{t(summary)}</p>
+                <EstadoDeHoy estado={states[game]} />
+              </div>
+              <ArrowRightIcon />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** El juego de color, destacado sobre el catálogo. */
+function ColorFeature({ state }: { state: Estado }) {
+  return (
+    <section className={styles.feature} aria-labelledby="color-feature-title" data-capa="marca">
+      <div>
+        <h2 id="color-feature-title" className={styles.featureQuestion}>
+          {t("T-3488")}
+        </h2>
+        <p className={styles.featureText}>{t("T-3489")}</p>
+        <Link href="/app/juegos/color" className={styles.featureAction}>
+          {t("T-3490")}
+          <ArrowRightIcon />
+        </Link>
+        <p className={styles.featureNote}>{t("T-3491")}</p>
+        <div className="mt-3">
+          <EstadoDeHoy estado={state} />
+        </div>
+      </div>
+      <div className={styles.featureArt}>
+        <GamePreview game="COLOR" featured />
+      </div>
+    </section>
+  );
+}
+
 export default async function JuegosPage({ searchParams }: PageProps<"/app/juegos">) {
   const actor = await requireActor("/app/juegos");
   const search = await searchParams;
@@ -60,36 +117,6 @@ export default async function JuegosPage({ searchParams }: PageProps<"/app/juego
     ? await Promise.all([getGamerProfile(actor.personId, term.id), getGamerLeaderboard(term.id)])
     : [null, []];
   const closed = Boolean(term?.pointsClosedAt) || term?.id !== current?.id;
-  const juegos = [
-    {
-      game: "WORDLE",
-      href: "/app/juegos/wordle",
-      nombre: t("T-2626"),
-      resumen: t("T-2627"),
-      estado: estadoDe(wordle, wordle.game?.status === "WON"),
-    },
-    {
-      game: "GAME2048",
-      href: "/app/juegos/2048",
-      nombre: t("T-2628"),
-      resumen: t("T-2629"),
-      estado: estadoDe(game2048, game2048.credited),
-    },
-    {
-      game: "SUDOKU",
-      href: "/app/juegos/sudoku",
-      nombre: t("T-2675"),
-      resumen: t("T-2676"),
-      estado: estadoDe(sudoku, sudoku.credited),
-    },
-    {
-      game: "PANAL",
-      href: "/app/juegos/panal",
-      nombre: t("T-2722"),
-      resumen: t("T-2723"),
-      estado: estadoDe(panal, panal.game?.points),
-    },
-  ] as const;
 
   return (
     <div className={styles.page}>
@@ -115,46 +142,16 @@ export default async function JuegosPage({ searchParams }: PageProps<"/app/juego
         </div>
       </header>
 
-      <section className={styles.feature} aria-labelledby="color-feature-title" data-capa="marca">
-        <div>
-          <h2 id="color-feature-title" className={styles.featureQuestion}>
-            {t("T-3488")}
-          </h2>
-          <p className={styles.featureText}>{t("T-3489")}</p>
-          <Link href="/app/juegos/color" className={styles.featureAction}>
-            {t("T-3490")}
-            <ArrowRightIcon />
-          </Link>
-          <p className={styles.featureNote}>{t("T-3491")}</p>
-          <div className="mt-3">
-            <EstadoDeHoy estado={estadoDe(color, color.credited)} />
-          </div>
-        </div>
-        <div className={styles.featureArt}>
-          <GamePreview game="COLOR" featured />
-        </div>
-      </section>
+      <ColorFeature state={estadoDe(color, color.credited)} />
 
-      <section aria-labelledby="games-catalogue-title">
-        <h2 id="games-catalogue-title" className={styles.catalogueTitle}>
-          {t("T-3492")}
-        </h2>
-        <ul className={styles.catalogue}>
-          {juegos.map((juego) => (
-            <li key={juego.href}>
-              <Link href={juego.href} className={styles.gameLink}>
-                <GamePreview game={juego.game} />
-                <div className={styles.gameCopy}>
-                  <h3 className={styles.gameName}>{juego.nombre}</h3>
-                  <p className={styles.gameDescription}>{juego.resumen}</p>
-                  <EstadoDeHoy estado={juego.estado} />
-                </div>
-                <ArrowRightIcon />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <Catalogue
+        states={{
+          WORDLE: estadoDe(wordle, wordle.game?.status === "WON"),
+          GAME2048: estadoDe(game2048, game2048.credited),
+          SUDOKU: estadoDe(sudoku, sudoku.credited),
+          PANAL: estadoDe(panal, panal.game?.points),
+        }}
+      />
 
       <div id="mas-gamer" className={styles.gamer}>
         {terms.length > 1 ? (

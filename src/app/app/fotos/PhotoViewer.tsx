@@ -135,6 +135,35 @@ export function usePhotoViewer() {
   };
 }
 
+/** Un `<dialog>` modal mientras `open`: al abrirse, la página de atrás deja de desplazarse. */
+function useModal(open: boolean) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const element = dialog.current;
+    const previousOverflow = document.body.style.overflow;
+    element?.showModal();
+    document.body.style.overflow = "hidden";
+    return () => {
+      element?.close();
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+  return dialog;
+}
+
+/** Si siguen llegando fotos, o si no llegaron. */
+function PageStatus({ paging, onRetry }: { paging: PhotoPaging | undefined; onRetry: () => void }) {
+  return (
+    <div className={styles.viewerPageStatus}>
+      <output aria-live="polite">
+        {paging?.loading ? t("T-3291") : paging?.failed ? t("T-3292") : null}
+      </output>
+      {paging?.failed ? <RetryButton onClick={onRetry} /> : null}
+    </div>
+  );
+}
+
 export function PhotoViewer({
   photos,
   title,
@@ -148,37 +177,24 @@ export function PhotoViewer({
   viewer: ReturnType<typeof usePhotoViewer>["viewer"];
   paging?: PhotoPaging;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const navigationRequest = useRef(0);
   const isOpen = viewer.state !== null;
   const index = viewer.state?.index ?? 0;
   const photo = photos[index];
-  useEffect(() => {
-    if (!isOpen) return;
-    const element = dialog.current;
-    const previousOverflow = document.body.style.overflow;
-    element?.showModal();
-    document.body.style.overflow = "hidden";
-    return () => {
-      element?.close();
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isOpen]);
+  const dialog = useModal(isOpen);
+  const navigationRequest = useRef(0);
   const move = (offset: number) => {
     const request = ++navigationRequest.current;
     const next = index + offset;
     if (next < 0) return;
-    if (next >= photos.length) {
-      if (paging?.hasMore && !paging.loading) {
-        void paging.loadMore().then((added) => {
-          if (added && request === navigationRequest.current && dialog.current?.open) {
-            viewer.onChange(next);
-          }
-        });
-      }
-      return;
+    if (next < photos.length) {
+      viewer.onChange(next);
+    } else if (paging?.hasMore && !paging.loading) {
+      void paging.loadMore().then((added) => {
+        if (added && request === navigationRequest.current && dialog.current?.open) {
+          viewer.onChange(next);
+        }
+      });
     }
-    viewer.onChange(next);
   };
   return (
     <dialog
@@ -229,12 +245,7 @@ export function PhotoViewer({
               onClick={() => move(1)}
             />
           </div>
-          <div className={styles.viewerPageStatus}>
-            <output aria-live="polite">
-              {paging?.loading ? t("T-3291") : paging?.failed ? t("T-3292") : null}
-            </output>
-            {paging?.failed ? <RetryButton onClick={() => move(1)} /> : null}
-          </div>
+          <PageStatus paging={paging} onRetry={() => move(1)} />
         </div>
       ) : null}
     </dialog>

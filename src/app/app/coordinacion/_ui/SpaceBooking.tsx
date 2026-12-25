@@ -8,6 +8,7 @@ import {
   revokeSpaceAction,
   withdrawSpaceAction,
 } from "../actions";
+import { LabeledText } from "./LabeledText";
 
 type Booking = Awaited<ReturnType<typeof spaceBookingsFor>>[number];
 
@@ -79,10 +80,7 @@ function BookingActions({
         {manager && (
           <form action={decideSpaceAction} className="grid gap-2">
             <input type="hidden" name="id" value={booking.id} />
-            <label>
-              {decisionNote}
-              <textarea className="campo w-full" name="note" maxLength={500} />
-            </label>
+            <LabeledText label={decisionNote} name="note" maxLength={500} />
             <div className="flex flex-wrap gap-2">
               <button type="submit" className="boton-primario" name="decision" value="APPROVED">
                 {approve}
@@ -105,10 +103,7 @@ function BookingActions({
       {manager && (
         <form action={revokeSpaceAction} className="grid gap-2">
           <input type="hidden" name="id" value={booking.id} />
-          <label>
-            {revokeNote}
-            <textarea className="campo w-full" name="note" required minLength={2} maxLength={500} />
-          </label>
+          <LabeledText label={revokeNote} name="note" required minLength={2} maxLength={500} />
           <button type="submit" className="boton-secundario justify-self-start">
             {revoke}
           </button>

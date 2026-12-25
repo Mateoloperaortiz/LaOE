@@ -22,7 +22,6 @@ import { PresenceStreak } from "@/modules/participation/components/PresenceStrea
 import { getMembershipRef, listCommitteesByIds } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
-import { Numeral } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { NoTerm } from "../_ui/NoTerm";
@@ -31,15 +30,16 @@ import { TermForm } from "../_ui/TermForm";
 import { Vacio } from "../_ui/Vacio";
 import { AssemblyList } from "./_ui/AssemblyList";
 import { GamesInvite } from "./_ui/GamesInvite";
+import { LevelCutoffs } from "./_ui/LevelCutoffs";
 import { Movements } from "./_ui/Movements";
 import { NextChallenge } from "./_ui/NextChallenge";
+import { PeopleRanking } from "./_ui/PeopleRanking";
 import { PointsSummary } from "./_ui/PointsSummary";
 import { Rankings } from "./_ui/Rankings";
 import { Rewards } from "./_ui/Rewards";
 import { CommitteePodium, type CommitteePodiumEntry } from "./CommitteePodium";
 import { markSeenAction } from "./coleccion/actions";
 import { committeeEntries } from "./committee-entries";
-import { pointLevelLabel } from "./point-labels";
 import { BOARDS } from "./point-routes";
 import { unseenCards } from "./unseen-cards";
 
@@ -143,17 +143,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
         />
       ) : null}
 
-      <details className="text-sm">
-        <summary className="cursor-pointer font-semibold">{t("T-3435")}</summary>
-        <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
-          {cutoffs.map((cutoff, index) => (
-            <div key={cutoff}>
-              <dt className="font-semibold">{pointLevelLabel(index)}</dt>
-              <dd className="text-tinta-suave">{t("T-3436", { n: cutoff })}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
+      <LevelCutoffs cutoffs={cutoffs} />
 
       {showNextChallenge ? <NextChallenge card={nextChallenge} /> : null}
 
@@ -175,26 +165,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
         ) : people.length === 0 ? (
           <Vacio texto={t("T-542")} elemento="bucle" color="text-oe-blue" />
         ) : (
-          <ol className="flex list-none flex-col gap-2 p-0">
-            {people.map(({ rank, total: points, row }) => {
-              const name = row.anonymized ? t("T-223") : row.name;
-              const mine = row.personId === actor.personId;
-              return (
-                <li
-                  key={`${rank}-${name}`}
-                  aria-current={mine ? "true" : undefined}
-                  className={`flex items-center gap-4 rounded-[var(--radius-cartel)] border border-borde p-3 ${mine ? "bg-oe-yellow-soft text-oe-navy" : "bg-fondo"}`}
-                >
-                  <Numeral
-                    valor={rank}
-                    className={`w-14 text-display-md ${mine ? "text-oe-navy" : "text-titulo"}`}
-                  />
-                  <span className="flex-1 text-lg font-semibold">{name}</span>
-                  <span className="font-semibold tabular-nums">{String(points)}</span>
-                </li>
-              );
-            })}
-          </ol>
+          <PeopleRanking people={people} personId={actor.personId} />
         )}
       </Rankings>
     </div>

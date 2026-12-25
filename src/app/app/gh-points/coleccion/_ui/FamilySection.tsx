@@ -4,6 +4,7 @@ import { Insignia, Progreso } from "@/shared/brand";
 import { type CopyCode, t, tList } from "@/shared/copy";
 import { formatDate, formatDay } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { badgeCondition } from "../../point-labels";
 import { setFeaturedAction } from "../actions";
 
@@ -74,9 +75,13 @@ function LevelStatus({
       </p>
       {achievement.historical ? <p className="text-sm text-tinta-suave">{t("T-2487")}</p> : null}
       <ActionForm action={setFeaturedAction}>
-        <input type="hidden" name="achievementId" value={achievement.id} />
-        <input type="hidden" name="back" value={back} />
-        <input type="hidden" name="featured" value={achievement.featuredPosition ? "0" : "1"} />
+        <HiddenFields
+          values={{
+            achievementId: achievement.id,
+            back,
+            featured: achievement.featuredPosition ? "0" : "1",
+          }}
+        />
         <button type="submit" className="boton-secundario text-sm">
           {achievement.featuredPosition ? t("T-2492") : t("T-2491")}
         </button>

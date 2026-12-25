@@ -1,6 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { tList } from "@/shared/copy";
 import { requestSpaceAction } from "../actions";
+import { LabeledText } from "./LabeledText";
 import type { Catalog } from "./SpaceCatalog";
 
 export function SpaceRequestForm({
@@ -45,10 +46,7 @@ export function SpaceRequestForm({
           <input className="campo block" type="datetime-local" required name="endsAt" />
         </label>
       </div>
-      <label>
-        {purpose}
-        <textarea className="campo w-full" required name="purpose" minLength={3} maxLength={1000} />
-      </label>
+      <LabeledText label={purpose} required name="purpose" minLength={3} maxLength={1000} />
       <button className="boton-primario justify-self-start" type="submit">
         {send}
       </button>

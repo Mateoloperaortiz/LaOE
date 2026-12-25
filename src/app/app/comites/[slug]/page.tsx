@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { canReadCreativeBoard } from "@/app/_authz/creative";
+import { BarSection } from "@/app/_ui/BarSection";
 import { listCommitteeAnnouncements } from "@/modules/content";
 import { listRecognitionsByPeople } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { listInternalRoster } from "@/modules/people";
-import { BarraTitulo, Cartel } from "@/shared/brand";
+import { Cartel } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -55,33 +56,15 @@ export default async function ComiteInternoPage({ params }: PageProps<"/app/comi
           : {})}
         {...(term ? { eyebrow: term.code } : {})}
       />
-      <section className="flex flex-col gap-4">
-        {committee.presentation ? (
-          <Markdown source={committee.presentation} className="max-w-prose" />
-        ) : (
-          <p className="max-w-prose text-lg">{t("T-310")}</p>
-        )}
-        {committee.contactUrl ? (
-          <a
-            href={committee.contactUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="boton-secundario self-start"
-          >
-            {t("T-024")}
-          </a>
-        ) : null}
-        {/* El muro es de quienes están en el comité este semestre (ADR-176). */}
-        {term && members.some((member) => member.personId === actor.personId) ? (
-          <Link href={`/app/comites/${slug}/muro`} className="boton-primario self-start">
-            {t("T-4967", { comité: committee.name })}
-          </Link>
-        ) : null}
-      </section>
-      <section aria-labelledby="cartelera-comite" className="flex flex-col gap-6">
-        <BarraTitulo color="naranja" className="self-start">
-          <span id="cartelera-comite">{t("T-701", { comité: committee.name })}</span>
-        </BarraTitulo>
+      <Presentation
+        committee={committee}
+        wall={term !== null && members.some((member) => member.personId === actor.personId)}
+      />
+      <BarSection
+        id="cartelera-comite"
+        color="naranja"
+        title={t("T-701", { comité: committee.name })}
+      >
         {announcements.length === 0 ? (
           <p className="text-tinta-suave">{t("T-702", { comité: committee.name })}</p>
         ) : (
@@ -101,11 +84,8 @@ export default async function ComiteInternoPage({ params }: PageProps<"/app/comi
             ))}
           </ul>
         )}
-      </section>
-      <section aria-labelledby="roster" className="flex flex-col gap-6">
-        <BarraTitulo color="amarillo" className="self-start">
-          <span id="roster">{t("T-383")}</span>
-        </BarraTitulo>
+      </BarSection>
+      <BarSection id="roster" color="amarillo" title={t("T-383")}>
         {members.length === 0 ? (
           <Vacio texto={t("T-384")} elemento="asterisco" color="text-oe-navy" />
         ) : (
@@ -124,10 +104,40 @@ export default async function ComiteInternoPage({ params }: PageProps<"/app/comi
             ))}
           </ul>
         )}
-      </section>
+      </BarSection>
       <Link href="/app/comites" className="self-start">
         {t("T-385")}
       </Link>
     </div>
+  );
+}
+
+type Roster = NonNullable<Awaited<ReturnType<typeof listInternalRoster>>>;
+
+function Presentation({ committee, wall }: { committee: Roster["committee"]; wall: boolean }) {
+  return (
+    <section className="flex flex-col gap-4">
+      {committee.presentation ? (
+        <Markdown source={committee.presentation} className="max-w-prose" />
+      ) : (
+        <p className="max-w-prose text-lg">{t("T-310")}</p>
+      )}
+      {committee.contactUrl ? (
+        <a
+          href={committee.contactUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="boton-secundario self-start"
+        >
+          {t("T-024")}
+        </a>
+      ) : null}
+      {/* El muro es de quienes están en el comité este semestre (ADR-176). */}
+      {wall ? (
+        <Link href={`/app/comites/${committee.slug}/muro`} className="boton-primario self-start">
+          {t("T-4967", { comité: committee.name })}
+        </Link>
+      ) : null}
+    </section>
   );
 }
