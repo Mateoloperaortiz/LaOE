@@ -1,5 +1,16 @@
 // Un bloque es media hora de un día, contado desde 0: `día * SLOTS_PER_DAY + media hora`.
 export const SLOTS_PER_DAY = 48;
+export const WEEK_SLOTS = 7 * SLOTS_PER_DAY;
+
+/** El minuto del día en que empieza el bloque. */
+export function minuteOf(slot: number): number {
+  return (slot % SLOTS_PER_DAY) * 30;
+}
+
+/** De media en media hora, con los dos extremos. */
+export function minutesBetween(start: number, end: number): number[] {
+  return Array.from({ length: (end - start) / 30 + 1 }, (_, index) => start + index * 30);
+}
 
 export function sortedSlots(slots: Iterable<number>): number[] {
   return [...new Set(slots)].sort((a, b) => a - b);

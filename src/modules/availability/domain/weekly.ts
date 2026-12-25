@@ -7,7 +7,7 @@ import { listAvailabilityPeople } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { weeklyAvailability } from "../schema";
-import { sortedSlots } from "../slots";
+import { sortedSlots, WEEK_SLOTS } from "../slots";
 import type { AvailabilityGroup } from "../types";
 import {
   availabilityContext,
@@ -15,13 +15,14 @@ import {
   lockOwnMembership,
   requireAvailabilityGroup,
   revisionInput,
+  slotsInput,
 } from "./access";
 import { compareAvailability } from "./comparison";
 import { listMeetingPolls } from "./polls";
 
 const weeklyInput = z.object({
   termId: z.string().min(1).max(100),
-  slots: z.array(z.number().int().min(0).max(335)).max(336),
+  slots: slotsInput(WEEK_SLOTS),
   revision: revisionInput,
 });
 
@@ -65,7 +66,7 @@ export async function getAvailabilityAs(
         term: term ? { id: term.id, code: term.code, endsOn: term.endsOn } : null,
         own: own ?? null,
         groups: groups.map(({ personIds: _personIds, ...group }) => group),
-        comparison: selected ? compareAvailability(people, responses, 336) : null,
+        comparison: selected ? compareAvailability(people, responses, WEEK_SLOTS) : null,
         polls: selected && term ? await listMeetingPolls(tx, term.id, selected) : [],
         canCreate: member.status !== "ON_LEAVE",
       };
