@@ -11,7 +11,7 @@ import { type FieldDefinition, INPUT_TYPES } from "./types";
 // Enter guarda con el mismo `update` del recurso y Esc cancela. Lo que se ve fuera de edición es la
 // celda de siempre, que llega ya renderizada del servidor.
 
-export type InlineState = { ok: boolean; message: string | null; at: number };
+export type InlineState = { ok: boolean; message: string | null };
 
 type Props = {
   resourceKey: string;
@@ -38,21 +38,22 @@ export function InlineEditCell({
   const [draft, setDraft] = useState(value);
   const [state, formAction, pending] = useGuardedActionState(
     action,
-    { ok: false, message: null, at: 0 },
-    ({ previous, message }) => ({ ...previous, ok: false, message, at: Date.now() }),
+    { ok: false, message: null },
+    ({ message }) => ({ ok: false, message }),
   );
   const trigger = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
   const input = useRef<HTMLInputElement & HTMLSelectElement>(null);
   const [editLabel, saveLabel, cancelLabel] = tList("T-4903");
 
   useEffect(() => {
-    if (state.ok && state.at > 0) {
-      setEditing(false);
-      trigger.current?.focus();
-    }
+    if (state.ok) setEditing(false);
   }, [state]);
+  // Al abrir, el foco va al campo; al cerrar, vuelve al lápiz, que recién entonces está montado.
   useEffect(() => {
     if (editing) input.current?.focus();
+    else if (wasEditing.current) trigger.current?.focus();
+    wasEditing.current = editing;
   }, [editing]);
 
   if (!editing) {
@@ -75,10 +76,7 @@ export function InlineEditCell({
       </span>
     );
   }
-  const cancel = () => {
-    setEditing(false);
-    window.setTimeout(() => trigger.current?.focus(), 0);
-  };
+  const cancel = () => setEditing(false);
   return (
     <form
       action={formAction}

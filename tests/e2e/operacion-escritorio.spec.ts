@@ -165,6 +165,7 @@ test("una etiqueta se renombra en la celda, con Enter, y queda guardada", async 
   await field.fill("e2e-Escritorio celda nueva");
   await field.press("Enter");
   await expect(table.getByRole("button", { name: save, exact: true })).toBeHidden();
+  await expect(table.getByRole("button", { name: `${edit}: ${tagName}` })).toBeFocused();
   await expect
     .poll(async () => {
       const [row] = await getDb().select({ name: tag.name }).from(tag).where(eq(tag.id, id));

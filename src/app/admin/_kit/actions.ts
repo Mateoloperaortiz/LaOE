@@ -162,16 +162,15 @@ export async function inlineEditAction(
     redirect("/admin");
   }
   const actor = await requireResourceActor(resource, returnTo);
-  const at = Date.now();
   const fields = await resourceFields(resource);
   const field = fields.find((item) => item.name === fieldName);
   const declared = Object.values(resource.inlineEdit ?? {}).includes(fieldName);
   if (!field || !declared || !isInlineField(field)) {
-    return { ok: false, message: t("T-4904"), at };
+    return { ok: false, message: t("T-4904") };
   }
   const existing = await resource.get(id);
   if (!existing) {
-    return { ok: false, message: t("T-032"), at };
+    return { ok: false, message: t("T-032") };
   }
   const submitted = storedFormData(fields, resource.toFormValues(existing));
   submitted.set(field.name, formRaw(formData, "value"));
@@ -180,15 +179,15 @@ export async function inlineEditAction(
     const issue =
       parsed.error.issues.find((item) => String(item.path[0] ?? "") === field.name) ??
       parsed.error.issues[0];
-    return { ok: false, message: issue?.message ?? t("T-260"), at };
+    return { ok: false, message: issue?.message ?? t("T-260") };
   }
   try {
     await resource.update(await actorContext(actor), id, parsed.data);
   } catch (error) {
-    return { ok: false, message: rejectionMessage(error), at };
+    return { ok: false, message: rejectionMessage(error) };
   }
   revalidateReturn(returnTo);
-  return { ok: true, message: null, at };
+  return { ok: true, message: null };
 }
 
 /** Las rutas de tabla que se guardan como vista: las del admin. */
