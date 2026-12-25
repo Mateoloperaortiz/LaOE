@@ -14,11 +14,12 @@ import {
   teamLabel,
 } from "@/modules/competition";
 import { ImportJury } from "@/modules/competition/components/ImportJury";
-import { AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
+import { AdminField } from "@/shared/admin-kit/AdminFields";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { inputClass } from "@/shared/ui/field-class";
 import { importJuryAction } from "../actions";
 import {
   activeTeams,
@@ -249,7 +250,7 @@ function DirectPoints({
                 id={`extra-${extra.id}-${team.id}`}
                 name="total"
                 type="number"
-                className={`${adminFieldClass} w-32`}
+                className={`${inputClass} w-32`}
                 defaultValue={extra.totals.get(team.id) ?? 0}
               />
             </AdminField>
@@ -311,7 +312,7 @@ export function Extras({
       >
         <TextField id="extra-name" label={extraNameLabel} name="name" required maxLength={80} />
         <AdminField id="extra-day" label={extraDayLabel}>
-          <DaySelect id="extra-day" className={`${adminFieldClass} w-28`} />
+          <DaySelect id="extra-day" className={`${inputClass} w-28`} />
         </AdminField>
         <SelectField
           id="extra-kind"
@@ -336,7 +337,7 @@ export function Extras({
           options={teamOptions(active)}
         />
         <AdminField id="adj-day" label={dayLabel}>
-          <DaySelect id="adj-day" className={adminFieldClass} />
+          <DaySelect id="adj-day" className={inputClass} />
         </AdminField>
         <TextField id="adj-points" label={pointsLabel} name="points" type="number" required />
         <TextField id="adj-reason" label={reasonLabel} name="reason" required maxLength={200} />

@@ -1,4 +1,5 @@
 import type { FormField } from "@/modules/forms";
+import { inputClass as fieldClass } from "@/shared/ui/field-class";
 import { answerFieldName } from "../form-data";
 
 // Campos tipados de un formulario propio, pintados en el servidor con controles nativos (sin JS):
@@ -10,9 +11,6 @@ interface FieldLabels {
   /** Extremos de una calificación de 1 a 5 ("Muy mal · Excelente"). */
   rating?: [string, string];
 }
-
-const defaultInputClass =
-  "w-full rounded-xl border border-borde bg-fondo px-3 py-2 text-base text-tinta focus:outline-none focus:ring-2 focus:ring-oe-blue";
 
 function RatingScale({
   id,
@@ -255,7 +253,7 @@ export function FormFields({
   values = {},
   errors = {},
   labels,
-  inputClass = defaultInputClass,
+  inputClass = fieldClass,
 }: {
   fields: FormField[];
   values?: Record<string, unknown>;

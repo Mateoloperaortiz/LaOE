@@ -18,9 +18,6 @@ interface SurveyFormProps {
   closed: Record<Exclude<SurveyFormState["state"], "OPEN">, string>;
 }
 
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-base text-tinta focus:border-titulo focus:outline-none";
-
 export function SurveyForm(props: SurveyFormProps) {
   const [state, action, pending] = useGuardedActionState<SurveyFormState, FormData>(
     answerSurveyAction,
@@ -68,7 +65,6 @@ export function SurveyForm(props: SurveyFormProps) {
           dateHelp: t("T-871"),
           rating: tList("T-1102"),
         }}
-        inputClass={inputClass}
       />
       <button type="submit" className="boton-calido self-start" disabled={pending}>
         {t("T-1097")}

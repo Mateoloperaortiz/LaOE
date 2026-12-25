@@ -3,8 +3,8 @@ import { t } from "@/shared/copy/client";
 
 type FieldProps = { id: string; errorId: string; label: string; error: string | null };
 
-const inputClass =
-  "rounded-xl border-2 border-borde bg-fondo px-4 py-3 text-lg text-tinta focus:border-titulo focus:outline-none";
+// El marco pone el tamaño de la letra; de `text-lg` queda el interlineado, que da el alto.
+const inputClass = "px-4 py-3 text-lg";
 
 function SignInField({
   id,

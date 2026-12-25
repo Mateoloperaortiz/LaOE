@@ -1,8 +1,8 @@
 import { withQuery } from "@/app/_lib/search";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { CompanionAssignments } from "@/modules/finance";
-import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
+import { inputClass } from "@/shared/ui/field-class";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { QUOTES_PATH } from "./access";
 import { assignCompanionAction } from "./actions";
@@ -29,7 +29,7 @@ export function Companions({ assignments }: { assignments: CompanionAssignments 
               name="personId"
               id={`caf-${c.id}`}
               defaultValue={c.companionId}
-              className={adminFieldClass}
+              className={inputClass}
             >
               <option value="">{none}</option>
               {assignments.companions.map((member) => (

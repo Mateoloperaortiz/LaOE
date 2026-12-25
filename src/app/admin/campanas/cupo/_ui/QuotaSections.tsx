@@ -1,9 +1,9 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { CampaignQuotaStatus } from "@/modules/comms";
 import { quotaProviderLabel, quotaReasonLabel } from "@/modules/comms/admin";
-import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { inputClass } from "@/shared/ui/field-class";
 import { LabeledControl } from "@/shared/ui/LabeledField";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { CampaignCard } from "../../_ui/CampaignCard";
@@ -27,7 +27,7 @@ export function ReserveSection({ status }: { status: CampaignQuotaStatus }) {
             step={1}
             required
             defaultValue={status.reserveSetting ?? status.daily?.reserve ?? ""}
-            className={adminFieldClass}
+            className={inputClass}
           />
         </LabeledControl>
         <SubmitButton className="boton-secundario">{submitLabel}</SubmitButton>

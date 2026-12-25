@@ -1,12 +1,7 @@
 import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 
-/** El control que va dentro de un `AdminField` o de un formulario plano del admin. */
-export const adminFieldClass =
-  "w-full min-w-0 rounded-lg border border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none focus-visible:ring-2 focus-visible:ring-titulo/20";
-
-/** Los controles de `ResourceForm`; los formularios escritos a mano usan `adminFieldClass`. */
-export const resourceInputClass =
-  "admin-input w-full min-w-0 rounded-xl border border-borde bg-fondo px-3 py-2.5 text-tinta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-titulo aria-[invalid=true]:border-oe-orange disabled:opacity-60";
+/** Los controles de `ResourceForm`; los formularios escritos a mano usan `inputClass`. */
+export const resourceInputClass = "admin-input w-full px-3 py-2.5 text-tinta";
 
 export function AdminField({
   id,

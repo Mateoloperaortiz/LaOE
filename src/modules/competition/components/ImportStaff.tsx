@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy/client";
 import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { inputClass } from "@/shared/ui/field-class";
 import { SheetErrors, SheetField, SheetHelp, useSheetAction } from "./SheetFields";
 
 // Cargar el personal de una jornada desde la hoja del GAP (ADR-101): se pega, se revisa y se guarda.
@@ -129,7 +129,7 @@ function StaffForm({
           name="day"
           defaultValue={state.day}
           onChange={() => setDirty(true)}
-          className={adminFieldClass}
+          className={inputClass}
         >
           {tList("T-3048").map((label, index) => (
             <option key={label} value={String(index + 1)}>

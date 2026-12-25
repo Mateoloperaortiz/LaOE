@@ -109,7 +109,7 @@ function FilterFields({
             id={`${id}-${filter.key}`}
             name={filter.key}
             defaultValue={values[filter.key] ?? ""}
-            className="admin-input min-h-11 w-full min-w-0 rounded-xl border border-borde bg-fondo px-3 py-2 text-tinta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-titulo"
+            className="admin-input w-full px-3 py-2 text-tinta"
           >
             <option value="">{t("T-1434")}</option>
             {filter.options.map((option) => (
@@ -165,7 +165,7 @@ export function ResourceToolbar({
             type="search"
             defaultValue={q}
             placeholder={t("T-250")}
-            className="admin-input min-w-0 flex-1 rounded-control border border-linea bg-superficie px-3 py-2 text-tinta placeholder:text-tinta-secundaria"
+            className="admin-input min-w-0 flex-1 px-3 py-2 text-tinta placeholder:text-tinta-secundaria"
           />
           <button type="submit" className="boton-secundario">
             {t("T-250")}

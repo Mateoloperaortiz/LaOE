@@ -2,6 +2,7 @@ import type { SearchParams } from "@/app/_lib/search";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
 
 // Lo común de los listados que se llenan subiendo archivos: documentos y medios.
 
@@ -60,13 +61,7 @@ export function LibrarySearch({
         <label htmlFor={id} className="text-sm font-semibold">
           {label}
         </label>
-        <input
-          id={id}
-          name="q"
-          type="search"
-          defaultValue={q}
-          className="w-full rounded-xl border border-borde bg-fondo px-3 py-2"
-        />
+        <input id={id} name="q" type="search" defaultValue={q} className={inputClass} />
       </div>
       <button type="submit" className="boton-secundario">
         {t("T-250")}

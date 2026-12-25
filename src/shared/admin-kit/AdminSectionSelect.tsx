@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId } from "react";
 import { preservePageScroll } from "@/shared/lib/navigation-scroll";
+import { inputClass } from "@/shared/ui/field-class";
 
 export function AdminSectionSelect({
   label,
@@ -28,7 +29,7 @@ export function AdminSectionSelect({
               scroll: !preservePageScroll(href, window.location.pathname, window.location.origin),
             });
         }}
-        className="min-h-11 w-full rounded-lg border border-borde bg-fondo px-3 py-2"
+        className={inputClass}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>

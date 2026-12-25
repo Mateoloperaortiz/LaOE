@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
+import { AdminField } from "@/shared/admin-kit/AdminFields";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
@@ -18,7 +18,7 @@ export function TextField({
 }: FieldProps & Omit<ComponentProps<"input">, "className">) {
   return (
     <AdminField id={id} label={label} help={help}>
-      <input id={id} {...input} className={adminFieldClass} />
+      <input id={id} {...input} className={inputClass} />
     </AdminField>
   );
 }
@@ -31,7 +31,7 @@ export function TextAreaField({
 }: FieldProps & Omit<ComponentProps<"textarea">, "className">) {
   return (
     <AdminField id={id} label={label} help={help}>
-      <textarea id={id} {...textarea} className={adminFieldClass} />
+      <textarea id={id} {...textarea} className={inputClass} />
     </AdminField>
   );
 }
@@ -51,7 +51,7 @@ export function SelectField({
   }) {
   return (
     <AdminField id={id} label={label} help={help}>
-      <select id={id} {...select} className={adminFieldClass}>
+      <select id={id} {...select} className={inputClass}>
         {blank === undefined ? null : <option value="">{blank}</option>}
         {options.map((option) => (
           <option key={option.value} value={option.value}>

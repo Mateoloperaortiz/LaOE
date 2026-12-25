@@ -10,6 +10,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { controlClass } from "@/shared/ui/field-class";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { ScrollRegion } from "../../_ui/ScrollRegion";
@@ -17,8 +18,6 @@ import { grantBoosterAction, revokeBoosterAction } from "../actions";
 
 type TermBooster = Awaited<ReturnType<typeof listBoostersForTerm>>[number];
 type People = Awaited<ReturnType<typeof getPeopleByIds>>;
-
-const fieldClass = "rounded-xl border-2 border-borde bg-fondo px-3 py-2";
 
 export function PersonSearch({
   termId,
@@ -42,7 +41,7 @@ export function PersonSearch({
         <input type="hidden" name="termId" value={termId} />
         <label className="flex flex-col gap-1 text-sm">
           <span className="eyebrow text-xs">{tList("T-2546")[0]}</span>
-          <input name="q" defaultValue={query} className={fieldClass} placeholder={t("T-264")} />
+          <input name="q" defaultValue={query} className={controlClass} placeholder={t("T-264")} />
         </label>
         <SubmitButton className="boton-secundario">{t("T-250")}</SubmitButton>
       </ActionForm>
@@ -85,7 +84,7 @@ export function GrantBoosterForm({
       </p>
       <label className="flex flex-col gap-1 text-sm">
         <span className="eyebrow text-xs">{kind}</span>
-        <select name="kind" className={fieldClass}>
+        <select name="kind" className={controlClass}>
           {BOOSTER_KINDS.map((value) => (
             <option key={value} value={value}>
               {kinds[value] ?? value}
@@ -95,7 +94,7 @@ export function GrantBoosterForm({
       </label>
       <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm">
         <span className="eyebrow text-xs">{reason}</span>
-        <input name="reason" required maxLength={300} className={fieldClass} />
+        <input name="reason" required maxLength={300} className={controlClass} />
       </label>
       <SubmitButton className="boton-primario">{t("T-2545")}</SubmitButton>
     </ActionForm>
@@ -147,7 +146,7 @@ export function BoosterTable({
                       maxLength={300}
                       placeholder={revokeReason}
                       aria-label={revokeReason}
-                      className="rounded-xl border-2 border-borde bg-fondo px-3 py-1 text-sm"
+                      className="px-3 py-1"
                     />
                     <SubmitButton className="boton-secundario">{revoke}</SubmitButton>
                   </ActionForm>

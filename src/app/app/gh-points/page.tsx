@@ -53,7 +53,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
             look={{
               form: "flex items-center gap-2 text-sm",
               label: "eyebrow text-xs",
-              select: "rounded-xl border-2 border-borde bg-fondo px-3 py-1",
+              select: "px-3 py-1",
               button: "boton-secundario min-h-8 px-3 py-1 text-sm",
             }}
           >

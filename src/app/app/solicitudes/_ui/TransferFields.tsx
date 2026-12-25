@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { t } from "@/shared/copy/client";
+import { inputClass } from "@/shared/ui/field-class";
 import type { CommitteeOption } from "../request-types";
-import { FieldError, inputClass } from "./fields";
+import { FieldError } from "./fields";
 
 export function TransferFields({
   current,

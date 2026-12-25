@@ -122,7 +122,7 @@ export default async function GamesPage({ searchParams }: PageProps<"/app/juegos
             id="gamer-semestre"
             look={{
               form: styles.semester,
-              select: "rounded-xl border-2 border-borde bg-fondo px-3 py-2",
+              select: "px-3 py-2",
               button: "boton-secundario px-3 py-2 text-sm",
             }}
           />

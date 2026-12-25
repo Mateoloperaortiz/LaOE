@@ -67,7 +67,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap">) {
                   id={`acompanante-${committee.id}`}
                   name="personId"
                   defaultValue={companions.get(committee.id) ?? ""}
-                  className="min-h-9 rounded-control border border-borde px-2"
+                  className="px-2"
                 >
                   <option value="">{noCompanion}</option>
                   {members.map((personId) => (

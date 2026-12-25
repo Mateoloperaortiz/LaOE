@@ -42,12 +42,7 @@ export function TermFilter({
       <label htmlFor={name} className="eyebrow text-xs">
         {tList("T-570")[0]}
       </label>
-      <select
-        id={name}
-        name={name}
-        defaultValue={term.id}
-        className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-      >
+      <select id={name} name={name} defaultValue={term.id} className="px-3 py-1">
         {terms.map((item) => (
           <option key={item.id} value={item.id}>
             {item.code}

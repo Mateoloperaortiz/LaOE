@@ -22,8 +22,7 @@ type Props = {
 
 const initialState: PasswordState = { status: "idle" };
 
-const inputClass =
-  "rounded-xl border-2 border-borde bg-fondo px-4 py-3 text-tinta focus:border-titulo focus:outline-none";
+const inputClass = "px-4 py-3";
 
 export function PasswordForm({ hasPassword, labels }: Props) {
   const [state, action, pending] = useGuardedActionState(

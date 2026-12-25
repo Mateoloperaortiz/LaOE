@@ -4,6 +4,7 @@ import { useState } from "react";
 import { t } from "@/shared/copy/client";
 import { APP_TIME_ZONE } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { controlClass } from "@/shared/ui/field-class";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { issueGrantAction } from "./access-actions";
@@ -74,7 +75,7 @@ export function IssueGrantPanel({ personId, returnTo }: { personId: string; retu
             id={`kind-${personId}`}
             name="kind"
             defaultValue={kind}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta"
+            className={controlClass}
           >
             <option value="ACTIVATION">{t("T-2120")}</option>
             <option value="RECOVERY">{t("T-2121")}</option>

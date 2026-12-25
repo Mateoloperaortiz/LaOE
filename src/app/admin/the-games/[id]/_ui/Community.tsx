@@ -7,10 +7,11 @@ import {
   type MarketView,
   type TeamRow,
 } from "@/modules/competition";
-import { AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
+import { AdminField } from "@/shared/admin-kit/AdminFields";
 import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { inputClass } from "@/shared/ui/field-class";
 import {
   activeTeams,
   OperationForm,
@@ -117,7 +118,7 @@ function CreateMarket({ context, teams }: { context: PanelContext; teams: TeamRo
           id="market-closes"
           name="closesAt"
           type="datetime-local"
-          className={`${adminFieldClass} w-64`}
+          className={`${inputClass} w-64`}
         />
       </AdminField>
       <div>
@@ -162,7 +163,7 @@ function PlaceBet({
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
-          className={`${adminFieldClass} font-mono uppercase`}
+          className={`${inputClass} font-mono uppercase`}
         />
       </AdminField>
       <SelectField

@@ -56,7 +56,7 @@ export function EditionHandover({
                   handover.entry?.answers.find((answer) => answer.question === question)?.answer ??
                   ""
                 }
-                className="rounded-xl border border-borde bg-fondo p-3 text-sm"
+                className="p-3 text-sm"
               />
             </label>
           ))}

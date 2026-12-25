@@ -25,6 +25,7 @@ import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { Insignia, Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
 import { LabeledControl } from "@/shared/ui/LabeledField";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { applyAction, discardAction, remapAction } from "./actions";
@@ -38,9 +39,6 @@ const [, importTitle] = tList("T-509");
 const isPending = (row: PreviewRow) => row.group === "NEW" || row.group === "CHANGED";
 
 export const metadata: Metadata = { title: importTitle };
-
-const inputClass =
-  "min-w-0 w-full rounded-xl border border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
 
 function columnLabel(column: RosterColumn): string {
   return HEADER_ALIASES[column][0] ?? column;

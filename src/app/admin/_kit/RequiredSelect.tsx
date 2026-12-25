@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
-import { AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
+import { AdminField } from "@/shared/admin-kit/AdminFields";
 import type { FilterOption } from "@/shared/admin-kit/types";
+import { inputClass } from "@/shared/ui/field-class";
 
 /** Un campo obligatorio que arranca en un guion que no se puede elegir. */
 export function RequiredSelect({
@@ -15,7 +16,7 @@ export function RequiredSelect({
 }) {
   return (
     <AdminField id={id} label={label}>
-      <select id={id} name={id} {...select} required className={adminFieldClass}>
+      <select id={id} name={id} {...select} required className={inputClass}>
         <option value="" disabled>
           —
         </option>

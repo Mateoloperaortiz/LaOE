@@ -9,7 +9,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { inputClass } from "@/shared/ui/field-class";
+import { controlClass, inputClass } from "@/shared/ui/field-class";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { LabeledField } from "@/shared/ui/LabeledField";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
@@ -141,11 +141,7 @@ export default async function ReviewPage({
         className="flex flex-wrap items-end gap-3"
       >
         <LabeledField label={tList("T-2565")[0]}>
-          <select
-            name="termId"
-            defaultValue={term?.id ?? ""}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-2"
-          >
+          <select name="termId" defaultValue={term?.id ?? ""} className={controlClass}>
             {terms.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.code}

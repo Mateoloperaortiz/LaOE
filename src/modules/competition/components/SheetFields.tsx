@@ -1,9 +1,9 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { t } from "@/shared/copy/client";
 import { formRaw } from "@/shared/lib/form-data";
+import { inputClass } from "@/shared/ui/field-class";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
 // Las piezas de los formularios que reciben una hoja pegada.
@@ -58,7 +58,7 @@ export function SheetField({
         autoComplete={autoComplete}
         aria-describedby={`${id}-ayuda`}
         {...rest}
-        className={`${adminFieldClass} font-mono text-sm`}
+        className={`${inputClass} font-mono text-sm`}
       />
     </label>
   );

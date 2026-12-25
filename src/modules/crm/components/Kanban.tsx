@@ -90,7 +90,7 @@ function MoveForm({ formRef, cardId, stageId, stages, returnTo, action }: MoveFo
             id={`mover-${cardId}`}
             name="stageId"
             defaultValue={stageId}
-            className="min-w-0 flex-1 rounded-lg border border-borde bg-fondo px-2 py-1 text-sm"
+            className="min-w-0 flex-1 px-2 py-1"
           >
             {stages.map((target) => (
               <option key={target.id} value={target.id}>

@@ -8,11 +8,10 @@ import {
 } from "@/modules/permanence";
 import type { TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
+import { inputClass } from "@/shared/ui/field-class";
 import { LabeledControl } from "@/shared/ui/LabeledField";
 import { PanelForm } from "../../../_kit/PanelForm";
 import { applyAction, confirmAction, confirmAllAction } from "../actions";
-
-const controlClass = "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta";
 
 function DecisionSelect({
   id,
@@ -37,7 +36,7 @@ function DecisionSelect({
         </>
       }
     >
-      <select id={id} name={name} defaultValue={value} className={controlClass}>
+      <select id={id} name={name} defaultValue={value} className={inputClass}>
         {decisions.map((kind) => (
           <option key={kind} value={kind}>
             {decisionLabel(kind)}
@@ -91,7 +90,7 @@ export function ChangePanel({
           name="reason"
           rows={3}
           defaultValue={row.personDecision?.reason ?? ""}
-          className={controlClass}
+          className={inputClass}
         />
         <p className="text-xs text-tinta-suave">{t("T-805")}</p>
       </LabeledControl>

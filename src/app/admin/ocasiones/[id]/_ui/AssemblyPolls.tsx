@@ -39,21 +39,11 @@ export async function AssemblyPolls({ occasionId }: { occasionId: string }) {
         <input type="hidden" name="occasionId" value={occasionId} />
         <label className="flex flex-col gap-1 text-sm font-semibold">
           {question}
-          <input
-            name="question"
-            required
-            minLength={3}
-            className="rounded-xl border border-borde bg-fondo px-3 py-2 font-normal"
-          />
+          <input name="question" required minLength={3} className="px-3 py-2 font-normal" />
         </label>
         <label className="flex flex-col gap-1 text-sm font-semibold">
           {options}
-          <textarea
-            name="options"
-            required
-            rows={4}
-            className="rounded-xl border border-borde bg-fondo px-3 py-2 font-normal"
-          />
+          <textarea name="options" required rows={4} className="px-3 py-2 font-normal" />
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="secret" />
