@@ -1,0 +1,128 @@
+import {
+  type AnyResource,
+  buildHref,
+  ResourceSubmitButton,
+  ResourceTable,
+} from "@/shared/admin-kit";
+import { InlineEditCell } from "@/shared/admin-kit/InlineEditCell";
+import type { FieldDefinition } from "@/shared/admin-kit/types";
+import { t, tList } from "@/shared/copy";
+import { ActionForm } from "@/shared/ui/ActionForm";
+import { BatchBar } from "@/shared/ui/BatchBar";
+import { ListShortcuts } from "@/shared/ui/ListShortcuts";
+import { inlineEditAction, rowActionAction } from "./actions";
+import { batchActionsOf, batchFormId, type ListView, rowName } from "./list-view";
+
+type Row = Awaited<ReturnType<AnyResource["list"]>>["rows"][number];
+
+/** La tabla del listado, con sus acciones por fila, sus celdas editables y las casillas del lote. */
+export function ResourceRows({
+  view,
+  rows,
+  caption,
+  inlineFields,
+}: {
+  view: ListView;
+  rows: Row[];
+  caption: string;
+  inlineFields: FieldDefinition[];
+}) {
+  const { resource, basePath, params, href, filtered } = view;
+  const selection = batchActionsOf(resource).length > 0 && {
+    form: batchFormId(resource),
+    name: "ids",
+    allLabel: tList("T-4935")[0],
+    rowLabel: (row: Row) => t("T-4936", { fila: rowName(resource, row) }),
+  };
+  return (
+    <ListShortcuts>
+      <ResourceTable
+        columns={view.columns}
+        rows={rows}
+        {...(selection ? { selection } : {})}
+        caption={caption}
+        editHref={
+          resource.update ? (row) => buildHref(basePath, { ...params, editar: row.id }) : undefined
+        }
+        labels={{
+          edit: t("T-252"),
+          empty: filtered ? t("T-256") : t("T-1424"),
+          ...(!filtered && resource.create ? { emptyHelp: t("T-1425") } : {}),
+        }}
+        emptyAction={filtered ? { href: basePath, label: t("T-1422") } : undefined}
+        rowActions={resource.rowActions ?? []}
+        rowLinks={resource.rowLinks ?? []}
+        rowActionForm={(row, action) => (
+          <ActionForm action={rowActionAction}>
+            <input type="hidden" name="__resource" value={resource.key} />
+            <input type="hidden" name="__action" value={action.key} />
+            <input type="hidden" name="__id" value={row.id} />
+            <input type="hidden" name="__returnTo" value={href} />
+            <ResourceSubmitButton label={action.label} />
+          </ActionForm>
+        )}
+        inlineCell={(row, column, display) => {
+          const fieldName = resource.inlineEdit?.[column.key];
+          const field = fieldName
+            ? inlineFields.find((item) => item.name === fieldName)
+            : undefined;
+          if (!field) return null;
+          return (
+            <InlineEditCell
+              resourceKey={resource.key}
+              id={row.id}
+              field={{
+                name: field.name,
+                label: field.label,
+                type: field.type,
+                ...(field.options ? { options: field.options } : {}),
+                ...(field.emptyOption ? { emptyOption: field.emptyOption } : {}),
+                ...(field.required ? { required: true } : {}),
+              }}
+              value={resource.toFormValues(row)[field.name] ?? ""}
+              returnTo={href}
+              action={inlineEditAction}
+            >
+              {display}
+            </InlineEditCell>
+          );
+        }}
+      />
+    </ListShortcuts>
+  );
+}
+
+/** La barra que aparece al marcar filas y lleva a la vista previa del lote (ADR-170). */
+export function BatchControls({ view: { resource, basePath, params } }: { view: ListView }) {
+  const actions = batchActionsOf(resource);
+  if (actions.length === 0) return null;
+  const form = batchFormId(resource);
+  const [, actionLabel, preview] = tList("T-4935");
+  const [one, other] = tList("T-4937");
+  return (
+    <BatchBar form={form} name="ids" countLabel={{ one, other }} action={basePath}>
+      {Object.entries(params).map(([key, value]) =>
+        value && key !== "pagina" ? (
+          <input key={key} type="hidden" name={key} value={value} />
+        ) : null,
+      )}
+      <label className="sr-only" htmlFor={`${form}-accion`}>
+        {actionLabel}
+      </label>
+      <select
+        id={`${form}-accion`}
+        name="lote"
+        className="admin-input min-h-9 rounded-xl border border-borde bg-fondo px-2 text-sm"
+      >
+        {actions.map((action) => (
+          <option key={action.key} value={action.key}>
+            {action.label}
+          </option>
+        ))}
+      </select>
+      <button type="submit" className="boton-primario min-h-9 px-3 py-1 text-sm">
+        {preview}
+      </button>
+    </BatchBar>
+  );
+}

@@ -6,15 +6,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
-import {
-  assertAdmin,
-  ForbiddenError,
-  getActor,
-  hasRecentStepUp,
-  safeNextPath,
-} from "@/modules/identity";
+import { safeNextPath } from "@/modules/identity";
 import { deleteSavedViewAs, savedViewQuery, saveViewAs } from "@/modules/system";
 import {
+  type AnyResource,
   type FormState,
   formDataToInput,
   formDataToValues,
@@ -25,27 +20,36 @@ import {
 import type { InlineState } from "@/shared/admin-kit/InlineEditCell";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { requireAdminForAction, requireStepUpForAction } from "./admin-action";
+import { BATCH_LIMIT } from "./list-view";
 import { getResource } from "./registry";
+import { resourceFields } from "./resource-fields";
 
-// Acción genérica del admin kit: valida con Zod, resuelve el actor, exige ADMIN (y step-up si el
-// recurso lo pide) y llama a los comandos del módulo. Nunca toca la base directamente. El actor que
-// recibe el recurso lo arma `actorContext`, con la IP del request (ADR-082, ADR-116): así la
-// auditoría de lo que se escribe por el kit dice desde dónde se hizo.
+// Acciones genéricas del admin kit: validan con Zod, exigen ADMIN (y step-up si el recurso lo pide) y
+// llaman a los comandos del módulo, con la IP del request en el actor para la auditoría (ADR-116).
 
-async function requireAdminForAction(returnTo: string) {
-  const actor = await getActor();
-  if (!actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(returnTo)}`);
-  }
-  try {
-    assertAdmin(actor);
-  } catch (error) {
-    if (error instanceof ForbiddenError) {
-      redirect("/app");
-    }
-    throw error;
-  }
+/** ADMIN y, si el recurso lo pide, el paso de seguridad reciente. */
+async function requireResourceActor(resource: AnyResource, returnTo: string) {
+  const actor = await requireAdminForAction(returnTo);
+  if (resource.stepUp) requireStepUpForAction(actor, returnTo);
   return actor;
+}
+
+/** `returnTo` con un parámetro más al final. */
+function withParam(returnTo: string, param: string): string {
+  return `${returnTo}${returnTo.includes("?") ? "&" : "?"}${param}`;
+}
+
+const errorParam = (message: string) => `error=${encodeURIComponent(message)}`;
+
+/** El primer mensaje de cada campo. */
+function fieldErrors(issues: z.core.$ZodIssue[]): Record<string, string> {
+  const errors: Record<string, string> = {};
+  for (const issue of issues) {
+    const field = String(issue.path[0] ?? "");
+    if (field) errors[field] ??= issue.message;
+  }
+  return errors;
 }
 
 /** La ruta de retorno, no `resource.basePath`: un recurso puede montarse anidado bajo otro. */
@@ -64,11 +68,8 @@ export async function saveResourceAction(
   if (!resource) {
     redirect("/admin");
   }
-  const actor = await requireAdminForAction(returnTo);
-  if (resource.stepUp && !hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(returnTo)}`);
-  }
-  const fields = typeof resource.fields === "function" ? await resource.fields() : resource.fields;
+  const actor = await requireResourceActor(resource, returnTo);
+  const fields = await resourceFields(resource);
   let submitted = formData;
   if (id) {
     const existing = await resource.get(id);
@@ -85,14 +86,12 @@ export async function saveResourceAction(
   const values = formDataToValues(submitted, fields);
   const parsed = resource.schema.safeParse(formDataToInput(submitted, fields));
   if (!parsed.success) {
-    const errors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const field = String(issue.path[0] ?? "");
-      if (field && !errors[field]) {
-        errors[field] = issue.message;
-      }
-    }
-    return { ok: false, message: t("T-260"), errors, values };
+    return {
+      ok: false,
+      message: t("T-260"),
+      errors: fieldErrors(parsed.error.issues),
+      values,
+    };
   }
   const commandActor = await actorContext(actor);
   try {
@@ -119,8 +118,7 @@ export async function saveResourceAction(
     throw error;
   }
   revalidateReturn(returnTo);
-  const separator = returnTo.includes("?") ? "&" : "?";
-  redirect(`${returnTo}${separator}guardado=1`);
+  redirect(withParam(returnTo, "guardado=1"));
 }
 
 export async function rowActionAction(formData: FormData): Promise<void> {
@@ -132,18 +130,14 @@ export async function rowActionAction(formData: FormData): Promise<void> {
   if (!resource?.runRowAction) {
     redirect("/admin");
   }
-  const actor = await requireAdminForAction(returnTo);
-  if (resource.stepUp && !hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(returnTo)}`);
-  }
+  const actor = await requireResourceActor(resource, returnTo);
   const commandActor = await actorContext(actor);
   try {
     await resource.runRowAction(commandActor, actionKey, id);
   } catch (error) {
     if (error instanceof DomainError) {
       revalidateReturn(returnTo);
-      const separator = returnTo.includes("?") ? "&" : "?";
-      redirect(`${returnTo}${separator}error=${encodeURIComponent(error.message)}`);
+      redirect(withParam(returnTo, errorParam(error.message)));
     }
     throw error;
   }
@@ -152,10 +146,8 @@ export async function rowActionAction(formData: FormData): Promise<void> {
 }
 
 /**
- * Edición en línea de una celda (ADR-167): arma el formulario del panel con lo guardado y el campo
- * nuevo, lo valida con el mismo esquema y llama al mismo `update`, con el actor de siempre. Solo
- * vale para un campo que el recurso declaró en `inlineEdit` y que es simple; lo demás se edita en
- * el panel.
+ * Edición en línea de una celda (ADR-167): el formulario del panel con lo guardado y el campo nuevo.
+ * Solo vale para un campo simple que el recurso declaró en `inlineEdit`.
  */
 export async function inlineEditAction(
   _previous: InlineState,
@@ -169,12 +161,9 @@ export async function inlineEditAction(
   if (!resource?.update) {
     redirect("/admin");
   }
-  const actor = await requireAdminForAction(returnTo);
-  if (resource.stepUp && !hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(returnTo)}`);
-  }
+  const actor = await requireResourceActor(resource, returnTo);
   const at = Date.now();
-  const fields = typeof resource.fields === "function" ? await resource.fields() : resource.fields;
+  const fields = await resourceFields(resource);
   const field = fields.find((item) => item.name === fieldName);
   const declared = Object.values(resource.inlineEdit ?? {}).includes(fieldName);
   if (!field || !declared || !isInlineField(field)) {
@@ -222,12 +211,10 @@ export async function saveViewAction(formData: FormData): Promise<void> {
   try {
     await saveViewAs(await actorContext(actor), { basePath, name, query, shared });
   } catch (error) {
-    redirect(
-      `${back}${back.includes("?") ? "&" : "?"}error=${encodeURIComponent(rejectionMessage(error))}`,
-    );
+    redirect(withParam(back, errorParam(rejectionMessage(error))));
   }
   revalidateReturn(basePath);
-  redirect(`${back}${back.includes("?") ? "&" : "?"}vista=guardada`);
+  redirect(withParam(back, "vista=guardada"));
 }
 
 export async function deleteViewAction(formData: FormData): Promise<void> {
@@ -237,21 +224,15 @@ export async function deleteViewAction(formData: FormData): Promise<void> {
   try {
     await deleteSavedViewAs(await actorContext(actor), id);
   } catch (error) {
-    redirect(
-      `${returnTo}${returnTo.includes("?") ? "&" : "?"}error=${encodeURIComponent(rejectionMessage(error))}`,
-    );
+    redirect(withParam(returnTo, errorParam(rejectionMessage(error))));
   }
   revalidateReturn(returnTo);
   redirect(returnTo);
 }
 
-/** Tope de filas de un lote. */
-const BATCH_LIMIT = 100;
-
 /**
- * Lote con vista previa ya confirmada: corre la misma acción de fila, una por una, cada una con su
- * comando y su auditoría. Una fila a la que no aplica se salta y una que falla no frena a las
- * demás; al final vuelve a la tabla con la cuenta.
+ * Lote ya confirmado: la misma acción de fila, una por una, cada una con su auditoría. La que no
+ * aplica o falla se cuenta y no frena a las demás.
  */
 export async function batchRowAction(formData: FormData): Promise<void> {
   const key = z.string().parse(formData.get("__resource"));
@@ -265,10 +246,7 @@ export async function batchRowAction(formData: FormData): Promise<void> {
   if (!resource?.runRowAction || !action || !resource.batchActions?.includes(actionKey)) {
     redirect("/admin");
   }
-  const actor = await requireAdminForAction(returnTo);
-  if (resource.stepUp && !hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(returnTo)}`);
-  }
+  const actor = await requireResourceActor(resource, returnTo);
   const commandActor = await actorContext(actor);
   let done = 0;
   let failed = 0;
@@ -287,6 +265,5 @@ export async function batchRowAction(formData: FormData): Promise<void> {
     }
   }
   revalidateReturn(returnTo);
-  const separator = returnTo.includes("?") ? "&" : "?";
-  redirect(`${returnTo}${separator}lote_hechas=${done}&lote_fallidas=${failed}`);
+  redirect(withParam(returnTo, `lote_hechas=${done}&lote_fallidas=${failed}`));
 }

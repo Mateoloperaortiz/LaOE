@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
-import { assertAdmin, ForbiddenError, getActor } from "@/modules/identity";
+import { requireAdminForAction } from "@/app/admin/_kit/admin-action";
 import { adjustRequirementAs, recomputeCommitteeAssembly } from "@/modules/participation";
 
 // Ajuste individual del requisito de asambleas (ADR-024, ADR-035): ADMIN con motivo.
@@ -36,18 +36,7 @@ export async function adjustRequirementAction(formData: FormData): Promise<void>
   });
   const termId = typeof formData.get("termId") === "string" ? String(formData.get("termId")) : "";
   const back = `/admin/asambleas?termId=${encodeURIComponent(termId)}`;
-  const actor = await getActor();
-  if (!actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(back)}`);
-  }
-  try {
-    assertAdmin(actor);
-  } catch (error) {
-    if (error instanceof ForbiddenError) {
-      redirect("/app");
-    }
-    throw error;
-  }
+  const actor = await requireAdminForAction(back);
   if (!parsed.success) {
     redirect(`${back}&error=${encodeURIComponent("T-260")}`);
   }
@@ -74,18 +63,7 @@ export async function recomputeRepresentationAction(formData: FormData): Promise
     termId: formData.get("termId"),
   });
   const back = `/admin/asambleas?termId=${encodeURIComponent(parsed.success ? parsed.data.termId : "")}`;
-  const actor = await getActor();
-  if (!actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(back)}`);
-  }
-  try {
-    assertAdmin(actor);
-  } catch (error) {
-    if (error instanceof ForbiddenError) {
-      redirect("/app");
-    }
-    throw error;
-  }
+  const actor = await requireAdminForAction(back);
   if (!parsed.success) {
     redirect(`${back}&error=${encodeURIComponent("T-260")}`);
   }
