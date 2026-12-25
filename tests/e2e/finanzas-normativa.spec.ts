@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { decideFinancialApprovalAs, requestBudgetApprovalAs } from "@/modules/finance";
+import { decideFinancialApprovalAs, requestBudgetDraftApprovalAs } from "@/modules/finance";
 import { getBudgetSummary } from "@/modules/finance/domain/budget-reads";
 import {
   approveBudgetAs,
@@ -48,7 +48,7 @@ test("cada compra pasa por la VP Financiera y el comité registra el pago una so
   });
   // ADMIN anota Desarrollo Estudiantil y la VP Financiera decide su aval (ADR-208).
   await approveBudgetAs(actor, id, { approver: "STUDENT_DEVELOPMENT", on: E2E_CALENDAR.day });
-  const ordinary = await requestBudgetApprovalAs(actor, id, { committeeId: home.id });
+  const ordinary = await requestBudgetDraftApprovalAs(actor, id, { committeeId: home.id });
   await decideFinancialApprovalAs({ personId: vp.id, ip: null }, ordinary.id, {
     decision: "APPROVED",
   });

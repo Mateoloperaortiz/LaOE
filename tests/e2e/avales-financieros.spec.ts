@@ -4,7 +4,7 @@ import {
   decideFinancialApprovalAs,
   getBudgetSummary,
   listContracts,
-  requestBudgetApprovalAs,
+  requestBudgetDraftApprovalAs,
   requestPurchaseAs,
 } from "@/modules/finance";
 import {
@@ -110,7 +110,7 @@ async function openOrdinary(
   });
   await setBudgetLinesAs(operator, id, { lines });
   await approveBudgetAs(operator, id, { approver: "STUDENT_DEVELOPMENT", on: E2E_CALENDAR.day });
-  const ordinary = await requestBudgetApprovalAs(operator, id, { committeeId });
+  const ordinary = await requestBudgetDraftApprovalAs(operator, id, { committeeId });
   await decideFinancialApprovalAs({ personId: vpId, ip: null }, ordinary.id, {
     decision: "APPROVED",
   });

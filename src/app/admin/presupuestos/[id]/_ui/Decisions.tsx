@@ -11,7 +11,7 @@ import {
   approveAction,
   closeAction,
   openAction,
-  requestBudgetApprovalAction,
+  requestBudgetDraftApprovalAction,
   sanctionAction,
 } from "../actions";
 
@@ -75,7 +75,7 @@ export function Approvals({ summary: { budget, financialApprovals } }: { summary
       <FinancialApprovals
         budget={budget}
         history={financialApprovals}
-        action={requestBudgetApprovalAction}
+        action={requestBudgetDraftApprovalAction}
       />
       {budget.status === "CLOSED" ? null : (
         <div className="flex flex-wrap items-end gap-4">

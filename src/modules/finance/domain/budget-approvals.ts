@@ -185,7 +185,7 @@ export function requestTransferAs(
 }
 
 /** Pide el aval de un presupuesto en borrador. La solicitud guarda lo que se presentó. */
-export function requestBudgetApprovalAs(
+export function requestBudgetDraftApprovalAs(
   actor: Actor,
   id: string,
   scope: MovementScope,
@@ -214,7 +214,7 @@ export function requestBudgetApprovalAs(
 }
 
 /** El comité conserva en el historial la versión del borrador que envió a la VP. */
-export async function assertNoPendingBudgetApproval(ctx: CommandContext, id: string) {
+export async function assertNoPendingBudgetDraftApproval(ctx: CommandContext, id: string) {
   const rows = await ctx.tx
     .select({ proposal: budgetApproval.proposal })
     .from(budgetApproval)

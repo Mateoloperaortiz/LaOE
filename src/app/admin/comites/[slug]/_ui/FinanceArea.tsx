@@ -23,7 +23,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import {
   cancelPurchaseAction,
   recordPurchasePaymentAction,
-  requestBudgetApprovalAction,
+  requestBudgetDraftApprovalAction,
   submitContractAction,
   withdrawPurchaseAction,
 } from "../actions";
@@ -141,7 +141,7 @@ function Budget({
       <FinancialApprovals
         budget={budget}
         history={financialApprovals}
-        action={requestBudgetApprovalAction}
+        action={requestBudgetDraftApprovalAction}
         paymentAction={recordPurchasePaymentAction}
         withdrawAction={withdrawPurchaseAction}
         cancelAction={cancelPurchaseAction}

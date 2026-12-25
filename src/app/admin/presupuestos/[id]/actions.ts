@@ -13,7 +13,7 @@ import {
   closeBudgetAs,
   MAX_BUDGET_LINES,
   openBudgetAs,
-  requestBudgetApprovalAs,
+  requestBudgetDraftApprovalAs,
   sanctionBudgetAs,
   sanctionBudgetSchema,
   setBudgetLinesAs,
@@ -68,10 +68,10 @@ export async function approveAction(formData: FormData): Promise<void> {
   await run(id, () => approveBudgetAs(actor, id, input));
 }
 
-export async function requestBudgetApprovalAction(formData: FormData): Promise<void> {
+export async function requestBudgetDraftApprovalAction(formData: FormData): Promise<void> {
   const [id, actor] = await budgetForm(formData);
   await run(id, () =>
-    requestBudgetApprovalAs(actor, id, { committeeId: formText(formData, "committeeId") }),
+    requestBudgetDraftApprovalAs(actor, id, { committeeId: formText(formData, "committeeId") }),
   );
 }
 

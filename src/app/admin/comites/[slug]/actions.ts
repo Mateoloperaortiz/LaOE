@@ -22,7 +22,7 @@ import {
   purchasePaymentSchema,
   purchaseRequestSchema,
   recordPurchasePaymentAs,
-  requestBudgetApprovalAs,
+  requestBudgetDraftApprovalAs,
   requestContractAs,
   requestEventApprovalAs,
   requestPurchaseAs,
@@ -446,9 +446,9 @@ export async function cancelPurchaseAction(formData: FormData): Promise<void> {
   await endPurchase(formData, cancelPurchaseAs, "desistida");
 }
 
-export async function requestBudgetApprovalAction(formData: FormData): Promise<void> {
+export async function requestBudgetDraftApprovalAction(formData: FormData): Promise<void> {
   const { origin, budgetId, actor, scope } = await financeForm(formData);
-  await run(origin, () => requestBudgetApprovalAs(actor, budgetId, scope), {
+  await run(origin, () => requestBudgetDraftApprovalAs(actor, budgetId, scope), {
     guardado: "aval-presupuesto",
   });
 }

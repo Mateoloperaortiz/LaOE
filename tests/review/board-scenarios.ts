@@ -8,7 +8,7 @@ import {
   decideEventApprovalAs,
   decideFinancialApprovalAs,
   openBudgetAs,
-  requestBudgetApprovalAs,
+  requestBudgetDraftApprovalAs,
   requestEventApprovalAs,
   setBudgetLinesAs,
 } from "@/modules/finance";
@@ -208,7 +208,7 @@ export async function prepareBoardScenarios() {
   });
   // ADMIN anota Desarrollo Estudiantil y la VP Financiera decide su aval (ADR-208).
   await approveBudgetAs(operator, budgetId, { approver: "STUDENT_DEVELOPMENT", on: day });
-  const ordinaryApproval = await requestBudgetApprovalAs(operator, budgetId, { committeeId });
+  const ordinaryApproval = await requestBudgetDraftApprovalAs(operator, budgetId, { committeeId });
   await decideFinancialApprovalAs(actor(who("finance")), ordinaryApproval.id, {
     decision: "APPROVED",
   });

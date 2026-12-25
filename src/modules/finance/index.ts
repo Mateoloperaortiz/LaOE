@@ -5,7 +5,7 @@ export {
   type FinancialApprovalView,
   pendingFinancialApprovals,
   proposalTitle,
-  requestBudgetApprovalAs,
+  requestBudgetDraftApprovalAs,
   requestTransferAs,
   unpaidPurchases,
 } from "./domain/budget-approvals";

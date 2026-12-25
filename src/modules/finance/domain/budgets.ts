@@ -8,7 +8,7 @@ import { listCommitteesByIds } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { budgetExpense, budgetLine, budgetTransfer, committeeBudget } from "../schema";
-import { assertNoPendingBudgetApproval } from "./budget-approvals";
+import { assertNoPendingBudgetDraftApproval } from "./budget-approvals";
 import { lockBudget } from "./budget-lock";
 import { APPROVERS, openingBlocker } from "./budget-pure";
 import { BUDGET_KINDS, type BudgetLineRow } from "./budget-reads";
@@ -120,7 +120,7 @@ export function updateBudgetAs(actor: Actor, id: string, raw: BudgetInput): Prom
     // Un borrador que cambia lo que se le presentó a la VP pide el aval de nuevo; mientras ella decide
     // no cambia (ADR-199).
     const revisesDraft = current.status === "DRAFT" && !isDeepStrictEqual(previous, values);
-    if (revisesDraft) await assertNoPendingBudgetApproval(ctx, id);
+    if (revisesDraft) await assertNoPendingBudgetDraftApproval(ctx, id);
     const losesApproval = revisesDraft && current.vpFinanceApprovedOn !== null;
     const patch =
       current.status === "DRAFT"
@@ -213,7 +213,7 @@ export function setBudgetLinesAs(
     const { lines } = budgetLinesInputSchema.parse(raw);
     const current = await ctx.tx.select().from(budgetLine).where(eq(budgetLine.budgetId, budgetId));
     if (budget.status === "DRAFT" && linesChanged(current, lines)) {
-      await assertNoPendingBudgetApproval(ctx, budgetId);
+      await assertNoPendingBudgetDraftApproval(ctx, budgetId);
       if (budget.vpFinanceApprovedOn)
         await ctx.tx
           .update(committeeBudget)

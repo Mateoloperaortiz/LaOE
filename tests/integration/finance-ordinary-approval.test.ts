@@ -4,7 +4,7 @@ import {
   decideFinancialApprovalAs,
   getBudgetSummary,
   pendingFinancialApprovals,
-  requestBudgetApprovalAs,
+  requestBudgetDraftApprovalAs,
   requestTransferAs,
 } from "@/modules/finance";
 import {
@@ -78,7 +78,7 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
 
   it("el borrador pide el aval con la misma acción que el extraordinario y la VP lo decide con fecha, persona y cargo", async () => {
     const f = await fixture();
-    const ask = (who = admin) => requestBudgetApprovalAs(who, f.id, f.scope, now);
+    const ask = (who = admin) => requestBudgetDraftApprovalAs(who, f.id, f.scope, now);
     await expect(ask()).rejects.toThrow(t("T-2291"));
     await setBudgetLinesAs(admin, f.id, { lines });
     await updateBudgetAs(admin, f.id, { ...f.values, submittedOn: "" });
@@ -146,7 +146,7 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
   it("sin VP en funciones la Presidencia decide el aval del ordinario y queda que lo hizo supliendo", async () => {
     const f = await fixture({ withVp: false });
     await setBudgetLinesAs(admin, f.id, { lines });
-    const { id } = await requestBudgetApprovalAs(admin, f.id, f.scope, now);
+    const { id } = await requestBudgetDraftApprovalAs(admin, f.id, f.scope, now);
     await decideFinancialApprovalAs(f.president, id, { decision: "APPROVED" }, now);
     expect(
       (await getBudgetSummary(f.id))?.financialApprovals.find((row) => row.id === id),
@@ -156,7 +156,7 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
   it("si el borrador aprobado cambia sus rubros hay que pedir el aval de nuevo; guardarlos igual lo conserva", async () => {
     const f = await fixture();
     await setBudgetLinesAs(admin, f.id, { lines });
-    const { id } = await requestBudgetApprovalAs(admin, f.id, f.scope, now);
+    const { id } = await requestBudgetDraftApprovalAs(admin, f.id, f.scope, now);
     await decideFinancialApprovalAs(f.vp, id, { decision: "APPROVED" }, now);
     const same = await rawLines(f.id);
     await setBudgetLinesAs(admin, f.id, { lines: same });
@@ -166,7 +166,7 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
     });
     expect((await getBudgetSummary(f.id))?.budget.vpFinanceApprovedOn).toBeNull();
     // Se pide otra vez con los rubros nuevos.
-    const again = await requestBudgetApprovalAs(admin, f.id, f.scope, now);
+    const again = await requestBudgetDraftApprovalAs(admin, f.id, f.scope, now);
     expect(again.id).not.toBe(id);
   });
 });

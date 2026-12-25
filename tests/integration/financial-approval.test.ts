@@ -7,7 +7,7 @@ import {
   getBudgetSummary,
   pendingFinancialApprovals,
   recordPurchasePaymentAs,
-  requestBudgetApprovalAs,
+  requestBudgetDraftApprovalAs,
   requestPurchaseAs,
   requestTransferAs,
 } from "@/modules/finance";
@@ -224,7 +224,8 @@ describe("avales de la VP Financiera", () => {
       submittedOn: "2026-09-11",
     };
     const { id } = await createBudgetAs(f.actor, values);
-    const ask = () => requestBudgetApprovalAs(f.actor, id, { committeeId: f.committeeId }, now);
+    const ask = () =>
+      requestBudgetDraftApprovalAs(f.actor, id, { committeeId: f.committeeId }, now);
     await expect(ask()).rejects.toThrow(t("T-2291"));
     await setBudgetLinesAs(f.actor, id, { lines: [{ name: "Teatro", assigned: 500 }] });
     await expect(
