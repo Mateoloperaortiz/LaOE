@@ -59,7 +59,7 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
   );
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
   const closed = view.term.permanenceClosedAt !== null;
-  const [resultado, , decisiones, creditos] = tList("T-829");
+  const [resultado, , decisiones] = tList("T-829");
   const decisionLabels: Readonly<Record<string, string>> = tLabels("T-802", DECISIONS);
   const reasonLabels = tList("T-801");
   return (
@@ -106,30 +106,7 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
           </ul>
         </Bloque>
       ) : null}
-      <Bloque titulo={creditos}>
-        {credits.length === 0 ? (
-          <p className="text-tinta-suave">{t("T-693")}</p>
-        ) : (
-          <ul className="flex list-none flex-col gap-2 p-0">
-            {credits.map((credit) => (
-              <li key={credit.ruleId} className="flex flex-wrap justify-between gap-2 text-sm">
-                <span className="font-semibold">{credit.label}</span>
-                <span className="tabular-nums">
-                  {credit.value} / {credit.weight} · {credit.reason}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {!closed && manualRules.length > 0 ? (
-          <Link
-            href={personHref(personId, "permanencia", { accion: "credito" })}
-            className="boton-secundario self-start"
-          >
-            {tList("T-785")[1]}
-          </Link>
-        ) : null}
-      </Bloque>
+      <Credits personId={personId} credits={credits} canGrant={!closed && manualRules.length > 0} />
       {accion === "credito" && !closed ? (
         <CreditPanel
           personId={personId}
@@ -141,6 +118,43 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
         />
       ) : null}
     </div>
+  );
+}
+
+function Credits({
+  personId,
+  credits,
+  canGrant,
+}: {
+  personId: string;
+  credits: Awaited<ReturnType<typeof listManualCredits>>;
+  canGrant: boolean;
+}) {
+  return (
+    <Bloque titulo={tList("T-829")[3]}>
+      {credits.length === 0 ? (
+        <p className="text-tinta-suave">{t("T-693")}</p>
+      ) : (
+        <ul className="flex list-none flex-col gap-2 p-0">
+          {credits.map((credit) => (
+            <li key={credit.ruleId} className="flex flex-wrap justify-between gap-2 text-sm">
+              <span className="font-semibold">{credit.label}</span>
+              <span className="tabular-nums">
+                {credit.value} / {credit.weight} · {credit.reason}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canGrant ? (
+        <Link
+          href={personHref(personId, "permanencia", { accion: "credito" })}
+          className="boton-secundario self-start"
+        >
+          {tList("T-785")[1]}
+        </Link>
+      ) : null}
+    </Bloque>
   );
 }
 
