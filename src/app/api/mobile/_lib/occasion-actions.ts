@@ -59,7 +59,8 @@ const operations: Record<string, Operation> = {
   enable: (who, { id }) => setRotatingCodeAs(who, id, true),
   disable: (who, { id }) => setRotatingCodeAs(who, id, false),
   rotate: (who, { id }) => rotateSecretAs(who, id),
-  async decide(who, { id }, v) {
+  async decide(who, { id }, v, actor) {
+    if (!actor.isAdmin) throw denied();
     const seen = z.enum(CHECK_IN_STATUSES).safeParse(v.seen),
       decision = z.enum(["APPROVE", "REJECT", "CANCEL"]).safeParse(v.decision);
     if (!seen.success || !decision.success) throw invalid();
@@ -71,7 +72,8 @@ const operations: Record<string, Operation> = {
       seenStatus: seen.data,
     });
   },
-  async approveAll(who, { id }) {
+  async approveAll(who, { id }, _, actor) {
+    if (!actor.isAdmin) throw denied();
     const pending = await listCheckIns(id, ["PENDING"]);
     await decideManyAs(
       who,
@@ -108,20 +110,22 @@ const operations: Record<string, Operation> = {
   pollOpen: setPollStatus("OPEN"),
   pollClose: setPollStatus("CLOSED"),
 };
-const adminOnly = ["cancel", "decide", "approveAll"];
 
 async function execute(actor: Actor, v: Record<string, string>) {
   const id = v.occasionId ?? "",
     name = v.operation ?? "",
     path = consolePath(id);
   const occasion = await fieldOccasion(actor, id);
-  if (!occasion || (adminOnly.includes(name) && !actor.isAdmin)) throw denied();
+  if (!occasion) throw denied();
   if (name === "search") {
     const q = v.q?.trim().slice(0, 160);
     return q ? `${path}?q=${encodeURIComponent(q)}` : path;
   }
-  const step = name === "cancel" && cancelStepPath(actor, occasion);
-  if (step) return step;
+  if (name === "cancel") {
+    if (!actor.isAdmin) throw denied();
+    const step = cancelStepPath(actor, occasion);
+    if (step) return step;
+  }
   const operation = Object.hasOwn(operations, name) ? operations[name] : undefined;
   if (!operation) throw invalid();
   await operation(await actorContext(actor), occasion, v, actor);
