@@ -34,7 +34,7 @@ const [
   capNotSet,
   matchNotStarted,
   foreignOption,
-  notRegistered,
+  notCheckedIn,
   onePickPerMarket,
   marketNotOpen,
   notEnoughPoints,
@@ -351,13 +351,13 @@ async function placePrediction(
   now = new Date(),
 ): Promise<{ id: string }> {
   const input = ticketInputSchema.parse(raw);
-  const personId = requireFound(ctx.actor.personId, notRegistered);
+  const personId = requireFound(ctx.actor.personId, notCheckedIn);
   // Primero el partido: los pronósticos se leen ya sin un cierre en curso, y el cierre que llegue
   // después espera a esta apuesta y la liquida o la devuelve.
   await lockMatch(ctx, input.occasionId);
   const match = await athleticMatch(input.occasionId);
   if (match.startsAt <= now) throw new DomainError(matchStarted);
-  if (!(await hasCheckedIn(input.occasionId, personId))) throw new DomainError(notRegistered);
+  if (!(await hasCheckedIn(input.occasionId, personId))) throw new DomainError(notCheckedIn);
   await assertPicks(ctx, input);
   const { id: termId } = requireFound(await getCurrentTerm());
   // Uno a la vez por persona: dos pronósticos simultáneos no gastan el mismo saldo ni el mismo tope.
