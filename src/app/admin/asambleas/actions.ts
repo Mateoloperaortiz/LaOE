@@ -63,7 +63,7 @@ export async function recomputeRepresentationAction(formData: FormData): Promise
     termId: formData.get("termId"),
   });
   const back = `/admin/asambleas?termId=${encodeURIComponent(parsed.success ? parsed.data.termId : "")}`;
-  const actor = await requireAdminForAction(back);
+  await requireAdminForAction(back);
   if (!parsed.success) {
     redirect(`${back}&error=${encodeURIComponent("T-260")}`);
   }

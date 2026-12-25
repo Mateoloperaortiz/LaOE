@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import type { SearchParams } from "@/app/_lib/search";
 import type { Actor } from "@/modules/identity";
-import { type AnyResource, buildHref, ResourceForm, ResourcePanel } from "@/shared/admin-kit";
+import { buildHref, ResourceForm, ResourcePanel } from "@/shared/admin-kit";
 import type { RowAction } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
