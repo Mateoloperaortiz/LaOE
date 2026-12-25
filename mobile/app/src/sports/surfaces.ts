@@ -4,6 +4,7 @@ import type { SportMatch } from "@/shared/sport-match";
 import { sportSurfaceState, sportSurfaceTitle } from "@/shared/sport-surface";
 import { origin, request } from "../api";
 import { t } from "../copy";
+import { withLock } from "../withLock";
 
 type Kind = "android" | "ios-start" | "ios-update";
 type ActivityToken = { matchId: string; token: string };
@@ -16,10 +17,10 @@ type NativeSports = {
   addListener(event: string, listener: (value: ActivityToken) => void): { remove(): void };
 };
 const native = requireOptionalNativeModule<NativeSports>("OESports");
+const surfacesLock = "oe.sports.surfaces";
 const sent = new Map<string, string>();
 let follows = new Set<string>();
 let sessionEpoch = 0;
-let queue = Promise.resolve();
 let widgetCredential: Promise<void> | undefined;
 let subscriptions: { remove(): void }[] = [];
 
@@ -119,19 +120,16 @@ export function syncSportsSurfaces(matches: SportMatch[]) {
     status: m.status,
     state: sportSurfaceState(m, t),
   }));
-  queue = queue
-    .catch(() => {})
-    .then(async () => {
-      if (!native || epoch !== sessionEpoch) return;
-      if (Platform.OS === "ios" && !subscriptions.length) listenForTokens(native);
-      if (!widgetCredential) widgetCredential = grantWidgetAccess(native, epoch);
-      await native.setFixtures(JSON.stringify(fixtures));
-      const tokens = await native.reconcile(JSON.stringify(rows));
-      if (epoch !== sessionEpoch || !followed.length) return;
-      // No se espera: una red lenta no puede demorar la cola, que también limpia al cerrar sesión.
-      void registerFollowed(followed, tokens, epoch).catch(() => {});
-    });
-  return queue;
+  return withLock(surfacesLock, async () => {
+    if (!native || epoch !== sessionEpoch) return;
+    if (Platform.OS === "ios" && !subscriptions.length) listenForTokens(native);
+    if (!widgetCredential) widgetCredential = grantWidgetAccess(native, epoch);
+    await native.setFixtures(JSON.stringify(fixtures));
+    const tokens = await native.reconcile(JSON.stringify(rows));
+    if (epoch !== sessionEpoch || !followed.length) return;
+    // No se espera: una red lenta no puede demorar el candado, que también limpia al cerrar sesión.
+    void registerFollowed(followed, tokens, epoch).catch(() => {});
+  });
 }
 
 export function clearSportsSurfaces() {
@@ -141,13 +139,10 @@ export function clearSportsSurfaces() {
   widgetCredential = undefined;
   sent.clear();
   follows.clear();
-  queue = queue
-    .catch(() => {})
-    .then(async () => {
-      if (!native) return;
-      await native.setWidgetAccess("", "");
-      await native.setFixtures("[]");
-      await native.reconcile("[]");
-    });
-  return queue;
+  return withLock(surfacesLock, async () => {
+    if (!native) return;
+    await native.setWidgetAccess("", "");
+    await native.setFixtures("[]");
+    await native.reconcile("[]");
+  });
 }
