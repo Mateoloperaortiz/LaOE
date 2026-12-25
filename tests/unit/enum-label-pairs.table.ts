@@ -93,7 +93,10 @@ import {
   BADGE_FAMILIES,
   BOOSTER_KINDS,
   BOOSTER_STATES,
+  CHALLENGE_AUDIENCES,
   CHALLENGE_KINDS,
+  CHALLENGE_STATES,
+  MEMBER_CHALLENGE_STATES,
 } from "@/modules/participation/gamification-types";
 import {
   challengeParticipationStatus,
@@ -761,19 +764,14 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-2410",
     order: "MEMBER_CHALLENGE_STATES",
     positions: { AVAILABLE: 0, SENT: 1, PENDING: 2, COMPLETED: 3, REJECTED: 4, EXPIRED: 5 },
-    copies: [
-      "src/app/admin/gamificacion/_ui/delivery-labels.ts",
-      "src/modules/participation/components/ChallengeCard.tsx",
-    ],
+    canonical: MEMBER_CHALLENGE_STATES,
+    copies: ["src/app/admin/gamificacion/_ui/delivery-labels.ts"],
   },
   {
     code: "T-2411",
-    order: "AUDIENCES",
+    order: "CHALLENGE_AUDIENCES",
     positions: { ALL: 0, NEW: 1, VETERAN: 2, COMMITTEES: 3 },
-    copies: [
-      "src/modules/participation/components/ChallengeEditor.tsx",
-      "src/modules/participation/components/ChallengeCard.tsx",
-    ],
+    canonical: CHALLENGE_AUDIENCES,
   },
   {
     code: "T-2451",
@@ -797,10 +795,7 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-2511",
     order: "CHALLENGE_STATES",
     positions: { DRAFT: 0, SCHEDULED: 1, OPEN: 2, CLOSED: 3, CANCELLED: 4 },
-    copies: [
-      "src/app/admin/gamificacion/retos/page.tsx",
-      "src/modules/participation/components/ChallengeCard.tsx",
-    ],
+    canonical: CHALLENGE_STATES,
   },
   {
     code: "T-2559",
@@ -1712,14 +1707,14 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
     },
     {
       file: "src/app/admin/gamificacion/retos/page.tsx",
-      order: "STATES",
+      order: "CHALLENGE_STATES",
       code: "T-2511",
-      own: true,
+      own: false,
     },
     { file: CHALLENGE_CARD, order: "CHALLENGE_KINDS", code: "T-2409", own: false },
-    { file: CHALLENGE_CARD, order: "AUDIENCES", code: "T-2411", own: true },
-    { file: CHALLENGE_CARD, order: "STATES", code: "T-2511", own: true },
-    { file: CHALLENGE_CARD, order: "MEMBER_STATES", code: "T-2410", own: true },
+    { file: CHALLENGE_CARD, order: "CHALLENGE_AUDIENCES", code: "T-2411", own: false },
+    { file: CHALLENGE_CARD, order: "CHALLENGE_STATES", code: "T-2511", own: false },
+    { file: CHALLENGE_CARD, order: "MEMBER_CHALLENGE_STATES", code: "T-2410", own: false },
     { file: CHALLENGE_CARD, order: "BOOSTER_KINDS", code: "T-2451", own: false },
   ];
 

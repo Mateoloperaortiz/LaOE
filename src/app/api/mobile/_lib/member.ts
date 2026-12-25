@@ -13,12 +13,15 @@ import type { Actor } from "@/modules/identity";
 import {
   BOOSTER_KINDS,
   balanceFor,
+  CHALLENGE_AUDIENCES,
   CHALLENGE_KINDS,
+  CHALLENGE_STATES,
   dayKeyFor,
   gameEditionFor,
   listAchievementsForPerson,
   listApplauseReceived,
   listMemberAgenda,
+  MEMBER_CHALLENGE_STATES,
   type MemberChallengeCard,
   windowState,
 } from "@/modules/participation";
@@ -38,7 +41,7 @@ import {
   rowsOr,
   textRow,
 } from "./model";
-import { challengeRow, MEMBER_CHALLENGE_STATES, prizeOf } from "./rewards-challenges";
+import { challengeRow, prizeOf } from "./rewards-challenges";
 import { goalDetail } from "./wall";
 
 type Agenda = ReturnType<typeof agendaItems>[number];
@@ -182,10 +185,8 @@ function homeChallengeRow(card: MemberChallengeCard): MobileRow {
     ...challengeRow(card),
     challengePreview: {
       kind: tLabels("T-2409", CHALLENGE_KINDS)[card.kind],
-      audience: tLabels("T-2411", ["ALL", "NEW", "VETERAN", "COMMITTEES"] as const)[card.audience],
-      state: tLabels("T-2511", ["DRAFT", "SCHEDULED", "OPEN", "CLOSED", "CANCELLED"] as const)[
-        card.state
-      ],
+      audience: tLabels("T-2411", CHALLENGE_AUDIENCES)[card.audience],
+      state: tLabels("T-2511", CHALLENGE_STATES)[card.state],
       status: {
         label: tLabels("T-2410", MEMBER_CHALLENGE_STATES)[card.status],
         tone: tones[card.status],

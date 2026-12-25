@@ -10,16 +10,18 @@ import { lockOpenTermPoints } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
-import type {
-  BoosterKind,
-  CampaignPercent,
-  ChallengeAudience,
-  ChallengeKind,
-  ChallengeState,
-  MemberChallengeStatus,
-  ParticipationStatus,
-  RewardBreakdown,
-  RewardStatus,
+import {
+  type BoosterKind,
+  type CampaignPercent,
+  CHALLENGE_AUDIENCES,
+  CHALLENGE_KINDS,
+  type ChallengeAudience,
+  type ChallengeKind,
+  type ChallengeState,
+  type MemberChallengeStatus,
+  type ParticipationStatus,
+  type RewardBreakdown,
+  type RewardStatus,
 } from "../gamification-types";
 import {
   boostCampaign,
@@ -77,10 +79,10 @@ export const challengeInputSchema = z.preprocess(
   withoutForeignQuestions,
   z
     .object({
-      kind: z.enum(["PRESENTIAL", "TRIVIA", "EVIDENCE"]),
+      kind: z.enum(CHALLENGE_KINDS),
       title: z.string().trim().min(1).max(120),
       description: z.string().max(4000).default(""),
-      audience: z.enum(["ALL", "NEW", "VETERAN", "COMMITTEES"]).default("ALL"),
+      audience: z.enum(CHALLENGE_AUDIENCES).default("ALL"),
       audienceCommitteeIds: z.array(z.string().trim().min(1).max(80)).max(60).default([]),
       opensAt: z.coerce.date(),
       closesAt: z.coerce.date(),

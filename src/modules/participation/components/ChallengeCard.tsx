@@ -5,37 +5,19 @@ import {
   BOOSTER_KINDS,
   type BoosterKind,
   type CampaignPercent,
+  CHALLENGE_AUDIENCES,
   CHALLENGE_KINDS,
+  CHALLENGE_STATES,
   type ChallengeAudience,
   type ChallengeKind,
   type ChallengeState,
+  MEMBER_CHALLENGE_STATES,
   type MemberChallengeStatus,
 } from "../gamification-types";
 
 // Tarjeta de un reto como la ve un miembro (ADR-067), en la lista de Mi OE y en la vista previa del
 // editor del admin, que no trae los datos del miembro.
 
-const AUDIENCES = [
-  "ALL",
-  "NEW",
-  "VETERAN",
-  "COMMITTEES",
-] as const satisfies readonly ChallengeAudience[];
-const STATES = [
-  "DRAFT",
-  "SCHEDULED",
-  "OPEN",
-  "CLOSED",
-  "CANCELLED",
-] as const satisfies readonly ChallengeState[];
-const MEMBER_STATES = [
-  "AVAILABLE",
-  "SENT",
-  "PENDING",
-  "COMPLETED",
-  "REJECTED",
-  "EXPIRED",
-] as const satisfies readonly MemberChallengeStatus[];
 const STATUS_STYLE: Record<MemberChallengeStatus, "amarillo" | "naranja" | "sky" | "paper"> = {
   AVAILABLE: "paper",
   SENT: "sky",
@@ -71,14 +53,14 @@ function Tags({ card }: { card: ChallengeCardData }) {
         {tLabels("T-2409", CHALLENGE_KINDS)[card.kind] ?? card.kind}
       </span>
       <span className="eyebrow text-xs text-tinta-suave">
-        {tLabels("T-2411", AUDIENCES)[card.audience] ?? card.audience}
+        {tLabels("T-2411", CHALLENGE_AUDIENCES)[card.audience] ?? card.audience}
       </span>
       <span className="eyebrow text-xs text-tinta-suave">
-        {tLabels("T-2511", STATES)[card.state] ?? card.state}
+        {tLabels("T-2511", CHALLENGE_STATES)[card.state] ?? card.state}
       </span>
       {card.status ? (
         <Insignia fondo={STATUS_STYLE[card.status]}>
-          {tLabels("T-2410", MEMBER_STATES)[card.status] ?? card.status}
+          {tLabels("T-2410", MEMBER_CHALLENGE_STATES)[card.status] ?? card.status}
         </Insignia>
       ) : null}
     </header>

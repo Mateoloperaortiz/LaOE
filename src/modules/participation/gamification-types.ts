@@ -1,19 +1,25 @@
 // Contrato serializable de la gamificación (ADR-067): sin `server-only`, lo pueden leer las páginas.
 
 export type ChallengeKind = "PRESENTIAL" | "TRIVIA" | "EVIDENCE";
-export type ChallengeAudience = "ALL" | "NEW" | "VETERAN" | "COMMITTEES";
+/** Orden de la lista T-2411. */
+export const CHALLENGE_AUDIENCES = ["ALL", "NEW", "VETERAN", "COMMITTEES"] as const;
+export type ChallengeAudience = (typeof CHALLENGE_AUDIENCES)[number];
 /** Lo que persiste `challenge.status`; el resto se deriva de la ventana con `challengeState`. */
 export type ChallengeStoredStatus = "DRAFT" | "PUBLISHED" | "CANCELLED";
-export type ChallengeState = "DRAFT" | "SCHEDULED" | "OPEN" | "CLOSED" | "CANCELLED";
+/** Orden de la lista T-2511. */
+export const CHALLENGE_STATES = ["DRAFT", "SCHEDULED", "OPEN", "CLOSED", "CANCELLED"] as const;
+export type ChallengeState = (typeof CHALLENGE_STATES)[number];
 export type ParticipationStatus = "PENDING" | "COMPLETED" | "REJECTED" | "ANNULLED";
 /** Lo que ve el miembro; SENT es transitorio del cliente tras enviar. Orden de la lista T-2410. */
-export type MemberChallengeStatus =
-  | "AVAILABLE"
-  | "SENT"
-  | "PENDING"
-  | "COMPLETED"
-  | "REJECTED"
-  | "EXPIRED";
+export const MEMBER_CHALLENGE_STATES = [
+  "AVAILABLE",
+  "SENT",
+  "PENDING",
+  "COMPLETED",
+  "REJECTED",
+  "EXPIRED",
+] as const;
+export type MemberChallengeStatus = (typeof MEMBER_CHALLENGE_STATES)[number];
 
 /** Motivo de rechazo de una entrega del miembro (trivia o evidencia). */
 export type SubmitDenial =

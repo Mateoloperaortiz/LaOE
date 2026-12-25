@@ -15,6 +15,7 @@ import {
   listBoostersFor,
   listBoosterTargetsForMember,
   listChallengesForMember,
+  MEMBER_CHALLENGE_STATES,
   type MemberChallengeCard,
   type MemberChallengeDetail,
   setBoosterTargetAs,
@@ -41,14 +42,6 @@ import {
 
 const challengesPath = "/app/gh-points/retos",
   boostersPath = "/app/gh-points/boosters";
-export const MEMBER_CHALLENGE_STATES = [
-  "AVAILABLE",
-  "SENT",
-  "PENDING",
-  "COMPLETED",
-  "REJECTED",
-  "EXPIRED",
-] as const;
 
 /** Lo que se entregó o, si todavía no, lo que vale el reto. */
 export const prizeOf = (card: MemberChallengeCard) => card.rewardPoints ?? card.basePoints;
