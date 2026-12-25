@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { activationProgress } from "@/app/admin/personas/activacion/progreso";
 
-describe("calcularAvance", () => {
+describe("activationProgress", () => {
   const rows = [
     { personId: "ana", committeeId: "a3", leftAt: null },
     { personId: "ana", committeeId: "pixel", leftAt: null },
@@ -14,25 +14,25 @@ describe("calcularAvance", () => {
     const progress = activationProgress(eligible, rows, new Set(["ana"]));
 
     // Ana está en dos comités y cuenta una sola vez en el total general.
-    expect(progress).toMatchObject({ personas: 3, activadas: 1 });
-    expect(progress.byCommittee.get("a3")).toEqual({ activadas: 1, total: 2 });
-    expect(progress.byCommittee.get("pixel")).toEqual({ activadas: 1, total: 2 });
+    expect(progress).toMatchObject({ people: 3, activated: 1 });
+    expect(progress.byCommittee.get("a3")).toEqual({ activated: 1, total: 2 });
+    expect(progress.byCommittee.get("pixel")).toEqual({ activated: 1, total: 2 });
   });
 
   it("cuenta a quien puede entrar aunque no tenga comité este semestre", () => {
     // Un honorario sin pertenencias: necesita contraseña y tiene que verse en el total.
     const progress = activationProgress([...eligible, "delia"], rows, new Set(["delia"]));
 
-    expect(progress).toMatchObject({ personas: 4, activadas: 1 });
-    expect(progress.byCommittee.get("a3")).toEqual({ activadas: 0, total: 2 });
+    expect(progress).toMatchObject({ people: 4, activated: 1 });
+    expect(progress.byCommittee.get("a3")).toEqual({ activated: 0, total: 2 });
   });
 
   it("no cuenta a quien tiene comité pero ya no puede entrar", () => {
     // Una persona retirada conserva su pertenencia histórica y no debe inflar ningún conteo.
     const progress = activationProgress(["ana", "beto"], rows, new Set(["ana", "caro"]));
 
-    expect(progress).toMatchObject({ personas: 2, activadas: 1 });
-    expect(progress.byCommittee.get("pixel")).toEqual({ activadas: 1, total: 1 });
+    expect(progress).toMatchObject({ people: 2, activated: 1 });
+    expect(progress.byCommittee.get("pixel")).toEqual({ activated: 1, total: 1 });
   });
 
   it("no cuenta en el comité a quien ya salió de él", () => {
@@ -47,8 +47,8 @@ describe("calcularAvance", () => {
       new Set(["ana"]),
     );
 
-    expect(progress.byCommittee.get("a3")).toEqual({ activadas: 1, total: 1 });
-    expect(progress.byCommittee.get("pixel")).toEqual({ activadas: 1, total: 3 });
+    expect(progress.byCommittee.get("a3")).toEqual({ activated: 1, total: 1 });
+    expect(progress.byCommittee.get("pixel")).toEqual({ activated: 1, total: 3 });
   });
 
   it("un comité sin pertenencias vigentes no muestra contador", () => {
@@ -64,8 +64,8 @@ describe("calcularAvance", () => {
   it("con nadie activado no inventa nada", () => {
     const progress = activationProgress(eligible, rows, new Set());
 
-    expect(progress).toMatchObject({ personas: 3, activadas: 0 });
-    expect(progress.byCommittee.get("a3")).toEqual({ activadas: 0, total: 2 });
+    expect(progress).toMatchObject({ people: 3, activated: 0 });
+    expect(progress.byCommittee.get("a3")).toEqual({ activated: 0, total: 2 });
   });
 
   it("ignora credenciales de gente que no está en la lista", () => {
