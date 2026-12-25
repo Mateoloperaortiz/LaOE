@@ -44,12 +44,10 @@ function RequestFacts({ request }: { request: RequestView }) {
         />
       ) : null}
       {request.reason ? <AdminFact label={t("T-1002")} value={request.reason} /> : null}
-      {typeof request.payload.reason === "string" ? (
-        <AdminFact label={t("T-880")} value={request.payload.reason} />
+      {request.statedReason !== null ? (
+        <AdminFact label={t("T-880")} value={request.statedReason} />
       ) : null}
-      {typeof request.payload.evidence === "string" && request.payload.evidence ? (
-        <AdminFact label={tList("T-2218")[2]} value={request.payload.evidence} />
-      ) : null}
+      {request.evidence ? <AdminFact label={tList("T-2218")[2]} value={request.evidence} /> : null}
     </dl>
   );
 }

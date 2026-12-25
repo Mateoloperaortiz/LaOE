@@ -112,14 +112,14 @@ function newRequestRows(
 }
 
 function requestRow(row: Options["requests"][number]): MobileRow {
-  const { kindLabel, status, payload } = row;
+  const { kindLabel, status } = row;
   return {
     id: row.id,
     title: kindLabel,
     meta: `${row.statusLabel} · ${formatDateTime(row.createdAt)}`,
     detail: lines(
       row.detail,
-      typeof payload.reason === "string" && payload.reason,
+      row.statedReason,
       status === "APPROVED" && t("T-141", { tipo: kindLabel }),
       status === "REJECTED" && t("T-142", { tipo: kindLabel, motivo: row.reason ?? "" }),
     ),

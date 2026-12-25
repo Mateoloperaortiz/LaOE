@@ -21,10 +21,10 @@ export function RequestCard({
         </time>
       </div>
       <p className="whitespace-pre-wrap break-words text-sm">{request.detail}</p>
-      {typeof request.payload.reason === "string" ? (
+      {request.statedReason !== null ? (
         <p className="whitespace-pre-wrap break-words text-sm">
           <span className="font-semibold">{t("T-434")}: </span>
-          {request.payload.reason}
+          {request.statedReason}
         </p>
       ) : null}
       {request.status === "APPROVED" ? (

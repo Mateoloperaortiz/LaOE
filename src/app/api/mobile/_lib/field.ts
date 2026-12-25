@@ -4,7 +4,7 @@ import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { canOperateOccasion } from "@/app/_authz/occasion";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { registerByHandAs } from "@/app/_lib/manual-check-in";
-import { type FieldDay, getFieldDay, isLate } from "@/app/_reads/field-day";
+import { type FieldDay, getFieldDay } from "@/app/_reads/field-day";
 import { loadHostMode } from "@/app/_reads/occasion-console";
 import { decideRequestAs, getRequest } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
@@ -48,7 +48,7 @@ function excusesSection(rows: FieldDay["excuses"]["rows"]): MobileSection[] {
         ...link(`/admin/solicitudes?solicitud=${row.id}`, row.personName, row.detail),
         meta: see,
       },
-      ...(isLate(row.payload)
+      ...(row.markedLate
         ? []
         : [
             {
@@ -247,7 +247,7 @@ export const fieldCommands: Record<string, MobileCommand> = {
   "field.excuse": commandAt(fieldPath, async (who, v, actor) => {
     if (!(await adminAreaRoles(actor)).isAdmin) throw denied();
     const row = await getRequest(v.requestId ?? "");
-    if (!row || row.kind !== "EXCUSE" || row.status !== "PENDING" || isLate(row.payload))
+    if (!row || row.kind !== "EXCUSE" || row.status !== "PENDING" || row.markedLate)
       throw invalid();
     await decideRequestAs(who, row.id, { decision: "APPROVED" });
     revalidatePath("/admin/solicitudes");

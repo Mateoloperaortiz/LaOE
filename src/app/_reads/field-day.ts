@@ -8,16 +8,6 @@ import { getCurrentTerm } from "@/modules/terms";
 
 const QUICK_REQUESTS = 5;
 
-/** Una excusa tardía pide motivo para aprobarse (ADR-060): esa se abre en la bandeja. */
-export function isLate(payload: unknown): boolean {
-  return (
-    typeof payload === "object" &&
-    payload !== null &&
-    "lateSubmission" in payload &&
-    payload.lateSubmission === true
-  );
-}
-
 export type FieldDay = Awaited<ReturnType<typeof getFieldDay>>;
 
 export async function getFieldDay(roles: AdminAreaRoles) {
