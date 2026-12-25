@@ -1,14 +1,11 @@
 import { and, asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   advanceRotationAs,
-  type CompetitionActor,
   clearRouteMemo,
   clearShowcaseMemo,
   closeRotationAs,
-  createCompetitionAs,
   createTeamAs,
   declarePowerAs,
   deleteDayScheduleAs,
@@ -27,11 +24,10 @@ import {
   competitionMatchup,
   competitionRotation,
 } from "@/modules/competition/schema";
-import { createEdition } from "@/modules/events/domain/editions";
-import { createEvent } from "@/modules/events/domain/events";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
+import { gamesAdmin, seedTheGames } from "../factories/competition";
 import { truncateAll } from "./db";
 
 // El error del operador de DT-264, de punta a punta y por los comandos: con la jornada 1 a medias y
@@ -42,33 +38,6 @@ import { truncateAll } from "./db";
 // sigue en la fila del ledger. La regla de «la que sigue» es ADR-118; la de las tarjetas, ADR-098.
 
 const SLUG = "the-games-2026";
-
-async function seedEdition(): Promise<string> {
-  const evento = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEvent(ctx, {
-      slug: "dias-eafit",
-      name: "Días EAFIT",
-      summary: "",
-      description: "",
-      audience: "PUBLIC",
-      publicationStatus: "PUBLISHED",
-      sortOrder: 1,
-    }),
-  );
-  const edicion = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEdition(ctx, {
-      eventId: evento.id,
-      slug: "2026",
-      name: "2026",
-      description: "",
-      startsAt: new Date("2026-09-28T13:00:00Z"),
-      location: "",
-      publicationStatus: "DRAFT",
-      committeeIds: [],
-    }),
-  );
-  return edicion.id;
-}
 
 type Place = "J1-R1" | "J1-R2" | "J1-R3" | "J2-R1" | "J2-R2";
 
@@ -84,12 +53,8 @@ const DAY_ONE_CARDS = 75;
  */
 async function seedMidDayOne() {
   const adminId = await seedMember("operador-jornadas@example.com");
-  const actor: CompetitionActor = { personId: adminId, isAdmin: true, ip: "10.0.0.1" };
-  const { id } = await createCompetitionAs(actor, {
-    editionId: await seedEdition(),
-    slug: SLUG,
-    name: "The Games 2026",
-  });
+  const actor = gamesAdmin(adminId);
+  const { id } = await seedTheGames(actor);
   for (let n = 1; n <= TEAMS; n++) {
     await createTeamAs(actor, id, { number: n, name: `Equipo ${n}` });
   }
