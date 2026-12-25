@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
@@ -31,12 +31,10 @@ import {
   summarizeLines,
   totalsOf,
 } from "./budget-pure";
+import { withCommittees } from "./with-committees";
 
-// Presupuestos (ADR-059, ADR-060): ADMIN crea el ordinario del año y los extraordinarios, fija los
-// rubros del borrador, anota la aprobación de Desarrollo Estudiantil, abre, cierra y anota la
-// sanción; nada se borra ni se edita una vez hay movimientos. La aprobación de la VP Financiera se
-// pide como aval y la decide quien ejerce el cargo, y un presupuesto abierto conserva los montos
-// aprobados (ADR-208). Cada comando audita `budget.*`; no emite eventos.
+// Presupuestos (ADR-059, ADR-060): los lleva ADMIN, salvo la aprobación de la VP Financiera, que se
+// pide como aval y la decide el cargo (ADR-208). Cada comando audita `budget.*`; no emite eventos.
 
 type BudgetRow = typeof committeeBudget.$inferSelect;
 type BudgetLineRow = typeof budgetLine.$inferSelect;
@@ -103,34 +101,8 @@ interface BudgetListParams {
 
 const assignedTotal = sql<number>`coalesce((select sum(${budgetLine.assigned}) from ${budgetLine} where ${budgetLine.budgetId} = ${committeeBudget.id}), 0)`;
 
-type ListedRow = BudgetRow & { assignedTotal: number };
-
-/** Nombre y slug del comité por la API de people (finance no lee su esquema). */
-async function withCommittees(rows: ListedRow[]): Promise<BudgetListRow[]> {
-  const refs = await listCommitteesByIds([...new Set(rows.map((row) => row.committeeId))]);
-  const byId = new Map(refs.map((ref) => [ref.id, ref]));
-  return rows.map((row) => ({
-    ...row,
-    committeeName: byId.get(row.committeeId)?.name ?? "",
-    committeeSlug: byId.get(row.committeeId)?.slug ?? "",
-  }));
-}
-
 const listColumns = {
-  id: committeeBudget.id,
-  committeeId: committeeBudget.committeeId,
-  year: committeeBudget.year,
-  kind: committeeBudget.kind,
-  title: committeeBudget.title,
-  status: committeeBudget.status,
-  notes: committeeBudget.notes,
-  submittedOn: committeeBudget.submittedOn,
-  studentDevelopmentApprovedOn: committeeBudget.studentDevelopmentApprovedOn,
-  vpFinanceApprovedOn: committeeBudget.vpFinanceApprovedOn,
-  sanctionPercent: committeeBudget.sanctionPercent,
-  sanctionReason: committeeBudget.sanctionReason,
-  createdAt: committeeBudget.createdAt,
-  updatedAt: committeeBudget.updatedAt,
+  ...getTableColumns(committeeBudget),
   assignedTotal: assignedTotal.mapWith(Number),
 };
 
@@ -155,7 +127,7 @@ export async function listBudgets(
   if (params.kind && (BUDGET_KINDS as readonly string[]).includes(params.kind)) {
     conditions.push(eq(committeeBudget.kind, params.kind as BudgetRow["kind"]));
   }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(...conditions);
   const db = getDb();
   const [rows, [total]] = await Promise.all([
     db
@@ -208,9 +180,18 @@ function toValues(input: z.output<typeof budgetInputSchema>) {
   };
 }
 
+const BUDGET_FIELDS = ["committeeId", "year", "kind", "title", "notes", "submittedOn"] as const;
+
+/** Un comité tiene un solo ordinario por año. */
+function duplicateRejection(error: unknown, year: number): unknown {
+  return isUniqueViolation(error, "committee_budget_ordinary_unique")
+    ? new DomainError(t("T-2287", { año: year }), "year")
+    : error;
+}
+
 export async function createBudget(ctx: CommandContext, raw: BudgetInput): Promise<{ id: string }> {
   const values = toValues(budgetInputSchema.parse(raw));
-  const [refs] = [await listCommitteesByIds([values.committeeId])];
+  const refs = await listCommitteesByIds([values.committeeId]);
   if (refs.length === 0) {
     throw new DomainError(t("T-032"), "committeeId");
   }
@@ -230,10 +211,7 @@ export async function createBudget(ctx: CommandContext, raw: BudgetInput): Promi
     });
     return row;
   } catch (error) {
-    if (isUniqueViolation(error, "committee_budget_ordinary_unique")) {
-      throw new DomainError(t("T-2287", { año: values.year }), "year");
-    }
-    throw error;
+    throw duplicateRejection(error, values.year);
   }
 }
 
@@ -246,51 +224,35 @@ export async function updateBudget(
   const current = await lockBudget(ctx, id);
   const input = budgetInputSchema.parse(raw);
   const values = toValues(input);
-  const materialChange =
-    current.kind !== values.kind ||
-    current.committeeId !== values.committeeId ||
-    current.year !== values.year ||
-    current.title !== values.title ||
-    current.notes !== values.notes ||
-    current.submittedOn !== values.submittedOn;
-  // Un borrador que cambia lo que se le presentó a la VP, ordinario o extraordinario, pide el aval
-  // de nuevo; mientras la VP decide no cambia (ADR-199).
-  const revisesDraft = current.status === "DRAFT" && materialChange;
+  // Un borrador que cambia lo que se le presentó a la VP pide el aval de nuevo; mientras ella decide
+  // no cambia (ADR-199).
+  const revisesDraft =
+    current.status === "DRAFT" && BUDGET_FIELDS.some((field) => current[field] !== values[field]);
   if (revisesDraft) await assertNoPendingBudgetApproval(ctx, id);
+  const losesApproval = revisesDraft && current.vpFinanceApprovedOn !== null;
   const patch =
     current.status === "DRAFT"
-      ? {
-          ...values,
-          ...(revisesDraft && current.vpFinanceApprovedOn ? { vpFinanceApprovedOn: null } : {}),
-        }
+      ? { ...values, ...(losesApproval ? { vpFinanceApprovedOn: null } : {}) }
       : {
           notes: values.notes,
-          // Fuera de borrador el tipo no se edita, así que la actividad la decide el guardado y no
-          // el que llega (ADR-123): un extraordinario toma la que llega, o conserva la suya si
-          // llega vacía, y un ordinario no lleva.
+          // Fuera de borrador manda el tipo guardado, no el que llega (ADR-123): un extraordinario
+          // conserva su actividad si llega vacía y un ordinario no lleva.
           title: current.kind === "EXTRAORDINARY" ? input.title || current.title : "",
           submittedOn: values.submittedOn,
         };
   try {
     await ctx.tx.update(committeeBudget).set(patch).where(eq(committeeBudget.id, id));
   } catch (error) {
-    if (isUniqueViolation(error, "committee_budget_ordinary_unique")) {
-      throw new DomainError(t("T-2287", { año: values.year }), "year");
-    }
-    throw error;
+    throw duplicateRejection(error, values.year);
   }
   await ctx.audit({
     action: "budget.updated",
     entityType: "committee_budget",
     entityId: id,
-    // El antes lleva todo lo que una edición puede cambiar, también lo que este estado no deja
-    // tocar: con las dos puntas se reconstruye qué fecha de presentación, año o comité había
-    // (ADR-122).
+    // El antes lleva también lo que este estado no deja tocar, para poder reconstruirlo (ADR-122).
     before: {
       status: current.status,
-      ...(revisesDraft && current.vpFinanceApprovedOn
-        ? { vpFinanceApprovedOn: current.vpFinanceApprovedOn }
-        : {}),
+      ...(losesApproval ? { vpFinanceApprovedOn: current.vpFinanceApprovedOn } : {}),
       committeeId: current.committeeId,
       year: current.year,
       kind: current.kind,
@@ -302,15 +264,26 @@ export async function updateBudget(
   });
 }
 
+type LinesInput = z.output<typeof budgetLinesInputSchema>["lines"];
+
+/** Si los rubros que llegan dicen algo distinto de los guardados; el orden no cuenta. */
+function linesChanged(current: readonly BudgetLineRow[], lines: LinesInput): boolean {
+  const byId = new Map(current.map((line) => [line.id, line]));
+  return (
+    lines.length !== current.length ||
+    new Set(lines.map((line) => line.id)).size !== current.length ||
+    lines.some((line) => {
+      const previous = line.id ? byId.get(line.id) : undefined;
+      return previous?.name !== line.name || previous.assigned !== line.assigned;
+    })
+  );
+}
+
 /**
- * Un presupuesto abierto conserva los montos aprobados (ADR-208, la misma regla del extraordinario
- * de ADR-199): no cambia el monto de un rubro, no borra uno ni crea uno con monto. Sí se renombra,
- * se reordena y se crea un rubro en cero, que sirve de destino de una reasignación.
+ * Un presupuesto abierto no cambia montos, no borra rubros ni crea uno con monto (ADR-208). Sí se
+ * renombra, se reordena y se crea un rubro en cero, que sirve de destino de una reasignación.
  */
-function keepsApprovedAmounts(
-  current: readonly BudgetLineRow[],
-  lines: z.output<typeof budgetLinesInputSchema>["lines"],
-): boolean {
+function keepsApprovedAmounts(current: readonly BudgetLineRow[], lines: LinesInput): boolean {
   const byId = new Map(current.map((line) => [line.id, line]));
   const kept = new Set(lines.flatMap((line) => (line.id && byId.has(line.id) ? [line.id] : [])));
   return (
@@ -320,6 +293,22 @@ function keepsApprovedAmounts(
       return previous ? previous.assigned === line.assigned : line.assigned === 0;
     })
   );
+}
+
+/** Un rubro con gastos o reasignaciones no se borra. */
+async function assertUnused(ctx: CommandContext, removed: readonly BudgetLineRow[]): Promise<void> {
+  const ids = removed.map((line) => line.id);
+  const [used] = await ctx.tx
+    .select({ n: count() })
+    .from(budgetExpense)
+    .where(inArray(budgetExpense.lineId, ids));
+  const [moved] = await ctx.tx
+    .select({ n: count() })
+    .from(budgetTransfer)
+    .where(or(inArray(budgetTransfer.fromLineId, ids), inArray(budgetTransfer.toLineId, ids)));
+  if ((used?.n ?? 0) > 0 || (moved?.n ?? 0) > 0) {
+    throw new DomainError(t("T-2289", { rubro: removed[0]?.name ?? "" }), "lines");
+  }
 }
 
 /**
@@ -337,15 +326,7 @@ export async function setBudgetLines(
   }
   const { lines } = budgetLinesInputSchema.parse(raw);
   const current = await ctx.tx.select().from(budgetLine).where(eq(budgetLine.budgetId, budgetId));
-  const byId = new Map(current.map((line) => [line.id, line]));
-  const changed =
-    lines.length !== current.length ||
-    new Set(lines.map((line) => line.id)).size !== current.length ||
-    lines.some((line) => {
-      const previous = line.id ? byId.get(line.id) : undefined;
-      return !previous || previous.name !== line.name || previous.assigned !== line.assigned;
-    });
-  if (budget.status === "DRAFT" && changed) {
+  if (budget.status === "DRAFT" && linesChanged(current, lines)) {
     await assertNoPendingBudgetApproval(ctx, budgetId);
     if (budget.vpFinanceApprovedOn)
       await ctx.tx
@@ -353,22 +334,9 @@ export async function setBudgetLines(
         .set({ vpFinanceApprovedOn: null })
         .where(eq(committeeBudget.id, budgetId));
   }
-  const keep = new Set(lines.map((line) => line.id).filter((id): id is string => Boolean(id)));
+  const keep = new Set(lines.map((line) => line.id));
   const removed = current.filter((line) => !keep.has(line.id));
-  if (removed.length > 0) {
-    const ids = removed.map((line) => line.id);
-    const [used] = await ctx.tx
-      .select({ n: count() })
-      .from(budgetExpense)
-      .where(inArray(budgetExpense.lineId, ids));
-    const [moved] = await ctx.tx
-      .select({ n: count() })
-      .from(budgetTransfer)
-      .where(or(inArray(budgetTransfer.fromLineId, ids), inArray(budgetTransfer.toLineId, ids)));
-    if ((used?.n ?? 0) > 0 || (moved?.n ?? 0) > 0) {
-      throw new DomainError(t("T-2289", { rubro: removed[0]?.name ?? "" }), "lines");
-    }
-  }
+  if (removed.length > 0) await assertUnused(ctx, removed);
   if (budget.status === "OPEN" && !keepsApprovedAmounts(current, lines)) {
     throw new DomainError(t("T-5164"), "lines");
   }
@@ -399,8 +367,7 @@ export async function setBudgetLines(
 
 /**
  * ADMIN anota la aprobación de Desarrollo Estudiantil, que es un hecho externo a la casa (Regl.
- * art. 51 par. 1). La de la Vicepresidencia Financiera ya no la registra ADMIN en ningún
- * presupuesto: se pide como aval y la decide quien ejerce el cargo (ADR-195).
+ * art. 51 par. 1); la de la VP Financiera la decide su cargo.
  */
 export async function approveBudget(
   ctx: CommandContext,
