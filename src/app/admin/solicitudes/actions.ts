@@ -3,18 +3,15 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { decideRequestAs } from "@/modules/crm";
 import { requireAdminActor, safeNextPath } from "@/modules/identity";
 
 // Bandeja de solicitudes (ADR-037): aprobar ejecuta el comando en la misma transacción; rechazar
 // exige motivo. Vuelve a donde estaba (la bandeja o la Persona 360).
-
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
 export async function decideRequestAction(formData: FormData): Promise<void> {
   const requestId = idSchema.parse(formData.get("requestId"));

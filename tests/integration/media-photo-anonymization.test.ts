@@ -25,9 +25,10 @@ import { outbox } from "@/modules/system/schema";
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { seedForm, seedMember, seedSubmission } from "../factories";
+import { memberActor } from "../factories/actor";
 import { holdCommand, waitingOn } from "../helpers/locks";
 import { noisePng, uploadAsBrowser } from "../helpers/media";
-import { drainOutbox } from "../helpers/outbox";
+import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
 // La foto propia cuando la persona pide la eliminación de sus datos (ADR-030, ADR-116): con el
@@ -92,33 +93,11 @@ vi.mock("@/shared/adapters/storage", async (importOriginal) => {
   };
 });
 
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    getActor: () =>
-      Promise.resolve(
-        signedInAs === null
-          ? null
-          : {
-              personId: signedInAs,
-              sessionId: "sesion-test",
-              email: "miembro@test.dev",
-              name: "Miembro Sintético",
-              firstName: "Miembro",
-              membershipStatus: "ACTIVE" as const,
-              permissions: [],
-              otpVerifiedAt: new Date(),
-              sessionLastSeenAt: new Date(),
-            },
-      ),
-  };
-});
+vi.mock("@/modules/identity/current", () => ({
+  getActor: async () => (signedInAs === null ? null : memberActor(signedInAs)),
+}));
 
 const { GET } = await import("@/app/api/media/[id]/route");
-
-/** El instante en que el poller ya reintenta un primer fallo: un minuto después (ADR-012). */
-const afterBackoff = () => new Date(Date.now() + 2 * 60_000);
 
 interface Uploaded {
   id: string;

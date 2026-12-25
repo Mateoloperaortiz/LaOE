@@ -1,13 +1,11 @@
 import { expect } from "@playwright/test";
-import { and, asc, eq, isNull, notLike } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { committee, committeeMembership, person, sanction } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { person, sanction } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
-import { seedCommitteeRole } from "../factories";
-import { E2E_CALENDAR, E2E_TERM } from "./calendar";
+import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_LEAVE_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { E2E_LEAVE_EMAIL, seedHomeRole } from "./identities";
 
 // La dirección de un comité registra una falta desde su página de permanencia (Regl. art. 69 par.
 // 2; ADR-060 y ADR-112). El miembro de pruebas recibe por SQL el cargo de Gestión Humana de su
@@ -31,43 +29,18 @@ interface Scenario {
 
 /** Da al miembro de pruebas el cargo de Gestión Humana de su comité base y ubica a quien va a sancionar. */
 async function seedDirector(): Promise<Scenario> {
-  const db = getDb();
-  const [director] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  const [member] = await db
+  const { home, termId, memberId: directorId } = await seedHomeRole("GESTION_HUMANA");
+  const [member] = await getDb()
     .select({ id: person.id })
     .from(person)
     .where(eq(person.email, E2E_LEAVE_EMAIL));
-  const [home] = await db
-    .select({ id: committee.id, slug: committee.slug, name: committee.name })
-    .from(committee)
-    .where(and(eq(committee.status, "ACTIVE"), notLike(committee.slug, "e2e-%")))
-    .orderBy(asc(committee.name))
-    .limit(1);
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  if (!director || !member || !home || !current) throw new Error("Faltan identidades sintéticas");
-  const [seat] = await db
-    .select({ id: committeeMembership.id })
-    .from(committeeMembership)
-    .where(
-      and(
-        eq(committeeMembership.personId, director.id),
-        eq(committeeMembership.committeeId, home.id),
-        eq(committeeMembership.termId, current.id),
-        isNull(committeeMembership.leftAt),
-      ),
-    );
-  if (!seat) throw new Error("El miembro de pruebas no está en su comité base");
-  await seedCommitteeRole(seat.id, "GESTION_HUMANA");
-  await closeDb();
+  if (!member) throw new Error("Falta quien va a ser sancionado");
   return {
     slug: home.slug,
     committeeId: home.id,
     committeeName: home.name,
-    termId: current.id,
-    directorId: director.id,
+    termId,
+    directorId,
     memberId: member.id,
   };
 }
@@ -116,7 +89,6 @@ test("la dirección registra una falta leve a un miembro de su comité y queda a
     .select()
     .from(sanction)
     .where(eq(sanction.personId, scenario.memberId));
-  await closeDb();
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({
     personId: scenario.memberId,

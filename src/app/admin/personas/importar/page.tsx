@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { requireStepUp } from "@/app/_lib/actor";
 import { type SearchParams, single } from "@/app/_lib/search";
-import { type Actor, hasRecentStepUp, requireAdminActor } from "@/modules/identity";
+import { type Actor, requireAdminActor } from "@/modules/identity";
 import {
   committeeRolesLabel,
   getRosterPreview,
@@ -23,7 +24,7 @@ import { Insignia, Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { TableHead } from "../_ui/fields";
+import { TableHead } from "../../_kit/table";
 import { applyAction, discardAction, remapAction } from "./actions";
 import { parseProposalIndexes, proposalSelectionVersion } from "./selection";
 
@@ -121,7 +122,7 @@ function Grupo({
       </h3>
       <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
         <table className="admin-data-table w-full text-left text-sm">
-          <TableHead labels={["#", campos[0], campos[2], t("T-431"), campos[9], result]} />
+          <TableHead columns={["#", campos[0], campos[2], t("T-431"), campos[9], result]} />
           <tbody>
             {rows.map((row) => (
               <tr key={row.row} className="border-t border-borde align-top">
@@ -404,10 +405,7 @@ function jobStep(
   if (requested !== "confirmacion") {
     return { step: 1, content: <Mapeo preview={preview} /> };
   }
-  if (!hasRecentStepUp(actor)) {
-    const returnTo = jobHref(preview.jobId, "confirmacion", selection.query);
-    redirect(`/ingresar/paso?next=${encodeURIComponent(returnTo)}`);
-  }
+  requireStepUp(actor, jobHref(preview.jobId, "confirmacion", selection.query));
   return {
     step: 3,
     content: (

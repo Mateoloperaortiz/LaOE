@@ -17,7 +17,7 @@ import {
   seedAchievement as seedUnlocked,
   seedVeteran,
 } from "../factories";
-import { mobileActorFixture } from "../factories/mobile-actor";
+import { memberActor } from "../factories/actor";
 import { type CountedQuery, countQueries } from "../helpers/queries";
 import { type AnyElement, elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
@@ -28,37 +28,14 @@ import { truncateAll } from "./db";
 
 let currentPerson = "";
 
-// La vista monta componentes de marca que cargan sus fuentes con `next/font`, que fuera de Next no
-// existe; ninguno se ejecuta acá, solo se lee el árbol que la página devuelve.
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
+vi.mock("next/font/local", () => import("../helpers/next"));
+vi.mock("next/headers", () => import("../helpers/next"));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
+vi.mock("@/modules/identity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/identity")>()),
+  requireActor: async () => memberActor(currentPerson),
 }));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    requireActor: () =>
-      Promise.resolve({
-        personId: currentPerson,
-        sessionId: "sesion-test",
-        email: "miembro@test.dev",
-        name: "Miembro Sintético",
-        firstName: "Miembro",
-        membershipStatus: "ACTIVE" as const,
-        permissions: [],
-        otpVerifiedAt: new Date(),
-        sessionLastSeenAt: new Date(),
-      }),
-  };
-});
 
 const { default: GhPointsPage } = await import("@/app/app/gh-points/page");
 
@@ -217,7 +194,7 @@ describe("GH Points: lo que la vista muestra", () => {
     const termId = await seedTerm();
     const personId = await seedMember("recompensas-movil@example.org");
     const otherId = await seedMember("recompensas-otra@example.org");
-    const actor = mobileActorFixture(personId);
+    const actor = memberActor(personId);
     const challenge = await seedChallenge(termId, { title: "Reto publicado" });
     const draft = await seedChallenge(termId, { title: "Reto en borrador", status: "DRAFT" });
     const ownBooster = await seedBooster(personId, termId);

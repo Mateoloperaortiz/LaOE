@@ -5,14 +5,14 @@ import { single, withQuery } from "@/app/_lib/search";
 import { listSanctionsOfTerm } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
+import { formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { buttonClass } from "@/shared/ui/Button";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
-import { formatDay } from "../_kit/facts";
-import { SavedBanner } from "../_kit/SavedBanner";
+import { ResultBanner } from "../_kit/ResultBanner";
 import { decidesAs } from "../_kit/seats";
 import { listCandidates, RecordSanction } from "./_ui/RecordSanction";
 import { SanctionDetail, StateBadge } from "./_ui/SanctionDetail";
@@ -56,7 +56,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
           ) : null
         }
       />
-      <SavedBanner error={single(query.error)} saved={query.guardado === "1"} />
+      <ResultBanner query={query} />
       <SplitView
         list={
           <WorkTable

@@ -5,7 +5,7 @@ import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { occasionClosed, wordleCompleted } from "@/domain-events/participation";
-import { saveSubscriptionAs, setPushSenderForTests } from "@/modules/comms";
+import { setPushSenderForTests } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
 import { interaction } from "@/modules/crm/schema";
 import {
@@ -33,8 +33,8 @@ import {
   checkIn,
 } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
-import { setConfig, setConfigAs } from "@/modules/system";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { setConfig } from "@/modules/system";
+import { auditLog } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import {
@@ -44,13 +44,15 @@ import {
   seedMember,
   seedOccasion,
   seedParticipation,
-  seedQuestion,
   seedTerm,
   seedWordleGame,
 } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { itemPattern } from "../helpers/copy";
+import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Colección de insignias (ADR-067): los hechos que sostienen cada familia, el desbloqueo
@@ -58,12 +60,6 @@ import { truncateAll } from "./db";
 // especiales y el flujo completo por el outbox (push + línea de tiempo).
 
 const db = () => getDb();
-
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
-
-async function enableGamification(personId: string): Promise<void> {
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
-}
 
 async function achievementsOf(personId: string) {
   return db().select().from(achievement).where(eq(achievement.personId, personId));
@@ -84,10 +80,6 @@ async function badgeOf(code: string) {
   const [row] = await db().select().from(badgeDefinition).where(eq(badgeDefinition.code, code));
   if (!row) throw new Error(`badge ${code}`);
   return row;
-}
-
-async function outboxOf(type: string) {
-  return db().select().from(outbox).where(eq(outbox.eventType, type));
 }
 
 /** Quién firma cada auditoría de una acción: el actor del sistema no tiene persona ni IP. */
@@ -185,13 +177,6 @@ describe("insignias: hechos", () => {
   });
 });
 
-/** Trivia publicada con una pregunta de dos opciones; la correcta es la 0. */
-async function seedTrivia(termId: string): Promise<string> {
-  const challengeId = await seedChallenge(termId);
-  await seedQuestion(challengeId);
-  return challengeId;
-}
-
 describe("insignias: desbloqueo y revocación", () => {
   beforeEach(async () => {
     await truncateAll();
@@ -224,7 +209,7 @@ describe("insignias: desbloqueo y revocación", () => {
     expect(boosters[0]?.sourceAchievementId).toBe(logro?.id);
     expect(boosters[0]?.status).toBe("AVAILABLE");
 
-    const events = await outboxOf("badge.unlocked");
+    const events = await outboxRows("badge.unlocked");
     expect(events).toHaveLength(1);
     expect(events[0]?.payload).toMatchObject({
       achievementId: logro?.id,
@@ -245,7 +230,7 @@ describe("insignias: desbloqueo y revocación", () => {
     expect(second.revoked).toHaveLength(0);
     expect(await liveAchievementsOf(personId)).toHaveLength(1);
     expect(await boostersOf(personId)).toHaveLength(1);
-    expect(await outboxOf("badge.unlocked")).toHaveLength(1);
+    expect(await outboxRows("badge.unlocked")).toHaveLength(1);
   });
 
   it("historical reconoce el logro sin booster ni evento", async () => {
@@ -258,7 +243,7 @@ describe("insignias: desbloqueo y revocación", () => {
     const [logro] = await liveAchievementsOf(personId);
     expect(logro?.historical).toBe(true);
     expect(await boostersOf(personId)).toHaveLength(0);
-    expect(await outboxOf("badge.unlocked")).toHaveLength(0);
+    expect(await outboxRows("badge.unlocked")).toHaveLength(0);
   });
 
   it("el nivel 3 otorga PLUS_100", async () => {
@@ -284,11 +269,8 @@ describe("insignias: desbloqueo y revocación", () => {
     expect(delta.unlocked).toHaveLength(1);
     expect(await achievementsOf(personId)).toHaveLength(0);
     expect(await boostersOf(personId)).toHaveLength(0);
-    expect(await outboxOf("badge.unlocked")).toHaveLength(0);
-    const audits = await db()
-      .select()
-      .from(auditLog)
-      .where(eq(auditLog.action, "achievement.unlocked"));
+    expect(await outboxRows("badge.unlocked")).toHaveLength(0);
+    const audits = await auditRows("achievement.unlocked");
     expect(audits).toHaveLength(0);
   });
 
@@ -338,10 +320,7 @@ describe("insignias: desbloqueo y revocación", () => {
     const delta = await recomputeBadgesFor(personId, { historical: false });
     expect(delta.revoked[0]?.boosterUsed).toBe(true);
 
-    const audits = await db()
-      .select()
-      .from(auditLog)
-      .where(eq(auditLog.action, "achievement.revoked"));
+    const audits = await auditRows("achievement.revoked");
     expect(audits).toHaveLength(1);
     expect(audits[0]?.after).toMatchObject({ boosterUsed: true });
 
@@ -484,7 +463,7 @@ describe("ediciones especiales", () => {
     const boosters = await boostersOf(asistente);
     expect(boosters).toHaveLength(1);
     expect(boosters[0]?.kind).toBe("PLUS_50");
-    expect(await outboxOf("badge.unlocked")).toHaveLength(1);
+    expect(await outboxRows("badge.unlocked")).toHaveLength(1);
   });
 
   it("el cierre de la ocasión otorga la especial a los aprobados por el outbox", async () => {
@@ -523,10 +502,7 @@ describe("flujo en vivo por el outbox", () => {
   beforeEach(async () => {
     await truncateAll();
     delivered.length = 0;
-    setPushSenderForTests(async (subscription) => {
-      delivered.push(subscription.endpoint);
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(pushInto(delivered));
   });
   afterAll(async () => {
     setPushSenderForTests(undefined);
@@ -537,14 +513,7 @@ describe("flujo en vivo por el outbox", () => {
     const termId = await seedTerm();
     const personId = await seedMember("flujo1@test.dev");
     await enableGamification(personId);
-    await saveSubscriptionAs(
-      { personId, ip: null },
-      {
-        endpoint: "https://fcm.googleapis.com/fcm/send/flujo1",
-        keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) },
-      },
-      null,
-    );
+    await subscribeDevice(personId, fcmEndpoint("flujo1"));
     const occ = await seedOccasion(termId, { points: 10, title: "Actividad del parche" });
 
     const result = await checkInSelfAs({ personId, ip: null }, { publicId: occ.publicId });
@@ -614,17 +583,8 @@ describe("flujo en vivo por el outbox", () => {
       .update(membership)
       .set({ firstTermId: termViejo })
       .where(eq(membership.personId, veterano));
-    const keys = () => ({ p256dh: "p".repeat(32), auth: "a".repeat(16) });
-    await saveSubscriptionAs(
-      { personId: nuevo, ip: null },
-      { endpoint: "https://fcm.googleapis.com/fcm/send/nuevo", keys: keys() },
-      null,
-    );
-    await saveSubscriptionAs(
-      { personId: veterano, ip: null },
-      { endpoint: "https://fcm.googleapis.com/fcm/send/viejo", keys: keys() },
-      null,
-    );
+    await subscribeDevice(nuevo, fcmEndpoint("nuevo"));
+    await subscribeDevice(veterano, fcmEndpoint("viejo"));
     await enableGamification(nuevo);
 
     const challengeId = await seedTrivia(termId);
@@ -679,14 +639,7 @@ describe("flujo en vivo por el outbox", () => {
     const termId = await seedTerm();
     const adminId = await seedMember("flujo4-admin@test.dev");
     const personId = await seedMember("flujo4@test.dev");
-    await saveSubscriptionAs(
-      { personId, ip: null },
-      {
-        endpoint: "https://fcm.googleapis.com/fcm/send/flujo4",
-        keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) },
-      },
-      null,
-    );
+    await subscribeDevice(personId, fcmEndpoint("flujo4"));
     const challengeId = await seedChallenge(termId, { kind: "EVIDENCE", title: "Reto evidencia" });
     await seedParticipation(challengeId, personId, { status: "PENDING" });
     const [pending] = await db()

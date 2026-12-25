@@ -11,6 +11,7 @@ import { type CodeRejection, requestOtp, verifyOtp, verifyStepUp } from "./domai
 import { signInWithPassword, verifyStepUpPassword } from "./domain/password";
 import { normalizeEmail, safeNextPath } from "./domain/pure";
 import { closeOtherSessions } from "./domain/session";
+import { loginUrl } from "./require-actor";
 import { closeCurrentSession, writeSessionCookie } from "./session-cookie";
 
 export interface LoginState {
@@ -163,7 +164,7 @@ export interface CloseOthersState {
 export async function closeOtherSessionsAction(): Promise<CloseOthersState> {
   const actor = await getActor();
   if (!actor) {
-    redirect("/ingresar?next=%2Fapp%2Fajustes");
+    redirect(loginUrl("/app/ajustes"));
   }
   const closed = await closeOtherSessions(actor);
   revalidatePath("/app/ajustes");
@@ -191,7 +192,7 @@ export async function stepUpAction(
   const actor = await getActor();
   const next = safeNextPath(formData.get("next"), previous.next);
   if (!actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(next)}`);
+    redirect(loginUrl(next));
   }
   const intent = formData.get("intent");
   const base: StepUpState = { ...previous, next, error: null };

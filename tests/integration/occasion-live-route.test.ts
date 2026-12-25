@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
+import type { Actor } from "@/modules/identity";
 import {
   checkInLink,
   getOccasion,
@@ -15,6 +16,7 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
+import { adminActor, memberActor } from "../factories/actor";
 import { countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
@@ -22,42 +24,11 @@ import { truncateAll } from "./db";
 // dominio de verdad contra Postgres. Solo se simula quién tiene sesión, que la ruta lee de las
 // cookies de la solicitud. Lo que responde se fija primero, y después cuánto lee para responderlo.
 
-let signedIn: { personId: string; isAdmin: boolean } | null = null;
+let signedIn: Actor | null = null;
 
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
-}));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    getActor: () =>
-      Promise.resolve(
-        signedIn === null
-          ? null
-          : {
-              personId: signedIn.personId,
-              sessionId: "sesion-test",
-              email: "operadora@test.dev",
-              name: "Operadora Sintética",
-              firstName: "Operadora",
-              membershipStatus: "ACTIVE" as const,
-              permissions: [],
-              otpVerifiedAt: new Date(),
-              sessionLastSeenAt: new Date(),
-              sessionRemembered: false,
-              access: "MEMBER",
-              isAdmin: signedIn.isAdmin,
-            },
-      ),
-  };
-});
+vi.mock("next/headers", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
+vi.mock("@/modules/identity/current", () => ({ getActor: async () => signedIn }));
 
 const { GET } = await import("@/app/api/ocasiones/[id]/live/route");
 
@@ -86,7 +57,7 @@ describe("sondeo de la consola en vivo: lo que responde la ruta", () => {
   });
 
   it("una ocasión que no existe responde 404", async () => {
-    signedIn = { personId: await seedMember("admin@test.dev"), isAdmin: true };
+    signedIn = adminActor(await seedMember("admin@test.dev"));
 
     const response = await poll("no-existe");
 
@@ -97,7 +68,7 @@ describe("sondeo de la consola en vivo: lo que responde la ruta", () => {
   it("a quien no opera la ocasión le responde 403 y nada de la ocasión", async () => {
     const termId = await seedTerm(currentTermCode());
     const { id } = await seedOccasion(termId);
-    signedIn = { personId: await seedMember("socia@test.dev"), isAdmin: false };
+    signedIn = memberActor(await seedMember("socia@test.dev"));
 
     const response = await poll(id);
 
@@ -115,13 +86,13 @@ describe("sondeo de la consola en vivo: lo que responde la ruta", () => {
     await seedCommitteeMembership(operator, committeeId, termId, "LOGISTICA");
     await seedCommitteeMembership(member, committeeId, termId);
 
-    signedIn = { personId: operator, isAdmin: false };
+    signedIn = memberActor(operator);
     const allowed = await poll(id);
     expect(allowed.status).toBe(200);
     expect(allowed.headers.get("cache-control")).toBe("no-store");
     expect((await allowed.json()).status).toBe((await getOccasion(id))?.status);
 
-    signedIn = { personId: member, isAdmin: false };
+    signedIn = memberActor(member);
     const denied = await poll(id);
     expect(denied.status).toBe(403);
     expect(Object.keys(await denied.json())).toEqual(["error"]);
@@ -138,7 +109,7 @@ describe("sondeo de la consola en vivo: lo que responde la ruta", () => {
     const beto = await seedMember("beto@test.dev", { firstName: "Beto", lastName: "Dos" });
     await seedCheckIn(id, ana);
     await seedCheckIn(id, beto, "PENDING");
-    signedIn = { personId: await seedMember("admin@test.dev"), isAdmin: true };
+    signedIn = adminActor(await seedMember("admin@test.dev"));
 
     const response = await poll(id);
 
@@ -180,7 +151,7 @@ describe("sondeo de la consola en vivo: lo que responde la ruta", () => {
   it("sin código rotativo el snapshot no trae código y el enlace va limpio", async () => {
     const termId = await seedTerm(currentTermCode());
     const { id, publicId } = await seedOccasion(termId);
-    signedIn = { personId: await seedMember("admin@test.dev"), isAdmin: true };
+    signedIn = adminActor(await seedMember("admin@test.dev"));
 
     const body = await (await poll(id)).json();
 
@@ -201,7 +172,7 @@ describe("sondeo de la consola en vivo: cuánto lee la ruta (DT-308)", () => {
     const termId = await seedTerm(currentTermCode());
     const { id } = await seedOccasion(termId);
     await seedCheckIn(id, await seedMember("ana@test.dev", { firstName: "Ana", lastName: "Uno" }));
-    signedIn = { personId: await seedMember("admin@test.dev"), isAdmin: true };
+    signedIn = adminActor(await seedMember("admin@test.dev"));
 
     const { result, queries } = await countQueries(() => poll(id));
 
@@ -219,7 +190,7 @@ describe("sondeo de la consola en vivo: cuánto lee la ruta (DT-308)", () => {
     const { id } = await seedOccasion(termId, { committeeId });
     const operator = await seedMember("logistica@test.dev");
     await seedCommitteeMembership(operator, committeeId, termId, "LOGISTICA");
-    signedIn = { personId: operator, isAdmin: false };
+    signedIn = memberActor(operator);
 
     const { result, queries } = await countQueries(() => poll(id));
 

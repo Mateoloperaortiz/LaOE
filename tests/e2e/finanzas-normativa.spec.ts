@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { asc, eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { decideFinancialApprovalAs, requestBudgetApprovalAs } from "@/modules/finance";
 import { getBudgetSummary } from "@/modules/finance/domain/budgets";
 import {
@@ -9,14 +9,15 @@ import {
   openBudgetAs,
   setBudgetLinesAs,
 } from "@/modules/finance/domain/commands";
-import { committee, person } from "@/modules/people/schema";
+import { committee } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { seedAppointment, seedTerm } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberPerson } from "./identities";
+import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -31,11 +32,7 @@ test("cada compra pasa por la VP Financiera y el comité registra el pago una so
     .orderBy(asc(committee.name))
     .limit(1);
   if (!home) throw new Error("Falta comité sintético");
-  const [vp] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!vp) throw new Error("Falta la VP Financiera de prueba");
+  const vp = await memberPerson();
   await seedAppointment(vp.id, await seedTerm(), "VP_FINANCE");
   const actor = { personId: null, ip: null };
   const { id } = await createBudgetAs(actor, {
@@ -56,7 +53,6 @@ test("cada compra pasa por la VP Financiera y el comité registra el pago una so
     decision: "APPROVED",
   });
   await openBudgetAs(actor, id);
-  await closeDb();
   await page.goto(`/admin/comites/${home.slug}?area=finanzas`);
   const expense = page
     .locator("form")
@@ -76,8 +72,7 @@ test("cada compra pasa por la VP Financiera y el comité registra el pago una so
   await expect(history).toContainText("Pendiente");
   await expect(page.getByRole("button", { name: register, exact: true })).toHaveCount(0);
   expect((await getBudgetSummary(id))?.totals.spent).toBe(0);
-  const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  const desk = await context.newPage();
+  const desk = await openAs(browser, "member");
   await desk.goto(new URL("/admin/mesa", page.url()).href);
   await desk.getByRole("link").filter({ hasText: "Gasto operativo sintético" }).click();
   await expect(desk.getByText("Logística", { exact: true })).toBeVisible();
@@ -90,7 +85,6 @@ test("cada compra pasa por la VP Financiera y el comité registra el pago una so
   await expect(page.getByRole("status")).toContainText(t("T-5166"));
   await expect(history).toContainText(paid);
   await expect(history.getByRole("button", { name: register, exact: true })).toHaveCount(0);
-  await context.close();
   await expect(page.getByLabel(t("T-2334"), { exact: true })).toHaveAttribute("required", "");
   await sinViolaciones(page);
   const summary = await getBudgetSummary(id);

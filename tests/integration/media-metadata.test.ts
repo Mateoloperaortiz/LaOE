@@ -8,7 +8,7 @@ import { mediaBackfill } from "@/domain-events/content";
 import { getEnv } from "@/env";
 import { SCHEDULE } from "@/jobs/schedule";
 import { enqueueScheduled } from "@/jobs/scheduler";
-import { confirmUploadAs, getMedia, prepareUpload, resolveMediaRedirect } from "@/modules/content";
+import { getMedia, resolveMediaRedirect } from "@/modules/content";
 import {
   BACKFILL_BATCH,
   BACKFILL_PAUSE_MS,
@@ -16,11 +16,10 @@ import {
 } from "@/modules/content/domain/media-backfill";
 import { processMedia } from "@/modules/content/domain/media-process";
 import { mediaAsset } from "@/modules/content/schema";
-import { lockPersonAnonymization } from "@/modules/people";
 import { outbox } from "@/modules/system/schema";
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { seedMediaAsset, seedMember } from "../factories";
-import { noisePng, uploadAsBrowser } from "../helpers/media";
+import { noisePng, uploadMedia } from "../helpers/media";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -30,9 +29,6 @@ import { truncateAll } from "./db";
 // 302.
 
 const keys: string[] = [];
-
-/** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
-const ownerCheck = { lockOwner: lockPersonAnonymization };
 
 /** El modelo del teléfono que viaja en el EXIF de las fotos de prueba. */
 const PHONE = "Telefono-de-prueba-XZ";
@@ -51,31 +47,6 @@ async function phonePhoto(width: number, height: number): Promise<Buffer> {
     })
     .jpeg({ quality: 80 })
     .toBuffer();
-}
-
-/** Sube como hace el navegador, confirma y procesa por el outbox. Devuelve el id del medio. */
-async function upload(
-  personId: string,
-  purpose: "media" | "photo",
-  bytes: Buffer,
-  contentType: "image/jpeg" | "image/png",
-): Promise<string> {
-  const visibility = purpose === "photo" ? "PRIVATE" : "PUBLIC";
-  const prepared = await prepareUpload(
-    { filename: "imagen", contentType, byteSize: bytes.byteLength, visibility, purpose },
-    { personId },
-  );
-  keys.push(prepared.key);
-  await uploadAsBrowser(prepared, { bytes, contentType, filename: "imagen" });
-  const { id } = await confirmUploadAs(
-    { personId, ip: null },
-    { key: prepared.key, filename: "imagen", visibility, purpose },
-    purpose === "photo" ? { by: "SELF" } : { by: "ADMIN" },
-    ownerCheck,
-  );
-  await drainOutbox();
-  keys.push(...Object.values((await getMedia(id))?.variants ?? {}).map((variant) => variant.key));
-  return id;
 }
 
 async function assetOf(id: string) {
@@ -195,7 +166,12 @@ describe("lo que se entrega de un medio", () => {
     const photo = await phonePhoto(1200, 800);
     // La foto que se sube sí los trae: si no, la prueba no dice nada.
     expect(await metadataOf(photo)).toEqual({ exif: true, xmp: false, phone: true });
-    const id = await upload(member, "photo", photo, "image/jpeg");
+    const { id } = await uploadMedia(
+      member,
+      "photo",
+      { bytes: photo, contentType: "image/jpeg" },
+      keys,
+    );
     const asset = await assetOf(id);
 
     const { url, body } = await delivered(id, null);
@@ -206,7 +182,12 @@ describe("lo que se entrega de un medio", () => {
 
   it("una foto de menos de 480 píxeles de ancho tampoco, se pida con el ancho que se pida", async () => {
     const member = await seedMember("foto.chica@eafit.edu.co");
-    const id = await upload(member, "photo", await phonePhoto(300, 400), "image/jpeg");
+    const { id } = await uploadMedia(
+      member,
+      "photo",
+      { bytes: await phonePhoto(300, 400), contentType: "image/jpeg" },
+      keys,
+    );
     const asset = await assetOf(id);
 
     // 480 es el ancho con el que la piden el directorio, la tarjeta de la persona y Mi OE.
@@ -219,7 +200,7 @@ describe("lo que se entrega de un medio", () => {
 
   it("al procesar un medio queda su variante completa, del tamaño del original, y las de ancho se eligen como antes", async () => {
     const admin = await seedMember("portada@eafit.edu.co");
-    const id = await upload(admin, "media", await noisePng(1200, 800), "image/png");
+    const { id } = await uploadMedia(admin, "media", { bytes: await noisePng(1200, 800) }, keys);
     const asset = await assetOf(id);
 
     expect(Object.keys(asset.variants).sort()).toEqual(["full", "w480", "w960"]);
@@ -265,7 +246,12 @@ describe("lo que se entrega de un medio", () => {
       .jpeg({ quality: 80 })
       .toBuffer();
     expect((await sharp(sideways).metadata()).orientation).toBe(6);
-    const id = await upload(member, "photo", sideways, "image/jpeg");
+    const { id } = await uploadMedia(
+      member,
+      "photo",
+      { bytes: sideways, contentType: "image/jpeg" },
+      keys,
+    );
 
     expect((await assetOf(id)).variants.full).toMatchObject({ width: 600, height: 400 });
     const metadata = await sharp((await delivered(id, null)).body).metadata();
@@ -282,7 +268,12 @@ describe("lo que se entrega de un medio", () => {
     })
       .jpeg()
       .toBuffer();
-    const id = await upload(member, "photo", big, "image/jpeg");
+    const { id } = await uploadMedia(
+      member,
+      "photo",
+      { bytes: big, contentType: "image/jpeg" },
+      keys,
+    );
     const asset = await assetOf(id);
 
     expect(asset).toMatchObject({ status: "READY", error: null, width: 3000, height: 4000 });
@@ -295,7 +286,7 @@ describe("lo que se entrega de un medio", () => {
 
   it("una imagen más ancha de lo que admite un WebP queda lista, con la completa reducida al mismo lado", async () => {
     const admin = await seedMember("panoramica@eafit.edu.co");
-    const id = await upload(admin, "media", await noisePng(17_000, 40), "image/png");
+    const { id } = await uploadMedia(admin, "media", { bytes: await noisePng(17_000, 40) }, keys);
     const asset = await assetOf(id);
 
     expect(asset).toMatchObject({ status: "READY", error: null, width: 17_000, height: 40 });
@@ -327,7 +318,12 @@ describe("el relleno de los medios procesados antes", () => {
 
   it("un medio de antes se sirve como antes hasta que el relleno le escribe su variante completa, y desde ahí su original no se entrega", async () => {
     const member = await seedMember("foto.de.antes@eafit.edu.co");
-    const id = await upload(member, "photo", await phonePhoto(1200, 800), "image/jpeg");
+    const { id } = await uploadMedia(
+      member,
+      "photo",
+      { bytes: await phonePhoto(1200, 800), contentType: "image/jpeg" },
+      keys,
+    );
     await asProcessedBefore(id);
     const { objectKey } = await assetOf(id);
 
@@ -356,7 +352,12 @@ describe("el relleno de los medios procesados antes", () => {
 
   it("un medio de antes con la variante completa anotada en nulo cuenta como sin ella: el relleno se la escribe y su original deja de entregarse", async () => {
     const member = await seedMember("foto.con.nulo@eafit.edu.co");
-    const id = await upload(member, "photo", await phonePhoto(600, 400), "image/jpeg");
+    const { id } = await uploadMedia(
+      member,
+      "photo",
+      { bytes: await phonePhoto(600, 400), contentType: "image/jpeg" },
+      keys,
+    );
     await asProcessedBefore(id);
     // Ningún comando escribe ese nulo: es un estado del JSON guardado, no del tipo.
     await getDb()
@@ -377,7 +378,12 @@ describe("el relleno de los medios procesados antes", () => {
 
   it("repetir el relleno no vuelve a trabajar sobre un medio que ya tiene su variante", async () => {
     const member = await seedMember("foto.repetida@eafit.edu.co");
-    const id = await upload(member, "photo", await phonePhoto(600, 400), "image/jpeg");
+    const { id } = await uploadMedia(
+      member,
+      "photo",
+      { bytes: await phonePhoto(600, 400), contentType: "image/jpeg" },
+      keys,
+    );
     await asProcessedBefore(id);
     await startBackfill();
     await drainOutbox();
@@ -483,7 +489,7 @@ describe("el relleno de los medios procesados antes", () => {
 
   it("dos pasadas y varios procesos a la vez sobre el mismo medio dejan una sola variante completa y conservan las de ancho", async () => {
     const admin = await seedMember("portada.de.antes@eafit.edu.co");
-    const id = await upload(admin, "media", await noisePng(1200, 800), "image/png");
+    const { id } = await uploadMedia(admin, "media", { bytes: await noisePng(1200, 800) }, keys);
     const ladder = (await assetOf(id)).variants;
     await asProcessedBefore(id);
 

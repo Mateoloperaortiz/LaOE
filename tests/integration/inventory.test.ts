@@ -31,7 +31,6 @@ import { inventoryItem, inventoryMovement, inventoryReservation } from "@/module
 import { listLogisticsSources, setLogisticsDirectorAs } from "@/modules/people";
 import { updateOwnContact } from "@/modules/people/domain/own-data";
 import { sanction } from "@/modules/people/schema";
-import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   seedAppointment,
@@ -45,10 +44,11 @@ import {
   seedWorkGroup,
   seedWorkGroupMembership,
 } from "../factories";
+import { memberActor } from "../factories/actor";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
-import { mobileActorFixture } from "../factories/mobile-actor";
 import { firstThenSecond, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const actor = (personId: string) => ({ personId, ip: null, isAdmin: false });
@@ -116,17 +116,12 @@ describe("inventario y préstamos de la OE", () => {
       lines: [{ itemId: item.id, quantity: 3 }],
     });
     const url = new URL("https://mi-oe.test/admin/inventario/entregas?reserva=" + reservation.id);
-    const director = mobileActorFixture(f.director, { isAdmin: true });
+    const director = memberActor(f.director, { isAdmin: true });
     expect(await resolveFieldOperationScreen(director, url)).toBeNull();
     expect(
-      await resolveFieldOperationScreen(
-        mobileActorFixture(f.cml, { membershipStatus: "ON_LEAVE" }),
-        url,
-      ),
+      await resolveFieldOperationScreen(memberActor(f.cml, { membershipStatus: "ON_LEAVE" }), url),
     ).toBeNull();
-    expect(
-      (await resolveFieldOperationScreen(mobileActorFixture(f.cml), url))?.delivery,
-    ).toMatchObject({
+    expect((await resolveFieldOperationScreen(memberActor(f.cml), url))?.delivery).toMatchObject({
       id: reservation.id,
       scope: f.cml,
       status: "CONFIRMED",
@@ -362,14 +357,14 @@ describe("inventario y préstamos de la OE", () => {
       returned: 3,
     });
     const ownUrl = new URL("https://mi-oe.test/app/inventario?devoluciones=1");
-    const returnedScreen = await inventoryScreen(mobileActorFixture(f.delegate), ownUrl);
+    const returnedScreen = await inventoryScreen(memberActor(f.delegate), ownUrl);
     expect(returnedScreen?.sections[0]?.rows).toEqual([
       expect.objectContaining({
         id: r.id,
         loanReminder: { personId: f.delegate, endsAt: new Date(interval.endsAt).toISOString() },
       }),
     ]);
-    expect((await inventoryScreen(mobileActorFixture(f.cml), ownUrl))?.sections[0]?.rows).toEqual([
+    expect((await inventoryScreen(memberActor(f.cml), ownUrl))?.sections[0]?.rows).toEqual([
       { id: "empty", title: t("T-5277") },
     ]);
     const [during] = await getAvailability(interval);
@@ -406,9 +401,9 @@ describe("inventario y préstamos de la OE", () => {
       reason: "Pérdida revisada con el responsable",
     });
     expect(await reservationView(f.cml, r.id)).toMatchObject({ status: "RETURNED" });
-    expect(
-      (await inventoryScreen(mobileActorFixture(f.delegate), ownUrl))?.sections[0]?.rows,
-    ).toEqual([{ id: "empty", title: t("T-5277") }]);
+    expect((await inventoryScreen(memberActor(f.delegate), ownUrl))?.sections[0]?.rows).toEqual([
+      { id: "empty", title: t("T-5277") },
+    ]);
     expect((await readCatalog())[0]).toMatchObject({ total: 8, quarantined: 1 });
     expect(await getDb().select().from(inventoryMovement)).toHaveLength(3);
     expect(await reservationView(f.cml, future.id)).toMatchObject({
@@ -554,10 +549,7 @@ describe("inventario y préstamos de la OE", () => {
     expect((await reservationView(f.cml, r.id)).lines[0]?.outstanding).toBe(2);
     await referIncidentAs(actor(f.vp), { incidentId: incident.id });
     await referIncidentAs(actor(f.vp), { incidentId: incident.id });
-    const events = await getDb()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, inventoryIncidentReferred.type));
+    const events = await outboxRows(inventoryIncidentReferred.type);
     expect(events).toHaveLength(1);
     expect(events[0]?.payload).not.toHaveProperty("management");
     expect(await getDb().select().from(sanction)).toHaveLength(0);

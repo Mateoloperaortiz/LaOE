@@ -31,7 +31,7 @@ import { fillCopy } from "@/shared/copy/format";
 import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
 import { itemPattern } from "../helpers/copy";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
-import { drainOutbox } from "../helpers/outbox";
+import { drainOutbox, redeliver } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
@@ -640,16 +640,7 @@ describe("Sudoku con la solución en el servidor", () => {
     if (!result.ok) throw new Error(result.reason);
     await drainOutbox();
 
-    const [event] = await db()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "sudoku.completed"));
-    if (!event) throw new Error("Evento de prueba ausente");
-    await db()
-      .update(outbox)
-      .set({ processedAt: null, nextAttemptAt: new Date() })
-      .where(eq(outbox.id, event.id));
-    await drainOutbox();
+    await redeliver("sudoku.completed");
 
     const timeline = await db()
       .select()

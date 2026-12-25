@@ -2,9 +2,9 @@
 
 import "server-only";
 import { redirect } from "next/navigation";
-import { formRaw } from "@/app/_lib/form";
+import { formChecked, formRaw } from "@/app/_lib/form";
 import { answersFromFormData, getPublicForm, HONEYPOT_FIELD, submitFormAs } from "@/modules/forms";
-import { getActor } from "@/modules/identity";
+import { getActor, loginUrl } from "@/modules/identity";
 import { t } from "@/shared/copy";
 import { clientIp, userAgent } from "@/shared/lib/request";
 import type { SubmitState } from "./state";
@@ -33,7 +33,7 @@ export async function submitAction(
   }
   const actor = await getActor();
   if (target.audience === "MEMBERS" && !actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(`/f/${slug}`)}`);
+    redirect(loginUrl(`/f/${slug}`));
   }
   const answers = answersFromFormData(formData, target.parsedFields);
   const identity = {
@@ -44,7 +44,7 @@ export async function submitAction(
   const result = await submitFormAs(actor, target, {
     identity,
     answers,
-    consent: formData.get("consent") === "on",
+    consent: formChecked(formData, "consent"),
     honeypot: formRaw(formData, HONEYPOT_FIELD),
     ip: await clientIp(),
     userAgent: await userAgent(),

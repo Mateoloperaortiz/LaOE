@@ -17,6 +17,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { adminActor, memberActor } from "../factories/actor";
 import { type ClosingWorld, closingWorld } from "../helpers/closing-world";
 import { copyPattern } from "../helpers/copy";
 import { elements } from "../helpers/react-tree";
@@ -25,10 +26,8 @@ import { truncateAll } from "./db";
 // Cuántas asambleas obligatorias lleva firmadas una persona y de cuántas, como lo muestra
 // `permanence` en sus cuatro superficies: el Desglose en `/app/permanencia` y en la pestaña
 // Permanencia de la Persona 360 (T-124), la celda «n / total» de la mesa de cumplimiento y la
-// columna «n de total» de su CSV. El Desglose y la mesa hacían esa cuenta cada uno a mano sobre
-// `MandatoryView`, con la fórmula de `requiredTotal` y `attendedRequired` de `participation`. Acá
-// queda fijado por valor lo que muestran, antes de que pasen a llamarlas. Las pantallas se montan
-// enteras contra Postgres; solo se reemplaza quién tiene la sesión.
+// columna «n de total» de su CSV. Las pantallas se montan enteras contra Postgres; solo se
+// reemplaza quién tiene la sesión.
 //
 // La fuente no es la misma en las cuatro, y eso también queda fijado (ADR-036): con el término
 // abierto el Desglose calcula en vivo, y la mesa y su CSV leen el último snapshot guardado; con el
@@ -36,40 +35,15 @@ import { truncateAll } from "./db";
 
 const session = vi.hoisted(() => ({ member: "", admin: "" }));
 
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
+vi.mock("next/font/local", () => import("../helpers/next"));
+vi.mock("next/headers", () => import("../helpers/next"));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
+vi.mock("@/modules/identity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/identity")>()),
+  requireActor: async () => memberActor(session.member),
+  requireAdminActor: async () => adminActor(session.admin),
 }));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  const actor = (personId: string, isAdmin: boolean) => ({
-    personId,
-    sessionId: "sesion-test",
-    email: "sesion@test.dev",
-    name: "Persona Sintética",
-    firstName: "Persona",
-    membershipStatus: "ACTIVE" as const,
-    permissions: isAdmin ? [{ code: "ADMIN" as const, committeeId: null }] : [],
-    otpVerifiedAt: new Date(),
-    sessionLastSeenAt: new Date(),
-    sessionRemembered: false,
-    access: "MEMBER",
-    isAdmin,
-    ip: null,
-  });
-  return {
-    ...mod,
-    requireActor: () => Promise.resolve(actor(session.member, false)),
-    requireAdminActor: () => Promise.resolve(actor(session.admin, true)),
-  };
-});
 
 const { default: PermanenciaPage } = await import("@/app/app/permanencia/page");
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");

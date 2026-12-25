@@ -2,7 +2,7 @@ import type { assemblyOverview } from "@/modules/participation";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { PlainTable } from "../../_kit/PlainTable";
+import { PlainTable } from "../../_kit/table";
 
 export type AssemblyRequirement = Awaited<ReturnType<typeof assemblyOverview>>[number];
 

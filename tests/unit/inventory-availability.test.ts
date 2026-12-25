@@ -28,15 +28,17 @@ describe("disponibilidad de implementos por intervalos", () => {
     expect(outstanding(10, 3, 2)).toBe(5);
     expect(outstanding(10, 8, 2)).toBe(0);
   });
+  // Un préstamo de 8 a 10 y otro de 10 a 12, del mismo material.
+  const rows = [
+    { id: "sale", startsAt: at(8), endsAt: at(10), status: "OUT" as const },
+    { id: "futura", startsAt: at(10), endsAt: at(12), status: "CONFIRMED" as const },
+  ];
+  const lines = [
+    { id: "a", reservationId: "sale", itemId: "material", quantity: 1, returned: 0, lost: 0 },
+    { id: "b", reservationId: "futura", itemId: "material", quantity: 1, returned: 0, lost: 0 },
+  ];
+
   it("no marca horarios adyacentes y avisa cuando el préstamo anterior se atrasa", () => {
-    const rows = [
-      { id: "sale", startsAt: at(8), endsAt: at(10), status: "OUT" as const },
-      { id: "futura", startsAt: at(10), endsAt: at(12), status: "CONFIRMED" as const },
-    ];
-    const lines = [
-      { id: "a", reservationId: "sale", itemId: "material", quantity: 1, returned: 0, lost: 0 },
-      { id: "b", reservationId: "futura", itemId: "material", quantity: 1, returned: 0, lost: 0 },
-    ];
     const items = [{ id: "material", mode: "QUANTITY" as const, total: 1, quarantined: 0 }];
     expect(conflictedReservationIds(rows, lines, [], items, [], at(9))).toEqual(new Set());
     expect(conflictedReservationIds(rows, lines, [], items, [], at(11))).toEqual(
@@ -54,14 +56,6 @@ describe("disponibilidad de implementos por intervalos", () => {
     ).toEqual(new Set());
   });
   it("detecta la misma unidad ocupada aunque el stock agregado alcance", () => {
-    const rows = [
-      { id: "sale", startsAt: at(8), endsAt: at(10), status: "OUT" as const },
-      { id: "futura", startsAt: at(10), endsAt: at(12), status: "CONFIRMED" as const },
-    ];
-    const lines = [
-      { id: "a", reservationId: "sale", itemId: "material", quantity: 1, returned: 0, lost: 0 },
-      { id: "b", reservationId: "futura", itemId: "material", quantity: 1, returned: 0, lost: 0 },
-    ];
     const assignments = [
       { lineId: "a", unitId: "ocupada", returnedAt: null, lostAt: null },
       { lineId: "b", unitId: "ocupada", returnedAt: null, lostAt: null },

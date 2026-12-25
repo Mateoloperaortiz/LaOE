@@ -31,7 +31,7 @@ import {
 import { requireConfig, requirePrivacyPolicyVersion } from "@/modules/system";
 import { ensureNextTerm, getCurrentTerm, type TermRow } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
-import { addBusinessDays, formatDate, todayKey } from "@/shared/lib/dates";
+import { addBusinessDays, formatDay, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { request } from "../schema";
 import {
@@ -105,7 +105,7 @@ function describeLeave(payload: unknown): string {
   const parsed = REQUEST_PAYLOAD_SCHEMAS.LEAVE.safeParse(payload);
   const [conFecha, sinFecha] = tList("T-1010");
   return parsed.success && parsed.data.until
-    ? conFecha.replace("{fecha}", formatDate(new Date(`${parsed.data.until}T12:00:00Z`)))
+    ? conFecha.replace("{fecha}", formatDay(parsed.data.until))
     : sinFecha;
 }
 
@@ -232,7 +232,7 @@ function assertLeaveWindow({ until }: LeavePayload): void {
   const today = todayKey();
   const error = leaveUntilError(until, today);
   if (error) {
-    const fecha = formatDate(new Date(`${leaveWindow(today).max}T12:00:00Z`));
+    const fecha = formatDay(leaveWindow(today).max);
     throw new DomainError(t(error, { fecha }), "until");
   }
 }

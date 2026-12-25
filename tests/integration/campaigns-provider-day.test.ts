@@ -3,12 +3,9 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
-  createCampaignAs,
-  createTemplate,
   getCampaign,
   getCampaignQuotaStatus,
   runCampaignTick,
-  scheduleCampaignAs,
   sendTransactionalEmail,
   setMailTransportsForTests,
 } from "@/modules/comms";
@@ -16,15 +13,19 @@ import { message } from "@/modules/comms/schema";
 import { getConfig, setConfig } from "@/modules/system";
 import { type MailTransport, QuotaExceededError } from "@/shared/adapters/mail";
 import { formatDateTime } from "@/shared/lib/dates";
-import { seedMember, seedSegment, seedSentEmails } from "../factories";
-import { setPerMinute } from "../helpers/campaigns";
+import { seedSentEmails } from "../factories";
+import {
+  scheduleCampaignAt,
+  seedCampaignParts,
+  seedRecipients,
+  setPerMinute,
+} from "../helpers/campaigns";
 import { truncateAll } from "./db";
 
-// DT-125 (ADR-121): el cupo del día del correo se cuenta por el día del proveedor. Resend lo cuenta
-// por día calendario UTC y lo reinicia a la medianoche UTC, que en Colombia son las 7:00 p. m. La
-// casa lo contaba desde la medianoche de Colombia: una campaña que mandaba su cupo después de las
-// 7:00 p. m. volvía a mandarlo cinco horas después, en el mismo día del proveedor. Todo por lo que
-// exporta `comms`, con el reloj inyectado y transportes de pruebas.
+// El cupo del día del correo se cuenta por el día del proveedor (ADR-121): Resend lo reinicia a la
+// medianoche UTC, que en Colombia son las 7:00 p. m. Contado desde la medianoche de Colombia, una
+// campaña mandaría su cupo dos veces en el mismo día del proveedor. Todo por lo que exporta
+// `comms`, con el reloj inyectado y transportes de pruebas.
 
 const RESERVE_KEY = "campaigns.transactionalReserve";
 const CUT_KEY = "campaigns.quotaCut";
@@ -73,34 +74,9 @@ function setCampaignCeiling(ceiling: number): Promise<void> {
   return runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, RESERVE_KEY, DAILY_LIMIT - ceiling));
 }
 
-const NAMES = ["Ana", "Beto", "Caro", "Dani", "Eli"];
-
-async function seedPeople(size: number): Promise<string[]> {
-  const people: string[] = [];
-  for (const firstName of NAMES.slice(0, size)) {
-    people.push(await seedMember(`${firstName.toLowerCase()}@eafit.edu.co`, { firstName }));
-  }
-  return people;
-}
-
 /** Una campaña a todas las personas de la prueba, programada para esa hora. */
 async function seedCampaign(at: Date): Promise<string> {
-  const segmentId = await seedSegment();
-  const { id: templateId } = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createTemplate(ctx, {
-      slug: "novedades",
-      name: "Novedades",
-      subject: "Novedades para {nombre}",
-      body: "Hola **{nombre}**.",
-    }),
-  );
-  const { id } = await createCampaignAs(SYSTEM_ACTOR, {
-    name: "Novedades",
-    templateId,
-    segmentId,
-  });
-  await scheduleCampaignAs(SYSTEM_ACTOR, id, at);
-  return id;
+  return scheduleCampaignAt(at, await seedCampaignParts());
 }
 
 /** Cuántos correos aceptó Resend en ese día suyo, según lo que quedó registrado. */
@@ -135,7 +111,7 @@ afterAll(async () => {
 
 describe("el cupo del día del correo es el del día del proveedor, que va en UTC (ADR-121 regla 5)", () => {
   it("una campaña que mandó su cupo a las 8:00 p. m. de Colombia no manda otro a la medianoche de Colombia: sigue a las 7:00 p. m., cuando el proveedor empieza su día", async () => {
-    await seedPeople(5);
+    await seedRecipients(5);
     const id = await seedCampaign(EVENING);
     await setCampaignCeiling(2);
 
@@ -153,8 +129,7 @@ describe("el cupo del día del correo es el del día del proveedor, que va en UT
   });
 
   it("lo transaccional elige por dónde sale con esa misma cuenta: con el cupo gastado después de las 7:00 p. m., a la medianoche de Colombia sigue saliendo por el desbordamiento", async () => {
-    const [ana] = await seedPeople(1);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(1);
     // El desbordamiento a SES está apagado en todos los entornos y si vuelve es la decisión abierta 52:
     // esto no la adelanta, solo fija que el día que mira es el mismo del lote y de la pantalla.
     useTransports({ overflow: true });
@@ -176,8 +151,7 @@ describe("el cupo del día del correo es el del día del proveedor, que va en UT
   });
 
   it("la pantalla del cupo cuenta lo mismo que el lote y dice la hora en que vuelve a empezar: las 7:00 p. m. de Colombia", async () => {
-    const [ana] = await seedPeople(1);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(1);
     // Las 7:00 p. m. en punto ya son del día del proveedor; un segundo antes es de su día anterior,
     // aunque en Colombia sea la misma tarde. Lo de otro proveedor no cuenta.
     await seedSentEmails(ana, 4, { provider: "resend", sentAt: PROVIDER_DAY });
@@ -200,7 +174,7 @@ describe("el cupo del día del correo es el del día del proveedor, que va en UT
   });
 
   it("un rechazo por el cupo del día a las 8:00 p. m. de Colombia corta los lotes hasta las 7:00 p. m. del otro día: a la medianoche de Colombia no se le pregunta otra vez al proveedor", async () => {
-    await seedPeople(3);
+    await seedRecipients(3);
     const id = await seedCampaign(EVENING);
     let exhausted = true;
     useTransports({

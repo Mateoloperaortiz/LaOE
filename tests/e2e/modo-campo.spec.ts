@@ -1,16 +1,13 @@
 import { expect } from "@playwright/test";
-import { eq, like } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
 import { request } from "@/modules/crm/schema";
-import { checkIn, occasion } from "@/modules/participation/schema";
-import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
+import { checkIn } from "@/modules/participation/schema";
 import { t, tList } from "@/shared/copy";
 import { seedCheckIn, seedOccasion, seedRequest } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberIds } from "./identities";
 
 // El modo de campo (ADR-168) en el ancho de un celular: la ocasión de hoy con lo registrado y lo
 // pendiente, el camino al modo anfitrión y sus pendientes, y la excusa que se aprueba con un toque.
@@ -22,35 +19,10 @@ const [, escanear] = tList("T-4910");
 const [excusasTitulo, aprobarExcusa] = tList("T-4912");
 const [aprobar] = tList("T-592");
 
-async function ids() {
-  const db = getDb();
-  const [termRow] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  const [member] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!termRow || !member) throw new Error("Falta el semestre o el miembro sintético");
-  return { termId: termRow.id, memberId: member.id };
-}
-
-test.afterAll(async () => {
-  const db = getDb();
-  const seeded = await db
-    .select({ id: occasion.id })
-    .from(occasion)
-    .where(like(occasion.title, "e2e-Campo%"));
-  for (const row of seeded) {
-    await db.delete(request).where(eq(request.occasionId, row.id));
-    await db.delete(checkIn).where(eq(checkIn.occasionId, row.id));
-    await db.delete(occasion).where(eq(occasion.id, row.id));
-  }
-  await closeDb();
-});
-
 test("la ocasión de hoy lleva al modo anfitrión, donde se aprueba lo pendiente", async ({
   page,
 }) => {
-  const { termId, memberId } = await ids();
+  const { termId, memberId } = await memberIds();
   const seeded = await seedOccasion(termId, {
     title: "e2e-Campo ocasión de hoy",
     approval: "MANUAL",
@@ -58,7 +30,7 @@ test("la ocasión de hoy lleva al modo anfitrión, donde se aprueba lo pendiente
   await seedCheckIn(seeded.id, memberId, "PENDING");
 
   await page.goto("/admin/campo");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(campoTitulo ?? "");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(campoTitulo);
   const tarjeta = page
     .locator(".admin-campo-tarjeta")
     .filter({ hasText: "e2e-Campo ocasión de hoy" });
@@ -80,7 +52,7 @@ test("la ocasión de hoy lleva al modo anfitrión, donde se aprueba lo pendiente
 });
 
 test("una excusa a tiempo se aprueba con un toque y vuelve al campo", async ({ page }) => {
-  const { termId, memberId } = await ids();
+  const { termId, memberId } = await memberIds();
   const seeded = await seedOccasion(termId, {
     title: "e2e-Campo asamblea con excusa",
     kind: "ASSEMBLY",

@@ -16,6 +16,7 @@ import {
 import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedAppointment, seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
+import { seedWorkCommittees } from "../helpers/work-committees";
 import { truncateAll } from "./db";
 
 // Grupos de trabajo (ADR-036): siembra idempotente con líderes por cargo, altas solo de activos,
@@ -38,15 +39,7 @@ describe("grupos de trabajo", () => {
   it("nadie entra a más de dos comités de trabajo en el término (Est. art. 4 par. 3)", async () => {
     const termId = await seedTerm();
     const persona = await seedMember("tres@eafit.edu.co", { firstName: "Tere", lastName: "Tres" });
-    await seedWorkCommitteesAs(admin, termId);
-    const { rows } = await listGroups({
-      q: "",
-      termId,
-      kind: "WORK_COMMITTEE",
-      page: 1,
-      pageSize: 20,
-    });
-    const [cap, cgh, cml] = rows.map((row) => row.id);
+    const [cap, cgh, cml] = await seedWorkCommittees(termId);
     if (!cap || !cgh || !cml) throw new Error("faltan comités de trabajo");
     expect((await addMembersAs(admin, cap, [persona])).added).toBe(1);
     expect((await addMembersAs(admin, cgh, [persona])).added).toBe(1);

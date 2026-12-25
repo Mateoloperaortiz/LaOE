@@ -1,13 +1,10 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import { seedOccasion } from "../factories";
 import { copyPattern, itemPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 
 // Avisos de permanencia en Mi OE (ADR-036): una asamblea obligatoria `e2e-` en las próximas 24
 // horas produce el aviso T-183 en el inicio y en /app/permanencia sin ningún job de por medio.
@@ -15,9 +12,7 @@ import { test } from "./fixtures";
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 test.beforeEach(async () => {
-  const db = getDb();
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("sin término");
+  const current = await currentTerm();
   const now = Date.now();
   await seedOccasion(current.id, {
     publicId: `e2ea${String(now % 1_000_000).padStart(6, "0")}`,
@@ -32,7 +27,6 @@ test.beforeEach(async () => {
     checkInOpensAt: new Date(now + 11 * 3_600_000),
     checkInClosesAt: new Date(now + 14 * 3_600_000),
   });
-  await closeDb();
 });
 
 test("el miembro ve el aviso de la asamblea obligatoria en el inicio y en su permanencia", async ({

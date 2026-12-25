@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import type { GhReviewRubric } from "@/modules/people";
 import { tList } from "@/shared/copy";
-import { formatDateTime } from "@/shared/lib/dates";
-import { Fact, FactList, formatDay } from "../../_kit/facts";
+import { formatDateTime, formatDay } from "@/shared/lib/dates";
+import { Fact, FactList } from "../../_kit/facts";
 import { GhReview } from "../gh/GhReview";
 import { AvalPanel } from "./AvalPanel";
 import { Decision } from "./Decision";

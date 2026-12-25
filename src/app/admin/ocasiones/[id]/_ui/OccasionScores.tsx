@@ -1,6 +1,6 @@
 import type { listOccasionScores } from "@/modules/participation";
 import { t, tList } from "@/shared/copy";
-import { PlainTable } from "../../../_kit/PlainTable";
+import { PlainTable } from "../../../_kit/table";
 
 /** La participación de cada comité en una ocasión con puntos. */
 export function OccasionScores({

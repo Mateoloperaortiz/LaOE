@@ -5,9 +5,9 @@ import { notificationRequested } from "@/domain-events/comms";
 import { decideEventApprovalAs, requestEventApprovalAs } from "@/modules/finance";
 import { eventApproval } from "@/modules/finance/schema";
 import { APPOINTMENT_KINDS } from "@/modules/people";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { t, tLabels } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import { outboxRows, writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // ADR-195 (que reemplaza la ADR-122 para el aval de evento): el aval lo decide la Presidencia por
@@ -51,14 +51,8 @@ async function approvalOf(id: string) {
   return row;
 }
 
-async function audits(): Promise<number> {
-  return (await getDb().select({ id: auditLog.id }).from(auditLog)).length;
-}
-
 async function avisos() {
-  return (
-    await getDb().select().from(outbox).where(eq(outbox.eventType, notificationRequested.type))
-  ).map(
+  return (await outboxRows(notificationRequested.type)).map(
     (row) =>
       row.payload as { dedupeKey: string; body: string; recipients: Array<{ personId: string }> },
   );
@@ -70,7 +64,7 @@ describe("quién decide el aval de evento", () => {
 
   it("ni ADMIN, ni otra VP, ni quien lo pidió lo deciden: lo decide la Presidencia, y no escribe nada", async () => {
     const f = await setup();
-    const before = await audits();
+    const before = (await writtenRows()).audits;
 
     for (const actor of [
       admin,
@@ -85,7 +79,7 @@ describe("quién decide el aval de evento", () => {
     }
 
     expect(await approvalOf(f.aval)).toMatchObject({ status: "PENDING", decidedById: null });
-    expect(await audits()).toBe(before);
+    expect((await writtenRows()).audits).toBe(before);
   });
 
   it("la Presidencia decide el aval de cualquier comité, sin pasar por su presupuesto", async () => {

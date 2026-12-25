@@ -1,15 +1,15 @@
 import { expect } from "@playwright/test";
-import { and, asc, eq, isNull, notLike } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
 import { task } from "@/modules/crm/schema";
-import { committee, committeeMembership, membership, person } from "@/modules/people/schema";
+import { membership, person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
-import { seedCommitteeRole, seedMembership, seedPerson } from "../factories";
+import { seedMembership, seedPerson } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_CALENDAR, E2E_TERM } from "./calendar";
+import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_LEAVE_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { E2E_LEAVE_EMAIL, seedHomeRole } from "./identities";
 import { drenarOutbox } from "./outbox";
 
 // La dirección del comité por áreas (ADR-058): el miembro de pruebas recibe un cargo de dirección por
@@ -24,46 +24,14 @@ let slug = "";
 
 /** Da al miembro de pruebas un cargo en su comité base y siembra una persona activa sin comités. */
 async function direct(roleCode: string, coDirector = false): Promise<void> {
-  const db = getDb();
-  const [member] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  const [home] = await db
-    .select({ id: committee.id, slug: committee.slug })
-    .from(committee)
-    .where(and(eq(committee.status, "ACTIVE"), notLike(committee.slug, "e2e-%")))
-    .orderBy(asc(committee.name))
-    .limit(1);
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  if (!member || !home || !current) throw new Error("Faltan identidades sintéticas");
+  const { home, termId } = await seedHomeRole(roleCode, coDirector);
   slug = home.slug;
-  const [row] = await db
-    .select({ id: committeeMembership.id })
-    .from(committeeMembership)
-    .where(
-      and(
-        eq(committeeMembership.personId, member.id),
-        eq(committeeMembership.committeeId, home.id),
-        eq(committeeMembership.termId, current.id),
-        isNull(committeeMembership.leftAt),
-      ),
-    );
-  if (!row) throw new Error("El miembro de pruebas no está en su comité base");
-  await seedCommitteeRole(row.id, roleCode, coDirector);
-  const [known] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, NEW_EMAIL));
-  if (!known) {
-    const nuevo = await seedPerson(NEW_EMAIL, {
-      firstName: "Director",
-      lastName: "Nuevo",
-      source: "E2E",
-    });
-    await seedMembership(nuevo, current.id);
-  }
-  await closeDb();
+  const nuevo = await seedPerson(NEW_EMAIL, {
+    firstName: "Director",
+    lastName: "Nuevo",
+    source: "E2E",
+  });
+  await seedMembership(nuevo, termId);
 }
 
 test("Gestión Humana ve solo Personas, agrega un miembro y pide un retiro a GH", async ({
@@ -120,7 +88,6 @@ test("Gestión Humana ve solo Personas, agrega un miembro y pide un retiro a GH"
     .from(person)
     .where(eq(person.email, E2E_LEAVE_EMAIL));
   const tasks = leaver ? await db.select().from(task).where(eq(task.personId, leaver.id)) : [];
-  await closeDb();
   expect(tasks.map((row) => [row.kind, row.status, row.assigneeId])).toEqual([
     ["COMMITTEE_REMOVAL", "OPEN", null],
   ]);
@@ -179,7 +146,6 @@ test("la codirección del General ve las cinco áreas y no deja un cargo obligat
     .update(membership)
     .set({ firstTermId: previous.id })
     .where(eq(membership.personId, target.id));
-  await closeDb();
   await panel.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
   await expect(page.getByRole("row", { name: /Licencia E2E/ })).toContainText("Financiero");

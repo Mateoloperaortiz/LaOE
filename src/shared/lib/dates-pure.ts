@@ -30,6 +30,11 @@ function isWeekendIn(timeZone: string, at: Date): boolean {
   return weekday === 0 || weekday === 6;
 }
 
+/** El mediodía UTC de un día «AAAA-MM-DD»: cae en ese mismo día en Colombia, sea cual sea la hora. */
+export function civilNoon(day: string): Date {
+  return new Date(`${day}T12:00:00Z`);
+}
+
 /** Lee cada parte de un instante (año, mes, día, hora de 0 a 23 y minuto) en la zona dada. */
 function zonedParts(timeZone: string, at: Date) {
   const parts = new Intl.DateTimeFormat("en-CA", {

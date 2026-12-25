@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
-import { eq, like } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
 import { tag } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { seedTag } from "../factories";
@@ -19,11 +19,6 @@ const [etiquetas, etiqueta] = tList("T-422");
 const [nombreEtiqueta, colorEtiqueta] = tList("T-465");
 const [columnas, aplicar] = tList("T-4905");
 const [editar, guardar] = tList("T-4903");
-
-test.afterAll(async () => {
-  await getDb().delete(tag).where(like(tag.name, "e2e-Escritorio%"));
-  await closeDb();
-});
 
 test("? abre el mapa de atajos y G con P lleva a Personas", async ({ page }) => {
   await page.goto("/admin/mesa");
@@ -57,7 +52,7 @@ test("«Crear» abre el alta de una etiqueta y ⌘K ofrece la misma acción", as
   await expect(paleta).toBeVisible();
   await paleta.getByRole("searchbox", { name: t("T-264"), exact: true }).fill("crear: etiq");
   const action = paleta.getByRole("link", {
-    name: new RegExp(t("T-4899", { cosa: etiqueta ?? "" })),
+    name: new RegExp(t("T-4899", { cosa: etiqueta })),
   });
   await expect(action).toBeVisible();
   await expect(action).toHaveAttribute("href", "/admin/etiquetas?nuevo=1");
@@ -67,7 +62,7 @@ test("la estrella fija la pantalla en Favoritos y la quita", async ({ page }) =>
   await page.goto("/admin/etiquetas");
   await page.getByRole("button", { name: fijar, exact: true }).click();
   const lista = page.locator(".admin-sidebar [data-lista='favoritos']");
-  await expect(lista.getByText(favoritos ?? "", { exact: true })).toBeVisible();
+  await expect(lista.getByText(favoritos, { exact: true })).toBeVisible();
   await expect(lista.getByRole("link", { name: etiquetas, exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: soltar, exact: true })).toHaveAttribute(
@@ -159,7 +154,7 @@ test("las columnas elegidas viajan en la dirección y la búsqueda es una ficha"
   await expect(page).not.toHaveURL(/q=/);
   // Quitar la búsqueda conserva las columnas elegidas.
   await expect(page).toHaveURL(/columnas=name/);
-  await expect(page.locator(".admin-columns > summary")).toHaveText(columnas ?? "");
+  await expect(page.locator(".admin-columns > summary")).toHaveText(columnas);
 });
 
 test("una etiqueta se renombra en la celda, con Enter, y queda guardada", async ({ page }) => {

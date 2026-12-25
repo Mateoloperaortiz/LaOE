@@ -5,32 +5,21 @@ import { seedInteractions as seedInteractionRows, seedMember } from "../factorie
 import { elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
 
-// El filtro «Otros» de la línea de tiempo de la Persona 360 (DT-226 inciso a, ADR-121). La pantalla
-// pedía las 200 interacciones más recientes de todos los tipos y descartaba en memoria las de los
-// tipos con filtro propio: a un miembro con más de 200 filas de participación (asistencias y juegos
-// diarios) «Otros» le salía vacía aunque tuviera, más atrás, un cargo o una permanencia. La
-// pantalla se monta entera contra Postgres; solo se reemplaza quién tiene la sesión.
+// El filtro «Otros» de la línea de tiempo de la Persona 360 (ADR-121) descarta en la consulta los
+// tipos con filtro propio: a un miembro con más de 200 filas de participación le sigue mostrando un
+// cargo o una permanencia de más atrás. La pantalla se monta entera contra Postgres; solo se
+// reemplaza quién tiene la sesión.
 
 const session = vi.hoisted(() => ({ personId: "" }));
 
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
+vi.mock("next/font/local", () => import("../helpers/next"));
+vi.mock("next/headers", () => import("../helpers/next"));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
+vi.mock("@/modules/identity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/identity")>()),
+  requireAdminActor: async () => ({ personId: session.personId, ip: null }),
 }));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    requireAdminActor: () => Promise.resolve({ personId: session.personId, ip: null }),
-  };
-});
 
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
 const { TabLinea } = await import("@/app/admin/personas/[id]/_ui/Tabs");

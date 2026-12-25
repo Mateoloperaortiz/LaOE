@@ -10,7 +10,7 @@ import { membershipChanged, personAnonymized, personEmailChanged } from "@/domai
 import { redactAuditEntries } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { formatDate, todayKey } from "@/shared/lib/dates";
+import { formatDay, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import {
   candidacyApproval,
@@ -220,10 +220,7 @@ function returnDate(input: ChangeStatusInput, today: string): string | null {
   }
   const error = leaveUntilError(input.leaveUntil, today);
   if (error) {
-    throw new DomainError(
-      t(error, { fecha: formatDate(new Date(`${leaveWindow(today).max}T12:00:00Z`)) }),
-      "leaveUntil",
-    );
+    throw new DomainError(t(error, { fecha: formatDay(leaveWindow(today).max) }), "leaveUntil");
   }
   return input.leaveUntil ?? null;
 }

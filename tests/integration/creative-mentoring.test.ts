@@ -7,7 +7,6 @@ import { creativeMentoringFor, leaveCreativeFeedbackAs, publishCreativeAs } from
 import { creativeApproval } from "@/modules/comms/schema";
 import { listMarketingDirectors } from "@/modules/people";
 import { committeeRoleAssignment } from "@/modules/people/schema";
-import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   seedCommittee,
@@ -19,6 +18,7 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { seedCreativePiece } from "../factories/creative";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 beforeEach(truncateAll);
@@ -140,9 +140,9 @@ it("pasar de titular a codirección no reinicia las tres primeras y el CCM y Mer
     third,
   ]);
   const notices = async () =>
-    (
-      await getDb().select().from(outbox).where(eq(outbox.eventType, notificationRequested.type))
-    ).map((row) => notificationRequested.schema.parse(row.payload));
+    (await outboxRows(notificationRequested.type)).map((row) =>
+      notificationRequested.schema.parse(row.payload),
+    );
   const to = (url: string, list: Awaited<ReturnType<typeof notices>>) =>
     list
       .filter((notice) => notice.url === url)

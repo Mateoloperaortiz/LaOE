@@ -3,7 +3,7 @@ import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { E2E_MEMBER_EMAIL } from "./identities";
 import { downloadOwnData } from "./own-data";
 
 // Mi OE como miembro sin permisos (ADR-034): inicio, directorio sin correos, comités internos y

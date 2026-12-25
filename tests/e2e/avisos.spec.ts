@@ -3,12 +3,11 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { countUnreadInbox } from "@/modules/comms";
 import { inboxItem } from "@/modules/comms/schema";
-import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { seedInboxItem } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberPerson } from "./identities";
 
 // El centro de avisos de Mi OE (ADR-166): la campana de «Hoy» cuenta lo que no se ha leído, el centro
 // filtra por tipo y abrir un aviso lo marca leído y lleva a su enlace.
@@ -19,11 +18,7 @@ test("la campana cuenta lo nuevo, el filtro separa por tipo y abrir marca leído
   page,
 }) => {
   const db = getDb();
-  const [member] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!member) throw new Error("Falta la identidad sintética");
+  const member = await memberPerson();
   await seedInboxItem(member.id, {
     kind: "WORDLE",
     title: "e2e-Aviso: el Wordle de hoy",
@@ -43,7 +38,7 @@ test("la campana cuenta lo nuevo, el filtro separa por tipo y abrir marca leído
   expect(unread).toBeGreaterThanOrEqual(2);
   const [, uno, varios] = tList("T-4889");
   const campana = page.getByRole("link", {
-    name: (unread === 1 ? uno : varios)?.replace("{n}", String(unread)) ?? "",
+    name: (unread === 1 ? uno : varios)?.replace("{n}", String(unread)),
     exact: true,
   });
   await expect(campana).toBeVisible();

@@ -12,6 +12,7 @@ import {
 } from "@/modules/system";
 import { appConfig, auditLog } from "@/modules/system/schema";
 import { seedMember } from "../factories";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 describe("guardado auditado de la versión de política", () => {
@@ -47,10 +48,7 @@ describe("guardado auditado de la versión de política", () => {
       .from(appConfig)
       .where(eq(appConfig.key, "privacy.policyVersion"));
     expect(config).toMatchObject({ value: "pendiente", updatedById: personId });
-    const audits = await getDb()
-      .select()
-      .from(auditLog)
-      .where(eq(auditLog.action, "config.updated"));
+    const audits = await auditRows("config.updated");
     expect(audits).toHaveLength(3);
     expect(audits.every((entry) => entry.actorId === personId && entry.ip === actor.ip)).toBe(true);
     expect(audits).toEqual(

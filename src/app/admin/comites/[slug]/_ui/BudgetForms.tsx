@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 import type { BudgetSummary, EventApprovalListRow } from "@/modules/finance";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
-import { todayKey } from "@/shared/lib/dates";
+import { formatDay, todayKey } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { civilDate } from "../../../personas/_ui/civil-date";
-import { namedOptions, type Option, SelectField, TextField } from "../../../personas/_ui/fields";
+import { namedOptions, SelectField, TextField } from "../../../_kit/fields";
 import { requestPurchaseAction, requestTransferAction, submitPrerequestAction } from "../actions";
 
 // Lo que el comité pide sobre un presupuesto abierto: la presolicitud del mes, una compra y un traslado.
@@ -48,7 +48,7 @@ function BudgetForm({
 function approvalOptions(
   budget: BudgetSummary["budget"],
   approvals: EventApprovalListRow[],
-): Option[] {
+): FilterOption[] {
   return approvals
     .filter(
       (item) =>
@@ -56,7 +56,7 @@ function approvalOptions(
         (!item.budgetId || item.budgetId === budget.id) &&
         Number(item.eventOn.slice(0, 4)) === budget.year,
     )
-    .map((item) => ({ value: item.id, label: `${item.title} · ${civilDate(item.eventOn)}` }));
+    .map((item) => ({ value: item.id, label: `${item.title} · ${formatDay(item.eventOn)}` }));
 }
 
 export function PrerequestForm({

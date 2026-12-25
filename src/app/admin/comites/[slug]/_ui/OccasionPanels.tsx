@@ -2,8 +2,9 @@ import { OCCASION_CATEGORIES } from "@/modules/participation";
 import { sportScoreModeOptions } from "@/modules/participation/admin";
 import { tLabels, tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
+import { LabeledField } from "../../../_kit/fields";
 import { createSeriesAction, proposeOccasionAction } from "../actions";
-import { CommitteePanel, Labeled, type PanelFrame } from "./CommitteePanel";
+import { CommitteePanel, type PanelFrame } from "./CommitteePanel";
 
 export function NewOccasionPanel({ frame }: { frame: PanelFrame }) {
   const labels = tList("T-563");
@@ -11,10 +12,10 @@ export function NewOccasionPanel({ frame }: { frame: PanelFrame }) {
   const [automatica, manual] = tList("T-567");
   return (
     <CommitteePanel frame={frame} title={tList("T-652")[0]} action={proposeOccasionAction}>
-      <Labeled label={labels[0]}>
+      <LabeledField label={labels[0]}>
         <input name="title" required className={inputClass} />
-      </Labeled>
-      <Labeled label={labels[3]}>
+      </LabeledField>
+      <LabeledField label={labels[3]}>
         <select name="category" defaultValue="OTHER" className={inputClass}>
           {OCCASION_CATEGORIES.map((value) => (
             <option key={value} value={value}>
@@ -22,32 +23,32 @@ export function NewOccasionPanel({ frame }: { frame: PanelFrame }) {
             </option>
           ))}
         </select>
-      </Labeled>
+      </LabeledField>
       <details>
         <summary className="cursor-pointer font-semibold">{categoryLabels.ATHLETIC_MATCH}</summary>
         <MatchFields />
       </details>
-      <Labeled label={labels[7]}>
+      <LabeledField label={labels[7]}>
         <input name="startsAt" type="datetime-local" required className={inputClass} />
-      </Labeled>
-      <Labeled label={labels[8]}>
+      </LabeledField>
+      <LabeledField label={labels[8]}>
         <input name="endsAt" type="datetime-local" className={inputClass} />
-      </Labeled>
-      <Labeled label={labels[6]}>
+      </LabeledField>
+      <LabeledField label={labels[6]}>
         <input name="location" className={inputClass} />
-      </Labeled>
-      <Labeled label={labels[11]}>
+      </LabeledField>
+      <LabeledField label={labels[11]}>
         <input name="points" type="number" min={0} defaultValue={0} className={inputClass} />
-      </Labeled>
-      <Labeled label={labels[12]}>
+      </LabeledField>
+      <LabeledField label={labels[12]}>
         <select name="approval" defaultValue="AUTO" className={inputClass}>
           <option value="AUTO">{automatica}</option>
           <option value="MANUAL">{manual}</option>
         </select>
-      </Labeled>
-      <Labeled label={labels[5]}>
+      </LabeledField>
+      <LabeledField label={labels[5]}>
         <textarea name="description" rows={4} className={inputClass} />
-      </Labeled>
+      </LabeledField>
     </CommitteePanel>
   );
 }
@@ -89,16 +90,16 @@ export function SeriesPanel({ frame }: { frame: PanelFrame }) {
       submit={crearSerie}
       action={createSeriesAction}
     >
-      <Labeled label={titulo}>
+      <LabeledField label={titulo}>
         <input name="title" required className={inputClass} />
-      </Labeled>
-      <Labeled label={primera}>
+      </LabeledField>
+      <LabeledField label={primera}>
         <input name="firstDate" type="date" required className={inputClass} />
-      </Labeled>
-      <Labeled label={hora}>
+      </LabeledField>
+      <LabeledField label={hora}>
         <input name="time" type="time" required defaultValue="18:00" className={inputClass} />
-      </Labeled>
-      <Labeled label={duracion}>
+      </LabeledField>
+      <LabeledField label={duracion}>
         <input
           name="durationMinutes"
           type="number"
@@ -107,10 +108,10 @@ export function SeriesPanel({ frame }: { frame: PanelFrame }) {
           defaultValue={90}
           className={inputClass}
         />
-      </Labeled>
-      <Labeled label={lugar}>
+      </LabeledField>
+      <LabeledField label={lugar}>
         <input name="location" className={inputClass} />
-      </Labeled>
+      </LabeledField>
     </CommitteePanel>
   );
 }

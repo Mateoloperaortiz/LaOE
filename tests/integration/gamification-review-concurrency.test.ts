@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import {
@@ -9,12 +9,12 @@ import {
 } from "@/modules/participation";
 import { challenge, challengeParticipation, reward } from "@/modules/participation/schema";
 import { setConfigAs } from "@/modules/system";
-import { auditLog } from "@/modules/system/schema";
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedChallenge, seedMember, seedTerm } from "../factories";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // DT-148: revisar y anular una entrega toman su fila con candado y recién después miran su estado.
@@ -77,13 +77,6 @@ async function stateOf(participationId: string) {
   return { status: row?.status, reward: prize?.status };
 }
 
-function audits(action: string, entityId: string) {
-  return db()
-    .select()
-    .from(auditLog)
-    .where(and(eq(auditLog.action, action), eq(auditLog.entityId, entityId)));
-}
-
 /** Quien revisa se detiene al leer el reto de la entrega, ya con la fila de la entrega tomada. */
 function holdChallenge(challengeId: string) {
   return holdTransaction((tx) =>
@@ -129,7 +122,7 @@ describe("revisar y anular la misma entrega de un reto a la vez", () => {
     expect(loserOf(outcomes)).toBe(notApplicable("COMPLETED"));
     expect(await stateOf(f.participationId)).toEqual({ status: "COMPLETED", reward: "GRANTED" });
     expect(await balanceFor(f.personId, f.termId)).toBe(POINTS);
-    expect(await audits("challenge.reviewed", f.participationId)).toHaveLength(1);
+    expect(await auditRows("challenge.reviewed", f.participationId)).toHaveLength(1);
   });
 
   it("un rechazo que llega mientras otra persona aprueba la entrega: espera, recibe que ya no está pendiente y el premio queda entregado", async () => {
@@ -151,7 +144,7 @@ describe("revisar y anular la misma entrega de un reto a la vez", () => {
     expect(outcome(rejected)).toBe(notApplicable("COMPLETED"));
     expect(await stateOf(f.participationId)).toEqual({ status: "COMPLETED", reward: "GRANTED" });
     expect(await balanceFor(f.personId, f.termId)).toBe(POINTS);
-    expect(await audits("challenge.reviewed", f.participationId)).toHaveLength(1);
+    expect(await auditRows("challenge.reviewed", f.participationId)).toHaveLength(1);
   });
 
   it("una anulación que llega mientras se aprueba la entrega: espera a la aprobación y anula el premio recién entregado", async () => {
@@ -181,6 +174,6 @@ describe("revisar y anular la misma entrega de un reto a la vez", () => {
     expect(loserOf(outcomes)).toBe(notApplicable("ANNULLED"));
     expect(await stateOf(f.participationId)).toEqual({ status: "ANNULLED", reward: "REVERSED" });
     expect(await balanceFor(f.personId, f.termId)).toBe(0);
-    expect(await audits("challenge.annulled", f.participationId)).toHaveLength(1);
+    expect(await auditRows("challenge.annulled", f.participationId)).toHaveLength(1);
   });
 });

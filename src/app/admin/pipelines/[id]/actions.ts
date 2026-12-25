@@ -3,10 +3,10 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
+import type { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { requireAdminContext } from "@/app/_lib/actor";
-import { formOptional, formText } from "@/app/_lib/form";
+import { formChecked, formIds, formOptional, formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import {
   addCardNoteAs,
@@ -30,8 +30,6 @@ import { t } from "@/shared/copy";
 
 // Kanban de un pipeline (ADR-037): mover (selector o arrastre), tarjeta nueva, datos de la tarjeta,
 // notas y tareas sobre el sujeto, etapas y "dar de alta" en admisión.
-
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
 type Query = Record<string, string>;
 
@@ -168,9 +166,7 @@ export async function admitFromCardAction(formData: FormData): Promise<void> {
   const admission = { ...panel, alta: "1" };
   const parsed = admitInputSchema.safeParse({
     termId: formText(formData, "termId"),
-    committeeIds: formData
-      .getAll("committeeIds")
-      .filter((item): item is string => typeof item === "string" && item !== ""),
+    committeeIds: formIds(formData, "committeeIds"),
   });
   if (!parsed.success) {
     redirect(back(pipelineId, { ...admission, error: t("T-451", { min: 1, max: 3 }) }));
@@ -188,8 +184,8 @@ export async function saveStageAction(formData: FormData): Promise<void> {
   const stageId = idSchema.safeParse(formText(formData, "stageId")).data ?? null;
   const parsed = stageInputSchema.safeParse({
     name: formText(formData, "name"),
-    isWon: formData.get("isWon") === "on",
-    isLost: formData.get("isLost") === "on",
+    isWon: formChecked(formData, "isWon"),
+    isLost: formChecked(formData, "isLost"),
   });
   if (!parsed.success) {
     invalid(pipelineId, STAGES, parsed.error);

@@ -29,15 +29,16 @@ import { seedCommittee, seedCredential, seedMembership, seedPerson, seedTerm } f
 import {
   backendPid,
   deferred,
+  firstThenSecond,
   holdCommand,
-  holdTransaction,
+  holdPerson,
   outcome,
-  waitingForLock,
   waitingOn,
   whileHeld,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Enlace de un solo uso que emite la junta (ADR-051).
@@ -97,12 +98,8 @@ async function expectNoPrivilegeGain(issuerId: string, recipientId: string): Pro
   await expect(intento).rejects.toBeInstanceOf(DomainError);
   await expect(intento).rejects.toThrow(t("T-3206"));
   expect(await db().select().from(accessGrant)).toHaveLength(0);
-  expect(
-    await db().select().from(auditLog).where(eq(auditLog.action, "access-grant.issued")),
-  ).toHaveLength(0);
-  expect(
-    await db().select().from(outbox).where(eq(outbox.eventType, "access-grant.issued")),
-  ).toHaveLength(0);
+  expect(await auditRows("access-grant.issued")).toHaveLength(0);
+  expect(await outboxRows("access-grant.issued")).toHaveLength(0);
 }
 
 describe("enlace de acceso", () => {
@@ -622,10 +619,9 @@ describe("enlace de acceso", () => {
     });
   });
 
-  // DT-302: la emisión leía por otra conexión si el destinatario puede entrar, y los permisos de
-  // quien emite antes de esperar su candado; revocar un permiso no tomaba ninguno. Cada cruce se
-  // fuerza en los dos órdenes de llegada, con uno de los dos comandos escrito y sin confirmar
-  // (ADR-122).
+  // Emitir y revocar un permiso toman el candado antes de leer quién puede entrar y qué permisos
+  // tiene quien emite (ADR-122). Cada cruce se fuerza en los dos órdenes de llegada, con uno de los
+  // dos comandos escrito y sin confirmar.
   describe("mientras dan de baja al destinatario o le revocan un permiso a quien emite", () => {
     const DESTINO = "destino.carrera@eafit.edu.co";
     const BAJA = {
@@ -772,24 +768,11 @@ describe("enlace de acceso", () => {
       });
       // Alguien retiene la fila de la primera persona del archivo: la importación se detiene ahí,
       // con lo que ya tomó, y la emisión llega en ese momento.
-      const held = await holdTransaction((tx) =>
-        tx.select({ id: person.id }).from(person).where(eq(person.id, high)).for("update"),
+      const results = await firstThenSecond(
+        await holdPerson(high),
+        () => applyRosterImportAs(admin, jobId),
+        () => issueAccessGrantAs({ personId: low, ip: null }, { personId: high, kind: "RECOVERY" }),
       );
-      let results: PromiseSettledResult<unknown>[];
-      try {
-        const importing = applyRosterImportAs(admin, jobId);
-        await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), { timeout: 5_000 });
-        const issuing = issueAccessGrantAs(
-          { personId: low, ip: null },
-          { personId: high, kind: "RECOVERY" },
-        );
-        await vi.waitFor(async () => expect(await waitingForLock()).toBe(2), { timeout: 5_000 });
-        held.release();
-        results = await Promise.allSettled([importing, issuing]);
-      } finally {
-        held.release();
-        await held.done;
-      }
 
       expect(results.map(outcome)).toEqual(["ok", "ok"]);
     });

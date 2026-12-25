@@ -2,7 +2,7 @@ import pino from "pino";
 import { describe, expect, it } from "vitest";
 import { logger } from "@/shared/log";
 import { QUERY, queryError, VALUE } from "../helpers/log-fixtures";
-import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
+import { errOf, written } from "../helpers/logs";
 
 // Cada forma en que una de las cuatro claves ocultas llega al registro, y qué se perdona en cada
 // lugar (ADR-118, ADR-119, ADR-120). Es la caracterización de la redacción: quedó fijada en el
@@ -25,11 +25,6 @@ const secrets = () => ({
   >),
   otro: "se-queda",
 });
-
-async function written(run: () => void): Promise<LoggedLine[]> {
-  const { lines } = await captureLogs(async () => run());
-  return lines;
-}
 
 describe("cada forma en que una clave oculta llega al registro", () => {
   it("en la línea: sueltas, con una clave encima, en una lista y más abajo", async () => {

@@ -1,7 +1,7 @@
 import { withQuery } from "@/app/_lib/search";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { addDays } from "@/shared/lib/dates-pure";
+import { addDays, civilNoon } from "@/shared/lib/dates-pure";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { chipClass } from "@/shared/ui/Chip";
 import { TIMELINE_DAYS, type TimelineRow } from "./timeline";
@@ -76,7 +76,7 @@ export function LineaDeTiempo({ rows, days, today, timeZone, basePath }: Props) 
                 day === today ? "font-semibold text-titulo" : "text-tinta-secundaria"
               }`}
             >
-              {dayLabel.format(new Date(`${day}T12:00:00Z`))}
+              {dayLabel.format(civilNoon(day))}
             </div>
           ))}
           {rows.map((row) => (

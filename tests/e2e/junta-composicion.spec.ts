@@ -1,14 +1,10 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { permission } from "@/modules/identity/schema";
 import { APPOINTMENT_KINDS } from "@/modules/people";
-import { person } from "@/modules/people/schema";
 import { tLabels, tList } from "@/shared/copy";
 import { seedPermission } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberPerson } from "./identities";
 
 // La junta del semestre y sus comités de trabajo (ADR-194): ADMIN ve los seis cargos de los
 // Estatutos con su comité de trabajo; quien solo tiene BOARD sigue viendo el panel de agregados y
@@ -44,22 +40,10 @@ test.describe("como ADMIN", () => {
 
 test.describe("con BOARD y sin ADMIN", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
-  let concedido: string | null = null;
-
-  test.afterEach(async () => {
-    if (concedido) await getDb().delete(permission).where(eq(permission.id, concedido));
-    concedido = null;
-    await closeDb();
-  });
 
   test("no entra a la vista con nombres", async ({ page }) => {
-    const [member] = await getDb()
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, E2E_MEMBER_EMAIL));
-    if (!member) throw new Error("Falta el miembro de pruebas");
-    concedido = await seedPermission(member.id, "BOARD");
-    await closeDb();
+    const member = await memberPerson();
+    await seedPermission(member.id, "BOARD");
     await page.goto("/admin/junta/composicion");
     await expect(page).toHaveURL(/\/app$/);
     await expect(page.getByRole("heading", { name: titulo })).toHaveCount(0);

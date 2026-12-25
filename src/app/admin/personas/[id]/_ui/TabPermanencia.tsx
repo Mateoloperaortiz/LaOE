@@ -13,12 +13,13 @@ import { ResourcePanel } from "@/shared/admin-kit";
 import { Bloque } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
-import { type Option, SelectField, TextAreaField, TextField } from "../../_ui/fields";
+import { SelectField, TextAreaField, TextField } from "../../../_kit/fields";
 import { grantCreditAction } from "../actions";
 import { personHref } from "./person";
 
@@ -165,7 +166,7 @@ function CreditPanel({
 }: {
   personId: string;
   error: string;
-  rules: Option[];
+  rules: FilterOption[];
 }) {
   const [titulo, reconocer] = tList("T-785");
   const [criterio, valor, motivo] = tList("T-786");

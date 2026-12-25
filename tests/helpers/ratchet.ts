@@ -14,6 +14,9 @@ export type { TextFile };
 /** Los archivos de código: TypeScript y JavaScript, con sus variantes. */
 const CODE_FILE = /\.[cm]?[jt]sx?$/;
 
+/** Los mismos, sin lo que escribe un guión (`textos.generated.ts`). */
+export const HAND_WRITTEN = /(?<!\.generated)\.[cm]?[jt]sx?$/;
+
 /** Una razón en una frase: empieza con mayúscula, va en un renglón, pasa de cuarenta letras y termina en punto. */
 const SENTENCE = /^\p{Lu}[^\n]{40,}\.$/u;
 

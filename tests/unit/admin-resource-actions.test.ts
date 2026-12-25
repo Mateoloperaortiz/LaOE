@@ -17,19 +17,8 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
-// Lo que la action toma de `identity` va nombrado, con el código de verdad: un archivo esparcido
-// entero le tapaba a knip los exports sin uso de `guards.ts`, `errors.ts` y `pure.ts`.
-vi.mock("@/modules/identity", async () => {
-  const { assertAdmin, hasRecentStepUp } = await import("@/modules/identity/domain/guards");
-  const { ForbiddenError } = await import("@/modules/identity/domain/errors");
-  const { safeNextPath } = await import("@/modules/identity/domain/pure");
-  return { assertAdmin, ForbiddenError, getActor: state.actor, hasRecentStepUp, safeNextPath };
-});
+vi.mock("next/navigation", () => import("../helpers/next-navigation"));
+vi.mock("@/modules/identity/current", () => ({ getActor: state.actor }));
 // Del barrel del admin kit van nombradas las tres funciones que la action toma, con el código de
 // verdad: devuelto entero, `types` le tapaba a knip sus exports sin uso.
 vi.mock("@/shared/admin-kit", async () => {

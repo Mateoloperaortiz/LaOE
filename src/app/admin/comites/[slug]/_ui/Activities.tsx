@@ -14,7 +14,7 @@ import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { PlainTableHead, TableHead } from "../../../personas/_ui/fields";
+import { PlainTableHead, TableHead } from "../../../_kit/table";
 import type { AreaProps } from "./area-props";
 import { areaHref } from "./href";
 import { NewOccasionPanel, SeriesPanel } from "./OccasionPanels";
@@ -91,7 +91,7 @@ async function Score({ committee, term }: { committee: InternalCommittee; term: 
       ) : (
         <AdminTableRegion label={committee.name} className="overflow-x-auto">
           <table className="w-full text-sm">
-            <PlainTableHead labels={tList("T-657")} />
+            <PlainTableHead columns={tList("T-657")} />
             <tbody>
               {scores.map((row) => (
                 <tr key={row.id} className="border-borde border-t">
@@ -219,7 +219,7 @@ async function Surveys({
             className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
           >
             <table className="w-full text-left text-sm">
-              <TableHead labels={tList("T-1168").slice(0, 3)} />
+              <TableHead columns={tList("T-1168").slice(0, 3)} />
               <tbody>
                 {summary.rows.map((row) => (
                   <tr key={row.occasionId} className="border-t border-borde">

@@ -4,11 +4,7 @@ import { closeDb, getDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { permanenceDecided } from "@/domain-events/permanence";
-import {
-  saveSubscriptionAs,
-  setMailTransportsForTests,
-  setPushSenderForTests,
-} from "@/modules/comms";
+import { setMailTransportsForTests, setPushSenderForTests } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
 import { runReminders } from "@/modules/participation";
 import { membership } from "@/modules/people/schema";
@@ -25,6 +21,7 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
+import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { itemPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
@@ -33,13 +30,6 @@ import { truncateAll } from "./db";
 // ocasión y slot, y el correo T-202 solo a quien cumple.
 
 const db = () => getDb();
-
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
-const keys = () => ({ p256dh: "p".repeat(32), auth: "a".repeat(16) });
-
-async function subscribe(personId: string, endpoint: string) {
-  await saveSubscriptionAs({ personId, ip: null }, { endpoint, keys: keys() }, null);
-}
 
 /** Hoy a la hora dada en Bogotá (UTC-5), como instante. */
 function todayBogota(hour: number, minute = 0): Date {
@@ -60,10 +50,7 @@ describe("recordatorios de participación", () => {
     vi.setSystemTime(todayBogota(7));
     await truncateAll();
     delivered.length = 0;
-    setPushSenderForTests(async (subscription) => {
-      delivered.push(subscription.endpoint);
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(pushInto(delivered));
   });
   afterEach(() => vi.useRealTimers());
   afterAll(async () => {
@@ -87,7 +74,7 @@ describe("recordatorios de participación", () => {
       [fuera, "fuera"],
       [veterano, "veterano"],
     ] as const) {
-      await subscribe(person, `https://fcm.googleapis.com/fcm/send/${endpoint}`);
+      await subscribeDevice(person, fcmEndpoint(endpoint));
     }
     const tick = todayBogota(7);
     const deComite = await seedOccasion(termId, {

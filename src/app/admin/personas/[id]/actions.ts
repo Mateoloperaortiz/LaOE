@@ -9,9 +9,10 @@ import {
   actorContext,
   type CommandActor,
   requireAdminContext,
+  requireStepUp,
   sessionActorContext,
 } from "@/app/_lib/actor";
-import { formOptional, formText } from "@/app/_lib/form";
+import { formChecked, formIds, formOptional, formText, idSchema } from "@/app/_lib/form";
 import {
   addNoteAs,
   completePersonTaskAs,
@@ -24,7 +25,6 @@ import {
 import {
   ForbiddenError,
   grantPermissionAs,
-  hasRecentStepUp,
   requireAdminActor,
   rotateCarnetTokenAs,
 } from "@/modules/identity";
@@ -64,15 +64,8 @@ import { MAX_COMMITTEES, personHref } from "./_ui/person";
 // Acciones de la Persona 360 (ADR-034): viven en src/app porque componen identity con people y crm.
 // Cada una exige ADMIN, parsea con Zod y vuelve a la ficha con `guardado=1` o con el error del dominio.
 
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
-
 /** El panel de la ficha desde el que se envió el formulario; sin `accion`, la pestaña sola. */
 type Panel = { id: string; tab: Tab; accion: string };
-
-function checked(formData: FormData, name: string): boolean {
-  const value = formData.get(name);
-  return value === "on" || value === "true";
-}
 
 /** El motivo con el que la junta registra una excepción a las inhabilidades, si lo hay. */
 function override(formData: FormData): { reason: string } | undefined {
@@ -117,10 +110,6 @@ async function run(panel: Panel, command: () => Promise<unknown>): Promise<never
   redirect(personHref(panel.id, panel.tab, { guardado: "1" }));
 }
 
-function stepUpHref(returnTo: string): string {
-  return `/ingresar/paso?next=${encodeURIComponent(returnTo)}`;
-}
-
 export async function updatePersonAction(formData: FormData): Promise<void> {
   const { panel, admin } = await personForm(formData, "datos", "editar");
   const input = valid(
@@ -151,9 +140,7 @@ export async function admitAction(formData: FormData): Promise<void> {
     panel,
     admitInputSchema.safeParse({
       termId: formText(formData, "termId"),
-      committeeIds: formData
-        .getAll("committeeIds")
-        .filter((item): item is string => typeof item === "string" && item !== ""),
+      committeeIds: formIds(formData, "committeeIds"),
     }),
     t("T-451", { min: 1, max: MAX_COMMITTEES }),
   );
@@ -180,8 +167,8 @@ export async function endMembershipAction(formData: FormData): Promise<void> {
     endMembershipSchema.safeParse({
       endReason: formText(formData, "endReason"),
       note: formOptional(formData, "note"),
-      memorialConsent: checked(formData, "memorialConsent"),
-      contactConsent: checked(formData, "contactConsent"),
+      memorialConsent: formChecked(formData, "memorialConsent"),
+      contactConsent: formChecked(formData, "contactConsent"),
       personalEmail: formOptional(formData, "personalEmail"),
     }),
   );
@@ -205,9 +192,7 @@ export async function anonymizeAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("personId"));
   const returnTo = personHref(id, "datos", { accion: "anonimizar" });
   const actor = await requireAdminActor(returnTo);
-  if (!hasRecentStepUp(actor)) {
-    redirect(stepUpHref(returnTo));
-  }
+  requireStepUp(actor, returnTo);
   await run({ id, tab: "datos", accion: "anonimizar" }, async () =>
     anonymizePersonAs(await actorContext(actor), id),
   );
@@ -230,13 +215,13 @@ export async function setCommitteesAction(formData: FormData): Promise<void> {
         committeeId,
         roles: catalog
           .filter(
-            (role) => role.code !== "MIEMBRO" && checked(formData, `role${index}-${role.code}`),
+            (role) => role.code !== "MIEMBRO" && formChecked(formData, `role${index}-${role.code}`),
           )
           .map((role) => ({
             roleCode: role.code,
-            coDirector: checked(formData, `co${index}-${role.code}`),
+            coDirector: formChecked(formData, `co${index}-${role.code}`),
           })),
-        transferredIn: checked(formData, `transferredIn${index}`),
+        transferredIn: formChecked(formData, `transferredIn${index}`),
       }),
     );
     rows.push(row);
@@ -256,11 +241,11 @@ export async function setProbationAction(formData: FormData): Promise<void> {
   const input = valid(
     panel,
     probationInputSchema.safeParse({
-      probation: checked(formData, "probation"),
+      probation: formChecked(formData, "probation"),
       reason: formText(formData, "reason"),
       committeeId: formText(formData, "committeeId") || null,
-      reportAsVeteran: checked(formData, "reportAsVeteran"),
-      academicVerified: checked(formData, "academicVerified"),
+      reportAsVeteran: formChecked(formData, "reportAsVeteran"),
+      academicVerified: formChecked(formData, "academicVerified"),
     }),
   );
   if (!termId || !(await getTerm(termId))) {
@@ -273,9 +258,9 @@ export async function addAppointmentAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("personId"));
   const returnTo = personHref(id, "membresia", { accion: "cargo" });
   const actor = await requireAdminActor(returnTo);
-  const grantBoard = checked(formData, "grantBoard");
-  if (grantBoard && !hasRecentStepUp(actor)) {
-    redirect(stepUpHref(returnTo));
+  const grantBoard = formChecked(formData, "grantBoard");
+  if (grantBoard) {
+    requireStepUp(actor, returnTo);
   }
   const panel: Panel = { id, tab: "membresia", accion: "cargo" };
   const input = valid(

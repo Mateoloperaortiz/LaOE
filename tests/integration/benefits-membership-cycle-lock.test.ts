@@ -11,11 +11,9 @@ import {
   changeMembershipStatus,
   changeMembershipStatusAs,
   endMembershipAs,
-  recordSanctionAs,
   requestDeletionAs,
-  setProbationAs,
 } from "@/modules/people";
-import { membership, membershipTerm, person } from "@/modules/people/schema";
+import { membership, membershipTerm } from "@/modules/people/schema";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
@@ -29,23 +27,25 @@ import {
   seedSanction,
   seedTerm,
 } from "../factories";
+import { putOnProbation, suspendMember } from "../helpers/gh";
 import {
   firstThenSecond,
   heldThenSettled,
   holdCommand,
+  holdPerson,
   holdTransaction,
+  launch,
   outcome,
   waitingForLock,
   waitingOn,
 } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// DT-343 inciso (b), ADR-127: el reconocimiento y el aval toman el consultivo del ciclo de
-// membresía de la persona (`wallet-member:<persona>`) antes de leer si tiene los beneficios
-// bloqueados. Esa lectura son tres sentencias: sin el candado, lo que cambia la condición de la
-// persona confirmaba entre ellas, o sin que el beneficio lo esperara, y el beneficio se concedía a
-// alguien en prueba o suspendido. Cada prueba cae al quitar el candado de
-// `assertBenefitsAvailable`.
+// El reconocimiento y el aval toman el consultivo del ciclo de membresía de la persona
+// (`wallet-member:<persona>`) antes de leer si tiene los beneficios bloqueados (ADR-127). Esa
+// lectura son tres sentencias: sin el candado, lo que cambia la condición de la persona confirma
+// entre ellas y el beneficio se concede a alguien en prueba o suspendido. Cada prueba cae al quitar
+// el candado de `assertBenefitsAvailable`.
 
 const db = () => getDb();
 
@@ -125,28 +125,13 @@ const BENEFITS = [
 ];
 
 const suspension = (f: Scenario, termId = f.termId): Promise<unknown> =>
-  recordSanctionAs(
-    f.admin,
-    f.personId,
-    {
-      termId,
-      kind: "SUSPENSION",
-      cause: "Uso indebido de la oficina, con descargos",
-      occurredOn: todayKey(),
-      suspendedUntil: todayKey(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)),
-    },
-    { by: "GH" },
-  );
+  suspendMember(f.admin, f.personId, termId);
 
 /** Lo que le quita los beneficios a alguien activo, por su puerta: cada una toma el consultivo. */
 const BLOCKS = [
   {
     block: "le fijan el periodo de prueba",
-    run: (f: Scenario): Promise<unknown> =>
-      setProbationAs(f.admin, f.personId, f.termId, {
-        probation: true,
-        reason: "Bajo desempeño el semestre pasado",
-      }),
+    run: (f: Scenario): Promise<unknown> => putOnProbation(f.admin, f.personId, f.termId),
   },
   { block: "le registran una suspensión", run: (f: Scenario) => suspension(f) },
 ];
@@ -181,12 +166,6 @@ const BEHIND = [
   },
 ];
 
-/** Retiene la fila de la persona: quien le escribe algo que la referencia se detiene ahí. */
-const holdPersonRow = (personId: string) =>
-  holdTransaction((tx) =>
-    tx.select({ id: person.id }).from(person).where(eq(person.id, personId)).for("update"),
-  );
-
 /**
  * Detiene al beneficio a media lectura sin tocar `src`: de las tres lecturas de `blockedBenefits`, la
  * segunda es la de las sanciones, y con la tabla tomada en exclusiva se queda esperándola con la
@@ -194,12 +173,6 @@ const holdPersonRow = (personId: string) =>
  */
 const betweenFirstAndSecondRead = () =>
   holdTransaction((tx) => tx.execute(sql`lock table sanction in access exclusive mode`));
-
-/** Lanza sin esperar: si la prueba cae antes de recoger el resultado, el rechazo no queda suelto. */
-function launch<T>(running: Promise<T>): Promise<T> {
-  void running.catch(() => undefined);
-  return running;
-}
 
 describe("un beneficio pedido mientras cambia la condición de la persona", () => {
   beforeEach(truncateAll);
@@ -226,7 +199,7 @@ describe("un beneficio pedido mientras cambia la condición de la persona", () =
       const f = await activeMember();
 
       const results = await firstThenSecond(
-        await holdPersonRow(f.personId),
+        await holdPerson(f.personId),
         () => run(f),
         () => request(f),
       );
@@ -322,7 +295,7 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
     const f = await activeMember();
 
     const results = await firstThenSecond(
-      await holdPersonRow(f.personId),
+      await holdPerson(f.personId),
       () => suspension(f),
       () => requestAval(f),
     );
@@ -335,12 +308,8 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
     const f = await activeMember();
 
     const results = await firstThenSecond(
-      await holdPersonRow(f.personId),
-      () =>
-        setProbationAs(f.admin, f.personId, f.termId, {
-          probation: true,
-          reason: "Bajo desempeño el semestre pasado",
-        }),
+      await holdPerson(f.personId),
+      () => putOnProbation(f.admin, f.personId, f.termId),
       () => requestAval(f),
     );
 

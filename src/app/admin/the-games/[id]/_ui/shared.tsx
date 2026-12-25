@@ -4,6 +4,7 @@ import { Cronometro } from "@/modules/competition/components/Cronometro";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { competitionAction } from "../actions";
 import type { OperationName } from "../operations";
 
@@ -13,12 +14,6 @@ import type { OperationName } from "../operations";
 export interface PanelContext {
   competitionId: string;
   area: string;
-}
-
-export function HiddenFields({ values }: { values: Record<string, string> }) {
-  return Object.entries(values).map(([name, value]) => (
-    <input key={name} type="hidden" name={name} value={value} />
-  ));
 }
 
 export function OperationForm({
@@ -131,20 +126,6 @@ export function outcomeLabel(matchup: MatchupView, outcome: Outcome): string {
 export function outcomeInline(matchup: MatchupView, outcome: Outcome): string {
   const label = outcomeLabel(matchup, outcome);
   return label.charAt(0).toLowerCase() + label.slice(1);
-}
-
-export function ColumnHeads({
-  columns,
-  className = "py-2",
-}: {
-  columns: readonly string[];
-  className?: string;
-}) {
-  return columns.map((column) => (
-    <th key={column} scope="col" className={className}>
-      {column}
-    </th>
-  ));
 }
 
 /** El botón que publica en la vitrina lo que está oculto, o al revés. */

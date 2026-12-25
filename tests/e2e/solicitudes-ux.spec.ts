@@ -1,13 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { type BrowserContext, expect } from "@playwright/test";
-import { and, eq, inArray } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { request, task } from "@/modules/crm/schema";
+import { and, eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { request } from "@/modules/crm/schema";
 import { session } from "@/modules/identity/schema";
-import { occasion } from "@/modules/participation/schema";
-import { committee, person } from "@/modules/people/schema";
+import { person } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedCommittee,
@@ -20,20 +18,18 @@ import {
 import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { drenarOutbox } from "./outbox";
+import { currentTerm } from "./identities";
+import { openAs, signInWithCode } from "./sessions";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
 let cookies: Awaited<ReturnType<BrowserContext["cookies"]>>;
 let personId: string;
 let committeeIds: string[];
-let occasionId: string | null = null;
 const prefix = `e2e-solicitud-ux-${randomBytes(4).toString("hex")}`;
 
 test.beforeEach(async ({ browser }) => {
-  const db = getDb();
-  const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre sintético");
+  const current = await currentTerm();
   personId = await seedPerson(`${prefix}@eafit.edu.co`, {
     firstName: "Solicitud",
     lastName: "UX",
@@ -57,37 +53,19 @@ test.beforeEach(async ({ browser }) => {
   await seedCommitteeMembership(personId, committeeIds[0] as string, current.id, "MIEMBRO", {
     joinedAt: null,
   });
-  const context = await browser.newContext({
-    baseURL: process.env.APP_URL ?? "http://localhost:3000",
-    storageState: { cookies: [], origins: [] },
-  });
-  const page = await context.newPage();
-  await page.goto("/ingresar/codigo?next=%2Fapp%2Fsolicitudes");
-  await page.getByLabel(t("T-042")).fill(`${prefix}@eafit.edu.co`);
-  await page.getByRole("button", { name: t("T-043") }).click();
-  await page.getByLabel(t("T-238")).fill(process.env.OTP_FIXED_CODE ?? "123456");
-  await page.getByRole("button", { name: t("T-046"), exact: true }).click();
+  const page = await openAs(browser, "visitor");
+  await signInWithCode(
+    page,
+    `${prefix}@eafit.edu.co`,
+    "/ingresar/codigo?next=%2Fapp%2Fsolicitudes",
+  );
   await expect(page).toHaveURL(/\/app\/solicitudes$/);
-  cookies = await context.cookies();
-  await context.close();
+  cookies = await page.context().cookies();
+  await page.close();
 });
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies(cookies);
-});
-
-test.afterEach(async () => {
-  await drenarOutbox();
-  const db = getDb();
-  if (personId) {
-    await db.delete(request).where(eq(request.personId, personId));
-    await db.delete(task).where(eq(task.personId, personId));
-    await db.delete(person).where(eq(person.id, personId));
-  }
-  if (committeeIds?.length) await db.delete(committee).where(inArray(committee.id, committeeIds));
-  if (occasionId) await db.delete(occasion).where(eq(occasion.id, occasionId));
-  occasionId = null;
-  await closeDb();
 });
 
 test("elegís un trámite y el historial conserva su contexto", async ({ page }) => {
@@ -181,8 +159,7 @@ test("la excusa conserva la ocasión y la causal cuando el envío falla o se rec
   page,
 }) => {
   const db = getDb();
-  const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre sintético");
+  const current = await currentTerm();
   const startsAt = Date.now() + 12 * 3_600_000;
   const activity = await seedOccasion(current.id, {
     publicId: `e2ex${randomBytes(3).toString("hex")}`,
@@ -195,12 +172,11 @@ test("la excusa conserva la ocasión y la causal cuando el envío falla o se rec
     checkInOpensAt: new Date(startsAt - 3_600_000),
     checkInClosesAt: new Date(startsAt + 3_600_000),
   });
-  occasionId = activity.id;
 
   await page.goto("/app/solicitudes?tipo=excusa");
   const form = page.getByRole("form", { name: t("T-1593") });
-  const occasionList = form.getByLabel(tList("T-2218")[0] ?? "", { exact: true });
-  const causeList = form.getByLabel(tList("T-2218")[1] ?? "", { exact: true });
+  const occasionList = form.getByLabel(tList("T-2218")[0], { exact: true });
+  const causeList = form.getByLabel(tList("T-2218")[1], { exact: true });
   const reason = form.getByLabel(t("T-880"), { exact: true });
   const send = form.getByRole("button", { name: t("T-893"), exact: true });
   await occasionList.selectOption(activity.id);
@@ -350,6 +326,13 @@ test("Ajustes con sesión vencida vuelve al ingreso sin cambiar datos", async ({
   }
 });
 
+/** Las descargas de Mis datos que quedaron en la bitácora. */
+const selfExports = () =>
+  getDb()
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .where(and(eq(auditLog.action, "export.self"), eq(auditLog.entityId, personId)));
+
 // El enlace de Mis datos navega (no lleva `download`): con la sesión vencida, el navegador sigue la
 // redirección de la ruta hasta el ingreso en vez de guardar esa página como archivo, y el destino
 // que el ingreso recibe es la sección de Ajustes que origina la descarga, con su aviso (ADR-113).
@@ -361,11 +344,6 @@ test("Mis datos con sesión vencida lleva al ingreso sin descargar nada, y de vu
   const downloads: string[] = [];
   page.on("download", (download) => downloads.push(download.suggestedFilename()));
   const link = page.getByRole("link", { name: t("T-135"), exact: true });
-  const selfExports = () =>
-    getDb()
-      .select({ id: auditLog.id })
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "export.self"), eq(auditLog.entityId, personId)));
   for (const missingCookie of [true, false]) {
     await context.addCookies(cookies);
     await page.goto("/app/ajustes#privacidad");
@@ -402,11 +380,6 @@ test("Mis datos con sesión vencida lleva al ingreso sin descargar nada, y de vu
 test("Mis datos con paso vencido confirma la identidad, vuelve al aviso de Ajustes y exige repetir la descarga", async ({
   page,
 }) => {
-  const selfExports = () =>
-    getDb()
-      .select({ id: auditLog.id })
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "export.self"), eq(auditLog.entityId, personId)));
   await getDb()
     .update(session)
     .set({ otpVerifiedAt: new Date(Date.now() - 20 * 60_000) })

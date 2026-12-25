@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { committeeMembership, membership, person } from "@/modules/people/schema";
 import { applyDecisions, recomputeSnapshots } from "@/modules/permanence";
 import { permanenceDecision, permanenceSnapshot } from "@/modules/permanence/schema";
@@ -9,7 +9,7 @@ import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_CLOSING_EMAIL, E2E_PERMANENCE_TERM } from "./global-setup";
+import { E2E_CLOSING_EMAIL, E2E_PERMANENCE_TERM } from "./identities";
 
 // Cierre de permanencia como ADMIN (ADR-036) sobre el término 2019-1 que el global-setup deja con
 // los puntos cerrados y una persona desechable sin tabla: la propuesta es salir de la OE. El job no
@@ -54,7 +54,6 @@ test.beforeEach(async () => {
       );
   });
   await recomputeSnapshots(termId);
-  await closeDb();
 });
 
 test("GH cambia una propuesta con motivo, aplica el cierre con step-up y la decisión llega a la persona", async ({
@@ -99,7 +98,6 @@ test("GH cambia una propuesta con motivo, aplica el cierre con step-up y la deci
       { decision: "EXIT_OE", reason: "e2e: se queda en prueba" },
     ]),
   );
-  await closeDb();
 
   // Aplicar: el panel resume las salidas y el cierre queda estampado; el job aplica las decisiones.
   await page.getByRole("link", { name: tList("T-803")[3] }).click();
@@ -113,7 +111,6 @@ test("GH cambia una propuesta con motivo, aplica el cierre con step-up y la deci
   await expect(page.getByText(t("T-811"))).toBeVisible();
   await expect(page.getByText(t("T-810", { n: 0, m: 2 }))).toBeVisible();
   expect(await applyDecisions(termId, nextTermId)).toBe(2);
-  await closeDb();
   await page.reload();
   await expect(page.getByText(t("T-810", { n: 2, m: 2 }))).toBeVisible();
   await expect(page.getByRole("link", { name: tList("T-803")[3] })).toHaveCount(0);

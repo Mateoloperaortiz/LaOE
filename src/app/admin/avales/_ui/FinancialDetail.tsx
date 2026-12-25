@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
 import { proposalTitle } from "@/modules/finance";
 import { tList } from "@/shared/copy";
-import { formatDateTime } from "@/shared/lib/dates";
+import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/Button";
 import { Field, TextArea } from "@/shared/ui/Field";
-import { formatDay } from "../../_kit/facts";
 import { revokePurchaseAction } from "../actions";
 import { AvalPanel } from "./AvalPanel";
 import { DecidedBy, Decision } from "./Decision";

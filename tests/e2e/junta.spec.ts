@@ -1,14 +1,9 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { permission } from "@/modules/identity/schema";
-import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { seedPermission } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
-import { drenarOutbox } from "./outbox";
+import { memberPerson } from "./identities";
 
 // Panel de la junta (ADR-036): el miembro de pruebas recibe BOARD por SQL solo durante este spec,
 // entra derecho al panel sin ver nombres ni correos, descarga el CSV sin step-up y el resto del
@@ -16,27 +11,8 @@ import { drenarOutbox } from "./outbox";
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 test.beforeEach(async () => {
-  const db = getDb();
-  const [member] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!member) throw new Error("sin miembro");
+  const member = await memberPerson();
   await seedPermission(member.id, "BOARD");
-  await closeDb();
-});
-
-test.afterEach(async () => {
-  await drenarOutbox();
-  const db = getDb();
-  const [member] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (member) {
-    await db.delete(permission).where(eq(permission.personId, member.id));
-  }
-  await closeDb();
 });
 
 test("la junta ve agregados sin nombres, exporta el CSV y no entra al resto del admin", async ({

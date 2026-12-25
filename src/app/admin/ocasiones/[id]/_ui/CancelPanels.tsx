@@ -1,6 +1,7 @@
 import type { CheckInRow, OccasionListRow } from "@/modules/participation";
 import { t, tList } from "@/shared/copy";
-import { PanelForm, ReasonField } from "../../../_kit/PanelForm";
+import { ReasonField } from "../../../_kit/fields";
+import { PanelForm } from "../../../_kit/PanelForm";
 import { cancelAction, decideAction } from "../actions";
 import { DecisionFields } from "./DecideCheckIn";
 
@@ -10,7 +11,8 @@ export function CancelOccasionPanel({ occasion }: { occasion: OccasionListRow })
       title={tList("T-589")[2]}
       closeHref={`/admin/ocasiones/${occasion.id}`}
       action={cancelAction}
-      submit={{ label: t("T-590"), look: "calido" }}
+      submit={t("T-590")}
+      warm
     >
       <input type="hidden" name="occasionId" value={occasion.id} />
       <p>{t("T-161", { actividad: occasion.title, n: occasion.approvedCount })}</p>
@@ -32,7 +34,8 @@ export function CancelCheckInPanel({
       title={cancel}
       closeHref={`/admin/ocasiones/${checkIn.occasionId}`}
       action={decideAction}
-      submit={{ label: cancel, look: "calido" }}
+      submit={cancel}
+      warm
     >
       <DecisionFields checkIn={checkIn} decision="CANCEL" />
       <p className="font-semibold">{name}</p>

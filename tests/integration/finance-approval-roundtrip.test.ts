@@ -12,9 +12,10 @@ import {
 } from "@/modules/finance";
 import { eventApproval, eventApprovalEntry } from "@/modules/finance/schema";
 import { APPOINTMENT_KINDS } from "@/modules/people";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { auditLog } from "@/modules/system/schema";
 import { t, tLabels, tList } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // ADR-197: el comité declara el semáforo de riesgo y lo justifica; la Presidencia puede devolver el
@@ -73,9 +74,7 @@ async function entriesOf(id: string) {
 }
 
 async function avisos() {
-  return (
-    await getDb().select().from(outbox).where(eq(outbox.eventType, notificationRequested.type))
-  ).map(
+  return (await outboxRows(notificationRequested.type)).map(
     (row) =>
       row.payload as { dedupeKey: string; body: string; recipients: Array<{ personId: string }> },
   );

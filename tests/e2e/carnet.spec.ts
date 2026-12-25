@@ -5,6 +5,7 @@ import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { downloadOwnData } from "./own-data";
+import { openAs } from "./sessions";
 
 // Carnet (ADR-034): el QR lleva un token firmado que `verifyCarnet` acepta.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -123,26 +124,21 @@ test("ADMIN revoca desde Comunicaciones de la 360 y el miembro ve el aviso", asy
 }) => {
   expect((await page.request.get("/api/wallet/apple")).status()).toBe(200);
   const before = (await (await downloadOwnData(page)).json()) as CarnetExport;
-  const admin = await browser.newContext({ storageState: "tests/e2e/.auth/admin.json" });
-  try {
-    const adminPage = await admin.newPage();
-    await adminPage.goto(`/admin/personas/${before.person.id}?pestana=comunicaciones`);
-    await expect(adminPage.getByRole("heading", { name: t("T-1209"), exact: true })).toBeVisible();
-    await expect(
-      adminPage.getByText(copyPattern("T-1210", { plataforma: "Apple Wallet" })),
-    ).toBeVisible();
-    await adminPage
-      .locator("summary")
-      .filter({ hasText: t("T-1212") })
-      .click();
-    await expect(adminPage.getByText(copyPattern("T-1220"))).toBeVisible();
-    await adminPage.getByRole("button", { name: t("T-1212"), exact: true }).click();
-    await expect(adminPage).toHaveURL(/guardado=carnet/);
-    await expect(adminPage.getByText(copyPattern("T-1213"))).toBeVisible();
-    await sinViolaciones(adminPage);
-  } finally {
-    await admin.close();
-  }
+  const adminPage = await openAs(browser, "admin");
+  await adminPage.goto(`/admin/personas/${before.person.id}?pestana=comunicaciones`);
+  await expect(adminPage.getByRole("heading", { name: t("T-1209"), exact: true })).toBeVisible();
+  await expect(
+    adminPage.getByText(copyPattern("T-1210", { plataforma: "Apple Wallet" })),
+  ).toBeVisible();
+  await adminPage
+    .locator("summary")
+    .filter({ hasText: t("T-1212") })
+    .click();
+  await expect(adminPage.getByText(copyPattern("T-1220"))).toBeVisible();
+  await adminPage.getByRole("button", { name: t("T-1212"), exact: true }).click();
+  await expect(adminPage).toHaveURL(/guardado=carnet/);
+  await expect(adminPage.getByText(copyPattern("T-1213"))).toBeVisible();
+  await sinViolaciones(adminPage);
   const after = (await (await downloadOwnData(page)).json()) as CarnetExport;
   expect(after.carnet.revision).toBe(before.carnet.revision + 1);
   await page.goto("/app/carnet");
@@ -153,23 +149,16 @@ test("ADMIN revoca desde Comunicaciones de la 360 y el miembro ve el aviso", asy
 test("las rutas Wallet vuelven al carnet tras el ingreso y no guardan respuestas sensibles en caché", async ({
   browser,
 }) => {
-  const anonymous = await browser.newContext({
-    baseURL: process.env.APP_URL ?? "http://localhost:3000",
-    storageState: { cookies: [], origins: [] },
-  });
-  try {
-    const apple = await anonymous.request.get("/api/wallet/apple", { maxRedirects: 0 });
-    expect(apple.status()).toBe(302);
-    // El ingreso no vuelve a una ruta de API: el pase nombra el carnet (ADR-113).
-    const gate = new URL(apple.headers().location ?? "");
-    const gatePath = `${gate.pathname}${gate.search}`;
-    expect(gatePath).toBe("/ingresar?next=%2Fapp%2Fcarnet%3Fdescarga%3D1");
-    expect(apple.headers()["cache-control"]).toContain("no-store");
-    expect((await anonymous.request.get(gatePath)).status()).toBe(200);
-    const google = await anonymous.request.get("/api/wallet/google", { maxRedirects: 0 });
-    expect(google.status()).toBe(404);
-    expect(google.headers()["cache-control"]).toContain("no-store");
-  } finally {
-    await anonymous.close();
-  }
+  const anonymous = await openAs(browser, "visitor");
+  const apple = await anonymous.request.get("/api/wallet/apple", { maxRedirects: 0 });
+  expect(apple.status()).toBe(302);
+  // El ingreso no vuelve a una ruta de API: el pase nombra el carnet (ADR-113).
+  const gate = new URL(apple.headers().location ?? "");
+  const gatePath = `${gate.pathname}${gate.search}`;
+  expect(gatePath).toBe("/ingresar?next=%2Fapp%2Fcarnet%3Fdescarga%3D1");
+  expect(apple.headers()["cache-control"]).toContain("no-store");
+  expect((await anonymous.request.get(gatePath)).status()).toBe(200);
+  const google = await anonymous.request.get("/api/wallet/google", { maxRedirects: 0 });
+  expect(google.status()).toBe(404);
+  expect(google.headers()["cache-control"]).toContain("no-store");
 });

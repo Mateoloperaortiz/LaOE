@@ -1,10 +1,11 @@
 import type { listSanctionsOfTerm } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
+import { formatDay } from "@/shared/lib/dates";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { DetailPanel } from "@/shared/ui/DetailPanel";
 import { Field, TextArea } from "@/shared/ui/Field";
-import { Fact, FactList, formatDay } from "../../_kit/facts";
+import { Fact, FactList } from "../../_kit/facts";
 import { revokeGhSanctionAction } from "../actions";
 
 type Sanction = Awaited<ReturnType<typeof listSanctionsOfTerm>>[number];

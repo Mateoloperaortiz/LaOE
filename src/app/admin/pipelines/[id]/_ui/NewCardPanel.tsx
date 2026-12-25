@@ -42,13 +42,22 @@ export function NewCardPanel({
       <RecordForm action={createCardAction} hidden={{ pipelineId }} className="flex flex-col gap-4">
         <SubjectPicker searched={q !== ""} choices={choices} />
         <SelectField
+          blank="—"
+          defaultValue=""
           id="n-edition"
           label={edition}
           name="editionId"
           options={choices.editions.map((item) => ({ value: item.id, label: item.label }))}
         />
         <TextField id="n-title" label={title} name="title" />
-        <SelectField id="n-owner" label={owner} name="ownerId" options={assignees} />
+        <SelectField
+          blank="—"
+          defaultValue=""
+          id="n-owner"
+          label={owner}
+          name="ownerId"
+          options={assignees}
+        />
         <TextField id="n-due" label={due} name="dueAt" type="datetime-local" />
         <AdminSubmitButton className="boton-calido self-start">{t("T-253")}</AdminSubmitButton>
       </RecordForm>

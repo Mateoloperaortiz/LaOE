@@ -12,12 +12,11 @@ import { listWorkCommitteeTermIds } from "@/modules/permanence";
 import { Bloque } from "@/shared/admin-kit/AdminFields";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { formatDate, formatDateTime } from "@/shared/lib/dates";
+import { formatDate, formatDateTime, formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
 import { MinusIcon } from "@/shared/ui/icons/MinusIcon";
 import { TransferIcon } from "@/shared/ui/icons/TransferIcon";
-import { civilDate } from "../../_ui/civil-date";
 import { Cargos } from "./Cargos";
 import { PanelLink } from "./PanelLink";
 import { liveMembership, personHref } from "./person";
@@ -53,7 +52,7 @@ function StatusHistory({ data: { membership, events } }: { data: Person360 }) {
       {membership?.status === "ON_LEAVE" && membership.leaveUntil ? (
         <p className="text-sm font-semibold">
           {t("T-2280", {
-            fecha: civilDate(membership.leaveUntil),
+            fecha: formatDay(membership.leaveUntil),
           })}
         </p>
       ) : null}
@@ -147,7 +146,7 @@ function Condition({ data }: { data: Person360 }) {
               {item.academicVerifiedOn ? (
                 <Insignia fondo="paper">
                   {t("T-2314", {
-                    fecha: civilDate(item.academicVerifiedOn),
+                    fecha: formatDay(item.academicVerifiedOn),
                   })}
                 </Insignia>
               ) : null}{" "}

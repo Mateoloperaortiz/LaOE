@@ -3,12 +3,12 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { admitPersonAs, endMembershipAs } from "@/modules/people";
 import { committeeMembership, membership, membershipEvent } from "@/modules/people/schema";
-import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedCommittee, seedMember, seedPerson, seedTerm } from "../factories";
 import { holdTransaction, waitingOn } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // DT-148: dar de alta toma la fila de la persona con candado antes de mirar si ya tiene membresía, y
@@ -31,13 +31,6 @@ function eventsOf(membershipId: string, toStatus: "ACTIVE" | "INACTIVE") {
     .where(
       and(eq(membershipEvent.membershipId, membershipId), eq(membershipEvent.toStatus, toStatus)),
     );
-}
-
-function audits(action: string, entityId: string) {
-  return db()
-    .select()
-    .from(auditLog)
-    .where(and(eq(auditLog.action, action), eq(auditLog.entityId, entityId)));
 }
 
 describe("dar de alta y dar de baja a la misma persona a la vez", () => {
@@ -69,7 +62,7 @@ describe("dar de alta y dar de baja a la misma persona a la vez", () => {
     expect(memberships).toHaveLength(1);
     const membershipId = memberships[0]?.id ?? "";
     expect(await eventsOf(membershipId, "ACTIVE")).toHaveLength(1);
-    expect(await audits("membership.created", membershipId)).toHaveLength(1);
+    expect(await auditRows("membership.created", membershipId)).toHaveLength(1);
     expect(
       await db()
         .select()
@@ -98,7 +91,7 @@ describe("dar de alta y dar de baja a la misma persona a la vez", () => {
     const [after] = await membershipsOf(personId);
     expect(after).toMatchObject({ status: "INACTIVE", walletEpoch: before.walletEpoch + 1 });
     expect(await eventsOf(before.id, "INACTIVE")).toHaveLength(1);
-    expect(await audits("membership.ended", before.id)).toHaveLength(1);
+    expect(await auditRows("membership.ended", before.id)).toHaveLength(1);
   });
 
   it("una baja que encuentra la fila de la membresía tomada por otro escritor la espera y la vuelve a leer: responde que no hizo nada y no registra otra baja", async () => {
@@ -133,6 +126,6 @@ describe("dar de alta y dar de baja a la misma persona a la vez", () => {
       endReason: null,
     });
     expect(await eventsOf(before.id, "INACTIVE")).toHaveLength(0);
-    expect(await audits("membership.ended", before.id)).toHaveLength(0);
+    expect(await auditRows("membership.ended", before.id)).toHaveLength(0);
   });
 });

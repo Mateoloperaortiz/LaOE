@@ -1,66 +1,35 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
-import type { Actor } from "@/modules/identity";
 import { getPersonPermanence } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { term } from "@/modules/terms/schema";
 import { seedConsent, seedMember } from "../factories";
+import { memberActor } from "../factories/actor";
 import { type CountedQuery, countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
-// Cuántas veces leen el término el inicio de Mi OE y Mi permanencia (DT-226 incisos b y e,
-// ADR-121). El layout y cada página se llaman como funciones contra Postgres y se cuenta lo que
-// mandan; solo se reemplaza quién tiene la sesión. Es la cuenta de esas funciones, no la de un
-// request entero: los componentes async que devuelven no corren acá. Tampoco hay render de
-// servidor, así que lo que React comparte dentro de un request (`cache`) no se ve en estas cuentas:
-// eso lo cuenta `render-shared-reads.test.ts`, en un proceso con el servidor de componentes. Acá
-// queda lo que la página se ahorra pasando el término que ya leyó, y que fuera de un render y
-// dentro de una transacción nada queda guardado.
+// Cuántas veces leen el término el inicio de Mi OE y Mi permanencia (ADR-121). El layout y cada
+// página se llaman como funciones contra Postgres y se cuenta lo que mandan; solo se reemplaza
+// quién tiene la sesión. No es la cuenta de un request entero: los componentes async que devuelven
+// no corren acá, ni lo que React comparte en un render (`cache`), que cuenta
+// `render-shared-reads.test.ts`.
 
 const session = vi.hoisted(() => ({ actor: null as unknown }));
 
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
+vi.mock("next/font/local", () => import("../helpers/next"));
+vi.mock("next/headers", () => import("../helpers/next"));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
+vi.mock("@/modules/identity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/identity")>()),
+  requireActor: async () => session.actor,
+  requireSignedIn: async () => session.actor,
 }));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    requireActor: () => Promise.resolve(session.actor),
-    requireSignedIn: () => Promise.resolve(session.actor),
-  };
-});
 
 const { default: AppLayout } = await import("@/app/app/layout");
 const { default: AppHome } = await import("@/app/app/page");
 const { default: PermanenciaPage } = await import("@/app/app/permanencia/page");
-
-function memberActor(personId: string): Actor {
-  const now = new Date();
-  return {
-    personId,
-    sessionId: "sesion-de-prueba",
-    email: "miembro.inicio@eafit.edu.co",
-    name: "Persona",
-    firstName: "Persona",
-    membershipStatus: "ACTIVE",
-    permissions: [],
-    otpVerifiedAt: now,
-    sessionLastSeenAt: now,
-    sessionRemembered: false,
-    access: "MEMBER",
-    isAdmin: false,
-  };
-}
 
 /** Las lecturas de `term` de una cuenta, en orden: la del día de hoy, la de un término por su id o la lista. */
 function termReads(queries: CountedQuery[]): string[] {

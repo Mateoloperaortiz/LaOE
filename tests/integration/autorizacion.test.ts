@@ -3,8 +3,9 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { hasLiveConsent, recordConsentAs } from "@/modules/people";
 import { consent } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { outbox } from "@/modules/system/schema";
 import { seedConfig, seedMember } from "../factories";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // ADR-048: la autorización de membresía la da el titular en su primer ingreso.
@@ -35,9 +36,7 @@ describe("autorización en el primer ingreso (ADR-048)", () => {
       policyVersion: "2026-09-08",
       revokedAt: null,
     });
-    expect(
-      await db().select().from(auditLog).where(eq(auditLog.action, "consent.granted")),
-    ).toHaveLength(1);
+    expect(await auditRows("consent.granted")).toHaveLength(1);
     expect(await db().select().from(outbox)).toHaveLength(1);
   });
 

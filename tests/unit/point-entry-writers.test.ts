@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { sourcePaths } from "../helpers/ratchet";
 
 // El ledger tiene un solo escritor (ADR-119): `ledger.ts` es el único archivo de `src` que inserta
 // en `point_entry`, y por eso el único que sabe qué columna liga una entrada con su asistencia, su
@@ -10,9 +11,7 @@ const LEDGER = "src/modules/participation/domain/ledger.ts";
 /** Un insert a la tabla, también partido en varias líneas o con el argumento en su propio renglón. */
 const INSERT = /\.insert\(\s*pointEntry\s*,?\s*\)/;
 
-const SOURCES = readdirSync("src", { recursive: true, encoding: "utf8" })
-  .filter((file) => /\.tsx?$/.test(file))
-  .map((file) => `src/${file}`);
+const SOURCES = sourcePaths("src");
 
 describe("quién escribe en el ledger", () => {
   it("solo el libro inserta en point_entry: ningún juego ni otro dominio lo hace por su cuenta", () => {

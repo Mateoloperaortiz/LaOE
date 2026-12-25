@@ -8,8 +8,8 @@ import { boardExportRows, boardIndicators } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { pct } from "../_kit/figures";
-import { PlainTable } from "../_kit/PlainTable";
 import { StatCard } from "../_kit/StatCard";
+import { PlainTable } from "../_kit/table";
 
 // Panel de la junta (ADR-036): ADMIN o BOARD ven agregados del término sin nombres ni correos; el
 // CSV sale por `/api/export/junta` sin step-up porque no lleva datos personales.
@@ -60,7 +60,7 @@ function Cards({ cards }: { cards: Indicators["cards"] }) {
 
 function Retention({ rows, title }: { rows: Indicators["retention"]; title: string }) {
   return (
-    <PlainTable label={title} columns={tList("T-825")} gap="pr-3">
+    <PlainTable label={title} columns={tList("T-825")} look="tight">
       {rows.map((row) => (
         <tr key={row.termCode} className="border-borde border-t">
           <td className="py-2 pr-3 font-semibold">{row.termCode}</td>
@@ -93,7 +93,7 @@ function Newcomers({ committees }: { committees: Indicators["committees"] }) {
 
 function CommitteeTable({ rows, title }: { rows: Indicators["committees"]; title: string }) {
   return (
-    <PlainTable label={title} columns={tList("T-828")} gap="pr-3">
+    <PlainTable label={title} columns={tList("T-828")} look="tight">
       {rows.map((item) => (
         <tr key={item.committeeId} className="border-borde border-t">
           <td className="py-2 pr-3 font-semibold">{item.committeeName}</td>

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { t } from "@/shared/copy";
-import { E2E_PASSWORD } from "./global-setup";
+import { E2E_PASSWORD } from "./identities";
 
 /**
  * Step-up con la contraseña propia (ADR-051). Reemplaza al código, que sigue disponible detrás del

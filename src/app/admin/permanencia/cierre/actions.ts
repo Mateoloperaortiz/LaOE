@@ -3,9 +3,9 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
-import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
+import { actorContext, type CommandActor, requireStepUp } from "@/app/_lib/actor";
+import { idSchema } from "@/app/_lib/form";
+import { requireAdminActor } from "@/modules/identity";
 import {
   closeTermPermanenceAs,
   confirmAllProposedAs,
@@ -17,8 +17,6 @@ import { redirectRejected, redirectWithError } from "../_lib/rejected";
 // Cierre de permanencia (ADR-036): confirmar por persona, confirmar en bloque y aplicar; las dos
 // últimas con step-up. Solo ADMIN.
 
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
-
 function baseFor(termId: string, filtro: string): string {
   return `/admin/permanencia/cierre?termId=${termId}${filtro ? `&filtro=${filtro}` : ""}`;
 }
@@ -29,9 +27,7 @@ async function requireRecentStepUp(
   accion: "bloque" | "aplicar",
 ): Promise<CommandActor> {
   const actor = await requireAdminActor(back);
-  if (!hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(`${back}&accion=${accion}`)}`);
-  }
+  requireStepUp(actor, `${back}&accion=${accion}`);
   return actorContext(actor);
 }
 

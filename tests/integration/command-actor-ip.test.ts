@@ -9,15 +9,13 @@ import { closeDb, getDb } from "@/db/client";
 import { DEFAULT_PREFERENCES, getPreferences, updatePreferencesAs } from "@/modules/comms";
 import { decideEntryAs } from "@/modules/crm";
 import { getOrCreateCarnetToken } from "@/modules/identity";
-import {
-  groupJoinBlocker,
-  listGroupIdsOf,
-  listGroups,
-  seedWorkCommitteesAs,
-} from "@/modules/permanence";
+import { groupJoinBlocker, listGroupIdsOf } from "@/modules/permanence";
 import { auditLog } from "@/modules/system/schema";
 import { seedCall, seedCallEntry, seedMember, seedTerm } from "../factories";
+import { memberActor } from "../factories/actor";
+import { formData, settle } from "../helpers/next";
 import { drainOutbox } from "../helpers/outbox";
+import { seedWorkCommittees } from "../helpers/work-committees";
 import { truncateAll } from "./db";
 
 // La IP del actor de un comando, puerta por puerta (ADR-121): una action y una ruta la leen del
@@ -39,12 +37,8 @@ vi.mock("next/headers", () => ({
       "user-agent": "Chrome/140 Android",
     }),
 }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
 // `after` solo existe dentro de un request de Next: acá guarda lo que la puerta agenda, y lo corre a
 // mano la prueba que lo mira.
 const scheduled = vi.hoisted(() => ({ tasks: [] as Array<() => unknown> }));
@@ -54,12 +48,7 @@ vi.mock("next/server", async (importOriginal) => ({
     scheduled.tasks.push(task);
   },
 }));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  getActor: session.getActor,
-  getMemberActor: session.getActor,
-  requireActor: session.getActor,
-}));
+vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
 // Del lector de normativa acá solo importa lo que agenda al abrir un documento: el documento lo pone
 // la prueba, sin subir un PDF ni publicar nada.
 vi.mock("@/modules/content", async (importOriginal) => ({
@@ -68,15 +57,6 @@ vi.mock("@/modules/content", async (importOriginal) => ({
 }));
 // La página devuelve el lector sin pintarlo, y pintarlo pide las fuentes de `next/font`.
 vi.mock("@/modules/content/components/DocumentReader", () => ({ DocumentReader: () => null }));
-
-/** A dónde redirige la action; si no redirige, lo que devolvió o el error con que falló. */
-async function redirectOf(action: Promise<unknown>): Promise<unknown> {
-  try {
-    return await action;
-  } catch (error) {
-    return error instanceof Error ? error.message : error;
-  }
-}
 
 function audits(action: string) {
   return getDb()
@@ -96,20 +76,7 @@ async function seedUnsubscribeToken(email: string): Promise<{ personId: string; 
 
 async function seedSession(email: string): Promise<string> {
   const personId = await seedMember(email);
-  session.getActor.mockResolvedValue({
-    personId,
-    sessionId: "sesion-de-prueba",
-    email,
-    name: "Persona De Prueba",
-    firstName: "Persona",
-    membershipStatus: "ACTIVE",
-    permissions: [],
-    otpVerifiedAt: new Date(),
-    sessionLastSeenAt: new Date(),
-    sessionRemembered: false,
-    access: "MEMBER",
-    isAdmin: false,
-  });
+  session.getActor.mockResolvedValue(memberActor(personId, { email }));
   return personId;
 }
 
@@ -124,12 +91,9 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
   it("una action audita con la IP del request: revocar el carnet propio", async () => {
     const personId = await seedSession("carnet.ip@eafit.edu.co");
     await getOrCreateCarnetToken(personId);
-    const form = new FormData();
-    form.set("confirm", "1");
+    const revoked = revokeCarnetAction(formData({ confirm: "1" }));
 
-    const revoked = revokeCarnetAction(form);
-
-    expect(await redirectOf(revoked)).toBe("redirect:/app/carnet?guardado=carnet#billeteras");
+    expect(await settle(revoked)).toBe("redirect:/app/carnet?guardado=carnet#billeteras");
     expect(await audits("carnet-token.rotated")).toEqual([{ actorId: personId, ip: IP }]);
   });
 
@@ -203,29 +167,17 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
 
   it("la baja de campañas confirmada en su página audita a nombre del dueño del token y con la IP del request", async () => {
     const { personId, token } = await seedUnsubscribeToken("baja.pagina@eafit.edu.co");
-    const form = new FormData();
-    form.set("token", token);
+    const confirmed = unsubscribeAction(formData({ token: token }));
 
-    const confirmed = unsubscribeAction(form);
-
-    expect(await redirectOf(confirmed)).toBe(`redirect:/baja/${token}?estado=listo`);
+    expect(await settle(confirmed)).toBe(`redirect:/baja/${token}?estado=listo`);
     expect(await audits("notification-preference.unsubscribed")).toEqual([
       { actorId: personId, ip: IP },
     ]);
   });
 
   it("un trabajo audita a nombre de quien originó el evento y sin IP: la inscripción aceptada entra al grupo", async () => {
-    const system = { personId: null, ip: null };
     const termId = await seedTerm();
-    await seedWorkCommitteesAs(system, termId);
-    const { rows } = await listGroups({
-      q: "",
-      termId,
-      kind: "WORK_COMMITTEE",
-      page: 1,
-      pageSize: 20,
-    });
-    const groupId = rows[0]?.id;
+    const [groupId] = await seedWorkCommittees(termId);
     if (!groupId) throw new Error("faltan comités de trabajo");
     const adminId = await seedMember("acepta.ip@eafit.edu.co");
     const personId = await seedMember("entra.ip@eafit.edu.co");

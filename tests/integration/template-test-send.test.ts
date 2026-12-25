@@ -9,6 +9,7 @@ import { createTemplate } from "@/modules/comms/domain/templates";
 import { message } from "@/modules/comms/schema";
 import { auditLog } from "@/modules/system/schema";
 import { seedMember } from "../factories";
+import { formData } from "../helpers/next";
 import { truncateAll } from "./db";
 
 // «Enviarme una prueba» de una plantilla y de una campaña (ADR-038) responde con lo que el
@@ -17,12 +18,8 @@ import { truncateAll } from "./db";
 
 const session = vi.hoisted(() => ({ personId: "" }));
 
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
 vi.mock("@/app/_lib/actor", () => ({
   actorContext: async () => ({ personId: session.personId, ip: null }),
 }));
@@ -90,14 +87,6 @@ async function comesBackTo(action: Promise<unknown>): Promise<URL> {
   throw new Error("la action no redirigió");
 }
 
-function form(fields: Record<string, string>): FormData {
-  const data = new FormData();
-  for (const [key, value] of Object.entries(fields)) {
-    data.set(key, value);
-  }
-  return data;
-}
-
 describe("enviarme una prueba de una plantilla", () => {
   beforeEach(async () => {
     await truncateAll();
@@ -144,8 +133,8 @@ describe("enviarme una prueba de una plantilla", () => {
     const fromTemplate = base === "/admin/plantillas/";
     const send = () =>
       fromTemplate
-        ? sendTestAction(form({ templateId }))
-        : sendTestFromCampaignAction(form({ campaignId: "campanasintetica", templateId }));
+        ? sendTestAction(formData({ templateId }))
+        : sendTestFromCampaignAction(formData({ campaignId: "campanasintetica", templateId }));
     const screen = `${base}${fromTemplate ? templateId : "campanasintetica"}`;
 
     provider("rejects");

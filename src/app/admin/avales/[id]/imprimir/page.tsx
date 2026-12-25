@@ -4,11 +4,11 @@ import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { findPublishedCrisisProtocol } from "@/modules/content";
 import { approvalStatusLabel, getEventApprovalDetail } from "@/modules/finance";
 import { tList } from "@/shared/copy";
-import { formatDateTime } from "@/shared/lib/dates";
+import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PrintButton } from "@/shared/ui/PrintButton";
 import { AvalHistoria, RiesgoBadge, RiesgoRojo } from "../../../_kit/aval";
-import { Fact, formatDay } from "../../../_kit/facts";
+import { Fact } from "../../../_kit/facts";
 import { personNames } from "../../../_kit/person-names";
 import { decidesAs } from "../../../_kit/seats";
 

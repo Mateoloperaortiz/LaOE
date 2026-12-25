@@ -1,10 +1,5 @@
 import { expect } from "@playwright/test";
-import { and, asc, eq, notLike } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { permission } from "@/modules/identity/schema";
-import { committee, person } from "@/modules/people/schema";
 import { evaluateAs, grantManualCreditAs } from "@/modules/permanence";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedCommitteeMembership,
@@ -17,9 +12,8 @@ import {
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { adminPerson, currentTerm, homeCommittee, memberPerson } from "./identities";
 import { drenarOutbox } from "./outbox";
 
 // Evaluaciones, puntajes del líder, destacado del mes y créditos (10-verificacion, e2e): el director
@@ -27,23 +21,10 @@ import { drenarOutbox } from "./outbox";
 // al destacado; GH reconoce un crédito manual desde la Persona 360.
 
 async function ids() {
-  const db = getDb();
-  const [admin] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_EMAIL));
-  const [member] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  const [home] = await db
-    .select({ id: committee.id, slug: committee.slug, name: committee.name })
-    .from(committee)
-    .where(and(eq(committee.status, "ACTIVE"), notLike(committee.slug, "e2e-%")))
-    .orderBy(asc(committee.name))
-    .limit(1);
-  if (!admin || !member || !current || !home) throw new Error("faltan datos de prueba");
+  const admin = await adminPerson();
+  const member = await memberPerson();
+  const current = await currentTerm();
+  const home = await homeCommittee();
   return { admin, member, current, home };
 }
 
@@ -57,7 +38,6 @@ test.describe("director de GH", () => {
       evaluatorIds: [admin.id],
     });
     await seedWorkGroupMembership(groupId, member.id);
-    await closeDb();
   });
 
   test("evalúa buen desempeño en el GAP desde la bandeja", async ({ page }) => {
@@ -84,7 +64,6 @@ test.describe("director de GH", () => {
       params: {},
       sortOrder: 9,
     });
-    await closeDb();
     await page.goto(`/admin/personas/${member.id}?pestana=permanencia&accion=credito`);
     const panel = page.getByRole("dialog");
     await panel
@@ -160,15 +139,6 @@ test.describe("líder", () => {
     const { member, home } = await ids();
     slug = home.slug;
     await seedPermission(member.id, "COMMITTEE_LEADER", home.id);
-    await closeDb();
-  });
-
-  test.afterEach(async () => {
-    await drenarOutbox();
-    const { member } = await ids();
-    const db = getDb();
-    await db.delete(permission).where(eq(permission.personId, member.id));
-    await closeDb();
   });
 
   test("pone un puntaje con observación y nombra al destacado del mes", async ({ page }) => {
@@ -179,7 +149,6 @@ test.describe("líder", () => {
     });
     await seedMembership(director, current.id);
     await seedCommitteeMembership(director, home.id, current.id, "GESTION_HUMANA");
-    await closeDb();
 
     await page.goto(`/admin/comites/${slug}/permanencia`);
     const scores = page.getByRole("region", { name: tList("T-819")[1], exact: true });

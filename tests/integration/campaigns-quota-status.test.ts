@@ -1,16 +1,13 @@
 import { and, desc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
-  createCampaignAs,
-  createTemplate,
   getCampaignBacklog,
   getCampaignQuotaStatus,
   liftCampaignQuotaCutAs,
   resetTransactionalReserveAs,
   runCampaignTick,
-  scheduleCampaignAs,
   setMailTransportsForTests,
   setTransactionalReserveAs,
 } from "@/modules/comms";
@@ -18,13 +15,21 @@ import { getConfig } from "@/modules/system";
 import { appConfig, auditLog } from "@/modules/system/schema";
 import { type MailProvider, QuotaExceededError } from "@/shared/adapters/mail";
 import { t } from "@/shared/copy";
-import { seedMember, seedSegment, seedSentEmails } from "../factories";
-import { setPerMinute } from "../helpers/campaigns";
+import { seedSentEmails } from "../factories";
+import {
+  mailGate,
+  scheduleCampaignAt,
+  seedCampaignParts,
+  seedRecipients,
+  setPerMinute,
+  untilHeld,
+} from "../helpers/campaigns";
+import { type MailAccept, mailInto } from "../helpers/comms";
 import { truncateAll } from "./db";
 
-// DT-115 (ADR-116): lo que la pantalla de una campaña y la del cupo de correo le muestran a un
-// ADMIN, y el comando con el que cambia el margen. Todo por lo que exporta `comms`, con el reloj
-// inyectado y un transporte de pruebas.
+// Lo que la pantalla de una campaña y la del cupo de correo le muestran a un ADMIN, y el comando
+// con el que cambia el margen (ADR-116). Todo por lo que exporta `comms`, con el reloj inyectado y
+// un transporte de pruebas.
 
 const RESERVE_KEY = "campaigns.transactionalReserve";
 const CUT_KEY = "campaigns.quotaCut";
@@ -42,56 +47,19 @@ const EARLIER = new Date("2031-03-10T00:30:00.000Z");
 const MIDNIGHT = new Date("2031-03-11T00:00:00.000Z");
 const APRIL = new Date("2031-04-01T05:00:00.000Z");
 
-/** Qué hace el proveedor con un correo: lo acepta, espera o lo rechaza. */
-type Accept = () => void | Promise<void>;
-
-function stubMail(name: MailProvider, accept: Accept = () => {}): void {
-  setMailTransportsForTests({
-    primary: {
-      name,
-      async send() {
-        await accept();
-        return { id: null };
-      },
-    },
-    overflow: null,
-  });
+function stubMail(name: MailProvider, accept: MailAccept | null = null): void {
+  setMailTransportsForTests({ primary: mailInto([], accept, name), overflow: null });
 }
 
-const rejecting = (error: QuotaExceededError): Accept => {
+const rejecting = (error: QuotaExceededError): MailAccept => {
   return () => {
     throw error;
   };
 };
 
-const NAMES = ["Ana", "Beto", "Caro"];
-
-async function seedPeople(size: number): Promise<string[]> {
-  const people: string[] = [];
-  for (const firstName of NAMES.slice(0, size)) {
-    people.push(await seedMember(`${firstName.toLowerCase()}@eafit.edu.co`, { firstName }));
-  }
-  return people;
-}
-
 /** Una campaña a todas las personas de la prueba, programada para `NIGHT`; `suffix` distingue una segunda. */
 async function seedCampaign(suffix = ""): Promise<string> {
-  const segmentId = await seedSegment(`Todos${suffix}`);
-  const { id: templateId } = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createTemplate(ctx, {
-      slug: `novedades${suffix}`,
-      name: `Novedades${suffix}`,
-      subject: "Novedades para {nombre}",
-      body: "Hola **{nombre}**.",
-    }),
-  );
-  const { id } = await createCampaignAs(SYSTEM_ACTOR, {
-    name: `Novedades${suffix}`,
-    templateId,
-    segmentId,
-  });
-  await scheduleCampaignAs(SYSTEM_ACTOR, id, NIGHT);
-  return id;
+  return scheduleCampaignAt(NIGHT, await seedCampaignParts(suffix), `Novedades${suffix}`);
 }
 
 function reserveAudits() {
@@ -121,8 +89,7 @@ afterAll(async () => {
 
 describe("el cupo de correo que ve un ADMIN (ADR-116 regla 20)", () => {
   it("sin margen fijado muestra el cupo del día, el margen por defecto, lo enviado en el día del proveedor y lo que cabe", async () => {
-    const [ana] = await seedPeople(1);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(1);
     await seedSentEmails(ana, 10, { kind: "TRANSACTIONAL", provider: "resend", sentAt: EARLIER });
     // La medianoche del proveedor en punto ya es de hoy; un segundo antes es de ayer, aunque en
     // Colombia sea la misma tarde, y lo de otro proveedor no cuenta.
@@ -155,25 +122,18 @@ describe("el cupo de correo que ve un ADMIN (ADR-116 regla 20)", () => {
   });
 
   it("lo que un lote tiene reclamado y sin resultado ya no cabe", async () => {
-    await seedPeople(3);
+    await seedRecipients(3);
     await seedCampaign();
-    let release: () => void = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let arrived: () => void = () => {};
-    const inFlight = new Promise<void>((resolve) => {
-      arrived = resolve;
-    });
+    const gate = mailGate();
     stubMail("resend", async () => {
-      arrived();
-      await held;
+      await gate.hold();
+      return "re_en_vuelo";
     });
 
     const tick = runCampaignTick(NIGHT);
-    await inFlight;
+    await untilHeld(gate, tick);
     const during = await getCampaignQuotaStatus(after(1));
-    release();
+    gate.release();
     await tick;
 
     expect(during.daily).toMatchObject({ sentToday: 0, claimed: 3, room: DEFAULT_CEILING - 3 });
@@ -185,8 +145,7 @@ describe("el cupo de correo que ve un ADMIN (ADR-116 regla 20)", () => {
   });
 
   it("por un transporte sin cupo del día no hay cuenta, y el margen fijado se sigue viendo", async () => {
-    const [ana] = await seedPeople(1);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(1);
     await setTransactionalReserveAs({ personId: ana, ip: null }, { by: "ADMIN" }, 20);
     stubMail("console");
 
@@ -199,8 +158,7 @@ describe("el cupo de correo que ve un ADMIN (ADR-116 regla 20)", () => {
   });
 
   it("muestra el corte vigente con su causa, y deja de mostrarlo cuando termina o cuando lo levantan", async () => {
-    const [ana] = await seedPeople(2);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(2);
     await seedCampaign();
     stubMail(
       "resend",
@@ -221,8 +179,7 @@ describe("el cupo de correo que ve un ADMIN (ADR-116 regla 20)", () => {
   });
 
   it("no muestra el corte de otro proveedor, ni lo levanta: si las campañas pasan a otro transporte, el de Resend no es el suyo", async () => {
-    const [ana] = await seedPeople(2);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(2);
     await seedCampaign();
     stubMail(
       "resend",
@@ -262,7 +219,7 @@ describe("el cupo de correo que ve un ADMIN (ADR-116 regla 20)", () => {
   });
 
   it("lee la base y no la caché: ve lo que otro proceso acaba de escribir", async () => {
-    await seedPeople(1);
+    await seedRecipients(1);
     // Este proceso ya leyó las dos claves y las tiene en caché sin valor.
     expect(await getConfig(CUT_KEY)).toBeNull();
     expect(await getConfig(RESERVE_KEY)).toBeNull();
@@ -292,8 +249,7 @@ describe("el cupo de correo que ve un ADMIN (ADR-116 regla 20)", () => {
 
 describe("cambiar el margen para lo transaccional (ADR-116 regla 20)", () => {
   it("lo cambia quien declara el alcance de ADMIN: rige enseguida y queda en la auditoría", async () => {
-    const [ana] = await seedPeople(1);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(1);
 
     await setTransactionalReserveAs({ personId: ana, ip: "203.0.113.7" }, { by: "ADMIN" }, 40);
 
@@ -308,8 +264,7 @@ describe("cambiar el margen para lo transaccional (ADR-116 regla 20)", () => {
   });
 
   it("volver al margen por defecto quita el fijado: rige otra vez un tercio del cupo y queda en la auditoría", async () => {
-    const [ana] = await seedPeople(1);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(1);
     await setTransactionalReserveAs({ personId: ana, ip: null }, { by: "ADMIN" }, 40);
     // Leerlo antes deja el 40 en la caché del proceso: quitarlo tiene que soltarla también.
     expect(await getConfig(RESERVE_KEY)).toBe(40);
@@ -344,8 +299,7 @@ describe("cambiar el margen para lo transaccional (ADR-116 regla 20)", () => {
     ["con el alcance de un comité", { by: "COMMITTEE" }],
     ["con un alcance que no se reconoce", { by: "admin" }],
   ])("%s no vuelve al margen por defecto", async (_case, scope) => {
-    const [ana] = await seedPeople(1);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(1);
     await setTransactionalReserveAs({ personId: ana, ip: null }, { by: "ADMIN" }, 40);
 
     await expect(
@@ -357,9 +311,8 @@ describe("cambiar el margen para lo transaccional (ADR-116 regla 20)", () => {
   });
 
   it("el lote siguiente ya cuenta con el margen nuevo", async () => {
-    const people = await seedPeople(3);
-    const [ana] = people;
-    if (!ana) throw new Error("seed people");
+    const people = await seedRecipients(3);
+    const ana = people[0].id;
     const id = await seedCampaign();
     // Con el margen nuevo caben dos correos de campaña, y hoy ya salió uno transaccional.
     await setTransactionalReserveAs({ personId: ana, ip: null }, { by: "ADMIN" }, DAILY_LIMIT - 2);
@@ -377,8 +330,7 @@ describe("cambiar el margen para lo transaccional (ADR-116 regla 20)", () => {
     ["con el alcance de un comité", { by: "COMMITTEE" }],
     ["con un alcance que no se reconoce", { by: "admin" }],
   ])("%s no cambia nada", async (_case, scope) => {
-    const [ana] = await seedPeople(1);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(1);
 
     await expect(
       setTransactionalReserveAs({ personId: ana, ip: null }, scope as never, 40),
@@ -402,8 +354,7 @@ describe("cambiar el margen para lo transaccional (ADR-116 regla 20)", () => {
     ["infinito", Number.POSITIVE_INFINITY],
     ["escrito como texto", "40"],
   ])("un margen %s se rechaza con su texto y no cambia nada", async (_case, value) => {
-    const [ana] = await seedPeople(1);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(1);
 
     await expect(
       setTransactionalReserveAs({ personId: ana, ip: null }, { by: "ADMIN" }, value as never),
@@ -416,7 +367,7 @@ describe("cambiar el margen para lo transaccional (ADR-116 regla 20)", () => {
 
 describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
   it("con lugar en el cupo y sin corte, nada lo detiene", async () => {
-    await seedPeople(3);
+    await seedRecipients(3);
     const id = await seedCampaign();
     await setPerMinute(1);
 
@@ -426,8 +377,7 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
   });
 
   it("sin lugar en el cupo de hoy, espera hasta la medianoche del proveedor", async () => {
-    const [ana] = await seedPeople(3);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(3);
     const id = await seedCampaign();
     await seedSentEmails(ana, DEFAULT_CEILING, {
       kind: "TRANSACTIONAL",
@@ -444,8 +394,7 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
   });
 
   it("con un corte vigente, espera hasta su final y dice la causa, también si además no hay lugar", async () => {
-    const [ana] = await seedPeople(3);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(3);
     const id = await seedCampaign();
     stubMail(
       "resend",
@@ -465,7 +414,7 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
   });
 
   it("el corte de otro proveedor no detiene lo pendiente", async () => {
-    await seedPeople(3);
+    await seedRecipients(3);
     const id = await seedCampaign();
     stubMail(
       "resend",
@@ -483,8 +432,7 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
   });
 
   it("con un margen que cubre todo el cupo, espera a que lo bajen", async () => {
-    const [ana] = await seedPeople(3);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(3);
     const id = await seedCampaign();
     await setTransactionalReserveAs({ personId: ana, ip: null }, { by: "ADMIN" }, DAILY_LIMIT);
 
@@ -498,8 +446,7 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
   });
 
   it("con lugar para una parte, dice cuántos salen hoy y cuántos siguen a la medianoche del proveedor", async () => {
-    const [ana] = await seedPeople(3);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(3);
     const id = await seedCampaign();
     // Caben dos correos de campaña y el lote manda uno por minuto: sale uno y queda lugar para otro.
     await setTransactionalReserveAs({ personId: ana, ip: null }, { by: "ADMIN" }, DAILY_LIMIT - 2);
@@ -515,8 +462,7 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
   });
 
   it("con lugar justo para todos los pendientes, nada lo detiene", async () => {
-    const [ana] = await seedPeople(3);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(3);
     const id = await seedCampaign();
     await setTransactionalReserveAs({ personId: ana, ip: null }, { by: "ADMIN" }, DAILY_LIMIT - 3);
     await setPerMinute(1);
@@ -531,8 +477,7 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
   // empezó antes. La cuenta de una pantalla no resta lo que las demás tienen pendiente: entre las dos
   // anuncian más de lo que cabe, y por eso T-3257 dice «hasta» y no una cifra exacta.
   it("con dos campañas en curso, cada una cuenta contra todo el lugar que queda, sin restar lo pendiente de la otra", async () => {
-    const [ana] = await seedPeople(3);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(3);
     const first = await seedCampaign();
     const second = await seedCampaign("-dos");
     // Caben dos correos de campaña entre las dos y el lote manda uno por minuto.
@@ -559,29 +504,21 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
   });
 
   it("lo que un lote tiene en vuelo cuenta entre lo que sale hoy, no entre lo que espera", async () => {
-    const [ana] = await seedPeople(3);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(3);
     const id = await seedCampaign();
     await setTransactionalReserveAs({ personId: ana, ip: null }, { by: "ADMIN" }, DAILY_LIMIT - 2);
     await setPerMinute(1);
-    let release: () => void = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let arrived: () => void = () => {};
-    const inFlight = new Promise<void>((resolve) => {
-      arrived = resolve;
-    });
+    const gate = mailGate();
     stubMail("resend", async () => {
-      arrived();
-      await held;
+      await gate.hold();
+      return "re_en_vuelo";
     });
 
     const tick = runCampaignTick(NIGHT);
-    await inFlight;
+    await untilHeld(gate, tick);
     // El reclamado ya tiene su lugar; de los otros dos cabe uno.
     const during = await getCampaignBacklog(id, after(1));
-    release();
+    gate.release();
     await tick;
 
     expect(during).toEqual({
@@ -595,8 +532,7 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
   });
 
   it("con un corte vigente manda el corte, aunque hoy quepa una parte", async () => {
-    const [ana] = await seedPeople(3);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(3);
     const id = await seedCampaign();
     await setTransactionalReserveAs({ personId: ana, ip: null }, { by: "ADMIN" }, DAILY_LIMIT - 2);
     stubMail(
@@ -614,8 +550,7 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
   });
 
   it("por un transporte sin cupo del día, lo pendiente no espera el cupo", async () => {
-    const [ana] = await seedPeople(3);
-    if (!ana) throw new Error("seed people");
+    const [{ id: ana }] = await seedRecipients(3);
     const id = await seedCampaign();
     await seedSentEmails(ana, DAILY_LIMIT, {
       kind: "TRANSACTIONAL",
@@ -631,7 +566,7 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
   });
 
   it("una campaña sin pendientes no espera nada", async () => {
-    await seedPeople(2);
+    await seedRecipients(2);
     const id = await seedCampaign();
 
     expect(await runCampaignTick(NIGHT)).toEqual({ started: 1, sent: 2 });

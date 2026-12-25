@@ -1,7 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedMembership,
@@ -10,19 +7,13 @@ import {
   seedWorkGroup,
   seedWorkGroupMembership,
 } from "../factories";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 import { expectNoPageJump, trackScroll } from "./scroll-observer";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 const occasionPrefix = "e2e-filtros-ocasion";
-
-async function currentTerm() {
-  const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre sintético");
-  return current;
-}
 
 async function seedLongOccasions(): Promise<void> {
   const current = await currentTerm();
@@ -38,7 +29,6 @@ async function seedLongOccasions(): Promise<void> {
       checkInClosesAt: new Date(startsAt.getTime() + 3_600_000),
     });
   }
-  await closeDb();
 }
 
 async function seedLongGroup(): Promise<{ groupId: string; candidate: string; query: string }> {
@@ -61,7 +51,6 @@ async function seedLongGroup(): Promise<{ groupId: string; candidate: string; qu
     source: "E2E",
   });
   await seedMembership(candidateId, current.id);
-  await closeDb();
   return { groupId, candidate, query };
 }
 

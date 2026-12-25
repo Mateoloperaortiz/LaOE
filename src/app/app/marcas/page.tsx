@@ -10,7 +10,7 @@ import {
 } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { t, tLabels, tList } from "@/shared/copy";
-import { formatDate, todayKey } from "@/shared/lib/dates";
+import { formatDay, todayKey } from "@/shared/lib/dates";
 import { AppLink } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
@@ -110,7 +110,7 @@ function CommitmentRow({ row, today }: { row: Board["rows"][number]; today: stri
           }
         >
           {overdue && <>{expired} · </>}
-          {formatDate(new Date(`${row.dueOn}T12:00:00Z`))}
+          {formatDay(row.dueOn)}
         </span>
       </span>
       <ChevronRightIcon

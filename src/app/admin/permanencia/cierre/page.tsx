@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { requireStepUp } from "@/app/_lib/actor";
 import { single } from "@/app/_lib/search";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
-import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
+import { requireAdminActor } from "@/modules/identity";
 import { CLOSING_FILTERS, filterClosingRows, listClosingRows } from "@/modules/permanence";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -30,8 +30,8 @@ export default async function CierrePermanenciaPage({
   const base = `/admin/permanencia/cierre?termId=${term.id}`;
   const hrefOf = (key: string) => (key === "ALL" ? base : `${base}&filtro=${key}`);
   const closable = Boolean(term.pointsClosedAt) && !term.permanenceClosedAt;
-  if ((accion === "bloque" || accion === "aplicar") && closable && !hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(`${base}&accion=${accion}`)}`);
+  if ((accion === "bloque" || accion === "aplicar") && closable) {
+    requireStepUp(actor, `${base}&accion=${accion}`);
   }
   const { rows, summary } = await listClosingRows(term.id);
   const visible = filterClosingRows(rows, filter);

@@ -33,7 +33,6 @@ import {
 } from "@/modules/people/schema";
 import { conventionalTermDates, findTermByCode, nextTermCode } from "@/modules/terms";
 import { term } from "@/modules/terms/schema";
-import type { MailTransport } from "@/shared/adapters/mail";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import {
@@ -46,6 +45,7 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
+import { mailInto } from "../helpers/comms";
 import { copyPattern, itemPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
@@ -58,12 +58,6 @@ const _admin = { personId: null, ip: null };
 // Regreso previsto dentro de la ventana (ADR-060): en dos meses.
 const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
 const tipoLicencia = tList("T-894")[0];
-
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
-
-function fakeTransport(): MailTransport {
-  return { name: "resend", send: async () => ({ id: "re_ok" }) };
-}
 
 async function activeMember(email: string, slug = "a3") {
   const termId = await seedTerm();
@@ -81,7 +75,7 @@ describe("solicitudes", () => {
   });
 
   it("una decisión con un estado que comms no conoce no se comunica como «no aprobada»", async () => {
-    setMailTransportsForTests({ primary: fakeTransport(), overflow: null });
+    setMailTransportsForTests({ primary: mailInto([]), overflow: null });
     const { personId } = await activeMember("estado.futuro@eafit.edu.co");
     const evento = (status: string, requestId: string) =>
       eventOf(requestDecided, {
@@ -157,7 +151,7 @@ describe("solicitudes", () => {
   });
 
   it("rechazar exige motivo y aprobar una licencia mantiene acceso de consulta y avisa por correo", async () => {
-    setMailTransportsForTests({ primary: fakeTransport(), overflow: null });
+    setMailTransportsForTests({ primary: mailInto([]), overflow: null });
     const { personId, actor } = await activeMember("licencia@eafit.edu.co");
     const gh = await seedMember("gh@eafit.edu.co");
     const created = await createRequestAs(actor, "LEAVE", { reason: "Intercambio", until });
@@ -207,7 +201,7 @@ describe("solicitudes", () => {
   });
 
   it("aprobar un retiro da de baja con los consentimientos de la persona; rechazar guarda el motivo", async () => {
-    setMailTransportsForTests({ primary: fakeTransport(), overflow: null });
+    setMailTransportsForTests({ primary: mailInto([]), overflow: null });
     const { personId, actor } = await activeMember("retiro@eafit.edu.co");
     const gh = await seedMember("gh@eafit.edu.co");
     const created = await createRequestAs(actor, "RESIGNATION", {
@@ -314,8 +308,9 @@ describe("solicitudes", () => {
     expect(await findTermByCode(nextTermCode(currentTermCode()))).toBeNull();
   });
 
-  it("aprobar un cambio de comité que dejaría a la persona sin comités responde el rango y no escribe nada", async () => {
-    const { termId, personId, actor, a3 } = await activeMember("sin.comites@eafit.edu.co");
+  /** Pide salir de A3 quedándose en PIXEL; antes de decidir, GH la saca de PIXEL y le queda solo A3. */
+  async function transferLeftWithoutCommittees(email: string) {
+    const { termId, personId, actor, a3 } = await activeMember(email);
     const pixel = await seedCommittee("pixel", "PIXEL");
     await seedCommitteeMembership(personId, pixel, termId);
     const gh = { personId: await seedMember("gh@eafit.edu.co"), ip: null };
@@ -324,8 +319,14 @@ describe("solicitudes", () => {
       leaveCommitteeIds: [a3],
       joinCommitteeIds: [],
     });
-    // Al pedir quedaba en PIXEL; antes de decidir, GH la saca de PIXEL y le queda solo A3.
     await setCommitteeMembershipsAs(gh, personId, termId, [{ committeeId: a3, roles: [] }]);
+    return { termId, personId, gh, created };
+  }
+
+  it("aprobar un cambio de comité que dejaría a la persona sin comités responde el rango y no escribe nada", async () => {
+    const { personId, gh, created } = await transferLeftWithoutCommittees(
+      "sin.comites@eafit.edu.co",
+    );
     await expect(decideRequestAs(gh, created.id, { decision: "APPROVED" })).rejects.toThrow(
       t("T-886", { min: 1, max: 3 }),
     );
@@ -340,16 +341,9 @@ describe("solicitudes", () => {
   // calendario antes que la fila de la membresía (ADR-121): si fallan las dos cosas, gana la del
   // término.
   it("si el término siguiente se cruza con el vigente, aprobar un cambio de comité responde ese error antes que el del conjunto", async () => {
-    const { termId, personId, actor, a3 } = await activeMember("termino.cruzado@eafit.edu.co");
-    const pixel = await seedCommittee("pixel", "PIXEL");
-    await seedCommitteeMembership(personId, pixel, termId);
-    const gh = { personId: await seedMember("gh@eafit.edu.co"), ip: null };
-    const created = await createRequestAs(actor, "TRANSFER", {
-      reason: "Me quedo con uno",
-      leaveCommitteeIds: [a3],
-      joinCommitteeIds: [],
-    });
-    await setCommitteeMembershipsAs(gh, personId, termId, [{ committeeId: a3, roles: [] }]);
+    const { termId, gh, created } = await transferLeftWithoutCommittees(
+      "termino.cruzado@eafit.edu.co",
+    );
     // El vigente termina el mismo día en que empezaría el siguiente.
     const nextStart = conventionalTermDates(nextTermCode(currentTermCode())).startsOn;
     await getDb().update(term).set({ endsOn: nextStart }).where(eq(term.id, termId));

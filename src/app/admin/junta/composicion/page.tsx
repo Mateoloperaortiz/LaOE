@@ -8,7 +8,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
-import { PlainTable } from "../../_kit/PlainTable";
+import { PlainTable } from "../../_kit/table";
 
 // La junta del semestre y sus comités de trabajo (ADR-194): solo ADMIN, porque lleva nombres; el
 // panel de la junta (`/admin/junta`) sigue siendo de agregados para BOARD (ADR-036).
@@ -135,7 +135,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/junta/com
           ) : null}
         </Banner>
       )}
-      <PlainTable label={heading} columns={tList("T-5079")} gap="pr-3">
+      <PlainTable label={heading} columns={tList("T-5079")} look="tight">
         {seats.map((seat) => (
           <SeatRow key={seat.kind} seat={seat} />
         ))}

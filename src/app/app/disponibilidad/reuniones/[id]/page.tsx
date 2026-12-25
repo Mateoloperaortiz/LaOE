@@ -7,6 +7,7 @@ import { GroupComparison } from "@/modules/availability/components/GroupComparis
 import { CloseMeetingPoll } from "@/modules/availability/components/MeetingPollForm";
 import { requireActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
+import { civilNoon } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { LockIcon } from "@/shared/ui/icons/LockIcon";
@@ -31,7 +32,7 @@ export default async function MeetingPollPage({ params }: { params: Promise<{ id
       day: "numeric",
       month: "short",
       timeZone: "UTC",
-    }).format(new Date(`${date}T12:00:00Z`)),
+    }).format(civilNoon(date)),
   );
   return (
     <div className={styles.page}>

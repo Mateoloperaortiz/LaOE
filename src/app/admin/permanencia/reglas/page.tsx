@@ -13,7 +13,7 @@ import { TablaReglas } from "@/modules/permanence/components/TablaReglas";
 import { t, tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { FormPanel } from "../_ui/forms";
+import { PanelForm } from "../../_kit/PanelForm";
 import { RuleEditorPanel } from "../_ui/RuleEditorPanel";
 import { CommitteeTables } from "./_ui/CommitteeTables";
 import { ImpactPanel } from "./_ui/ImpactPanel";
@@ -123,12 +123,12 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
       ) : null}
 
       {accion === "comentar" && committee ? (
-        <FormPanel
+        <PanelForm
           title={tList("T-715")[6]}
           action={commentTableAction}
-          fields={fields}
+          hidden={fields}
           closeHref={base}
-          save={t("T-253")}
+          warm
         >
           <label htmlFor="comment" className="eyebrow text-xs">
             {t("T-736")}
@@ -140,7 +140,7 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
             rows={4}
             className={inputClass}
           />
-        </FormPanel>
+        </PanelForm>
       ) : null}
 
       {impact ? <ImpactPanel impact={impact} closeHref={base} /> : null}

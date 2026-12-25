@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { desc, eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import {
   applyGame2048Move,
   GAME2048_MAX_MOVES,
@@ -15,7 +15,6 @@ import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
-test.afterAll(() => closeDb());
 
 const ORDER: Game2048Move[] = ["L", "U", "R", "D"];
 const TECLAS: Record<Game2048Move, string> = {
@@ -29,9 +28,7 @@ const TECLAS: Record<Game2048Move, string> = {
 async function tablero(page: Page): Promise<number[]> {
   return page
     .locator("#game2048 ol li span[aria-hidden='true']")
-    .evaluateAll((celdas) =>
-      celdas.map((celda) => Number.parseInt(celda.textContent ?? "0", 10) || 0),
-    );
+    .evaluateAll((celdas) => celdas.map((celda) => Number.parseInt(celda.textContent, 10) || 0));
 }
 
 /** Parejas de fichas iguales pegadas: mientras quede una, queda una jugada que junta. */
@@ -251,6 +248,16 @@ function movesUntilFinished(seed: string): string {
   return moves;
 }
 
+/** Recarga con la partida abierta en la casa y, en el navegador, un tablero al que no le queda jugada. */
+async function retomarSinJugadas(page: Page): Promise<void> {
+  const open = await ultimaPartida();
+  await page.evaluate(
+    ([runId, moves]) => window.localStorage.setItem("oe-2048", JSON.stringify({ runId, moves })),
+    [open.id, movesUntilFinished(open.seed)],
+  );
+  await page.reload();
+}
+
 test("seguir un tablero retomado que ya terminó cierra la partida en vez de dejarla sin salida", async ({
   page,
 }) => {
@@ -259,12 +266,7 @@ test("seguir un tablero retomado que ya terminó cierra la partida en vez de dej
   await empezarPartida(page);
   // El cierre de una partida terminada no llegó a la casa y la persona recargó: la partida sigue
   // abierta allá y el navegador guarda los movimientos de un tablero al que no le queda jugada.
-  const open = await ultimaPartida();
-  await page.evaluate(
-    ([runId, moves]) => window.localStorage.setItem("oe-2048", JSON.stringify({ runId, moves })),
-    [open.id, movesUntilFinished(open.seed)],
-  );
-  await page.reload();
+  await retomarSinJugadas(page);
   await game.getByRole("button", { name: t("T-2647") }).click();
   // La salida: la partida se cierra con lo jugado, como la habría cerrado su última jugada.
   await expect(game.getByRole("button", { name: t("T-2633") })).toBeVisible();
@@ -279,12 +281,7 @@ test("un cierre que la casa responde «ya terminó» suelta el tablero y deja em
   const game = page.locator("#game2048");
   await empezarPartida(page);
   // La persona recargó con un tablero al que no le queda jugada, guardado en el navegador...
-  const open = await ultimaPartida();
-  await page.evaluate(
-    ([runId, moves]) => window.localStorage.setItem("oe-2048", JSON.stringify({ runId, moves })),
-    [open.id, movesUntilFinished(open.seed)],
-  );
-  await page.reload();
+  await retomarSinJugadas(page);
   await expect(game.getByRole("button", { name: t("T-2647") })).toBeVisible();
   // ...y antes de decidir, cierra esa misma partida desde otra pestaña.
   const other = await page.context().newPage();

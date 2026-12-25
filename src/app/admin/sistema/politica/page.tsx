@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireStepUp } from "@/app/admin/_kit/admin-action";
+import { requireStepUp } from "@/app/_lib/actor";
 import { requireAdminActor } from "@/modules/identity";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { ResourceForm } from "@/shared/admin-kit";

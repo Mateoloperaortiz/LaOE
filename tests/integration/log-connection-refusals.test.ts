@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { sql } from "drizzle-orm";
 import { DrizzleQueryError } from "drizzle-orm/errors";
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { Client, Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { connectionFailure, PRIVATE_VALUE } from "../helpers/broken-db";
 
 // Cuatro rechazos de PostgreSQL a una conexión que ya se autenticó, provocados contra el servidor de
 // las pruebas y registrados como lo hacen el poller y el programador (DT-307 inciso d, ADR-120 regla
@@ -19,7 +19,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 const RUN = `c15_${Date.now().toString(36)}_${randomBytes(3).toString("hex")}`;
 const PASSWORD = "clave-sintetica";
-const VALUE = "valor.privado@eafit.edu.co";
 const SQL = "select $1::text";
 
 const ROLES = {
@@ -137,26 +136,6 @@ async function remaining(connectionString: string): Promise<string[]> {
   });
 }
 
-async function failureOf(
-  db: Pick<NodePgDatabase, "execute" | "transaction">,
-  how: "consulta" | "transacción",
-): Promise<Error> {
-  try {
-    if (how === "consulta") {
-      await db.execute(sql`select ${VALUE}::text`);
-    } else {
-      await db.transaction(async (tx) => {
-        await tx.execute(sql`select 1`);
-      });
-    }
-  } catch (error) {
-    if (error instanceof Error) {
-      return error;
-    }
-  }
-  throw new Error("la conexión abrió y no debía");
-}
-
 describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor", () => {
   const house = globalThis as typeof globalThis & { __casaDigitalDb?: unknown };
   // La de las pruebas, leída antes de que un caso apunte la casa a otra parte.
@@ -238,7 +217,7 @@ describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor"
       );
       let error: Error;
       try {
-        error = await failureOf(getDb(), how);
+        error = await connectionFailure(getDb(), how);
       } finally {
         await closeDb();
       }
@@ -254,7 +233,7 @@ describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor"
 
       expect(lines).toHaveLength(2);
       for (const { line, record } of lines) {
-        for (const written of [role, database, VALUE]) {
+        for (const written of [role, database, PRIVATE_VALUE]) {
           expect(line).not.toContain(written);
         }
         const err = record.err as Record<string, unknown>;
@@ -268,7 +247,7 @@ describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor"
       }
       // Lo que el poller guarda en `outbox.last_error` pasa por el mismo recorte (ADR-119).
       const stored = withoutQueryValues(error, error.message);
-      for (const written of [role, database, VALUE]) {
+      for (const written of [role, database, PRIVATE_VALUE]) {
         expect(stored).not.toContain(written);
       }
       if (how === "transacción") {
@@ -299,7 +278,7 @@ describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor"
       });
       let error: Error;
       try {
-        error = await failureOf(drizzle({ client: pool }), "transacción");
+        error = await connectionFailure(drizzle({ client: pool }), "transacción");
       } finally {
         await pool.end();
       }

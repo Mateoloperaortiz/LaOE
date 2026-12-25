@@ -2,17 +2,14 @@
 
 import { redirect } from "next/navigation";
 import { actorContext } from "@/app/_lib/actor";
-import { getActor } from "@/modules/identity";
+import { requireSignedIn } from "@/modules/identity";
 import { recordConsentAs } from "@/modules/people";
 import { PrivacyPolicyPendingError } from "@/modules/system";
 
 // ADR-048: la autorización de membresía la da el titular, con fuente SELF; la versión y la IP
 // las estampa el dominio. La importación del roster ya no crea consentimientos.
 export async function autorizarAction(): Promise<void> {
-  const actor = await getActor();
-  if (!actor) {
-    redirect("/ingresar?next=%2Fapp");
-  }
+  const actor = await requireSignedIn("/app");
   let registrado = true;
   try {
     await recordConsentAs(await actorContext(actor), actor.personId, "MEMBERSHIP", "SELF");

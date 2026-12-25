@@ -43,6 +43,7 @@ import {
   seedTerm,
   seedWalletPasses,
 } from "../factories";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 import { FakeGoogleWallet } from "./wallet-fixtures";
 
@@ -92,7 +93,7 @@ describe("wallet por outbox y reconciliación diaria", () => {
     expect(server.calls).toEqual([]);
     expect(await processOne(() => new Date(Date.now() + 1000))).toBe("processed");
     expect(server.calls).toEqual([]);
-    const queued = await getDb().select().from(outbox).where(eq(outbox.eventType, "wallet.sync"));
+    const queued = await outboxRows("wallet.sync");
     expect(queued).toHaveLength(1);
     expect(queued[0]?.dedupeKey).toMatch(/^wallet-sync:/);
     await drainOutbox();

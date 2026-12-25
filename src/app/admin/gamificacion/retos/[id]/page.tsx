@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { requireStepUp } from "@/app/_lib/actor";
 import { downloadHref } from "@/app/_lib/download";
 import { single } from "@/app/_lib/search";
 import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
-import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
+import { requireAdminActor } from "@/modules/identity";
 import {
   getChallengeAdmin,
   hasGrantedRewards,
@@ -16,8 +17,8 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { HeadCells } from "../../../_kit/table";
 import { deliveryStatusLabel, evidenceUnavailableReason } from "../../_ui/delivery-labels";
-import { HeaderCells } from "../../_ui/HeaderCells";
 import {
   ActionPanel,
   ChallengeActions,
@@ -52,14 +53,12 @@ export default async function RetoPage({
   const { challenge, participants } = detail;
   const columns = tList("T-2518");
   const granted = challenge.status !== "CANCELLED" ? await hasGrantedRewards(id) : false;
-  if (accion === "cancelar" && granted && !hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(`${back}?accion=cancelar`)}`);
+  if (accion === "cancelar" && granted) {
+    requireStepUp(actor, `${back}?accion=cancelar`);
   }
   // Anular un premio entregado también exige step-up: se reautentica antes de abrir el panel.
-  if (accion === "anular" && participationId && !hasRecentStepUp(actor)) {
-    redirect(
-      `/ingresar/paso?next=${encodeURIComponent(`${back}?accion=anular&participationId=${participationId}`)}`,
-    );
+  if (accion === "anular" && participationId) {
+    requireStepUp(actor, `${back}?accion=anular&participationId=${participationId}`);
   }
   const occasions = await listOccasionsForTerm(challenge.termId, ["DRAFT", "OPEN"]);
   const deciders = await getPeopleByIds(
@@ -104,7 +103,7 @@ export default async function RetoPage({
             <table className="admin-data-table w-full text-sm">
               <thead>
                 <tr className="text-left">
-                  <HeaderCells columns={columns} />
+                  <HeadCells columns={columns} />
                   <th scope="col" className="py-2" />
                 </tr>
               </thead>

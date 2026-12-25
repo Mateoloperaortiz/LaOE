@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { conditionLabel } from "@/app/admin/permanencia/_ui/compliance";
-import { ActionButton } from "@/app/admin/permanencia/_ui/forms";
 import { type ClosingPersonRow, COMPLIANCE_STATES } from "@/modules/permanence";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { RecordButton } from "../../../_kit/RecordForm";
 import { confirmAction } from "../actions";
 import { decisionLabel } from "./decisions";
 
@@ -108,13 +108,13 @@ export function DecisionButtons({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {row.decided ? null : (
-        <ActionButton
+        <RecordButton
           action={confirmAction}
-          fields={{ ...fields, personId: row.personId, persona: row.personProposed }}
+          hidden={{ ...fields, personId: row.personId, persona: row.personProposed }}
           className="boton-calido min-h-9 px-4 py-1 text-sm"
         >
           {confirm}
-        </ActionButton>
+        </RecordButton>
       )}
       <Link href={changeHref} className="boton-secundario min-h-9 px-4 py-1 text-sm">
         {change}

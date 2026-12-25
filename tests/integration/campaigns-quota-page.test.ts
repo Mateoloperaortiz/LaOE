@@ -3,10 +3,11 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { closeDb } from "@/db/client";
 import { setMailTransportsForTests } from "@/modules/comms";
 import { quotaProviderLabel } from "@/modules/comms/admin";
-import type { MailProvider, MailTransport } from "@/shared/adapters/mail";
+import type { MailProvider } from "@/shared/adapters/mail";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { seedMember, seedSentEmails } from "../factories";
+import { mailInto } from "../helpers/comms";
 import { elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
 
@@ -23,37 +24,19 @@ const PAST_LOCAL_MIDNIGHT = new Date("2031-03-10T05:05:00.000Z");
 /** Las 7:00 p. m. del 10 en Colombia: empieza el día 11 del proveedor. */
 const NEXT_PROVIDER_DAY = new Date("2031-03-11T00:00:00.000Z");
 
-// La pantalla monta componentes de marca que cargan sus fuentes con `next/font`, que fuera de Next no
-// existe; ninguno se ejecuta acá, solo se lee el árbol que la página devuelve.
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
+vi.mock("next/font/local", () => import("../helpers/next"));
+vi.mock("next/headers", () => import("../helpers/next"));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
+vi.mock("@/modules/identity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/identity")>()),
+  requireAdminActor: async () => ({ personId: "admin-de-prueba", ip: null }),
 }));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    requireAdminActor: () => Promise.resolve({ personId: "admin-de-prueba", ip: null }),
-  };
-});
 
 const { default: QuotaPage } = await import("@/app/admin/campanas/cupo/page");
 
 function useProvider(name: MailProvider): void {
-  const primary: MailTransport = {
-    name,
-    async send() {
-      return { id: null };
-    },
-  };
-  setMailTransportsForTests({ primary, overflow: null });
+  setMailTransportsForTests({ primary: mailInto([], null, name), overflow: null });
 }
 
 interface Shown {

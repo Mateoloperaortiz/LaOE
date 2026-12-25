@@ -13,7 +13,7 @@ import {
 } from "@/modules/crm";
 import { financeContract } from "@/modules/finance/schema";
 import { committeeRoleAssignment } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   seedAppointment,
@@ -26,6 +26,7 @@ import {
 } from "../factories";
 import { seedBrandContract } from "../factories/brand-commitments";
 import { seedCreativePiece } from "../factories/creative";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 beforeEach(truncateAll);
@@ -100,9 +101,9 @@ it("Mercadeo y RP coordinan la entrega, incluidos ajustes, historial, avisos y a
   const audit = await getDb().select().from(auditLog).where(eq(auditLog.entityId, id));
   expect(audit).toHaveLength(6);
   expect(audit.every((entry) => entry.ip === "127.0.0.1")).toBe(true);
-  const notices = (
-    await getDb().select().from(outbox).where(eq(outbox.eventType, notificationRequested.type))
-  ).map((item) => notificationRequested.schema.parse(item.payload));
+  const notices = (await outboxRows(notificationRequested.type)).map((item) =>
+    notificationRequested.schema.parse(item.payload),
+  );
   expect(new Set(notices.map((item) => item.dedupeKey))).toEqual(
     new Set([0, 1, 2, 3, 4, 5].map((revision) => `brand:${id}:${revision}`)),
   );

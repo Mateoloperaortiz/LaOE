@@ -1,15 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { callEntryChanged } from "@/domain-events/crm";
-import { registerHandler } from "@/jobs/registry";
 import { applyToCallAs, decideEntryAs, listCallEntries, listTasks } from "@/modules/crm";
 import {
   addMembersAs,
   createGroupAs,
   groupJoinBlocker,
   listGroupIdsOf,
-  listGroups,
-  seedWorkCommitteesAs,
 } from "@/modules/permanence";
 import { t } from "@/shared/copy";
 import {
@@ -20,7 +17,9 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { flakyNeighbour } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
+import { seedWorkCommittees } from "../helpers/work-committees";
 import { truncateAll } from "./db";
 
 // Una inscripción aceptada entra al grupo o quien acepta recibe el motivo (ADR-116): aceptar
@@ -34,15 +33,7 @@ const admission = { joinBlocker: groupJoinBlocker };
 
 async function setup() {
   const termId = await seedTerm();
-  await seedWorkCommitteesAs(admin, termId);
-  const { rows } = await listGroups({
-    q: "",
-    termId,
-    kind: "WORK_COMMITTEE",
-    page: 1,
-    pageSize: 20,
-  });
-  const [cap, cgh, cml] = rows.map((row) => row.id);
+  const [cap, cgh, cml] = await seedWorkCommittees(termId);
   if (!cap || !cgh || !cml) throw new Error("faltan comités de trabajo");
   const personId = await seedMember("tres@eafit.edu.co", { firstName: "Tere", lastName: "Tres" });
   return { termId, cap, cgh, cml, personId };
@@ -61,22 +52,16 @@ const twoCommittees = t("T-2284", { nombre: "Tere Tres" });
 const MISSING_CHECK = /exige la comprobación del grupo/;
 const NOT_A_REASON = /respondió algo que no es un motivo/;
 
-/** Cuántas veces falla el vecino de `call-entry.changed` antes de dejar pasar el evento. */
-let neighbourFailures = 0;
+const neighbour = flakyNeighbour();
 
 describe("una inscripción aceptada entra al grupo o quien acepta recibe el motivo", () => {
   beforeAll(() => {
     // Un vecino al final de la cadena del evento: falla después de que permanence ya avisó que la
     // persona no entró, y con eso el poller reintenta el evento entero.
-    registerHandler(callEntryChanged.type, async () => {
-      if (neighbourFailures > 0) {
-        neighbourFailures -= 1;
-        throw new Error("vecino caído");
-      }
-    });
+    neighbour.listen(callEntryChanged);
   });
   beforeEach(async () => {
-    neighbourFailures = 0;
+    neighbour.reset();
     await truncateAll();
   });
   afterAll(() => closeDb());
@@ -191,7 +176,7 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
 
     // El trabajo de permanence avisa por fuera de la transacción del evento, así que el aviso queda
     // aunque un vecino falle después y el evento vuelva a la cola.
-    neighbourFailures = 1;
+    neighbour.failures = 1;
     await drainOutbox({ expectFailures: [callEntryChanged] });
     expect(await openTasks()).toHaveLength(1);
 

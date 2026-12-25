@@ -1,8 +1,7 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { textos } from "@/shared/copy/textos.generated";
+import { HAND_WRITTEN, sourceFiles, type TextFile } from "../helpers/ratchet";
 
 // DT-122: el push de la respuesta a una solicitud salió con el marcador crudo porque el texto y el
 // código que lo usa no nombraban igual la variable. `copy-format.test.ts` comprueba que cada marcador
@@ -11,7 +10,6 @@ import { textos } from "@/shared/copy/textos.generated";
 // texto no trae (`decision` para `{decisión}`) o un marcador que la llamada no pasa dejan el marcador
 // a la vista de quien lee.
 
-const ROOT = process.cwd();
 const SOURCES = ["src", "scripts"];
 /** La misma forma de marcador que reemplaza `fillCopy`. */
 const MARKER = /\{([a-zA-Zñáéíóú ]+)\}/g;
@@ -25,16 +23,6 @@ interface Mismatch {
   extra: string[];
 }
 
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return sourceFiles(path);
-    }
-    return /\.tsx?$/.test(entry.name) && !entry.name.endsWith(".generated.ts") ? [path] : [];
-  });
-}
-
 function markersOf(code: string): Set<string> | null {
   const entry = (textos as Record<string, { text: string } | undefined>)[code];
   if (!entry) {
@@ -43,9 +31,31 @@ function markersOf(code: string): Set<string> | null {
   return new Set([...entry.text.matchAll(MARKER)].map(([, name = ""]) => name.trim()));
 }
 
+/** El código y los valores de una llamada `t("T-…", { … })`, o `null` si el nodo no es una. */
+function copyCall(node: ts.Node): { code: string; values: ts.ObjectLiteralExpression } | null {
+  if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) return null;
+  const [code, values] = node.arguments;
+  if (node.expression.text !== "t" || !code || !values) return null;
+  if (!ts.isStringLiteralLike(code) || !ts.isObjectLiteralExpression(values)) return null;
+  return { code: code.text, values };
+}
+
+/**
+ * Las claves que pasa la llamada. Con un spread o una clave calculada no se sabe qué más pasa
+ * (`open`): solo se miran las de más.
+ */
+function keysOf(values: ts.ObjectLiteralExpression): { keys: Set<string>; open: boolean } {
+  const names = values.properties.flatMap((property) => {
+    if (!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property))
+      return [];
+    const { name } = property;
+    return ts.isIdentifier(name) || ts.isStringLiteralLike(name) ? [name.text] : [];
+  });
+  return { keys: new Set(names), open: names.length < values.properties.length };
+}
+
 /** Las llamadas `t("T-…", { … })` del archivo: cuántas hay y cuáles no calzan con su texto. */
-function callsIn(path: string): { checked: number; mismatches: Mismatch[] } {
-  const text = readFileSync(path, "utf8");
+function callsIn({ path, text }: TextFile): { checked: number; mismatches: Mismatch[] } {
   const mismatches: Mismatch[] = [];
   let checked = 0;
   if (!text.includes('"T-')) {
@@ -60,52 +70,18 @@ function callsIn(path: string): { checked: number; mismatches: Mismatch[] } {
   );
   const visit = (node: ts.Node): void => {
     ts.forEachChild(node, visit);
-    if (
-      !ts.isCallExpression(node) ||
-      !ts.isIdentifier(node.expression) ||
-      node.expression.text !== "t"
-    ) {
-      return;
-    }
-    const [code, values] = node.arguments;
-    if (
-      !code ||
-      !ts.isStringLiteralLike(code) ||
-      !values ||
-      !ts.isObjectLiteralExpression(values)
-    ) {
-      return;
-    }
-    const markers = markersOf(code.text);
+    const call = copyCall(node);
+    const markers = call && markersOf(call.code);
     if (!markers) {
       return;
     }
     checked += 1;
-    const keys = new Set<string>();
-    // Con un spread o una clave calculada no se sabe qué más pasa la llamada: solo se miran las de más.
-    let open = false;
-    for (const property of values.properties) {
-      const name = property.name;
-      if (
-        (ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property)) &&
-        name &&
-        (ts.isIdentifier(name) || ts.isStringLiteralLike(name))
-      ) {
-        keys.add(name.text);
-      } else {
-        open = true;
-      }
-    }
+    const { keys, open } = keysOf(call.values);
     const extra = [...keys].filter((key) => !markers.has(key));
     const missing = open ? [] : [...markers].filter((marker) => !keys.has(marker));
     if (extra.length > 0 || missing.length > 0) {
       const { line } = source.getLineAndCharacterOfPosition(node.getStart());
-      mismatches.push({
-        where: `${relative(ROOT, path)}:${line + 1}`,
-        code: code.text,
-        missing,
-        extra,
-      });
+      mismatches.push({ where: `${path}:${line + 1}`, code: call.code, missing, extra });
     }
   };
   visit(source);
@@ -114,7 +90,7 @@ function callsIn(path: string): { checked: number; mismatches: Mismatch[] } {
 
 describe("las variables que el código le pasa a cada texto", () => {
   it("cada llamada a t() pasa los marcadores de su texto, con el mismo nombre", () => {
-    const results = SOURCES.flatMap((dir) => sourceFiles(join(ROOT, dir))).map(callsIn);
+    const results = SOURCES.flatMap((dir) => sourceFiles(dir, HAND_WRITTEN)).map(callsIn);
     const checked = results.reduce((sum, result) => sum + result.checked, 0);
     // Si el recorrido deja de encontrar llamadas, la prueba no puede pasar por vacía.
     expect(checked).toBeGreaterThan(200);

@@ -7,8 +7,8 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { HeadCells } from "../../_kit/table";
 import { resumeReconciliationAction, startReconciliationAction } from "../actions";
-import { HeaderCells } from "./HeaderCells";
 
 type Run = Awaited<ReturnType<typeof listReconciliationRuns>>[number];
 
@@ -62,7 +62,7 @@ function RunsTable({ runs }: { runs: readonly Run[] }) {
         <table className="admin-data-table w-full text-sm">
           <thead>
             <tr className="text-left">
-              <HeaderCells columns={columns} />
+              <HeadCells columns={columns} />
               <th scope="col" className="eyebrow py-2 pr-4 text-xs">
                 <span className="sr-only">{tList("T-2558")[0]}</span>
               </th>

@@ -12,10 +12,10 @@ import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { HeadCells } from "../../../_kit/table";
 import { importJuryAction } from "../actions";
 import {
   activeTeams,
-  ColumnHeads,
   OperationForm,
   type PanelContext,
   Section,
@@ -107,7 +107,7 @@ function JuryRanking({ jury, teams }: { jury: Jury; teams: TeamRow[] }) {
         <caption className="mb-2 text-left font-semibold">{t("T-3180")}</caption>
         <thead>
           <tr className="border-b border-borde text-left">
-            <ColumnHeads columns={tList("T-3175")} className="px-2 py-1 font-semibold" />
+            <HeadCells columns={tList("T-3175")} look="dense" />
           </tr>
         </thead>
         <tbody>

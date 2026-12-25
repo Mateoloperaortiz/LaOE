@@ -12,13 +12,13 @@ import {
 } from "@/modules/people";
 import { pullBoardCalendar, pushBoardEvent } from "@/modules/people/domain/board-calendar";
 import { boardCalendarEvent } from "@/modules/people/schema";
-import { outbox } from "@/modules/system/schema";
 import {
   type GoogleCalendarEvent,
   setGoogleCalendarTransport,
 } from "@/shared/adapters/google-calendar";
 import { tList } from "@/shared/copy";
 import { seedAppointment, seedMember, seedTerm } from "../factories";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // El calendario de la junta (ADR-197): agenda quien tiene un cargo de la junta, por su área o por
@@ -106,15 +106,15 @@ async function rowOf(id: string) {
 }
 
 async function pushes(): Promise<string[]> {
-  return (
-    await getDb().select().from(outbox).where(eq(outbox.eventType, boardCalendarPush.type))
-  ).map((row) => (row.payload as { eventId: string }).eventId);
+  return (await outboxRows(boardCalendarPush.type)).map(
+    (row) => (row.payload as { eventId: string }).eventId,
+  );
 }
 
 async function changedEvents(): Promise<string[]> {
-  return (
-    await getDb().select().from(outbox).where(eq(outbox.eventType, boardCalendarChanged.type))
-  ).map((row) => (row.payload as { eventId: string }).eventId);
+  return (await outboxRows(boardCalendarChanged.type)).map(
+    (row) => (row.payload as { eventId: string }).eventId,
+  );
 }
 
 describe("agendar en el calendario de la junta", () => {

@@ -1,12 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import {
-  DEFAULT_PREFERENCES,
-  saveSubscriptionAs,
-  setPushSenderForTests,
-  updatePreferencesAs,
-} from "@/modules/comms";
+import { DEFAULT_PREFERENCES, setPushSenderForTests, updatePreferencesAs } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
 import { runWordleReminder, startWordleAs } from "@/modules/participation";
 import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
@@ -14,6 +9,7 @@ import { outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
 import { seedMember, seedTerm } from "../factories";
+import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -22,23 +18,12 @@ import { truncateAll } from "./db";
 
 const db = () => getDb();
 
-async function subscribe(personId: string, endpoint: string) {
-  await saveSubscriptionAs(
-    { personId, ip: null },
-    { endpoint, keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) } },
-    null,
-  );
-}
-
 describe("aviso diario del Wordle", () => {
   const delivered: string[] = [];
   beforeEach(async () => {
     await truncateAll();
     delivered.length = 0;
-    setPushSenderForTests(async (subscription) => {
-      delivered.push(subscription.endpoint);
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(pushInto(delivered));
   });
   afterAll(async () => {
     setPushSenderForTests(undefined);
@@ -55,7 +40,7 @@ describe("aviso diario del Wordle", () => {
       [yaJugo, "yajugo"],
       [sinGanas, "singanas"],
     ] as const) {
-      await subscribe(personId, `https://fcm.googleapis.com/fcm/send/${endpoint}`);
+      await subscribeDevice(personId, fcmEndpoint(endpoint));
     }
     // El interruptor propio apaga solo esto.
     await updatePreferencesAs(
@@ -76,7 +61,7 @@ describe("aviso diario del Wordle", () => {
       dedupeKey: `wordle:${day}`,
       subject: tList("T-2620")[0],
     });
-    expect(delivered).toEqual(["https://fcm.googleapis.com/fcm/send/juega"]);
+    expect(delivered).toEqual([fcmEndpoint("juega")]);
     // El aviso lleva al tablero, que desde ADR-075 vive en la biblioteca de juegos.
     const encolados = await db().select().from(outbox);
     const aviso = encolados.find((row) => row.eventType === "notification.requested");
@@ -98,7 +83,7 @@ describe("aviso diario del Wordle", () => {
 
     const termId = await seedTerm();
     const persona = await seedMember("cerrado@eafit.edu.co");
-    await subscribe(persona, "https://fcm.googleapis.com/fcm/send/cerrado");
+    await subscribeDevice(persona, fcmEndpoint("cerrado"));
     await db().update(term).set({ pointsClosedAt: new Date() }).where(eq(term.id, termId));
 
     expect(await runWordleReminder()).toEqual({

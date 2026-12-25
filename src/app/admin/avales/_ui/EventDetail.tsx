@@ -6,12 +6,12 @@ import {
   riskLevelLabel,
 } from "@/modules/finance";
 import { t, tList } from "@/shared/copy";
-import { formatDateTime } from "@/shared/lib/dates";
+import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Button } from "@/shared/ui/Button";
 import { Field, Select, TextArea } from "@/shared/ui/Field";
 import { AvalHistoria, RiesgoBadge, RiesgoRojo } from "../../_kit/aval";
-import { Fact, FactList, formatDay } from "../../_kit/facts";
+import { Fact, FactList } from "../../_kit/facts";
 import { changeRiskAction, returnAvalAction } from "../actions";
 import { StatusBadge } from "./AvalList";
 import { AvalPanel } from "./AvalPanel";

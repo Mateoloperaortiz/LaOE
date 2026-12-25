@@ -6,14 +6,12 @@ import {
   addAdjustmentAs,
   advanceRotationAs,
   assignStaffAs,
-  type CompetitionActor,
   cancelMarketAs,
   clearCaptainsAs,
   clearRouteMemo,
   clearShowcaseMemo,
   closeRotationAs,
   competitionRoles,
-  createCompetitionAs,
   createExtraAs,
   createMarketAs,
   createTeamAs,
@@ -65,14 +63,21 @@ import {
   competitionRotation,
   competitionTeam,
 } from "@/modules/competition/schema";
-import { createEdition } from "@/modules/events/domain/editions";
-import { createEvent } from "@/modules/events/domain/events";
+import { getEdition } from "@/modules/events";
 import { addMacroeventDirector } from "@/modules/people/domain/appointments";
 import { membership } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { seedForm, seedMember, seedSubmission, seedTerm, seedVeteran } from "../factories";
+import {
+  seedEdition,
+  seedForm,
+  seedMember,
+  seedSubmission,
+  seedTerm,
+  seedVeteran,
+} from "../factories";
+import { gamesAdmin, gamesMember, seedTheGames } from "../factories/competition";
 import { heldThenSettled, holdTransaction, outcome } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -80,58 +85,16 @@ import { truncateAll } from "./db";
 // The Games (ADR-089, ADR-091): acceso por datos, calendario de 30 equipos y 15 bases, rotaciones,
 // resultados con reversión, extras idempotentes y apuestas que no pagan dos veces.
 
-let diasEventId: string | null = null;
-
-/** Una edición de Días EAFIT; las dos de la prueba cuelgan del mismo evento `dias-eafit`. */
-async function seedDiasEdition(slug = "2026"): Promise<string> {
-  if (!diasEventId) {
-    const evento = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createEvent(ctx, {
-        slug: "dias-eafit",
-        name: "Días EAFIT",
-        summary: "",
-        description: "",
-        audience: "PUBLIC",
-        publicationStatus: "PUBLISHED",
-        sortOrder: 1,
-      }),
-    );
-    diasEventId = evento.id;
-  }
-  const eventId = diasEventId;
-  const edicion = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEdition(ctx, {
-      eventId,
-      slug,
-      name: slug,
-      description: "",
-      startsAt: new Date(`${slug}-09-28T13:00:00Z`),
-      location: "",
-      publicationStatus: "DRAFT",
-      committeeIds: [],
-    }),
-  );
-  return edicion.id;
-}
-
-const admin = (personId: string): CompetitionActor => ({ personId, isAdmin: true, ip: null });
-const member = (personId: string): CompetitionActor => ({ personId, isAdmin: false, ip: null });
-
 async function seedCompetition() {
   const termId = await seedTerm();
-  const editionId = await seedDiasEdition();
   const adminId = await seedMember("admin-games@example.com");
-  const { id } = await createCompetitionAs(admin(adminId), {
-    editionId,
-    slug: "the-games-2026",
-    name: "The Games 2026",
-  });
+  const { id, editionId } = await seedTheGames(gamesAdmin(adminId));
   return { id, editionId, termId, adminId };
 }
 
 /** 30 equipos y 15 bases por jornada; las bases 5 y 10 de cada día son de inflables. */
 async function seedField(competitionId: string, adminId: string) {
-  const actor = admin(adminId);
+  const actor = gamesAdmin(adminId);
   const teams: string[] = [];
   for (let n = 1; n <= 30; n++) {
     const { id } = await createTeamAs(actor, competitionId, { number: n, name: `Equipo ${n}` });
@@ -152,51 +115,60 @@ async function seedField(competitionId: string, adminId: string) {
   return { teams, bases };
 }
 
-describe("The Games", () => {
-  beforeEach(async () => {
-    await truncateAll();
-    diasEventId = null;
+/** Una persona con la Dirección de The Games en esa edición. */
+async function seedDirector(email: string, editionId: string, termId: string): Promise<string> {
+  const personId = await seedVeteran(email);
+  await runCommand(SYSTEM_ACTOR, (ctx) =>
+    addMacroeventDirector(ctx, { editionId, termId, personId, roleCode: "THE_GAMES" }),
+  );
+  return personId;
+}
+
+/** El campo con la primera jornada programada y un juez en su primera base: `own` es su encuentro. */
+async function seedJudge(email: string) {
+  const { id, adminId } = await seedCompetition();
+  const { bases } = await seedField(id, adminId);
+  const baseId = bases[1][0] ?? "";
+  const judgeId = await seedMember(email);
+  await assignStaffAs(gamesAdmin(adminId), id, { personId: judgeId, role: "JUDGE", baseId });
+  await generateDayScheduleAs(gamesAdmin(adminId), id, {
+    day: 1,
+    rotations: 15,
+    plannedMinutes: 20,
   });
+  const { next: rotation } = await getLiveRotations(id);
+  const own = rotation?.matchups.find((m) => m.base.id === baseId);
+  if (!rotation || !own) throw new Error("sin calendario");
+  return { id, adminId, judgeId, baseId, rotation, own };
+}
+
+describe("The Games", () => {
+  beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   describe("acceso", () => {
     it("opera ADMIN, la Dirección de The Games de la edición y el operador asignado; nadie más", async () => {
       const { id, editionId, termId, adminId } = await seedCompetition();
-      const directorId = await seedVeteran("direccion-games@example.com");
-      await runCommand(SYSTEM_ACTOR, (ctx) =>
-        addMacroeventDirector(ctx, {
-          editionId,
-          termId,
-          personId: directorId,
-          roleCode: "THE_GAMES",
-        }),
-      );
-      const otherEdition = await seedDiasEdition("2027");
-      const outsiderId = await seedVeteran("otra-edicion@example.com");
-      await runCommand(SYSTEM_ACTOR, (ctx) =>
-        addMacroeventDirector(ctx, {
-          editionId: otherEdition,
-          termId,
-          personId: outsiderId,
-          roleCode: "THE_GAMES",
-        }),
-      );
+      const directorId = await seedDirector("direccion-games@example.com", editionId, termId);
+      const eventId = (await getEdition(editionId))?.eventId ?? "";
+      const otherEdition = await seedEdition(eventId, "2027", "2027");
+      const outsiderId = await seedDirector("otra-edicion@example.com", otherEdition, termId);
       const plainId = await seedMember("sin-rol@example.com");
 
-      expect((await competitionRoles(admin(adminId), id)).operator).toBe(true);
-      expect((await competitionRoles(member(directorId), id)).operator).toBe(true);
-      expect((await competitionRoles(member(outsiderId), id)).operator).toBe(false);
-      expect((await competitionRoles(member(plainId), id)).operator).toBe(false);
+      expect((await competitionRoles(gamesAdmin(adminId), id)).operator).toBe(true);
+      expect((await competitionRoles(gamesMember(directorId), id)).operator).toBe(true);
+      expect((await competitionRoles(gamesMember(outsiderId), id)).operator).toBe(false);
+      expect((await competitionRoles(gamesMember(plainId), id)).operator).toBe(false);
       await expect(
-        createTeamAs(member(outsiderId), id, { number: 1, name: "Intruso" }),
+        createTeamAs(gamesMember(outsiderId), id, { number: 1, name: "Intruso" }),
       ).rejects.toThrow(t("T-2764"));
 
       // La Dirección asigna un operador; el operador no puede asignar otros operadores.
-      await assignStaffAs(member(directorId), id, { personId: plainId, role: "OPERATOR" });
-      expect((await competitionRoles(member(plainId), id)).operator).toBe(true);
+      await assignStaffAs(gamesMember(directorId), id, { personId: plainId, role: "OPERATOR" });
+      expect((await competitionRoles(gamesMember(plainId), id)).operator).toBe(true);
       const anotherId = await seedMember("otro@example.com");
       await expect(
-        assignStaffAs(member(plainId), id, { personId: anotherId, role: "OPERATOR" }),
+        assignStaffAs(gamesMember(plainId), id, { personId: anotherId, role: "OPERATOR" }),
       ).rejects.toThrow(t("T-2765"));
 
       // En licencia no opera, aunque tenga el cargo.
@@ -204,62 +176,32 @@ describe("The Games", () => {
         .update(membership)
         .set({ status: "ON_LEAVE" })
         .where(eq(membership.personId, directorId));
-      expect((await competitionRoles(member(directorId), id)).operator).toBe(false);
+      expect((await competitionRoles(gamesMember(directorId), id)).operator).toBe(false);
 
-      const mine = await listMyCompetitionRoles(member(plainId));
+      const mine = await listMyCompetitionRoles(gamesMember(plainId));
       expect(mine.map((row) => row.slug)).toEqual(["the-games-2026"]);
-      expect(await listMyCompetitionRoles(member(anotherId))).toEqual([]);
+      expect(await listMyCompetitionRoles(gamesMember(anotherId))).toEqual([]);
     });
 
     it("el juez registra solo en su base y en la rotación en curso", async () => {
-      const { id, adminId } = await seedCompetition();
-      const { bases } = await seedField(id, adminId);
-      const judgeId = await seedMember("juez@example.com");
-      await assignStaffAs(admin(adminId), id, {
-        personId: judgeId,
-        role: "JUDGE",
-        baseId: bases[1][0],
-      });
-      await generateDayScheduleAs(admin(adminId), id, {
-        day: 1,
-        rotations: 15,
-        plannedMinutes: 20,
-      });
-      const pending = await getLiveRotations(id);
-      const first = pending.next?.matchups.find((m) => m.base.id === bases[1][0]);
-      if (!first || !pending.next) throw new Error("sin calendario");
+      const { id, adminId, judgeId, baseId, rotation, own } = await seedJudge("juez@example.com");
       await expect(
-        recordResultAs(member(judgeId), id, { matchupId: first.id, outcome: "A_WIN" }),
+        recordResultAs(gamesMember(judgeId), id, { matchupId: own.id, outcome: "A_WIN" }),
       ).rejects.toThrow(t("T-2775"));
-      await startRotationAs(admin(adminId), id, pending.next.id);
-      await recordResultAs(member(judgeId), id, { matchupId: first.id, outcome: "A_WIN" });
-      const other = pending.next.matchups.find((m) => m.base.id !== bases[1][0]);
+      await startRotationAs(gamesAdmin(adminId), id, rotation.id);
+      await recordResultAs(gamesMember(judgeId), id, { matchupId: own.id, outcome: "A_WIN" });
+      const other = rotation.matchups.find((m) => m.base.id !== baseId);
       if (!other) throw new Error("sin otra base");
       await expect(
-        recordResultAs(member(judgeId), id, { matchupId: other.id, outcome: "DRAW" }),
+        recordResultAs(gamesMember(judgeId), id, { matchupId: other.id, outcome: "DRAW" }),
       ).rejects.toThrow(t("T-2764"));
-      expect((await competitionRoles(member(judgeId), id)).judgeBaseIds).toEqual([bases[1][0]]);
+      expect((await competitionRoles(gamesMember(judgeId), id)).judgeBaseIds).toEqual([baseId]);
     });
 
     it("el juez registra una sola vez y cambiarlo es de la operación (ADR-106)", async () => {
-      const { id, adminId } = await seedCompetition();
-      const { bases } = await seedField(id, adminId);
-      const judgeId = await seedMember("juez-bloqueo@example.com");
-      await assignStaffAs(admin(adminId), id, {
-        personId: judgeId,
-        role: "JUDGE",
-        baseId: bases[1][0],
-      });
-      await generateDayScheduleAs(admin(adminId), id, {
-        day: 1,
-        rotations: 15,
-        plannedMinutes: 20,
-      });
-      const pending = await getLiveRotations(id);
-      const own = pending.next?.matchups.find((m) => m.base.id === bases[1][0]);
-      if (!own || !pending.next) throw new Error("sin calendario");
-      await startRotationAs(admin(adminId), id, pending.next.id);
-      const judge = member(judgeId);
+      const { id, adminId, judgeId, rotation, own } = await seedJudge("juez-bloqueo@example.com");
+      await startRotationAs(gamesAdmin(adminId), id, rotation.id);
+      const judge = gamesMember(judgeId);
 
       const first = await recordResultAs(judge, id, { matchupId: own.id, outcome: "A_WIN" });
       // Un doble toque no falla ni cambia nada; otro resultado se rechaza.
@@ -270,14 +212,14 @@ describe("The Games", () => {
       await expect(
         recordResultAs(judge, id, { matchupId: own.id, outcome: "DRAW" }),
       ).rejects.toThrow(t("T-3200"));
-      const corrected = await recordResultAs(admin(adminId), id, {
+      const corrected = await recordResultAs(gamesAdmin(adminId), id, {
         matchupId: own.id,
         outcome: "DRAW",
       });
       expect(corrected.changed).toBe(true);
 
       // Si la operación lo anula con la rotación en curso, el líder lo vuelve a registrar.
-      await voidResultAs(admin(adminId), id, own.id);
+      await voidResultAs(gamesAdmin(adminId), id, own.id);
       const again = await recordResultAs(judge, id, { matchupId: own.id, outcome: "B_WIN" });
       expect(again.changed).toBe(true);
     });
@@ -287,12 +229,12 @@ describe("The Games", () => {
     it("genera las dos jornadas: 1 contra 30 primero, sin errores y una revancha por equipo", async () => {
       const { id, adminId } = await seedCompetition();
       const { teams } = await seedField(id, adminId);
-      const day1 = await generateDayScheduleAs(admin(adminId), id, {
+      const day1 = await generateDayScheduleAs(gamesAdmin(adminId), id, {
         day: 1,
         rotations: 15,
         plannedMinutes: 20,
       });
-      const day2 = await generateDayScheduleAs(admin(adminId), id, {
+      const day2 = await generateDayScheduleAs(gamesAdmin(adminId), id, {
         day: 2,
         rotations: 15,
         plannedMinutes: 45,
@@ -310,37 +252,51 @@ describe("The Games", () => {
       );
       expect([opponentOfOne?.teamAId, opponentOfOne?.teamBId]).toContain(teams[29]);
       await expect(
-        generateDayScheduleAs(admin(adminId), id, { day: 1, rotations: 15, plannedMinutes: 20 }),
+        generateDayScheduleAs(gamesAdmin(adminId), id, {
+          day: 1,
+          rotations: 15,
+          plannedMinutes: 20,
+        }),
       ).rejects.toThrow(t("T-2771", { dia: 1 }));
     });
 
     it("pide el doble de equipos que de bases", async () => {
       const { id, adminId } = await seedCompetition();
-      await createTeamAs(admin(adminId), id, { number: 1, name: "Solo" });
-      await saveBaseAs(admin(adminId), id, null, { day: 1, orderIndex: 0, name: "A" });
+      await createTeamAs(gamesAdmin(adminId), id, { number: 1, name: "Solo" });
+      await saveBaseAs(gamesAdmin(adminId), id, null, { day: 1, orderIndex: 0, name: "A" });
       await expect(
-        generateDayScheduleAs(admin(adminId), id, { day: 1, rotations: 1, plannedMinutes: 10 }),
+        generateDayScheduleAs(gamesAdmin(adminId), id, {
+          day: 1,
+          rotations: 1,
+          plannedMinutes: 10,
+        }),
       ).rejects.toThrow();
     });
 
     it("una sola rotación en curso; cerrar deja pendientes y avanzar inicia la siguiente", async () => {
       const { id, adminId } = await seedCompetition();
       await seedField(id, adminId);
-      await generateDayScheduleAs(admin(adminId), id, { day: 1, rotations: 3, plannedMinutes: 20 });
+      await generateDayScheduleAs(gamesAdmin(adminId), id, {
+        day: 1,
+        rotations: 3,
+        plannedMinutes: 20,
+      });
       const { next } = await getLiveRotations(id);
       if (!next) throw new Error("sin rotación");
-      await startRotationAs(admin(adminId), id, next.id);
+      await startRotationAs(gamesAdmin(adminId), id, next.id);
       const again = await getLiveRotations(id);
       if (!again.next) throw new Error("sin siguiente");
-      await expect(startRotationAs(admin(adminId), id, again.next.id)).rejects.toThrow(t("T-2773"));
+      await expect(startRotationAs(gamesAdmin(adminId), id, again.next.id)).rejects.toThrow(
+        t("T-2773"),
+      );
       const results = await Promise.allSettled([
-        advanceRotationAs(admin(adminId), id),
-        advanceRotationAs(admin(adminId), id),
+        advanceRotationAs(gamesAdmin(adminId), id),
+        advanceRotationAs(gamesAdmin(adminId), id),
       ]);
       expect(results.every((r) => r.status === "fulfilled")).toBe(true);
       const live = await getLiveRotations(id);
       expect(live.current?.number).toBe(3);
-      await closeRotationAs(admin(adminId), id, live.current?.id ?? "");
+      await closeRotationAs(gamesAdmin(adminId), id, live.current?.id ?? "");
       const after = await getLiveRotations(id);
       expect(after.current).toBeNull();
     });
@@ -349,7 +305,7 @@ describe("The Games", () => {
     it("con una rotación de la jornada 1 sin jugar, «Avanzar» y la siguiente de la vitrina siguen con la jornada 2", async () => {
       const { id, adminId } = await seedCompetition();
       await seedField(id, adminId);
-      const actor = admin(adminId);
+      const actor = gamesAdmin(adminId);
       await generateDayScheduleAs(actor, id, { day: 1, rotations: 2, plannedMinutes: 20 });
       await generateDayScheduleAs(actor, id, { day: 2, rotations: 2, plannedMinutes: 20 });
       await setCompetitionStatusAs(actor, id, "LIVE");
@@ -403,7 +359,11 @@ describe("The Games", () => {
     it("editar una rotación: los errores bloquean, también repetir base en la jornada", async () => {
       const { id, adminId } = await seedCompetition();
       const { teams, bases } = await seedField(id, adminId);
-      await generateDayScheduleAs(admin(adminId), id, { day: 1, rotations: 2, plannedMinutes: 20 });
+      await generateDayScheduleAs(gamesAdmin(adminId), id, {
+        day: 1,
+        rotations: 2,
+        plannedMinutes: 20,
+      });
       const { next } = await getLiveRotations(id);
       if (!next) throw new Error("sin rotación");
       const rows = next.matchups.map((m) => ({
@@ -414,7 +374,7 @@ describe("The Games", () => {
       const broken = rows.map((row, index) =>
         index === 0 ? { ...row, teamBId: row.teamAId } : row,
       );
-      const refused = await saveRotationMatchupsAs(admin(adminId), id, next.id, {
+      const refused = await saveRotationMatchupsAs(gamesAdmin(adminId), id, next.id, {
         matchups: broken,
       });
       expect(refused.saved).toBe(false);
@@ -424,7 +384,7 @@ describe("The Games", () => {
       const [a, b, c] = rows;
       if (!a || !b || !c) throw new Error("pocos enfrentamientos");
       const repeating = [{ ...a, baseId: b.baseId }, { ...b, baseId: a.baseId }, ...rows.slice(2)];
-      const blocked = await saveRotationMatchupsAs(admin(adminId), id, next.id, {
+      const blocked = await saveRotationMatchupsAs(gamesAdmin(adminId), id, next.id, {
         matchups: repeating,
         confirmWarnings: true,
       });
@@ -438,7 +398,7 @@ describe("The Games", () => {
             ? { ...row, baseId: a.baseId }
             : row,
       );
-      const saved = await saveRotationMatchupsAs(admin(adminId), id, next.id, {
+      const saved = await saveRotationMatchupsAs(gamesAdmin(adminId), id, next.id, {
         matchups: swapped,
       });
       expect(saved.saved).toBe(true);
@@ -452,14 +412,18 @@ describe("The Games", () => {
     it("puntos del servidor por tipo de base, repetir no suma y corregir revierte", async () => {
       const { id, adminId } = await seedCompetition();
       await seedField(id, adminId);
-      await generateDayScheduleAs(admin(adminId), id, { day: 1, rotations: 1, plannedMinutes: 20 });
+      await generateDayScheduleAs(gamesAdmin(adminId), id, {
+        day: 1,
+        rotations: 1,
+        plannedMinutes: 20,
+      });
       const { next } = await getLiveRotations(id);
       if (!next) throw new Error("sin rotación");
-      await startRotationAs(admin(adminId), id, next.id);
+      await startRotationAs(gamesAdmin(adminId), id, next.id);
       const normal = next.matchups.find((m) => m.base.kind === "NORMAL");
       const macro = next.matchups.find((m) => m.base.kind === "MACRO");
       if (!normal || !macro) throw new Error("faltan bases");
-      const actor = admin(adminId);
+      const actor = gamesAdmin(adminId);
       await recordResultAs(actor, id, { matchupId: normal.id, outcome: "A_WIN" });
       expect(
         (await recordResultAs(actor, id, { matchupId: normal.id, outcome: "A_WIN" })).changed,
@@ -489,7 +453,7 @@ describe("The Games", () => {
     it("las competencias extra dejan el total pedido y el ajuste pide motivo", async () => {
       const { id, adminId } = await seedCompetition();
       const { teams } = await seedField(id, adminId);
-      const actor = admin(adminId);
+      const actor = gamesAdmin(adminId);
       const extra = await createExtraAs(actor, id, { name: "Competencia de talentos", day: 1 });
       const team = teams[0] ?? "";
       await setExtraPointsAs(actor, id, { extraId: extra.id, teamId: team, total: 800 });
@@ -514,7 +478,7 @@ describe("The Games", () => {
     it("la rúbrica de The Challenge da el total × 10 en el jueves y repetir no suma", async () => {
       const { id, adminId } = await seedCompetition();
       const { teams } = await seedField(id, adminId);
-      const actor = admin(adminId);
+      const actor = gamesAdmin(adminId);
       const extra = await createExtraAs(actor, id, {
         name: "Competencia de talentos",
         day: 1,
@@ -578,7 +542,7 @@ describe("The Games", () => {
         answers: { equipo: "Los Titanes" },
       });
       const foreign = await seedSubmission(otherForm, "ajeno@example.com");
-      const actor = admin(adminId);
+      const actor = gamesAdmin(adminId);
       await updateCompetitionSettingsAs(actor, id, {
         name: "The Games 2026",
         registrationFormId: formId,
@@ -603,7 +567,7 @@ describe("The Games", () => {
   describe("apuestas", () => {
     async function seedBetting() {
       const base = await seedCompetition();
-      const actor = admin(base.adminId);
+      const actor = gamesAdmin(base.adminId);
       const teamIds: string[] = [];
       for (let n = 1; n <= 3; n++) {
         teamIds.push((await createTeamAs(actor, base.id, { number: n, name: `E${n}` })).id);
@@ -622,7 +586,19 @@ describe("The Games", () => {
         teamIds: [teamIds[0] ?? "", teamIds[1] ?? ""],
       });
       await setMarketOpenAs(actor, base.id, market.id, true);
-      return { ...base, actor, teamIds, code, marketId: market.id };
+      const marketId = market.id;
+      const [t1 = "", t2 = "", t3 = ""] = teamIds;
+      /** El equipo 3 apuesta 300 por el 1, y el 1 apuesta 200 por el 2. */
+      const crossBets = async () => {
+        const bets = [
+          { teamId: t3, pickTeamId: t1, stake: 300 },
+          { teamId: t1, pickTeamId: t2, stake: 200 },
+        ];
+        for (const bet of bets) {
+          await placeBetAs(actor, base.id, { marketId, ...bet, code: code(bet.teamId) });
+        }
+      };
+      return { ...base, actor, teamIds, code, marketId, crossBets };
     }
 
     it("apuesta con código, descuenta el saldo, no duplica y paga una sola vez", async () => {
@@ -683,22 +659,9 @@ describe("The Games", () => {
     // ADR-118. Cómo se corrige una apuesta mal resuelta es la decisión abierta 41: hoy no hay
     // comando. Esta prueba fija lo que no cambia: nada se mueve y cancelar una resuelta se rechaza.
     it("resolver otra vez con otro ganador responde que ya está resuelta; con el mismo no hace nada (decisión abierta 41)", async () => {
-      const { id, actor, teamIds, code, marketId } = await seedBetting();
-      const [t1 = "", t2 = "", t3 = ""] = teamIds;
-      await placeBetAs(actor, id, {
-        marketId,
-        teamId: t3,
-        pickTeamId: t1,
-        stake: 300,
-        code: code(t3),
-      });
-      await placeBetAs(actor, id, {
-        marketId,
-        teamId: t1,
-        pickTeamId: t2,
-        stake: 200,
-        code: code(t1),
-      });
+      const { id, actor, teamIds, marketId, crossBets } = await seedBetting();
+      const [t1 = "", t2 = ""] = teamIds;
+      await crossBets();
       expect(await resolveMarketAs(actor, id, marketId, t1)).toEqual({ paid: 500 });
       const state = async () => {
         const db = getDb();
@@ -735,22 +698,9 @@ describe("The Games", () => {
     });
 
     it("dos operadores resuelven a la vez con ganadores distintos: uno queda y el otro recibe que ya está resuelta", async () => {
-      const { id, actor, teamIds, code, marketId } = await seedBetting();
-      const [t1 = "", t2 = "", t3 = ""] = teamIds;
-      await placeBetAs(actor, id, {
-        marketId,
-        teamId: t3,
-        pickTeamId: t1,
-        stake: 300,
-        code: code(t3),
-      });
-      await placeBetAs(actor, id, {
-        marketId,
-        teamId: t1,
-        pickTeamId: t2,
-        stake: 200,
-        code: code(t1),
-      });
+      const { id, actor, teamIds, marketId, crossBets } = await seedBetting();
+      const [t1 = "", t2 = ""] = teamIds;
+      await crossBets();
       await warmPool();
       const results = await Promise.allSettled([
         resolveMarketAs(actor, id, marketId, t1),
@@ -901,26 +851,13 @@ describe("The Games", () => {
     });
 
     it("la general suma los puntos de apuestas sin descontar las que siguen abiertas (ADR-104)", async () => {
-      const { id, actor, teamIds, code, marketId } = await seedBetting();
+      const { id, actor, teamIds, marketId, crossBets } = await seedBetting();
       const [t1 = "", t2 = "", t3 = ""] = teamIds;
       const overall = async (teamId: string) =>
         (await listStandings(id)).overall.find((row) => row.teamId === teamId)?.points;
       expect(await overall(t1)).toBe(1000);
       // Lo apostado sigue contando mientras la apuesta no se resuelva, aunque ya esté cerrada.
-      await placeBetAs(actor, id, {
-        marketId,
-        teamId: t3,
-        pickTeamId: t1,
-        stake: 300,
-        code: code(t3),
-      });
-      await placeBetAs(actor, id, {
-        marketId,
-        teamId: t1,
-        pickTeamId: t2,
-        stake: 200,
-        code: code(t1),
-      });
+      await crossBets();
       expect((await creditBalances(id)).get(t3)).toBe(700);
       expect(await overall(t3)).toBe(1000);
       await setMarketOpenAs(actor, id, marketId, false);
@@ -1163,7 +1100,7 @@ describe("The Games", () => {
 
     it("crea los equipos, las bases y las 15 rotaciones de una competencia vacía", async () => {
       const { id, adminId } = await seedCompetition();
-      const result = await importDayScheduleAs(admin(adminId), id, {
+      const result = await importDayScheduleAs(gamesAdmin(adminId), id, {
         day: 1,
         plannedMinutes: 18,
         text: sheet((seed) => `Equipo de la hoja ${seed}`),
@@ -1198,14 +1135,14 @@ describe("The Games", () => {
       expect(validateSchedule(loaded.rotations, loaded.teams, loaded.bases).errors).toEqual([]);
 
       await expect(
-        importDayScheduleAs(admin(adminId), id, { day: 1, plannedMinutes: 18, text: sheet() }),
+        importDayScheduleAs(gamesAdmin(adminId), id, { day: 1, plannedMinutes: 18, text: sheet() }),
       ).rejects.toThrow(t("T-2921", { dia: 1 }));
     });
 
     it("una hoja con errores o con un equipo desconocido no guarda nada", async () => {
       const { id, adminId } = await seedCompetition();
       const broken = `${sheet()}\r\nEquipo 1\t1\t2\tEquipo 2`;
-      const first = await importDayScheduleAs(admin(adminId), id, {
+      const first = await importDayScheduleAs(gamesAdmin(adminId), id, {
         day: 1,
         plannedMinutes: 20,
         text: broken,
@@ -1217,7 +1154,7 @@ describe("The Games", () => {
       ).toHaveLength(0);
 
       await seedField(id, adminId);
-      const unknown = await importDayScheduleAs(admin(adminId), id, {
+      const unknown = await importDayScheduleAs(gamesAdmin(adminId), id, {
         day: 1,
         plannedMinutes: 20,
         text: sheet((seed) => (seed === 7 ? "Equipo siete" : `equipo  ${seed}`)),
@@ -1234,7 +1171,7 @@ describe("The Games", () => {
       ).toHaveLength(0);
 
       // Con los nombres de la competencia, aunque cambien mayúsculas y espacios, entra en sus bases.
-      const matched = await importDayScheduleAs(admin(adminId), id, {
+      const matched = await importDayScheduleAs(gamesAdmin(adminId), id, {
         day: 1,
         plannedMinutes: 20,
         text: sheet((seed) => `equipo  ${seed}`),
@@ -1244,18 +1181,22 @@ describe("The Games", () => {
 
     it("si la jornada ya tiene bases, la hoja las busca por su número y si no, por su puesto", async () => {
       const { id, adminId } = await seedCompetition();
-      await importDayScheduleAs(admin(adminId), id, { day: 1, plannedMinutes: 20, text: sheet() });
+      await importDayScheduleAs(gamesAdmin(adminId), id, {
+        day: 1,
+        plannedMinutes: 20,
+        text: sheet(),
+      });
       // El viernes numera sus bases del 16 al 30, en ese orden.
       const friday: string[] = [];
       for (let i = 0; i < 15; i++) {
-        const base = await saveBaseAs(admin(adminId), id, null, {
+        const base = await saveBaseAs(gamesAdmin(adminId), id, null, {
           day: 2,
           orderIndex: i,
           name: `Base ${16 + i}`,
         });
         friday.push(base.id);
       }
-      const byNumber = await importDayScheduleAs(admin(adminId), id, {
+      const byNumber = await importDayScheduleAs(gamesAdmin(adminId), id, {
         day: 2,
         plannedMinutes: 45,
         text: sheet(undefined, 16, 16),
@@ -1281,8 +1222,8 @@ describe("The Games", () => {
       );
 
       // La misma hoja con las bases del 1 al 15 entra por puesto.
-      await deleteDayScheduleAs(admin(adminId), id, 2);
-      const byPosition = await importDayScheduleAs(admin(adminId), id, {
+      await deleteDayScheduleAs(gamesAdmin(adminId), id, 2);
+      const byPosition = await importDayScheduleAs(gamesAdmin(adminId), id, {
         day: 2,
         plannedMinutes: 45,
         text: sheet(undefined, 16),
@@ -1293,14 +1234,14 @@ describe("The Games", () => {
 
     it("los cruces repetidos con la otra jornada piden confirmar", async () => {
       const { id, adminId } = await seedCompetition();
-      await importDayScheduleAs(admin(adminId), id, {
+      await importDayScheduleAs(gamesAdmin(adminId), id, {
         day: 1,
         plannedMinutes: 20,
         text: sheet(),
       });
       // La hoja del viernes sigue la numeración del jueves: de la 16 a la 30.
       const friday = sheet(undefined, 16);
-      const again = await importDayScheduleAs(admin(adminId), id, {
+      const again = await importDayScheduleAs(gamesAdmin(adminId), id, {
         day: 2,
         plannedMinutes: 45,
         text: friday,
@@ -1309,7 +1250,7 @@ describe("The Games", () => {
       expect(again.errors).toEqual([]);
       expect(again.warnings).toHaveLength(225);
       expect(again.warnings[0]).toContain(t("T-2841").split(" · ")[6] ?? "");
-      const confirmed = await importDayScheduleAs(admin(adminId), id, {
+      const confirmed = await importDayScheduleAs(gamesAdmin(adminId), id, {
         day: 2,
         plannedMinutes: 45,
         text: friday,
@@ -1335,9 +1276,13 @@ describe("The Games", () => {
       await seedField(id, adminId);
       clearShowcaseMemo();
       expect(await getShowcase("the-games-2026")).toBeNull();
-      await generateDayScheduleAs(admin(adminId), id, { day: 1, rotations: 2, plannedMinutes: 20 });
-      await setCompetitionStatusAs(admin(adminId), id, "LIVE");
-      await advanceRotationAs(admin(adminId), id);
+      await generateDayScheduleAs(gamesAdmin(adminId), id, {
+        day: 1,
+        rotations: 2,
+        plannedMinutes: 20,
+      });
+      await setCompetitionStatusAs(gamesAdmin(adminId), id, "LIVE");
+      await advanceRotationAs(gamesAdmin(adminId), id);
       clearShowcaseMemo();
       const showcase = await getShowcase("the-games-2026", new Date());
       expect(showcase?.competition.status).toBe("LIVE");
@@ -1354,11 +1299,15 @@ describe("The Games", () => {
     it("cada equipo ve sus bases, su rival y cómo le fue, sin ids", async () => {
       const { id, adminId } = await seedCompetition();
       const { teams } = await seedField(id, adminId);
-      await generateDayScheduleAs(admin(adminId), id, { day: 1, rotations: 2, plannedMinutes: 20 });
+      await generateDayScheduleAs(gamesAdmin(adminId), id, {
+        day: 1,
+        rotations: 2,
+        plannedMinutes: 20,
+      });
       clearRouteMemo();
       expect(await getTeamRoute("the-games-2026", 1)).toBeNull();
-      await setCompetitionStatusAs(admin(adminId), id, "LIVE");
-      await advanceRotationAs(admin(adminId), id);
+      await setCompetitionStatusAs(gamesAdmin(adminId), id, "LIVE");
+      await advanceRotationAs(gamesAdmin(adminId), id);
 
       clearRouteMemo();
       const route = await getTeamRoute("the-games-2026", 1);
@@ -1379,7 +1328,7 @@ describe("The Games", () => {
         base: { name: mine.base.name, kind: mine.base.kind },
         rival: { number: rival.number, name: rival.name },
       });
-      await recordResultAs(admin(adminId), id, {
+      await recordResultAs(gamesAdmin(adminId), id, {
         matchupId: mine.id,
         outcome: mine.teamA.number === 1 ? "A_WIN" : "B_WIN",
       });
@@ -1411,7 +1360,7 @@ describe("The Games", () => {
     it("el ADMIN carga, cada carga reemplaza y una hoja con problemas no guarda nada", async () => {
       const { id, adminId } = await seedCompetition();
       await seedField(id, adminId);
-      expect(await importCaptainsAs(admin(adminId), id, { text: sheet })).toMatchObject({
+      expect(await importCaptainsAs(gamesAdmin(adminId), id, { text: sheet })).toMatchObject({
         saved: true,
         captains: 3,
         teams: 2,
@@ -1424,14 +1373,14 @@ describe("The Games", () => {
         { position: 1, name: "Sara de Ensayo", phone: "3000000030" },
       ]);
 
-      const blocked = await importCaptainsAs(admin(adminId), id, {
+      const blocked = await importCaptainsAs(gamesAdmin(adminId), id, {
         text: "Equipo 2\tTomás de Ensayo\t3000000003\nEquipo 31\tNadie de Ensayo\t3000000031",
       });
       expect(blocked).toMatchObject({ saved: false, captains: 0 });
       expect(blocked.errors).toEqual([t("T-3024", { linea: 2, equipo: "Equipo 31" })]);
       expect(await listCaptains(id)).toHaveLength(3);
 
-      await importCaptainsAs(admin(adminId), id, { text: "2\tTomás de Ensayo\t" });
+      await importCaptainsAs(gamesAdmin(adminId), id, { text: "2\tTomás de Ensayo\t" });
       expect((await listCaptains(id)).map(({ name, phone }) => ({ name, phone }))).toEqual([
         { name: "Tomás de Ensayo", phone: null },
       ]);
@@ -1453,24 +1402,16 @@ describe("The Games", () => {
     it("la Dirección opera la competencia y ve los capitanes, pero no carga, publica ni borra", async () => {
       const { id, editionId, termId, adminId } = await seedCompetition();
       await seedField(id, adminId);
-      await importCaptainsAs(admin(adminId), id, { text: sheet });
-      const directorId = await seedVeteran("direccion-games@example.com");
-      await runCommand(SYSTEM_ACTOR, (ctx) =>
-        addMacroeventDirector(ctx, {
-          editionId,
-          termId,
-          personId: directorId,
-          roleCode: "THE_GAMES",
-        }),
-      );
-      expect((await competitionRoles(member(directorId), id)).operator).toBe(true);
-      await expect(importCaptainsAs(member(directorId), id, { text: sheet })).rejects.toThrow(
+      await importCaptainsAs(gamesAdmin(adminId), id, { text: sheet });
+      const directorId = await seedDirector("direccion-games@example.com", editionId, termId);
+      expect((await competitionRoles(gamesMember(directorId), id)).operator).toBe(true);
+      await expect(importCaptainsAs(gamesMember(directorId), id, { text: sheet })).rejects.toThrow(
         t("T-3033"),
       );
-      await expect(setCaptainsVisibilityAs(member(directorId), id, true)).rejects.toThrow(
+      await expect(setCaptainsVisibilityAs(gamesMember(directorId), id, true)).rejects.toThrow(
         t("T-3033"),
       );
-      await expect(clearCaptainsAs(member(directorId), id)).rejects.toThrow(t("T-3033"));
+      await expect(clearCaptainsAs(gamesMember(directorId), id)).rejects.toThrow(t("T-3033"));
       expect(await listCaptains(id)).toHaveLength(3);
       expect((await getCompetition(id))?.showCaptains).toBe(false);
     });
@@ -1478,16 +1419,20 @@ describe("The Games", () => {
     it("la vitrina lleva los nombres solo publicada y nunca el celular; archivar los borra", async () => {
       const { id, adminId } = await seedCompetition();
       await seedField(id, adminId);
-      await generateDayScheduleAs(admin(adminId), id, { day: 1, rotations: 1, plannedMinutes: 20 });
-      await setCompetitionStatusAs(admin(adminId), id, "LIVE");
-      await importCaptainsAs(admin(adminId), id, { text: sheet });
+      await generateDayScheduleAs(gamesAdmin(adminId), id, {
+        day: 1,
+        rotations: 1,
+        plannedMinutes: 20,
+      });
+      await setCompetitionStatusAs(gamesAdmin(adminId), id, "LIVE");
+      await importCaptainsAs(gamesAdmin(adminId), id, { text: sheet });
 
       clearShowcaseMemo();
       const hidden = await getShowcase("the-games-2026");
       expect(hidden?.captains).toEqual([]);
       expect(JSON.stringify(hidden)).not.toContain("Ensayo");
 
-      await setCaptainsVisibilityAs(admin(adminId), id, true);
+      await setCaptainsVisibilityAs(gamesAdmin(adminId), id, true);
       clearShowcaseMemo();
       const shown = await getShowcase("the-games-2026");
       expect(shown?.captains).toEqual([
@@ -1496,7 +1441,7 @@ describe("The Games", () => {
       ]);
       expect(JSON.stringify(shown)).not.toMatch(/30000000\d\d/);
 
-      await setCompetitionStatusAs(admin(adminId), id, "ARCHIVED");
+      await setCompetitionStatusAs(gamesAdmin(adminId), id, "ARCHIVED");
       expect(await listCaptains(id)).toEqual([]);
       expect((await getCompetition(id))?.showCaptains).toBe(false);
       clearShowcaseMemo();
@@ -1513,8 +1458,12 @@ describe("The Games", () => {
     it("la Dirección oculta la tabla: la vitrina no trae posiciones pero sí los equipos, y queda auditado", async () => {
       const { id, editionId, termId, adminId } = await seedCompetition();
       await seedField(id, adminId);
-      await generateDayScheduleAs(admin(adminId), id, { day: 1, rotations: 1, plannedMinutes: 20 });
-      await setCompetitionStatusAs(admin(adminId), id, "LIVE");
+      await generateDayScheduleAs(gamesAdmin(adminId), id, {
+        day: 1,
+        rotations: 1,
+        plannedMinutes: 20,
+      });
+      await setCompetitionStatusAs(gamesAdmin(adminId), id, "LIVE");
       const directorId = await seedVeteran("direccion-tabla@example.com");
       await runCommand(SYSTEM_ACTOR, (ctx) =>
         addMacroeventDirector(ctx, {
@@ -1529,7 +1478,7 @@ describe("The Games", () => {
       expect(shown?.standingsHidden).toBe(false);
       expect(shown?.standings.overall.length).toBeGreaterThan(0);
 
-      await setStandingsVisibilityAs(member(directorId), id, false);
+      await setStandingsVisibilityAs(gamesMember(directorId), id, false);
       expect((await getCompetition(id))?.showStandings).toBe(false);
       clearShowcaseMemo();
       const hidden = await getShowcase("the-games-2026");
@@ -1537,7 +1486,7 @@ describe("The Games", () => {
       expect(hidden?.standings).toEqual({ overall: [], day1: [], day2: [] });
       expect(hidden?.teams.length).toBe(shown?.standings.overall.length);
 
-      await setStandingsVisibilityAs(member(directorId), id, true);
+      await setStandingsVisibilityAs(gamesMember(directorId), id, true);
       clearShowcaseMemo();
       expect((await getShowcase("the-games-2026"))?.standingsHidden).toBe(false);
 

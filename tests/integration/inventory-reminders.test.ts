@@ -1,13 +1,11 @@
-import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { checkoutAs, createItemAs, readCatalog, setReservationGrantAs } from "@/modules/inventory";
 import { sendReturnReminders } from "@/modules/inventory/domain/reminders";
 import { listLogisticsSources } from "@/modules/people";
 import { updateOwnContact } from "@/modules/people/domain/own-data";
-import { outbox } from "@/modules/system/schema";
 import {
   seedAppointment,
   seedCommittee,
@@ -19,6 +17,7 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Los avisos de devolución (ADR-191): uno cuando faltan 24 horas y otro al vencerse, a quien
@@ -83,9 +82,9 @@ async function prestamo() {
 }
 
 async function avisos() {
-  return (
-    await getDb().select().from(outbox).where(eq(outbox.eventType, notificationRequested.type))
-  ).map((row) => row.payload as { dedupeKey: string; recipients: Array<{ personId: string }> });
+  return (await outboxRows(notificationRequested.type)).map(
+    (row) => row.payload as { dedupeKey: string; recipients: Array<{ personId: string }> },
+  );
 }
 
 const correr = (at: string) =>

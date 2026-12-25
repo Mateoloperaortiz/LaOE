@@ -11,6 +11,7 @@ import {
 } from "@/app/admin/_kit/calendar-grid";
 import { dayKeyFor } from "@/modules/participation";
 import { tList } from "@/shared/copy";
+import { civilNoon } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DayCell } from "./_ui/DayCell";
 import { loadItems } from "./_ui/items";
@@ -30,7 +31,7 @@ function rangeLabel(view: CalendarView, anchor: string, first: string, last: str
     timeZone: "UTC",
     ...(view === "mes" ? { month: "long", year: "numeric" } : { day: "numeric", month: "long" }),
   });
-  const label = (day: string) => format.format(new Date(`${day}T12:00:00Z`));
+  const label = (day: string) => format.format(civilNoon(day));
   return view === "mes" ? label(anchor) : `${label(first)} – ${label(last)}`;
 }
 

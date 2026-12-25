@@ -1,11 +1,10 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { pipeline } from "@/modules/crm/schema";
 import { t, tList } from "@/shared/copy";
 import { type AdminDetails, checkAdminDetails, seedAdminDetails } from "./admin-details-fixture";
 import { test } from "./fixtures";
-import { drenarOutbox } from "./outbox";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -14,12 +13,6 @@ let details: AdminDetails;
 
 test.beforeEach(async () => {
   details = await seedAdminDetails();
-});
-
-test.afterEach(async () => {
-  await drenarOutbox();
-  await details.remove();
-  await closeDb();
 });
 
 test("la edición conserva el tipo bloqueado, los filtros y una página válida", async ({ page }) => {

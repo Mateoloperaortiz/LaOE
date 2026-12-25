@@ -13,7 +13,6 @@ import {
 } from "@/modules/crm";
 import { card, interaction, pipelineStage, task } from "@/modules/crm/schema";
 import { membership } from "@/modules/people/schema";
-import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   seedCard,
@@ -23,6 +22,7 @@ import {
   seedPipeline,
   seedTerm,
 } from "../factories";
+import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // DT-146 inciso (b), ADR-122: la página de un pipeline edita sus tarjetas, da de alta desde ellas y
@@ -104,17 +104,13 @@ async function notesAndTasks() {
   };
 }
 
-async function audits(): Promise<number> {
-  return (await getDb().select({ id: auditLog.id }).from(auditLog)).length;
-}
-
 describe("las tarjetas y las etapas desde la página de su pipeline", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("editar desde un pipeline la tarjeta de otro responde como si no existiera y no la cambia", async () => {
     const f = await setup();
-    const before = await audits();
+    const before = (await writtenRows()).audits;
 
     await expect(
       updateCardAs(admin, f.cardId, cardUpdateSchema.parse({ title: "Cambiada" }), {
@@ -123,12 +119,12 @@ describe("las tarjetas y las etapas desde la página de su pipeline", () => {
     ).rejects.toThrow(t("T-032"));
 
     expect(await cardOf(f.cardId)).toEqual({ title: TITLE, stageId: f.firstStage });
-    expect(await audits()).toBe(before);
+    expect((await writtenRows()).audits).toBe(before);
   });
 
   it("dar de alta desde un pipeline con la tarjeta de otro no admite a nadie", async () => {
     const f = await setup();
-    const before = await audits();
+    const before = (await writtenRows()).audits;
 
     await expect(
       admitFromCardAs(
@@ -143,12 +139,12 @@ describe("las tarjetas y las etapas desde la página de su pipeline", () => {
       await getDb().select().from(membership).where(eq(membership.personId, f.personId)),
     ).toEqual([]);
     expect(await cardOf(f.cardId)).toEqual({ title: TITLE, stageId: f.firstStage });
-    expect(await audits()).toBe(before);
+    expect((await writtenRows()).audits).toBe(before);
   });
 
   it("dejar una nota desde un pipeline en la tarjeta de otro responde como si no existiera y no escribe en la ficha de su persona ni de su organización", async () => {
     const f = await setup();
-    const before = await audits();
+    const before = (await writtenRows()).audits;
 
     for (const cardId of [f.cardId, f.organizationCardId]) {
       await expect(addCardNoteAs(admin, cardId, NOTE, { pipelineId: f.page.id })).rejects.toThrow(
@@ -157,12 +153,12 @@ describe("las tarjetas y las etapas desde la página de su pipeline", () => {
     }
 
     expect(await notesAndTasks()).toEqual({ notes: [], tasks: [] });
-    expect(await audits()).toBe(before);
+    expect((await writtenRows()).audits).toBe(before);
   });
 
   it("abrir una tarea desde un pipeline sobre la tarjeta de otro responde como si no existiera y no la crea", async () => {
     const f = await setup();
-    const before = await audits();
+    const before = (await writtenRows()).audits;
 
     for (const cardId of [f.cardId, f.organizationCardId]) {
       await expect(
@@ -171,7 +167,7 @@ describe("las tarjetas y las etapas desde la página de su pipeline", () => {
     }
 
     expect(await notesAndTasks()).toEqual({ notes: [], tasks: [] });
-    expect(await audits()).toBe(before);
+    expect((await writtenRows()).audits).toBe(before);
   });
 
   it("la nota y la tarea de una tarjeta que no existe tampoco entran", async () => {
@@ -201,14 +197,14 @@ describe("las tarjetas y las etapas desde la página de su pipeline", () => {
   it("borrar desde un pipeline la etapa de otro no la borra", async () => {
     const f = await setup();
     const order = await stagesOf(f);
-    const before = await audits();
+    const before = (await writtenRows()).audits;
 
     await expect(deleteStageAs(admin, order[1] ?? "", { pipelineId: f.page.id })).rejects.toThrow(
       t("T-032"),
     );
 
     expect(await stagesOf(f)).toEqual(order);
-    expect(await audits()).toBe(before);
+    expect((await writtenRows()).audits).toBe(before);
   });
 
   it("sin el pipeline de la página ninguno de los seis hace nada", async () => {

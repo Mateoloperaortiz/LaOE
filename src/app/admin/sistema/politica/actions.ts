@@ -3,9 +3,9 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { actorContext } from "@/app/_lib/actor";
-import { requireAdminForAction, requireStepUp } from "@/app/admin/_kit/admin-action";
+import { actorContext, requireStepUp } from "@/app/_lib/actor";
 import { findPublicPage } from "@/modules/content";
+import { requireAdminActor } from "@/modules/identity";
 import {
   isPrivacyPolicyReady,
   privacyPolicyVersionSchema,
@@ -21,7 +21,7 @@ export async function savePrivacyPolicyVersionAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const actor = await requireAdminForAction(PATH);
+  const actor = await requireAdminActor(PATH);
   requireStepUp(actor, PATH);
 
   const raw = formData.get("version");

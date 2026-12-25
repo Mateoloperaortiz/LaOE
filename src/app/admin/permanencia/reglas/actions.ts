@@ -3,9 +3,8 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { type CommandActor, requireAdminContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { formText, idSchema } from "@/app/_lib/form";
 import { listCommitteesForSelection } from "@/modules/people";
 import {
   applyTemplateAs,
@@ -26,8 +25,6 @@ import { ruleInputFromForm } from "../_ui/reglas";
 // Editor de reglas de GH (ADR-036): ADMIN edita cualquier tabla, salta el bloqueo, comenta y
 // bloquea. Editar y borrar declaran la tabla que muestra la página; un criterio de otra responde
 // T-032 (ADR-072).
-
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
 function base(termId: string, committeeSlug: string): string {
   const query = new URLSearchParams({ termId });

@@ -1,12 +1,9 @@
 import { expect, type Locator, type Page, type Request } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedOccasion } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 
 // La pantalla de error de cada área (ADR-122): un error en una página de /admin o de /app se
 // muestra dentro del área, con su navegación. No hay una ruta de prueba que lance al renderizar: el
@@ -59,9 +56,7 @@ async function dropNetwork(page: Page): Promise<string[]> {
 
 /** La página de una ocasión abierta en /admin y el botón de su formulario directo. */
 async function openOccasion(page: Page): Promise<{ content: Locator; submit: Locator }> {
-  const db = getDb();
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("sin término");
+  const current = await currentTerm();
   const now = Date.now();
   const row = await seedOccasion(current.id, {
     publicId: "e2eerror01",
@@ -73,7 +68,6 @@ async function openOccasion(page: Page): Promise<{ content: Locator; submit: Loc
     checkInOpensAt: new Date(now - 3_600_000),
     checkInClosesAt: new Date(now + 3_600_000),
   });
-  await closeDb();
 
   await page.goto(`/admin/ocasiones/${row.id}`);
   const content = page.locator("#admin-content");

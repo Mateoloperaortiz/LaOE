@@ -1,4 +1,5 @@
 import { t, tList } from "@/shared/copy";
+import { civilNoon } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import type { CalendarItem } from "./items";
 
@@ -31,7 +32,7 @@ export function DayCell({
   const shown = items.slice(0, limit);
   return (
     <section
-      aria-label={DAY_LABEL.format(new Date(`${day}T12:00:00Z`))}
+      aria-label={DAY_LABEL.format(civilNoon(day))}
       className="admin-calendar-day"
       data-hoy={isToday ? "true" : undefined}
       data-fuera={isOutside ? "true" : undefined}

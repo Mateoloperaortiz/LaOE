@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { requireStepUp } from "@/app/_lib/actor";
 import { single } from "@/app/_lib/search";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
-import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
+import { requireAdminActor } from "@/modules/identity";
 import {
   gamificationOverview,
   getReconciliationRun,
@@ -25,8 +25,8 @@ export default async function GamificacionPage({ searchParams }: PageProps<"/adm
   const search = await searchParams;
   const accion = single(search.accion);
   const error = single(search.error);
-  if (accion === "aplicar" && !hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent("/admin/gamificacion?accion=aplicar")}`);
+  if (accion === "aplicar") {
+    requireStepUp(actor, "/admin/gamificacion?accion=aplicar");
   }
   const [{ terms, term }, settings, runs] = await Promise.all([
     resolveTerm(search.termId),

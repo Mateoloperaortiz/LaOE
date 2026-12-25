@@ -9,7 +9,7 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
-import { LabeledField } from "../../../_kit/PanelForm";
+import { LabeledField } from "../../../_kit/fields";
 import { registerAction } from "../actions";
 
 /** En una asamblea se firman todas las listas o solo una. */

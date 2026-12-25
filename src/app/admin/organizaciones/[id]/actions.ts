@@ -3,10 +3,9 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { requireAdminContext } from "@/app/_lib/actor";
-import { formOptional, formText } from "@/app/_lib/form";
+import { formChecked, formIds, formOptional, formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import {
   addContactAs,
@@ -21,8 +20,6 @@ import {
 } from "@/modules/crm";
 
 // Detalle de una organización (ADR-037): contactos externos, notas, tareas y etiquetas.
-
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
 function back(id: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/organizaciones/${id}`, extra);
@@ -52,7 +49,7 @@ export async function createContactAction(formData: FormData): Promise<void> {
     email: formText(formData, "email"),
     phone: formOptional(formData, "phone"),
     role: formOptional(formData, "role"),
-    isPrimary: formData.get("isPrimary") === "on",
+    isPrimary: formChecked(formData, "isPrimary"),
   });
   if (!parsed.success) {
     redirect(back(id, { accion: "contacto", error: parsed.error.issues[0]?.message ?? "" }));
@@ -71,7 +68,7 @@ export async function linkContactAction(formData: FormData): Promise<void> {
     await addContactAs(actor, id, {
       personId,
       role: formOptional(formData, "role"),
-      isPrimary: formData.get("isPrimary") === "on",
+      isPrimary: formChecked(formData, "isPrimary"),
     });
   } catch (error) {
     redirect(back(id, { accion: "vincular", error: rejectionMessage(error) }));
@@ -118,9 +115,7 @@ export async function createTaskAction(formData: FormData): Promise<void> {
 
 export async function setTagsAction(formData: FormData): Promise<void> {
   const { id, actor } = await organizationOf(formData);
-  const tagIds = formData
-    .getAll("tagIds")
-    .filter((item): item is string => typeof item === "string" && item !== "");
+  const tagIds = formIds(formData, "tagIds");
   await setOrganizationTagsAs(actor, id, tagIds);
   done(id);
 }

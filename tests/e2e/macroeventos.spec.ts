@@ -2,21 +2,21 @@ import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { event } from "@/modules/events/schema";
-import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { seedEdition } from "../factories";
 import { sinViolaciones } from "./axe";
 import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberPerson } from "./identities";
+import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 test("mesa, GT y evaluación del macroevento desde una ficha", async ({ page }) => {
   const db = getDb();
   const [macro] = await db.select().from(event).where(eq(event.slug, "enfemenino"));
-  const [member] = await db.select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!macro || !member) throw new Error("Faltan datos sintéticos");
+  const member = await memberPerson();
+  if (!macro) throw new Error("Faltan datos sintéticos");
   await seedEdition(macro.id, "equipo-prueba", "Edición del equipo de prueba", {
     startsAt: new Date(`${withinTermInput()}-05:00`),
   });
@@ -96,9 +96,7 @@ test("catálogos por macroevento y acceso reservado a ADMIN", async ({ page, bro
     await page.goto(`/admin/macroeventos/${slug}`);
     await expect(page.getByRole("heading", { level: 3 })).toHaveCount(count);
   }
-  const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  const memberPage = await context.newPage();
+  const memberPage = await openAs(browser, "member");
   await memberPage.goto("/admin/macroeventos/inventiva");
   await expect(memberPage).toHaveURL(/\/app$/);
-  await context.close();
 });

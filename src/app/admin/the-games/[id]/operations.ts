@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { formOptional, formText } from "@/app/_lib/form";
+import { formChecked, formOptional, formText } from "@/app/_lib/form";
 import {
   addAdjustmentAs,
   addPowerGrantAs,
@@ -65,7 +65,6 @@ type Operation = (
   form: FormData,
 ) => Promise<ReturnNotice> | Promise<ReturnNotice | undefined> | Promise<void>;
 
-const checked = (form: FormData, name: string) => form.get(name) === "on";
 const nullable = (form: FormData, name: string) => formOptional(form, name) ?? null;
 const numeric = (form: FormData, name: string) => Number(formText(form, name));
 const idOf = (form: FormData, name: string) => cuid.parse(formText(form, name));
@@ -100,7 +99,7 @@ async function editMatchups(
   edit(chosen, rows);
   const result = await saveRotationMatchupsAs(actor, id, rotationId, {
     matchups: rows.map(({ baseId, teamAId, teamBId }) => ({ baseId, teamAId, teamBId })),
-    confirmWarnings: checked(form, "confirmWarnings"),
+    confirmWarnings: formChecked(form, "confirmWarnings"),
   });
   if (result.saved) return;
   const issues = result.report.errors.length ? result.report.errors : result.newWarnings;
@@ -114,9 +113,9 @@ export const OPERATIONS = {
       firstDayOn: nullable(form, "firstDayOn"),
       secondDayOn: nullable(form, "secondDayOn"),
       registrationFormId: nullable(form, "registrationFormId"),
-      bettingEnabled: checked(form, "bettingEnabled"),
+      bettingEnabled: formChecked(form, "bettingEnabled"),
       startingCredits: formText(form, "startingCredits") ? numeric(form, "startingCredits") : null,
-      allowSelfBet: checked(form, "allowSelfBet"),
+      allowSelfBet: formChecked(form, "allowSelfBet"),
     });
   },
   status: async (actor, id, form) => {
@@ -298,7 +297,7 @@ export const OPERATIONS = {
       teamId: formText(form, "teamId"),
       power: z.enum(POWER_TYPES).parse(formText(form, "power")),
       day: numeric(form, "day"),
-      delivered: checked(form, "delivered"),
+      delivered: formChecked(form, "delivered"),
     });
   },
   // Repetir la orden no cambia nada: solo se entregan las que faltaban.

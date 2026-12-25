@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   getCompetition,
   getLiveRotations,
@@ -14,41 +13,20 @@ import {
   listStaff,
   listTeams,
 } from "@/modules/competition";
-import { createEdition } from "@/modules/events/domain/editions";
-import { createEvent } from "@/modules/events/domain/events";
 import { eventEdition } from "@/modules/events/schema";
 import { person } from "@/modules/people/schema";
 import { seedTheGames, THE_GAMES_REHEARSAL_SLUG } from "../../scripts/lib/seed-the-games";
 import { prepareTheGamesRehearsal, RehearsalError } from "../../scripts/lib/the-games-ensayo";
-import { seedMember, seedPermission } from "../factories";
+import { seedEdition, seedEvent, seedMember, seedPermission } from "../factories";
 import { truncateAll } from "./db";
 
 // El ensayo sintético de The Games que siembra `npm run db:seed` (desarrollo y staging).
 
 async function seedPrueba(): Promise<void> {
-  const evento = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEvent(ctx, {
-      slug: "dias-eafit",
-      name: "Días EAFIT",
-      summary: "",
-      description: "",
-      audience: "PUBLIC",
-      publicationStatus: "PUBLISHED",
-      sortOrder: 1,
-    }),
-  );
-  await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEdition(ctx, {
-      eventId: evento.id,
-      slug: "prueba",
-      name: "Edición de prueba",
-      description: "",
-      startsAt: new Date("2026-10-01T18:00:00Z"),
-      location: "",
-      publicationStatus: "DRAFT",
-      committeeIds: [],
-    }),
-  );
+  const eventId = await seedEvent("dias-eafit", "Días EAFIT", { publicationStatus: "PUBLISHED" });
+  await seedEdition(eventId, "prueba", "Edición de prueba", {
+    startsAt: new Date("2026-10-01T18:00:00Z"),
+  });
   await seedMember("oe.demo.admin@eafit.edu.co");
   for (const index of ["01", "02", "03"]) await seedMember(`oe.demo.${index}@eafit.edu.co`);
 }
@@ -108,17 +86,7 @@ describe("ensayo sintético de The Games", () => {
   });
 
   it("en producción: crea la edición 2026 en borrador y el ensayo, con el ADMIN como juez", async () => {
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createEvent(ctx, {
-        slug: "dias-eafit",
-        name: "Días EAFIT",
-        summary: "",
-        description: "",
-        audience: "PUBLIC",
-        publicationStatus: "PUBLISHED",
-        sortOrder: 1,
-      }),
-    );
+    await seedEvent("dias-eafit", "Días EAFIT", { publicationStatus: "PUBLISHED" });
     const adminId = await seedMember("admin.real@eafit.edu.co");
     await seedPermission(adminId, "ADMIN");
     const plainId = await seedMember("sin.permiso@eafit.edu.co");

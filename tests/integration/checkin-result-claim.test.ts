@@ -13,50 +13,29 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { memberActor } from "../factories/actor";
 import { elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
 
 // El `r` de la dirección de `/a/[publicId]` (ADR-120): la action redirige con él recién escrita la
 // asistencia, pero cualquiera con sesión lo puede escribir a mano. Un resultado que anuncia un
 // registro vale solo con la fila que lo respalda; sin ella no pinta nada y decide la fila. Esta
-// matriz fija, por cada resultado de éxito y cada estado de la asistencia, qué texto sale, con qué
-// marca y si lleva el sello, antes de juntar las dos listas que la página tenía de esos resultados
-// (DT-312, inciso 6). La pantalla se monta entera contra Postgres; solo se reemplaza quién tiene la
-// sesión.
+// matriz dice, por cada resultado de éxito y cada estado de la asistencia, qué texto sale, con qué
+// marca y si lleva el sello. La pantalla se monta entera contra Postgres; solo se reemplaza quién
+// tiene la sesión.
 
 const db = () => getDb();
 
-let session = { personId: "" };
+let signedIn = "";
 
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
+vi.mock("next/font/local", () => import("../helpers/next"));
+vi.mock("next/headers", () => import("../helpers/next"));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
+vi.mock("@/modules/identity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/identity")>()),
+  requireActor: async () => memberActor(signedIn),
 }));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    requireActor: () =>
-      Promise.resolve({
-        personId: session.personId,
-        sessionId: "sesion-test",
-        email: "miembro@test.dev",
-        name: "Miembro Sintético",
-        firstName: "Miembro",
-        membershipStatus: "ACTIVE",
-        permissions: [],
-        otpVerifiedAt: new Date(),
-        sessionLastSeenAt: new Date(),
-      }),
-  };
-});
 
 const { default: CheckInPage } = await import("@/app/a/[publicId]/page");
 
@@ -101,7 +80,7 @@ async function seedClaim(existing: Existing): Promise<string> {
   if (existing) {
     await seedCheckIn(row.id, personId, existing, { source: "SELF_QR" });
   }
-  session = { personId };
+  signedIn = personId;
   return row.publicId;
 }
 
@@ -139,7 +118,7 @@ describe("el resultado que trae la dirección de un check-in", () => {
       .update(checkIn)
       .set({ status, attendanceExtent, attendanceList })
       .where(eq(checkIn.id, checkInId));
-    session = { personId };
+    signedIn = personId;
     const tree = await CheckInPage({
       params: Promise.resolve({ publicId: assembly.publicId }),
       searchParams: Promise.resolve({ r: "registrado" }),

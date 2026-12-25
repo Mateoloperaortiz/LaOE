@@ -9,7 +9,7 @@ import {
   notificationRequestedSchema,
 } from "@/domain-events/comms";
 import { occasionClosed } from "@/domain-events/participation";
-import { saveSubscriptionAs, setPushSenderForTests } from "@/modules/comms";
+import { setPushSenderForTests } from "@/modules/comms";
 import {
   closeOccasionAs,
   createSurveyInvites,
@@ -25,8 +25,9 @@ import {
   seedPeople,
   seedTerm,
 } from "../factories";
+import { fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { holdTransaction, waitingOn } from "../helpers/locks";
-import { drainOutbox } from "../helpers/outbox";
+import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
@@ -35,11 +36,7 @@ import { truncateAll } from "./db";
 // invitación se confirmaba y su aviso no llegaba a encolarse, el reintento la encontraba hecha y la
 // saltaba: la persona se quedaba sin encuesta, sin error y con el evento «procesado».
 
-const MINUTE = 60_000;
 const db = () => getDb();
-/** El instante en que el poller ya reintenta un primer fallo: un minuto después (ADR-012). */
-const afterBackoff = () => new Date(Date.now() + 2 * MINUTE);
-const endpointOf = (name: string) => `https://fcm.googleapis.com/fcm/send/${name}`;
 const tokenOf = (url: string) => url.replace("/app/encuesta/", "");
 const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
 
@@ -118,12 +115,8 @@ describe("las invitaciones a la encuesta toleran el reintento", () => {
     const people = new Map<string, string>();
     for (const name of names) {
       const personId = await seedMember(`${name}.reintento@eafit.edu.co`);
-      people.set(endpointOf(name), personId);
-      await saveSubscriptionAs(
-        { personId, ip: null },
-        { endpoint: endpointOf(name), keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) } },
-        null,
-      );
+      people.set(fcmEndpoint(name), personId);
+      await subscribeDevice(personId, fcmEndpoint(name));
     }
     const occasionId = await closedOccasionWithSurvey(termId);
     for (const personId of people.values()) {

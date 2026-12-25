@@ -21,7 +21,6 @@ import {
 } from "@/modules/finance/domain/commands";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { person } from "@/modules/people/schema";
-import { outbox } from "@/modules/system/schema";
 import { t, tLabels } from "@/shared/copy";
 import {
   recordVpFinanceApprovalDate,
@@ -31,6 +30,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const now = new Date("2026-09-13T15:00:00Z");
@@ -205,10 +205,7 @@ describe("avales de la VP Financiera", () => {
       { decision: "REJECTED", note: "Saldo insuficiente" },
       now,
     );
-    const notices = await getDb()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "notification.requested"));
+    const notices = await outboxRows("notification.requested");
     expect(notices.map((n) => n.payload)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ recipients: [{ personId: f.vp.personId }] }),

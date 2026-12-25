@@ -6,37 +6,33 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
-import { requireAdminForAction } from "@/app/admin/_kit/admin-action";
+import { formChecked, idSchema } from "@/app/_lib/form";
+import { requireAdminActor } from "@/modules/identity";
 import { adjustRequirementAs, recomputeCommitteeAssembly } from "@/modules/participation";
 
 // Ajuste individual del requisito de asambleas (ADR-024, ADR-035): ADMIN con motivo.
 
 const schema = z.object({
-  termId: z.string().regex(/^[a-z0-9-]+$/),
-  personId: z.string().regex(/^[a-z0-9-]+$/),
+  termId: idSchema,
+  personId: idSchema,
   requiredOrdinary: z.coerce.number().int().min(0).max(10),
   requiresBoardElection: z.boolean(),
   requiresRunoff: z.boolean(),
   reason: z.string().trim().max(500),
 });
 
-function checked(formData: FormData, name: string): boolean {
-  const value = formData.get(name);
-  return value === "on" || value === "true";
-}
-
 export async function adjustRequirementAction(formData: FormData): Promise<void> {
   const parsed = schema.safeParse({
     termId: formData.get("termId"),
     personId: formData.get("personId"),
     requiredOrdinary: formData.get("requiredOrdinary"),
-    requiresBoardElection: checked(formData, "requiresBoardElection"),
-    requiresRunoff: checked(formData, "requiresRunoff"),
+    requiresBoardElection: formChecked(formData, "requiresBoardElection"),
+    requiresRunoff: formChecked(formData, "requiresRunoff"),
     reason: formData.get("reason"),
   });
   const termId = typeof formData.get("termId") === "string" ? String(formData.get("termId")) : "";
   const back = `/admin/asambleas?termId=${encodeURIComponent(termId)}`;
-  const actor = await requireAdminForAction(back);
+  const actor = await requireAdminActor(back);
   if (!parsed.success) {
     redirect(`${back}&error=${encodeURIComponent("T-260")}`);
   }
@@ -53,8 +49,8 @@ export async function adjustRequirementAction(formData: FormData): Promise<void>
 
 // Representación por comité (ADR-060): dato derivado; ADMIN puede recalcularlo a pedido.
 const recomputeSchema = z.object({
-  occasionId: z.string().regex(/^[a-z0-9-]+$/),
-  termId: z.string().regex(/^[a-z0-9-]+$/),
+  occasionId: idSchema,
+  termId: idSchema,
 });
 
 export async function recomputeRepresentationAction(formData: FormData): Promise<void> {
@@ -63,7 +59,7 @@ export async function recomputeRepresentationAction(formData: FormData): Promise
     termId: formData.get("termId"),
   });
   const back = `/admin/asambleas?termId=${encodeURIComponent(parsed.success ? parsed.data.termId : "")}`;
-  await requireAdminForAction(back);
+  await requireAdminActor(back);
   if (!parsed.success) {
     redirect(`${back}&error=${encodeURIComponent("T-260")}`);
   }

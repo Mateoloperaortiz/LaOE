@@ -5,14 +5,14 @@ import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
+import { actorContext, requireStepUp } from "@/app/_lib/actor";
+import { idSchema } from "@/app/_lib/form";
 import { getEnv } from "@/env";
 import {
   assertBoard,
   ForbiddenError,
-  getActor,
-  hasRecentStepUp,
   issueAccessGrantAs,
+  requireSignedIn,
 } from "@/modules/identity";
 import { t } from "@/shared/copy";
 import type { IssueGrantState } from "./acceso-state";
@@ -22,7 +22,7 @@ import type { IssueGrantState } from "./acceso-state";
 // no se guarda, no pasa por `message` y no vuelve a mostrarse.
 
 const inputSchema = z.object({
-  personId: z.string().regex(/^[a-z0-9-]+$/),
+  personId: idSchema,
   kind: z.enum(["ACTIVATION", "RECOVERY"]),
 });
 
@@ -35,10 +35,7 @@ export async function issueGrantAction(
     kind: formData.get("kind"),
   });
   const returnTo = z.string().safeParse(formData.get("returnTo")).data ?? "/admin/personas";
-  const actor = await getActor();
-  if (!actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(returnTo)}`);
-  }
+  const actor = await requireSignedIn(returnTo);
   try {
     assertBoard(actor);
   } catch (error) {
@@ -47,9 +44,7 @@ export async function issueGrantAction(
     }
     throw error;
   }
-  if (!hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(returnTo)}`);
-  }
+  requireStepUp(actor, returnTo);
   if (!parsed.success) {
     return { personId: null, url: null, qrSvg: null, expiresAt: null, error: t("T-2127") };
   }

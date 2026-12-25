@@ -26,15 +26,15 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const auth = vi.hoisted(() => ({ member: "", sessionId: "" }));
-vi.mock("@/modules/identity", async (original) => ({
-  ...(await original<typeof import("@/modules/identity")>()),
+vi.mock("@/modules/identity/current", () => ({
   getActor: async () =>
     auth.member ? { personId: auth.member, access: "MEMBER", sessionId: auth.sessionId } : null,
 }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/headers", () => import("../helpers/next"));
 
 const url = "http://localhost/api/mobile/sports";
 const score: SportScore = { home: 21, away: 15, period: "Set 3", homeSets: 2, awaySets: 1 };
@@ -104,9 +104,7 @@ describe("partidos de los equipos de la OE", () => {
     const delivery = await getSportMatchDelivery(id);
     expect(delivery.followerIds).toEqual([bob]);
     expect(delivery.match).toMatchObject({ status: "final", score, mine: false, following: false });
-    expect(
-      await getDb().select().from(outbox).where(eq(outbox.eventType, "sports.match-updated")),
-    ).toHaveLength(3);
+    expect(await outboxRows("sports.match-updated")).toHaveLength(3);
     auth.member = bob;
     expect((await post(id, "unfollow", 0)).status).toBe(200);
     expect((await getSportMatchDelivery(id)).followerIds).toEqual([]);

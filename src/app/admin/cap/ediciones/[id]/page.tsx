@@ -12,7 +12,7 @@ import {
   templateQuestions,
 } from "@/modules/permanence";
 import { tList } from "@/shared/copy";
-import { formatDate, formatDateTime, todayKey } from "@/shared/lib/dates";
+import { formatDateTime, formatDay, todayKey } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
@@ -58,10 +58,7 @@ function Handovers({
               </span>
               <Badge tone={item.entry ? "exito" : "aviso"}>
                 {item.entry
-                  ? textos[6].replace(
-                      "{fecha}",
-                      formatDate(new Date(`${item.entry.occurredOn}T12:00:00Z`)),
-                    )
+                  ? textos[6].replace("{fecha}", formatDay(item.entry.occurredOn))
                   : textos[7]}
               </Badge>
             </li>

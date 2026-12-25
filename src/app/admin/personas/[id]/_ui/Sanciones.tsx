@@ -2,7 +2,7 @@ import type { SanctionView } from "@/modules/people";
 import { Bloque } from "@/shared/admin-kit/AdminFields";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { civilDate } from "../../_ui/civil-date";
+import { formatDay } from "@/shared/lib/dates";
 
 /**
  * La ficha solo muestra las sanciones: se registran, avalan y anulan desde «Faltas» y «Avales»
@@ -23,7 +23,7 @@ export function Sanciones({ sanctions }: { sanctions: SanctionView[] }) {
                 {item.stateLabel}
               </Insignia>
               <span className="font-semibold">{item.kindLabel}</span>
-              <span className="text-tinta-suave">{civilDate(item.occurredOn)}</span>
+              <span className="text-tinta-suave">{formatDay(item.occurredOn)}</span>
               <span>· {item.cause}</span>
               {item.reference ? <span className="text-tinta-suave">· {item.reference}</span> : null}
               {item.committeeName ? (
@@ -33,7 +33,7 @@ export function Sanciones({ sanctions }: { sanctions: SanctionView[] }) {
                 <span className="text-tinta-suave">
                   ·{" "}
                   {t("T-3218", {
-                    fecha: civilDate(item.suspendedUntil),
+                    fecha: formatDay(item.suspendedUntil),
                   })}
                 </span>
               ) : null}

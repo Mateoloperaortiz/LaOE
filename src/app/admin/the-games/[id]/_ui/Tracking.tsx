@@ -3,7 +3,8 @@ import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { ColumnHeads, Section } from "./shared";
+import { HeadCells } from "../../../_kit/table";
+import { Section } from "./shared";
 
 // El seguimiento del registro (ADR-105): qué bases ya registraron la rotación en curso, qué resultados
 // se deben y quién se demora más en cada jornada. Solo lee; el líder y el calificador van solo por
@@ -103,7 +104,7 @@ function Delays({ tracker }: { tracker: RecordingTracker }) {
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b border-borde text-left">
-            <ColumnHeads columns={tList("T-3192")} className="px-2 py-1 font-semibold" />
+            <HeadCells columns={tList("T-3192")} look="dense" />
           </tr>
         </thead>
         <tbody>

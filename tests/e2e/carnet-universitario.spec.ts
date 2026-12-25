@@ -1,20 +1,16 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { E2E_MEMBER_EMAIL, memberPerson } from "./identities";
 
 // El carnet universitario (ADR-150, ADR-191): mientras falte, «Hoy» lo pide en «Te toca»; se
 // completa en Ajustes con cuatro pares hexadecimales y el pendiente desaparece.
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
-
-test.afterEach(async () => {
-  await closeDb();
-});
 
 test("«Hoy» pide el carnet, Ajustes lo guarda normalizado y el pendiente desaparece", async ({
   page,
@@ -27,7 +23,7 @@ test("«Hoy» pide el carnet, Ajustes lo guarda normalizado y el pendiente desap
   expect(vaciado).toHaveLength(1);
 
   const [, teToca] = tList("T-4890");
-  const carnet = tList("T-4891")[6] ?? "";
+  const carnet = tList("T-4891")[6];
   await page.goto("/app");
   const pendientes = page.getByRole("region", { name: teToca, exact: true });
   const enlace = pendientes.getByRole("link", { name: carnet, exact: true });
@@ -53,10 +49,7 @@ test("«Hoy» pide el carnet, Ajustes lo guarda normalizado y el pendiente desap
   await expect(campo).toHaveValue("0A 1B 2C 3D");
   await sinViolaciones(page);
 
-  const [guardado] = await getDb()
-    .select({ cardUid: person.cardUid })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
+  const guardado = await memberPerson();
   expect(guardado?.cardUid).toBe("0A 1B 2C 3D");
 
   await page.goto("/app");

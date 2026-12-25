@@ -1,7 +1,7 @@
 import { expect, test as setup } from "@playwright/test";
 import { t } from "@/shared/copy";
 import { saveBaseline } from "./database";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL, E2E_PASSWORD } from "./global-setup";
+import { E2E_EMAIL, E2E_MEMBER_EMAIL, E2E_PASSWORD } from "./identities";
 import { drenarOutbox } from "./outbox";
 
 setup.afterAll(async () => {

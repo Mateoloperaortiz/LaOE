@@ -2,6 +2,7 @@ import { z } from "zod";
 import { listEditionOptions } from "@/modules/events";
 import { findMembersByEmails } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
+import { optionsOf } from "@/shared/admin-kit/options";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -56,10 +57,7 @@ export const complianceResource: ResourceDefinition<ComplianceRow, Empty> = {
     {
       key: "filtro",
       label: tList("T-789")[0],
-      options: COMPLIANCE_FILTERS.map((value) => ({
-        value,
-        label: tLabels("T-789", COMPLIANCE_FILTERS)[value] ?? value,
-      })),
+      options: optionsOf(COMPLIANCE_FILTERS, tLabels("T-789", COMPLIANCE_FILTERS)),
     },
   ],
   schema: emptySchema,
@@ -114,10 +112,7 @@ const groupColumnLabels = tList("T-744");
 const groupFilterLabels = tList("T-745");
 const groupKindLabels = tLabels("T-725", WORK_GROUP_KINDS);
 
-const kindOptions = WORK_GROUP_KINDS.map((value) => ({
-  value,
-  label: groupKindLabels[value] ?? value,
-}));
+const kindOptions = optionsOf(WORK_GROUP_KINDS, groupKindLabels);
 
 /** Lo que llega del formulario del kit: el líder viene por correo y se resuelve al guardar. */
 const groupFormSchema = z.object({

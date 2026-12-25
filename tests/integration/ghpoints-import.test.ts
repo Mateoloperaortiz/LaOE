@@ -15,7 +15,6 @@ import { membership } from "@/modules/people/schema";
 import { computePerson, loadPeopleFacts, loadTermFacts } from "@/modules/permanence";
 import { referenceGeneralRules } from "@/modules/permanence/domain/templates";
 import { permanenceRule, workGroupMembership } from "@/modules/permanence/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { applyGhImport, previewGhImport } from "../../scripts/lib/ghpoints-db";
 import { GhImportError, type GhManifest, ghManifestSchema } from "../../scripts/lib/ghpoints-plan";
 import {
@@ -27,6 +26,7 @@ import {
   seedTerm,
 } from "../factories";
 import { warmPool } from "../helpers/pool";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 let termId: string, actorId: string, personId: string, m: GhManifest;
@@ -133,10 +133,7 @@ describe("importación administrativa de GH Points", () => {
       attendanceExtent: "FULL",
       attendanceList: null,
     });
-    const audit = await getDb()
-      .select()
-      .from(auditLog)
-      .where(eq(auditLog.action, "checkin.imported"));
+    const audit = await auditRows("checkin.imported");
     expect(audit.map((row) => row.after)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -176,17 +173,11 @@ describe("importación administrativa de GH Points", () => {
         }),
       ]),
     );
-    const events = await getDb()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "checkin.approved"));
+    const events = await outboxRows("checkin.approved");
     expect(events.map((row) => row.payload)).toEqual([
       expect.objectContaining({ personId: otherId, kind: "ASSEMBLY", source: "IMPORT", points: 0 }),
     ]);
-    const partials = await getDb()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "checkin.partial"));
+    const partials = await outboxRows("checkin.partial");
     expect(partials.map((row) => row.payload)).toEqual([
       expect.objectContaining({ personId, attendanceExtent: "PARTIAL", attendanceList: "SECOND" }),
     ]);
@@ -255,10 +246,7 @@ describe("importación administrativa de GH Points", () => {
         points: 0,
         status: "CLOSED",
       });
-    const audit = await getDb()
-      .select()
-      .from(auditLog)
-      .where(eq(auditLog.action, "checkin.imported"));
+    const audit = await auditRows("checkin.imported");
     expect(audit).toHaveLength(3);
     expect(audit.map((a) => (a.after as { sourceSheet: string }).sourceSheet).sort()).toEqual([
       "Hoja 1",
@@ -266,10 +254,7 @@ describe("importación administrativa de GH Points", () => {
       "Hoja 3",
     ]);
     for (const a of audit) expect(a.after).toMatchObject({ sourceRow: 7 });
-    const events = await getDb()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "checkin.approved"));
+    const events = await outboxRows("checkin.approved");
     expect(events).toHaveLength(3);
     for (const e of events)
       expect(e.payload).toMatchObject({ kind: "ASSEMBLY", source: "IMPORT", points: 0 });

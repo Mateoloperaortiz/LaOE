@@ -3,12 +3,11 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { actorContext, requireStepUp } from "@/app/_lib/actor";
+import { formText, idSchema } from "@/app/_lib/form";
 import { safeBack, withQuery } from "@/app/_lib/search";
-import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
+import { requireAdminActor } from "@/modules/identity";
 import {
   cancelChallengeAs,
   challengeInputSchema,
@@ -22,8 +21,6 @@ import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 
 // Acciones del editor de retos (ADR-067): solo ADMIN. Cancelar un reto con premios entregados exige
 // step-up (T-2515).
-
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
 /** Un `datetime-local` se escribe en hora de Colombia; el servidor corre en UTC. */
 function bogotaInstant(formData: FormData, name: string): Date | string {
@@ -106,8 +103,8 @@ export async function cancelChallengeAction(formData: FormData): Promise<void> {
   const { id, back } = challengeTarget(formData);
   const actor = await requireAdminActor(withQuery(back, { accion: "cancelar" }));
   const reason = formText(formData, "reason");
-  if ((await hasGrantedRewards(id)) && !hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(withQuery(back, { accion: "cancelar" }))}`);
+  if (await hasGrantedRewards(id)) {
+    requireStepUp(actor, withQuery(back, { accion: "cancelar" }));
   }
   try {
     await cancelChallengeAs(await actorContext(actor), id, reason);

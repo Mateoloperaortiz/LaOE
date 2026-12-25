@@ -1,8 +1,7 @@
 import { expect } from "@playwright/test";
-import { inArray, like } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { inArray } from "drizzle-orm";
+import { getDb } from "@/db/client";
 import { task } from "@/modules/crm/schema";
-import { savedView } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { seedTask } from "../factories";
 import { sinViolaciones } from "./axe";
@@ -16,13 +15,6 @@ const [vistasLabel, , nombreVista, compartirVista, guardarLabel] = tList("T-4930
 const [, , verVistaPrevia] = tList("T-4935");
 const [confirmar] = tList("T-4940");
 
-test.afterAll(async () => {
-  const db = getDb();
-  await db.delete(savedView).where(like(savedView.name, "e2e-Vistas%"));
-  await db.delete(task).where(like(task.title, "e2e-Lote%"));
-  await closeDb();
-});
-
 test("una vista se guarda con sus filtros, se comparte y queda marcada al abrirla", async ({
   page,
 }) => {
@@ -34,7 +26,7 @@ test("una vista se guarda con sus filtros, se comparte y queda marcada al abrirl
   await menu.getByRole("button", { name: guardarLabel, exact: true }).click();
   await expect(page).toHaveURL(/vista=guardada/);
   await expect(page.getByText(t("T-4931"), { exact: true })).toBeVisible();
-  await expect(page.locator(".admin-views summary")).toContainText(vistasLabel ?? "");
+  await expect(page.locator(".admin-views summary")).toContainText(vistasLabel);
 
   await page.goto("/admin/tareas");
   await page.locator(".admin-views summary").click();

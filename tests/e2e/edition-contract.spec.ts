@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { event } from "@/modules/events/schema";
 import { CONTRACT_FILE_SLOTS, listContracts } from "@/modules/finance";
-import { appointment, person } from "@/modules/people/schema";
+import { appointment } from "@/modules/people/schema";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tLabels, tList } from "@/shared/copy";
 import {
@@ -18,7 +18,8 @@ import {
   seedTerm,
 } from "../factories";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberPerson } from "./identities";
+import { signInAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/member.json", viewport: { width: 390, height: 844 } });
 
@@ -27,11 +28,7 @@ test("Finanzas de una edición presenta tres PDF y Presidencia registra su firma
   browser,
 }) => {
   test.slow();
-  const [owner] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!owner) throw new Error("Falta el miembro de prueba");
+  const owner = await memberPerson();
   const [known] = await getDb()
     .select({ id: event.id })
     .from(event)
@@ -52,7 +49,6 @@ test("Finanzas de una edición presenta tres PDF y Presidencia registra su firma
   const title = "Alquiler de sonido de la edición";
   const fields = tList("T-5171");
   const labels = tLabels("T-5172", CONTRACT_FILE_SLOTS);
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const cleanup: string[] = [];
   try {
     await page.goto(`/app/macroeventos/${editionId}/contratos`);
@@ -73,11 +69,7 @@ test("Finanzas de una edición presenta tres PDF y Presidencia registra su firma
     if (!row) throw new Error("Falta el expediente");
     for (const slot of CONTRACT_FILE_SLOTS)
       cleanup.push(`contracts/files/${row.id}/${slot}/${row.files[slot].digest}`);
-    const board = await context.newPage();
-    await board.goto("/ingresar?next=%2Fadmin%2Favales");
-    await board.getByLabel(t("T-042")).fill(email);
-    await board.getByLabel(t("T-2094"), { exact: true }).fill(password);
-    await board.getByRole("button", { name: t("T-2095"), exact: true }).click();
+    const board = await signInAs(browser, { email, password }, "/admin/avales");
     await board.getByRole("link", { name: title }).click();
     for (const slot of CONTRACT_FILE_SLOTS) {
       const link = board.getByRole("link", { name: `${labels[slot]} · ${slot}.pdf`, exact: true });
@@ -98,7 +90,6 @@ test("Finanzas de una edición presenta tres PDF y Presidencia registra su firma
       (await page.request.get(`/api/contratos/${row.id}/legal`, { maxRedirects: 0 })).status(),
     ).toBe(404);
   } finally {
-    await context.close();
     await Promise.all(cleanup.map((key) => deleteObject(key)));
   }
 });

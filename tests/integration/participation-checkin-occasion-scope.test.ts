@@ -3,10 +3,10 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { balanceFor, decideCheckInAs, decideManyAs } from "@/modules/participation";
 import { checkIn, occasion } from "@/modules/participation/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
 import { holdTransaction, whileHeld } from "../helpers/locks";
+import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // DT-146 inciso (b), ADR-122: la consola de una ocasión decide las asistencias de esa ocasión. El
@@ -51,15 +51,6 @@ function holdOccasion(occasionId: string) {
   });
 }
 
-/** Lo que una decisión deja además de la fila: su auditoría y sus eventos. */
-async function written(): Promise<{ audits: number; events: number }> {
-  const db = getDb();
-  return {
-    audits: (await db.select({ id: auditLog.id }).from(auditLog)).length,
-    events: (await db.select({ id: outbox.id }).from(outbox)).length,
-  };
-}
-
 describe("decidir una asistencia desde la consola de su ocasión", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -67,7 +58,7 @@ describe("decidir una asistencia desde la consola de su ocasión", () => {
   it("aprobar desde una ocasión la asistencia pendiente de otra responde como si no existiera y no escribe nada", async () => {
     const f = await setup();
     const checkInId = await seedCheckIn(f.other.id, f.personId, "PENDING");
-    const before = await written();
+    const before = await writtenRows();
 
     await expect(
       decideCheckInAs(f.admin, {
@@ -80,13 +71,13 @@ describe("decidir una asistencia desde la consola de su ocasión", () => {
 
     expect(await statusOf(checkInId)).toBe("PENDING");
     expect(await balanceFor(f.personId, f.termId)).toBe(0);
-    expect(await written()).toEqual(before);
+    expect(await writtenRows()).toEqual(before);
   });
 
   it("anular desde una ocasión la asistencia aprobada de otra tampoco entra", async () => {
     const f = await setup();
     const checkInId = await seedCheckIn(f.other.id, f.personId, "APPROVED");
-    const before = await written();
+    const before = await writtenRows();
 
     await expect(
       decideCheckInAs(f.admin, {
@@ -99,7 +90,7 @@ describe("decidir una asistencia desde la consola de su ocasión", () => {
     ).rejects.toThrow(t("T-032"));
 
     expect(await statusOf(checkInId)).toBe("APPROVED");
-    expect(await written()).toEqual(before);
+    expect(await writtenRows()).toEqual(before);
   });
 
   it("sin la ocasión de la página no hay decisión", async () => {
@@ -155,7 +146,7 @@ describe("decidir una asistencia desde la consola de su ocasión", () => {
     const ownerId = await seedMember("miembro.propio.alcance@eafit.edu.co");
     const own = await seedCheckIn(f.page.id, ownerId, "PENDING");
     const foreign = await seedCheckIn(f.other.id, f.personId, "PENDING");
-    const before = await written();
+    const before = await writtenRows();
 
     for (const list of [[foreign], [own, foreign]]) {
       await expect(decideManyAs(f.admin, f.page.id, list, "APPROVE")).rejects.toThrow(t("T-032"));
@@ -165,7 +156,7 @@ describe("decidir una asistencia desde la consola de su ocasión", () => {
     expect(await statusOf(foreign)).toBe("PENDING");
     expect(await balanceFor(ownerId, f.termId)).toBe(0);
     expect(await balanceFor(f.personId, f.termId)).toBe(0);
-    expect(await written()).toEqual(before);
+    expect(await writtenRows()).toEqual(before);
   });
 
   it("«Aprobar todos» con una asistencia de otra ocasión no toma nada de la otra: responde sin esperar a quien la retiene", async () => {

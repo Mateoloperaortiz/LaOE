@@ -1,6 +1,7 @@
 import { t, tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
-import { LabeledField, PanelForm, ReasonField } from "../../_kit/PanelForm";
+import { LabeledField, ReasonField } from "../../_kit/fields";
+import { PanelForm } from "../../_kit/PanelForm";
 import { adjustAction, reverseAction } from "../actions";
 import type { Entry } from "./EntriesTable";
 import type { Term } from "./Filters";
@@ -19,12 +20,7 @@ export function AdjustPanel({
 }) {
   const [personLabel, semester, points, reason] = tList("T-626");
   return (
-    <PanelForm
-      title={t("T-625")}
-      closeHref={back}
-      action={adjustAction}
-      submit={{ label: t("T-253"), look: "primario" }}
-    >
+    <PanelForm title={t("T-625")} closeHref={back} action={adjustAction}>
       <input type="hidden" name="personId" value={person.id} />
       <input type="hidden" name="back" value={back} />
       <div className="flex flex-col gap-1">
@@ -55,12 +51,7 @@ export function AdjustPanel({
 
 export function ReversePanel({ entry, name, back }: { entry: Entry; name: string; back: string }) {
   return (
-    <PanelForm
-      title={t("T-630")}
-      closeHref={back}
-      action={reverseAction}
-      submit={{ label: t("T-630"), look: "calido" }}
-    >
+    <PanelForm title={t("T-630")} closeHref={back} action={reverseAction} submit={t("T-630")} warm>
       <input type="hidden" name="entryId" value={entry.id} />
       <input type="hidden" name="back" value={back} />
       <p>{t("T-631", { puntos: entry.points, nombre: name, motivo: entry.reason })}</p>

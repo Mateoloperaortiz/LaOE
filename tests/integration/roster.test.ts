@@ -7,7 +7,6 @@ import {
   decideCandidacyAs,
   endMembershipAs,
   lockMembershipCycle,
-  recordSanctionAs,
   requestCandidacyAs,
   setProbationAs,
 } from "@/modules/people";
@@ -49,6 +48,7 @@ import {
   seedTerm,
 } from "../factories";
 import { copyPattern, itemPattern } from "../helpers/copy";
+import { putOnProbation, suspendMember } from "../helpers/gh";
 import { holdTransaction, waitingOn } from "../helpers/locks";
 import { truncateAll } from "./db";
 
@@ -367,11 +367,8 @@ describe("importación del roster", () => {
     expect(data?.committeesByTerm[0]?.items[0]?.leftAt).toBeInstanceOf(Date);
   });
 
-  // ADR-118 por el roster: los comités se cambian solo a quien queda con membresía vigente. La fila
-  // de alguien de baja conserva su estado y el resto del archivo se aplica.
-  async function rosterConBaja(endReason: "EXPULSION" | "RESIGNATION", code = currentTermCode()) {
-    const termId = await seedTerm();
-    await seedTerm(code);
+  /** Ana en A3 y Juan en PIXEL, activos y nacidos de una importación ya aplicada. */
+  async function importAnaAndJuan(termId: string, code: string) {
     await Promise.all(["a3", "pixel"].map((slug) => seedCommittee(slug)));
     const adminId = await seedMember("admin@eafit.edu.co");
     const base = await preview(
@@ -383,15 +380,19 @@ describe("importación del roster", () => {
       ]),
     );
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
-    const idOf = async (email: string) => {
-      const [row] = await db()
-        .select({ id: person.id })
-        .from(person)
-        .where(eq(person.email, email));
-      return row?.id ?? "";
+    return {
+      adminId,
+      ana: await personaDe("prueba.ana@eafit.edu.co"),
+      juan: await personaDe("prueba.juan@eafit.edu.co"),
     };
-    const ana = await idOf("prueba.ana@eafit.edu.co");
-    const juan = await idOf("prueba.juan@eafit.edu.co");
+  }
+
+  // ADR-118 por el roster: los comités se cambian solo a quien queda con membresía vigente. La fila
+  // de alguien de baja conserva su estado y el resto del archivo se aplica.
+  async function rosterConBaja(endReason: "EXPULSION" | "RESIGNATION", code = currentTermCode()) {
+    const termId = await seedTerm();
+    await seedTerm(code);
+    const { adminId, ana, juan } = await importAnaAndJuan(termId, code);
     await endMembershipAs({ personId: adminId, ip: null }, juan, {
       endReason,
       memorialConsent: false,
@@ -473,9 +474,9 @@ describe("importación del roster", () => {
     ]);
   });
 
-  // De la revisión del ciclo 15 (ADR-127): la propuesta de líder sale de la fila que se aplica. A
-  // quien sigue de baja el roster no le cambia los comités (ADR-118), y su fila proponía igual el
-  // permiso: la acción se lo concedía después del commit a quien no quedó en el comité.
+  // La propuesta de líder sale de la fila que se aplica (ADR-127): a quien sigue de baja el roster
+  // no le cambia los comités (ADR-118), y su fila tampoco propone el permiso, que la acción
+  // concedería después del commit a quien no quedó en el comité.
   it.each([
     ["fue expulsado", "Activo", "EXPULSION", []],
     ["fue expulsado", "Honorario", "EXPULSION", []],
@@ -500,11 +501,10 @@ describe("importación del roster", () => {
   });
 
   // A quién le deja escritos los comités una fila, por cómo está hoy la persona y cómo figura en el
-  // archivo: solo a quien la fila deja con membresía vigente. Es la caracterización de lo que la
-  // aplicación escribe y de lo que el diff anuncia, fijada antes de que los dos lean la misma
-  // función (`committeesToWrite`, ADR-127), y de esa misma lista sale la propuesta de líder. La
-  // persona figura siempre en A3 y de General de A3; quien hoy tiene membresía vigente ya está en
-  // A3, sin cargo.
+  // archivo: solo a quien la fila deja con membresía vigente. Lo que la aplicación escribe, lo que
+  // el diff anuncia y la propuesta de líder salen de la misma lista (`committeesToWrite`, ADR-127).
+  // La persona figura siempre en A3 y de General de A3; quien hoy tiene membresía vigente ya está
+  // en A3, sin cargo.
   type Left = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE" | "ROW_IN_ERROR";
   type Today =
     | "NOBODY"
@@ -582,6 +582,25 @@ describe("importación del roster", () => {
     return { status: row.status, committees: open.map((item) => `${item.slug}:${item.roleCode}`) };
   }
 
+  /** Juan como está hoy: sin membresía, con una vigente en su comité, o de baja por ese motivo. */
+  async function seedJuan(
+    email: string,
+    today: Exclude<Today, "NOBODY">,
+    where: { termId: string; entryTermId: string; committeeId: string },
+  ): Promise<void> {
+    const names = { firstName: "Juan", lastName: "Gómez", program: "Economía" };
+    if (today === "NO_MEMBERSHIP") {
+      await seedPerson(email, { ...names, stage: "APPLICANT" });
+    } else if (today === "ACTIVE" || today === "ON_LEAVE" || today === "HONORARY") {
+      const juan = await seedPerson(email, { ...names, stage: "MEMBER" });
+      await seedMembership(juan, where.entryTermId, today);
+      await seedCommitteeMembership(juan, where.committeeId, where.termId);
+    } else {
+      const juan = await seedPerson(email, { ...names, stage: "ALUMNI" });
+      await seedMembership(juan, where.entryTermId, "INACTIVE", { endReason: today });
+    }
+  }
+
   it.each(
     LEFT_BY_ROW.flatMap(([who, today, left]) =>
       LISTED.map(([listedAs, word]) => [who, listedAs, today, word, left[listedAs]] as const),
@@ -594,20 +613,7 @@ describe("importación del roster", () => {
     const adminId = await seedMember("admin@eafit.edu.co");
     const email = "prueba.juan@eafit.edu.co";
     if (today !== "NOBODY") {
-      const hasMembership = today !== "NO_MEMBERSHIP";
-      const inForce = IN_FORCE.includes(today);
-      const juan = await seedPerson(email, {
-        firstName: "Juan",
-        lastName: "Gómez",
-        program: "Economía",
-        stage: !hasMembership ? "APPLICANT" : inForce ? "MEMBER" : "ALUMNI",
-      });
-      if (today === "ACTIVE" || today === "ON_LEAVE" || today === "HONORARY") {
-        await seedMembership(juan, entryTermId, today);
-        await seedCommitteeMembership(juan, a3, termId);
-      } else if (today !== "NO_MEMBERSHIP") {
-        await seedMembership(juan, entryTermId, "INACTIVE", { endReason: today });
-      }
+      await seedJuan(email, today, { termId, entryTermId, committeeId: a3 });
     }
 
     const shown = await preview(
@@ -974,19 +980,7 @@ describe("importación del roster", () => {
     async function rosterWithHonorary(block: (juan: string, adminId: string) => Promise<void>) {
       const termId = await seedTerm();
       const code = currentTermCode();
-      await Promise.all(["a3", "pixel"].map((slug) => seedCommittee(slug)));
-      const adminId = await seedMember("admin@eafit.edu.co");
-      const base = await preview(
-        adminId,
-        termId,
-        csv([
-          `Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;A3;${code};Activo;`,
-          `Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Activo;`,
-        ]),
-      );
-      await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
-      const ana = await personaDe("prueba.ana@eafit.edu.co");
-      const juan = await personaDe("prueba.juan@eafit.edu.co");
+      const { adminId, ana, juan } = await importAnaAndJuan(termId, code);
       await block(juan, adminId);
       const before = await estadoYComites(juan);
       const second = await preview(
@@ -1020,10 +1014,7 @@ describe("importación del roster", () => {
     it("en periodo de prueba en el semestre vigente: es un error de esa fila y el resto del archivo se aplica", async () => {
       const result = await rosterWithHonorary(async (juan, adminId) => {
         const termId = await seedTerm();
-        await setProbationAs({ personId: adminId, ip: null }, juan, termId, {
-          probation: true,
-          reason: "Bajo desempeño el semestre pasado",
-        });
+        await putOnProbation({ personId: adminId, ip: null }, juan, termId);
       });
 
       await expectRowError(result);
@@ -1054,18 +1045,7 @@ describe("importación del roster", () => {
       const result = await rosterWithHonorary(async (juan, adminId) => {
         const termId = await seedTerm();
         await seedAppointment(adminId, termId, "VP_GH");
-        await recordSanctionAs(
-          { personId: adminId, ip: null },
-          juan,
-          {
-            termId,
-            kind: "SUSPENSION",
-            cause: "Uso indebido de la oficina, con descargos",
-            occurredOn: todayKey(),
-            suspendedUntil: todayKey(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)),
-          },
-          { by: "GH" },
-        );
+        await suspendMember({ personId: adminId, ip: null }, juan, termId);
       });
 
       await expectRowError(result);
@@ -1074,10 +1054,7 @@ describe("importación del roster", () => {
     it("de baja por renuncia y en prueba en el semestre vigente: es un error de esa fila y el roster no la reactiva", async () => {
       const result = await rosterWithHonorary(async (juan, adminId) => {
         const termId = await seedTerm();
-        await setProbationAs({ personId: adminId, ip: null }, juan, termId, {
-          probation: true,
-          reason: "Bajo desempeño el semestre pasado",
-        });
+        await putOnProbation({ personId: adminId, ip: null }, juan, termId);
         await endMembershipAs({ personId: adminId, ip: null }, juan, {
           endReason: "RESIGNATION",
           memorialConsent: false,
@@ -1092,10 +1069,7 @@ describe("importación del roster", () => {
     it("a quien fue expulsado y figura como honorario le sigue avisando que no vuelve, sin error: esa fila no pasa por el cambio de estado", async () => {
       const result = await rosterWithHonorary(async (juan, adminId) => {
         const termId = await seedTerm();
-        await setProbationAs({ personId: adminId, ip: null }, juan, termId, {
-          probation: true,
-          reason: "Bajo desempeño el semestre pasado",
-        });
+        await putOnProbation({ personId: adminId, ip: null }, juan, termId);
         await endMembershipAs({ personId: adminId, ip: null }, juan, {
           endReason: "EXPULSION",
           memorialConsent: false,

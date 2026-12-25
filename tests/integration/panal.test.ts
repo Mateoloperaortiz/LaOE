@@ -18,12 +18,12 @@ import {
 import { panalWordScore } from "@/modules/participation/panal-engine";
 import { panalGame, panalWord, pointEntry } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { seedMember, seedPerson } from "../factories";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const db = () => getDb();
@@ -35,6 +35,20 @@ async function start(personId: string) {
   return result.game;
 }
 const credits = () => db().select().from(pointEntry).where(eq(pointEntry.kind, "PANAL"));
+
+/** Encuentra palabras hasta que la que sigue, `puzzle.words[next]`, llega a Genio. */
+async function playUpToGenius(id: string, game: { id: string; day: string }) {
+  const puzzle = panalPuzzleForDay(game.day);
+  const threshold = panalPuzzleView(puzzle).geniusScore;
+  let score = 0;
+  let i = 0;
+  while (score + panalWordScore(puzzle.words[i] ?? "") < threshold) {
+    const word = puzzle.words[i++] ?? "";
+    await submit(id, game.id, word);
+    score += panalWordScore(word);
+  }
+  return { puzzle, next: i };
+}
 
 describe("Panal diario persistido", () => {
   beforeEach(async () => {
@@ -65,9 +79,7 @@ describe("Panal diario persistido", () => {
     const games = await Promise.all(Array.from({ length: 12 }, () => start(id)));
     expect(new Set(games.map((game) => game.id)).size).toBe(1);
     expect(await db().select().from(panalGame)).toHaveLength(1);
-    expect(
-      await db().select().from(auditLog).where(eq(auditLog.action, "panal.started")),
-    ).toHaveLength(1);
+    expect(await auditRows("panal.started")).toHaveLength(1);
   });
 
   it("normaliza y deduplica reintentos concurrentes, sin perder palabras de otras pestañas", async () => {
@@ -109,9 +121,7 @@ describe("Panal diario persistido", () => {
     expect(during).toBe("hizo cola");
     expect(after).toMatchObject({ status: "fulfilled", value: { ok: true, added: false } });
     expect(await db().select().from(panalWord)).toHaveLength(1);
-    expect(
-      await db().select().from(auditLog).where(eq(auditLog.action, "panal.word-found")),
-    ).toHaveLength(0);
+    expect(await auditRows("panal.word-found")).toHaveLength(0);
   });
 
   it("rechaza reglas inválidas, palabras desconocidas y partidas ajenas", async () => {
@@ -160,9 +170,7 @@ describe("Panal diario persistido", () => {
     expect(last).toMatchObject({ game: { complete: true } });
     expect(await credits()).toHaveLength(3);
     expect((await credits()).map((entry) => entry.points).sort()).toEqual([1, 2, 3]);
-    expect(
-      await db().select().from(outbox).where(eq(outbox.eventType, "panal.completed")),
-    ).toHaveLength(1);
+    expect(await outboxRows("panal.completed")).toHaveLength(1);
     await drainOutbox();
     const timeline = await db().select().from(interaction).where(eq(interaction.personId, id));
     expect(timeline.some((row) => JSON.stringify(row.metadata).includes(game.id))).toBe(true);
@@ -173,15 +181,7 @@ describe("Panal diario persistido", () => {
   it("dos palabras cruzando Genio a la vez no duplican el premio", async () => {
     const id = await seedMember("panal.concurrente@eafit.edu.co");
     const game = await start(id);
-    const puzzle = panalPuzzleForDay(game.day);
-    const threshold = panalPuzzleView(puzzle).geniusScore;
-    let score = 0;
-    let i = 0;
-    while (score + panalWordScore(puzzle.words[i] ?? "") < threshold) {
-      const word = puzzle.words[i++] ?? "";
-      await submit(id, game.id, word);
-      score += panalWordScore(word);
-    }
+    const { puzzle, next: i } = await playUpToGenius(id, game);
     await warmPool();
     const result = await Promise.all(
       puzzle.words.slice(i).map((word) => submit(id, game.id, word)),
@@ -251,15 +251,7 @@ describe("Panal diario persistido", () => {
   it("acreditar a la vez que se cierra queda en el snapshot o se rechaza sin crédito", async () => {
     const id = await seedMember("panal.cierreconcurrente@eafit.edu.co");
     const game = await start(id);
-    const puzzle = panalPuzzleForDay(game.day);
-    const threshold = panalPuzzleView(puzzle).geniusScore;
-    let score = 0;
-    let i = 0;
-    while (score + panalWordScore(puzzle.words[i] ?? "") < threshold) {
-      const word = puzzle.words[i++] ?? "";
-      await submit(id, game.id, word);
-      score += panalWordScore(word);
-    }
+    const { puzzle, next: i } = await playUpToGenius(id, game);
     const [row] = await db().select().from(panalGame).where(eq(panalGame.id, game.id));
     if (!row) throw new Error("Falta partida");
     await warmPool();

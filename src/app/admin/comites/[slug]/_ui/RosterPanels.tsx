@@ -14,8 +14,9 @@ import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { LabeledField } from "../../../_kit/fields";
 import { addMemberAction, requestRemovalAction, setRolesAction } from "../actions";
-import { CommitteePanel, Labeled, type PanelFrame } from "./CommitteePanel";
+import { CommitteePanel, type PanelFrame } from "./CommitteePanel";
 import { areaHref } from "./href";
 
 export async function RolesPanel({
@@ -57,7 +58,7 @@ export function RemovalPanel({ frame, member }: { frame: PanelFrame; member: Ros
       personId={member.personId}
     >
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2157")}</p>
-      <Labeled label={t("T-2158")}>
+      <LabeledField label={t("T-2158")}>
         <textarea
           name="reason"
           rows={4}
@@ -66,7 +67,7 @@ export function RemovalPanel({ frame, member }: { frame: PanelFrame; member: Ros
           maxLength={500}
           className={inputClass}
         />
-      </Labeled>
+      </LabeledField>
     </CommitteePanel>
   );
 }
@@ -103,7 +104,7 @@ export async function AddPanel({
         >
           <input type="hidden" name="area" value={area} />
           <input type="hidden" name="accion" value="agregar" />
-          <Labeled label={t("T-2148")}>
+          <LabeledField label={t("T-2148")}>
             <input
               name="q"
               defaultValue={q}
@@ -111,7 +112,7 @@ export async function AddPanel({
               required
               className={inputClass}
             />
-          </Labeled>
+          </LabeledField>
           <div>
             <button type="submit" className="boton-secundario">
               {t("T-2149")}

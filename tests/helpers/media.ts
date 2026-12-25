@@ -1,6 +1,9 @@
 import { randomBytes } from "node:crypto";
 import sharp from "sharp";
 import { expect } from "vitest";
+import { confirmUploadAs, getMedia, prepareUpload } from "@/modules/content";
+import { lockPersonAnonymization } from "@/modules/people";
+import { drainOutbox } from "./outbox";
 
 /** Un PNG de ruido sin comprimir: pesa lo que mide, así pasa el mínimo de bytes de un medio. */
 export async function noisePng(width: number, height: number): Promise<Buffer> {
@@ -25,4 +28,36 @@ export async function uploadAsBrowser(
   form.append("file", new Blob([part], { type: file.contentType }), file.filename);
   const response = await fetch(prepared.url, { method: "POST", body: form });
   expect([200, 201, 204]).toContain(response.status);
+}
+
+/** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
+const ownerCheck = { lockOwner: lockPersonAnonymization };
+
+/**
+ * Sube una foto de perfil o un medio público como hace el navegador, lo confirma y lo procesa por el
+ * outbox. Deja en `keys` lo que quedó en el bucket, para que la prueba lo borre al terminar.
+ */
+export async function uploadMedia(
+  personId: string,
+  purpose: "media" | "photo",
+  file: { bytes: Buffer; contentType?: "image/jpeg" | "image/png" },
+  keys: string[],
+): Promise<{ id: string; originalKey: string }> {
+  const { bytes, contentType = "image/png" } = file;
+  const visibility = purpose === "photo" ? "PRIVATE" : "PUBLIC";
+  const prepared = await prepareUpload(
+    { filename: "imagen", contentType, byteSize: bytes.byteLength, visibility, purpose },
+    { personId },
+  );
+  keys.push(prepared.key);
+  await uploadAsBrowser(prepared, { bytes, contentType, filename: "imagen" });
+  const { id } = await confirmUploadAs(
+    { personId, ip: null },
+    { key: prepared.key, filename: "imagen", visibility, purpose },
+    purpose === "photo" ? { by: "SELF" } : { by: "ADMIN" },
+    ownerCheck,
+  );
+  await drainOutbox();
+  keys.push(...Object.values((await getMedia(id))?.variants ?? {}).map((variant) => variant.key));
+  return { id, originalKey: prepared.key };
 }

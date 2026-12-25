@@ -7,7 +7,7 @@ import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { formRaw } from "@/app/_lib/form";
-import { getMemberActor } from "@/modules/identity";
+import { requireMemberActor } from "@/modules/identity";
 import { saveHandoverAs, verifyHandoverAs } from "@/modules/people";
 import { saveEditionHandoverAs } from "@/modules/permanence";
 
@@ -21,8 +21,7 @@ async function run(
   command: (actor: CommandActor) => Promise<unknown>,
   { errorAnchor, done }: { errorAnchor: string; done: string },
 ): Promise<never> {
-  const actor = await getMemberActor();
-  if (!actor) redirect(`/ingresar?next=${encodeURIComponent(BACK)}`);
+  const actor = await requireMemberActor(BACK);
   try {
     await command(await actorContext(actor));
   } catch (error) {

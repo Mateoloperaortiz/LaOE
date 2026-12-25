@@ -1,10 +1,11 @@
-import { FormPanel, LabeledControl } from "@/app/admin/permanencia/_ui/forms";
 import { MONTHS, monthName, type RecognitionView } from "@/modules/crm";
 import type { InternalRoster, RosterMember } from "@/modules/people";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
+import { LabeledControl } from "../../../../_kit/fields";
+import { PanelForm } from "../../../../_kit/PanelForm";
 import { recognizeAction } from "../actions";
 
 /** Los destacados del mes que ya nombró el comité. */
@@ -67,12 +68,13 @@ export function RecognizePanel({
   const [title, recognize] = tList("T-778");
   const [monthField, personField] = tList("T-779");
   return (
-    <FormPanel
+    <PanelForm
       title={title}
       action={recognizeAction}
-      fields={{ slug }}
+      hidden={{ slug }}
       closeHref={closeHref}
-      save={recognize}
+      submit={recognize}
+      warm
     >
       <LabeledControl id="month" label={monthField}>
         <select
@@ -97,6 +99,6 @@ export function RecognizePanel({
           ))}
         </select>
       </LabeledControl>
-    </FormPanel>
+    </PanelForm>
   );
 }

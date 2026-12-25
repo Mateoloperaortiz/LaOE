@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import {
@@ -15,7 +15,7 @@ import {
   setBudgetLinesAs,
   updateBudgetAs,
 } from "@/modules/finance/domain/commands";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   recordVpFinanceApprovalDate,
@@ -25,6 +25,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // ADMIN prepara el presupuesto ordinario y la VP Financiera decide (ADR-208, que enmienda ADR-059 y
@@ -137,10 +138,7 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
         expect.objectContaining({ recipients: [{ personId: f.vp.personId }] }),
       ]),
     );
-    const [approved] = await getDb()
-      .select()
-      .from(auditLog)
-      .where(and(eq(auditLog.entityId, f.id), eq(auditLog.action, "budget.approved")));
+    const [approved] = await auditRows("budget.approved", f.id);
     expect(approved?.after).toMatchObject({ approver: "VP_FINANCE", approvalRequestId: again.id });
     // Abrir sigue exigiendo las dos aprobaciones.
     await expect(openBudgetAs(admin, f.id)).rejects.toThrow(t("T-2290"));

@@ -15,7 +15,7 @@ import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { TableHead } from "../../_ui/fields";
+import { TableHead } from "../../../_kit/table";
 import { IssueGrantPanel } from "../../IssueGrantPanel";
 import { revokeCarnetAction } from "../actions";
 import { personHref } from "./person";
@@ -169,7 +169,7 @@ function Messages({ messages }: { messages: MessageView[] }) {
       className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-titulo"
     >
       <table className="admin-data-table w-full text-left text-sm">
-        <TableHead labels={columns} />
+        <TableHead columns={columns} />
         <tbody>
           {messages.map((item) => (
             <tr key={item.id} className="border-t border-borde">

@@ -13,7 +13,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { controlClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { HeaderCells } from "../_ui/HeaderCells";
+import { HeadCells } from "../../_kit/table";
 
 // Lista de retos del admin (ADR-067): filtros por semestre, estado y formato.
 
@@ -133,7 +133,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
           <table className="admin-data-table w-full text-sm">
             <thead>
               <tr className="text-left">
-                <HeaderCells columns={columns} />
+                <HeadCells columns={columns} />
               </tr>
             </thead>
             <tbody>

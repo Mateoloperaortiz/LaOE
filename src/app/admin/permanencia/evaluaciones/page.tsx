@@ -8,11 +8,11 @@ import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { formatDate } from "@/shared/lib/dates";
+import { formatDay } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { HiddenFields } from "../_ui/forms";
 import { EvaluationBadge, evaluatedBy, GroupKindBadge } from "../_ui/groups";
 import { evaluateAction } from "./actions";
 
@@ -37,7 +37,7 @@ export default async function EvaluacionesPage({
   const canEvaluate = isAdmin || window.open;
   const error = single(search.error);
   const pending = groups.reduce((acc, group) => acc + group.pending, 0);
-  const opensOn = formatDate(new Date(`${window.opensOn}T12:00:00Z`));
+  const opensOn = formatDay(window.opensOn);
 
   return (
     <div className="flex flex-col gap-8">
@@ -131,7 +131,7 @@ function EvaluationForm({
   return (
     <ActionForm action={evaluateAction} className="flex flex-wrap items-end gap-2">
       <AdminFormBody>
-        <HiddenFields fields={{ groupId, termId, personId: member.personId }} />
+        <HiddenFields values={{ groupId, termId, personId: member.personId }} />
         <div className="flex min-w-0 basis-full flex-col gap-1 sm:flex-1 sm:basis-auto">
           <label htmlFor={noteId} className="eyebrow text-xs">
             {t("T-769")}

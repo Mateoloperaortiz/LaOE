@@ -7,7 +7,7 @@ import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { formRaw } from "@/app/_lib/form";
-import { getMemberActor } from "@/modules/identity";
+import { requireMemberActor } from "@/modules/identity";
 import { deleteApplauseAs, giveApplauseAs } from "@/modules/participation";
 
 // Aplaudir y borrar un aplauso propio desde el muro del comité (ADR-176): el dominio comprueba que las
@@ -22,8 +22,7 @@ function back(slug: string, extra = ""): string {
 
 export async function applaudAction(formData: FormData): Promise<void> {
   const slug = slugSchema.parse(formData.get("slug"));
-  const actor = await getMemberActor();
-  if (!actor) redirect(`/ingresar?next=${encodeURIComponent(back(slug))}`);
+  const actor = await requireMemberActor(back(slug));
   try {
     await giveApplauseAs(await actorContext(actor), {
       toPersonId: idSchema.parse(formData.get("toPersonId")),
@@ -39,8 +38,7 @@ export async function applaudAction(formData: FormData): Promise<void> {
 
 export async function deleteApplauseAction(formData: FormData): Promise<void> {
   const slug = slugSchema.parse(formData.get("slug"));
-  const actor = await getMemberActor();
-  if (!actor) redirect(`/ingresar?next=${encodeURIComponent(back(slug))}`);
+  const actor = await requireMemberActor(back(slug));
   try {
     await deleteApplauseAs(await actorContext(actor), idSchema.parse(formData.get("id")));
   } catch (error) {

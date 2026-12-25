@@ -1,10 +1,10 @@
 import { complianceTone, conditionLabel } from "@/app/admin/permanencia/_ui/compliance";
-import { HeadCells } from "@/app/admin/permanencia/_ui/HeadCells";
 import type { RosterMember } from "@/modules/people";
 import { COMPLIANCE_STATES, type CommitteeResult } from "@/modules/permanence";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
+import { HeadCells } from "../../../../_kit/table";
 
 /** Cómo va cada miembro según su último snapshot; `results` trae el de este comité por persona. */
 export function MemberProgress({
@@ -24,7 +24,7 @@ export function MemberProgress({
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left">
-              <HeadCells columns={tList("T-820")} />
+              <HeadCells look="tight" columns={tList("T-820")} />
             </tr>
           </thead>
           <tbody>

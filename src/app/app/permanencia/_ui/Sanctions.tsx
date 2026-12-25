@@ -1,10 +1,8 @@
 import type { listSanctionsForPerson } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { formatDate } from "@/shared/lib/dates";
+import { formatDay } from "@/shared/lib/dates";
 
 type Sanction = Awaited<ReturnType<typeof listSanctionsForPerson>>[number];
-
-const dateOf = (key: string) => formatDate(new Date(`${key}T12:00:00Z`));
 
 export function Sanctions({
   sanctions,
@@ -18,7 +16,7 @@ export function Sanctions({
     <>
       {suspendedUntil ? (
         <p className="rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
-          {t("T-2237", { fecha: dateOf(suspendedUntil) })}
+          {t("T-2237", { fecha: formatDay(suspendedUntil) })}
         </p>
       ) : null}
       {sanctions.length > 0 ? (
@@ -34,9 +32,9 @@ export function Sanctions({
                 <li key={item.id}>
                   {t("T-2236", {
                     tipo: item.kindLabel,
-                    fecha: dateOf(item.occurredOn),
+                    fecha: formatDay(item.occurredOn),
                     causal: item.cause,
-                    vence: dateOf(item.expiresOn),
+                    vence: formatDay(item.expiresOn),
                   })}
                 </li>
               ))}

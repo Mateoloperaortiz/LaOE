@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { requireAdminContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { formChecked, formText } from "@/app/_lib/form";
 import { listMacroevents } from "@/modules/events";
 import {
   decideMacroeventReactivationAs,
@@ -25,7 +25,7 @@ export async function governanceAction(form: FormData) {
   const base = `/admin/macroeventos/${event.slug}/normativa`;
   const year = Number(formText(form, "year"));
   const back = `${base}?year=${Number.isInteger(year) ? year : 2026}`;
-  const checked = (name: string) => form.get(name) === "on";
+  const checked = (name: string) => formChecked(form, name);
   try {
     switch (formText(form, "operation")) {
       case "election":

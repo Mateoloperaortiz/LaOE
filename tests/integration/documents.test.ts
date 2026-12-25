@@ -24,6 +24,7 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedMediaAsset, seedMember } from "../factories";
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
+import { uploadAsBrowser } from "../helpers/media";
 import { sampleArticlesJson, sampleNormativaPdf } from "../helpers/pdf";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -35,13 +36,7 @@ const keys: string[] = [];
 async function uploadPdf(bytes: Buffer, filename = "estatutos-prueba.pdf"): Promise<string> {
   const prepared = await prepareDocumentUpload({ filename, byteSize: bytes.byteLength });
   keys.push(prepared.key);
-  const form = new FormData();
-  for (const [name, value] of Object.entries(prepared.fields)) {
-    form.append(name, value);
-  }
-  form.append("file", new Blob([Uint8Array.from(bytes)], { type: "application/pdf" }), filename);
-  const response = await fetch(prepared.url, { method: "POST", body: form });
-  expect([200, 201, 204]).toContain(response.status);
+  await uploadAsBrowser(prepared, { bytes, contentType: "application/pdf", filename });
   return prepared.key;
 }
 

@@ -3,10 +3,9 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { requireCommitteeCapability } from "@/app/_authz/committee";
 import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import {
   decideExcuseForCommitteeAs,
@@ -34,9 +33,6 @@ import { ruleInputFromForm } from "../../../permanencia/_ui/reglas";
 // (ADMIN, líder técnico o la dirección por su cargo), sobre el término actual; solo ADMIN pasa por
 // encima del bloqueo de GH. Cada comando recibe la tabla del comité y el dominio rechaza un
 // criterio de otra (ADR-072).
-
-const slugSchema = z.string().regex(/^[a-z0-9-]+$/);
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
 function back(slug: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/comites/${slug}/permanencia`, extra);
@@ -70,7 +66,7 @@ async function changeTable(
   formData: FormData,
   change: (table: Awaited<ReturnType<typeof tableEditor>>) => Promise<Record<string, string>>,
 ): Promise<never> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const table = await tableEditor(slug, back(slug));
   let extra: Record<string, string>;
   try {
@@ -82,7 +78,7 @@ async function changeTable(
 }
 
 export async function saveCommitteeRuleAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const id = formText(formData, "id");
   const panel = id ? { accion: "editar", regla: id } : { accion: "nueva" };
   const returnTo = back(slug, panel);
@@ -127,7 +123,7 @@ export async function applyCommitteeTemplateAction(formData: FormData): Promise<
 // ── Puntajes del líder y destacado del mes (F4-T5) ───────────────────────────────────────────
 
 export async function scoreAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const personId = idSchema.parse(formData.get("personId"));
   const ruleId = idSchema.parse(formData.get("ruleId"));
   const returnTo = back(slug, { accion: "puntaje", persona: personId, regla: ruleId });
@@ -155,7 +151,7 @@ export async function scoreAction(formData: FormData): Promise<void> {
 }
 
 export async function recognizeAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const returnTo = back(slug, { accion: "destacado" });
   const { actor, ref } = await tableEditor(slug, returnTo);
   const roster = await listInternalRoster(slug);
@@ -185,7 +181,7 @@ export async function recognizeAction(formData: FormData): Promise<void> {
 // Excusas sobre las ocasiones del comité (ADR-060): quien tiene PERMANENCE en el comité las acepta
 // o rechaza; el dominio vuelve a comprobar que la ocasión sea de este comité.
 export async function decideExcuseAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const requestId = idSchema.parse(formData.get("requestId"));
   const decision = formText(formData, "decision") === "APPROVED" ? "APPROVED" : "REJECTED";
   const returnTo = back(slug);
@@ -210,7 +206,7 @@ export async function decideExcuseAction(formData: FormData): Promise<void> {
 // la suspensión explícita, la inhabilidad y la anulación quedan para ella. La action exige la
 // capacidad y declara el alcance; a quién y con qué tipo lo decide el comando (ADR-112).
 export async function recordCommitteeSanctionAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const personId = idSchema.parse(formData.get("personId"));
   const returnTo = back(slug);
   const access = await requireCommitteeCapability(slug, "PERMANENCE", returnTo);

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { requireAdminContext } from "@/app/_lib/actor";
-import { formRaw } from "@/app/_lib/form";
+import { formChecked, formRaw } from "@/app/_lib/form";
 import { getEdition } from "@/modules/events";
 import {
   addMacroeventDirectorAs,
@@ -50,7 +50,7 @@ export async function addDirectorAction(formData: FormData): Promise<void> {
     editionId,
     personId: formRaw(formData, "personId"),
     roleCode: formRaw(formData, "roleCode"),
-    coDirector: formData.get("coDirector") === "on",
+    coDirector: formChecked(formData, "coDirector"),
   });
   if (!parsed.success) {
     redirect(`${back}?error=${encodeURIComponent("T-260")}`);

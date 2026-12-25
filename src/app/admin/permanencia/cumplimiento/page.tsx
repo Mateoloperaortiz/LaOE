@@ -9,9 +9,9 @@ import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { RecordButton } from "../../_kit/RecordForm";
+import { HeadCells } from "../../_kit/table";
 import { FilterNav } from "../_ui/FilterNav";
-import { ActionButton } from "../_ui/forms";
-import { HeadCells } from "../_ui/HeadCells";
 import { BonusLink, ComplianceCells } from "./_ui/ComplianceCells";
 import { recomputeAction } from "./actions";
 import { BonusPanel } from "./BonusPanel";
@@ -53,13 +53,13 @@ export default async function CumplimientoPage({
             term={term}
             terms={terms}
           />
-          <ActionButton
+          <RecordButton
             action={recomputeAction}
-            fields={{ termId: term.id }}
+            hidden={{ termId: term.id }}
             className="boton-secundario min-h-8 px-3 py-1 text-sm"
           >
             {t("T-794")}
-          </ActionButton>
+          </RecordButton>
           {bonusHref ? (
             <Link
               href={bonusHref}
@@ -98,7 +98,7 @@ export default async function CumplimientoPage({
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left">
-                <HeadCells columns={tList("T-790")} />
+                <HeadCells look="tight" columns={tList("T-790")} />
               </tr>
             </thead>
             <tbody>

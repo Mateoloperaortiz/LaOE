@@ -1,32 +1,24 @@
 import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { event } from "@/modules/events/schema";
-import { occasion } from "@/modules/participation/schema";
+import { getDb } from "@/db/client";
 import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedEdition, seedEvent, seedOccasion } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
-import { drenarOutbox } from "./outbox";
+import { currentTerm, E2E_MEMBER_EMAIL } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 const title = `e2e-agenda-ux-${randomBytes(4).toString("hex")}`;
-let eventId: string;
 let activityId: string;
 let editionId: string;
 
 test.beforeEach(async () => {
-  const db = getDb();
-  const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el término sintético");
-  eventId = await seedEvent(title, title, {
+  const current = await currentTerm();
+  const eventId = await seedEvent(title, title, {
     audience: "MEMBERS",
     publicationStatus: "PUBLISHED",
   });
@@ -46,12 +38,6 @@ test.beforeEach(async () => {
     status: "OPEN",
   });
   activityId = activity.id;
-});
-test.afterEach(async () => {
-  await drenarOutbox();
-  if (activityId) await getDb().delete(occasion).where(eq(occasion.id, activityId));
-  if (eventId) await getDb().delete(event).where(eq(event.id, eventId));
-  await closeDb();
 });
 
 test("la agenda da detalles de miembros y de una actividad antes de abrir el registro", async ({
@@ -75,15 +61,11 @@ test("la agenda da detalles de miembros y de una actividad antes de abrir el reg
       storageState: { cookies: [], origins: [] },
     });
   if (!anonymous) throw new Error("Falta el navegador");
-  try {
-    expect(await anonymous.cookies()).toEqual([]);
-    const stranger = await anonymous.newPage();
-    await stranger.goto(`${new URL(page.url()).origin}/app/agenda?actividad=edicion-${editionId}`);
-    await expect(stranger).toHaveURL(/\/ingresar/);
-    await expect(stranger.getByText("Detalle reservado para miembros de prueba.")).toHaveCount(0);
-  } finally {
-    await anonymous.close();
-  }
+  expect(await anonymous.cookies()).toEqual([]);
+  const stranger = await anonymous.newPage();
+  await stranger.goto(`${new URL(page.url()).origin}/app/agenda?actividad=edicion-${editionId}`);
+  await expect(stranger).toHaveURL(/\/ingresar/);
+  await expect(stranger.getByText("Detalle reservado para miembros de prueba.")).toHaveCount(0);
 });
 
 test("el directorio corrige páginas inexistentes y conserva filtros", async ({ page }) => {

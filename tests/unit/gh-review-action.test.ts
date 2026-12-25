@@ -17,11 +17,7 @@ vi.mock("@/modules/people", async () => {
   return { ghRubricInput, saveGhReviewRubricAs: auth.save };
 });
 vi.mock("next/cache", () => ({ revalidatePath: auth.revalidate }));
-vi.mock("next/navigation", () => ({
-  redirect: (target: string) => {
-    throw new Error(`redirect:${target}`);
-  },
-}));
+vi.mock("next/navigation", () => import("../helpers/next-navigation"));
 
 const actor = { personId: "persona-sintetica" };
 function form() {

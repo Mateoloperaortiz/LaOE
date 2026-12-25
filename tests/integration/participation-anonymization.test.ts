@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
@@ -13,6 +13,7 @@ import { auditLog, outbox } from "@/modules/system/schema";
 import { tList } from "@/shared/copy";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { queuedForLock } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -56,32 +57,6 @@ async function excuseTraces(occasionId: string, personId: string) {
     audits: audits.map((row) => (row.after as { reason: unknown }).reason),
     events: events.map((event) => event.payload.reason),
   };
-}
-
-/**
- * Espera a que `count` sesiones de esta base estén en cola por un candado, que es como se sabe que un
- * comando llegó a su punto de espera. Devuelve `false` si `settled` termina antes de hacer cola.
- */
-async function queuedForLock(count: number, settled: Promise<unknown>): Promise<boolean> {
-  let over = false;
-  const finish = () => {
-    over = true;
-  };
-  void settled.then(finish, finish);
-  for (let attempt = 0; attempt < 1000 && !over; attempt += 1) {
-    const result = await getDb().execute<{ waiting: number }>(
-      sql`select count(*)::int as waiting from pg_stat_activity
-          where datname = current_database() and wait_event_type = 'Lock'`,
-    );
-    if ((result.rows[0]?.waiting ?? 0) >= count) {
-      return true;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  if (!over) {
-    throw new Error(`Ninguna espera llegó a ${count} sesiones en cola por un candado`);
-  }
-  return false;
 }
 
 describe("anonimización en participación", () => {

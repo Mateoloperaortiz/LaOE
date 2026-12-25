@@ -5,10 +5,7 @@ import * as apuestas from "@/app/api/v1/the-games/hub/apuestas/route";
 import * as estado from "@/app/api/v1/the-games/hub/route";
 import * as sesion from "@/app/api/v1/the-games/hub/sesion/route";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
-  type CompetitionActor,
-  createCompetitionAs,
   createMarketAs,
   createTeamAs,
   grantStartingCreditsAs,
@@ -24,10 +21,9 @@ import {
 import { clearHubFailures } from "@/modules/competition/domain/hub";
 import { HUB_TERMS_VERSION } from "@/modules/competition/domain/hub-pure";
 import { competitionTeam } from "@/modules/competition/schema";
-import { createEdition } from "@/modules/events/domain/editions";
-import { createEvent } from "@/modules/events/domain/events";
 import { t } from "@/shared/copy";
 import { seedMember, seedTerm } from "../factories";
+import { gamesAdmin, seedTheGames } from "../factories/competition";
 import { truncateAll } from "./db";
 
 // El contrato del hub de capitanes en la API pública v1 (ADR-096, ADR-099), tal como lo recibe DÍAS:
@@ -83,39 +79,8 @@ async function expectAnswer(response: Response, status: number, body: unknown): 
  *  abierta entre el 1 y el 2. */
 async function seedHub() {
   await seedTerm();
-  const evento = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEvent(ctx, {
-      slug: "dias-eafit",
-      name: "Días EAFIT",
-      summary: "",
-      description: "",
-      audience: "PUBLIC",
-      publicationStatus: "PUBLISHED",
-      sortOrder: 1,
-    }),
-  );
-  const edicion = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEdition(ctx, {
-      eventId: evento.id,
-      slug: "2026",
-      name: "2026",
-      description: "",
-      startsAt: new Date("2026-09-28T13:00:00Z"),
-      location: "",
-      publicationStatus: "DRAFT",
-      committeeIds: [],
-    }),
-  );
-  const actor: CompetitionActor = {
-    personId: await seedMember("admin-hub@example.com"),
-    isAdmin: true,
-    ip: null,
-  };
-  const { id } = await createCompetitionAs(actor, {
-    editionId: edicion.id,
-    slug: "the-games-2026",
-    name: "The Games 2026",
-  });
+  const actor = gamesAdmin(await seedMember("admin-hub@example.com"));
+  const { id } = await seedTheGames(actor);
   const teamIds: string[] = [];
   for (let n = 1; n <= 3; n++) {
     teamIds.push((await createTeamAs(actor, id, { number: n, name: `E${n}` })).id);
