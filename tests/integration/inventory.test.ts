@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deliveriesScreen, deliveryCommands } from "@/app/api/mobile/_lib/deliveries";
+import { deliveryCommands } from "@/app/api/mobile/_lib/deliveries";
 import { inventoryScreen } from "@/app/api/mobile/_lib/inventory";
 import { closeDb, getDb } from "@/db/client";
 import { inventoryIncidentReferred } from "@/domain-events/inventory";
+import type { Actor } from "@/modules/identity";
 import {
   adjustStockAs,
   cancelReservationAs,
@@ -30,17 +31,23 @@ import { t } from "@/shared/copy";
 import {
   seedCommittee,
   seedCommitteeMembership,
+  seedConsent,
   seedEdition,
   seedEvent,
   seedVeteran,
 } from "../factories";
 import { actor, memberActor } from "../factories/actor";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
+import { session } from "../helpers/current-actor";
 import { inventoryWorld, manager, seedCables } from "../helpers/inventory";
 import { firstThenSecond, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
+
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
+
+const { GET } = await import("@/app/api/mobile/screen/route");
 
 const now = "2026-10-29T12:00:00Z";
 const interval = { startsAt: "2026-10-30T13:00:00Z", endsAt: "2026-10-30T16:00:00Z" };
@@ -69,17 +76,22 @@ describe("inventario y préstamos de la OE", () => {
       ...interval,
       lines: [{ itemId: item.id, quantity: 3 }],
     });
-    const url = new URL(`https://mi-oe.test/admin/inventario/entregas?reserva=${reservation.id}`);
+    await Promise.all([world.director, world.cml].map((id) => seedConsent(id)));
+    const path = encodeURIComponent(`/admin/inventario/entregas?reserva=${reservation.id}`);
+    const read = (who: Actor) => {
+      session.actor = who;
+      return GET(new Request(`https://mi-oe.test/api/mobile/screen?path=${path}`));
+    };
     const director = memberActor(world.director, { isAdmin: true });
-    expect(await deliveriesScreen(director, url)).toBeNull();
-    expect(
-      await deliveriesScreen(memberActor(world.cml, { membershipStatus: "ON_LEAVE" }), url),
-    ).toBeNull();
-    expect((await deliveriesScreen(memberActor(world.cml), url))?.delivery).toMatchObject({
-      id: reservation.id,
-      scope: world.cml,
-      status: "CONFIRMED",
-      items: [{ name: "Cables sintéticos", place: "Bodega sintética · Caja A", quantity: 3 }],
+    expect((await read(director)).status).toBe(404);
+    expect((await read(memberActor(world.cml, { membershipStatus: "ON_LEAVE" }))).status).toBe(404);
+    expect(await (await read(memberActor(world.cml))).json()).toMatchObject({
+      delivery: {
+        id: reservation.id,
+        scope: world.cml,
+        status: "CONFIRMED",
+        items: [{ name: "Cables sintéticos", place: "Bodega sintética · Caja A", quantity: 3 }],
+      },
     });
     await expect(
       deliveryCommands["delivery.incident"]?.run(director, {
