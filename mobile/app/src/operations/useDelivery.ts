@@ -9,6 +9,27 @@ import { type Draft, emptyDraft, movement, readDraft, review } from "./delivery"
 
 export type DeliveryTask = ReturnType<typeof useDelivery>;
 
+/** Reintenta cada doce segundos, con la app a la vista, mientras haya un movimiento sin respuesta. */
+function useRetryWhile(pending: Draft["pending"] | undefined, send: () => Promise<void>) {
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => {
+    if (!pending) return;
+    let interval: ReturnType<typeof setInterval> | undefined;
+    function active() {
+      clearInterval(interval);
+      if (AppState.currentState === "active")
+        interval = setInterval(() => void sendRef.current(), 12000);
+    }
+    active();
+    const sub = AppState.addEventListener("change", active);
+    return () => {
+      clearInterval(interval);
+      sub.remove();
+    };
+  }, [pending]);
+}
+
 /**
  * El borrador cifrado de una entrega o devolución. El movimiento se guarda antes de mandarlo, y uno
  * sin respuesta se reintenta con la misma clave. `strict` solo deja mandar lo que `review` aprueba.
@@ -121,23 +142,7 @@ export function useDelivery(delivery: Delivery, strict: boolean, refresh: () => 
       if (mounted.current) setBusy(false);
     }
   }
-  const sendRef = useRef(send);
-  sendRef.current = send;
-  useEffect(() => {
-    if (!draft?.pending) return;
-    let interval: ReturnType<typeof setInterval> | undefined;
-    function active() {
-      clearInterval(interval);
-      if (AppState.currentState === "active")
-        interval = setInterval(() => void sendRef.current(), 12000);
-    }
-    active();
-    const sub = AppState.addEventListener("change", active);
-    return () => {
-      clearInterval(interval);
-      sub.remove();
-    };
-  }, [draft?.pending]);
+  useRetryWhile(draft?.pending, send);
   const shown = draft ?? emptyDraft("");
   function remove(item: DeliveryItem) {
     edit({

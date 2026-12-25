@@ -10,6 +10,8 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : t("T-033"));
 const hasStatus = (e: unknown, statuses: number[]) =>
   e instanceof ApiError && statuses.includes(e.status);
 
+const refreshEvery = { scheduled: 60_000, live: 12_000, final: null };
+
 export type SendMatch = (action: string, source: SportMatch, score?: SportScore) => Promise<void>;
 export type SportsFeed = ReturnType<typeof useSportsFeed>;
 
@@ -62,8 +64,7 @@ export function useSportsFeed(id: string | undefined, focused: boolean, sync: ()
     }
   }, [id, sync]);
 
-  const refreshInterval =
-    match?.status === "final" ? null : match?.status === "live" ? 12_000 : 60_000;
+  const refreshInterval = refreshEvery[match?.status ?? "scheduled"];
   useEffect(() => {
     active.current = focused;
     if (!focused) return;
