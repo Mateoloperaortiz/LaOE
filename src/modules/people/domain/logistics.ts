@@ -17,17 +17,13 @@ import {
   membership,
   person,
 } from "../schema";
+import { canParticipate } from "./access-pure";
 import { addMacroeventDirector, removeAppointment } from "./appointments";
 import { seatAuthorityInTerm } from "./board-seats";
 import { liveCommitteesPayload } from "./committee-memberships";
 import { listLiveRolesByMembership, replaceRoles } from "./committee-role-assignments";
 import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
 import { lockMembershipCycles } from "./wallet-member";
-
-/** Una membresía operativa: activa u honoraria. */
-function isOperating(status: typeof membership.$inferSelect.status): boolean {
-  return status === "ACTIVE" || status === "HONORARY";
-}
 
 type LogisticsSource = {
   kind: "COMMITTEE_ASSIGNMENT" | "MACROEVENT_APPOINTMENT";
@@ -70,7 +66,7 @@ export async function inventoryManagerRoleInTerm(
 }
 
 async function resolveCommitteeSource(
-  source: LogisticsSource,
+  id: string,
   exec: Executor,
   now: Date,
 ): Promise<LogisticsSourceView | null> {
@@ -96,17 +92,14 @@ async function resolveCommitteeSource(
     .innerJoin(membership, eq(membership.personId, committeeRoleAssignment.personId))
     .innerJoin(person, eq(person.id, committeeRoleAssignment.personId))
     .where(
-      and(
-        eq(committeeRoleAssignment.id, source.id),
-        eq(committeeRoleAssignment.roleCode, "LOGISTICA"),
-      ),
+      and(eq(committeeRoleAssignment.id, id), eq(committeeRoleAssignment.roleCode, "LOGISTICA")),
     )
     .limit(1);
   if (!row) return null;
   const current = await getCurrentTerm(now, exec);
   const term = await getTerm(row.termId, exec);
   return {
-    kind: source.kind,
+    kind: "COMMITTEE_ASSIGNMENT",
     id: row.id,
     personId: row.personId,
     termId: row.termId,
@@ -119,12 +112,12 @@ async function resolveCommitteeSource(
       row.leftAt === null &&
       row.anonymizedAt === null &&
       row.status !== "INACTIVE" &&
-      isOperating(row.memberStatus),
+      canParticipate(row.memberStatus),
   };
 }
 
 async function resolveMacroeventSource(
-  source: LogisticsSource,
+  id: string,
   exec: Executor,
   now: Date,
 ): Promise<LogisticsSourceView | null> {
@@ -142,7 +135,7 @@ async function resolveMacroeventSource(
     .innerJoin(person, eq(person.id, appointment.personId))
     .where(
       and(
-        eq(appointment.id, source.id),
+        eq(appointment.id, id),
         eq(appointment.kind, "MACROEVENT_DIRECTOR"),
         eq(appointment.roleCode, "LOGISTICA"),
       ),
@@ -154,7 +147,7 @@ async function resolveMacroeventSource(
   if (!edition || !isMacroeventSlug(edition.eventSlug) || !term) return null;
   const editionTerm = await findTermContaining(dateKeyIn(APP_TIME_ZONE, edition.startsAt), exec);
   return {
-    kind: source.kind,
+    kind: "MACROEVENT_APPOINTMENT",
     id: row.id,
     personId: row.personId,
     termId: row.termId,
@@ -165,7 +158,7 @@ async function resolveMacroeventSource(
       term.endsOn >= todayKey(now) &&
       editionTerm?.id === term.id &&
       row.anonymizedAt === null &&
-      isOperating(row.memberStatus),
+      canParticipate(row.memberStatus),
   };
 }
 
@@ -175,15 +168,9 @@ export async function resolveLogisticsSource(
   exec: Executor = getDb(),
   now = new Date(),
 ): Promise<LogisticsSourceView | null> {
-  if (!source?.id) return null;
-  switch (source.kind) {
-    case "COMMITTEE_ASSIGNMENT":
-      return resolveCommitteeSource(source, exec, now);
-    case "MACROEVENT_APPOINTMENT":
-      return resolveMacroeventSource(source, exec, now);
-    default:
-      return null;
-  }
+  return source.kind === "COMMITTEE_ASSIGNMENT"
+    ? resolveCommitteeSource(source.id, exec, now)
+    : resolveMacroeventSource(source.id, exec, now);
 }
 
 /** Fuentes habilitables; la concesión de reservas pertenece a inventario. */
@@ -230,14 +217,7 @@ interface LogisticsManagerActor extends Actor {
   personId: string;
   isAdmin: boolean;
 }
-type LogisticsScope =
-  | { kind: "COMMITTEE"; committeeId: string; termId: string }
-  | { kind: "MACROEVENT"; editionId: string };
-interface LogisticsDirectorInput {
-  personId: string;
-  assigned: boolean;
-  coDirector?: boolean;
-}
+
 const scopeSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("COMMITTEE"),
@@ -252,12 +232,14 @@ const directorSchema = z.strictObject({
   coDirector: z.boolean().default(false),
 });
 
-type DirectorInput = z.output<typeof directorSchema>;
+type LogisticsScope = z.infer<typeof scopeSchema>;
+type DirectorInput = z.input<typeof directorSchema>;
+type ParsedDirector = z.output<typeof directorSchema>;
 
 async function setMacroeventDirector(
   ctx: CommandContext,
   scope: Extract<LogisticsScope, { kind: "MACROEVENT" }>,
-  input: DirectorInput,
+  input: ParsedDirector,
   now: Date,
 ): Promise<{ changed: boolean }> {
   const edition = await getMacroeventEdition(scope.editionId, ctx.tx);
@@ -299,7 +281,7 @@ async function setMacroeventDirector(
 async function setCommitteeDirector(
   ctx: CommandContext,
   scope: Extract<LogisticsScope, { kind: "COMMITTEE" }>,
-  input: DirectorInput,
+  input: ParsedDirector,
   memberStatus: typeof membership.$inferSelect.status,
   now: Date,
 ): Promise<{ changed: boolean }> {
@@ -365,7 +347,7 @@ async function setDirector(
   ctx: CommandContext,
   actor: LogisticsManagerActor,
   scope: LogisticsScope,
-  input: DirectorInput,
+  input: ParsedDirector,
   now: Date,
 ): Promise<{ changed: boolean }> {
   await lockMembershipCycles(ctx.tx, [actor.personId, input.personId]);
@@ -376,7 +358,7 @@ async function setDirector(
     .limit(1);
   if (
     !operator ||
-    !isOperating(operator.status) ||
+    !canParticipate(operator.status) ||
     (!actor.isAdmin && !(await currentInventoryManagerRole(actor.personId, ctx.tx, now)))
   )
     throw new DomainError(t("T-4106"));
@@ -396,7 +378,7 @@ async function setDirector(
 export function setLogisticsDirectorAs(
   actor: LogisticsManagerActor,
   scope: LogisticsScope,
-  input: LogisticsDirectorInput,
+  input: DirectorInput,
 ): Promise<{ changed: boolean }> {
   const parsedScope = scopeSchema.safeParse(scope);
   const parsedInput = directorSchema.safeParse(input);
