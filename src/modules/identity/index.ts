@@ -1,15 +1,5 @@
 // API pública del módulo identity.
-export {
-  getActor,
-  getMemberActor,
-  loginUrl,
-  requireActor,
-  requireAdminActor,
-  requireBoardActor,
-  requireMemberActor,
-  requireSignedIn,
-  stepUpUrl,
-} from "./current";
+export { getActor } from "./current";
 export {
   type AccessGrantKind,
   consumeAccessGrant,
@@ -66,4 +56,13 @@ export {
   signOut,
   sportWidgetToken,
 } from "./domain/session";
+export {
+  loginUrl,
+  requireActor,
+  requireAdminActor,
+  requireBoardActor,
+  requireMemberActor,
+  requireSignedIn,
+  stepUpUrl,
+} from "./require-actor";
 export { closeCurrentSession, writeSessionCookie } from "./session-cookie";

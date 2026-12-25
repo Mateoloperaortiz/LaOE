@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { getPeopleByIds } from "@/modules/people";
+import { groupBy } from "@/shared/lib/group-by";
 import {
   competitionBase,
   competitionMatchup,
@@ -156,18 +157,6 @@ async function readTrackerRows(competitionId: string) {
 
 type TrackerRows = Awaited<ReturnType<typeof readTrackerRows>>;
 
-/** Un valor de cada persona asignada, por base y en el orden de las filas. */
-function byBase(
-  rows: ReadonlyArray<{ baseId: string | null; personId: string }>,
-  value: (personId: string) => string,
-): Map<string, string[]> {
-  const grouped = new Map<string, string[]>();
-  for (const { baseId, personId } of rows) {
-    if (baseId) grouped.set(baseId, [...(grouped.get(baseId) ?? []), value(personId)]);
-  }
-  return grouped;
-}
-
 async function trackerBases({
   bases,
   judges,
@@ -176,9 +165,14 @@ async function trackerBases({
   const people = await getPeopleByIds([
     ...new Set([...judges, ...graders].map((row) => row.personId)),
   ]);
-  const nameOf = (personId: string) => people.get(personId)?.fullName ?? "";
-  const judgeNames = byBase(judges, nameOf);
-  const graderNames = byBase(graders, nameOf);
+  const namesByBase = (rows: ReadonlyArray<{ baseId: string | null; personId: string }>) =>
+    groupBy(
+      rows,
+      (row) => row.baseId ?? "",
+      (row) => people.get(row.personId)?.fullName ?? "",
+    );
+  const judgeNames = namesByBase(judges);
+  const graderNames = namesByBase(graders);
   return new Map(
     bases.map((row) => [
       row.id,
@@ -252,7 +246,11 @@ export async function getRecordingTracker(
   const { rotations, started } = rows;
   const bases = await trackerBases(rows);
   const matchups = trackingMatchups(rows);
-  const judgeIds = byBase(rows.judges, (personId) => personId);
+  const judgeIds = groupBy(
+    rows.judges,
+    (row) => row.baseId ?? "",
+    (row) => row.personId,
+  );
   const trackingBases = new Map<string, TrackingBase & { day: Day }>(
     [...bases].map(([id, { day, orderIndex }]) => [
       id,

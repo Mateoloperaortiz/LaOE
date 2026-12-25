@@ -1,7 +1,15 @@
-import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import {
+  type Page,
+  type PageRequest,
+  readPage,
+  requireFound,
+  requireRow,
+  writtenRow,
+} from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import {
   createPerson,
@@ -57,12 +65,10 @@ export interface OrganizationListRow extends OrganizationRecord {
   tagNames: string[];
 }
 
-interface OrganizationListParams {
+interface OrganizationListParams extends PageRequest {
   q: string;
   kind?: string | undefined;
   tagId?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
 // La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
@@ -109,7 +115,7 @@ async function tagsFor(ids: string[]): Promise<Map<string, string[]>> {
 
 export async function listOrganizations(
   params: OrganizationListParams,
-): Promise<{ rows: OrganizationListRow[]; total: number }> {
+): Promise<Page<OrganizationListRow>> {
   const kind = ORGANIZATION_KINDS.find((item) => item === params.kind);
   const where = and(
     params.q ? ilike(organization.name, `%${params.q}%`) : undefined,
@@ -119,16 +125,15 @@ export async function listOrganizations(
       : undefined,
   );
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
+  const { rows, total } = await readPage(
+    params,
     db
       .select({ row: organization, contactCount })
       .from(organization)
       .where(where)
-      .orderBy(asc(organization.name))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(organization).where(where),
-  ]);
+      .orderBy(asc(organization.name)),
+    db.$count(organization, where),
+  );
   const tags = await tagsFor(rows.map((item) => item.row.id));
   return {
     rows: rows.map((item) => ({
@@ -136,7 +141,7 @@ export async function listOrganizations(
       contactCount: item.contactCount,
       tagNames: tags.get(item.row.id) ?? [],
     })),
-    total: total?.n ?? 0,
+    total,
   };
 }
 
@@ -241,10 +246,7 @@ function toValues(input: OrganizationInput) {
 }
 
 function rethrowDuplicateName(error: unknown): never {
-  if (isUniqueViolation(error, "organization_name_unique")) {
-    throw new DomainError(t("T-950"), "name");
-  }
-  throw error;
+  throw duplicateError(error, "organization_name_unique", t("T-950"), "name");
 }
 
 export async function createOrganization(
@@ -252,14 +254,13 @@ export async function createOrganization(
   input: OrganizationInput,
 ): Promise<{ id: string }> {
   const values = toValues(input);
-  const [row] = await ctx.tx
-    .insert(organization)
-    .values({ ...values, createdById: ctx.actor.personId })
-    .returning({ id: organization.id })
-    .catch(rethrowDuplicateName);
-  if (!row) {
-    throw new Error("No se pudo crear la organización");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(organization)
+      .values({ ...values, createdById: ctx.actor.personId })
+      .returning({ id: organization.id })
+      .catch(rethrowDuplicateName),
+  );
   await ctx.audit({
     action: "organization.created",
     entityType: "organization",
@@ -274,10 +275,9 @@ export async function updateOrganization(
   id: string,
   input: OrganizationInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(organization).where(eq(organization.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(
+    ctx.tx.select().from(organization).where(eq(organization.id, id)),
+  );
   const values = toValues(input);
   await ctx.tx
     .update(organization)
@@ -320,10 +320,7 @@ async function addContact(
   knownExternal = false,
 ): Promise<{ id: string }> {
   if (!knownExternal) {
-    const who = await getPersonRecord(input.personId);
-    if (!who) {
-      throw new DomainError(t("T-032"), "personId");
-    }
+    const who = requireFound(await getPersonRecord(input.personId), t("T-032"), "personId");
     if (who.kind !== "EXTERNAL") {
       throw new DomainError(t("T-956"), "personId");
     }
@@ -331,24 +328,20 @@ async function addContact(
   if (input.isPrimary) {
     await clearPrimary(ctx, organizationId);
   }
-  const [row] = await ctx.tx
-    .insert(organizationContact)
-    .values({
-      organizationId,
-      personId: input.personId,
-      role: input.role?.trim() || null,
-      isPrimary: input.isPrimary,
-    })
-    .returning({ id: organizationContact.id })
-    .catch((error: unknown) => {
-      if (isUniqueViolation(error, "organization_contact_unique")) {
-        throw new DomainError(t("T-957"), "personId");
-      }
-      throw error;
-    });
-  if (!row) {
-    throw new Error("No se pudo agregar el contacto");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(organizationContact)
+      .values({
+        organizationId,
+        personId: input.personId,
+        role: input.role?.trim() || null,
+        isPrimary: input.isPrimary,
+      })
+      .returning({ id: organizationContact.id })
+      .catch((error: unknown) => {
+        throw duplicateError(error, "organization_contact_unique", t("T-957"), "personId");
+      }),
+  );
   await ctx.audit({
     action: "organization.contact-added",
     entityType: "organization",

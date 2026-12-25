@@ -1,7 +1,8 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import { writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { recognitionGranted } from "@/domain-events/crm";
 import { eventOf } from "@/domain-events/define";
@@ -15,6 +16,7 @@ import {
 } from "@/modules/people";
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { groupBy } from "@/shared/lib/group-by";
 import { interaction, recognition } from "../schema";
 
 // Reconocimientos (ADR-031, ADR-036): el destacado del mes que nombra el líder desde su tabla. Con
@@ -152,29 +154,30 @@ async function grantRecognition(
     await publishAnnouncement(ctx, created.id);
     announcementId = created.id;
   }
-  const [row] = await ctx.tx
-    .insert(recognition)
-    .values({
-      personId: input.personId,
-      kind: input.kind,
-      committeeId: input.committeeId ?? null,
-      termId: input.termId,
-      month: input.month ?? null,
-      title,
-      award: input.award ?? null,
-      announcementId,
-      grantedById: ctx.actor.personId,
-    })
-    .returning({ id: recognition.id })
-    .catch((error: unknown) => {
-      if (isUniqueViolation(error, "recognition_month_unique")) {
-        throw new DomainError(t("T-780", { comité: context.committeeName, mes }), "month");
-      }
-      throw error;
-    });
-  if (!row) {
-    throw new Error("sin reconocimiento");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(recognition)
+      .values({
+        personId: input.personId,
+        kind: input.kind,
+        committeeId: input.committeeId ?? null,
+        termId: input.termId,
+        month: input.month ?? null,
+        title,
+        award: input.award ?? null,
+        announcementId,
+        grantedById: ctx.actor.personId,
+      })
+      .returning({ id: recognition.id })
+      .catch((error: unknown) => {
+        throw duplicateError(
+          error,
+          "recognition_month_unique",
+          t("T-780", { comité: context.committeeName, mes }),
+          "month",
+        );
+      }),
+  );
   await ctx.audit({
     action: "recognition.granted",
     entityType: "recognition",
@@ -284,11 +287,7 @@ export async function listRecognitionsByPeople(
     .from(recognition)
     .where(and(eq(recognition.termId, termId), inArray(recognition.personId, ids)))
     .orderBy(desc(recognition.createdAt));
-  const map = new Map<string, RecognitionView[]>();
-  for (const row of rows) {
-    map.set(row.personId, [...(map.get(row.personId) ?? []), row]);
-  }
-  return map;
+  return groupBy(rows, (row) => row.personId);
 }
 
 export async function listCommitteeRecognitions(

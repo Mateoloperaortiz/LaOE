@@ -1,6 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { formatDay, todayKey } from "@/shared/lib/dates";
@@ -173,13 +174,9 @@ export async function submitPrerequest(
     submittedById: ctx.actor.personId,
     notes: input.notes,
   };
-  const [row] = await ctx.tx
-    .insert(budgetPrerequest)
-    .values(values)
-    .returning({ id: budgetPrerequest.id });
-  if (!row) {
-    throw new Error("No se pudo registrar la presolicitud");
-  }
+  const row = await writtenRow(
+    ctx.tx.insert(budgetPrerequest).values(values).returning({ id: budgetPrerequest.id }),
+  );
   await ctx.audit({
     action: "budget.prerequest",
     entityType: "committee_budget",
@@ -202,14 +199,14 @@ export async function validatePurchase(
   if (Number(on.slice(0, 4)) !== budget.year) {
     throw new DomainError(t("T-2329", { año: budget.year }));
   }
-  const [prerequest] = await ctx.tx
-    .select({ id: budgetPrerequest.id })
-    .from(budgetPrerequest)
-    .where(and(eq(budgetPrerequest.budgetId, budget.id), eq(budgetPrerequest.month, month)))
-    .limit(1);
-  if (!prerequest) {
-    throw new DomainError(t("T-2292", { mes: month }));
-  }
+  await requireRow(
+    ctx.tx
+      .select({ id: budgetPrerequest.id })
+      .from(budgetPrerequest)
+      .where(and(eq(budgetPrerequest.budgetId, budget.id), eq(budgetPrerequest.month, month)))
+      .limit(1),
+    t("T-2292", { mes: month }),
+  );
   const movements = await movementsOf(ctx, budget.id, paying);
   const line = movements.lines.find((item) => item.id === input.lineId);
   if (!line) {

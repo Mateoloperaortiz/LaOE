@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { boardCalendarChanged, boardCalendarPush } from "@/domain-events/people";
@@ -104,11 +105,9 @@ async function createBoardEvent(
     origin: "CASA" as const,
     createdById: ctx.actor.personId,
   };
-  const [row] = await ctx.tx
-    .insert(boardCalendarEvent)
-    .values(values)
-    .returning({ id: boardCalendarEvent.id });
-  if (!row) throw new Error("No se pudo agendar");
+  const row = await writtenRow(
+    ctx.tx.insert(boardCalendarEvent).values(values).returning({ id: boardCalendarEvent.id }),
+  );
   await ctx.audit({
     action: "board-calendar.created",
     entityType: "board_calendar_event",

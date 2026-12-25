@@ -262,11 +262,8 @@ export async function surveySummary(occasionId: string): Promise<OccasionSurveyS
   if (!form) {
     return null;
   }
-  const [[invited], responses] = await Promise.all([
-    db
-      .select({ n: count() })
-      .from(occasionSurveyInvite)
-      .where(eq(occasionSurveyInvite.occasionId, occasionId)),
+  const [invited, responses] = await Promise.all([
+    db.$count(occasionSurveyInvite, eq(occasionSurveyInvite.occasionId, occasionId)),
     db
       .select({ answers: occasionSurveyResponse.answers })
       .from(occasionSurveyResponse)
@@ -276,7 +273,7 @@ export async function surveySummary(occasionId: string): Promise<OccasionSurveyS
     parseFields(form.fields),
     responses.map((item) => item.answers),
   );
-  return { ...summary, invited: invited?.n ?? 0, formTitle: form.title };
+  return { ...summary, invited, formTitle: form.title };
 }
 
 interface CommitteeSurveyRow {

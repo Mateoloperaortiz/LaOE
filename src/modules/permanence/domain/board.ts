@@ -2,8 +2,8 @@ import { listApprovedCheckInsForTerm, listOccasionsForTerm } from "@/modules/par
 import { listTermRoster, type TermRosterRow } from "@/modules/people";
 import { getTerm, listAllTerms } from "@/modules/terms";
 import { tList } from "@/shared/copy";
+import { groupBy } from "@/shared/lib/group-by";
 import { round2 } from "./criteria-pure";
-import { groupBy } from "./group-by-pure";
 import { loadCommitteeNames } from "./names";
 import { type Distribution, distribution } from "./permanence-pure";
 import { latestComputedAt, listSnapshots } from "./snapshots";

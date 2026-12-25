@@ -1,11 +1,10 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { requireFound } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { membershipTermChanged } from "@/domain-events/people";
-import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
 import { membershipTerm } from "../schema";
 import { closeCommitteeMembership } from "./committee-membership-closing";
 import {
@@ -144,10 +143,9 @@ export async function leaveCommittee(
   reason: string,
   now = new Date(),
 ): Promise<void> {
-  const row = await findCommitteeMembership(ctx.tx, { personId, committeeId, termId });
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = requireFound(
+    await findCommitteeMembership(ctx.tx, { personId, committeeId, termId }),
+  );
   if (row.leftAt !== null) {
     return;
   }

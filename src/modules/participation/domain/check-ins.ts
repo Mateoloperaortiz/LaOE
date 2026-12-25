@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { requireFound, requireRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { lockPersonAnonymization } from "@/modules/people";
 import { lockOpenTermPoints, lockTermPoints } from "@/modules/terms";
@@ -51,11 +52,7 @@ async function readOccasion(ctx: CommandContext, id: string): Promise<OccasionRo
 }
 
 async function requireOccasion(ctx: CommandContext, id: string): Promise<OccasionRow> {
-  const row = await readOccasion(ctx, id);
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
-  return row;
+  return requireFound(await readOccasion(ctx, id));
 }
 
 /**
@@ -63,14 +60,9 @@ async function requireOccasion(ctx: CommandContext, id: string): Promise<Occasio
  * esto, nunca contra `observed`, la lectura sin candado que solo dijo de qué término era.
  */
 async function lockOccasion(ctx: CommandContext, observed: OccasionRow): Promise<OccasionRow> {
-  const [row] = await ctx.tx
-    .select()
-    .from(occasion)
-    .where(eq(occasion.id, observed.id))
-    .for("share");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await requireRow(
+    ctx.tx.select().from(occasion).where(eq(occasion.id, observed.id)).for("share"),
+  );
   // Solo un borrador cambia de término: si pasó entre las dos lecturas, el candado tomado no es el suyo.
   if (row.termId !== observed.termId) {
     throw new DomainError(t("T-260"));
@@ -556,10 +548,7 @@ export async function excuseCheckIn(
   await lockTermPoints(ctx.tx, row.termId);
   // ADR-114: el motivo es texto de la persona y no se escribe si ya fue anonimizada. Se mira con
   // candado: una anonimización que llegue ahora espera, y su aviso borra lo que aquí quede escrito.
-  const who = await lockPersonAnonymization(ctx.tx, input.personId);
-  if (!who) {
-    throw new DomainError(t("T-032"));
-  }
+  const who = requireFound(await lockPersonAnonymization(ctx.tx, input.personId));
   const reason = who.anonymized ? null : input.reason.trim() || null;
   const [current] = await lockCheckIns(ctx, ofPerson(row.id, input.personId));
   if (current?.status === "EXCUSED") {

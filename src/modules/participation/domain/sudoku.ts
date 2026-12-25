@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import { type CommandContext, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { sudokuCompleted } from "@/domain-events/participation";
@@ -213,24 +214,23 @@ export async function startSudokuAs(
     }
     // La abierta que vio la lectura previa desapareció antes del lock: caso raro, se genera aquí.
     const board = generated ?? newBoard(difficulty);
-    const [created] = await ctx.tx
-      .insert(sudokuRun)
-      .values({
-        personId: actor.personId,
-        termId: current.id,
-        day,
-        seed: board.seed,
-        rulesVersion: SUDOKU_RULES_VERSION,
-        difficulty,
-        assisted,
-        givens: board.givens,
-        solution: board.solution,
-        startRequestId: parsed.data.requestId,
-      })
-      .returning();
-    if (!created) {
-      throw new Error("No se pudo crear la partida de Sudoku");
-    }
+    const created = await writtenRow(
+      ctx.tx
+        .insert(sudokuRun)
+        .values({
+          personId: actor.personId,
+          termId: current.id,
+          day,
+          seed: board.seed,
+          rulesVersion: SUDOKU_RULES_VERSION,
+          difficulty,
+          assisted,
+          givens: board.givens,
+          solution: board.solution,
+          startRequestId: parsed.data.requestId,
+        })
+        .returning(),
+    );
     await ctx.audit({
       action: "sudoku.started",
       entityType: "sudoku_run",
@@ -275,19 +275,18 @@ async function saveSolvedRun(
   const { personId, termId, day, difficulty, assisted } = row;
   const credited = await hasCreditedRun(ctx, sudokuRun, personId, day);
   const points = credited ? 0 : sudokuReward(difficulty, assisted);
-  const [saved] = await ctx.tx
-    .update(sudokuRun)
-    .set({
-      status: "SOLVED",
-      finishedAt: now,
-      finishRequestId: requestId,
-      ...(points > 0 ? { creditedAt: now, creditedPoints: points } : {}),
-    })
-    .where(eq(sudokuRun.id, row.id))
-    .returning();
-  if (!saved) {
-    throw new Error("No se pudo guardar la partida de Sudoku");
-  }
+  const saved = await writtenRow(
+    ctx.tx
+      .update(sudokuRun)
+      .set({
+        status: "SOLVED",
+        finishedAt: now,
+        finishRequestId: requestId,
+        ...(points > 0 ? { creditedAt: now, creditedPoints: points } : {}),
+      })
+      .where(eq(sudokuRun.id, row.id))
+      .returning(),
+  );
   if (points > 0) {
     await creditGame(ctx, {
       game: "SUDOKU",

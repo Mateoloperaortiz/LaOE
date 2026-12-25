@@ -6,6 +6,7 @@ import { findTermContaining } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { splitTitleBody } from "@/shared/copy/render";
 import { startOfNextDayIn } from "@/shared/lib/dates-pure";
+import { groupBy } from "@/shared/lib/group-by";
 import type { GamerParticipation } from "../gamer-types";
 import { loadGamerParticipations } from "./gamer";
 import { gamerStreak } from "./gamer-pure";
@@ -26,10 +27,11 @@ function atRiskOfLosing(
   term: { startsOn: string; endsOn: string },
   today: string,
 ): { withWildcard: string[]; wildcardUsed: string[] } {
-  const daysByPerson = new Map<string, string[]>();
-  for (const { personId, day } of participations) {
-    daysByPerson.set(personId, [...(daysByPerson.get(personId) ?? []), day]);
-  }
+  const daysByPerson = groupBy(
+    participations,
+    (row) => row.personId,
+    (row) => row.day,
+  );
   const withWildcard: string[] = [];
   const wildcardUsed: string[] = [];
   for (const { personId, anonymized } of members) {

@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import {
@@ -197,15 +198,13 @@ async function updateParticipation(
   values: Partial<typeof challengeParticipation.$inferInsert>,
   now: Date,
 ): Promise<ParticipationRow> {
-  const [updated] = await ctx.tx
-    .update(challengeParticipation)
-    .set({ ...values, updatedAt: now })
-    .where(eq(challengeParticipation.id, id))
-    .returning();
-  if (!updated) {
-    throw new Error("No se pudo actualizar la participación");
-  }
-  return updated;
+  return writtenRow(
+    ctx.tx
+      .update(challengeParticipation)
+      .set({ ...values, updatedAt: now })
+      .where(eq(challengeParticipation.id, id))
+      .returning(),
+  );
 }
 
 /** Cierra la participación a nombre de quien ejecuta el comando. */
@@ -372,19 +371,17 @@ async function insertSubmission(
   >,
 ): Promise<ParticipationRow> {
   try {
-    const [created] = await ctx.tx
-      .insert(challengeParticipation)
-      .values({
-        ...values,
-        challengeId: input.challengeId,
-        personId: input.personId,
-        requestId: submissionRequestId(input.personId, input.requestId),
-      })
-      .returning();
-    if (!created) {
-      throw new Error("No se pudo guardar la entrega");
-    }
-    return created;
+    return await writtenRow(
+      ctx.tx
+        .insert(challengeParticipation)
+        .values({
+          ...values,
+          challengeId: input.challengeId,
+          personId: input.personId,
+          requestId: submissionRequestId(input.personId, input.requestId),
+        })
+        .returning(),
+    );
   } catch (error) {
     if (
       isUniqueViolation(error, "challenge_participation_unique") ||
@@ -675,21 +672,19 @@ async function insertFromCheckIn(
   { row, checkIn, now }: PresentialEntry,
   status: "PENDING" | "COMPLETED",
 ): Promise<ParticipationRow> {
-  const [created] = await ctx.tx
-    .insert(challengeParticipation)
-    .values({
-      challengeId: row.id,
-      personId: checkIn.personId,
-      requestId: `checkin:${checkIn.id}`,
-      status,
-      submittedAt: now,
-      checkInId: checkIn.id,
-    })
-    .returning();
-  if (!created) {
-    throw new Error("No se pudo registrar la participación");
-  }
-  return created;
+  return writtenRow(
+    ctx.tx
+      .insert(challengeParticipation)
+      .values({
+        challengeId: row.id,
+        personId: checkIn.personId,
+        requestId: `checkin:${checkIn.id}`,
+        status,
+        submittedAt: now,
+        checkInId: checkIn.id,
+      })
+      .returning(),
+  );
 }
 
 async function reserveFromCheckIn(ctx: CommandContext, entry: PresentialEntry): Promise<void> {
@@ -796,15 +791,14 @@ async function lockForDecision(
   id: string,
   expected: ParticipationStatus,
 ): Promise<ParticipationRow> {
-  const [participation] = await ctx.tx
-    .select()
-    .from(challengeParticipation)
-    .where(eq(challengeParticipation.id, id))
-    .for("update")
-    .limit(1);
-  if (!participation) {
-    throw new DomainError(t("T-032"));
-  }
+  const participation = await requireRow(
+    ctx.tx
+      .select()
+      .from(challengeParticipation)
+      .where(eq(challengeParticipation.id, id))
+      .for("update")
+      .limit(1),
+  );
   const { status } = participation;
   if (status !== expected) {
     const label = tLabels("T-3266", challengeParticipationStatus.enumValues)[status] ?? status;

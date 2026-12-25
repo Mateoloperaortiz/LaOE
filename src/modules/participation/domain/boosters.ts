@@ -2,6 +2,7 @@ import { and, desc, eq, gt, inArray, lte, ne, type SQL, sql } from "drizzle-orm"
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { boosterGranted } from "@/domain-events/participation";
@@ -413,24 +414,20 @@ export async function grantBoosterManually(
   if (!reason) {
     throw new DomainError(t("T-2564"), "reason");
   }
-  const term = await getTerm(input.termId, ctx.tx);
-  if (!term) {
-    throw new DomainError(t("T-032"));
-  }
-  const [row] = await ctx.tx
-    .insert(boosterItem)
-    .values({
-      personId: input.personId,
-      termId: input.termId,
-      kind: input.kind,
-      expiresAt: boosterExpiresAt(term),
-      grantedById: ctx.actor.personId,
-      grantReason: reason,
-    })
-    .returning();
-  if (!row) {
-    throw new Error("No se pudo otorgar el booster");
-  }
+  const term = requireFound(await getTerm(input.termId, ctx.tx));
+  const row = await writtenRow(
+    ctx.tx
+      .insert(boosterItem)
+      .values({
+        personId: input.personId,
+        termId: input.termId,
+        kind: input.kind,
+        expiresAt: boosterExpiresAt(term),
+        grantedById: ctx.actor.personId,
+        grantReason: reason,
+      })
+      .returning(),
+  );
   await recordBoosterGrant(ctx, row, { source: "MANUAL", reason });
   return row;
 }
@@ -441,10 +438,7 @@ export async function grantBoosterForAchievement(
   input: { personId: string; termId: string; achievementId: string; level: number },
 ): Promise<BoosterRow | null> {
   const kind: BoosterKind = input.level >= 3 ? "PLUS_100" : "PLUS_50";
-  const term = await getTerm(input.termId, ctx.tx);
-  if (!term) {
-    throw new DomainError(t("T-032"));
-  }
+  const term = requireFound(await getTerm(input.termId, ctx.tx));
   const [row] = await ctx.tx
     .insert(boosterItem)
     .values({
@@ -477,14 +471,9 @@ export async function revokeBooster(
   if (!reason) {
     throw new DomainError(t("T-2564"), "reason");
   }
-  const [row] = await ctx.tx
-    .select()
-    .from(boosterItem)
-    .where(eq(boosterItem.id, input.boosterId))
-    .for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await requireRow(
+    ctx.tx.select().from(boosterItem).where(eq(boosterItem.id, input.boosterId)).for("update"),
+  );
   if (row.status === "REVOKED") {
     return;
   }
@@ -570,21 +559,20 @@ export async function createCampaigns(
   ];
   const ids: string[] = [];
   for (const target of targets) {
-    const [row] = await ctx.tx
-      .insert(boostCampaign)
-      .values({
-        termId: context.termId,
-        name: input.name,
-        percent: input.percent,
-        ...target,
-        startsAt: input.startsAt,
-        endsAt: input.endsAt,
-        createdById: ctx.actor.personId,
-      })
-      .returning({ id: boostCampaign.id });
-    if (!row) {
-      throw new Error("No se pudo crear la campaña");
-    }
+    const row = await writtenRow(
+      ctx.tx
+        .insert(boostCampaign)
+        .values({
+          termId: context.termId,
+          name: input.name,
+          percent: input.percent,
+          ...target,
+          startsAt: input.startsAt,
+          endsAt: input.endsAt,
+          createdById: ctx.actor.personId,
+        })
+        .returning({ id: boostCampaign.id }),
+    );
     ids.push(row.id);
     await ctx.audit({
       action: "campaign.created",
@@ -597,14 +585,9 @@ export async function createCampaigns(
 }
 
 export async function cancelCampaign(ctx: CommandContext, id: string): Promise<void> {
-  const [row] = await ctx.tx
-    .select()
-    .from(boostCampaign)
-    .where(eq(boostCampaign.id, id))
-    .for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await requireRow(
+    ctx.tx.select().from(boostCampaign).where(eq(boostCampaign.id, id)).for("update"),
+  );
   if (row.status === "CANCELLED") {
     return;
   }

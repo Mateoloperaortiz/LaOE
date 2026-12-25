@@ -1,5 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { requireRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { isMacroeventDirector } from "@/modules/people";
 import { t } from "@/shared/copy";
@@ -18,13 +19,10 @@ export const idField = z.string().trim().min(1);
 
 /** Bloquea la competencia sin mirar su estado. */
 export async function lockedCompetition(ctx: CommandContext, competitionId: string) {
-  const [row] = await ctx.tx
-    .select()
-    .from(competition)
-    .where(eq(competition.id, competitionId))
-    .for("update");
-  if (!row) throw new DomainError(t("T-2764"));
-  return row;
+  return requireRow(
+    ctx.tx.select().from(competition).where(eq(competition.id, competitionId)).for("update"),
+    t("T-2764"),
+  );
 }
 
 /** Borra los capitanes de todos los equipos de la competencia (ADR-095) y dice cuántos había. */

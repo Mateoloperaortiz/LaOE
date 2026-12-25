@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireFound } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { permanenceClosed, permanenceDecided } from "@/domain-events/permanence";
@@ -8,9 +9,9 @@ import { endMembershipAs, leaveCommitteeAs, setProbationAs } from "@/modules/peo
 import { closeTermPermanence, ensureNextTerm, getTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { groupBy } from "@/shared/lib/group-by";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { permanenceDecision } from "../schema";
-import { groupBy } from "./group-by-pure";
 import { loadCommitteeNames, loadPersonNames, type NameOf } from "./names";
 import {
   allCriteria,
@@ -296,10 +297,7 @@ type DecisionInput = z.infer<typeof decisionInputSchema>;
 
 /** Confirmar y aplicar exigen los puntos cerrados (decisión de Mateo del 2026-09-04) y un término abierto. */
 async function requireClosable(termId: string) {
-  const term = await getTerm(termId);
-  if (!term) {
-    throw new DomainError(t("T-032"));
-  }
+  const term = requireFound(await getTerm(termId));
   if (!term.pointsClosedAt) {
     throw new DomainError(t("T-799", { término: term.code }));
   }

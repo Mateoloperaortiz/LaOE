@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { lockMembershipCycle, lockPersonAnonymization } from "@/modules/people";
 import { lockTermPoints } from "@/modules/terms";
@@ -136,8 +137,7 @@ async function grantBonus(ctx: CommandContext, input: BonusInput): Promise<void>
     .orderBy(asc(permanenceRule.id))
     .for("share");
   const facts = await loadTermFacts(term, tx);
-  const [person] = await loadPeopleFacts(facts, [personId], tx);
-  if (!person) throw new DomainError(t("T-4863"));
+  const person = await requireRow(loadPeopleFacts(facts, [personId], tx), t("T-4863"));
 
   const now = new Date();
   const selected = new Set(ruleIds);

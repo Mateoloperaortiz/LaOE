@@ -1,6 +1,7 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import { type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { panalCheckpointReached, panalCompleted } from "@/domain-events/participation";
@@ -232,18 +233,19 @@ export async function startPanalAs(actor: MemberActor, expectedDay: string): Pro
       return { ok: true, game, added: false };
     }
     const puzzle = panalPuzzleForDay(day);
-    const [row] = await ctx.tx
-      .insert(panalGame)
-      .values({
-        personId: actor.personId,
-        termId: current.id,
-        day,
-        puzzleId: puzzle.id,
-        dictionaryVersion: panalDictionaryVersion(day),
-        rulesVersion: hasPanalCheckpoints(day) ? PANAL_RULES_VERSION : "es-7-v1",
-      })
-      .returning();
-    if (!row) throw new Error("No se pudo crear Panal");
+    const row = await writtenRow(
+      ctx.tx
+        .insert(panalGame)
+        .values({
+          personId: actor.personId,
+          termId: current.id,
+          day,
+          puzzleId: puzzle.id,
+          dictionaryVersion: panalDictionaryVersion(day),
+          rulesVersion: hasPanalCheckpoints(day) ? PANAL_RULES_VERSION : "es-7-v1",
+        })
+        .returning(),
+    );
     await ctx.audit({
       action: "panal.started",
       entityType: "panal_game",

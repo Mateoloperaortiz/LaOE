@@ -1,3 +1,4 @@
+import { requireFound } from "@/db/rows";
 import { type Actor, runCommand, type Tx } from "@/db/tx";
 import { findTermContaining, getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -53,10 +54,11 @@ export async function createChallengeAs(
   input: ChallengeInput,
 ): Promise<{ id: string }> {
   const settings = await loadGamificationSettings();
-  const term = await findTermContaining(todayKey(input.opensAt));
-  if (!term) {
-    throw new DomainError(t("T-675"), "opensAt");
-  }
+  const term = requireFound(
+    await findTermContaining(todayKey(input.opensAt)),
+    t("T-675"),
+    "opensAt",
+  );
   return runCommand(actor, (ctx) =>
     createChallenge(ctx, input, {
       termId: term.id,
@@ -71,10 +73,7 @@ export async function updateChallengeAs(
   input: ChallengeInput,
 ): Promise<void> {
   const settings = await loadGamificationSettings();
-  const row = await findChallenge(id);
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = requireFound(await findChallenge(id));
   return runCommand(actor, (ctx) =>
     updateChallenge(ctx, id, input, {
       termId: row.termId,
@@ -261,10 +260,11 @@ export async function createCampaignsAs(
   actor: Actor & { personId: string },
   input: CampaignInput,
 ): Promise<{ ids: string[] }> {
-  const term = await findTermContaining(todayKey(input.startsAt));
-  if (!term) {
-    throw new DomainError(t("T-675"), "startsAt");
-  }
+  const term = requireFound(
+    await findTermContaining(todayKey(input.startsAt)),
+    t("T-675"),
+    "startsAt",
+  );
   return runCommand(actor, (ctx) => createCampaigns(ctx, input, { termId: term.id }));
 }
 

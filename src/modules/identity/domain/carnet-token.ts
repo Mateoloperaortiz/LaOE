@@ -1,5 +1,6 @@
 import { and, eq, lt } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import { type Executor, runCommand, SYSTEM_ACTOR, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { carnetTokenRotated } from "@/domain-events/identity";
@@ -87,15 +88,13 @@ async function replaceCredential(
     createdAt: new Date(),
     lastUsedAt: null,
   };
-  const [row] = await tx
-    .insert(carnetToken)
-    .values({ personId, ...values })
-    .onConflictDoUpdate({ target: carnetToken.personId, set: values })
-    .returning(credentialColumns);
-  if (!row) {
-    throw new Error("No se pudo guardar la credencial del carnet");
-  }
-  return row;
+  return writtenRow(
+    tx
+      .insert(carnetToken)
+      .values({ personId, ...values })
+      .onConflictDoUpdate({ target: carnetToken.personId, set: values })
+      .returning(credentialColumns),
+  );
 }
 
 /**

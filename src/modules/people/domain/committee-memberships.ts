@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import type { CommandContext, Executor, Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { committeeMembershipChanged } from "@/domain-events/people";
@@ -268,13 +269,9 @@ export async function createCommitteeMembership(
   exec: Executor,
   values: Omit<MembershipRef, "id"> & { transferredIn: boolean; joinedAt: Date },
 ): Promise<MembershipRef> {
-  const [created] = await exec
-    .insert(committeeMembership)
-    .values(values)
-    .returning({ id: committeeMembership.id });
-  if (!created) {
-    throw new Error("No se pudo crear la pertenencia");
-  }
+  const created = await writtenRow(
+    exec.insert(committeeMembership).values(values).returning({ id: committeeMembership.id }),
+  );
   return { ...values, id: created.id };
 }
 

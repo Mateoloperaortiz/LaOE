@@ -1,5 +1,6 @@
 import { and, desc, eq, exists, inArray, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { consentChanged } from "@/domain-events/people";
@@ -110,19 +111,18 @@ export async function recordConsent(
     ctx,
     input.source === "ADMIN" || input.source === "IMPORT" ? "admin" : "public",
   );
-  const [row] = await ctx.tx
-    .insert(consent)
-    .values({
-      personId,
-      purpose: input.purpose,
-      source: input.source,
-      policyVersion,
-      ip: input.ip ?? ctx.actor.ip ?? null,
-    })
-    .returning({ id: consent.id });
-  if (!row) {
-    throw new Error("No se pudo registrar el consentimiento");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(consent)
+      .values({
+        personId,
+        purpose: input.purpose,
+        source: input.source,
+        policyVersion,
+        ip: input.ip ?? ctx.actor.ip ?? null,
+      })
+      .returning({ id: consent.id }),
+  );
   await ctx.audit({
     action: "consent.granted",
     entityType: "consent",

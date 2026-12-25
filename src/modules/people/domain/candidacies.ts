@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, getTableColumns, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type Executor, runCommand } from "@/db/tx";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
@@ -124,11 +125,12 @@ export function requestCandidacyAs(
         ),
       );
     if (previous) return previous;
-    const [created] = await ctx.tx
-      .insert(candidacyApproval)
-      .values({ personId, ...input, requestedAt: now })
-      .returning({ id: candidacyApproval.id });
-    if (!created) throw new Error("No se pudo crear la postulación");
+    const created = await writtenRow(
+      ctx.tx
+        .insert(candidacyApproval)
+        .values({ personId, ...input, requestedAt: now })
+        .returning({ id: candidacyApproval.id }),
+    );
     await ctx.audit({
       action: "candidacy.requested",
       entityType: "candidacy_approval",
@@ -150,26 +152,27 @@ export function decideCandidacyAs(actor: Actor, id: string, raw: BoardDecision, 
   return runCommand(actor, async (ctx) => {
     const input = readBoardDecision(raw);
     const authority = await requireApprovalAuthority(ctx, "VP_GH", now);
-    const term = await getCurrentTerm(now, ctx.tx);
-    if (!term) throw new DomainError(t("T-032"));
-    const [subject] = await ctx.tx
-      .select({ personId: candidacyApproval.personId })
-      .from(candidacyApproval)
-      .where(eq(candidacyApproval.id, id));
-    if (!subject) throw new DomainError(t("T-032"));
+    const term = requireFound(await getCurrentTerm(now, ctx.tx));
+    const subject = await requireRow(
+      ctx.tx
+        .select({ personId: candidacyApproval.personId })
+        .from(candidacyApproval)
+        .where(eq(candidacyApproval.id, id)),
+    );
     await lockMembershipCycle(ctx.tx, subject.personId);
-    const [row] = await ctx.tx
-      .select({
-        ...getTableColumns(candidacyApproval),
-        roleLabel: committeeRole.label,
-        committeeName: committee.name,
-      })
-      .from(candidacyApproval)
-      .innerJoin(committee, eq(committee.id, candidacyApproval.committeeId))
-      .innerJoin(committeeRole, eq(committeeRole.code, candidacyApproval.roleCode))
-      .where(eq(candidacyApproval.id, id))
-      .for("update", { of: candidacyApproval });
-    if (!row) throw new DomainError(t("T-032"));
+    const row = await requireRow(
+      ctx.tx
+        .select({
+          ...getTableColumns(candidacyApproval),
+          roleLabel: committeeRole.label,
+          committeeName: committee.name,
+        })
+        .from(candidacyApproval)
+        .innerJoin(committee, eq(committee.id, candidacyApproval.committeeId))
+        .innerJoin(committeeRole, eq(committeeRole.code, candidacyApproval.roleCode))
+        .where(eq(candidacyApproval.id, id))
+        .for("update", { of: candidacyApproval }),
+    );
     if (row.status !== "PENDING") throw new DomainError(t("T-2296"));
     if (row.termId !== term.id) throw new DomainError(tList("T-5205")[1]);
     if (input.decision === "APPROVED") {

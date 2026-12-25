@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -122,16 +123,17 @@ export async function generateDaySchedule(
   const seeds = await buildRounds(ctx, competitionId, input, n);
   let matchups = 0;
   for (const [index, round] of seeds.entries()) {
-    const [rotation] = await ctx.tx
-      .insert(competitionRotation)
-      .values({
-        competitionId,
-        day: input.day,
-        number: index + 1,
-        plannedSeconds: input.plannedMinutes * 60,
-      })
-      .returning({ id: competitionRotation.id });
-    if (!rotation) throw new Error("rotation insert");
+    const rotation = await writtenRow(
+      ctx.tx
+        .insert(competitionRotation)
+        .values({
+          competitionId,
+          day: input.day,
+          number: index + 1,
+          plannedSeconds: input.plannedMinutes * 60,
+        })
+        .returning({ id: competitionRotation.id }),
+    );
     const rows = round.map((pairing) => {
       const base = bases[pairing.base];
       const teamA = teams[pairing.a - 1];
@@ -301,18 +303,19 @@ export async function saveRotationMatchups(
 // --- Rotaciones ----------------------------------------------------------------------------------
 
 async function ownedRotation(ctx: CommandContext, competitionId: string, rotationId: string) {
-  const [row] = await ctx.tx
-    .select()
-    .from(competitionRotation)
-    .where(
-      and(
-        eq(competitionRotation.id, rotationId),
-        eq(competitionRotation.competitionId, competitionId),
-      ),
-    )
-    .for("update");
-  if (!row) throw new DomainError(t("T-2764"));
-  return row;
+  return requireRow(
+    ctx.tx
+      .select()
+      .from(competitionRotation)
+      .where(
+        and(
+          eq(competitionRotation.id, rotationId),
+          eq(competitionRotation.competitionId, competitionId),
+        ),
+      )
+      .for("update"),
+    t("T-2764"),
+  );
 }
 
 async function activeRotation(ctx: CommandContext, competitionId: string) {
@@ -457,24 +460,25 @@ export type ResultInput = z.input<typeof resultInputSchema>;
 /** El enfrentamiento con su rotación y el tipo de base, bloqueado para escribir. Uno de otra
  *  competencia se responde como inexistente (ADR-072). */
 export async function lockedMatchup(ctx: CommandContext, competitionId: string, matchupId: string) {
-  const [row] = await ctx.tx
-    .select({
-      matchup: competitionMatchup,
-      rotation: competitionRotation,
-      baseKind: competitionBase.kind,
-    })
-    .from(competitionMatchup)
-    .innerJoin(competitionRotation, eq(competitionRotation.id, competitionMatchup.rotationId))
-    .innerJoin(competitionBase, eq(competitionBase.id, competitionMatchup.baseId))
-    .where(
-      and(
-        eq(competitionMatchup.id, matchupId),
-        eq(competitionRotation.competitionId, competitionId),
-      ),
-    )
-    .for("update", { of: competitionMatchup });
-  if (!row) throw new DomainError(t("T-2764"));
-  return row;
+  return requireRow(
+    ctx.tx
+      .select({
+        matchup: competitionMatchup,
+        rotation: competitionRotation,
+        baseKind: competitionBase.kind,
+      })
+      .from(competitionMatchup)
+      .innerJoin(competitionRotation, eq(competitionRotation.id, competitionMatchup.rotationId))
+      .innerJoin(competitionBase, eq(competitionBase.id, competitionMatchup.baseId))
+      .where(
+        and(
+          eq(competitionMatchup.id, matchupId),
+          eq(competitionRotation.competitionId, competitionId),
+        ),
+      )
+      .for("update", { of: competitionMatchup }),
+    t("T-2764"),
+  );
 }
 
 type LockedMatchup = Awaited<ReturnType<typeof lockedMatchup>>;
@@ -561,18 +565,19 @@ async function writeResult(
   const uses = await matchupPowerUses(ctx, matchup);
   const resolution = uses.length > 0 ? resolvePowers({ baseKind, outcome, uses }) : null;
   const points = resolution?.points ?? pointsFor(baseKind, outcome);
-  const [result] = await ctx.tx
-    .insert(competitionResult)
-    .values({
-      matchupId: matchup.id,
-      outcome,
-      notes,
-      recordedById: actor.personId,
-      officialOutcome: resolution?.official ?? null,
-      powerDetail: resolution?.detail ?? null,
-    })
-    .returning({ id: competitionResult.id });
-  if (!result) throw new Error("result insert");
+  const result = await writtenRow(
+    ctx.tx
+      .insert(competitionResult)
+      .values({
+        matchupId: matchup.id,
+        outcome,
+        notes,
+        recordedById: actor.personId,
+        officialOutcome: resolution?.official ?? null,
+        powerDetail: resolution?.detail ?? null,
+      })
+      .returning({ id: competitionResult.id }),
+  );
   const reason = resolution
     ? t("T-3061", { poderes: uses.map((use) => powerName(use.power)).join(", ") })
     : "";

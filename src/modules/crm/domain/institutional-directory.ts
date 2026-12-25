@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { currentSeatAuthority, getPeopleByIds } from "@/modules/people";
 import { tList } from "@/shared/copy";
@@ -76,11 +77,13 @@ async function saveDirectoryEntry(
 ): Promise<void> {
   const input = directoryEntryInputSchema.parse(raw);
   await assertPresidency(ctx);
-  const [contact] = await ctx.tx
-    .select({ organizationId: organizationContact.organizationId })
-    .from(organizationContact)
-    .where(eq(organizationContact.id, contactId));
-  if (!contact) throw new DomainError(guard(1));
+  const contact = await requireRow(
+    ctx.tx
+      .select({ organizationId: organizationContact.organizationId })
+      .from(organizationContact)
+      .where(eq(organizationContact.id, contactId)),
+    guard(1),
+  );
   await assertUnit(ctx, contact.organizationId);
   if (input.photoAssetId && !input.photoAuthorized) throw new DomainError(guard(2), "photoAssetId");
   const [before] = await ctx.tx

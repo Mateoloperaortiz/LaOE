@@ -1,3 +1,4 @@
+import { requireFound } from "@/db/rows";
 import type { Actor } from "@/db/tx";
 import { findMembersByEmails } from "@/modules/people";
 import { t } from "@/shared/copy";
@@ -43,10 +44,7 @@ export async function previewMemberImport(
   if (emails.length === 0) {
     throw new DomainError(t("T-755"));
   }
-  const detail = await getGroupDetail(groupId);
-  if (!detail) {
-    throw new DomainError(t("T-032"));
-  }
+  const detail = requireFound(await getGroupDetail(groupId));
   const current = new Set(
     detail.members.filter((member) => member.leftAt === null).map((member) => member.personId),
   );

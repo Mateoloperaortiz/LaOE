@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import { inboxItem } from "../schema";
@@ -106,11 +106,7 @@ export async function listInbox(
 
 /** Cuántos avisos sin leer tiene la persona: el número de la campana. */
 export async function countUnreadInbox(personId: string): Promise<number> {
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(inboxItem)
-    .where(and(eq(inboxItem.personId, personId), isNull(inboxItem.readAt)));
-  return row?.n ?? 0;
+  return getDb().$count(inboxItem, and(eq(inboxItem.personId, personId), isNull(inboxItem.readAt)));
 }
 
 /** Marca leído un aviso de la persona y devuelve su enlace; el de otra no se encuentra (ADR-072). */

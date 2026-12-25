@@ -1,6 +1,7 @@
 import { and, asc, eq, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import { requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -81,17 +82,18 @@ async function saveView(
     throw new DomainError(t("T-4933", { n: SAVED_VIEWS_PER_TABLE }), "name");
   }
   try {
-    const [row] = await ctx.tx
-      .insert(savedView)
-      .values({
-        ownerId,
-        basePath: input.basePath,
-        name,
-        query,
-        shared: input.shared,
-      })
-      .returning({ id: savedView.id });
-    if (!row) throw new Error("No se pudo guardar la vista");
+    const row = await writtenRow(
+      ctx.tx
+        .insert(savedView)
+        .values({
+          ownerId,
+          basePath: input.basePath,
+          name,
+          query,
+          shared: input.shared,
+        })
+        .returning({ id: savedView.id }),
+    );
     await ctx.audit({
       action: "saved-view.created",
       entityType: "saved_view",
@@ -100,10 +102,7 @@ async function saveView(
     });
     return row;
   } catch (error) {
-    if (isUniqueViolation(error, "saved_view_owner_table_name_unique")) {
-      throw new DomainError(t("T-4934"), "name");
-    }
-    throw error;
+    throw duplicateError(error, "saved_view_owner_table_name_unique", t("T-4934"), "name");
   }
 }
 
@@ -113,13 +112,12 @@ async function deleteSavedView(ctx: CommandContext, id: string): Promise<void> {
   if (!ownerId) {
     throw new DomainError(t("T-032"));
   }
-  const [row] = await ctx.tx
-    .delete(savedView)
-    .where(and(eq(savedView.id, id), eq(savedView.ownerId, ownerId)))
-    .returning({ id: savedView.id, name: savedView.name, basePath: savedView.basePath });
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await requireRow(
+    ctx.tx
+      .delete(savedView)
+      .where(and(eq(savedView.id, id), eq(savedView.ownerId, ownerId)))
+      .returning({ id: savedView.id, name: savedView.name, basePath: savedView.basePath }),
+  );
   await ctx.audit({
     action: "saved-view.deleted",
     entityType: "saved_view",

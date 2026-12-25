@@ -1,10 +1,10 @@
-import { and, asc, count, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
 import { opportunity, organization } from "../schema";
 
 // Oportunidades de los aliados (ADR-186): prácticas, empleos, voluntariados y eventos que una
@@ -49,11 +49,14 @@ function toValues(input: OpportunityInput) {
 }
 
 async function requireOrganization(ctx: CommandContext, organizationId: string): Promise<void> {
-  const [row] = await ctx.tx
-    .select({ id: organization.id })
-    .from(organization)
-    .where(eq(organization.id, organizationId));
-  if (!row) throw new DomainError(t("T-5019"), "organizationId");
+  await requireRow(
+    ctx.tx
+      .select({ id: organization.id })
+      .from(organization)
+      .where(eq(organization.id, organizationId)),
+    t("T-5019"),
+    "organizationId",
+  );
 }
 
 export async function createOpportunity(
@@ -62,11 +65,12 @@ export async function createOpportunity(
 ): Promise<{ id: string }> {
   await requireOrganization(ctx, input.organizationId);
   const values = toValues(input);
-  const [row] = await ctx.tx
-    .insert(opportunity)
-    .values({ ...values, createdById: ctx.actor.personId })
-    .returning({ id: opportunity.id });
-  if (!row) throw new Error("No se pudo crear la oportunidad");
+  const row = await writtenRow(
+    ctx.tx
+      .insert(opportunity)
+      .values({ ...values, createdById: ctx.actor.personId })
+      .returning({ id: opportunity.id }),
+  );
   await ctx.audit({
     action: "opportunity.created",
     entityType: "opportunity",
@@ -81,8 +85,7 @@ export async function updateOpportunity(
   id: string,
   input: OpportunityInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(opportunity).where(eq(opportunity.id, id));
-  if (!before) throw new DomainError(t("T-032"));
+  const before = await requireRow(ctx.tx.select().from(opportunity).where(eq(opportunity.id, id)));
   await requireOrganization(ctx, input.organizationId);
   const values = toValues(input);
   await ctx.tx
@@ -109,18 +112,13 @@ function flatten(rows: { opportunity: OpportunityRecord; organizationName: strin
   return rows.map((row) => ({ ...row.opportunity, organizationName: row.organizationName }));
 }
 
-export async function listOpportunities(params: {
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: OpportunityRow[]; total: number }> {
-  const [rows, [total]] = await Promise.all([
-    rowsQuery()
-      .orderBy(desc(opportunity.createdAt), asc(opportunity.id))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    getDb().select({ n: count() }).from(opportunity),
-  ]);
-  return { rows: flatten(rows), total: total?.n ?? 0 };
+export async function listOpportunities(params: PageRequest): Promise<Page<OpportunityRow>> {
+  const { rows, total } = await readPage(
+    params,
+    rowsQuery().orderBy(desc(opportunity.createdAt), asc(opportunity.id)),
+    getDb().$count(opportunity),
+  );
+  return { rows: flatten(rows), total };
 }
 
 export async function getOpportunity(id: string): Promise<OpportunityRow | null> {

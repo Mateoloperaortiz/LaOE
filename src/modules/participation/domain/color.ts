@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import { type CommandContext, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
 import {
@@ -135,23 +136,24 @@ export async function startColorAs(actor: MemberActor, input: unknown): Promise<
         .set({ status: "EXPIRED", finishedAt: now })
         .where(eq(colorRun.id, existing.id));
     if (!open) return { ok: false, reason: "TERM_CLOSED" };
-    const [created] = await ctx.tx
-      .insert(colorRun)
-      .values({
-        personId: actor.personId,
-        termId: term.id,
-        day,
-        rulesVersion: COLOR_RULES_VERSION,
-        startRequestId: parsed.data.requestId,
-        targets: Array.from({ length: COLOR_ROUNDS }, () => ({
-          h: randomInt(360),
-          s: randomInt(45, 91),
-          l: randomInt(35, 76),
-        })),
-        watchStartedAt: now,
-      })
-      .returning();
-    if (!created) throw new Error("No se pudo iniciar Color");
+    const created = await writtenRow(
+      ctx.tx
+        .insert(colorRun)
+        .values({
+          personId: actor.personId,
+          termId: term.id,
+          day,
+          rulesVersion: COLOR_RULES_VERSION,
+          startRequestId: parsed.data.requestId,
+          targets: Array.from({ length: COLOR_ROUNDS }, () => ({
+            h: randomInt(360),
+            s: randomInt(45, 91),
+            l: randomInt(35, 76),
+          })),
+          watchStartedAt: now,
+        })
+        .returning(),
+    );
     await ctx.audit({
       action: "color.started",
       entityType: "color_run",
@@ -226,16 +228,17 @@ export async function nextColorRoundAs(actor: MemberActor, input: unknown): Prom
     if (reason) return { ok: false, reason };
     if (row.results.length !== row.round || row.round >= COLOR_ROUNDS)
       return { ok: false, reason: "ROUND_NOT_READY" };
-    const [saved] = await ctx.tx
-      .update(colorRun)
-      .set({
-        round: row.round + 1,
-        watchStartedAt: now,
-        nextRoundRequests: [...row.nextRoundRequests, parsed.data.requestId],
-      })
-      .where(eq(colorRun.id, row.id))
-      .returning();
-    if (!saved) throw new Error("No se pudo empezar la siguiente ronda de Color");
+    const saved = await writtenRow(
+      ctx.tx
+        .update(colorRun)
+        .set({
+          round: row.round + 1,
+          watchStartedAt: now,
+          nextRoundRequests: [...row.nextRoundRequests, parsed.data.requestId],
+        })
+        .where(eq(colorRun.id, row.id))
+        .returning(),
+    );
     await ctx.audit({
       action: "color.round-started",
       entityType: "color_run",
@@ -289,16 +292,17 @@ async function saveResults(
     average === null || (await hasCreditedRun(ctx, colorRun, personId, day))
       ? 0
       : colorReward(average);
-  const [saved] = await ctx.tx
-    .update(colorRun)
-    .set({
-      results,
-      ...(average === null ? {} : { status: "FINISHED", average, finishedAt: now }),
-      ...(points > 0 ? { creditedAt: now, creditedPoints: points } : {}),
-    })
-    .where(eq(colorRun.id, row.id))
-    .returning();
-  if (!saved) throw new Error("No se pudo guardar la respuesta de Color");
+  const saved = await writtenRow(
+    ctx.tx
+      .update(colorRun)
+      .set({
+        results,
+        ...(average === null ? {} : { status: "FINISHED", average, finishedAt: now }),
+        ...(points > 0 ? { creditedAt: now, creditedPoints: points } : {}),
+      })
+      .where(eq(colorRun.id, row.id))
+      .returning(),
+  );
   if (points > 0)
     await creditGame(ctx, {
       game: "COLOR",

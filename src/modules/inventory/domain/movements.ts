@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
+import { requireFound, requireRow } from "@/db/rows";
 import type { CommandContext, Tx } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -178,8 +179,7 @@ export async function checkout(ctx: CommandContext, raw: CheckoutInput): Promise
     actorId,
   };
   if (await alreadyRecorded(ctx, movement)) return;
-  const reservation = await lockReservation(ctx.tx, input.reservationId);
-  if (!reservation) throw new DomainError(t("T-032"));
+  const reservation = requireFound(await lockReservation(ctx.tx, input.reservationId));
   const now = new Date();
   if (reservation.status !== "CONFIRMED" || reservation.startsAt > now || reservation.endsAt <= now)
     throw new DomainError(t("T-4207"));
@@ -273,8 +273,7 @@ export async function returnItems(ctx: CommandContext, raw: ReturnInput): Promis
     actorId,
   };
   if (await alreadyRecorded(ctx, movement)) return;
-  const reservation = await lockReservation(ctx.tx, input.reservationId);
-  if (!reservation) throw new DomainError(t("T-032"));
+  const reservation = requireFound(await lockReservation(ctx.tx, input.reservationId));
   if (reservation.status !== "OUT") throw new DomainError(t("T-4207"));
   if (new Set(input.lines.map((line) => line.lineId)).size !== input.lines.length)
     throw new DomainError(t("T-4202"));
@@ -316,16 +315,17 @@ export async function writeOff(ctx: CommandContext, raw: WriteOffInput): Promise
   if (await alreadyRecorded(ctx, movement)) return;
   const reservation = await lockReservation(ctx.tx, input.reservationId);
   if (!reservation || reservation.status !== "OUT") throw new DomainError(t("T-4207"));
-  const [line] = await ctx.tx
-    .select()
-    .from(inventoryReservationLine)
-    .where(
-      and(
-        eq(inventoryReservationLine.id, input.lineId),
-        eq(inventoryReservationLine.reservationId, reservation.id),
+  const line = await requireRow(
+    ctx.tx
+      .select()
+      .from(inventoryReservationLine)
+      .where(
+        and(
+          eq(inventoryReservationLine.id, input.lineId),
+          eq(inventoryReservationLine.reservationId, reservation.id),
+        ),
       ),
-    );
-  if (!line) throw new DomainError(t("T-032"));
+  );
   const item = await lockItem(ctx.tx, line.itemId);
   if (input.quantity > outstanding(line.quantity, line.returned, line.lost))
     throw new DomainError(t("T-4202"));

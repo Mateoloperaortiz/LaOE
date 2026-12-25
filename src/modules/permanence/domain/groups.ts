@@ -1,7 +1,8 @@
 import { and, asc, count, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError, isUniqueViolation } from "@/db/errors";
+import { type Page, type PageRequest, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { workGroupMembershipChanged } from "@/domain-events/permanence";
@@ -148,21 +149,18 @@ function groupConflict(error: unknown): unknown {
   ) {
     return new DomainError(t("T-2352"));
   }
-  return isUniqueViolation(error, "work_group_code_unique")
-    ? new DomainError(t("T-758"), "code")
-    : error;
+  return duplicateError(error, "work_group_code_unique", t("T-758"), "code");
 }
 
 export async function createGroup(ctx: CommandContext, input: GroupInput): Promise<{ id: string }> {
   input = { ...input, eventId: await resolveGroupEvent(ctx, input) };
   try {
-    const [row] = await ctx.tx
-      .insert(workGroup)
-      .values({ ...toValues(input), createdById: ctx.actor.personId })
-      .returning({ id: workGroup.id });
-    if (!row) {
-      throw new Error("sin grupo");
-    }
+    const row = await writtenRow(
+      ctx.tx
+        .insert(workGroup)
+        .values({ ...toValues(input), createdById: ctx.actor.personId })
+        .returning({ id: workGroup.id }),
+    );
     await ctx.audit({
       action: "work-group.created",
       entityType: "work_group",
@@ -180,10 +178,7 @@ export async function updateGroup(
   id: string,
   input: GroupInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(workGroup).where(eq(workGroup.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(ctx.tx.select().from(workGroup).where(eq(workGroup.id, id)));
   input = {
     ...input,
     eventId: await resolveGroupEvent(ctx, {
@@ -370,10 +365,7 @@ export async function addMembers(
   personIds: string[],
   context: AddMembersContext,
 ): Promise<AddMembersResult> {
-  const [group] = await ctx.tx.select().from(workGroup).where(eq(workGroup.id, groupId));
-  if (!group) {
-    throw new DomainError(t("T-032"));
-  }
+  const group = await requireRow(ctx.tx.select().from(workGroup).where(eq(workGroup.id, groupId)));
   const result: AddMembersResult = { added: 0, returned: [], already: [] };
   // En orden de id: dos altas con las mismas personas toman sus candados en el mismo orden.
   for (const personId of [...new Set(personIds)].sort()) {
@@ -422,10 +414,7 @@ export async function removeMember(
     personId,
     ...(ctx.actor.personId ? [ctx.actor.personId] : []),
   ]);
-  const [group] = await ctx.tx.select().from(workGroup).where(eq(workGroup.id, groupId));
-  if (!group) {
-    throw new DomainError(t("T-032"));
-  }
+  const group = await requireRow(ctx.tx.select().from(workGroup).where(eq(workGroup.id, groupId)));
   const [row] = await ctx.tx
     .update(workGroupMembership)
     .set({ leftAt: now })
@@ -493,17 +482,13 @@ export async function seedWorkCommittees(
 
 // ── Lecturas para el admin (F4-T4) ────────────────────────────────────────────────────────────
 
-export interface GroupListParams {
+export interface GroupListParams extends PageRequest {
   q: string;
   termId: string | undefined;
   kind: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
-export async function listGroups(
-  params: GroupListParams,
-): Promise<{ rows: GroupListRow[]; total: number }> {
+export async function listGroups(params: GroupListParams): Promise<Page<GroupListRow>> {
   const db = getDb();
   const kind = WORK_GROUP_KINDS.find((item) => item === params.kind);
   const where = and(
@@ -518,8 +503,8 @@ export async function listGroups(
     .orderBy(asc(workGroup.kind), asc(workGroup.name))
     .limit(params.pageSize)
     .offset((params.page - 1) * params.pageSize);
-  const [counted] = await db.select({ n: count() }).from(workGroup).where(where);
-  const total = counted?.n ?? 0;
+  const counted = await db.$count(workGroup, where);
+  const total = counted;
   if (rows.length === 0) {
     return { rows: [], total };
   }

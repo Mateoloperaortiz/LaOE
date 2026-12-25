@@ -1,6 +1,7 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
@@ -125,15 +126,9 @@ async function assertPresidency(ctx: CommandContext, now: Date) {
 }
 
 async function lockApproval(ctx: CommandContext, id: string): Promise<EventApprovalRow> {
-  const [row] = await ctx.tx
-    .select()
-    .from(eventApproval)
-    .where(eq(eventApproval.id, id))
-    .for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
-  return row;
+  return requireRow(
+    ctx.tx.select().from(eventApproval).where(eq(eventApproval.id, id)).for("update"),
+  );
 }
 
 /** La fila tomada, que solo sigue si espera la decisión de la Presidencia. */
@@ -240,13 +235,9 @@ export async function requestEventApproval(
     editionId: input.editionId ?? null,
     requestedById: ctx.actor.personId,
   };
-  const [row] = await ctx.tx
-    .insert(eventApproval)
-    .values(values)
-    .returning({ id: eventApproval.id });
-  if (!row) {
-    throw new Error("No se pudo pedir el aval");
-  }
+  const row = await writtenRow(
+    ctx.tx.insert(eventApproval).values(values).returning({ id: eventApproval.id }),
+  );
   await recordSubmission(ctx, row.id, 1, input);
   await ctx.audit({
     action: "event-approval.requested",

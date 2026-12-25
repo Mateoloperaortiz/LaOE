@@ -1,6 +1,7 @@
 import { and, asc, count, countDistinct, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireRow, writtenRow } from "@/db/rows";
 import { type CommandContext, runCommand } from "@/db/tx";
 import { headObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
@@ -97,14 +98,15 @@ const readyPhoto = (hash: string) =>
   and(eq(galleryPhoto.sourceHash, hash), eq(galleryPhoto.status, "READY"));
 
 async function lockCollection(ctx: CommandContext, id: string) {
-  const [row] = await ctx.tx
-    .select()
-    .from(galleryCollection)
-    .where(eq(galleryCollection.id, id))
-    .for("update")
-    .limit(1);
-  if (!row) throw new DomainError(t("T-3301"));
-  return row;
+  return requireRow(
+    ctx.tx
+      .select()
+      .from(galleryCollection)
+      .where(eq(galleryCollection.id, id))
+      .for("update")
+      .limit(1),
+    t("T-3301"),
+  );
 }
 
 export async function upsertGalleryCollectionAs(
@@ -174,15 +176,16 @@ export async function upsertGalleryAlbumAs(
         throw new DomainError(t("T-3307"));
       return { id: existing.id };
     }
-    const [row] = await ctx.tx
-      .insert(galleryAlbum)
-      .values(data)
-      .onConflictDoUpdate({
-        target: [galleryAlbum.collectionId, galleryAlbum.slug],
-        set: { title: data.title, caption: data.caption, sortOrder: data.sortOrder },
-      })
-      .returning({ id: galleryAlbum.id });
-    if (!row) throw new Error("gallery_album: upsert sin resultado");
+    const row = await writtenRow(
+      ctx.tx
+        .insert(galleryAlbum)
+        .values(data)
+        .onConflictDoUpdate({
+          target: [galleryAlbum.collectionId, galleryAlbum.slug],
+          set: { title: data.title, caption: data.caption, sortOrder: data.sortOrder },
+        })
+        .returning({ id: galleryAlbum.id }),
+    );
     await ctx.audit({
       action: "gallery.album-upserted",
       entityType: "gallery_album",
@@ -320,12 +323,14 @@ async function savePhoto(ctx: CommandContext, data: PhotoInput) {
     .onConflictDoNothing({ target: galleryPhoto.sourceHash })
     .returning({ id: galleryPhoto.id });
   if (inserted) return { id: inserted.id, created: true };
-  const [existing] = await ctx.tx
-    .select({ id: galleryPhoto.id })
-    .from(galleryPhoto)
-    .where(readyPhoto(data.sourceHash))
-    .limit(1);
-  if (!existing) throw new DomainError(t("T-3304"));
+  const existing = await requireRow(
+    ctx.tx
+      .select({ id: galleryPhoto.id })
+      .from(galleryPhoto)
+      .where(readyPhoto(data.sourceHash))
+      .limit(1),
+    t("T-3304"),
+  );
   return { id: existing.id, created: false };
 }
 
@@ -335,12 +340,14 @@ export async function registerGalleryPhotoAs(
 ): Promise<{ id: string; created: boolean }> {
   assertGalleryAdmin(actor);
   const data = photoSchema.parse(input);
-  const [found] = await getDb()
-    .select({ slug: galleryCollection.slug, status: galleryCollection.status })
-    .from(galleryCollection)
-    .where(eq(galleryCollection.id, data.collectionId))
-    .limit(1);
-  if (!found) throw new DomainError(t("T-3301"));
+  const found = await requireRow(
+    getDb()
+      .select({ slug: galleryCollection.slug, status: galleryCollection.status })
+      .from(galleryCollection)
+      .where(eq(galleryCollection.id, data.collectionId))
+      .limit(1),
+    t("T-3301"),
+  );
   const existing = await findGalleryPhotoForImportAs(actor, data.sourceHash);
   if (!existing) {
     if (found.status === "PUBLISHED") throw new DomainError(t("T-3307"));

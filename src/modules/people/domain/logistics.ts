@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { committeeMembershipChanged } from "@/domain-events/people";
@@ -292,24 +293,27 @@ async function setCommitteeDirector(
     .where(eq(committee.id, scope.committeeId));
   if (!current || scope.termId !== current.id || !group || group.status === "INACTIVE")
     throw new DomainError(t("T-4108"));
-  const [entry] = await ctx.tx
-    .select({
-      id: committeeMembership.id,
-      personId: committeeMembership.personId,
-      committeeId: committeeMembership.committeeId,
-      termId: committeeMembership.termId,
-    })
-    .from(committeeMembership)
-    .where(
-      and(
-        eq(committeeMembership.personId, input.personId),
-        eq(committeeMembership.committeeId, scope.committeeId),
-        eq(committeeMembership.termId, scope.termId),
-        isNull(committeeMembership.leftAt),
-      ),
-    )
-    .limit(1);
-  if (!entry) throw new DomainError(t("T-2173"), "personId");
+  const entry = await requireRow(
+    ctx.tx
+      .select({
+        id: committeeMembership.id,
+        personId: committeeMembership.personId,
+        committeeId: committeeMembership.committeeId,
+        termId: committeeMembership.termId,
+      })
+      .from(committeeMembership)
+      .where(
+        and(
+          eq(committeeMembership.personId, input.personId),
+          eq(committeeMembership.committeeId, scope.committeeId),
+          eq(committeeMembership.termId, scope.termId),
+          isNull(committeeMembership.leftAt),
+        ),
+      )
+      .limit(1),
+    t("T-2173"),
+    "personId",
+  );
   if (input.assigned && memberStatus !== "ACTIVE") throw new DomainError(t("T-2173"), "personId");
   const roles = (await listLiveRolesByMembership(ctx.tx, [entry.id])).get(entry.id) ?? [];
   const wanted = roles
@@ -362,12 +366,13 @@ async function setDirector(
     (!actor.isAdmin && !(await currentInventoryManagerRole(actor.personId, ctx.tx, now)))
   )
     throw new DomainError(t("T-4106"));
-  const [member] = await ctx.tx
-    .select({ status: membership.status })
-    .from(membership)
-    .where(eq(membership.personId, input.personId))
-    .for("update");
-  if (!member) throw new DomainError(t("T-032"));
+  const member = await requireRow(
+    ctx.tx
+      .select({ status: membership.status })
+      .from(membership)
+      .where(eq(membership.personId, input.personId))
+      .for("update"),
+  );
   if (scope.kind === "MACROEVENT") {
     return setMacroeventDirector(ctx, scope, input, now);
   }

@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
+import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { getOccasion, ghBalanceIn, recordPredictionEntry } from "@/modules/participation";
 import { currentSeatAuthority } from "@/modules/people";
@@ -28,8 +29,7 @@ type TicketRow = typeof predictionTicket.$inferSelect;
 const guard = (index: number) => tList("T-5149")[index] ?? "";
 
 async function termIdNow(): Promise<string> {
-  const term = await getCurrentTerm();
-  if (!term) throw new DomainError(t("T-032"));
+  const term = requireFound(await getCurrentTerm());
   return term.id;
 }
 
@@ -62,23 +62,20 @@ async function lockMatch(ctx: CommandContext, occasionId: string): Promise<void>
 
 /** Lee el pronóstico sin candado para saber de qué partido es, toma el partido y después la fila. */
 async function lockMarketOfMatch(ctx: CommandContext, id: string): Promise<MarketRow> {
-  const [found] = await ctx.tx
-    .select({ occasionId: predictionMarket.occasionId })
-    .from(predictionMarket)
-    .where(eq(predictionMarket.id, id));
-  if (!found) throw new DomainError(t("T-032"));
+  const found = await requireRow(
+    ctx.tx
+      .select({ occasionId: predictionMarket.occasionId })
+      .from(predictionMarket)
+      .where(eq(predictionMarket.id, id)),
+  );
   await lockMatch(ctx, found.occasionId);
   return lockMarket(ctx, id);
 }
 
 async function lockMarket(ctx: CommandContext, id: string): Promise<MarketRow> {
-  const [row] = await ctx.tx
-    .select()
-    .from(predictionMarket)
-    .where(eq(predictionMarket.id, id))
-    .for("update");
-  if (!row) throw new DomainError(t("T-032"));
-  return row;
+  return requireRow(
+    ctx.tx.select().from(predictionMarket).where(eq(predictionMarket.id, id)).for("update"),
+  );
 }
 
 // --- El tope ---
@@ -130,11 +127,12 @@ async function createMarket(
   if (match.startsAt <= now) throw new DomainError(guard(3));
   const options = [...new Set(input.options)];
   if (options.length < 2) throw new DomainError(guard(4), "options");
-  const [row] = await ctx.tx
-    .insert(predictionMarket)
-    .values({ occasionId: input.occasionId, title: input.title, createdById: ctx.actor.personId })
-    .returning({ id: predictionMarket.id });
-  if (!row) throw new Error("No se pudo crear el pronóstico");
+  const row = await writtenRow(
+    ctx.tx
+      .insert(predictionMarket)
+      .values({ occasionId: input.occasionId, title: input.title, createdById: ctx.actor.personId })
+      .returning({ id: predictionMarket.id }),
+  );
   await ctx.tx
     .insert(predictionOption)
     .values(options.map((label, index) => ({ marketId: row.id, label, sortOrder: index })));
@@ -177,11 +175,14 @@ export async function resolveMarket(
   if (market.status !== "OPEN") throw new DomainError(guard(5));
   const match = await athleticMatch(market.occasionId);
   if (match.startsAt > now) throw new DomainError(guard(7));
-  const [option] = await ctx.tx
-    .select({ id: predictionOption.id })
-    .from(predictionOption)
-    .where(and(eq(predictionOption.id, optionId), eq(predictionOption.marketId, id)));
-  if (!option) throw new DomainError(guard(8), "optionId");
+  await requireRow(
+    ctx.tx
+      .select({ id: predictionOption.id })
+      .from(predictionOption)
+      .where(and(eq(predictionOption.id, optionId), eq(predictionOption.marketId, id))),
+    guard(8),
+    "optionId",
+  );
   await ctx.tx
     .update(predictionMarket)
     .set({
@@ -367,11 +368,12 @@ async function placePrediction(
   if ((await ghBalanceIn(ctx, personId, termId)) < input.stake) {
     throw new DomainError(guard(12), "stake");
   }
-  const [ticket] = await ctx.tx
-    .insert(predictionTicket)
-    .values({ occasionId: input.occasionId, personId, termId, stake: input.stake })
-    .returning({ id: predictionTicket.id });
-  if (!ticket) throw new Error("No se pudo guardar el pronóstico");
+  const ticket = await writtenRow(
+    ctx.tx
+      .insert(predictionTicket)
+      .values({ occasionId: input.occasionId, personId, termId, stake: input.stake })
+      .returning({ id: predictionTicket.id }),
+  );
   await ctx.tx
     .insert(predictionPick)
     .values(input.picks.map((pick) => ({ ticketId: ticket.id, ...pick })));

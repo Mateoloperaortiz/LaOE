@@ -4,6 +4,7 @@ import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDay } from "@/shared/lib/dates";
+import { groupBy } from "@/shared/lib/group-by";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
@@ -148,17 +149,6 @@ function QuoteGroup({
   );
 }
 
-function groupByLine(quotes: Quote[]): Map<string, Quote[]> {
-  const groups = new Map<string, Quote[]>();
-  for (const item of quotes) {
-    const key = `${item.eventId}:${item.lineId}`;
-    const group = groups.get(key);
-    if (group) group.push(item);
-    else groups.set(key, [item]);
-  }
-  return groups;
-}
-
 function matchesFilters(item: Quote, filters: Filters): boolean {
   return (
     (!filters.evento || item.eventId === filters.evento) &&
@@ -239,7 +229,7 @@ export function QuoteBoard({ data, query }: { data: QuoteWorkspace; query: Searc
       {editId && !previous ? <Banner tone="aviso" title={t("T-5681")} /> : null}
       <QuoteFilters key={back} data={data} filters={filters} matches={matches.length} />
       {matches.length === 0 ? <p className="text-tinta-suave">{t("T-5676")}</p> : null}
-      {[...groupByLine(matches)].map(([key, items]) => (
+      {[...groupBy(matches, (item) => `${item.eventId}:${item.lineId}`)].map(([key, items]) => (
         <QuoteGroup
           key={key}
           items={items}

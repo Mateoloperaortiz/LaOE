@@ -1,6 +1,7 @@
-import { and, asc, count, desc, eq, ilike, isNull, lt, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, isNull, lt, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { getPeopleByIds } from "@/modules/people";
 import { requireConfigIn } from "@/modules/system";
@@ -54,7 +55,7 @@ export interface TaskRow {
   inventoryIncidentId: string | null;
 }
 
-interface TaskListParams {
+interface TaskListParams extends PageRequest {
   q: string;
   /** "mine" (del actor), "unassigned" o cualquier otra cosa (todas). */
   assignee?: string | undefined;
@@ -64,8 +65,6 @@ interface TaskListParams {
   organizationId?: string | undefined;
   /** Solo vencidas y abiertas (tablero del admin). */
   overdue?: boolean | undefined;
-  page: number;
-  pageSize: number;
 }
 
 async function withNames(rows: Array<typeof task.$inferSelect>): Promise<TaskRow[]> {
@@ -105,9 +104,7 @@ function assignedTo({ assignee, actorId }: TaskListParams): SQL | undefined {
   return assignee === "unassigned" ? isNull(task.assigneeId) : undefined;
 }
 
-export async function listTasks(
-  params: TaskListParams,
-): Promise<{ rows: TaskRow[]; total: number }> {
+export async function listTasks(params: TaskListParams): Promise<Page<TaskRow>> {
   const where = and(
     params.q ? ilike(task.title, `%${params.q}%`) : undefined,
     params.status === "OPEN" || params.status === "DONE"
@@ -119,17 +116,16 @@ export async function listTasks(
     assignedTo(params),
   );
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
+  const { rows, total } = await readPage(
+    params,
     db
       .select()
       .from(task)
       .where(where)
-      .orderBy(asc(task.status), sql`${task.dueAt} asc nulls last`, desc(task.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(task).where(where),
-  ]);
-  return { rows: await withNames(rows), total: total?.n ?? 0 };
+      .orderBy(asc(task.status), sql`${task.dueAt} asc nulls last`, desc(task.createdAt)),
+    db.$count(task, where),
+  );
+  return { rows: await withNames(rows), total };
 }
 
 export async function getTask(id: string): Promise<TaskRow | null> {
@@ -148,10 +144,7 @@ export async function createTask(ctx: CommandContext, input: TaskInput): Promise
     cardId: input.cardId ?? null,
     createdById: ctx.actor.personId,
   };
-  const [row] = await ctx.tx.insert(task).values(values).returning({ id: task.id });
-  if (!row) {
-    throw new Error("No se pudo crear la tarea");
-  }
+  const row = await writtenRow(ctx.tx.insert(task).values(values).returning({ id: task.id }));
   await ctx.audit({ action: "task.created", entityType: "task", entityId: row.id, after: values });
   return row;
 }
@@ -391,22 +384,18 @@ export async function openTaskForReason(
     reasonKey: spec.key,
     createdById: input.requestedById,
   };
-  const [row] = await ctx.tx
-    .insert(task)
-    .values({ title: input.title, ...facts })
-    .returning({ id: task.id });
-  if (!row) {
-    throw new Error("No se pudo crear la tarea");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(task)
+      .values({ title: input.title, ...facts })
+      .returning({ id: task.id }),
+  );
   await ctx.audit({ action: "task.created", entityType: "task", entityId: row.id, after: facts });
   return { id: row.id, created: true };
 }
 
 export async function completeTask(ctx: CommandContext, id: string): Promise<void> {
-  const [row] = await ctx.tx.select().from(task).where(eq(task.id, id));
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await requireRow(ctx.tx.select().from(task).where(eq(task.id, id)));
   if (row.status === "DONE") {
     return;
   }
@@ -441,11 +430,7 @@ export async function completePersonTask(
 }
 
 export async function countOpenTasksFor(personId: string): Promise<number> {
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(task)
-    .where(and(eq(task.personId, personId), eq(task.status, "OPEN")));
-  return row?.n ?? 0;
+  return getDb().$count(task, and(eq(task.personId, personId), eq(task.status, "OPEN")));
 }
 
 /** Salida o anonimización: las tareas sobre la persona no son historia y se borran. */

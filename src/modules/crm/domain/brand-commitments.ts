@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { requireFound, requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { listCreativeApprovals } from "@/modules/comms";
 import { listContracts } from "@/modules/finance";
@@ -265,22 +266,24 @@ export async function createBrandCommitmentAs(actor: Actor, raw: unknown, now = 
     ) {
       throw new DomainError(t("T-5576"));
     }
-    const [row] = await ctx.tx
-      .insert(brandCommitment)
-      .values({
-        ...input,
-        signedOn: date,
-        termId: term.id,
-        createdById: actor.personId,
-        requirements: input.requirements || null,
-        agreementRef: input.agreementRef ?? null,
-        contractId: contractId ?? null,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoNothing()
-      .returning();
-    if (!row) throw new DomainError(t("T-5579"));
+    const row = await requireRow(
+      ctx.tx
+        .insert(brandCommitment)
+        .values({
+          ...input,
+          signedOn: date,
+          termId: term.id,
+          createdById: actor.personId,
+          requirements: input.requirements || null,
+          agreementRef: input.agreementRef ?? null,
+          contractId: contractId ?? null,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoNothing()
+        .returning(),
+      t("T-5579"),
+    );
     await ctx.audit({
       action: "brand.created",
       entityType: "brand_commitment",
@@ -312,14 +315,15 @@ export async function updateBrandCommitmentAs(actor: Actor, raw: unknown, now = 
     }
   }
   return runCommand(actor, async (ctx) => {
-    const access = await scope(actor.personId, now, ctx.tx);
-    if (!access) throw new DomainError(t("T-5573"));
-    const [row] = await ctx.tx
-      .select()
-      .from(brandCommitment)
-      .where(and(eq(brandCommitment.id, input.id), visibility(access)))
-      .for("update");
-    if (!row) throw new DomainError(t("T-5573"));
+    const access = requireFound(await scope(actor.personId, now, ctx.tx), t("T-5573"));
+    const row = await requireRow(
+      ctx.tx
+        .select()
+        .from(brandCommitment)
+        .where(and(eq(brandCommitment.id, input.id), visibility(access)))
+        .for("update"),
+      t("T-5573"),
+    );
     if (input.revision !== row.revision) throw new DomainError(t("T-5579"));
     const role = access.own.find((item) => item.id === row.committeeId);
     const status = allowedBrandUpdates(
@@ -339,12 +343,14 @@ export async function updateBrandCommitmentAs(actor: Actor, raw: unknown, now = 
       creativeId: input.creativeId ?? null,
       createdAt: now,
     });
-    const [changed] = await ctx.tx
-      .update(brandCommitment)
-      .set({ status, revision, updatedAt: now })
-      .where(eq(brandCommitment.id, row.id))
-      .returning();
-    if (!changed) throw new DomainError(t("T-5579"));
+    const changed = await requireRow(
+      ctx.tx
+        .update(brandCommitment)
+        .set({ status, revision, updatedAt: now })
+        .where(eq(brandCommitment.id, row.id))
+        .returning(),
+      t("T-5579"),
+    );
     await ctx.audit({
       action: "brand.updated",
       entityType: "brand_commitment",

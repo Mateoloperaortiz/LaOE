@@ -1,5 +1,6 @@
-import { and, count, desc, eq, getTableColumns, gt, ilike, inArray, or } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gt, ilike, inArray, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { type Page, type PageRequest, readPage, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { registrationCreated, submissionReceived } from "@/domain-events/forms";
@@ -109,24 +110,23 @@ export async function createSubmission(
       ? await requirePrivacyPolicyVersion(ctx)
       : null;
   const policyVersion = input.consentAcceptedAt ? approvedVersion : null;
-  const [row] = await ctx.tx
-    .insert(formSubmission)
-    .values({
-      formId: input.form.id,
-      personId: input.personId,
-      email: input.email,
-      firstName: input.firstName ?? null,
-      lastName: input.lastName ?? null,
-      answers: input.answers,
-      consentAcceptedAt: input.consentAcceptedAt,
-      policyVersion,
-      ip: input.ip ?? null,
-      userAgent: input.userAgent?.slice(0, 300) ?? null,
-    })
-    .returning({ id: formSubmission.id });
-  if (!row) {
-    throw new Error("No se pudo guardar la respuesta");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(formSubmission)
+      .values({
+        formId: input.form.id,
+        personId: input.personId,
+        email: input.email,
+        firstName: input.firstName ?? null,
+        lastName: input.lastName ?? null,
+        answers: input.answers,
+        consentAcceptedAt: input.consentAcceptedAt,
+        policyVersion,
+        ip: input.ip ?? null,
+        userAgent: input.userAgent?.slice(0, 300) ?? null,
+      })
+      .returning({ id: formSubmission.id }),
+  );
   let ticket: string | null = null;
   const actions = input.form.parsedActions;
   if (input.personId) {
@@ -207,11 +207,10 @@ function rejected(
 
 async function countRecentByIp(ip: string, now: Date): Promise<number> {
   const since = new Date(now.getTime() - FORM_WINDOW_MS);
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(formSubmission)
-    .where(and(eq(formSubmission.ip, ip), gt(formSubmission.createdAt, since)));
-  return row?.n ?? 0;
+  return getDb().$count(
+    formSubmission,
+    and(eq(formSubmission.ip, ip), gt(formSubmission.createdAt, since)),
+  );
 }
 
 interface Submitter {
@@ -333,11 +332,8 @@ export async function submitFormAs(
     if (!locked) {
       return rejected("CLOSED");
     }
-    const [current] = await ctx.tx
-      .select({ n: count() })
-      .from(formSubmission)
-      .where(eq(formSubmission.formId, target.id));
-    const state = formOpenState(locked, current?.n ?? 0, now);
+    const current = await ctx.tx.$count(formSubmission, eq(formSubmission.formId, target.id));
+    const state = formOpenState(locked, current, now);
     if (state !== "OPEN") {
       return rejected(state);
     }
@@ -378,11 +374,9 @@ export interface SubmissionListRow extends SubmissionRecord {
   formSlug: string;
 }
 
-interface SubmissionListParams {
+interface SubmissionListParams extends PageRequest {
   formId?: string | undefined;
   q: string;
-  page: number;
-  pageSize: number;
 }
 
 const listColumns = {
@@ -403,7 +397,7 @@ async function withPeople(
 
 export async function listSubmissions(
   params: SubmissionListParams,
-): Promise<{ rows: SubmissionListRow[]; total: number }> {
+): Promise<Page<SubmissionListRow>> {
   const conditions = [];
   if (params.formId) {
     conditions.push(eq(formSubmission.formId, params.formId));
@@ -420,16 +414,17 @@ export async function listSubmissions(
   }
   const where = conditions.length > 0 ? and(...conditions) : undefined;
   const db = getDb();
-  const [rows, [total], target] = await Promise.all([
-    db
-      .select(listColumns)
-      .from(formSubmission)
-      .innerJoin(form, eq(form.id, formSubmission.formId))
-      .where(where)
-      .orderBy(desc(formSubmission.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(formSubmission).where(where),
+  const [{ rows, total }, target] = await Promise.all([
+    readPage(
+      params,
+      db
+        .select(listColumns)
+        .from(formSubmission)
+        .innerJoin(form, eq(form.id, formSubmission.formId))
+        .where(where)
+        .orderBy(desc(formSubmission.createdAt)),
+      db.$count(formSubmission, where),
+    ),
     params.formId
       ? db.select({ fields: form.fields }).from(form).where(eq(form.id, params.formId)).limit(1)
       : [],
@@ -442,7 +437,7 @@ export async function listSubmissions(
         answers: Object.fromEntries(keys.map((key) => [key, row.answers[key] ?? null])),
       }))
     : rows;
-  return { rows: await withPeople(filled), total: total?.n ?? 0 };
+  return { rows: await withPeople(filled), total };
 }
 
 export async function getSubmission(id: string): Promise<SubmissionListRow | null> {

@@ -1,6 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError, isUniqueViolation } from "@/db/errors";
+import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { getEnv } from "@/env";
 import { getEdition } from "@/modules/events";
@@ -47,13 +48,14 @@ import { extraDelta } from "./scoring-pure";
 
 /** Un equipo de la competencia; uno ajeno se responde como inexistente. */
 async function ownedTeam(ctx: CommandContext, competitionId: string, teamId: string) {
-  const [row] = await ctx.tx
-    .select()
-    .from(competitionTeam)
-    .where(and(eq(competitionTeam.id, teamId), eq(competitionTeam.competitionId, competitionId)))
-    .limit(1);
-  if (!row) throw new DomainError(t("T-2764"));
-  return row;
+  return requireRow(
+    ctx.tx
+      .select()
+      .from(competitionTeam)
+      .where(and(eq(competitionTeam.id, teamId), eq(competitionTeam.competitionId, competitionId)))
+      .limit(1),
+    t("T-2764"),
+  );
 }
 
 // --- Competencia ---------------------------------------------------------------------------------
@@ -79,8 +81,9 @@ export async function createCompetition(
   const input = competitionInputSchema.parse(raw);
   if (!(await getEdition(input.editionId))) throw new DomainError(t("T-2764"), "editionId");
   try {
-    const [row] = await ctx.tx.insert(competition).values(input).returning({ id: competition.id });
-    if (!row) throw new Error("competition insert");
+    const row = await writtenRow(
+      ctx.tx.insert(competition).values(input).returning({ id: competition.id }),
+    );
     await ctx.audit({
       action: "competition.create",
       entityType: "competition",
@@ -89,10 +92,7 @@ export async function createCompetition(
     });
     return row;
   } catch (error) {
-    if (isUniqueViolation(error, "competition_slug_unique")) {
-      throw new DomainError(t("T-2798"), "slug");
-    }
-    throw error;
+    throw duplicateError(error, "competition_slug_unique", t("T-2798"), "slug");
   }
 }
 
@@ -237,11 +237,12 @@ export async function createTeam(
     }
   }
   try {
-    const [team] = await ctx.tx
-      .insert(competitionTeam)
-      .values({ competitionId, ...input })
-      .returning({ id: competitionTeam.id });
-    if (!team) throw new Error("team insert");
+    const team = await writtenRow(
+      ctx.tx
+        .insert(competitionTeam)
+        .values({ competitionId, ...input })
+        .returning({ id: competitionTeam.id }),
+    );
     await ctx.audit({
       action: "competition.team.create",
       entityType: "competition_team",
@@ -402,14 +403,16 @@ export async function saveBase(
   const input = baseInputSchema.parse(raw);
   try {
     if (baseId) {
-      const [before] = await ctx.tx
-        .select()
-        .from(competitionBase)
-        .where(
-          and(eq(competitionBase.id, baseId), eq(competitionBase.competitionId, competitionId)),
-        )
-        .limit(1);
-      if (!before) throw new DomainError(t("T-2764"));
+      const before = await requireRow(
+        ctx.tx
+          .select()
+          .from(competitionBase)
+          .where(
+            and(eq(competitionBase.id, baseId), eq(competitionBase.competitionId, competitionId)),
+          )
+          .limit(1),
+        t("T-2764"),
+      );
       await assertBaseChange(ctx, before, input);
       await ctx.tx.update(competitionBase).set(input).where(eq(competitionBase.id, baseId));
       await ctx.audit({
@@ -421,11 +424,12 @@ export async function saveBase(
       });
       return { id: baseId };
     }
-    const [row] = await ctx.tx
-      .insert(competitionBase)
-      .values({ competitionId, ...input })
-      .returning({ id: competitionBase.id });
-    if (!row) throw new Error("base insert");
+    const row = await writtenRow(
+      ctx.tx
+        .insert(competitionBase)
+        .values({ competitionId, ...input })
+        .returning({ id: competitionBase.id }),
+    );
     await ctx.audit({
       action: "competition.base.create",
       entityType: "competition_base",
@@ -481,17 +485,18 @@ export async function assignStaff(
     throw new DomainError(t("T-2796"), "personId");
   }
   try {
-    const [staff] = await ctx.tx
-      .insert(competitionStaff)
-      .values({
-        competitionId,
-        personId: input.personId,
-        role: input.role,
-        baseId,
-        createdById: actor.personId,
-      })
-      .returning({ id: competitionStaff.id });
-    if (!staff) throw new Error("staff insert");
+    const staff = await writtenRow(
+      ctx.tx
+        .insert(competitionStaff)
+        .values({
+          competitionId,
+          personId: input.personId,
+          role: input.role,
+          baseId,
+          createdById: actor.personId,
+        })
+        .returning({ id: competitionStaff.id }),
+    );
     await ctx.audit({
       action: "competition.staff.assign",
       entityType: "competition_staff",
@@ -517,12 +522,16 @@ export async function removeStaff(
   staffId: string,
 ): Promise<void> {
   const row = await openCompetition(ctx, actor, competitionId);
-  const [before] = await ctx.tx
-    .select()
-    .from(competitionStaff)
-    .where(and(eq(competitionStaff.id, staffId), eq(competitionStaff.competitionId, competitionId)))
-    .limit(1);
-  if (!before) throw new DomainError(t("T-2764"));
+  const before = await requireRow(
+    ctx.tx
+      .select()
+      .from(competitionStaff)
+      .where(
+        and(eq(competitionStaff.id, staffId), eq(competitionStaff.competitionId, competitionId)),
+      )
+      .limit(1),
+    t("T-2764"),
+  );
   if (before.role === "OPERATOR") await assertDirector(ctx, actor, row.editionId);
   await ctx.tx.delete(competitionStaff).where(eq(competitionStaff.id, staffId));
   await ctx.audit({
@@ -542,17 +551,19 @@ export async function removeSupport(
   supportId: string,
 ): Promise<void> {
   await openCompetition(ctx, actor, competitionId);
-  const [before] = await ctx.tx
-    .select()
-    .from(competitionSupport)
-    .where(
-      and(
-        eq(competitionSupport.id, supportId),
-        eq(competitionSupport.competitionId, competitionId),
-      ),
-    )
-    .limit(1);
-  if (!before) throw new DomainError(t("T-2764"));
+  const before = await requireRow(
+    ctx.tx
+      .select()
+      .from(competitionSupport)
+      .where(
+        and(
+          eq(competitionSupport.id, supportId),
+          eq(competitionSupport.competitionId, competitionId),
+        ),
+      )
+      .limit(1),
+    t("T-2764"),
+  );
   await ctx.tx.delete(competitionSupport).where(eq(competitionSupport.id, supportId));
   await ctx.audit({
     action: "competition.support.remove",
@@ -578,11 +589,12 @@ export async function createAnnouncement(
 ): Promise<{ id: string }> {
   await openCompetition(ctx, actor, competitionId);
   const input = announcementInputSchema.parse(raw);
-  const [row] = await ctx.tx
-    .insert(competitionAnnouncement)
-    .values({ competitionId, ...input, createdById: actor.personId })
-    .returning({ id: competitionAnnouncement.id });
-  if (!row) throw new Error("announcement insert");
+  const row = await writtenRow(
+    ctx.tx
+      .insert(competitionAnnouncement)
+      .values({ competitionId, ...input, createdById: actor.personId })
+      .returning({ id: competitionAnnouncement.id }),
+  );
   await ctx.audit({
     action: "competition.announcement.create",
     entityType: "competition_announcement",
@@ -641,16 +653,17 @@ export async function createExtra(
   const input = extraInputSchema.parse(raw);
   const rubric = input.kind === "THE_CHALLENGE_RUBRIC" ? THE_CHALLENGE_RUBRIC : null;
   try {
-    const [row] = await ctx.tx
-      .insert(competitionExtra)
-      .values({
-        competitionId,
-        name: input.name,
-        day: input.day,
-        rubricScale: rubric?.scale ?? null,
-      })
-      .returning({ id: competitionExtra.id });
-    if (!row) throw new Error("extra insert");
+    const row = await writtenRow(
+      ctx.tx
+        .insert(competitionExtra)
+        .values({
+          competitionId,
+          name: input.name,
+          day: input.day,
+          rubricScale: rubric?.scale ?? null,
+        })
+        .returning({ id: competitionExtra.id }),
+    );
     if (rubric) {
       await ctx.tx.insert(competitionExtraCriterion).values(
         rubric.criteria.map((criterion, orderIndex) => ({
@@ -669,21 +682,26 @@ export async function createExtra(
     });
     return row;
   } catch (error) {
-    if (isUniqueViolation(error, "competition_extra_name_unique")) {
-      throw new DomainError(t("T-2767", { nombre: input.name }), "name");
-    }
-    throw error;
+    throw duplicateError(
+      error,
+      "competition_extra_name_unique",
+      t("T-2767", { nombre: input.name }),
+      "name",
+    );
   }
 }
 
 async function lockedExtra(ctx: CommandContext, competitionId: string, extraId: string) {
-  const [extra] = await ctx.tx
-    .select()
-    .from(competitionExtra)
-    .where(and(eq(competitionExtra.id, extraId), eq(competitionExtra.competitionId, competitionId)))
-    .for("update");
-  if (!extra) throw new DomainError(t("T-2764"));
-  return extra;
+  return requireRow(
+    ctx.tx
+      .select()
+      .from(competitionExtra)
+      .where(
+        and(eq(competitionExtra.id, extraId), eq(competitionExtra.competitionId, competitionId)),
+      )
+      .for("update"),
+    t("T-2764"),
+  );
 }
 
 /** Deja el total del equipo en la extra en `target` insertando solo la diferencia. */
@@ -832,19 +850,20 @@ export async function addAdjustment(
   if (!parsed.success) throw new DomainError(t("T-2789"), "reason");
   const input = parsed.data;
   await ownedTeam(ctx, competitionId, input.teamId);
-  const [row] = await ctx.tx
-    .insert(competitionPointEntry)
-    .values({
-      competitionId,
-      teamId: input.teamId,
-      day: input.day,
-      kind: "ADJUSTMENT",
-      points: input.points,
-      reason: input.reason,
-      createdById: actor.personId,
-    })
-    .returning({ id: competitionPointEntry.id });
-  if (!row) throw new Error("adjustment insert");
+  const row = await writtenRow(
+    ctx.tx
+      .insert(competitionPointEntry)
+      .values({
+        competitionId,
+        teamId: input.teamId,
+        day: input.day,
+        kind: "ADJUSTMENT",
+        points: input.points,
+        reason: input.reason,
+        createdById: actor.personId,
+      })
+      .returning({ id: competitionPointEntry.id }),
+  );
   await ctx.audit({
     action: "competition.adjustment",
     entityType: "competition_point_entry",
