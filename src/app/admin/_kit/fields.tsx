@@ -1,12 +1,11 @@
 import type { ComponentProps } from "react";
 import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
+import type { FilterOption } from "@/shared/admin-kit/types";
 import { tList } from "@/shared/copy";
 
 // `Campo` con su control adentro, para los formularios planos del admin.
 
 type FieldProps = { id: string; label: string; help?: string };
-
-export type Option = { value: string; label: string };
 
 export function TextField({
   id,
@@ -45,7 +44,7 @@ export function SelectField({
   Omit<ComponentProps<"select">, "className" | "children"> & {
     /** El texto de la opción vacía. */
     blank?: string;
-    options: readonly Option[];
+    options: readonly FilterOption[];
   }) {
   return (
     <Campo id={id} label={label}>
@@ -67,7 +66,7 @@ export function TaskFields({
   assignees,
 }: {
   idPrefix: string;
-  assignees: readonly Option[];
+  assignees: readonly FilterOption[];
 }) {
   const [title, assignee, due] = tList("T-459");
   return (

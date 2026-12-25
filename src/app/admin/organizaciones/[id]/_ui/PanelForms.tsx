@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { type Option, TaskFields, TextAreaField, TextField } from "@/app/admin/_kit/fields";
+import { TaskFields, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { listAllTags, searchPeople } from "@/modules/people";
 import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import {
@@ -14,8 +15,6 @@ import {
   linkContactAction,
   setTagsAction,
 } from "../actions";
-
-// Un formulario por panel de la organización (?accion=contacto|vincular|nota|tarea|etiquetas).
 
 type FormProps = { organizationId: string };
 
@@ -106,7 +105,7 @@ export function NoteForm({ organizationId }: FormProps) {
 export function TaskForm({
   organizationId,
   assignees,
-}: FormProps & { assignees: readonly Option[] }) {
+}: FormProps & { assignees: readonly FilterOption[] }) {
   return (
     <OrganizationForm organizationId={organizationId} action={createTaskAction}>
       <TaskFields idPrefix="t" assignees={assignees} />

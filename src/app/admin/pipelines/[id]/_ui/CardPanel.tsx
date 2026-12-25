@@ -1,25 +1,18 @@
 import type { ReactNode } from "react";
 import { answerText } from "@/app/admin/_kit/answers";
-import {
-  type Option,
-  SelectField,
-  TaskFields,
-  TextAreaField,
-  TextField,
-} from "@/app/admin/_kit/fields";
+import { SelectField, TaskFields, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import { ResourcePanel } from "@/shared/admin-kit";
+import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import { Dato, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import type { FilterOption } from "@/shared/admin-kit/types";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDate, formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { ErrorNotice } from "@/shared/ui/Notice";
 import { addCardNoteAction, createCardTaskAction, updateCardAction } from "../actions";
-import type { Card, CardDetail } from "./card";
+import type { Card, CardDetail } from "./card-data";
 
-/** La tarjeta abierta: estado, respuesta que la creó, datos, notas y tareas del sujeto. */
 export function CardPanel({
   pipelineId,
   card,
@@ -31,31 +24,22 @@ export function CardPanel({
   pipelineId: string;
   card: Card;
   detail: CardDetail;
-  assignees: readonly Option[];
+  assignees: readonly FilterOption[];
   error: string;
   admission: ReactNode;
 }) {
   const [answersTitle, notesTitle, tasksTitle, dataTitle] = tList("T-975");
   const ids = { pipelineId, cardId: card.id };
   return (
-    <ResourcePanel
-      title={card.title}
-      closeHref={`/admin/pipelines/${pipelineId}`}
-      closeLabel={t("T-291")}
-    >
-      <ErrorNotice look="box">{error}</ErrorNotice>
+    <RecordPanel title={card.title} closeHref={`/admin/pipelines/${pipelineId}`} error={error}>
       <CardSummary card={card} />
       {admission}
       <CardAnswers title={answersTitle} detail={detail} />
       <PanelSection title={dataTitle}>
-        <RecordForm action={updateCardAction} hidden={ids} className="flex flex-col gap-3">
-          <CardFields card={card} assignees={assignees} />
-        </RecordForm>
+        <CardForm ids={ids} card={card} assignees={assignees} />
       </PanelSection>
       <PanelSection title={notesTitle}>
-        <RecordForm action={addCardNoteAction} hidden={ids} className="flex flex-col gap-2">
-          <NoteFields />
-        </RecordForm>
+        <NoteForm ids={ids} />
         <Timeline items={detail.timeline} />
       </PanelSection>
       <PanelSection title={tasksTitle}>
@@ -67,7 +51,7 @@ export function CardPanel({
           </AdminSubmitButton>
         </RecordForm>
       </PanelSection>
-    </ResourcePanel>
+    </RecordPanel>
   );
 }
 
@@ -142,11 +126,21 @@ function CardAnswers({
   );
 }
 
-function CardFields({ card, assignees }: { card: Card; assignees: readonly Option[] }) {
+type CardIds = { pipelineId: string; cardId: string };
+
+function CardForm({
+  ids,
+  card,
+  assignees,
+}: {
+  ids: CardIds;
+  card: Card;
+  assignees: readonly FilterOption[];
+}) {
   const [, , , title, owner, due] = tList("T-973");
   const [amount, counterpart] = tList("T-976");
   return (
-    <>
+    <RecordForm action={updateCardAction} hidden={ids} className="flex flex-col gap-3">
       <TextField id="c-title" label={title} name="title" required defaultValue={card.title} />
       <SelectField
         id="c-owner"
@@ -186,14 +180,14 @@ function CardFields({ card, assignees }: { card: Card; assignees: readonly Optio
         </>
       ) : null}
       <AdminSubmitButton className="boton-secundario self-start">{t("T-253")}</AdminSubmitButton>
-    </>
+    </RecordForm>
   );
 }
 
-function NoteFields() {
+function NoteForm({ ids }: { ids: CardIds }) {
   const [addNote] = tList("T-456");
   return (
-    <>
+    <RecordForm action={addCardNoteAction} hidden={ids} className="flex flex-col gap-2">
       <label htmlFor="c-note" className="sr-only">
         {addNote}
       </label>
@@ -206,7 +200,7 @@ function NoteFields() {
         placeholder={t("T-455")}
       />
       <AdminSubmitButton className="boton-secundario self-start">{addNote}</AdminSubmitButton>
-    </>
+    </RecordForm>
   );
 }
 

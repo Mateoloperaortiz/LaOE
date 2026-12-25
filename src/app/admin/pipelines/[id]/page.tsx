@@ -14,8 +14,13 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { CardAdmission } from "./_ui/CardAdmission";
 import { CardPanel } from "./_ui/CardPanel";
-import { loadAdmissionChoices, loadCardDetail } from "./_ui/card";
-import { loadNewCardChoices, NewCardPanel } from "./_ui/NewCardPanel";
+import {
+  type Card,
+  loadAdmissionChoices,
+  loadCardDetail,
+  loadNewCardChoices,
+} from "./_ui/card-data";
+import { NewCardPanel } from "./_ui/NewCardPanel";
 import { StagesPanel } from "./_ui/StagesPanel";
 import { moveCardAction } from "./actions";
 
@@ -25,6 +30,7 @@ import { moveCardAction } from "./actions";
 const ID = /^[a-z0-9-]{10,40}$/;
 
 type Pipeline = NonNullable<Awaited<ReturnType<typeof getPipeline>>>;
+type Board = Awaited<ReturnType<typeof getBoard>>;
 
 export async function generateMetadata({
   params,
@@ -38,11 +44,7 @@ function daysSince(date: Date, now: Date): number {
   return Math.max(0, Math.floor((now.getTime() - date.getTime()) / 86_400_000));
 }
 
-function kanbanColumns(
-  board: Awaited<ReturnType<typeof getBoard>>,
-  base: string,
-  now: Date,
-): KanbanColumn[] {
+function kanbanColumns(board: Board, base: string, now: Date): KanbanColumn[] {
   return board.map(({ id, name, isWon, isLost, cards }) => ({
     id,
     name,
@@ -75,7 +77,6 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
   const nueva = single(search.nueva) === "1";
   const etapas = single(search.etapas) === "1";
   const alta = single(search.alta);
-  const movida = single(search.movida);
   const error = single(search.error);
   const q = single(search.q).trim();
   const now = new Date();
@@ -94,13 +95,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-3">
         <PipelineHeading pipeline={pipeline} base={base} />
-        <DoneNotice look="box">
-          {doneMessage({
-            movedTo: movida ? board.find((column) => column.id === movida)?.name : undefined,
-            saved: single(search.guardado) === "1",
-            admitted: alta === "ok" ? card?.subjectName : undefined,
-          })}
-        </DoneNotice>
+        <DoneNotice look="box">{doneMessage(search, board, card)}</DoneNotice>
         <ErrorNotice look="box">{tarjetaId || nueva || etapas ? null : error}</ErrorNotice>
       </header>
 
@@ -144,18 +139,13 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
   );
 }
 
-function doneMessage({
-  movedTo,
-  saved,
-  admitted,
-}: {
-  movedTo: string | undefined;
-  saved: boolean;
-  admitted: string | undefined;
-}): string | null {
-  if (movedTo !== undefined) return t("T-992", { etapa: movedTo });
-  if (!saved) return null;
-  return admitted === undefined ? t("T-259") : t("T-990", { nombre: admitted });
+function doneMessage(search: SearchParams, board: Board, card: Card | null): string | null {
+  const movedTo = board.find((column) => column.id === single(search.movida));
+  if (movedTo) return t("T-992", { etapa: movedTo.name });
+  if (single(search.guardado) !== "1") return null;
+  return card && single(search.alta) === "ok"
+    ? t("T-990", { nombre: card.subjectName })
+    : t("T-259");
 }
 
 function PipelineHeading({ pipeline, base }: { pipeline: Pipeline; base: string }) {

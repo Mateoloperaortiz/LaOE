@@ -10,7 +10,7 @@ import {
 } from "@/modules/crm";
 import { requireAdminActor } from "@/modules/identity";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
-import { Pagination } from "@/shared/admin-kit";
+import { buildHref, Pagination } from "@/shared/admin-kit";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
@@ -22,19 +22,9 @@ import { RequestsTable } from "./_ui/RequestsTable";
 
 export const metadata: Metadata = { title: t("T-997") };
 
+const BASE = "/admin/solicitudes";
 const PAGE_SIZE = 25;
 const ID = /^[a-z0-9-]{10,40}$/;
-
-function buildHref(params: Record<string, string>): string {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value) {
-      query.set(key, value);
-    }
-  }
-  const text = query.toString();
-  return text ? `/admin/solicitudes?${text}` : "/admin/solicitudes";
-}
 
 /** La primera página va sin parámetro. */
 function pageParam(page: number): string {
@@ -48,7 +38,7 @@ function openRequest(solicitudId: string, tareaId: string) {
 }
 
 export default async function Page({ searchParams }: PageProps<"/admin/solicitudes">) {
-  await requireAdminActor("/admin/solicitudes");
+  await requireAdminActor(BASE);
   const search: SearchParams = await searchParams;
   const estado = single(search.estado) || "PENDING";
   const tipo = single(search.tipo);
@@ -71,7 +61,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
   if ((solicitudId || tareaId) && !selected) notFound();
   if (page > totalPages) {
     redirect(
-      buildHref({
+      buildHref(BASE, {
         estado,
         tipo,
         pagina: pageParam(totalPages),
@@ -90,25 +80,25 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
       <h1 className="text-display-lg">{t("T-997")}</h1>
       <DoneNotice look="box">{decidedLabel}</DoneNotice>
       <ErrorNotice look="box">{error && !selected ? error : null}</ErrorNotice>
-      <RequestFilters estado={estado} tipo={tipo} />
+      <RequestFilters status={estado} kind={tipo} />
       {result.rows.length === 0 ? (
         <p className="text-tinta-suave">{t("T-1000")}</p>
       ) : (
         <RequestsTable
           rows={result.rows}
-          hrefFor={(solicitud) => buildHref({ ...listParams, solicitud })}
+          hrefFor={(solicitud) => buildHref(BASE, { ...listParams, solicitud })}
         />
       )}
       <Pagination
         page={page}
         totalPages={totalPages}
-        hrefFor={(target) => buildHref({ ...listParams, pagina: String(target) })}
+        hrefFor={(target) => buildHref(BASE, { ...listParams, pagina: String(target) })}
       />
       {selected ? (
         <PanelSolicitud
           request={selected}
-          closeHref={buildHref(listParams)}
-          returnTo={buildHref({ ...listParams, solicitud: selected.id })}
+          closeHref={buildHref(BASE, listParams)}
+          returnTo={buildHref(BASE, { ...listParams, solicitud: selected.id })}
           error={error}
           nextTermCode={term ? nextTermCode(term.code) : null}
         />
@@ -117,7 +107,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
   );
 }
 
-function RequestFilters({ estado, tipo }: { estado: string; tipo: string }) {
+function RequestFilters({ status, kind }: { status: string; kind: string }) {
   const columns = tList("T-998");
   const statusValues = [...REQUEST_STATUSES, "ALL"] as const;
   const statusFilters = tLabels("T-999", statusValues);
@@ -128,9 +118,9 @@ function RequestFilters({ estado, tipo }: { estado: string; tipo: string }) {
         {statusValues.map((value) => (
           <Link
             key={value}
-            href={buildHref({ estado: value, tipo })}
-            aria-current={estado === value ? "page" : undefined}
-            className={`rounded-full px-3 py-1 text-sm font-semibold ${estado === value ? "bg-oe-navy text-oe-paper" : "bg-fondo-suave"}`}
+            href={buildHref(BASE, { estado: value, tipo: kind })}
+            aria-current={status === value ? "page" : undefined}
+            className={`rounded-full px-3 py-1 text-sm font-semibold ${status === value ? "bg-oe-navy text-oe-paper" : "bg-fondo-suave"}`}
           >
             {statusFilters[value]}
           </Link>
@@ -138,18 +128,18 @@ function RequestFilters({ estado, tipo }: { estado: string; tipo: string }) {
       </nav>
       <nav aria-label={columns[1]} className="flex flex-wrap gap-2">
         <Link
-          href={buildHref({ estado })}
-          aria-current={tipo === "" ? "page" : undefined}
-          className={`rounded-full px-3 py-1 text-sm ${tipo === "" ? "bg-fondo-suave font-semibold" : ""}`}
+          href={buildHref(BASE, { estado: status })}
+          aria-current={kind === "" ? "page" : undefined}
+          className={`rounded-full px-3 py-1 text-sm ${kind === "" ? "bg-fondo-suave font-semibold" : ""}`}
         >
           {tList("T-999")[4]}
         </Link>
         {REQUEST_KINDS.map((value) => (
           <Link
             key={value}
-            href={buildHref({ estado, tipo: value })}
-            aria-current={tipo === value ? "page" : undefined}
-            className={`rounded-full px-3 py-1 text-sm ${tipo === value ? "bg-fondo-suave font-semibold" : ""}`}
+            href={buildHref(BASE, { estado: status, tipo: value })}
+            aria-current={kind === value ? "page" : undefined}
+            className={`rounded-full px-3 py-1 text-sm ${kind === value ? "bg-fondo-suave font-semibold" : ""}`}
           >
             {kindFilters[value]}
           </Link>

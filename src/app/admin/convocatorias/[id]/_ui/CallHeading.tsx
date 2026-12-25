@@ -17,7 +17,6 @@ const TONE = {
   CLOSED: "paper",
 } as const satisfies Record<Call["status"], string>;
 
-/** Título, ventana, cupo y descripción de la convocatoria, con abrir o cerrar. */
 export function CallHeading({
   call,
   group,
