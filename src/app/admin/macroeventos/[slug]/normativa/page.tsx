@@ -16,9 +16,23 @@ import { APP_TIME_ZONE, dateKeyIn } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ElectionRecord } from "./_ui/ElectionRecord";
-import { GovernanceForm, LongText } from "./_ui/GovernanceForm";
+import { GovernanceForm, type GovernanceTarget, LongText } from "./_ui/GovernanceForm";
 import { ProposalForm, ProposalItem } from "./_ui/Reactivation";
 import { roleLabel } from "./_ui/role-label";
+
+/** El corte de la segunda asamblea, con el acta que lo respalda. */
+function CutoffForm({ target }: { target: GovernanceTarget }) {
+  return (
+    <section className="flex flex-col gap-4">
+      <h2 className="text-display-md">{t("T-4830")}</h2>
+      <GovernanceForm target={target} operation="review" submit={t("T-4830")}>
+        <TextField id="assemblyOn" label={t("T-4831")} name="assemblyOn" type="date" required />
+        <LongText id="reviewMinutes" name="minutes" label={t("T-4833")} min={5} />
+        <Casilla id="afterElections" name="afterElections" label={t("T-4832")} />
+      </GovernanceForm>
+    </section>
+  );
+}
 
 export default async function GovernancePage({
   params,
@@ -78,16 +92,7 @@ export default async function GovernancePage({
           <ElectionRecord key={row.id} target={target} row={row} roles={roles} />
         ))}
       </div>
-      {!data.review ? (
-        <section className="flex flex-col gap-4">
-          <h2 className="text-display-md">{t("T-4830")}</h2>
-          <GovernanceForm target={target} operation="review" submit={t("T-4830")}>
-            <TextField id="assemblyOn" label={t("T-4831")} name="assemblyOn" type="date" required />
-            <LongText id="reviewMinutes" name="minutes" label={t("T-4833")} min={5} />
-            <Casilla id="afterElections" name="afterElections" label={t("T-4832")} />
-          </GovernanceForm>
-        </section>
-      ) : null}
+      {!data.review ? <CutoffForm target={target} /> : null}
       <ProposalForm target={target} roles={roles} members={members} />
       <section className="flex flex-col gap-4">
         <h2 className="text-display-md">{t("T-4843")}</h2>

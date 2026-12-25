@@ -20,14 +20,12 @@ import { BonusPanel } from "./BonusPanel";
 
 export const metadata: Metadata = { title: t("T-788") };
 
-function ComplianceTable({
-  rows,
-  bonusHref,
-}: {
-  rows: Awaited<ReturnType<typeof listCompliance>>;
-  /** El panel del bono, mientras la permanencia siga abierta. */
-  bonusHref: string | null;
-}) {
+/** Una fila por persona y comité, con el bono mientras la permanencia siga abierta. Es función y no
+ *  componente porque las pruebas leen las filas en el árbol de la página. */
+function complianceTable(
+  rows: Awaited<ReturnType<typeof listCompliance>>,
+  bonusHref: string | null,
+) {
   return (
     <PlainTable label={t("T-788")} look="tight" columns={tList("T-790")}>
       {rows.map((row) => (
@@ -121,7 +119,7 @@ export default async function CumplimientoPage({
       {rows.length === 0 ? (
         <p className="text-tinta-suave">{t("T-797")}</p>
       ) : (
-        <ComplianceTable rows={rows} bonusHref={bonusHref} />
+        complianceTable(rows, bonusHref)
       )}
       {bonusHref && single(search.bono) === "1" ? (
         <BonusPanel termId={term.id} personId={single(search.persona)} filter={filter} />

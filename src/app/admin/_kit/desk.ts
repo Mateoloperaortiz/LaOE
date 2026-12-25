@@ -109,98 +109,91 @@ async function requestsSection({ roles }: Viewer): Promise<DeskSection[]> {
   );
 }
 
+/** Lo pendiente de una decisión, solo para quien la toma. */
+async function itemsIf<Row>(
+  decides: boolean,
+  load: () => Promise<Row[]>,
+  toItem: (row: Row) => DeskItem,
+): Promise<DeskItem[]> {
+  return decides ? (await load()).map(toItem) : [];
+}
+
 /** Lo que decide cada cargo de la junta (ADR-195), con los eventos de más riesgo de primeros. */
 async function avalesSection({ roles, now }: Viewer): Promise<DeskSection[]> {
   const personId = roles.actor.personId;
   const president = decidesAs(roles, "PRESIDENT");
   const gh = decidesAs(roles, "VP_GH");
   const finance = decidesAs(roles, "VP_FINANCE");
-  const sources: (DeskItem[] | Promise<DeskItem[]>)[] = [
-    president
-      ? listEventApprovals({ status: "PENDING" }).then((rows) =>
-          rows.toSorted(byRisk).map((row) => ({
-            ...avalItem(row, row.title, row.committeeName, `/admin/avales?aval=${row.id}`),
-            risk: row.riskLevel,
-          })),
-        )
-      : [],
+  const items = await Promise.all([
+    itemsIf(
+      president,
+      async () => (await listEventApprovals({ status: "PENDING" })).toSorted(byRisk),
+      (row) => ({
+        ...avalItem(row, row.title, row.committeeName, `/admin/avales?aval=${row.id}`),
+        risk: row.riskLevel,
+      }),
+    ),
     finance ? pendingEditionReviews(personId, now) : [],
-    finance
-      ? pendingFinancialApprovals().then((rows) =>
-          rows.map((row) =>
-            avalItem(
-              row,
-              proposalTitle(row.proposal),
-              row.committeeName,
-              `/admin/avales?finanzas=${row.id}`,
-            ),
-          ),
-        )
-      : [],
-    finance || president
-      ? listContracts({ pendingOnly: true }).then((rows) =>
-          rows.map((row) =>
-            avalItem(row, row.title, row.scopeName, `/admin/avales?contrato=${row.id}`),
-          ),
-        )
-      : [],
-    roles.managesInventory
-      ? spaceBookingsFor(personId, true).then((rows) =>
-          rows.map((row) => avalItem(row, row.name, row.scopeLabel, `/app/coordinacion#${row.id}`)),
-        )
-      : [],
-    decidesAs(roles, "VP_GH", "VP_ADMIN")
-      ? reportedConflictsFor(personId, true).then((rows) =>
-          rows.map((row) =>
-            avalItem(
-              row,
-              `${row.firstTitle} · ${row.secondTitle}`,
-              row.attempts,
-              `/app/coordinacion#${row.id}`,
-            ),
-          ),
-        )
-      : [],
-    roles.managesInventory
-      ? listLoanApprovals({ pendingOnly: true }).then((rows) =>
-          rows.map((row) =>
-            avalItem(row, row.title, row.scopeLabel, `/admin/inventario/prestamos#${row.id}`),
-          ),
-        )
-      : [],
-    decidesAs(roles, "VP_COMMUNICATIONS")
-      ? listCreativeApprovals({ pendingOnly: true }).then((rows) =>
-          rows.map((row) =>
-            avalItem(row, row.title, row.committeeName, `/admin/avales?pieza=${row.id}`),
-          ),
-        )
-      : [],
-    gh
-      ? pendingCandidacies(now).then((rows) =>
-          rows.map((row) =>
-            avalItem(
-              row,
-              row.personName,
-              `${row.roleLabel} · ${row.committeeName}`,
-              `/admin/avales?postulacion=${row.id}`,
-            ),
-          ),
-        )
-      : [],
-    gh
-      ? listPendingSanctions().then((rows) =>
-          rows.map((row) => ({
-            id: row.id,
-            title: row.personName,
-            detail: [row.kindLabel, row.committeeName].filter(Boolean).join(" · "),
-            href: `/admin/avales?falta=${row.id}`,
-            date: arrived(row.createdAt),
-          })),
-        )
-      : [],
-  ];
-  const items = (await Promise.all(sources)).flat();
-  return deskSection("avales", items.length, items, "/admin/avales");
+    itemsIf(finance, pendingFinancialApprovals, (row) =>
+      avalItem(
+        row,
+        proposalTitle(row.proposal),
+        row.committeeName,
+        `/admin/avales?finanzas=${row.id}`,
+      ),
+    ),
+    itemsIf(
+      finance || president,
+      () => listContracts({ pendingOnly: true }),
+      (row) => avalItem(row, row.title, row.scopeName, `/admin/avales?contrato=${row.id}`),
+    ),
+    itemsIf(
+      roles.managesInventory,
+      () => spaceBookingsFor(personId, true),
+      (row) => avalItem(row, row.name, row.scopeLabel, `/app/coordinacion#${row.id}`),
+    ),
+    itemsIf(
+      decidesAs(roles, "VP_GH", "VP_ADMIN"),
+      () => reportedConflictsFor(personId, true),
+      (row) =>
+        avalItem(
+          row,
+          `${row.firstTitle} · ${row.secondTitle}`,
+          row.attempts,
+          `/app/coordinacion#${row.id}`,
+        ),
+    ),
+    itemsIf(
+      roles.managesInventory,
+      () => listLoanApprovals({ pendingOnly: true }),
+      (row) => avalItem(row, row.title, row.scopeLabel, `/admin/inventario/prestamos#${row.id}`),
+    ),
+    itemsIf(
+      decidesAs(roles, "VP_COMMUNICATIONS"),
+      () => listCreativeApprovals({ pendingOnly: true }),
+      (row) => avalItem(row, row.title, row.committeeName, `/admin/avales?pieza=${row.id}`),
+    ),
+    itemsIf(
+      gh,
+      () => pendingCandidacies(now),
+      (row) =>
+        avalItem(
+          row,
+          row.personName,
+          `${row.roleLabel} · ${row.committeeName}`,
+          `/admin/avales?postulacion=${row.id}`,
+        ),
+    ),
+    itemsIf(gh, listPendingSanctions, (row) => ({
+      id: row.id,
+      title: row.personName,
+      detail: [row.kindLabel, row.committeeName].filter(Boolean).join(" · "),
+      href: `/admin/avales?falta=${row.id}`,
+      date: arrived(row.createdAt),
+    })),
+  ]);
+  const pending = items.flat();
+  return deskSection("avales", pending.length, pending, "/admin/avales");
 }
 
 /** Las excusas de los comités donde maneja la permanencia; con uno solo, el nombre sobra. */

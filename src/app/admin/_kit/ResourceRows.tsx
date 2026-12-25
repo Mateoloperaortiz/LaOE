@@ -16,6 +16,18 @@ import { batchActionsOf, batchFormId, type ListView, rowName } from "./list-view
 
 type Row = Awaited<ReturnType<AnyResource["list"]>>["rows"][number];
 
+/** Lo que la celda editable usa del campo: es lo único que viaja al navegador. */
+function inlineField({ name, label, type, options, emptyOption, required }: FieldDefinition) {
+  return {
+    name,
+    label,
+    type,
+    ...(options ? { options } : {}),
+    ...(emptyOption ? { emptyOption } : {}),
+    ...(required ? { required } : {}),
+  };
+}
+
 /** La tabla del listado, con sus acciones por fila, sus celdas editables y las casillas del lote. */
 export function ResourceRows({
   view,
@@ -76,14 +88,7 @@ export function ResourceRows({
             <InlineEditCell
               resourceKey={resource.key}
               id={row.id}
-              field={{
-                name: field.name,
-                label: field.label,
-                type: field.type,
-                ...(field.options ? { options: field.options } : {}),
-                ...(field.emptyOption ? { emptyOption: field.emptyOption } : {}),
-                ...(field.required ? { required: true } : {}),
-              }}
+              field={inlineField(field)}
               value={resource.toFormValues(row)[field.name] ?? ""}
               returnTo={href}
               action={inlineEditAction}
