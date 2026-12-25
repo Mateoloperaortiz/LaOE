@@ -40,16 +40,16 @@ const GALLERY_WIDTHS = [480, 960, 1600, 2400] as const;
 export const GALLERY_HASH = /^[a-f0-9]{64}$/;
 export const GALLERY_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+function positiveOr(fallback: number, value: number | undefined, max: number): number {
+  return value !== undefined && Number.isSafeInteger(value) && value > 0
+    ? Math.min(value, max)
+    : fallback;
+}
+
 export function galleryPagination(options: { page?: number; pageSize?: number } = {}) {
   return {
-    page:
-      Number.isSafeInteger(options.page) && (options.page ?? 0) > 0
-        ? Math.min(options.page ?? 1, 1_000_000)
-        : 1,
-    pageSize:
-      Number.isSafeInteger(options.pageSize) && (options.pageSize ?? 0) > 0
-        ? Math.min(options.pageSize ?? 48, 96)
-        : 48,
+    page: positiveOr(1, options.page, 1_000_000),
+    pageSize: positiveOr(48, options.pageSize, 96),
   };
 }
 

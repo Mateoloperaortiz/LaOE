@@ -52,11 +52,14 @@ interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
 }
 
-// Activar y desactivar las notificaciones en este dispositivo e instalar Mi OE (ADR-038). El
-// servidor no sabe cuál es "este" dispositivo: lo resuelve el navegador con su suscripción.
-export function NotificationsPanel({ vapidPublicKey, serverEndpointsKey, labels }: Props) {
-  const router = useRouter();
-  const [status, setStatus] = useState<Status>("checking");
+/** Por qué este dispositivo no puede recibir avisos, si hay un motivo. */
+function unavailableStatus(vapidPublicKey: string | null): Status | null {
+  if (isIos() && !isStandalone()) return "ios-install";
+  if (!isPushSupported()) return "unsupported";
+  return vapidPublicKey ? null : "not-configured";
+}
+
+function InstallOffer({ labels }: { labels: Labels }) {
   const [standalone, setStandalone] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
@@ -70,21 +73,89 @@ export function NotificationsPanel({ vapidPublicKey, serverEndpointsKey, labels 
     return () => window.removeEventListener("beforeinstallprompt", onPrompt);
   }, []);
 
+  if (installPrompt) {
+    return (
+      <button
+        type="button"
+        className="boton-secundario"
+        onClick={() => {
+          installPrompt.prompt();
+          setInstallPrompt(null);
+        }}
+      >
+        {labels.install}
+      </button>
+    );
+  }
+  return (
+    <p className="text-sm text-tinta-suave">{standalone ? labels.installed : labels.installHint}</p>
+  );
+}
+
+type ControlsProps = {
+  status: Status;
+  labels: Labels;
+  enable: () => void;
+  disable: () => void;
+};
+
+function PushControls({ status, labels, enable, disable }: ControlsProps) {
+  switch (status) {
+    case "checking":
+      return null;
+    case "ios-install":
+      return <p className="max-w-prose">{labels.iosInstall}</p>;
+    case "unsupported":
+      return <p className="max-w-prose">{labels.unsupported}</p>;
+    case "not-configured":
+      return <p className="max-w-prose">{labels.notConfigured}</p>;
+    case "blocked":
+      return <p className="max-w-prose">{labels.blocked}</p>;
+    case "subscribed":
+    case "just-enabled":
+      return (
+        <div className="flex flex-col items-start gap-3">
+          <DoneNotice>{status === "just-enabled" ? labels.enabledNow : labels.enabled}</DoneNotice>
+          <button type="button" className="boton-secundario" onClick={disable}>
+            {labels.disable}
+          </button>
+        </div>
+      );
+    default:
+      return (
+        <div className="flex flex-col items-start gap-3">
+          <button
+            type="button"
+            className="boton-primario disabled:opacity-50"
+            disabled={status === "working"}
+            onClick={enable}
+          >
+            {labels.enable}
+          </button>
+          {status === "failed" ? (
+            <p className="rounded-lg bg-oe-orange px-2 py-1 text-sm text-oe-navy">
+              {labels.failed}
+            </p>
+          ) : null}
+        </div>
+      );
+  }
+}
+
+// Activar y desactivar las notificaciones en este dispositivo e instalar Mi OE (ADR-038). El
+// servidor no sabe cuál es "este" dispositivo: lo resuelve el navegador con su suscripción.
+export function NotificationsPanel({ vapidPublicKey, serverEndpointsKey, labels }: Props) {
+  const router = useRouter();
+  const [status, setStatus] = useState<Status>("checking");
+
   useEffect(() => {
+    const unavailable = unavailableStatus(vapidPublicKey);
+    if (unavailable) {
+      setStatus(unavailable);
+      return;
+    }
     let cancelled = false;
     (async () => {
-      if (isIos() && !isStandalone()) {
-        setStatus("ios-install");
-        return;
-      }
-      if (!isPushSupported()) {
-        setStatus("unsupported");
-        return;
-      }
-      if (!vapidPublicKey) {
-        setStatus("not-configured");
-        return;
-      }
       const registration = await registerServiceWorker();
       if (cancelled) {
         return;
@@ -159,75 +230,10 @@ export function NotificationsPanel({ vapidPublicKey, serverEndpointsKey, labels 
     }
   }
 
-  const install = installPrompt ? (
-    <button
-      type="button"
-      className="boton-secundario"
-      onClick={() => {
-        installPrompt.prompt();
-        setInstallPrompt(null);
-      }}
-    >
-      {labels.install}
-    </button>
-  ) : standalone ? (
-    <p className="text-sm text-tinta-suave">{labels.installed}</p>
-  ) : (
-    <p className="text-sm text-tinta-suave">{labels.installHint}</p>
-  );
-
-  let body: React.ReactNode;
-  switch (status) {
-    case "checking":
-      body = null;
-      break;
-    case "ios-install":
-      body = <p className="max-w-prose">{labels.iosInstall}</p>;
-      break;
-    case "unsupported":
-      body = <p className="max-w-prose">{labels.unsupported}</p>;
-      break;
-    case "not-configured":
-      body = <p className="max-w-prose">{labels.notConfigured}</p>;
-      break;
-    case "blocked":
-      body = <p className="max-w-prose">{labels.blocked}</p>;
-      break;
-    case "subscribed":
-    case "just-enabled":
-      body = (
-        <div className="flex flex-col items-start gap-3">
-          <DoneNotice>{status === "just-enabled" ? labels.enabledNow : labels.enabled}</DoneNotice>
-          <button type="button" className="boton-secundario" onClick={disable}>
-            {labels.disable}
-          </button>
-        </div>
-      );
-      break;
-    default:
-      body = (
-        <div className="flex flex-col items-start gap-3">
-          <button
-            type="button"
-            className="boton-primario disabled:opacity-50"
-            disabled={status === "working"}
-            onClick={enable}
-          >
-            {labels.enable}
-          </button>
-          {status === "failed" ? (
-            <p className="rounded-lg bg-oe-orange px-2 py-1 text-sm text-oe-navy">
-              {labels.failed}
-            </p>
-          ) : null}
-        </div>
-      );
-  }
-
   return (
     <div className="flex flex-col gap-4">
-      {body}
-      {status === "ios-install" ? null : install}
+      <PushControls status={status} labels={labels} enable={enable} disable={disable} />
+      {status === "ios-install" ? null : <InstallOffer labels={labels} />}
     </div>
   );
 }

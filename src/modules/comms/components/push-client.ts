@@ -64,11 +64,8 @@ async function postSubscription(
 }
 
 /**
- * Registra la suscripción de este navegador para quien tiene la sesión. Si el servidor responde que
- * el endpoint ya es de otra persona (otra cuenta activó las notificaciones acá), la casa no lo
- * reasigna (ADR-113): el navegador suelta esa suscripción, pide una nueva, que trae su propio
- * endpoint, y registra esa. La anterior deja de existir en el servicio de push y se borra sola en
- * el próximo envío.
+ * Registra la suscripción de este navegador para quien tiene la sesión. Si el endpoint ya es de otra
+ * persona, la casa no lo reasigna (ADR-113): el navegador suelta esa suscripción y registra una nueva.
  */
 export async function saveSubscription(
   registration: ServiceWorkerRegistration,
@@ -97,9 +94,8 @@ export async function saveSubscription(
 type SubscriptionState = "subscribed" | "none" | "unregistered";
 
 /**
- * Qué sabe la casa de la suscripción de este navegador. Tener una local no basta para decir que este
- * dispositivo recibe: si el servidor no la conoce se le registra en el acto, y si tampoco la acepta es
- * una suscripción huérfana (el navegador cree que recibe y la casa no tiene a dónde enviar).
+ * Tener una suscripción local no basta para decir que este dispositivo recibe: si el servidor no la
+ * conoce se le registra en el acto, y si tampoco la acepta queda huérfana.
  */
 export async function checkSubscription(
   registration: ServiceWorkerRegistration,
@@ -116,9 +112,9 @@ export async function checkSubscription(
 }
 
 /**
- * Activar con el gesto de la persona: registra la suscripción que ya trae el navegador y, si la casa no
- * la acepta, la suelta y pide una nueva para registrar esa. Sin gesto no se usa: en silencio manda
- * `saveSubscription`, que no suelta una suscripción por un rechazo pasajero.
+ * Solo con el gesto de la persona: si la casa no acepta la suscripción que ya trae el navegador, la
+ * suelta y registra una nueva. En silencio va `saveSubscription`, que no la suelta por un rechazo
+ * pasajero.
  */
 export async function activateSubscription(
   registration: ServiceWorkerRegistration,
