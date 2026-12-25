@@ -1,7 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { committeeCapabilities } from "@/app/_authz/committee";
-import { type Actor, getActor } from "@/modules/identity";
+import { type Actor, requireSignedIn } from "@/modules/identity";
 import { getOccasion, type OccasionListRow } from "@/modules/participation";
 
 // Quién opera una ocasión (ADR-035, ADR-058): ADMIN, el líder técnico del comité o quien tiene la
@@ -31,10 +31,7 @@ export async function requireOperator(
   occasionId: string,
   returnTo: string,
 ): Promise<{ actor: Actor; occasion: OccasionListRow } | null> {
-  const actor = await getActor();
-  if (!actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(returnTo)}`);
-  }
+  const actor = await requireSignedIn(returnTo);
   const occasion = await getOccasion(occasionId);
   if (!occasion) {
     return null;

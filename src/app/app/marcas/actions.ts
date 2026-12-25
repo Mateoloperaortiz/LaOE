@@ -2,22 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError } from "zod";
+import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { formOptional, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { createBrandCommitmentAs, updateBrandCommitmentAs } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
 const path = "/app/marcas";
-
-function message(error: unknown) {
-  if (error instanceof DomainError) return error.message;
-  if (error instanceof ZodError) return t("T-260");
-  throw error;
-}
 
 export async function registerBrandAction(_previous: string, data: FormData): Promise<string> {
   const actor = await requireActor(path);
@@ -39,7 +32,7 @@ export async function registerBrandAction(_previous: string, data: FormData): Pr
       liaisonId: formText(data, "liaisonId"),
     });
   } catch (error) {
-    return message(error);
+    return rejectionMessage(error, t("T-260"));
   }
   revalidatePath(path);
   redirect(withQuery(path, { id, guardado: "alta" }));
@@ -58,7 +51,7 @@ export async function updateBrandAction(data: FormData) {
       creativeId: formOptional(data, "creativeId"),
     });
   } catch (error) {
-    redirect(withQuery(path, { id, error: message(error) }));
+    redirect(withQuery(path, { id, error: rejectionMessage(error, t("T-260")) }));
   }
   revalidatePath(path);
   redirect(withQuery(path, { id, guardado: "cambio" }));
