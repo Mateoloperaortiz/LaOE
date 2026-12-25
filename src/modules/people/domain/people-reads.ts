@@ -298,7 +298,7 @@ interface MembershipStatusRef {
 export async function listMembershipStatuses(
   personIds: string[],
 ): Promise<Map<string, MembershipStatusRef>> {
-  const ids = [...new Set(personIds)];
+  const ids = uniqueIds(personIds);
   if (ids.length === 0) {
     return new Map();
   }
@@ -325,7 +325,7 @@ interface MailingRef {
 
 /** Datos de contacto y estado de varias personas, para renderizar y dirigir una campaña. */
 export async function listMailingRefs(personIds: string[]): Promise<Map<string, MailingRef>> {
-  const ids = [...new Set(personIds)];
+  const ids = uniqueIds(personIds);
   if (ids.length === 0) {
     return new Map();
   }
