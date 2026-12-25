@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { type AdminAreaRoles, requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { listCreativeApprovals } from "@/modules/comms";
 import { listPendingExcusesForCommittee, listRequests, listTasks } from "@/modules/crm";
 import {
@@ -37,339 +37,360 @@ import {
   DESK_ROWS,
   type Desk,
   type DeskItem,
+  type DeskSection,
   deskSection,
   taskDate,
   taskHref,
 } from "./desk-items";
+import { decidesAs, holdsPresidency } from "./seats";
 
-// La Mesa (ADR-159): lo que le toca al actor, venga del módulo que venga. Lee solo
-// de la API pública de cada módulo y no escribe nada: cada elemento lleva a su pantalla de origen, que
-// lo resuelve con su orden y su auditoría de siempre. El alcance es el de las pantallas de origen:
-// - ADMIN: sus tareas, las solicitudes, las evidencias por revisar, las alertas de todos los comités y
-//   los trabajos con error.
-// - La dirección de un comité: las excusas de su comité si tiene PERMANENCE, y las alertas de su comité.
-// - Quien evalúa un grupo del término: cuántas evaluaciones le faltan.
-// - La VP administrativa: los préstamos vencidos y las novedades del inventario que siguen abiertas
-//   (ADR-191).
-// - Un cargo de la junta: los avales que le toca decidir (ADR-195): la Presidencia, los avales
-//   de evento; quien decide por la VP de Gestión Humana, las faltas por avalar (ADR-196).
-// La pintan la página de la Mesa y el contador de la barra superior en el mismo pedido; `cache` hace que
-// se lea una sola vez.
+// La Mesa (ADR-159): lo que le toca al actor, venga del módulo que venga. Lee solo de la API
+// pública de cada módulo y no escribe nada: cada elemento lleva a su pantalla de origen, que lo
+// resuelve. El alcance de cada grupo es el de esa pantalla.
 
-export const loadDesk = cache(async (): Promise<Desk> => {
-  const roles = await requireAdminAreaRoles("/admin/mesa");
-  const term = await getCurrentTerm();
-  const now = new Date();
-  const personId = roles.actor.personId;
-  const scope = roles.isAdmin ? null : new Set(roles.committees.map((row) => row.committee.id));
-  const inScope = (committeeId: string) => scope === null || scope.has(committeeId);
-  const excuseCommittees = roles.committees.filter((row) =>
-    row.capabilities.includes("PERMANENCE"),
+type Viewer = {
+  roles: AdminAreaRoles;
+  term: Awaited<ReturnType<typeof getCurrentTerm>>;
+  now: Date;
+};
+
+const arrived = (at: Date) => ({ kind: "arrived" as const, at });
+
+async function tasksSection({ roles, now }: Viewer): Promise<DeskSection[]> {
+  if (!roles.isAdmin) return [];
+  const tasks = await listTasks({
+    q: "",
+    status: "OPEN",
+    assignee: "mine",
+    actorId: roles.actor.personId,
+    page: 1,
+    pageSize: DESK_ROWS,
+  });
+  return deskSection(
+    "tasks",
+    tasks.total,
+    tasks.rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      detail: row.personName ?? row.organizationName,
+      href: taskHref(row),
+      date: taskDate(row.dueAt, now),
+    })),
+    "/admin/tareas?status=OPEN&assignee=mine",
   );
-  const watchesCommittees = roles.isAdmin || roles.committees.length > 0;
+}
 
+async function requestsSection({ roles }: Viewer): Promise<DeskSection[]> {
+  if (!roles.isAdmin) return [];
+  const requests = await listRequests({
+    status: "PENDING",
+    order: "oldest",
+    page: 1,
+    pageSize: DESK_ROWS,
+  });
+  return deskSection(
+    "requests",
+    requests.total,
+    requests.rows.map((row) => ({
+      id: row.id,
+      title: row.personName,
+      detail: row.kindLabel,
+      href: `/admin/solicitudes?solicitud=${row.id}`,
+      date: arrived(row.createdAt),
+    })),
+    "/admin/solicitudes",
+  );
+}
+
+/** Lo que decide cada cargo de la junta (ADR-195), con los eventos de más riesgo de primeros. */
+async function avalesSection({ roles, now }: Viewer): Promise<DeskSection[]> {
+  const personId = roles.actor.personId;
+  const president = decidesAs(roles, "PRESIDENT");
+  const gh = decidesAs(roles, "VP_GH");
+  const finance = decidesAs(roles, "VP_FINANCE");
   const [
-    tasks,
-    requests,
-    reviews,
-    excuses,
-    evaluations,
-    missing,
-    viability,
-    deadLetters,
-    incidents,
-    loans,
-    eventAvales,
-    pendingFaltas,
-    candidacies,
-    finance,
-    editionReviews,
+    events,
+    editions,
+    budgets,
     contracts,
+    spaces,
+    conflicts,
+    materials,
     creatives,
-    materialApprovals,
-    spaceRequests,
-    scheduleConflicts,
-    pendingClosures,
+    candidacies,
+    sanctions,
   ] = await Promise.all([
-    roles.isAdmin
-      ? listTasks({
-          q: "",
-          status: "OPEN",
-          assignee: "mine",
-          actorId: personId,
-          page: 1,
-          pageSize: DESK_ROWS,
-        })
-      : null,
-    roles.isAdmin
-      ? listRequests({ status: "PENDING", order: "oldest", page: 1, pageSize: DESK_ROWS })
-      : null,
-    roles.isAdmin && term ? listPendingReviews(term.id) : [],
-    term
-      ? Promise.all(
-          excuseCommittees.map(async (row) => ({
-            committee: row.committee,
-            rows: await listPendingExcusesForCommittee(row.committee.id, term.id),
-          })),
-        )
-      : [],
-    term ? countPendingFor(personId, term.id) : 0,
-    watchesCommittees && term ? listCommitteesMissingRequiredRoles(term.id) : [],
-    watchesCommittees && term ? listCommitteeViability(term.id, now) : [],
-    roles.isAdmin ? countDeadLetters() : 0,
-    roles.managesInventory ? listIncidents(personId) : [],
-    roles.managesInventory ? listReservations(personId) : [],
-    roles.boardSeats.some((item) => item.seat === "PRESIDENT")
-      ? listEventApprovals({ status: "PENDING" })
-      : [],
-    roles.boardSeats.some((item) => item.seat === "VP_GH") ? listPendingSanctions() : [],
-    roles.boardSeats.some((item) => item.seat === "VP_GH") ? pendingCandidacies(now) : [],
-    roles.boardSeats.some((item) => item.seat === "VP_FINANCE") ? pendingFinancialApprovals() : [],
-    roles.boardSeats.some((item) => item.seat === "VP_FINANCE")
-      ? pendingEditionReviews(personId, now)
-      : [],
-    roles.boardSeats.some((item) => item.seat === "VP_FINANCE" || item.seat === "PRESIDENT")
-      ? listContracts({ pendingOnly: true })
-      : [],
-    roles.boardSeats.some((item) => item.seat === "VP_COMMUNICATIONS")
-      ? listCreativeApprovals({ pendingOnly: true })
-      : [],
-    roles.managesInventory ? listLoanApprovals({ pendingOnly: true }) : [],
+    president ? listEventApprovals({ status: "PENDING" }) : [],
+    finance ? pendingEditionReviews(personId, now) : [],
+    finance ? pendingFinancialApprovals() : [],
+    finance || president ? listContracts({ pendingOnly: true }) : [],
     roles.managesInventory ? spaceBookingsFor(personId, true) : [],
-    roles.boardSeats.some(({ seat }) => seat === "VP_GH" || seat === "VP_ADMIN")
-      ? reportedConflictsFor(personId, true)
-      : [],
-    // Los seguimientos de macroeventos que ya terminaron y no se cierran (ADR-197).
-    roles.boardSeats.some((item) => item.seat === "PRESIDENT" && item.as === "HOLDER")
-      ? editionsPendingClosure(now)
-      : [],
+    decidesAs(roles, "VP_GH", "VP_ADMIN") ? reportedConflictsFor(personId, true) : [],
+    roles.managesInventory ? listLoanApprovals({ pendingOnly: true }) : [],
+    decidesAs(roles, "VP_COMMUNICATIONS") ? listCreativeApprovals({ pendingOnly: true }) : [],
+    gh ? pendingCandidacies(now) : [],
+    gh ? listPendingSanctions() : [],
   ]);
-  const overdueLoans = loans.filter((row) => row.status === "OUT" && row.overdue);
-  const openIncidents = incidents.filter((row) => row.status === "OPEN");
+  const items: DeskItem[] = [
+    ...events.toSorted(byRisk).map((row) => ({
+      risk: row.riskLevel,
+      id: row.id,
+      title: row.title,
+      detail: row.committeeName,
+      href: `/admin/avales?aval=${row.id}`,
+      date: arrived(row.requestedAt),
+    })),
+    ...editions,
+    ...budgets.map((row) => ({
+      id: row.id,
+      title: proposalTitle(row.proposal),
+      detail: row.committeeName,
+      href: `/admin/avales?finanzas=${row.id}`,
+      date: arrived(row.requestedAt),
+    })),
+    ...contracts.map((row) => ({
+      id: row.id,
+      title: row.title,
+      detail: row.scopeName,
+      href: `/admin/avales?contrato=${row.id}`,
+      date: arrived(row.requestedAt),
+    })),
+    ...spaces.map((row) => ({
+      id: row.id,
+      title: row.name,
+      detail: row.scopeLabel,
+      href: `/app/coordinacion#${row.id}`,
+      date: arrived(row.requestedAt),
+    })),
+    ...conflicts.map((row) => ({
+      id: row.id,
+      title: `${row.firstTitle} · ${row.secondTitle}`,
+      detail: row.attempts,
+      href: `/app/coordinacion#${row.id}`,
+      date: arrived(row.requestedAt),
+    })),
+    ...materials.map((row) => ({
+      id: row.id,
+      title: row.title,
+      detail: row.scopeLabel,
+      href: `/admin/inventario/prestamos#${row.id}`,
+      date: arrived(row.requestedAt),
+    })),
+    ...creatives.map((row) => ({
+      id: row.id,
+      title: row.title,
+      detail: row.committeeName,
+      href: `/admin/avales?pieza=${row.id}`,
+      date: arrived(row.requestedAt),
+    })),
+    ...candidacies.map((row) => ({
+      id: row.id,
+      title: row.personName,
+      detail: [row.roleLabel, row.committeeName].join(" · "),
+      href: `/admin/avales?postulacion=${row.id}`,
+      date: arrived(row.requestedAt),
+    })),
+    ...sanctions.map((row) => ({
+      id: row.id,
+      title: row.personName,
+      detail: [row.kindLabel, row.committeeName].filter(Boolean).join(" · "),
+      href: `/admin/avales?falta=${row.id}`,
+      date: arrived(row.createdAt),
+    })),
+  ];
+  return deskSection("avales", items.length, items, "/admin/avales");
+}
 
-  const viabilityLabels = tLabels("T-2264", VIABILITY_ALERTS);
-  const [evaluationOne, evaluationOther] = tList("T-5050");
-  const alerts: DeskItem[] = [
+/** Las excusas de los comités donde maneja la permanencia; con uno solo, el nombre sobra. */
+async function excusesSection({ roles, term }: Viewer): Promise<DeskSection[]> {
+  if (!term) return [];
+  const committees = roles.committees
+    .filter((row) => row.capabilities.includes("PERMANENCE"))
+    .map((row) => row.committee);
+  const excuses = await Promise.all(
+    committees.map(async (committee) => {
+      const rows = await listPendingExcusesForCommittee(committee.id, term.id);
+      return rows.map((row) => ({ committee, row }));
+    }),
+  );
+  const rows = excuses.flat();
+  const only = committees.length === 1 ? committees[0] : undefined;
+  return deskSection(
+    "excuses",
+    rows.length,
+    rows.map(({ committee, row }) => ({
+      id: row.id,
+      title: row.personName,
+      detail: only ? row.detail : `${committee.name} · ${row.detail}`,
+      href: `/admin/comites/${committee.slug}/permanencia#excusas`,
+      date: arrived(row.createdAt),
+    })),
+    only ? `/admin/comites/${only.slug}/permanencia#excusas` : null,
+  );
+}
+
+async function reviewsSection({ roles, term }: Viewer): Promise<DeskSection[]> {
+  if (!roles.isAdmin || !term) return [];
+  const reviews = await listPendingReviews(term.id);
+  return deskSection(
+    "reviews",
+    reviews.length,
+    reviews.map((row) => ({
+      id: row.participation.id,
+      title: row.personName,
+      detail: row.challenge.title || null,
+      href: "/admin/gamificacion/revision",
+      date: arrived(row.participation.submittedAt),
+    })),
+    "/admin/gamificacion/revision",
+  );
+}
+
+async function evaluationsSection({ roles, term }: Viewer): Promise<DeskSection[]> {
+  if (!term) return [];
+  const pending = await countPendingFor(roles.actor.personId, term.id);
+  const [one, other] = tList("T-5050");
+  const href = "/admin/permanencia/evaluaciones";
+  return deskSection(
+    "evaluations",
+    pending,
+    [
+      {
+        id: "evaluaciones",
+        title: formatCount(pending, { one, other }),
+        detail: null,
+        href,
+        date: null,
+      },
+    ],
+    href,
+  );
+}
+
+/** Los préstamos vencidos y las novedades abiertas, para la VP administrativa (ADR-191). */
+async function inventorySection({ roles }: Viewer): Promise<DeskSection[]> {
+  if (!roles.managesInventory) return [];
+  const [incidents, loans] = await Promise.all([
+    listIncidents(roles.actor.personId),
+    listReservations(roles.actor.personId),
+  ]);
+  const items: DeskItem[] = [
+    ...loans
+      .filter((row) => row.status === "OUT" && row.overdue)
+      .map((row) => ({
+        id: row.id,
+        title: t("T-5076", { frente: row.scopeLabel }),
+        detail: row.collectorName,
+        href: `/admin/inventario/prestamos?reserva=${row.id}`,
+        date: { kind: "overdue" as const, at: row.endsAt },
+      })),
+    ...incidents
+      .filter((row) => row.status === "OPEN")
+      .map((row) => ({
+        id: row.id,
+        title: row.personName,
+        detail: row.scopeLabel,
+        href: `/admin/inventario/novedades?novedad=${row.id}`,
+        date: arrived(row.createdAt),
+      })),
+  ];
+  return deskSection("inventory", items.length, items, "/admin/inventario/prestamos");
+}
+
+const alertItem = (id: string, title: string, href: string, detail: string | null = null) => ({
+  id,
+  title,
+  detail,
+  href,
+  date: null,
+});
+
+/** Los cargos obligatorios vacíos y la viabilidad: ADMIN, de todos los comités; los demás, del suyo. */
+async function committeeAlerts({ roles, term, now }: Viewer): Promise<DeskItem[]> {
+  if (!term || (!roles.isAdmin && roles.committees.length === 0)) return [];
+  const [missing, viability] = await Promise.all([
+    listCommitteesMissingRequiredRoles(term.id),
+    listCommitteeViability(term.id, now),
+  ]);
+  const own = new Set(roles.committees.map((row) => row.committee.id));
+  const inScope = (committeeId: string) => roles.isAdmin || own.has(committeeId);
+  const labels = tLabels("T-2264", VIABILITY_ALERTS);
+  return [
     ...missing
       .filter((row) => inScope(row.committee.id))
       .flatMap((row) =>
-        row.missing.map((role) => ({
-          id: `cargo-${row.committee.id}-${role.roleCode}`,
-          title: t("T-2175", { comité: row.committee.name, cargo: role.roleLabel }),
-          detail: null,
-          href: `/admin/comites/${row.committee.slug}`,
-          date: null,
-        })),
+        row.missing.map((role) =>
+          alertItem(
+            `cargo-${row.committee.id}-${role.roleCode}`,
+            t("T-2175", { comité: row.committee.name, cargo: role.roleLabel }),
+            `/admin/comites/${row.committee.slug}`,
+          ),
+        ),
       ),
-    // El cargo obligatorio vacío ya salió arriba, con el nombre del cargo.
     ...viability
       .filter((row) => inScope(row.committeeId))
       .flatMap((row) =>
         row.alerts
+          // El cargo obligatorio vacío ya salió arriba, con el nombre del cargo.
           .filter((alert) => alert !== "MISSING_REQUIRED")
-          .map((alert) => ({
-            id: `viabilidad-${row.committeeId}-${alert}`,
-            title: t("T-2261", {
-              comité: row.committeeName,
-              alerta: viabilityLabels[alert] ?? alert,
-            }),
-            detail: null,
-            href: `/admin/comites/${row.committeeSlug}`,
-            date: null,
-          })),
+          .map((alert) =>
+            alertItem(
+              `viabilidad-${row.committeeId}-${alert}`,
+              t("T-2261", { comité: row.committeeName, alerta: labels[alert] ?? alert }),
+              `/admin/comites/${row.committeeSlug}`,
+            ),
+          ),
       ),
-    ...pendingClosures.map((row) => {
-      const [porCerrar, faltan] = tList("T-5140");
-      return {
-        id: `seguimiento-${row.id}`,
-        title: porCerrar.replace("{edición}", row.label),
-        detail: formatCount(row.total - row.delivered, { one: t("T-5503"), other: faltan }),
-        href: `/admin/cap/ediciones/${row.id}`,
-        date: null,
-      };
-    }),
-    ...(deadLetters > 0
-      ? [
-          {
-            id: "trabajos-con-error",
-            title: t("T-1039", { n: deadLetters }),
-            detail: null,
-            href: "/admin/sistema/jobs",
-            date: null,
-          },
-        ]
-      : []),
   ];
-  const excuseRows = excuses.flatMap(({ committee, rows }) =>
-    rows.map((row) => ({ committee, row })),
-  );
-  const onlyExcuseCommittee = excuses.length === 1 ? excuses[0]?.committee : undefined;
+}
 
-  return composeDesk([
-    ...deskSection(
-      "tasks",
-      tasks?.total ?? 0,
-      (tasks?.rows ?? []).map((row) => ({
-        id: row.id,
-        title: row.title,
-        detail: row.personName ?? row.organizationName,
-        href: taskHref(row),
-        date: taskDate(row.dueAt, now),
-      })),
-      "/admin/tareas?status=OPEN&assignee=mine",
+/** Los seguimientos de macroeventos que ya terminaron y no se cierran (ADR-197). */
+async function closureAlerts({ roles, now }: Viewer): Promise<DeskItem[]> {
+  if (!holdsPresidency(roles)) return [];
+  const [toClose, missing] = tList("T-5140");
+  return (await editionsPendingClosure(now)).map((row) =>
+    alertItem(
+      `seguimiento-${row.id}`,
+      toClose.replace("{edición}", row.label),
+      `/admin/cap/ediciones/${row.id}`,
+      formatCount(row.total - row.delivered, { one: t("T-5503"), other: missing }),
     ),
-    ...deskSection(
-      "avales",
-      eventAvales.length +
-        pendingFaltas.length +
-        candidacies.length +
-        editionReviews.length +
-        finance.length +
-        contracts.length +
-        creatives.length +
-        materialApprovals.length +
-        spaceRequests.length +
-        scheduleConflicts.length,
-      [
-        ...eventAvales.toSorted(byRisk).map((row) => ({
-          risk: row.riskLevel,
-          id: row.id,
-          title: row.title,
-          detail: row.committeeName,
-          href: `/admin/avales?aval=${row.id}`,
-          date: { kind: "arrived" as const, at: row.requestedAt },
-        })),
-        ...editionReviews,
-        ...finance.map((row) => ({
-          id: row.id,
-          title: proposalTitle(row.proposal),
-          detail: row.committeeName,
-          href: `/admin/avales?finanzas=${row.id}`,
-          date: { kind: "arrived" as const, at: row.requestedAt },
-        })),
-        ...contracts.map((row) => ({
-          id: row.id,
-          title: row.title,
-          detail: row.scopeName,
-          href: `/admin/avales?contrato=${row.id}`,
-          date: { kind: "arrived" as const, at: row.requestedAt },
-        })),
-        ...spaceRequests.map((row) => ({
-          id: row.id,
-          title: row.name,
-          detail: row.scopeLabel,
-          href: "/app/coordinacion#" + row.id,
-          date: { kind: "arrived" as const, at: row.requestedAt },
-        })),
-        ...scheduleConflicts.map((row) => ({
-          id: row.id,
-          title: row.firstTitle + " · " + row.secondTitle,
-          detail: row.attempts,
-          href: "/app/coordinacion#" + row.id,
-          date: { kind: "arrived" as const, at: row.requestedAt },
-        })),
-        ...materialApprovals.map((row) => ({
-          id: row.id,
-          title: row.title,
-          detail: row.scopeLabel,
-          href: `/admin/inventario/prestamos#${row.id}`,
-          date: { kind: "arrived" as const, at: row.requestedAt },
-        })),
-        ...creatives.map((row) => ({
-          id: row.id,
-          title: row.title,
-          detail: row.committeeName,
-          href: `/admin/avales?pieza=${row.id}`,
-          date: { kind: "arrived" as const, at: row.requestedAt },
-        })),
-        ...candidacies.map((row) => ({
-          id: row.id,
-          title: row.personName,
-          detail: [row.roleLabel, row.committeeName].join(" · "),
-          href: `/admin/avales?postulacion=${row.id}`,
-          date: { kind: "arrived" as const, at: row.requestedAt },
-        })),
-        ...pendingFaltas.map((row) => ({
-          id: row.id,
-          title: row.personName,
-          detail: [row.kindLabel, row.committeeName].filter(Boolean).join(" · "),
-          href: `/admin/avales?falta=${row.id}`,
-          date: { kind: "arrived" as const, at: row.createdAt },
-        })),
-      ],
-      "/admin/avales",
-    ),
-    ...deskSection(
-      "requests",
-      requests?.total ?? 0,
-      (requests?.rows ?? []).map((row) => ({
-        id: row.id,
-        title: row.personName,
-        detail: row.kindLabel,
-        href: `/admin/solicitudes?solicitud=${row.id}`,
-        date: { kind: "arrived", at: row.createdAt },
-      })),
-      "/admin/solicitudes",
-    ),
-    ...deskSection(
-      "excuses",
-      excuseRows.length,
-      excuseRows.map(({ committee, row }) => ({
-        id: row.id,
-        title: row.personName,
-        detail: onlyExcuseCommittee ? row.detail : `${committee.name} · ${row.detail}`,
-        href: `/admin/comites/${committee.slug}/permanencia#excusas`,
-        date: { kind: "arrived", at: row.createdAt },
-      })),
-      onlyExcuseCommittee ? `/admin/comites/${onlyExcuseCommittee.slug}/permanencia#excusas` : null,
-    ),
-    ...deskSection(
-      "reviews",
-      reviews.length,
-      reviews.map((row) => ({
-        id: row.participation.id,
-        title: row.personName,
-        detail: row.challenge.title || null,
-        href: "/admin/gamificacion/revision",
-        date: { kind: "arrived", at: row.participation.submittedAt },
-      })),
-      "/admin/gamificacion/revision",
-    ),
-    ...deskSection(
-      "evaluations",
-      evaluations,
-      [
-        {
-          id: "evaluaciones",
-          title: formatCount(evaluations, { one: evaluationOne, other: evaluationOther }),
-          detail: null,
-          href: "/admin/permanencia/evaluaciones",
-          date: null,
-        },
-      ],
-      "/admin/permanencia/evaluaciones",
-    ),
-    ...deskSection(
-      "inventory",
-      overdueLoans.length + openIncidents.length,
-      [
-        ...overdueLoans.map((row) => ({
-          id: row.id,
-          title: t("T-5076", { frente: row.scopeLabel }),
-          detail: row.collectorName,
-          href: `/admin/inventario/prestamos?reserva=${row.id}`,
-          date: { kind: "overdue" as const, at: row.endsAt },
-        })),
-        ...openIncidents.map((row) => ({
-          id: row.id,
-          title: row.personName,
-          detail: row.scopeLabel,
-          href: `/admin/inventario/novedades?novedad=${row.id}`,
-          date: { kind: "arrived" as const, at: row.createdAt },
-        })),
-      ],
-      "/admin/inventario/prestamos",
-    ),
-    ...deskSection("alerts", alerts.length, alerts, roles.isAdmin ? "/admin/comites" : null),
+  );
+}
+
+async function jobAlerts({ roles }: Viewer): Promise<DeskItem[]> {
+  const dead = roles.isAdmin ? await countDeadLetters() : 0;
+  return dead > 0
+    ? [alertItem("trabajos-con-error", t("T-1039", { n: dead }), "/admin/sistema/jobs")]
+    : [];
+}
+
+async function alertsSection(viewer: Viewer): Promise<DeskSection[]> {
+  const alerts = (
+    await Promise.all([committeeAlerts(viewer), closureAlerts(viewer), jobAlerts(viewer)])
+  ).flat();
+  return deskSection(
+    "alerts",
+    alerts.length,
+    alerts,
+    viewer.roles.isAdmin ? "/admin/comites" : null,
+  );
+}
+
+// La piden la página de la Mesa y el contador de la barra superior en el mismo pedido: `cache` hace
+// que se lea una sola vez.
+export const loadDesk = cache(async (): Promise<Desk> => {
+  const roles = await requireAdminAreaRoles("/admin/mesa");
+  const viewer = { roles, term: await getCurrentTerm(), now: new Date() };
+  const sections = await Promise.all([
+    tasksSection(viewer),
+    avalesSection(viewer),
+    requestsSection(viewer),
+    excusesSection(viewer),
+    reviewsSection(viewer),
+    evaluationsSection(viewer),
+    inventorySection(viewer),
+    alertsSection(viewer),
   ]);
+  return composeDesk(sections.flat());
 });
