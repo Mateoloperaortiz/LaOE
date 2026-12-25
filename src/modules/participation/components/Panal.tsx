@@ -60,6 +60,11 @@ function wordMessage(word: string, added: boolean): string {
   });
 }
 
+function newsText(award: number, word = ""): string {
+  if (award <= 0) return word;
+  return `${word} ${t("T-3009", { premio: prizeLabel(award) })}`.trim();
+}
+
 function shuffled(letters: string[]): string[] {
   const next = [...letters];
   for (let i = next.length - 1; i > 0; i -= 1) {
@@ -327,11 +332,7 @@ export function Panal({ initial, onStart, onWord }: Props) {
       }
       setDraft("");
       const award = current ? result.game.points - current.points : 0;
-      const news = [
-        request ? wordMessage(request.word, result.added) : "",
-        award > 0 ? t("T-3009", { premio: prizeLabel(award) }) : "",
-      ];
-      setMessage(news.filter(Boolean).join(" "));
+      setMessage(newsText(award, request && wordMessage(request.word, result.added)));
     }, request);
   }
 

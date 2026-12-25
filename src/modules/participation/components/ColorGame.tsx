@@ -108,7 +108,7 @@ function Unavailable({ availability, blocked, pending, onRefresh }: UnavailableP
         </button>
       ) : null}
       {availability !== "AVAILABLE" ? (
-        <p className={styles.notice}>{t(availability === "NOT_ELIGIBLE" ? "T-3541" : "T-3542")}</p>
+        <p className={styles.notice}>{t(ERROR_COPY[availability])}</p>
       ) : null}
     </>
   );
@@ -156,14 +156,8 @@ export function ColorGame({ initial, onStart, onNextRound, onSubmit }: Props) {
   }, [phase]);
 
   function request({ kind, input }: Request) {
-    switch (kind) {
-      case "START":
-        return onStart(input);
-      case "NEXT":
-        return onNextRound(input);
-      case "SUBMIT":
-        return onSubmit(input);
-    }
+    if (kind === "START") return onStart(input);
+    return kind === "NEXT" ? onNextRound(input) : onSubmit(input);
   }
 
   function act(action: Request) {

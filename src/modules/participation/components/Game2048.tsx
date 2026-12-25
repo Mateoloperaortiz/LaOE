@@ -158,7 +158,19 @@ function Board({
   );
 }
 
+/** Las flechas de la pantalla y las del teclado: atiende las teclas mientras está montado. */
 function ArrowPad({ onMove }: { onMove: (move: Game2048Move) => void }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const direction = KEYS[event.key];
+      if (!direction || event.metaKey || event.ctrlKey || event.altKey) return;
+      event.preventDefault();
+      onMove(direction);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   return (
     <fieldset className="mx-auto grid w-full max-w-sm grid-cols-4 gap-2 border-0 p-0">
       <legend className="sr-only">{t("T-2638")}</legend>
@@ -194,7 +206,6 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
   const [done, setDone] = useState<Game2048RunView | null>(null);
   const [announce, setAnnounce] = useState("");
   const [creditedToday, setCreditedToday] = useState(initial.credited !== null);
-  const available = initial.availability === "AVAILABLE";
   const playing = live !== null && !resuming && !done;
   const shown = live?.state ?? done;
 
@@ -255,18 +266,6 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
     }
   }
 
-  useEffect(() => {
-    if (!playing) return;
-    const onKey = (event: KeyboardEvent) => {
-      const direction = KEYS[event.key];
-      if (!direction || event.metaKey || event.ctrlKey || event.altKey) return;
-      event.preventDefault();
-      move(direction);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
-
   return (
     <section
       id="game2048"
@@ -315,17 +314,15 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
             secondary={{ label: t("T-2648"), onClick: () => finish(live) }}
           />
         ) : null}
-        {!live && available && !retry ? (
+        {!live && initial.availability === "AVAILABLE" && !retry ? (
           <button type="button" onClick={begin} disabled={pending} className="boton-primario">
             {pending ? t("T-2634") : t("T-2633")}
           </button>
         ) : null}
       </div>
 
-      {!available ? (
-        <p className="text-sm">
-          {initial.availability === "NOT_ELIGIBLE" ? t("T-2659") : t("T-2658")}
-        </p>
+      {initial.availability !== "AVAILABLE" ? (
+        <p className="text-sm">{t(ERROR_COPY[initial.availability])}</p>
       ) : null}
 
       <GameRules

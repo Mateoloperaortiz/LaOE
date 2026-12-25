@@ -395,10 +395,8 @@ export function Wordle({ initial, onStart, onGuess }: Props) {
               {t("T-1232")}
             </button>
           ) : null}
-          {!available ? (
-            <p className="text-sm">
-              {t(initial.availability === "NOT_ELIGIBLE" ? "T-1250" : "T-1249")}
-            </p>
+          {initial.availability !== "AVAILABLE" ? (
+            <p className="text-sm">{t(ERROR_COPY[initial.availability])}</p>
           ) : null}
           {newDay ? <p className="text-sm font-semibold">{t("T-1266")}</p> : null}
           {!active && retry ? (

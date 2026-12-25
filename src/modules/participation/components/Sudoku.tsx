@@ -206,6 +206,17 @@ type Props = {
   onAbandon: (input: AbandonSudokuInput) => Promise<SudokuResult>;
 };
 
+function Prize({ points }: { points: number }) {
+  return (
+    <p className="text-sm font-semibold">
+      {points > 0 ? t("T-2708", { premio: prizeLabel(points) }) : t("T-2709")}
+    </p>
+  );
+}
+
+const resumeText = ({ difficulty, assisted }: SudokuStartedView) =>
+  t("T-2691", { dificultad: difficultyName(difficulty), modo: modeName(assisted) });
+
 export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
   const router = useRouter();
   const { message, setMessage, retry, setRetry, sending, pending, ask } =
@@ -216,8 +227,7 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
   const [choice, setChoice] = useState<Choice>({ difficulty: "EASY", assisted: false });
   const [announce, setAnnounce] = useState("");
   const [creditedToday, setCreditedToday] = useState(initial.credited !== null);
-  const available = initial.availability === "AVAILABLE";
-  const playing = live !== null && !resuming && !confirming && !done;
+  const onBoard = live !== null && !resuming && !done;
 
   function leave() {
     setLive(null);
@@ -268,17 +278,18 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
     });
   }
 
-  function store(run: SudokuStartedView, play: SudokuPlay, text: string) {
-    writeStoredRun(STORAGE, { runId: run.id, play });
-    setLive({ run, play });
+  function store(play: SudokuPlay, text: string) {
+    if (!live) return;
+    writeStoredRun(STORAGE, { runId: live.run.id, play });
+    setLive({ ...live, play });
     setAnnounce(text);
   }
 
-  function move(run: SudokuStartedView, play: SudokuPlay, text: string) {
-    store(run, play, text);
+  function move(play: SudokuPlay, text: string) {
+    store(play, text);
     setMessage("");
-    if (looksSolved(play.values, run.givens)) {
-      send({ runId: run.id, grid: play.values, requestId: crypto.randomUUID() });
+    if (live && looksSolved(play.values, live.run.givens)) {
+      send({ runId: live.run.id, grid: play.values, requestId: crypto.randomUUID() });
     }
   }
 
@@ -291,27 +302,21 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
     >
       <GameHeader titleId="sudoku-title" title={t("T-2677")} description={t("T-2678")} />
 
-      {live && !done ? <Summary live={live} /> : null}
+      {done ? <Prize points={done.points} /> : live ? <Summary live={live} /> : null}
 
-      {live && !resuming && !done ? (
+      {onBoard ? (
         <SudokuBoard
           run={live.run}
           play={live.play}
           paused={confirming}
           locked={pending || retry !== null}
-          onMove={(play, text) => move(live.run, play, text)}
-          onUndo={(play) => store(live.run, play, "")}
+          onMove={move}
+          onUndo={(play) => store(play, "")}
           onAnnounce={setAnnounce}
         />
       ) : null}
 
-      {done ? (
-        <p className="text-sm font-semibold">
-          {done.points > 0 ? t("T-2708", { premio: prizeLabel(done.points) }) : t("T-2709")}
-        </p>
-      ) : null}
-
-      {!live && available ? (
+      {!live && initial.availability === "AVAILABLE" ? (
         <Setup
           choice={choice}
           onChoice={setChoice}
@@ -334,15 +339,12 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
         ) : null}
         {resuming && live ? (
           <GameQuestion
-            text={t("T-2691", {
-              dificultad: difficultyName(live.run.difficulty),
-              modo: modeName(live.run.assisted),
-            })}
+            text={resumeText(live.run)}
             primary={{ label: t("T-2692"), onClick: () => setResuming(false) }}
             secondary={{ label: t("T-2693"), onClick: abandon, disabled: pending }}
           />
         ) : null}
-        {live && (confirming || (playing && !retry)) ? (
+        {onBoard && (confirming || !retry) ? (
           <Abandon
             confirming={confirming}
             onConfirming={setConfirming}
@@ -352,10 +354,8 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
         ) : null}
       </div>
 
-      {!available ? (
-        <p className="text-sm">
-          {initial.availability === "NOT_ELIGIBLE" ? t("T-2716") : t("T-2715")}
-        </p>
+      {initial.availability !== "AVAILABLE" ? (
+        <p className="text-sm">{t(ERROR_COPY[initial.availability])}</p>
       ) : null}
 
       <Solved solved={initial.solved} />
