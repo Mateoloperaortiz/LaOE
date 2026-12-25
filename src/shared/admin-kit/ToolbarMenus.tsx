@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef } from "react";
 import { tList } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
@@ -36,12 +35,11 @@ export function SavedViewsMenu({
   basePath: string;
   views: SavedViews;
 }) {
-  const menu = useRef<HTMLDetailsElement>(null);
-  useDismissibleMenu(menu, { closeOnFocusOut: true });
+  const menuRef = useDismissibleMenu({ closeOnFocusOut: true });
   const [viewsLabel, saveTitle, nameLabel, shareLabel, saveLabel, deleteLabel, sharedLabel] =
     tList("T-4930");
   return (
-    <details ref={menu} name={id} className="admin-views">
+    <details ref={menuRef} name={id} className="admin-views">
       <summary className={summaryClass}>
         {viewsLabel}
         {views.items.length ? ` (${views.items.length})` : ""}
@@ -116,11 +114,10 @@ type ColumnsMenuProps = {
 };
 
 export function ColumnsMenu({ id, basePath, query, columns, visibleColumns }: ColumnsMenuProps) {
-  const menu = useRef<HTMLDetailsElement>(null);
-  useDismissibleMenu(menu, { closeOnFocusOut: true });
+  const menuRef = useDismissibleMenu({ closeOnFocusOut: true });
   const [columnsLabel, applyLabel] = tList("T-4905");
   return (
-    <details ref={menu} name={id} className="admin-columns">
+    <details ref={menuRef} name={id} className="admin-columns">
       <summary className={summaryClass}>
         <LayoutColumnsIcon size={16} />
         {columnsLabel}

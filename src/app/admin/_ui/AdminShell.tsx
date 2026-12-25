@@ -51,13 +51,12 @@ function CollapseButton({ collapsed, onToggle }: { collapsed: boolean; onToggle:
 
 function AccountMenu({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const menu = useRef<HTMLDetailsElement>(null);
-  useDismissibleMenu(menu, { escapeNeedsFocus: true });
+  const menuRef = useDismissibleMenu({ escapeNeedsFocus: true });
   useEffect(() => {
-    if (pathname) menu.current?.removeAttribute("open");
-  }, [pathname]);
+    if (pathname) menuRef.current?.removeAttribute("open");
+  }, [pathname, menuRef]);
   return (
-    <details className="admin-account" ref={menu}>
+    <details className="admin-account" ref={menuRef}>
       <summary>
         <UserCircleIcon size={18} className="admin-account-icon" />
         <span className="admin-account-label">{t("T-1403")}</span>
