@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { t } from "@/shared/copy";
+import { emailSchema } from "@/shared/lib/email";
 import { clientIp, userAgent } from "@/shared/lib/request";
 import { getActor } from "./current";
 import { type CodeRejection, requestOtp, verifyOtp, verifyStepUp } from "./domain/otp";
@@ -49,7 +50,6 @@ export async function loginAction(previous: LoginState, formData: FormData): Pro
   redirect(next);
 }
 
-const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
 const codeSchema = z
   .string()
   .trim()

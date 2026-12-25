@@ -20,6 +20,7 @@ import {
   normalizePhone,
 } from "@/modules/people";
 import { t } from "@/shared/copy";
+import { emailSchema } from "@/shared/lib/email";
 import { DomainError } from "@/shared/lib/errors";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 import { organization, organizationContact, organizationTag } from "../schema";
@@ -48,8 +49,6 @@ const contactInputSchema = z.object({
 });
 
 type ContactInput = z.infer<typeof contactInputSchema>;
-
-const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
 
 export const externalContactSchema = z.object({
   firstName: z.string().trim().min(1).max(80),

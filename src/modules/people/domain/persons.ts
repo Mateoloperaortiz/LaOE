@@ -9,6 +9,7 @@ import { eventOf } from "@/domain-events/define";
 import { personEmailChanged, personUpdated } from "@/domain-events/people";
 import { getCurrentTerm, termCodesById } from "@/modules/terms";
 import { t } from "@/shared/copy";
+import { emailSchema } from "@/shared/lib/email";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
 import { committeeMembership, membership, person, personKind, personStage } from "../schema";
@@ -24,8 +25,6 @@ export type PersonRecord = typeof person.$inferSelect;
 
 export const PERSON_STAGES = personStage.enumValues;
 export type PersonStage = (typeof PERSON_STAGES)[number];
-
-const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
 
 /** Un dato que el formulario puede no traer y que se borra dejándolo vacío. */
 const clearable = <Schema extends z.ZodType>(schema: Schema) =>
