@@ -63,7 +63,7 @@ export function challengeRow(card: MemberChallengeCard): MobileRow {
     meta: [kinds[card.kind], status[card.status]].join(" · "),
   };
 }
-export async function challengeList(actor: Actor, url: URL): Promise<MobileScreen> {
+export async function challengesScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const labels = tLabels("T-2448", CHALLENGE_FILTER_KEYS);
   const term = await getCurrentTerm();
   const cards = term ? await listChallengesForMember(actor.personId, term.id) : [];
@@ -254,7 +254,7 @@ async function challengeBoosters(
   return [{ id: "boosters", rows }];
 }
 
-export async function challengeDetail(actor: Actor, id: string): Promise<MobileScreen | null> {
+export async function challengeScreen(actor: Actor, id: string): Promise<MobileScreen | null> {
   const term = await getCurrentTerm();
   if (!term) return { title: t("T-2406"), subtitle: t("T-548"), sections: [] };
   const challenge = await getChallengeForMember(id, actor.personId);

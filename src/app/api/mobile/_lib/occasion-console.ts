@@ -37,7 +37,7 @@ import {
   rowsOr,
   textRow,
 } from "./model";
-import { cancelStepPath, consolePath } from "./occasion-actions";
+import { cancelStepPath, consolePath } from "./occasion-commands";
 import { occasionLive } from "./occasion-live";
 
 type Polls = Awaited<ReturnType<typeof occasionLive>>["polls"];
@@ -303,7 +303,7 @@ function registrations(entries: OccasionConsole["entries"]): Registration[] {
   }));
 }
 
-export async function occasionConsole(
+export async function occasionConsoleScreen(
   actor: Actor,
   id: string,
   url: URL,

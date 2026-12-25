@@ -129,7 +129,7 @@ function filterSections(filters: Record<string, string>): MobileSection[] {
   ];
 }
 
-export async function adminRequests(actor: Actor, url: URL): Promise<MobileScreen | null> {
+export async function adminRequestsScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
   if (!allowed(actor)) return null;
   const params = url.searchParams;
   const status = params.get("estado") || "PENDING";

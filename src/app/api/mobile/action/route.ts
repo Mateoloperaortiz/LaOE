@@ -21,7 +21,7 @@ import { libraryCommands } from "../_lib/library";
 import { marketingCommands } from "../_lib/marketing";
 import { memberCommands } from "../_lib/member";
 import type { MobileCommand } from "../_lib/model";
-import { consoleCommands } from "../_lib/occasion-actions";
+import { consoleCommands } from "../_lib/occasion-commands";
 import { predictionCommands } from "../_lib/predictions";
 import { requestCommands } from "../_lib/requests";
 import { rewardsCommands } from "../_lib/rewards";

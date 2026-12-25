@@ -64,7 +64,7 @@ export async function settingsScreen(actor: Actor): Promise<MobileScreen> {
   };
 }
 
-export async function dataScreen(actor: Actor): Promise<MobileScreen> {
+export async function ownDataScreen(actor: Actor): Promise<MobileScreen> {
   const person = await getPersonRecord(actor.personId);
   const save = t("T-253");
   const upload = actionRow(
@@ -318,7 +318,7 @@ export async function privacyScreen(actor: Actor, url: URL): Promise<MobileScree
   };
 }
 
-export async function consentsScreen(actor: Actor): Promise<MobileScreen> {
+export async function consentSettingsScreen(actor: Actor): Promise<MobileScreen> {
   const [states, policy] = await Promise.all([
     listConsents(actor.personId),
     getPrivacyPolicyState(),

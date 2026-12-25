@@ -2,7 +2,7 @@ import { type Actor, ForbiddenError } from "@/modules/identity";
 import { t } from "@/shared/copy";
 import { mobileActor, mobileJson } from "../_lib/access";
 import { handoverScreen, trajectoryScreen } from "../_lib/account-history";
-import { adminRequests } from "../_lib/admin-requests";
+import { adminRequestsScreen } from "../_lib/admin-requests";
 import { assemblyScreen } from "../_lib/assembly";
 import { attendanceScreen, cardScreen, checkInScreen } from "../_lib/attendance";
 import { meetingScreen, weekScreen } from "../_lib/availability";
@@ -31,18 +31,18 @@ import { albumScreen, documentScreen, galleryScreen, libraryScreen } from "../_l
 import { marketingScreen } from "../_lib/marketing";
 import { agendaScreen, homeScreen, inboxScreen, profileScreen } from "../_lib/member";
 import type { MobileScreen } from "../_lib/model";
-import { occasionConsole } from "../_lib/occasion-console";
+import { occasionConsoleScreen } from "../_lib/occasion-console";
 import { operationScreen } from "../_lib/operation";
 import { predictionsScreen } from "../_lib/predictions";
 import { requestsScreen } from "../_lib/requests";
 import { badgesScreen, pointsScreen, withPointTabs } from "../_lib/rewards";
-import { boosterScreen, challengeDetail, challengeList } from "../_lib/rewards-challenges";
+import { boosterScreen, challengeScreen, challengesScreen } from "../_lib/rewards-challenges";
 import { permanenceScreen, semesterScreen } from "../_lib/semester";
 import {
   calendarScreen,
-  consentsScreen,
-  dataScreen,
+  consentSettingsScreen,
   notificationScreen,
+  ownDataScreen,
   privacyScreen,
   sessionsScreen,
   settingsScreen,
@@ -80,21 +80,21 @@ const screens = new Map<string, (actor: Actor, url: URL) => Resolved>([
   ["/app/permanencia", permanenceScreen],
   ["/app/semestre", semesterScreen],
   ["/app/gh-points", withPointTabs(pointsScreen)],
-  ["/app/gh-points/retos", withPointTabs(challengeList)],
+  ["/app/gh-points/retos", withPointTabs(challengesScreen)],
   ["/app/gh-points/boosters", withPointTabs(boosterScreen)],
   ["/app/gh-points/coleccion", withPointTabs(badgesScreen)],
   ["/app/ajustes", settingsScreen],
-  ["/app/ajustes/mis-datos", dataScreen],
+  ["/app/ajustes/mis-datos", ownDataScreen],
   ["/app/ajustes/notificaciones", notificationScreen],
   ["/app/ajustes/calendario", calendarScreen],
   ["/app/ajustes/sesiones", sessionsScreen],
-  ["/app/ajustes/consentimientos", consentsScreen],
+  ["/app/ajustes/consentimientos", consentSettingsScreen],
   ["/app/ajustes/privacidad", privacyScreen],
   ["/app/ajustes/verificar", (_, url) => stepScreen(url)],
   ["/app/yo/trayectoria", trajectoryScreen],
   ["/app/yo/empalme", handoverScreen],
   ["/admin/campo", fieldScreen],
-  ["/admin/solicitudes", adminRequests],
+  ["/admin/solicitudes", adminRequestsScreen],
   ["/admin/inventario/entregas", deliveriesScreen],
 ]);
 
@@ -123,9 +123,9 @@ const patterns: [RegExp, (actor: Actor, url: URL, ...params: string[]) => Resolv
   [/^\/app\/disponibilidad\/reuniones\/([^/]{1,100})$/, (actor, _, id) => meetingScreen(actor, id)],
   [
     /^\/app\/gh-points\/retos\/([a-z0-9]{10,40})$/,
-    (actor, url, id) => withPointTabs(() => challengeDetail(actor, id))(actor, url),
+    (actor, url, id) => withPointTabs(() => challengeScreen(actor, id))(actor, url),
   ],
-  [/^\/admin\/ocasiones\/([a-z0-9-]+)$/, (actor, url, id) => occasionConsole(actor, id, url)],
+  [/^\/admin\/ocasiones\/([a-z0-9-]+)$/, (actor, url, id) => occasionConsoleScreen(actor, id, url)],
   [/^\/admin\/ocasiones\/([a-z0-9-]+)\/anfitrion$/, (actor, url, id) => hostScreen(actor, id, url)],
   [/^\/admin\/the-games\/([^/]+)\/juez$/, (actor, _, id) => judgeScreen(actor, id)],
 ];
