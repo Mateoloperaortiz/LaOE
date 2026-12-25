@@ -4,8 +4,8 @@ import { describeWalletRoute, issuePass } from "../helpers/wallet-route";
 
 vi.mock("@/env", () => import("../helpers/wallet-route"));
 vi.mock("@/modules/identity", async () => {
-  const wallet = await import("../helpers/wallet-route");
-  return { getActor: wallet.getActor, ForbiddenError: wallet.ForbiddenError };
+  const { getActor, ForbiddenError } = await import("../helpers/wallet-route");
+  return { getActor, ForbiddenError };
 });
 // El registro es el de verdad: se afirma la línea que sale, ya serializada, y lo que es seguro escribir
 // lo decide el módulo (ADR-120). Acá va un solo caso de fallo; la matriz de lo que se registra según el

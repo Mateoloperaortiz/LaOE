@@ -46,9 +46,9 @@ describe("un enlace de exporte armado a mano vuelve a la pantalla que lo origina
 
   it("el de un segmento vuelve a la lista de segmentos, no al listado de personas", async () => {
     const column = getResource("segmentos")?.columns.find((item) => item.key === "export");
-    const cell = column?.render({ id: "segmentosintetico" } as never);
+    const cell = column?.render({ id: "segmentosintetico" });
     const href = typeof cell === "object" && cell !== null && "href" in cell ? cell.href : "";
     expect(href).toContain("/api/export/personas?segmento=segmentosintetico");
-    expect(await comeBack(String(href))).toBe("/admin/segmentos?descarga=1");
+    expect(await comeBack(href)).toBe("/admin/segmentos?descarga=1");
   });
 });

@@ -45,8 +45,7 @@ describe("token del carnet", () => {
 
   it("vence a las 24 horas", () => {
     const signed = signCarnet(personId, { secret, now });
-    const expired = new Date(signed.expiresAt.getTime());
-    expect(verifyCarnet(signed.token, { secret, now: expired })).toEqual({
+    expect(verifyCarnet(signed.token, { secret, now: signed.expiresAt })).toEqual({
       ok: false,
       reason: "EXPIRED",
     });

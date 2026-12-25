@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { PoolClient } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
@@ -290,22 +291,14 @@ async function unchecked(...statements: string[]): Promise<void> {
 }
 
 /**
- * En cada conexión que el pool tiene abierta, cuánto vale un parámetro y cuánto valía al abrirla. Se
- * piden todas antes de devolver ninguna: así responde también la que corrió el último vaciado.
+ * Corre `work` en cada conexión que el pool tiene abierta. Las pide todas antes de devolver ninguna:
+ * así entra también la que corrió el último vaciado.
  */
-async function settingOnEveryConnection(name: string) {
+async function onEveryConnection<T>(work: (client: PoolClient) => Promise<T>): Promise<T[]> {
   const pool = getDb().$client;
   const clients = await Promise.all(Array.from({ length: pool.totalCount }, () => pool.connect()));
   try {
-    return await Promise.all(
-      clients.map(async (client) => {
-        const { rows } = await client.query<{ now: string; atStart: string }>(
-          'select setting as now, reset_val as "atStart" from pg_settings where name = $1',
-          [name],
-        );
-        return rows[0];
-      }),
-    );
+    return await Promise.all(clients.map((client) => work(client)));
   } finally {
     for (const client of clients) {
       client.release();
@@ -313,17 +306,15 @@ async function settingOnEveryConnection(name: string) {
   }
 }
 
-/** Corre una sentencia en cada conexión que el pool tiene abierta, pidiéndolas todas antes de devolver ninguna. */
-async function onEveryConnection(statement: string): Promise<void> {
-  const pool = getDb().$client;
-  const clients = await Promise.all(Array.from({ length: pool.totalCount }, () => pool.connect()));
-  try {
-    await Promise.all(clients.map((client) => client.query(statement)));
-  } finally {
-    for (const client of clients) {
-      client.release();
-    }
-  }
+/** Cuánto vale un parámetro en cada conexión abierta y cuánto valía al abrirla. */
+function settingOnEveryConnection(name: string) {
+  return onEveryConnection(async (client) => {
+    const { rows } = await client.query<{ now: string; atStart: string }>(
+      'select setting as now, reset_val as "atStart" from pg_settings where name = $1',
+      [name],
+    );
+    return rows[0];
+  });
 }
 
 /** Cuántos interbloqueos lleva contados PostgreSQL en esta base. */
@@ -342,13 +333,9 @@ beforeAll(async () => {
 });
 
 // Si una prueba falla antes de vaciar, lo que dejó no le llega a la que sigue en este archivo.
-afterEach(async () => {
-  await truncateAll();
-});
+afterEach(truncateAll);
 
-afterAll(async () => {
-  await closeDb();
-});
+afterAll(closeDb);
 
 describe("el vaciado de la base entre pruebas", () => {
   it("deja sin filas cada tabla de public, menos los catálogos que llenan las migraciones", async () => {
@@ -572,7 +559,7 @@ describe("el vaciado de la base entre pruebas", () => {
     // pide `app_config` una y otra vez: cada intento del vaciado toma `app_config`, espera `tag` y
     // cierra el ciclo. La prueba espera a que PostgreSQL cuente un interbloqueo y recién ahí la suelta.
     await warmPool();
-    await onEveryConnection("set deadlock_timeout = '100ms'");
+    await onEveryConnection((client) => client.query("set deadlock_timeout = '100ms'"));
     const holding = deferred<void>();
     let crossing = true;
     const crosser = getDb().transaction(async (tx) => {
@@ -600,7 +587,7 @@ describe("el vaciado de la base entre pruebas", () => {
     } finally {
       crossing = false;
       await Promise.allSettled([crosser, emptying]);
-      await onEveryConnection("reset deadlock_timeout");
+      await onEveryConnection((client) => client.query("reset deadlock_timeout"));
     }
 
     await expect(emptying).resolves.toBeUndefined();
@@ -668,13 +655,13 @@ describe("la foto de los catálogos que toma la preparación de la suite", () =>
   });
 
   it("guarda la configuración de las migraciones, con la versión de la política de privacidad en su valor de prueba", async () => {
-    const photographed = await config(BASELINE);
+    const baselineConfig = await config(BASELINE);
 
-    expect(photographed).toMatchObject({
+    expect(baselineConfig).toMatchObject({
       ...GAMIFICATION_AT_MIGRATION,
       "privacy.policyVersion": "prueba-v1",
     });
-    expect(Object.keys(photographed).filter((key) => key in CAMPAIGNS_UNSEEDED)).toEqual([]);
+    expect(Object.keys(baselineConfig).filter((key) => key in CAMPAIGNS_UNSEEDED)).toEqual([]);
     expect(
       await query(
         `select key from "${BASELINE}".app_config where updated_by_id is not null order by 1`,

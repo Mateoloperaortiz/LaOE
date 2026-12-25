@@ -9,22 +9,15 @@ import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 
 // Las asambleas obligatorias de un resultado de permanencia, a fuerza bruta: cuántas exige el
-// requisito y cuántas lleva firmadas la persona. `permanence` hacía esa cuenta a mano en dos
-// sitios, sobre `MandatoryView`: `Obligatorias`, del Desglose, y `mandatoryCounts`, de la mesa de
-// cumplimiento. Acá `requiredTotal` y `attendedRequired`, de `participation`, se comparan con las
-// dos en todas las combinaciones de lo exigido y lo firmado, y con lo que el Desglose dibuja de
-// verdad.
-//
-// Las dos copias van escritas como estaban en `refactor/ciclo-16`: desde que el código llama a las
-// funciones por `mandatoryCounts` (ADR-129), son lo único que queda para decir que no cambió ningún
-// número.
-
-// El Desglose trae la marca, y la marca carga sus fuentes con Next.
+// requisito y cuántas lleva firmadas la persona. `requiredTotal` y `attendedRequired`, de
+// `participation`, se comparan con dos cuentas escritas a mano en todas las combinaciones de lo
+// exigido y lo firmado, y con lo que el Desglose dibuja de verdad. Las cuentas a mano no llaman a
+// ninguna función de la casa: si un número cambia, acá se nota (ADR-129).
 
 type Counts = { attended: number; total: number };
 
-/** La cuenta de `Obligatorias` (`components/Desglose.tsx`) como estaba, letra por letra. */
-function desgloseAsItWas(mandatory: MandatoryView): Counts {
+/** La cuenta a mano del Desglose. */
+function breakdownByHand(mandatory: MandatoryView): Counts {
   const total =
     mandatory.required.ordinary +
     (mandatory.required.boardElection ? 1 : 0) +
@@ -36,15 +29,14 @@ function desgloseAsItWas(mandatory: MandatoryView): Counts {
   return { attended, total };
 }
 
-/** `mandatoryCounts` (`domain/compliance.ts`) como estaba, letra por letra. */
-function complianceAsItWas(view: { mandatory: MandatoryView }): Counts {
-  const m = view.mandatory;
+/** La cuenta a mano de la mesa de cumplimiento. */
+function complianceByHand({ required, attended }: MandatoryView): Counts {
   return {
     attended:
-      Math.min(m.attended.ordinary, m.required.ordinary) +
-      (m.required.boardElection && m.attended.boardElection ? 1 : 0) +
-      (m.required.runoff && m.attended.runoff ? 1 : 0),
-    total: m.required.ordinary + (m.required.boardElection ? 1 : 0) + (m.required.runoff ? 1 : 0),
+      Math.min(attended.ordinary, required.ordinary) +
+      (required.boardElection && attended.boardElection ? 1 : 0) +
+      (required.runoff && attended.runoff ? 1 : 0),
+    total: required.ordinary + (required.boardElection ? 1 : 0) + (required.runoff ? 1 : 0),
   };
 }
 
@@ -66,7 +58,7 @@ function byTheFunctions(mandatory: MandatoryView): Counts {
 }
 
 /** La línea de T-124 que dibuja el Desglose de alguien que sí se evalúa. */
-function shownByDesglose(mandatory: MandatoryView): string | null {
+function shownByBreakdown(mandatory: MandatoryView): string | null {
   const result: PersonPermanence = {
     personId: "persona-sintetica",
     status: "ACTIVE",
@@ -165,7 +157,7 @@ describe("las asambleas obligatorias de un resultado de permanencia, contra las 
     };
     expect(parseMandatory(JSON.parse(JSON.stringify(mandatory)))).toEqual(mandatory);
     expect(mandatoryCounts(mandatory)).toEqual({ attended: 4, total: 5 });
-    expect(shownByDesglose(mandatory)).toBe(t("T-124", { n: 4, total: 5 }));
+    expect(shownByBreakdown(mandatory)).toBe(t("T-124", { n: 4, total: 5 }));
   });
 
   it("una foto anterior sin cantidades sigue mostrando una sola vuelta y no recibe campos nuevos", () => {
@@ -189,23 +181,21 @@ describe("las asambleas obligatorias de un resultado de permanencia, contra las 
   });
 
   it("requiredTotal y attendedRequired dan lo mismo que la cuenta a mano del Desglose en todas las combinaciones", () => {
-    expect(differences(desgloseAsItWas)).toEqual([]);
+    expect(differences(breakdownByHand)).toEqual([]);
   });
 
   it("y lo mismo que la cuenta a mano de la mesa de cumplimiento, que también va a su CSV", () => {
-    expect(differences((mandatory) => complianceAsItWas({ mandatory }))).toEqual([]);
+    expect(differences(complianceByHand)).toEqual([]);
   });
 
   it("mandatoryCounts, por donde permanence las llama, da lo mismo que cada una de las dos cuentas a mano", () => {
-    expect(differences(mandatoryCounts, desgloseAsItWas)).toEqual([]);
-    expect(differences(mandatoryCounts, (mandatory) => complianceAsItWas({ mandatory }))).toEqual(
-      [],
-    );
+    expect(differences(mandatoryCounts, breakdownByHand)).toEqual([]);
+    expect(differences(mandatoryCounts, complianceByHand)).toEqual([]);
   });
 
   it("el Desglose dibuja en T-124 lo que dicen las funciones en todas las combinaciones", () => {
     expect(
-      differences(shownByDesglose, (mandatory) => {
+      differences(shownByBreakdown, (mandatory) => {
         const { attended, total } = byTheFunctions(mandatory);
         return t("T-124", { n: attended, total });
       }),

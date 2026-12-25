@@ -145,10 +145,7 @@ describe("resolvedor de poderes", () => {
           if (uses.length === 0) expect(result.points).toEqual(pointsFor("NORMAL", outcome));
           const flipped = resolve(
             mirror[outcome],
-            ...uses.map((item) => ({
-              ...item,
-              side: item.side === "A" ? ("B" as const) : ("A" as const),
-            })),
+            ...uses.map((item) => use(item.side === "A" ? "B" : "A", item.power, item.id)),
           );
           expect(flipped.points).toEqual({ a: result.points.b, b: result.points.a });
           expect(flipped.official).toBe(mirror[result.official]);

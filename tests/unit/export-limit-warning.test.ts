@@ -6,22 +6,16 @@ import { ResourceTable } from "@/shared/admin-kit/ResourceTable";
 import { EXPORT_ROW_LIMIT } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
 
-// El aviso de que un CSV sale recortado, fuera del listado del kit (DT-250 inciso b, ADR-121).
-
-// La tabla monta componentes de marca que cargan sus fuentes con `next/font`, que fuera de Next no existe.
+// El aviso de que un CSV sale recortado, fuera del listado del kit (ADR-121).
 
 const over = EXPORT_ROW_LIMIT + 1;
-
-function segment(count: number) {
-  return { id: "segmento-sintetico", name: "Segmento", filter: {}, count, createdAt: new Date(0) };
-}
 
 function exportCell(count: number) {
   const column = segmentsResource.columns.find((item) => item.key === "export");
   if (!column) {
     throw new Error("el recurso de segmentos no tiene la columna del exporte");
   }
-  return column.render(segment(count) as never);
+  return column.render({ id: "segmento-sintetico", count } as never);
 }
 
 describe("exportLimitWarning", () => {
@@ -60,8 +54,8 @@ describe("el enlace de exporte de un segmento", () => {
           },
         ],
         rows: [{ id: "fila-sintetica" }],
-        emptyMessage: "",
-      } as never),
+        labels: { edit: "", empty: "" },
+      }),
     );
     expect(html).toContain("Exportar</a>");
     expect(html).toContain(note.replace(/&/g, "&amp;"));

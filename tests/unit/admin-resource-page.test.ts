@@ -85,7 +85,7 @@ function downloadNotice(page: ReactNode): AnyElement | null {
   if (!notice) {
     throw new Error("la página no monta el aviso de descarga");
   }
-  return DownloadNotice(notice.props as Parameters<typeof DownloadNotice>[0]) as AnyElement | null;
+  return DownloadNotice(notice.props as Parameters<typeof DownloadNotice>[0]);
 }
 
 beforeEach(() => {

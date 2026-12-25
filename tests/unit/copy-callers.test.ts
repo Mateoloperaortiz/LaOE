@@ -3,12 +3,10 @@ import { describe, expect, it } from "vitest";
 import { copyCatalog } from "@/shared/copy/textos.generated";
 import { HAND_WRITTEN, sourceFiles, type TextFile } from "../helpers/ratchet";
 
-// DT-122: el push de la respuesta a una solicitud salió con el marcador crudo porque el texto y el
-// código que lo usa no nombraban igual la variable. `copy-format.test.ts` comprueba que cada marcador
-// tenga una forma que `fillCopy` reconoce; esta prueba mira el otro lado: lee cada llamada `t("T-…",
-// { … })` del código y compara las claves que pasa con los marcadores de ese texto. Una clave que el
-// texto no trae (`decision` para `{decisión}`) o un marcador que la llamada no pasa dejan el marcador
-// a la vista de quien lee.
+// `copy-format.test.ts` comprueba que cada marcador tenga una forma que `fillCopy` reconoce; esta
+// prueba mira el otro lado: lee cada llamada `t("T-…", { … })` del código y compara las claves que
+// pasa con los marcadores de ese texto. Una clave que el texto no trae (`decision` para
+// `{decisión}`) o un marcador que la llamada no pasa dejan el marcador a la vista de quien lee.
 
 const SOURCES = ["src", "scripts"];
 /** La misma forma de marcador que reemplaza `fillCopy`. */

@@ -94,36 +94,21 @@ describe("notificationRequestedSchema", () => {
     });
     expect(ok.body).toBe("");
     expect(ok.recipients[1]?.url).toBe("/app/encuesta/x");
-    expect(() =>
-      notificationRequestedSchema.parse({
-        kind: "SURVEY",
-        recipients: [],
-        title: "x",
-        url: "/app",
-        dedupeKey: "k",
-      }),
-    ).toThrow();
+    const valid = {
+      kind: "SURVEY",
+      recipients: [{ personId: "a" }],
+      title: "x",
+      url: "/app",
+      dedupeKey: "k",
+    };
+    expect(() => notificationRequestedSchema.parse({ ...valid, recipients: [] })).toThrow();
     const many = Array.from({ length: NOTIFICATION_MAX_RECIPIENTS + 1 }, (_, i) => ({
       personId: `p${i}`,
     }));
     expect(() =>
-      notificationRequestedSchema.parse({
-        kind: "REMINDER",
-        recipients: many,
-        title: "x",
-        url: "/app",
-        dedupeKey: "k",
-      }),
+      notificationRequestedSchema.parse({ ...valid, kind: "REMINDER", recipients: many }),
     ).toThrow();
-    expect(() =>
-      notificationRequestedSchema.parse({
-        kind: "OTRO",
-        recipients: [{ personId: "a" }],
-        title: "x",
-        url: "/app",
-        dedupeKey: "k",
-      }),
-    ).toThrow();
+    expect(() => notificationRequestedSchema.parse({ ...valid, kind: "OTRO" })).toThrow();
   });
 });
 

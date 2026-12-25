@@ -9,9 +9,9 @@ import {
 } from "@/modules/participation/components/scan-loop";
 import { t } from "@/shared/copy";
 
-// El lector del carnet (ADR-118): el sondeo con temporizadores falsos y el envío de una lectura. Y
-// lo que decide con una foto y con un segundo toque a «Escanear» (ADR-120). Abajo, la cámara: la
-// secuencia de arranque que vivía en el componente (ADR-127).
+// El lector del carnet: el sondeo con temporizadores falsos y el envío de una lectura (ADR-118), lo
+// que decide con una foto y con un segundo toque a «Escanear» (ADR-120) y, abajo, la secuencia de
+// arranque de la cámara (ADR-127).
 
 const FAILED = t("T-3251");
 const NO_CODE = t("T-617");
@@ -333,8 +333,7 @@ describe("cámara del lector del carnet", () => {
   });
 
   it("un permiso que se niega después de detener el lector pinta igual el error de la cámara", async () => {
-    // Conducta de hoy, conservada: qué ve quien sube una foto y después niega el permiso espera la
-    // decisión abierta 76 (DT-254, inciso f).
+    // Fija la conducta de hoy: falta decidir qué ve quien sube una foto y después niega el permiso.
     const permission = held<FakeStream>();
     const camera = createCamera<FakeStream>();
     const { steps, shown } = wiring(() => permission.promise);
@@ -348,9 +347,8 @@ describe("cámara del lector del carnet", () => {
   });
 
   it("si el video no arranca, el arranque falla sin pintar nada y la cámara sigue encendida hasta que detienen el lector", async () => {
-    // Conducta de hoy, conservada (DT-254, inciso g): el flujo queda guardado, y lo apaga el siguiente
-    // toque a «Escanear» o salir de la pantalla. No espera una decisión: apagar el flujo y pintar el error
-    // de la cámara que ya existe es otro ticket, que invierte esta prueba.
+    // Fija la conducta de hoy, que es un defecto conocido: el flujo queda encendido hasta el siguiente
+    // toque a «Escanear» o hasta salir de la pantalla, en vez de apagarse y pintar el error de la cámara.
     const stream = fakeStream();
     const camera = createCamera<FakeStream>();
     const { steps, shown } = wiring(
@@ -374,7 +372,7 @@ describe("cámara del lector del carnet", () => {
     // la cámara antes de responder.
     const interruptions = [
       async (stop: () => void) => stop(),
-      async (stop: () => void) => void (await readPhoto(broken, PHOTO, stop)),
+      (stop: () => void) => readPhoto(broken, PHOTO, stop),
     ];
     const left: { live: boolean; shown: ScanState[]; attached: number; polls: number }[] = [];
     for (const interrupt of interruptions) {
@@ -402,9 +400,8 @@ describe("cámara del lector del carnet", () => {
   });
 
   it("después de una foto que detuvo el lector, otro toque a «Escanear» con el permiso todavía pendiente no arranca nada, y cuando el permiso llega la cámara no enciende: arranca con el toque siguiente", async () => {
-    // Lo que ve el anfitrión desde el arreglo: tiene que tocar «Escanear» otra vez. Antes la cámara
-    // arrancaba sola al llegar el permiso, encima de lo que la foto había dejado, que era el
-    // defecto (DT-254, inciso e).
+    // El anfitrión tiene que tocar «Escanear» otra vez: si la cámara arrancara sola al llegar el
+    // permiso, taparía lo que dejó la foto.
     const permission = held<FakeStream>();
     const first = fakeStream();
     const second = fakeStream();

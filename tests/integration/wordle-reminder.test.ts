@@ -33,13 +33,9 @@ describe("aviso diario del Wordle", () => {
     const player = await seedMember("juega@eafit.edu.co");
     const alreadyPlayed = await seedMember("yajugo@eafit.edu.co");
     const optedOut = await seedMember("singanas@eafit.edu.co");
-    for (const [personId, endpoint] of [
-      [player, "juega"],
-      [alreadyPlayed, "yajugo"],
-      [optedOut, "singanas"],
-    ] as const) {
-      await subscribeDevice(personId, fcmEndpoint(endpoint));
-    }
+    await subscribeDevice(player, fcmEndpoint("juega"));
+    await subscribeDevice(alreadyPlayed, fcmEndpoint("yajugo"));
+    await subscribeDevice(optedOut, fcmEndpoint("singanas"));
     // El interruptor propio apaga solo esto.
     await updatePreferencesAs(
       { personId: optedOut, ip: null },
@@ -60,7 +56,7 @@ describe("aviso diario del Wordle", () => {
       subject: tList("T-2620")[0],
     });
     expect(delivered).toEqual([fcmEndpoint("juega")]);
-    // El aviso lleva al tablero, que desde ADR-075 vive en la biblioteca de juegos.
+    // El aviso lleva al tablero, en la biblioteca de juegos (ADR-075).
     const queued = await db().select().from(outbox);
     const notice = queued.find((row) => row.eventType === "notification.requested");
     expect((notice?.payload as { url?: string } | null)?.url).toBe("/app/juegos/wordle");
@@ -80,8 +76,8 @@ describe("aviso diario del Wordle", () => {
     });
 
     const termId = await seedTerm();
-    const person = await seedMember("cerrado@eafit.edu.co");
-    await subscribeDevice(person, fcmEndpoint("cerrado"));
+    const personId = await seedMember("cerrado@eafit.edu.co");
+    await subscribeDevice(personId, fcmEndpoint("cerrado"));
     await db().update(term).set({ pointsClosedAt: new Date() }).where(eq(term.id, termId));
 
     expect(await runWordleReminder()).toEqual({

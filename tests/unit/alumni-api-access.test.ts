@@ -36,8 +36,8 @@ const ALUMNI = {
   email: "egresado@eafit.edu.co",
   name: "Egresado",
   firstName: "Egresado",
-  membershipStatus: "INACTIVE" as const,
-  access: "ALUMNI" as const,
+  membershipStatus: "INACTIVE",
+  access: "ALUMNI",
   isAdmin: false,
   permissions: [],
   recentStepUpAt: null,
@@ -47,8 +47,8 @@ const MEMBER = {
   ...ALUMNI,
   personId: "miembro1",
   email: "miembro@eafit.edu.co",
-  membershipStatus: "ACTIVE" as const,
-  access: "MEMBER" as const,
+  membershipStatus: "ACTIVE",
+  access: "MEMBER",
 };
 
 const DOC_ID = "documentosintetico1";

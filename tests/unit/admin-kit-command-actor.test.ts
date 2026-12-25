@@ -6,12 +6,9 @@ import { describe, expect, it } from "vitest";
 // vuelve a armar a mano deja su auditoría sin IP y ninguna prueba de conducta lo nota: el comando
 // funciona igual.
 //
-// Por qué sigue acá con la IP obligatoria en `Actor` (ADR-121): el compilador rechaza `{ personId:
-// actor.personId }`, pero no `{ personId: actor.personId, ip: null }`, que es justo el arreglo que
-// sugiere su error («Property 'ip' is missing»). Esta prueba vigila lo que el tipo no ve. Lee el
-// código de los recursos, que viven en el `admin.ts` de cada módulo y en el registro que los
-// compone. Y como el tipo obliga a escribir la IP, busca también el `ip: null` suelto: lo encuentra
-// con cualquier nombre de parámetro, que era por donde se evadía.
+// El tipo no alcanza: rechaza `{ personId: actor.personId }`, pero no `{ personId: actor.personId,
+// ip: null }`, que es justo el arreglo que sugiere su error. Por eso se lee el código de los recursos,
+// y se busca también el `ip: null` suelto, que delata al actor con cualquier nombre de parámetro.
 
 const RESOURCE_FILES = [
   ...readdirSync("src/modules")

@@ -69,18 +69,30 @@ describe("seguimiento del registro", () => {
   });
 
   it("da los tres estados de una base y quién registró", () => {
-    const r = rotation("r16", 16, "ACTIVE", 0);
-    expect(baseState(matchup("m1", "r16", "b1", null), r, bases.get("b1"))).toEqual({
+    const activeRotation = rotation("r16", 16, "ACTIVE", 0);
+    expect(baseState(matchup("m1", "r16", "b1", null), activeRotation, bases.get("b1"))).toEqual({
       kind: "NOT_STARTED",
     });
     expect(
-      baseState(matchup("m1", "r16", "b1", null, { startedAt: at(3) }), r, bases.get("b1")),
+      baseState(
+        matchup("m1", "r16", "b1", null, { startedAt: at(3) }),
+        activeRotation,
+        bases.get("b1"),
+      ),
     ).toEqual({ kind: "PLAYING", startedAt: at(3) });
     expect(
-      baseState(matchup("m1", "r16", "b1", { minute: 14, by: "juez-b1" }), r, bases.get("b1")),
+      baseState(
+        matchup("m1", "r16", "b1", { minute: 14, by: "juez-b1" }),
+        activeRotation,
+        bases.get("b1"),
+      ),
     ).toEqual({ kind: "RECORDED", at: at(14), minutes: 14, by: "JUDGE" });
     expect(
-      baseState(matchup("m1", "r16", "b1", { minute: 14, by: "operador" }), r, bases.get("b1")),
+      baseState(
+        matchup("m1", "r16", "b1", { minute: 14, by: "operador" }),
+        activeRotation,
+        bases.get("b1"),
+      ),
     ).toMatchObject({ kind: "RECORDED", by: "OPERATION" });
   });
 
@@ -92,9 +104,9 @@ describe("seguimiento del registro", () => {
   });
 
   it("la lista pone primero las bases que faltan, cada grupo en el orden de las bases", () => {
-    const r = rotation("r16", 16, "ACTIVE", 0);
+    const activeRotation = rotation("r16", 16, "ACTIVE", 0);
     const list = rotationChecklist(
-      r,
+      activeRotation,
       [
         matchup("m1", "r16", "b1", { minute: 9, by: "juez-b1" }),
         matchup("m3", "r16", "b3", null, { startedAt: at(2) }),

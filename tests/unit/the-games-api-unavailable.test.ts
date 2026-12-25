@@ -5,14 +5,14 @@ import { DomainError } from "@/shared/lib/errors";
 import { IP } from "../helpers/admin-session";
 import { DIAS, hubRequest, hubSession } from "../helpers/hub";
 import { withCode } from "../helpers/log-fixtures";
-import { captureLogs, type LoggedLine } from "../helpers/logs";
+import { captureLogs, errOf } from "../helpers/logs";
 import { formData } from "../helpers/next";
 
-// Lo que la API pública de The Games hace cuando el dominio lanza algo que no esperaba (ADR-118 regla
-// 24): le responde a DÍAS lo mismo de siempre, 503 «no disponible» con su CORS y sin caché, y deja en
-// el registro de la casa una línea de error con la causa. Antes no dejaba nada: la respuesta sale bien
-// formada y Next tampoco registra. El dominio va simulado para poder hacerlo lanzar; las rutas, el CORS
-// y el logger son los de verdad, y las líneas se leen ya serializadas.
+// Lo que la API pública de The Games hace cuando el dominio lanza algo que no esperaba (ADR-118): le
+// responde a DÍAS 503 «no disponible» con su CORS y sin caché, y deja en el registro de la casa una
+// línea de error con la causa. Next no la registra, porque la respuesta sale bien formada. El dominio va
+// simulado para poder hacerlo lanzar; las rutas, el CORS y el logger son los de verdad, y las líneas se
+// leen ya serializadas.
 
 const TEAM_CODE = "ABCD-EFGH";
 const COOKIE = "cookie-firmada-sintetica";
@@ -25,7 +25,7 @@ const competitionModule = vi.hoisted(() => ({
   placeHubBetAs: vi.fn(),
   createCompetitionAs: vi.fn(),
   hubSessionFromCookie: vi.fn(),
-  hubCookieValue: vi.fn(() => "sesion-firmada"),
+  hubCookieValue: vi.fn(),
   HUB_COOKIE: "oe_capitanes",
   HUB_API_PATH: "/api/v1/the-games/hub",
 }));
@@ -73,8 +73,6 @@ const hubHeaders = (methods: string) => ({
   "content-type": "application/json",
   vary: "Origin",
 });
-
-const errorLines = (lines: LoggedLine[]) => lines.filter(({ record }) => record.level === 50);
 
 describe("la API pública de The Games cuando el dominio lanza", async () => {
   const showcase = await import("@/app/api/v1/the-games/[slug]/route");
@@ -197,14 +195,14 @@ describe("la API pública de The Games cuando el dominio lanza", async () => {
     arrange(boom());
     const { lines } = await captureLogs(call);
     expect(lines).toHaveLength(1);
-    const [entry] = errorLines(lines);
+    const [entry] = lines;
     expect(entry?.record).toMatchObject({
       level: 50,
       msg: "API pública no disponible",
       route,
       err: { type: "Error", message: "la base no respondió (sintético)", code: "57P01" },
     });
-    expect((entry?.record.err as { stack?: unknown }).stack).toEqual(
+    expect(errOf(entry).stack).toEqual(
       expect.stringContaining("the-games-api-unavailable.test.ts"),
     );
     expect(entry?.line).not.toContain(TEAM_CODE);

@@ -67,6 +67,9 @@ describe("etiqueta de los cargos", () => {
 });
 
 describe("guardas de un cambio de cargos", () => {
+  const checkOther = (actor: DirectionActor, current: RoleState[], target: RoleState[]) =>
+    checkRolesChange({ actor, isSelf: false, current, target });
+
   it("nadie toca su propia fila salvo ADMIN", () => {
     expect(checkRolesChange({ actor: gh, isSelf: true, current: [], target: [] })).toBe("T-2163");
     expect(
@@ -82,70 +85,22 @@ describe("guardas de un cambio de cargos", () => {
       isLeadership: false,
       required: false,
     };
-    expect(
-      checkRolesChange({
-        actor: committeeGeneral,
-        isSelf: false,
-        current: [],
-        target: [supportCoDirector],
-      }),
-    ).toBe("T-2169");
+    expect(checkOther(committeeGeneral, [], [supportCoDirector])).toBe("T-2169");
   });
 
   it("asignar o quitar un cargo de dirección exige nombrar cargos", () => {
-    expect(checkRolesChange({ actor: gh, isSelf: false, current: [], target: [logistics] })).toBe(
-      "T-2167",
-    );
-    expect(checkRolesChange({ actor: gh, isSelf: false, current: [logistics], target: [] })).toBe(
-      "T-2167",
-    );
-    expect(checkRolesChange({ actor: gh, isSelf: false, current: [], target: [] })).toBeNull();
-    expect(
-      checkRolesChange({
-        actor: committeeGeneral,
-        isSelf: false,
-        current: [],
-        target: [logistics],
-      }),
-    ).toBeNull();
-    expect(
-      checkRolesChange({
-        actor: committeeGeneral,
-        isSelf: false,
-        current: [],
-        target: [coGeneral],
-      }),
-    ).toBeNull();
+    expect(checkOther(gh, [], [logistics])).toBe("T-2167");
+    expect(checkOther(gh, [logistics], [])).toBe("T-2167");
+    expect(checkOther(gh, [], [])).toBeNull();
+    expect(checkOther(committeeGeneral, [], [logistics])).toBeNull();
+    expect(checkOther(committeeGeneral, [], [coGeneral])).toBeNull();
   });
 
   it("un director no deja un cargo obligatorio sin titular; ADMIN sí", () => {
-    expect(
-      checkRolesChange({
-        actor: committeeGeneral,
-        isSelf: false,
-        current: [financial],
-        target: [logistics],
-      }),
-    ).toBe("T-2168");
-    expect(
-      checkRolesChange({
-        actor: committeeGeneral,
-        isSelf: false,
-        current: [financial],
-        target: [financial, logistics],
-      }),
-    ).toBeNull();
-    expect(
-      checkRolesChange({
-        actor: committeeGeneral,
-        isSelf: false,
-        current: [coGeneral],
-        target: [],
-      }),
-    ).toBeNull();
-    expect(
-      checkRolesChange({ actor: admin, isSelf: false, current: [financial], target: [] }),
-    ).toBeNull();
+    expect(checkOther(committeeGeneral, [financial], [logistics])).toBe("T-2168");
+    expect(checkOther(committeeGeneral, [financial], [financial, logistics])).toBeNull();
+    expect(checkOther(committeeGeneral, [coGeneral], [])).toBeNull();
+    expect(checkOther(admin, [financial], [])).toBeNull();
   });
 
   it("nombra el cargo obligatorio que quedaría vacante en el texto del error", () => {

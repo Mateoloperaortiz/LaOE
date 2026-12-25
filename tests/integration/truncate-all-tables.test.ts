@@ -39,9 +39,7 @@ async function dropWhatTheTestsCreate(): Promise<void> {
 beforeAll(dropWhatTheTestsCreate);
 afterEach(dropWhatTheTestsCreate);
 
-afterAll(async () => {
-  await closeDb();
-});
+afterAll(closeDb);
 
 describe("las tablas que alcanza el vaciado de la base entre pruebas", () => {
   it("no toca lo que vive fuera de public: ni el registro de migraciones ni una tabla ajena que se llama como una de public, aunque el search_path la ponga primero", async () => {

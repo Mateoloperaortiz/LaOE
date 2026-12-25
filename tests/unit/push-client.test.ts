@@ -12,13 +12,18 @@ import { sourceFiles } from "../helpers/ratchet";
 
 const KEY = new Uint8Array([4, 1, 2, 3]).buffer;
 
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
 function subscription(endpoint: string, applicationServerKey: ArrayBuffer | null = KEY) {
   return {
     endpoint,
     options: { userVisibleOnly: true, applicationServerKey },
     toJSON: () => ({ endpoint, keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) } }),
     unsubscribe: vi.fn(async () => true),
-  };
+  } as unknown as PushSubscription;
 }
 
 function registration(renewed: unknown) {
@@ -28,7 +33,7 @@ function registration(renewed: unknown) {
     }
     return renewed;
   });
-  return { pushManager: { subscribe } };
+  return { pushManager: { subscribe } } as unknown as ServiceWorkerRegistration;
 }
 
 /** La casa responde, en orden, con estos estados; devuelve los endpoints que recibió. */
@@ -45,16 +50,12 @@ function house(...statuses: number[]): string[] {
 }
 
 describe("registrar la suscripción del navegador", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it("guardada a la primera, no toca la suscripción del navegador", async () => {
     const received = house(200);
     const current = subscription("https://fcm.googleapis.com/fcm/send/actual");
     const sw = registration(null);
 
-    expect(await saveSubscription(sw as never, current as never)).toBe(true);
+    expect(await saveSubscription(sw, current)).toBe(true);
     expect(received).toEqual([current.endpoint]);
     expect(current.unsubscribe).not.toHaveBeenCalled();
     expect(sw.pushManager.subscribe).not.toHaveBeenCalled();
@@ -66,7 +67,7 @@ describe("registrar la suscripción del navegador", () => {
     const renewed = subscription("https://fcm.googleapis.com/fcm/send/nueva");
     const sw = registration(renewed);
 
-    expect(await saveSubscription(sw as never, current as never)).toBe(true);
+    expect(await saveSubscription(sw, current)).toBe(true);
     expect(current.unsubscribe).toHaveBeenCalledTimes(1);
     expect(sw.pushManager.subscribe).toHaveBeenCalledWith({
       userVisibleOnly: true,
@@ -81,7 +82,7 @@ describe("registrar la suscripción del navegador", () => {
       const current = subscription("https://fcm.googleapis.com/fcm/send/actual");
       const sw = registration(null);
 
-      expect(await saveSubscription(sw as never, current as never)).toBe(false);
+      expect(await saveSubscription(sw, current)).toBe(false);
       expect(received).toHaveLength(1);
       expect(current.unsubscribe).not.toHaveBeenCalled();
       expect(sw.pushManager.subscribe).not.toHaveBeenCalled();
@@ -92,20 +93,20 @@ describe("registrar la suscripción del navegador", () => {
     const twice = house(409, 409);
     const current = subscription("https://fcm.googleapis.com/fcm/send/de-otra-persona");
     const sw = registration(subscription("https://fcm.googleapis.com/fcm/send/nueva"));
-    expect(await saveSubscription(sw as never, current as never)).toBe(false);
+    expect(await saveSubscription(sw, current)).toBe(false);
     expect(twice).toHaveLength(2);
     expect(sw.pushManager.subscribe).toHaveBeenCalledTimes(1);
 
     house(409);
     const blocked = subscription("https://fcm.googleapis.com/fcm/send/de-otra-persona");
     const failing = registration(new Error("NotAllowedError"));
-    expect(await saveSubscription(failing as never, blocked as never)).toBe(false);
+    expect(await saveSubscription(failing, blocked)).toBe(false);
     expect(blocked.unsubscribe).toHaveBeenCalledTimes(1);
 
     const once = house(409);
     const keyless = subscription("https://fcm.googleapis.com/fcm/send/de-otra-persona", null);
     const unused = registration(null);
-    expect(await saveSubscription(unused as never, keyless as never)).toBe(false);
+    expect(await saveSubscription(unused, keyless)).toBe(false);
     expect(keyless.unsubscribe).toHaveBeenCalledTimes(1);
     expect(unused.pushManager.subscribe).not.toHaveBeenCalled();
     expect(once).toHaveLength(1);
@@ -114,32 +115,20 @@ describe("registrar la suscripción del navegador", () => {
 
 // El panel de Ajustes no puede decir «este dispositivo recibe» solo porque el navegador tiene una
 // suscripción local: si la casa no la conoce y tampoco acepta registrarla, es una suscripción huérfana
-// y la persona no recibe nada (le pasaba a una miembro con iPhone: local sí, en el servidor nunca).
+// y la persona no recibe nada.
 
 function registrationWith(current: unknown, renewed: unknown = null) {
-  const subscribe = vi.fn(async () => {
-    if (renewed instanceof Error) {
-      throw renewed;
-    }
-    return renewed;
-  });
+  const { pushManager } = registration(renewed);
   return {
-    pushManager: {
-      getSubscription: vi.fn(async () => current),
-      subscribe,
-    },
-  };
+    pushManager: { ...pushManager, getSubscription: vi.fn(async () => current) },
+  } as unknown as ServiceWorkerRegistration;
 }
 
 describe("qué sabe la casa de la suscripción de este navegador", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it("sin suscripción local no hay dispositivo", async () => {
     house();
     const sw = registrationWith(null);
-    expect(await checkSubscription(sw as never, [])).toBe("none");
+    expect(await checkSubscription(sw, [])).toBe("none");
   });
 
   it("si el servidor ya conoce el endpoint, está suscrito y no se vuelve a guardar", async () => {
@@ -147,7 +136,7 @@ describe("qué sabe la casa de la suscripción de este navegador", () => {
     const current = subscription("https://web.push.apple.com/conocida");
     const sw = registrationWith(current);
 
-    expect(await checkSubscription(sw as never, [current.endpoint])).toBe("subscribed");
+    expect(await checkSubscription(sw, [current.endpoint])).toBe("subscribed");
     expect(received).toHaveLength(0);
   });
 
@@ -156,7 +145,7 @@ describe("qué sabe la casa de la suscripción de este navegador", () => {
     const current = subscription("https://web.push.apple.com/nueva-para-la-casa");
     const sw = registrationWith(current);
 
-    expect(await checkSubscription(sw as never, [])).toBe("registered");
+    expect(await checkSubscription(sw, [])).toBe("registered");
     expect(received).toEqual([current.endpoint]);
   });
 
@@ -165,15 +154,11 @@ describe("qué sabe la casa de la suscripción de este navegador", () => {
     const current = subscription("https://web.push.apple.com/huerfana");
     const sw = registrationWith(current);
 
-    expect(await checkSubscription(sw as never, [])).toBe("unregistered");
+    expect(await checkSubscription(sw, [])).toBe("unregistered");
   });
 });
 
 describe("activar con el gesto de la persona", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   const bytes = new Uint8Array([4, 9, 9]);
 
   it("sin suscripción local, pide una y la registra", async () => {
@@ -181,7 +166,7 @@ describe("activar con el gesto de la persona", () => {
     const fresh = subscription("https://web.push.apple.com/fresca");
     const sw = registrationWith(null, fresh);
 
-    expect(await activateSubscription(sw as never, bytes as never)).toBe(true);
+    expect(await activateSubscription(sw, bytes)).toBe(true);
     expect(received).toEqual([fresh.endpoint]);
   });
 
@@ -191,7 +176,7 @@ describe("activar con el gesto de la persona", () => {
     const fresh = subscription("https://web.push.apple.com/reemplazo");
     const sw = registrationWith(orphan, fresh);
 
-    expect(await activateSubscription(sw as never, bytes as never)).toBe(true);
+    expect(await activateSubscription(sw, bytes)).toBe(true);
     expect(orphan.unsubscribe).toHaveBeenCalledTimes(1);
     expect(received).toEqual([orphan.endpoint, fresh.endpoint]);
   });
@@ -202,7 +187,7 @@ describe("activar con el gesto de la persona", () => {
     const fresh = subscription("https://web.push.apple.com/reemplazo");
     const sw = registrationWith(orphan, fresh);
 
-    expect(await activateSubscription(sw as never, bytes as never)).toBe(false);
+    expect(await activateSubscription(sw, bytes)).toBe(false);
     expect(received).toHaveLength(2);
     expect(sw.pushManager.subscribe).toHaveBeenCalledTimes(1);
   });
@@ -224,11 +209,6 @@ function browser(current: unknown) {
 }
 
 describe("cerrar sesión en este navegador", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  });
-
   it("devuelve el endpoint para que la casa retire el dispositivo y no suelta la suscripción del navegador: entrar la vuelve a registrar sin gesto (decisión abierta 43)", async () => {
     const current = subscription("https://fcm.googleapis.com/fcm/send/de-quien-sale");
     browser(current);

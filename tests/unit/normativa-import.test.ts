@@ -92,11 +92,11 @@ describe("importación operativa de normativa", () => {
 
   it("compara imágenes por bytes conservando orden, alt, páginas y texto", () => {
     const local = imageUnit("organigrama");
-    const remote = { ...imageUnit("assetremotodeprueba"), key: undefined, articleKey: "art-1" };
     const localHashes = new Map([["organigrama", "a".repeat(64)]]);
     const remoteHashes = new Map([["assetremotodeprueba", "a".repeat(64)]]);
     // La clave persistida se llama articleKey y su ID de imagen cambia en cada entorno.
-    const { key: _key, ...stored } = remote;
+    const { key, ...unit } = imageUnit("assetremotodeprueba");
+    const stored = { ...unit, articleKey: key };
     const checksum = articlesChecksum([local], localHashes);
     expect(articlesChecksum([stored], remoteHashes)).toBe(checksum);
     expect(articlesChecksum([local], new Map([["organigrama", "b".repeat(64)]]))).not.toBe(

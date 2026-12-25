@@ -98,7 +98,7 @@ describe("faltas y sanciones en la Persona 360", () => {
     expect(line).not.toContain(t("T-2237", { fecha: until }).split(until)[0]);
   });
 
-  // Desde ADR-196 la ficha solo muestra: registrar, avalar y anular es de la VP de Gestión Humana.
+  // La ficha solo muestra: registrar, avalar y anular es de la VP de Gestión Humana (ADR-196).
   it("no ofrece registrar ni anular: dice que lo hace la VP de Gestión Humana", () => {
     const html = renderToStaticMarkup(
       createElement(Sanctions, { sanctions: [view("vigente", {})] }),

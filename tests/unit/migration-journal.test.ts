@@ -15,6 +15,8 @@ describe("diario contra registro de migraciones (ADR-117)", () => {
     { tag: "0002_tardia", when: 200, hash: "h-tardia" },
   ];
   const allApplied = [row(100, "h-primera"), row(300, "h-tercera"), row(200, "h-tardia")];
+  /** Lleva la misma marca que `0001_tercera`. */
+  const twin = { tag: "0003_gemela", when: 300, hash: "h-gemela" };
 
   it("no encuentra nada cuando cada entrada tiene su registro", () => {
     expect(compareJournalWithApplied(journal, allApplied)).toEqual({ missing: [], changed: [] });
@@ -37,7 +39,6 @@ describe("diario contra registro de migraciones (ADR-117)", () => {
   });
 
   it("una entrada con la misma marca que la última aplicada también falta", () => {
-    const twin = { tag: "0003_gemela", when: 300, hash: "h-gemela" };
     expect(compareJournalWithApplied([...journal, twin], allApplied)).toEqual({
       missing: ["0003_gemela"],
       changed: [],
@@ -45,7 +46,6 @@ describe("diario contra registro de migraciones (ADR-117)", () => {
   });
 
   it("entre dos entradas con la misma marca, el hash dice cuál es la que falta", () => {
-    const twin = { tag: "0003_gemela", when: 300, hash: "h-gemela" };
     const applied = [row(100, "h-primera"), row(200, "h-tardia"), row(300, "h-gemela")];
     expect(compareJournalWithApplied([...journal, twin], applied)).toEqual({
       missing: ["0001_tercera"],
@@ -67,7 +67,6 @@ describe("diario contra registro de migraciones (ADR-117)", () => {
   });
 
   it("una fila con otro hash sirve para una sola de dos entradas con su marca: la otra falta", () => {
-    const twin = { tag: "0003_gemela", when: 300, hash: "h-gemela" };
     const applied = [row(100, "h-primera"), row(300, "h-de-antes"), row(200, "h-tardia")];
     expect(compareJournalWithApplied([...journal, twin], applied)).toEqual({
       missing: ["0003_gemela"],
@@ -127,10 +126,9 @@ describe("entradas que el migrador no va a aplicar (ADR-117)", () => {
 // supera a la anterior es justo la que el migrador se salta en una base que ya aplicó la otra (ADR-117).
 describe("diario de migraciones del repo", () => {
   const folder = new URL("../../drizzle/", import.meta.url);
-  const journal: { entries: { idx: number; when: number; tag: string }[] } = JSON.parse(
+  const { entries }: { entries: { idx: number; when: number; tag: string }[] } = JSON.parse(
     readFileSync(new URL("meta/_journal.json", folder), "utf8"),
   );
-  const entries = journal.entries;
 
   it("numera las entradas de corrido desde 0", () => {
     expect(entries.map((entry) => entry.idx)).toEqual(entries.map((_, index) => index));

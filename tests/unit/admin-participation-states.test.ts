@@ -1,70 +1,55 @@
 import { describe, expect, it, vi } from "vitest";
-import RetoPage from "@/app/admin/gamificacion/retos/[id]/page";
-import RevisionPage from "@/app/admin/gamificacion/revision/page";
+import ChallengePage from "@/app/admin/gamificacion/retos/[id]/page";
+import ReviewPage from "@/app/admin/gamificacion/revision/page";
 import { challengeParticipationStatus } from "@/modules/participation/schema";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { type AnyElement, elements, textOf } from "../helpers/react-tree";
 
-// Qué le muestran hoy las dos tablas del admin que listan entregas de retos, la bandeja de revisión
-// y el detalle de un reto, a cada uno de los cuatro estados de una entrega. Las dos leen el estado
-// con la lista del miembro (T-2410), que no nombra el anulado: una entrega anulada sale con el
-// código del enum. Es una caracterización, no una regla: mostrar «Anulado» espera la decisión
-// abierta 75 (ADR-126, consecuencias). El día que se decida, primero se invierte esta prueba y
-// después cambia la página. Que la anulada llega a las dos lecturas lo muestra, contra Postgres,
-// `tests/integration/gamification-challenges.test.ts`.
+// Las dos tablas del admin que listan entregas de retos, la bandeja de revisión y el detalle de un
+// reto, leen el estado con la lista del miembro (T-2410), que no nombra el anulado: una entrega
+// anulada sale con el código del enum. Es una caracterización, no una regla: mostrar «Anulado» espera
+// la decisión abierta 75 (ADR-126). Que la anulada llega a las dos lecturas lo muestra, contra
+// Postgres, `tests/integration/gamification-challenges.test.ts`.
 
 type DeliveryStatus = (typeof challengeParticipationStatus.enumValues)[number];
 
-const fake = vi.hoisted(() => {
-  const at = new Date("2026-09-01T15:00:00.000Z");
-  const challenge = {
-    id: "retosintetico",
-    termId: "terminosintetico",
-    status: "PUBLISHED",
-    state: "OPEN",
-    kind: "EVIDENCE",
-    title: "Reto sintético",
-    description: "",
-    audience: "ALL",
-    audienceCommitteeIds: [],
-    opensAt: at,
-    closesAt: at,
-    basePoints: 10,
-    passPercent: null,
-    occasionId: null,
-  };
-  /** Los estados de las entregas que devuelven las dos lecturas: los pone la prueba. */
-  const statuses: string[] = [];
-  return {
-    at,
-    challenge,
-    statuses,
-    /** Una entrega por estado. Su id es el estado: así se encuentra su fila en lo que se pinta. */
-    deliveries: () =>
-      statuses.map((status) => ({
-        challenge,
-        personName: `Persona ${status}`,
-        participation: { id: status, status, submittedAt: at, evidenceText: "", decidedById: null },
-        reward: null,
-        boosterKind: null,
-        files: [],
-      })),
-    /** Componentes y actions que la pantalla monta pero estas pruebas no ejecutan. */
-    stubs: (...names: string[]) => Object.fromEntries(names.map((name) => [name, () => null])),
-  };
-});
+const at = new Date("2026-09-01T15:00:00.000Z");
+const challenge = {
+  id: "retosintetico",
+  termId: "terminosintetico",
+  status: "PUBLISHED",
+  state: "OPEN",
+  kind: "EVIDENCE",
+  title: "Reto sintético",
+  description: "",
+  audience: "ALL",
+  audienceCommitteeIds: [],
+  opensAt: at,
+  closesAt: at,
+  basePoints: 10,
+  passPercent: null,
+  occasionId: null,
+};
+/** Una entrega por estado. Su id es el estado: así se encuentra su fila en lo que se pinta. */
+const deliveries = challengeParticipationStatus.enumValues.map((status) => ({
+  challenge,
+  personName: `Persona ${status}`,
+  participation: { id: status, status, submittedAt: at, evidenceText: "", decidedById: null },
+  reward: null,
+  boosterKind: null,
+  files: [],
+}));
+
+/** Componentes y actions que la pantalla monta pero estas pruebas no ejecutan. */
+const stubs = vi.hoisted(
+  () =>
+    (...names: string[]) =>
+      Object.fromEntries(names.map((name) => [name, () => null])),
+);
 
 vi.mock("@/env", () => ({
   getEnv: () => ({ APP_URL: "https://oe-sintetica.example", APP_TIMEZONE: "America/Bogota" }),
-}));
-vi.mock("next/navigation", () => ({
-  notFound: () => {
-    throw new Error("not-found");
-  },
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
 }));
 vi.mock("@/modules/identity", () => ({
   requireAdminActor: async () => ({ personId: "persona-sintetica", isAdmin: true }),
@@ -75,12 +60,12 @@ vi.mock("@/modules/terms", () => {
   return { getCurrentTerm: async () => term, listAllTerms: async () => [term] };
 });
 vi.mock("@/modules/participation", () => ({
-  listPendingReviews: async () => fake.deliveries(),
+  listPendingReviews: async () => deliveries,
   getChallengeAdmin: async () => ({
-    challenge: fake.challenge,
+    challenge,
     questions: [],
     occasion: null,
-    participants: fake.deliveries(),
+    participants: deliveries,
   }),
   hasGrantedRewards: async () => false,
   listOccasionsForTerm: async () => [],
@@ -90,14 +75,12 @@ vi.mock("@/modules/people", () => ({
   getPeopleByIds: async () => new Map(),
   listCommitteesForSelection: async () => [],
 }));
-vi.mock("@/shared/admin-kit", () => fake.stubs("ResourcePanel"));
-vi.mock("@/modules/participation/components/ChallengeCard", () => fake.stubs("ChallengeCard"));
-vi.mock("@/modules/participation/components/ChallengeEditor", () => fake.stubs("ChallengeEditor"));
-vi.mock("@/app/admin/gamificacion/revision/actions", () =>
-  fake.stubs("annulAction", "reviewAction"),
-);
+vi.mock("@/shared/admin-kit", () => stubs("ResourcePanel"));
+vi.mock("@/modules/participation/components/ChallengeCard", () => stubs("ChallengeCard"));
+vi.mock("@/modules/participation/components/ChallengeEditor", () => stubs("ChallengeEditor"));
+vi.mock("@/app/admin/gamificacion/revision/actions", () => stubs("annulAction", "reviewAction"));
 vi.mock("@/app/admin/gamificacion/retos/actions", () =>
-  fake.stubs(
+  stubs(
     "cancelChallengeAction",
     "duplicateChallengeAction",
     "publishChallengeAction",
@@ -135,8 +118,8 @@ function props<P>(params: P) {
 const screens = {
   /** La bandeja: el estado cierra la línea del reto, después de la fecha de la entrega. */
   reviewTray: async (): Promise<Record<string, string>> => {
-    const tree = elements(await RevisionPage(props({})));
-    const prefix = `${fake.challenge.title} · ${formatDateTime(fake.at)} · `;
+    const tree = elements(await ReviewPage(props({})));
+    const prefix = `${challenge.title} · ${formatDateTime(at)} · `;
     return Object.fromEntries(
       challengeParticipationStatus.enumValues.map((status) => {
         const line = elements(rowOf(tree, status, "li"))
@@ -152,7 +135,7 @@ const screens = {
   },
   /** El detalle del reto: la celda de la columna «Estado» de la tabla de participantes. */
   challenge: async (): Promise<Record<string, string>> => {
-    const tree = elements(await RetoPage(props({ id: fake.challenge.id })));
+    const tree = elements(await ChallengePage(props({ id: challenge.id })));
     const column = tList("T-2518")[1];
     return Object.fromEntries(
       challengeParticipationStatus.enumValues.map((status) => {
@@ -173,7 +156,6 @@ describe("el estado de una entrega de reto en las tablas del admin (DT-344, deci
     ["la bandeja de revisión", screens.reviewTray],
     ["el detalle de un reto", screens.challenge],
   ])("%s nombra la entrega pendiente, la completada y la rechazada con la lista del miembro, y la anulada sale con su código", async (_name, shown) => {
-    fake.statuses.splice(0, fake.statuses.length, ...challengeParticipationStatus.enumValues);
     expect(await shown()).toEqual(SHOWN);
   });
 

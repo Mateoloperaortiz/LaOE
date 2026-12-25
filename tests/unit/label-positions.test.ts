@@ -24,11 +24,10 @@ import { COMPUTED_INDEX_READS } from "./computed-index-lists.table";
 import { PAIRS, UNSEEN_PAIRS } from "./enum-label-pairs.table";
 import { FALLBACKS_BY_FILE } from "./label-fallbacks.table";
 
-// DT-011: la etiqueta de un valor de un enum se lee por valor, con `tLabels(código, ENUM)[valor]`,
-// y no por la posición del valor en una lista del catálogo de textos. La migración de la spec #242
-// dejó `src` así, y una lectura nueva por posición funcionaría igual sin que nada lo notara: por
-// eso esta prueba lee el código (ADR-126). La cuenta es la de
-// `scripts/lib/label-position-metrics.ts`, la misma que suma `npm run audit:metrics`.
+// La etiqueta de un valor de un enum se lee por valor, con `tLabels(código, ENUM)[valor]`, y no por
+// la posición del valor en una lista del catálogo de textos (ADR-126). Una lectura nueva por posición
+// funcionaría igual sin que nada lo notara: por eso esta prueba lee el código, con la misma cuenta
+// que suma `npm run audit:metrics`.
 //
 // Es un trinquete. Lee archivo por archivo y sin tipos: no sabe si una lista que llega por
 // parámetro o por props salió de un `tList`. Sobre una de esas caen las tres formas que caen sobre
@@ -170,12 +169,14 @@ const alreadyUnlisted = unlisted(reads);
 const HEAD =
   'import { tLabels, tList } from "@/shared/copy";\nconst KINDS = ["A", "B"] as const;\n';
 
-// Un sitio sembrado en memoria por cada forma vieja: cada uno, sumado a `src`, deja la prueba en rojo.
-const SEEDED: { title: string; form: PositionalForm; path: string; text: string }[] = [
+const SEEDED_PATH = "src/app/sembrado/page.ts";
+
+// Un sitio sembrado en memoria por cada forma, en `SEEDED_PATH` si no dice otro archivo: cada uno,
+// sumado a `src`, deja la prueba en rojo.
+const SEEDED: { title: string; form: PositionalForm; path?: string; text: string }[] = [
   {
     title: "un indexOf en el subíndice de una lista del catálogo",
     form: "indexOf",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}export const label = (kind: string) => tList("T-444")[KINDS.indexOf(kind as "A")] ?? kind;\n`,
   },
   {
@@ -187,214 +188,176 @@ const SEEDED: { title: string; form: PositionalForm; path: string; text: string 
   {
     title: "un indexOf con desplazamiento",
     form: "indexOf",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const labels = tList("T-444");\nexport const label = (kind: string) => labels[3 + KINDS.indexOf(kind as "A")] ?? "";\n`,
   },
   {
     title: "un findIndex en el subíndice",
     form: "indexOf",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const AREAS = [{ key: "a" }, { key: "b" }];\nexport const label = (area: string) =>\n  tList("T-444")[AREAS.findIndex((item) => item.key === area)] ?? area;\n`,
   },
   {
     title: "el indexOf guardado en una constante",
     form: "storedIndex",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}export function label(labels: string[], kind: string) {\n  const index = KINDS.indexOf(kind as "A");\n  return labels[index] ?? kind;\n}\n`,
   },
   {
     title: "el indexOf guardado en una constante que suma un desplazamiento",
     form: "storedIndex",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}export function label(labels: string[], kind: string) {\n  const index = KINDS.indexOf(kind as "A");\n  const shifted = index + 3;\n  return labels[shifted] ?? kind;\n}\n`,
   },
   {
     title: "el indexOf guardado en una función",
     form: "storedIndex",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const indexOf = (value: string) => KINDS.indexOf(value as "A");\nexport const label = (labels: string[], kind: string) => labels[indexOf(kind)] ?? kind;\n`,
   },
   {
     title: "un findIndex guardado en una constante",
     form: "storedIndex",
-    path: "src/app/sembrado/page.ts",
     text: `const AREAS = [{ key: "a" }, { key: "b" }];\nexport function label(area: string, labels: readonly string[]) {\n  const index = AREAS.findIndex((item) => item.key === area);\n  return labels[index] ?? area;\n}\n`,
   },
   {
     title: "un recorrido que lee la lista con su índice",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const labels = tList("T-444");\nexport const options = KINDS.map((value, index) => ({ value, label: labels[index] ?? value }));\n`,
   },
   {
     title: "un recorrido que indexa la llamada, con otro nombre para el índice",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}export const options = KINDS.map((value, position) => tList("T-444")[position] ?? value);\n`,
   },
   {
     title: "un recorrido lejos de su subíndice y por una variable en minúsculas",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const labels = { kinds: tList("T-444") };\nconst kinds = [...KINDS];\nexport const options = kinds.map((value, i) => {\n  const a = 1;\n  const b = 2;\n  const c = 3;\n  const d = 4;\n  const e = 5;\n  return { value, label: labels.kinds[i] ?? value, sum: a + b + c + d + e };\n});\n`,
   },
   {
     title: "un for que lee la lista con su contador",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const labels = tList("T-444");\nexport const pairs: string[] = [];\nfor (let i = 0; i < KINDS.length; i += 1) {\n  pairs.push(labels[i] ?? "");\n}\n`,
   },
   {
     title: "un zip de claves y etiquetas",
     form: "zip",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}declare function zip(keys: readonly string[], list: readonly string[]): Record<string, string>;\nexport const labels = { kinds: zip(KINDS, tList("T-444")) };\n`,
   },
   {
     title: "un zip de una lista guardada en una variable",
     form: "zip",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}declare function options(values: readonly string[], list: readonly string[]): unknown;\nconst list = tList("T-444");\nexport const kinds = options(KINDS, list);\n`,
   },
   {
     title: "una constante que guarda a mano la posición de cada valor",
     form: "positionConstant",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const KIND_INDEX: Record<string, number> = { A: 0, B: 1 };\nexport const label = (kind: string) => tList("T-444")[KIND_INDEX[kind]] ?? kind;\n`,
   },
   {
     title: "una constante de posiciones sobre una lista que llega por props",
     form: "positionConstant",
-    path: "src/app/sembrado/page.ts",
     text: `const positions = { A: 0, B: 1 } as const;\nexport const label = (kinds: string[], kind: "A" | "B") => kinds[positions[kind]] ?? kind;\n`,
   },
   {
     title: "un subíndice calculado sobre la llamada",
     form: "computedIndex",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}declare function rank(score: number): number;\nexport const label = (score: number) => tList("T-444")[rank(score)] ?? "";\n`,
   },
   {
     title: "un ayudante de posiciones al que le llega algo que no es un número escrito",
     form: "computedIndex",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const list = tList("T-444");\nconst label = (index: number) => list[index] ?? "";\nexport const first = label(0);\nexport const other = (position: number) => label(position);\n`,
   },
   {
     title: "un ayudante de posiciones al que le llega un indexOf",
     form: "indexOf",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const list = tList("T-444");\nfunction label(index: number) {\n  return list[index] ?? "";\n}\nexport const kind = (value: string) => label(KINDS.indexOf(value as "A"));\n`,
   },
-  // Las cuatro formas que la revisión del ticket sembró sin que la regla cayera, y una quinta que
-  // salió al cerrarlas.
   {
     title: "un indexOf dentro de at(), que lee la lista igual que un subíndice",
     form: "indexOf",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}export const label = (kind: string) => tList("T-444").at(KINDS.indexOf(kind as "A")) ?? kind;\n`,
   },
   {
     title: "un recorrido que lee la lista con at() y su índice",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const labels = tList("T-444");\nexport const options = KINDS.map((value, index) => ({ value, label: labels.at(index) ?? value }));\n`,
   },
   {
     title: "el recorrido inverso, que recorre las etiquetas y lee el orden con su índice",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}export const options = tList("T-444").map((label, index) => ({ value: KINDS[index], label }));\n`,
   },
   {
     title: "el indexOf asignado después a una variable que nació con otro valor",
     form: "storedIndex",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}export function label(labels: string[], kind: string) {\n  let index = -1;\n  index = KINDS.indexOf(kind as "A");\n  return labels[index] ?? kind;\n}\n`,
   },
   {
     title: "un contador que avanza a mano mientras se recorre el orden",
     form: "computedIndex",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const labels = tList("T-444");\nexport const pairs: string[] = [];\nlet position = 0;\nfor (const value of KINDS) {\n  pairs.push(labels[position] ?? value);\n  position += 1;\n}\n`,
   },
   {
     title: "un indexOf envuelto en una llamada, sobre una lista que llega por props",
     form: "indexOf",
-    path: "src/app/sembrado/page.ts",
     text: `const ORDER = ["A", "B"];\nexport const label = (labels: string[], kind: string) =>\n  labels[Math.max(0, ORDER.indexOf(kind))] ?? kind;\n`,
   },
-  // Las formas que la revisión de la rama encontró sin nombrar: la lista pasa por otra expresión
-  // antes de leerse, o `tList` llega con otro nombre, y la regla dejaba de seguirla.
+  // La lista pasa por otra expresión antes de leerse, o `tList` llega con otro nombre.
   {
     title: "un recorrido sobre una copia de la lista hecha con spread",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const labels = [...tList("T-444")];\nexport const options = KINDS.map((value, index) => ({ value, label: labels[index] ?? value }));\n`,
   },
   {
     title: "un recorrido sobre una copia de la lista hecha con Array.from",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const labels = Array.from(tList("T-444"));\nexport const options = KINDS.map((value, index) => ({ value, label: labels[index] ?? value }));\n`,
   },
   {
     title: "un recorrido sobre la lista después de un concat",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const labels = tList("T-444").concat([]);\nexport const options = KINDS.map((value, index) => ({ value, label: labels[index] ?? value }));\n`,
   },
   {
     title: "un recorrido sobre la lista invertida con toReversed",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const labels = tList("T-444").toReversed();\nexport const options = KINDS.map((value, index) => ({ value, label: labels[index] ?? value }));\n`,
   },
   {
     title: "un recorrido sobre la lista ordenada con toSorted",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const labels = tList("T-444").toSorted();\nexport const options = KINDS.map((value, index) => ({ value, label: labels[index] ?? value }));\n`,
   },
   {
     title: "un recorrido sobre la lista ordenada con sort",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const labels = [...tList("T-444")].sort();\nexport const options = KINDS.map((value, index) => ({ value, label: labels[index] ?? value }));\n`,
   },
   {
     title: "un recorrido sobre la lista invertida con reverse",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const labels = [...tList("T-444")].reverse();\nexport const options = KINDS.map((value, index) => ({ value, label: labels[index] ?? value }));\n`,
   },
   {
     title: "un recorrido sobre una lista asignada después de declarada",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}let labels: readonly string[] = [];\nlabels = tList("T-444");\nexport const options = KINDS.map((value, index) => ({ value, label: labels[index] ?? value }));\n`,
   },
   {
     title: "un recorrido sobre una lista desestructurada de un objeto literal",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const { labels } = { labels: tList("T-444") };\nexport const options = KINDS.map((value, index) => ({ value, label: labels[index] ?? value }));\n`,
   },
   {
     title: "un recorrido sobre un tList importado con otro nombre",
     form: "traversal",
-    path: "src/app/sembrado/page.ts",
     text: 'import { tList as lista } from "@/shared/copy";\nconst KINDS = ["A", "B"] as const;\nexport const options = KINDS.map((value, index) => ({ value, label: lista("T-444")[index] ?? value }));\n',
   },
   {
     title: "un método que recibe la lista junto con su orden",
     form: "zip",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}import { util } from "@/shared/lib/util";\nexport const labels = util.zip(KINDS, tList("T-444"));\n`,
   },
-  // DT-375: en un componente, la lista y su orden llegan por props y un recorrido del orden lee la
-  // lista con su índice. Es la forma que tuvo `DocumentUploader.tsx` y la que tuvieron los
-  // contadores de `ConsolaEnVivo.tsx`: ni la regla ni la tabla de pares la veían.
+  // En un componente, la lista y su orden llegan por props y un recorrido del orden lee la lista con
+  // su índice.
   {
     title: "un recorrido del orden que lee con su índice una lista, las dos por props",
     form: "paramTraversal",
@@ -419,12 +382,11 @@ const SEEDED: { title: string; form: PositionalForm; path: string; text: string 
     path: "src/app/sembrado/Selector.tsx",
     text: "export const options = (codes: readonly string[], names: readonly string[]) =>\n  codes.map((code, index) => <option key={code}>{names[index] ?? code}</option>);\n",
   },
-  // DT-371: anotado con claves abiertas, `tsc` deja pasar el número y la lectura da `undefined`;
-  // sin anotar ya lo rechaza el tipo de `tLabels`.
+  // Anotado con claves abiertas, `tsc` deja pasar el número y la lectura da `undefined`; sin anotar
+  // ya lo rechaza el tipo de `tLabels`.
   {
     title: "un número escrito de subíndice de un Record de tLabels anotado con claves abiertas",
     form: "recordByNumber",
-    path: "src/app/sembrado/page.ts",
     text: `${HEAD}const labels: Readonly<Record<string, string>> = tLabels("T-444", KINDS);\nexport const reversed = labels[1] ?? "";\n`,
   },
   {
@@ -435,7 +397,8 @@ const SEEDED: { title: string; form: PositionalForm; path: string; text: string 
   },
 ];
 
-// Lo que la regla deja pasar: la lectura por valor y las que la spec dejó fuera.
+// Lo que la regla deja pasar: la lectura por valor y las posiciones que no emparejan un enum con sus
+// etiquetas.
 const ALLOWED: { title: string; text: string; path?: string }[] = [
   {
     title: "la etiqueta por valor",
@@ -539,7 +502,7 @@ describe("las lecturas por posición de una lista del catálogo de textos", () =
 });
 
 describe("cada forma vieja, sembrada en memoria, deja la prueba en rojo", () => {
-  it.each(SEEDED)("$title ($form)", ({ form, path, text }) => {
+  it.each(SEEDED)("$title ($form)", ({ form, path = SEEDED_PATH, text }) => {
     const seeded = positionalLabelReads([{ path, text }]);
     expect(seeded.map((read) => read.form)).toEqual([form]);
     // Sumada a lo que hay en `src`, es justo la lectura que la prueba de arriba rechazaría.
@@ -564,8 +527,7 @@ describe("cada forma vieja, sembrada en memoria, deja la prueba en rojo", () => 
   });
 });
 
-// La regla es de `src`. En `tests` había siete sitios con el `indexOf` de subíndice, que ya leen por
-// valor, y nada impedía que volvieran: acá va la única búsqueda de subíndice que queda ahí.
+// En `tests` solo se vigilan las búsquedas de subíndice, y esta es la única que queda.
 const TEST_SEARCHES = [
   'tests/integration/finance.test.ts · indexOf · decisions[outcomes.findIndex((outcome)=>outcome.status==="fulfilled")]',
 ];
@@ -580,7 +542,7 @@ describe("las pruebas no vuelven a calcular una etiqueta con la posición de un 
 });
 
 describe("lo que la regla deja pasar", () => {
-  it.each(ALLOWED)("$title", ({ text, path = "src/app/sembrado/page.ts" }) => {
+  it.each(ALLOWED)("$title", ({ text, path = SEEDED_PATH }) => {
     expect(positionalLabelReads([{ path, text }])).toEqual([]);
   });
 
@@ -676,7 +638,7 @@ describe("cada llamada a tLabels de src arma un par de la tabla", () => {
       text: 'import { tLabels } from "@/shared/copy";\nexport const labels = (code: "T-568", order: readonly ["A"]) => tLabels(code, order);\n',
     },
   ])("sembrada en memoria, cae $title", ({ text }) => {
-    const seeded = labelCalls([{ path: "src/app/sembrado/page.ts", text }]);
+    const seeded = labelCalls([{ path: SEEDED_PATH, text }]);
     expect(seeded).toHaveLength(1);
     expect(seeded.filter(paired)).toEqual([]);
   });
@@ -684,18 +646,17 @@ describe("cada llamada a tLabels de src arma un par de la tabla", () => {
   it("sembrada en memoria, pasa la que escribe el orden de su par con otro nombre", () => {
     const text =
       'import { tLabels } from "@/shared/copy";\nconst ESTADOS = ["DRAFT", "OPEN", "CLOSED", "CANCELLED"] as const;\nexport const labels = tLabels("T-568", ESTADOS);\n';
-    const seeded = labelCalls([{ path: "src/app/sembrado/page.ts", text }]);
+    const seeded = labelCalls([{ path: SEEDED_PATH, text }]);
     expect(seeded).toHaveLength(1);
     expect(seeded.filter(paired)).toHaveLength(1);
   });
 });
 
-// Qué muestra un sitio cuando un valor no tiene etiqueta espera la decisión abierta 75. La
-// migración conservó el respaldo de cada lectura, pero nada lo cuidaba: el tipo de `tLabels` ya no
-// lo pide donde el valor es del enum, y quitar el `?? ""` del motivo guardado de un crédito o
-// cambiarlo por el valor crudo dejaba `tsc` y todas las pruebas en verde. Acá queda, por archivo,
-// cuántas lecturas caen a qué. Ve el `Record` leído en la llamada o en la variable del archivo que
-// lo guarda; el que llega por parámetro o por props lo cuidan las pruebas de su sitio.
+// Qué muestra un sitio cuando un valor no tiene etiqueta espera la decisión abierta 75. Mientras
+// tanto ningún respaldo cambia sin que se note: quitar un `?? ""` o cambiarlo por el valor crudo
+// compila igual. La tabla dice, por archivo, cuántas lecturas caen a qué. Ve el `Record` leído en la
+// llamada o en la variable del archivo que lo guarda; el que llega por parámetro o por props lo
+// cuidan las pruebas de su sitio.
 describe("cada lectura por valor conserva el respaldo que tenía", () => {
   /** Por archivo, cuántas lecturas tienen cada forma de respaldo, en el orden de `FALLBACK_SHAPES`. */
   const byFile = (found: LabelFallback[]) =>
@@ -726,7 +687,7 @@ export const none = (kind: string) => labels[kind];
 export const direct = (kind: "A" | "B") => tLabels("T-444", KINDS)[kind] ?? "";
 export const cast = (kind: string) => labels[kind as "A"] ?? kind;
 `;
-    const seeded = labelFallbacks([{ path: "src/app/sembrado/page.ts", text }]);
+    const seeded = labelFallbacks([{ path: SEEDED_PATH, text }]);
     expect(seeded.map(({ shape }) => shape)).toEqual([
       "raw",
       "empty",

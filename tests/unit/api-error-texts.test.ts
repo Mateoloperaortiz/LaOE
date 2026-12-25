@@ -10,17 +10,16 @@ import {
 } from "../helpers/ratchet";
 import { API_ERROR_TEXTS, type ErrorTextRow } from "./api-error-texts.table";
 
-// DT-345: las rutas de API responden errores con el texto escrito en la ruta, y varios llegan a una
-// pantalla sin haber pasado por `docs/14-copy-y-textos.md`: el que ve quien sube un archivo, y el
-// que pinta el navegador cuando a la ruta se llega por un enlace. Esta prueba no cambia ninguno:
-// lee `src/app/api` con el compilador de TypeScript, saca cada texto con que una ruta responde un
-// error y lo compara con la tabla de al lado, que le pone clase a cada uno (ADR-129). Un texto
-// nuevo cae hasta que entre a la tabla, que es donde alguien tiene que decir quién lo lee; y pasar
-// uno al catálogo, o borrarlo, cae hasta que salga su fila.
+// Las rutas de API responden errores con textos escritos en la ruta, y varios llegan a una pantalla
+// sin haber pasado por `docs/14-copy-y-textos.md`. Esta prueba saca de `src/app/api`, con el
+// compilador de TypeScript, cada texto con que una ruta responde un error y lo compara con la tabla de
+// al lado, que le pone clase a cada uno (ADR-129). Un texto nuevo cae hasta que entre a la tabla, que
+// es donde alguien tiene que decir quién lo lee; y pasar uno al catálogo, o borrarlo, cae hasta que
+// salga su fila.
 //
-// Es un trinquete: qué mira y qué no ve está escrito en `tests/helpers/api-error-texts.ts`. No
-// decide qué lee la persona. Eso es la decisión abierta 82, y hasta que se tome los textos de clase
-// `shown` se quedan como están.
+// Qué mira y qué no ve está escrito en `tests/helpers/api-error-texts.ts`. No decide qué lee la
+// persona: eso es la decisión abierta 82, y hasta que se tome los textos de clase `shown` se quedan
+// como están.
 
 const API = "src/app/api";
 

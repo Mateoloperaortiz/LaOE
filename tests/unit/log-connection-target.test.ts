@@ -1,19 +1,19 @@
-import { createServer, type Server, type Socket } from "node:net";
+import { createServer, type Socket } from "node:net";
 import { connect as connectTls } from "node:tls";
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import { describe, expect, it } from "vitest";
 import { markConnectionFailure, withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
 import { hostNotFound } from "../helpers/log-fixtures";
-import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
+import { errOf, type LoggedLine, written } from "../helpers/logs";
 
-// Lo que quedaba de a dónde iba una conexión (ADR-123): el host que Node deja como campo en un
-// error de socket sin `syscall`, el host configurado en un fallo que quien abre la conexión marcó,
-// y los renglones `at …` de la traza, que no se tocan.
+// Por dónde más puede salir a dónde iba una conexión (ADR-123): el host que Node deja como campo en
+// un error de socket sin `syscall` y el host configurado en un fallo que quien abre la conexión
+// marcó. Los renglones `at …` de la traza no se tocan.
 
 /** `error` como se registra suelto y como causa de una consulta. */
 async function logged(error: Error): Promise<LoggedLine[]> {
-  const { lines } = await captureLogs(async () => {
+  const lines = await written(() => {
     logger.error({ err: error }, "falló");
     logger.error({ err: new DrizzleQueryError("select 1", [], error) }, "falló la consulta");
   });
@@ -29,7 +29,7 @@ const frames = (stack: unknown) =>
 /** El error de verdad: un servidor que cierra apenas le llegan, y Node esperándole un saludo TLS. */
 async function tlsDisconnectedBeforeHandshake(host: string): Promise<Error & { port?: number }> {
   const accepted: Socket[] = [];
-  const server: Server = createServer((socket) => {
+  const server = createServer((socket) => {
     accepted.push(socket);
     socket.on("error", () => {});
     socket.end();
@@ -78,7 +78,7 @@ describe("un error de socket que trae el destino como campos, sin `syscall`", ()
       port: 443,
       statusCode: 422,
     });
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.warn({ err }, "correo no enviado");
     });
 

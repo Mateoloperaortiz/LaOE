@@ -11,7 +11,7 @@ import { countByKey, expectReasonedOnce, sourceFiles, type TextFile } from "../h
 //
 // Lo mismo vale para la fecha de salida (ADR-129): la escribe la baja, y la fábrica
 // la recibe en `exit.endedAt`. Un `update` suelto que la reescribe puede dejar a alguien saliendo
-// antes de su término de ingreso, como pasaba en `tests/integration/alumni.test.ts`.
+// antes de su término de ingreso.
 //
 // Lee todo `tests/` menos la fábrica, que es la que siembra, y las unitarias, que no tocan la base y
 // traen escrituras de muestra en sus cadenas (las de este archivo).

@@ -8,7 +8,7 @@ type Scenarios = Awaited<ReturnType<typeof prepareBoardScenarios>>;
 export async function writeReviewMaterials(
   dir: string,
   appUrl: string,
-  d: Scenarios,
+  scenarios: Scenarios,
   revision: string,
 ) {
   await copyFile("public/icons/icon-192.png", join(dir, "pieza-de-ensayo.png"));
@@ -26,7 +26,7 @@ export async function writeReviewMaterials(
   await writeFile(
     join(dir, "accesos.json"),
     `${JSON.stringify(
-      d.accounts.map(({ label, email, password }) => ({
+      scenarios.accounts.map(({ label, email, password }) => ({
         cargo: label,
         correo: email,
         clave: password,
@@ -58,17 +58,17 @@ export async function writeReviewMaterials(
     .join("/");
   const minutes = `# Acta de revisión de la Junta
 
-Sesión del semestre ${d.termCode} preparada el ${d.day} a partir de la revisión \`${revision}\`. La fecha de preparación corresponde a los datos ficticios. La Junta registra la fecha en que realiza cada recorrido. La [guía de los once avales](${guide}) indica los pasos y el resultado esperado por cargo.
+Sesión del semestre ${scenarios.termCode} preparada el ${scenarios.day} a partir de la revisión \`${revision}\`. La fecha de preparación corresponde a los datos ficticios. La Junta registra la fecha en que realiza cada recorrido. La [guía de los once avales](${guide}) indica los pasos y el resultado esperado por cargo.
 
 ## Datos de esta sesión
 
 - Inicio de sesión y avisos en [Mi OE](${appUrl}/app). Cada cargo tiene una cuenta en el [archivo privado de accesos](accesos.json).
-- [Mesa de la Junta](${appUrl}/admin/mesa) y [área financiera del comité](${appUrl}/admin/comites/${d.slug}?area=finanzas). Presidencia puede abrir [Encuentro pendiente de Presidencia](${appUrl}/admin/avales?aval=${d.eventId}). [Jornada del comité de ensayo](${appUrl}/admin/avales?aval=${d.approvedEventId}) ya tiene aval y sirve para la reasignación y el préstamo.
-- [Avales de la Junta](${appUrl}/admin/avales) para que la VP Financiera decida presupuestos ordinarios y extraordinarios, reasignaciones, compras y contratos. En el [área financiera del comité](${appUrl}/admin/comites/${d.slug}?area=finanzas) viven el presupuesto ordinario abierto (rubros Escenario y Materiales) y el presupuesto extraordinario en borrador («Taller adicional de ensayo»). El contrato, la revisión jurídica y el visto bueno ficticios están en los tres PDF de esta carpeta.
-- [Comunicación del comité](${appUrl}/admin/comites/${d.slug}?area=comunicacion). Cargar \`pieza-de-ensayo.png\`, elegir el feed de Instagram y la Dirección de Mercadeo de ensayo. Tras el aval, el comité registra la publicación simulada. El CCM comenta desde [Acompañamiento de Mercadeo](${appUrl}/app/mercadeo).
-- [Solicitud de materiales](${appUrl}/admin/inventario/prestamos#${d.loanId}) de dos extensiones para el evento del ${d.startDay} al ${d.endDay}. El retiro queda habilitado desde ${new Intl.DateTimeFormat("es-CO", { timeZone: "America/Bogota", dateStyle: "short", timeStyle: "short" }).format(new Date(d.pickup))} de Colombia. Fecha límite de devolución ${d.returnDay}. Logística confirma en [Inventario](${appUrl}/app/inventario), el CML entrega dos y recibe una. Carnet de Logística \`${d.cardUid}\`. Etiqueta del material \`${d.barcode}\`. **Pregunta para la VP Administrativa:** la propuesta de Administrativa (pág. 12) dice «la reserva se podrá hacer 15 días antes» y admite las dos lecturas; hoy la casa abre la reserva en cuanto se aprueba la lista y deja los 15 días como anticipación mínima para pedirla (con motivo si es tardía). Confirmar si esa regla coincide con lo que espera la VP.
-- [Semana de los cruces](${appUrl}/app/coordinacion?fecha=${d.startDay}). «Ensayo de INVENTIVA», «Ensayo de DÍAS» y «Planeación del comité de ensayo» coinciden de 10 a 11 el ${d.startDay}. La dirección de GH de INVENTIVA eleva el par de macroeventos. La Dirección General eleva el cruce entre su comité e INVENTIVA.
-- [Catálogo de espacios](${appUrl}/app/coordinacion?fecha=${d.startDay}#espacios). La VP crea «Sala de ensayo» y Logística presenta dos solicitudes para la misma franja.
+- [Mesa de la Junta](${appUrl}/admin/mesa) y [área financiera del comité](${appUrl}/admin/comites/${scenarios.slug}?area=finanzas). Presidencia puede abrir [Encuentro pendiente de Presidencia](${appUrl}/admin/avales?aval=${scenarios.eventId}). [Jornada del comité de ensayo](${appUrl}/admin/avales?aval=${scenarios.approvedEventId}) ya tiene aval y sirve para la reasignación y el préstamo.
+- [Avales de la Junta](${appUrl}/admin/avales) para que la VP Financiera decida presupuestos ordinarios y extraordinarios, reasignaciones, compras y contratos. En el [área financiera del comité](${appUrl}/admin/comites/${scenarios.slug}?area=finanzas) viven el presupuesto ordinario abierto (rubros Escenario y Materiales) y el presupuesto extraordinario en borrador («Taller adicional de ensayo»). El contrato, la revisión jurídica y el visto bueno ficticios están en los tres PDF de esta carpeta.
+- [Comunicación del comité](${appUrl}/admin/comites/${scenarios.slug}?area=comunicacion). Cargar \`pieza-de-ensayo.png\`, elegir el feed de Instagram y la Dirección de Mercadeo de ensayo. Tras el aval, el comité registra la publicación simulada. El CCM comenta desde [Acompañamiento de Mercadeo](${appUrl}/app/mercadeo).
+- [Solicitud de materiales](${appUrl}/admin/inventario/prestamos#${scenarios.loanId}) de dos extensiones para el evento del ${scenarios.startDay} al ${scenarios.endDay}. El retiro queda habilitado desde ${new Intl.DateTimeFormat("es-CO", { timeZone: "America/Bogota", dateStyle: "short", timeStyle: "short" }).format(new Date(scenarios.pickup))} de Colombia. Fecha límite de devolución ${scenarios.returnDay}. Logística confirma en [Inventario](${appUrl}/app/inventario), el CML entrega dos y recibe una. Carnet de Logística \`${scenarios.cardUid}\`. Etiqueta del material \`${scenarios.barcode}\`. **Pregunta para la VP Administrativa:** la propuesta de Administrativa (pág. 12) dice «la reserva se podrá hacer 15 días antes» y admite las dos lecturas; hoy la casa abre la reserva en cuanto se aprueba la lista y deja los 15 días como anticipación mínima para pedirla (con motivo si es tardía). Confirmar si esa regla coincide con lo que espera la VP.
+- [Semana de los cruces](${appUrl}/app/coordinacion?fecha=${scenarios.startDay}). «Ensayo de INVENTIVA», «Ensayo de DÍAS» y «Planeación del comité de ensayo» coinciden de 10 a 11 el ${scenarios.startDay}. La dirección de GH de INVENTIVA eleva el par de macroeventos. La Dirección General eleva el cruce entre su comité e INVENTIVA.
+- [Catálogo de espacios](${appUrl}/app/coordinacion?fecha=${scenarios.startDay}#espacios). La VP crea «Sala de ensayo» y Logística presenta dos solicitudes para la misma franja.
 
 ## Resultado que registra la Junta de 2027
 

@@ -28,9 +28,9 @@ import { requestedNotices } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // Las invitaciones a la encuesta toleran el reintento (ADR-118). El enlace de cada persona solo
-// existe en memoria mientras corre el handler del cierre: en la base queda su huella. Si la
-// invitación se confirmaba y su aviso no llegaba a encolarse, el reintento la encontraba hecha y la
-// saltaba: la persona se quedaba sin encuesta, sin error y con el evento «procesado».
+// existe en memoria mientras corre el handler del cierre: en la base queda su huella. Una invitación
+// confirmada sin su aviso encolado dejaría a la persona sin encuesta y sin error, porque el reintento
+// la da por hecha y la salta.
 
 const tokenOf = (url: string) => url.replace("/app/encuesta/", "");
 /**
@@ -69,7 +69,7 @@ async function surveyNotices(occasionId: string): Promise<{ personId: string; ur
     .map((recipient) => ({ personId: recipient.personId, url: recipient.url ?? "" }));
 }
 
-async function closedOccasionWithSurvey(termId: string): Promise<string> {
+async function occasionWithSurvey(termId: string): Promise<string> {
   const formId = await seedForm("encuesta", {
     audience: "MEMBERS",
     fields: [{ key: "calif", label: "¿Cómo estuvo?", type: "RATING", required: true }],
@@ -106,7 +106,7 @@ describe("las invitaciones a la encuesta toleran el reintento", () => {
       people.set(fcmEndpoint(name), personId);
       await subscribeDevice(personId, fcmEndpoint(name));
     }
-    const occasionId = await closedOccasionWithSurvey(termId);
+    const occasionId = await occasionWithSurvey(termId);
     for (const personId of people.values()) {
       await seedCheckIn(occasionId, personId, "APPROVED");
     }
@@ -137,7 +137,7 @@ describe("las invitaciones a la encuesta toleran el reintento", () => {
 
   it("si falla la segunda tanda, la primera queda hecha con sus avisos y repetir solo completa lo que falta", async () => {
     const termId = await seedTerm();
-    const occasionId = await closedOccasionWithSurvey(termId);
+    const occasionId = await occasionWithSurvey(termId);
     const total = NOTIFICATION_MAX_RECIPIENTS + 1;
     const attendees = await seedPeople(
       Array.from({ length: total }, (_unused, index) => ({
@@ -180,7 +180,7 @@ describe("las invitaciones a la encuesta toleran el reintento", () => {
 
   it("si otra corrida del mismo cierre ya ganó la invitación de alguien, esta no le manda un enlace que no abre", async () => {
     const termId = await seedTerm();
-    const occasionId = await closedOccasionWithSurvey(termId);
+    const occasionId = await occasionWithSurvey(termId);
     const ana = await seedMember("ana.doble@eafit.edu.co");
     const bruno = await seedMember("bruno.doble@eafit.edu.co");
     await seedCheckIn(occasionId, ana, "APPROVED");

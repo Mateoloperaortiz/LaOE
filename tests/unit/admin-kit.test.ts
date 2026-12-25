@@ -21,7 +21,7 @@ describe("csv", () => {
   });
   it("entrecomilla y escapa, y agrega BOM y CRLF", () => {
     const csv = toCsv(["nombre", "nota"], [{ nombre: 'Ana "La" Pérez', nota: "a,b\nc" }]);
-    expect(csv.startsWith("﻿")).toBe(true);
+    expect(csv.startsWith("\uFEFF")).toBe(true);
     expect(csv).toContain('"Ana ""La"" Pérez","a,b\nc"');
     expect(csv.endsWith("\r\n")).toBe(true);
   });

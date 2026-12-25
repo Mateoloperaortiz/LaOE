@@ -38,17 +38,18 @@ import { deliver, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { db, truncateAll } from "./db";
 
-// Las tareas de GH (ADR-115). Ocho sitios abren una: cuatro handlers de `crm/jobs.ts` (pedido de
-// borrado, pedido de retiro de un comité, término siguiente sin crear, licencia vencida), la
-// solicitud del miembro, el patrocinio ganado y las dos entradas de la creación a mano (las fichas
-// y el recurso del kit). Acá queda qué tarea abre cada uno y qué quiere decir «una sola por
-// motivo»: los seis primeros pasan por `openTaskForReason`, que la identifica por su motivo y su
-// sujeto.
+// Las tareas de GH (ADR-115): qué tarea abre cada sitio y qué quiere decir «una sola por motivo». Las
+// que abre el sistema y la solicitud del miembro pasan por `openTaskForReason`, que las identifica por
+// su motivo y su sujeto; las que se crean a mano (las fichas y el recurso del kit), no.
 
 const director = { isAdmin: false, allCapabilities: false };
 const MINUTE = 60_000;
 /** Más comandos a la vez que conexiones tiene el pool, que son 10 (`src/db/client.ts`). */
 const BURST = 24;
+
+/** La fecha UTC de acá a esos días. */
+const dateIn = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 /** El vencimiento se calcula con el reloj del handler: se compara con un minuto de margen. */
 function near(actual: Date | null | undefined, expected: Date): boolean {
@@ -119,7 +120,7 @@ async function expiredLeave(email = "vencida@eafit.edu.co") {
 async function endingTerm() {
   const code = currentTermCode();
   const termId = await seedTerm(code);
-  const endsOn = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+  const endsOn = dateIn(10);
   await db().update(term).set({ endsOn }).where(eq(term.id, termId));
   return { termId, code, next: nextTermCode(code), endsOn };
 }
@@ -153,8 +154,7 @@ async function activeMember() {
     lastName: "Solicita",
   });
   await seedCommitteeMembership(personId, await seedCommittee("a3", "A3"), termId);
-  const until = new Date(Date.now() + 60 * 24 * 60 * MINUTE).toISOString().slice(0, 10);
-  return { personId, actor: { personId, ip: null }, until };
+  return { personId, actor: { personId, ip: null }, until: dateIn(60) };
 }
 
 beforeEach(truncateAll);
@@ -183,12 +183,12 @@ describe("qué tarea abre cada sitio", () => {
   });
 
   it("el pedido de retiro de un comité abre una tarea sin responsable, a nombre de quien lo pidió y con el vencimiento de las solicitudes", async () => {
-    const f = await committeeFixture();
+    const fixture = await committeeFixture();
     const before = new Date();
-    await f.ask(f.a3, "No volvió a las reuniones");
+    await fixture.ask(fixture.a3, "No volvió a las reuniones");
     await drainOutbox();
 
-    const tasks = await tasksOf(eq(task.personId, f.member));
+    const tasks = await tasksOf(eq(task.personId, fixture.member));
     expect(tasks).toHaveLength(1);
     expect(tasks[0]).toMatchObject({
       title: t("T-2170", {
@@ -197,10 +197,10 @@ describe("qué tarea abre cada sitio", () => {
         motivo: "No volvió a las reuniones",
       }),
       kind: "COMMITTEE_REMOVAL",
-      reasonKey: `COMMITTEE_REMOVAL:person:${f.member}:committee:${f.a3}`,
+      reasonKey: `COMMITTEE_REMOVAL:person:${fixture.member}:committee:${fixture.a3}`,
       status: "OPEN",
       assigneeId: null,
-      createdById: f.gh,
+      createdById: fixture.gh,
       organizationId: null,
       cardId: null,
     });
@@ -274,20 +274,20 @@ describe("qué tarea abre cada sitio", () => {
   });
 
   it("el patrocinio ganado abre una tarea de seguimiento al responsable de la tarjeta, sobre la organización y la tarjeta, sin vencimiento", async () => {
-    const f = await sponsorshipCard();
-    await moveCardAs(f.actor, f.cardId, f.won);
+    const sponsorship = await sponsorshipCard();
+    await moveCardAs(sponsorship.actor, sponsorship.cardId, sponsorship.won);
 
-    const tasks = await tasksOf(eq(task.cardId, f.cardId));
+    const tasks = await tasksOf(eq(task.cardId, sponsorship.cardId));
     expect(tasks).toHaveLength(1);
     expect(tasks[0]).toMatchObject({
       title: t("T-994", { organización: "Postobón" }),
       kind: "GENERAL",
-      reasonKey: `SPONSORSHIP_WON:card:${f.cardId}`,
+      reasonKey: `SPONSORSHIP_WON:card:${sponsorship.cardId}`,
       status: "OPEN",
-      assigneeId: f.owner,
-      organizationId: f.organizationId,
+      assigneeId: sponsorship.owner,
+      organizationId: sponsorship.organizationId,
       personId: null,
-      createdById: f.admin,
+      createdById: sponsorship.admin,
       dueAt: null,
     });
   });
@@ -327,7 +327,7 @@ describe("qué tarea abre cada sitio", () => {
     const input = { title: "Llamar a la mamá", kind: "GENERAL" as const, personId };
     await createTaskAs(actor, input);
     await createTaskAs(actor, input);
-    const fromKit = await tasksResource.create?.({ personId: admin, ip: null }, input);
+    const fromKit = await tasksResource.create?.(actor, input);
 
     const tasks = await tasksOf(eq(task.personId, personId));
     expect(tasks).toHaveLength(3);
@@ -337,23 +337,23 @@ describe("qué tarea abre cada sitio", () => {
 
 describe("una sola tarea abierta por motivo", () => {
   it("el mismo pedido de retiro repetido no abre otra tarea, y el de otro comité sí", async () => {
-    const f = await committeeFixture();
-    await f.ask(f.a3, "No volvió a las reuniones");
+    const fixture = await committeeFixture();
+    await fixture.ask(fixture.a3, "No volvió a las reuniones");
     await drainOutbox();
-    await f.ask(f.a3, "No volvió a las reuniones");
+    await fixture.ask(fixture.a3, "No volvió a las reuniones");
     await drainOutbox();
-    expect(await tasksOf(eq(task.personId, f.member))).toHaveLength(1);
+    expect(await tasksOf(eq(task.personId, fixture.member))).toHaveLength(1);
 
-    await f.ask(f.pixel, "No volvió a las reuniones");
+    await fixture.ask(fixture.pixel, "No volvió a las reuniones");
     await drainOutbox();
-    expect(await tasksOf(eq(task.personId, f.member))).toHaveLength(2);
+    expect(await tasksOf(eq(task.personId, fixture.member))).toHaveLength(2);
   });
 
   it("una tarea hecha ya no cuenta: si la licencia sigue vencida, el programado abre otra", async () => {
     const personId = await expiredLeave();
     await leaveCheck();
     const [first] = await tasksOf(eq(task.personId, personId));
-    await completePersonTaskAs({ personId: null, ip: null }, first?.id ?? "", { personId });
+    await completePersonTaskAs(SYSTEM_ACTOR, first?.id ?? "", { personId });
     await leaveCheck();
     await leaveCheck();
 
@@ -372,25 +372,28 @@ describe("una sola tarea abierta por motivo", () => {
   });
 
   it("un pedido de retiro no abre otra tarea porque el texto de su título haya cambiado", async () => {
-    const f = await committeeFixture();
-    await f.ask(f.a3, "No volvió a las reuniones");
+    const fixture = await committeeFixture();
+    await fixture.ask(fixture.a3, "No volvió a las reuniones");
     await drainOutbox();
     // Como si T-2170 se hubiera reescrito entre un pedido y el siguiente.
-    await db().update(task).set({ title: "El texto de antes" }).where(eq(task.personId, f.member));
-    await f.ask(f.a3, "No volvió a las reuniones");
+    await db()
+      .update(task)
+      .set({ title: "El texto de antes" })
+      .where(eq(task.personId, fixture.member));
+    await fixture.ask(fixture.a3, "No volvió a las reuniones");
     await drainOutbox();
 
-    expect(await tasksOf(eq(task.personId, f.member))).toHaveLength(1);
+    expect(await tasksOf(eq(task.personId, fixture.member))).toHaveLength(1);
   });
 
   it("otro pedido de retiro del mismo comité con otro motivo escrito no abre otra tarea mientras la primera siga abierta", async () => {
-    const f = await committeeFixture();
-    await f.ask(f.a3, "No volvió a las reuniones");
+    const fixture = await committeeFixture();
+    await fixture.ask(fixture.a3, "No volvió a las reuniones");
     await drainOutbox();
-    await f.ask(f.a3, "Tampoco responde los mensajes");
+    await fixture.ask(fixture.a3, "Tampoco responde los mensajes");
     await drainOutbox();
 
-    expect(await tasksOf(eq(task.personId, f.member))).toHaveLength(1);
+    expect(await tasksOf(eq(task.personId, fixture.member))).toHaveLength(1);
   });
 
   it("el aviso del término siguiente no abre otra tarea porque el texto de su título haya cambiado", async () => {
@@ -403,12 +406,12 @@ describe("una sola tarea abierta por motivo", () => {
   });
 
   it("volver a ganar un patrocinio con el seguimiento todavía abierto no abre otra tarea", async () => {
-    const f = await sponsorshipCard();
-    await moveCardAs(f.actor, f.cardId, f.won);
-    await moveCardAs(f.actor, f.cardId, f.first);
-    await moveCardAs(f.actor, f.cardId, f.won);
+    const sponsorship = await sponsorshipCard();
+    await moveCardAs(sponsorship.actor, sponsorship.cardId, sponsorship.won);
+    await moveCardAs(sponsorship.actor, sponsorship.cardId, sponsorship.first);
+    await moveCardAs(sponsorship.actor, sponsorship.cardId, sponsorship.won);
 
-    expect(await tasksOf(eq(task.cardId, f.cardId))).toHaveLength(1);
+    expect(await tasksOf(eq(task.cardId, sponsorship.cardId))).toHaveLength(1);
   });
 
   it("cuatro revisiones de licencias a la vez abren una sola tarea por persona", async () => {
@@ -477,11 +480,11 @@ describe("toda tarea que abre el sistema queda auditada", () => {
   });
 
   it("la del pedido de retiro de un comité, a nombre del sistema", async () => {
-    const f = await committeeFixture();
-    await f.ask(f.a3, "No volvió a las reuniones");
+    const fixture = await committeeFixture();
+    await fixture.ask(fixture.a3, "No volvió a las reuniones");
     await drainOutbox();
 
-    const [opened] = await tasksOf(eq(task.personId, f.member));
+    const [opened] = await tasksOf(eq(task.personId, fixture.member));
     expect(await auditsOf(opened?.id ?? "")).toEqual([{ action: "task.created", actorId: null }]);
   });
 
@@ -504,12 +507,12 @@ describe("toda tarea que abre el sistema queda auditada", () => {
   });
 
   it("la del patrocinio ganado, a nombre de quien movió la tarjeta", async () => {
-    const f = await sponsorshipCard();
-    await moveCardAs(f.actor, f.cardId, f.won);
+    const sponsorship = await sponsorshipCard();
+    await moveCardAs(sponsorship.actor, sponsorship.cardId, sponsorship.won);
 
-    const [opened] = await tasksOf(eq(task.cardId, f.cardId));
+    const [opened] = await tasksOf(eq(task.cardId, sponsorship.cardId));
     expect(await auditsOf(opened?.id ?? "")).toEqual([
-      { action: "task.created", actorId: f.admin },
+      { action: "task.created", actorId: sponsorship.admin },
     ]);
   });
 });
@@ -534,24 +537,24 @@ describe("las tareas abiertas antes de que existiera la clave", () => {
   });
 
   it("la de un pedido de retiro se reconoce por su título, como antes, y la de otro comité no la tapa", async () => {
-    const f = await committeeFixture();
+    const fixture = await committeeFixture();
     const title = (committee: string) =>
       t("T-2170", {
         nombre: "Mila Miembro",
         comité: committee,
         motivo: "No volvió a las reuniones",
       });
-    await oldTask({ title: title("PIXEL"), kind: "COMMITTEE_REMOVAL", personId: f.member });
-    await f.ask(f.pixel, "No volvió a las reuniones");
+    await oldTask({ title: title("PIXEL"), kind: "COMMITTEE_REMOVAL", personId: fixture.member });
+    await fixture.ask(fixture.pixel, "No volvió a las reuniones");
     await drainOutbox();
-    expect(await tasksOf(eq(task.personId, f.member))).toHaveLength(1);
+    expect(await tasksOf(eq(task.personId, fixture.member))).toHaveLength(1);
 
-    await f.ask(f.a3, "No volvió a las reuniones");
+    await fixture.ask(fixture.a3, "No volvió a las reuniones");
     await drainOutbox();
-    const tasks = await tasksOf(eq(task.personId, f.member));
+    const tasks = await tasksOf(eq(task.personId, fixture.member));
     expect(tasks.map((row) => row.reasonKey)).toEqual([
       null,
-      `COMMITTEE_REMOVAL:person:${f.member}:committee:${f.a3}`,
+      `COMMITTEE_REMOVAL:person:${fixture.member}:committee:${fixture.a3}`,
     ]);
   });
 
@@ -578,7 +581,7 @@ describe("las tareas abiertas antes de que existiera la clave", () => {
   it("una vieja ya hecha, o de otro tipo sobre la misma persona, no cuenta: se abre la del motivo", async () => {
     const personId = await expiredLeave();
     const done = await oldTask({ title: "Hecha", kind: "LEAVE_EXPIRED", personId });
-    await completePersonTaskAs({ personId: null, ip: null }, done, { personId });
+    await completePersonTaskAs(SYSTEM_ACTOR, done, { personId });
     await oldTask({ title: "A mano", kind: "GENERAL", personId });
     await leaveCheck();
 
@@ -641,7 +644,7 @@ describe("abrir una tarea por motivo", () => {
   it("más solicitudes a la vez que conexiones tiene el pool, con la configuración sin leer, quedan todas con su tarea", async () => {
     const termId = await seedTerm();
     const committeeId = await seedCommittee("a3", "A3");
-    const until = new Date(Date.now() + 60 * 24 * 60 * MINUTE).toISOString().slice(0, 10);
+    const until = dateIn(60);
     const actors: Array<{ personId: string; ip: null }> = [];
     for (let index = 0; index < BURST; index += 1) {
       const personId = await seedMember(`pide-${index}@eafit.edu.co`);

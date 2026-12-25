@@ -13,28 +13,15 @@ import {
   nextDayAt,
   weekKeyFor,
 } from "@/modules/participation/domain/gamification-pure";
-import type {
-  CampaignPercent,
-  PersonalPercent,
-  RewardBreakdown,
-} from "@/modules/participation/gamification-types";
+import type { RewardBreakdown } from "@/modules/participation/gamification-types";
 
 const CAPS = { daily: 20, weekly: 60 };
 
-type RewardCase = [
-  {
-    base: number;
-    personalPercent: PersonalPercent;
-    campaignPercent: 0 | CampaignPercent;
-    usedDaily: number;
-    usedWeekly: number;
-  },
-  Partial<RewardBreakdown>,
-];
+type RewardCase = [Omit<Parameters<typeof computeReward>[0], "caps">, Partial<RewardBreakdown>];
 
 describe("economía de la gamificación (ADR-067)", () => {
   it.each<RewardCase>([
-    // El ejemplo del pedido: 10 base con +50 % personal y +50 % de campaña = 20 antes del tope.
+    // 10 base con +50 % personal y +50 % de campaña = 20 antes del tope.
     [
       { base: 10, personalPercent: 50, campaignPercent: 50, usedDaily: 0, usedWeekly: 0 },
       {

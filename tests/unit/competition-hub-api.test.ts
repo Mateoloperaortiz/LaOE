@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "@/shared/copy";
 import { credentialedCorsHeaders } from "@/shared/lib/cors";
+import { DomainError } from "@/shared/lib/errors";
 import { DIAS, hubRequest, hubSession } from "../helpers/hub";
 
 // La API del hub de capitanes (ADR-096): CORS con credenciales solo para DÍAS, escrituras solo desde
@@ -41,9 +42,9 @@ describe("CORS con credenciales", () => {
 });
 
 describe("rutas del hub", async () => {
-  const status = await import("@/app/api/v1/the-games/hub/route");
+  const hubRoute = await import("@/app/api/v1/the-games/hub/route");
   const sessionRoute = await import("@/app/api/v1/the-games/hub/sesion/route");
-  const bets = await import("@/app/api/v1/the-games/hub/apuestas/route");
+  const betsRoute = await import("@/app/api/v1/the-games/hub/apuestas/route");
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -52,17 +53,23 @@ describe("rutas del hub", async () => {
     );
   });
 
+  const enter = (json: unknown) =>
+    sessionRoute.POST(hubRequest("/sesion", { method: "POST", origin: DIAS, json }));
+  const wager = { marketId: "mercado1", pick: 2, stake: 300 };
+  const placeBet = (cookie = "") =>
+    betsRoute.POST(hubRequest("/apuestas", { method: "POST", origin: DIAS, json: wager, cookie }));
+
   it("sin sesión responde 401 sin caché, y con una cookie vencida dice por qué", async () => {
     competitionModule.getHubState.mockResolvedValue(null);
-    const anon = await status.GET(hubRequest("", { origin: DIAS }));
+    const anon = await hubRoute.GET(hubRequest("", { origin: DIAS }));
     expect(anon.status).toBe(401);
     expect(await anon.json()).toEqual({ error: null });
     expect(anon.headers.get("cache-control")).toBe("no-store");
     expect(anon.headers.get("access-control-allow-origin")).toBe(DIAS);
     expect(anon.headers.get("access-control-allow-credentials")).toBe("true");
-    const stale = await status.GET(hubRequest("", { origin: DIAS, cookie: "vieja" }));
+    const stale = await hubRoute.GET(hubRequest("", { origin: DIAS, cookie: "vieja" }));
     expect(await stale.json()).toEqual({ error: t("T-3038") });
-    const foreign = await status.GET(hubRequest("", { origin: "https://otro.example" }));
+    const foreign = await hubRoute.GET(hubRequest("", { origin: "https://otro.example" }));
     expect(foreign.headers.get("access-control-allow-origin")).toBeNull();
   });
 
@@ -88,9 +95,7 @@ describe("rutas del hub", async () => {
       reason: "RATE_LIMITED",
       message: t("T-3037"),
     });
-    const limited = await sessionRoute.POST(
-      hubRequest("/sesion", { method: "POST", origin: DIAS, json: { code: "ABCD-EFGH" } }),
-    );
+    const limited = await enter({ code: "ABCD-EFGH" });
     expect(limited.status).toBe(429);
 
     // Sin aceptar las instrucciones vigentes (ADR-099): 409 con la versión, sin cookie.
@@ -100,22 +105,14 @@ describe("rutas del hub", async () => {
       version: 1,
       message: t("T-3120"),
     });
-    const terms = await sessionRoute.POST(
-      hubRequest("/sesion", { method: "POST", origin: DIAS, json: { code: "ABCD-EFGH" } }),
-    );
+    const terms = await enter({ code: "ABCD-EFGH" });
     expect(terms.status).toBe(409);
     expect(await terms.json()).toEqual({ error: t("T-3120"), terms: 1 });
     expect(terms.headers.get("set-cookie")).toBeNull();
 
     competitionModule.enterHubAs.mockResolvedValueOnce({ ok: true, session: hubSession });
     competitionModule.getHubState.mockResolvedValueOnce({ version: 1, balance: 1000 });
-    const ok = await sessionRoute.POST(
-      hubRequest("/sesion", {
-        method: "POST",
-        origin: DIAS,
-        json: { code: "ABCD-EFGH", accept: 1 },
-      }),
-    );
+    const ok = await enter({ code: "ABCD-EFGH", accept: 1 });
     expect(ok.status).toBe(200);
     expect(competitionModule.enterHubAs).toHaveBeenLastCalledWith(
       expect.objectContaining({ personId: null }),
@@ -138,47 +135,29 @@ describe("rutas del hub", async () => {
   });
 
   it("apostar pide sesión y devuelve el motivo del dominio", async () => {
-    const body = { marketId: "mercado1", pick: 2, stake: 300 };
-    const anon = await bets.POST(
-      hubRequest("/apuestas", { method: "POST", origin: DIAS, json: body }),
-    );
+    const anon = await placeBet();
     expect(anon.status).toBe(401);
-    const { DomainError } = await import("@/shared/lib/errors");
     competitionModule.placeHubBetAs.mockRejectedValueOnce(new DomainError(t("T-2783")));
-    const repeated = await bets.POST(
-      hubRequest("/apuestas", { method: "POST", origin: DIAS, json: body, cookie: "valida" }),
-    );
+    const repeated = await placeBet("valida");
     expect(repeated.status).toBe(400);
     expect(await repeated.json()).toEqual({ error: t("T-2783") });
     competitionModule.placeHubBetAs.mockResolvedValueOnce({ betId: "b1", balance: 700 });
     competitionModule.getHubState.mockResolvedValueOnce({ version: 1, balance: 700 });
-    const placed = await bets.POST(
-      hubRequest("/apuestas", { method: "POST", origin: DIAS, json: body, cookie: "valida" }),
-    );
+    const placed = await placeBet("valida");
     expect(placed.status).toBe(200);
     expect(competitionModule.placeHubBetAs).toHaveBeenLastCalledWith(
       { personId: null, ip: null },
       hubSession,
-      body,
+      wager,
     );
   });
 
   it("apostar decide el código de estado por la razón del dominio y no por el texto (ADR-114)", async () => {
-    const { DomainError } = await import("@/shared/lib/errors");
     const { HubBetError } = await import("@/modules/competition");
-    const post = () =>
-      bets.POST(
-        hubRequest("/apuestas", {
-          method: "POST",
-          origin: DIAS,
-          json: { marketId: "mercado1", pick: 2, stake: 300 },
-          cookie: "valida",
-        }),
-      );
 
     // La razón SESSION responde 401 con el texto que traiga el error, sea el que sea.
     competitionModule.placeHubBetAs.mockRejectedValueOnce(new HubBetError("SESSION", t("T-2793")));
-    const gone = await post();
+    const gone = await placeBet("valida");
     expect({ status: gone.status, body: await gone.json() }).toEqual({
       status: 401,
       body: { error: t("T-2793") },
@@ -186,7 +165,7 @@ describe("rutas del hub", async () => {
 
     // El texto de la sesión sin la razón es un error de dominio como cualquier otro: 400.
     competitionModule.placeHubBetAs.mockRejectedValueOnce(new DomainError(t("T-3038")));
-    const sameText = await post();
+    const sameText = await placeBet("valida");
     expect({ status: sameText.status, body: await sameText.json() }).toEqual({
       status: 400,
       body: { error: t("T-3038") },
@@ -196,7 +175,7 @@ describe("rutas del hub", async () => {
     competitionModule.placeHubBetAs.mockRejectedValueOnce(
       new HubBetError("OTRA" as never, t("T-2793")),
     );
-    const unknown = await post();
+    const unknown = await placeBet("valida");
     expect({ status: unknown.status, body: await unknown.json() }).toEqual({
       status: 400,
       body: { error: t("T-2793") },

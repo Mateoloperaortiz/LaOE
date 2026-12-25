@@ -10,12 +10,9 @@ const WORKER_SUFFIX = /_test(?:_w\d+)?$/;
 type WorkerEnv = Readonly<Record<string, string | undefined>>;
 
 function positiveWorkerCount(raw: string | undefined, label: string): number {
-  if (raw === undefined || raw === "") return 1;
-  if (!/^\d+$/.test(raw)) {
-    throw new Error(`${label} debe ser un entero entre 1 y ${MAX_INTEGRATION_WORKERS}`);
-  }
+  if (!raw) return 1;
   const value = Number(raw);
-  if (value < 1 || value > MAX_INTEGRATION_WORKERS) {
+  if (!/^\d+$/.test(raw) || value < 1 || value > MAX_INTEGRATION_WORKERS) {
     throw new Error(`${label} debe ser un entero entre 1 y ${MAX_INTEGRATION_WORKERS}`);
   }
   return value;
@@ -24,7 +21,7 @@ function positiveWorkerCount(raw: string | undefined, label: string): number {
 /** Cuántos archivos de integración pueden correr a la vez en este proceso. */
 export function integrationWorkers(env: WorkerEnv = process.env): number {
   const raw = env.INTEGRATION_WORKERS;
-  return raw === undefined || raw === "" ? 2 : positiveWorkerCount(raw, "INTEGRATION_WORKERS");
+  return raw ? positiveWorkerCount(raw, "INTEGRATION_WORKERS") : 2;
 }
 
 /** La ranura de Vitest de este proceso; sin Vitest o en serie es la primera. */

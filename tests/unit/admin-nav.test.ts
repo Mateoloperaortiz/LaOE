@@ -38,7 +38,7 @@ describe("navegación del área de administración", () => {
   });
 
   it("los destinos propios de los roles que no son ADMIN caen en algún grupo", () => {
-    // El layout ubica un destino propio por prefijo de un destino del menú.
+    // `operationNavigation` ubica un destino propio por prefijo de un destino del menú.
     const prefixes = items.map((item) => item.href);
     for (const own of [
       "/admin/comites/un-comite",

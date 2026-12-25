@@ -12,16 +12,13 @@ const COMPONENTS = ["Trivia.tsx", "EvidenceUploader.tsx"].map(
 
 const SUBMISSION = "src/modules/participation/components/challenge-submission.tsx";
 
-function submitCatchCopy(path: string): string | undefined {
-  const source = readFileSync(path, "utf8");
-  return /await onSubmit\([\s\S]*?\} catch \{\s*(?:\/\/[^\n]*\s*)*setMessage\(t\("(T-\d+)"\)\);/.exec(
-    source,
-  )?.[1];
-}
-
 describe("envío de un reto sin respuesta", () => {
   it("trivia y evidencia avisan que no hubo confirmación, no que faltan respuestas", () => {
-    expect(submitCatchCopy(SUBMISSION)).toBe("T-3253");
+    const code =
+      /await onSubmit\([\s\S]*?\} catch \{\s*(?:\/\/[^\n]*\s*)*setMessage\(t\("(T-\d+)"\)\);/.exec(
+        readFileSync(SUBMISSION, "utf8"),
+      )?.[1];
+    expect(code).toBe("T-3253");
     for (const path of COMPONENTS) {
       expect(readFileSync(path, "utf8"), path).toContain("useChallengeSubmission(");
     }

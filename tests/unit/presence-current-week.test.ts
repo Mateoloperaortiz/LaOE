@@ -4,29 +4,29 @@ import { describe, expect, it } from "vitest";
 import { PresenceStreak } from "@/modules/participation/components/PresenceStreak";
 import { presenceStreakFromFacts } from "@/modules/participation/domain/presence-streak-pure";
 
-type Facts = Parameters<typeof presenceStreakFromFacts>[0];
-const sample = (): Facts => ({
-  term: { id: "term", startsOn: "2026-10-12", endsOn: "2026-12-31" },
-  member: {
-    firstTermId: "previous-term",
-    joinedAt: new Date("2026-10-01T05:00:00Z"),
-    status: "ACTIVE",
-    changes: [],
-    committees: [],
-  },
-  occasions: [
-    {
-      startsAt: new Date("2026-10-15T15:00:00Z"),
-      openedAt: new Date("2026-10-13T16:45:00Z"),
-      status: "OPEN",
-      committeeId: null,
-      newMembersOnly: false,
-      checkInStatus: null,
+const sample = () =>
+  ({
+    term: { id: "term", startsOn: "2026-10-12", endsOn: "2026-12-31" },
+    member: {
+      firstTermId: "previous-term",
+      joinedAt: new Date("2026-10-01T05:00:00Z"),
+      status: "ACTIVE",
+      changes: [],
+      committees: [],
     },
-  ],
-  launchedAt: new Date("2026-10-15T10:20:10Z"),
-  now: new Date("2026-10-15T12:19:12Z"),
-});
+    occasions: [
+      {
+        startsAt: new Date("2026-10-15T15:00:00Z"),
+        openedAt: new Date("2026-10-13T16:45:00Z"),
+        status: "OPEN",
+        committeeId: null,
+        newMembersOnly: false,
+        checkInStatus: null,
+      },
+    ],
+    launchedAt: new Date("2026-10-15T10:20:10Z"),
+    now: new Date("2026-10-15T12:19:12Z"),
+  }) satisfies Parameters<typeof presenceStreakFromFacts>[0];
 
 describe("oferta presencial de la semana en curso", () => {
   it("no afirma que faltaba oferta cuando protege una actividad publicada después del lunes", () => {
@@ -88,7 +88,7 @@ describe("oferta presencial de la semana en curso", () => {
     expect(
       presenceStreakFromFacts({
         ...facts,
-        member: facts.member ? { ...facts.member, status: "ON_LEAVE" } : null,
+        member: { ...facts.member, status: "ON_LEAVE" },
       }).weekPauseReasons,
     ).toEqual(["ON_LEAVE"]);
   });

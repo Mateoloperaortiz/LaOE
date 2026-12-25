@@ -4,9 +4,8 @@ import { countByKey, driftByKey, expectReasonedOnce, sourceFiles } from "../help
 
 // Una prueba que carga un archivo de `src` con `import("…")` nombra lo que toma:
 // `const { nombre } = await import("…")`. Si no, knip da por usado el archivo entero y deja de avisar
-// de un export sin uso (ADR-128): así se quedó `NotAuthenticatedError` (ADR-127
-// regla 12). Por eso esta prueba lee el código de `tests/` y no admite, fuera de su lista de
-// excepciones:
+// de un export sin uso (ADR-128). Por eso esta prueba lee el código de `tests/` y no admite, fuera de
+// su lista de excepciones:
 //
 // - la lectura (`memberRead`): un miembro leído sobre la carga, `(await import("…")).nombre`;
 // - el archivo entero (`wholeFile`): la carga que no llega a un nombre. La que algo esparce,
@@ -23,9 +22,8 @@ import { countByKey, driftByKey, expectReasonedOnce, sourceFiles } from "../help
 // que se midió. La lectura es sobre el árbol que arma el compilador: una forma escrita dentro de una
 // cadena, como las de más abajo, no cuenta.
 //
-// `EXCEPTIONS` nace con una, la carga que solo corre el archivo que registra los handlers. Antes de
-// sumar otra, nombrá lo que la prueba toma; la lista es para la carga que de verdad no puede, con su
-// razón.
+// Antes de sumar una excepción a `EXCEPTIONS`, nombrá lo que la prueba toma; la lista es para la carga
+// que de verdad no puede, con su razón.
 
 interface Exception {
   path: string;

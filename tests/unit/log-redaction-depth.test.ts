@@ -4,9 +4,8 @@ import { logger } from "@/shared/log";
 import { withCode } from "../helpers/log-fixtures";
 import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
 
-// Lo que el registro oculta se oculta a cualquier profundidad (ADR-120). Las rutas de pino llegan
-// al segundo nivel: un `code`, `token`, `password` o `secret` a tres niveles salía tal cual. Las
-// líneas se leen ya serializadas, como llegan a los registros del despliegue.
+// Lo que el registro oculta se oculta a cualquier profundidad (ADR-120), y las rutas de pino no
+// alcanzan para eso. Las líneas se leen ya serializadas, como llegan a los registros del despliegue.
 
 const SECRETS = {
   code: "481516",

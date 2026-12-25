@@ -11,8 +11,7 @@ vi.mock("@/env", () => ({
   getEnv: () => ({ APP_TIMEZONE: "America/Bogota" }),
 }));
 
-// ADR-146: representa solo la longitud de la colección y un acceso. Si Zod intenta validar
-// elementos, falla de inmediato: no se construye ni se recorre un payload de DoS.
+// Solo tiene la longitud: si Zod llega a validar un elemento, el acceso falla de inmediato (ADR-146).
 function unreadCollection(): unknown[] {
   const values: unknown[] = [];
   Object.defineProperty(values, 0, {

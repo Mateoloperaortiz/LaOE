@@ -30,6 +30,26 @@ const committees: RosterCommittee[] = [
   { id: "c-sos", slug: "sos", name: "SOS", status: "INACTIVE" },
 ];
 
+const existingAna: ExistingPerson = {
+  personId: "p1",
+  firstName: "Ana",
+  lastName: "Arango",
+  phone: null,
+  program: "Derecho",
+  personalEmail: null,
+  status: "ACTIVE",
+  probation: false,
+  honoraryBlocked: false,
+  committees: [
+    {
+      slug: "a3",
+      roleCode: "GENERAL",
+      roles: [{ roleCode: "GENERAL", coDirector: false }],
+      transferredIn: false,
+    },
+  ],
+};
+
 const catalog: RosterCatalog = {
   committees,
   roles: [
@@ -39,36 +59,13 @@ const catalog: RosterCatalog = {
   ],
   termCodes: ["2026-2"],
   domains: ["eafit.edu.co"],
-  existing: new Map([
-    [
-      "ana@eafit.edu.co",
-      {
-        personId: "p1",
-        firstName: "Ana",
-        lastName: "Arango",
-        phone: null,
-        program: "Derecho",
-        personalEmail: null,
-        status: "ACTIVE" as const,
-        probation: false,
-        honoraryBlocked: false,
-        committees: [
-          {
-            slug: "a3",
-            roleCode: "GENERAL",
-            roles: [{ roleCode: "GENERAL", coDirector: false }],
-            transferredIn: false,
-          },
-        ],
-      },
-    ],
-  ]),
+  existing: new Map([["ana@eafit.edu.co", existingAna]]),
 };
 
-function validate(lines: string[], header = ROSTER_HEADER) {
+function validate(lines: string[], header = ROSTER_HEADER, rosterCatalog = catalog) {
   const cells = parseCsv([header, ...lines].join("\n"));
   const mapping = detectMapping(cells[0] ?? []);
-  return validateRoster(rowsFromCells(cells, mapping), mapping, catalog);
+  return validateRoster(rowsFromCells(cells, mapping), mapping, rosterCatalog);
 }
 
 describe("lectura del archivo", () => {
@@ -115,10 +112,7 @@ describe("lectura del archivo", () => {
   });
 
   it("asigna cargos por comité", () => {
-    const parsed = [
-      committees[0] as (typeof committees)[number],
-      committees[1] as (typeof committees)[number],
-    ];
+    const parsed = committees.slice(0, 2);
     const assignments = parseRoleAssignments(
       "General de A3; Logística de PIXEL",
       committees,
@@ -131,9 +125,7 @@ describe("lectura del archivo", () => {
     expect(assignments.error).toBeNull();
     expect(parseRoleAssignments("General", committees, parsed).error).toBe(7);
     expect(
-      parseRoleAssignments("General", committees, [
-        parsed[0] as (typeof committees)[number],
-      ]).bySlug.get("a3"),
+      parseRoleAssignments("General", committees, parsed.slice(0, 1)).bySlug.get("a3"),
     ).toEqual([{ label: "General", coDirector: false }]);
     expect(parseRoleAssignments("General de NADA", committees, parsed).error).toBe(2);
     // ADR-058: varios cargos en el mismo comité y codirección, con o sin tilde ni guion.
@@ -154,9 +146,9 @@ describe("lectura del archivo", () => {
       ["pixel", [{ label: "Financiero", coDirector: true }]],
     ]);
     expect(
-      parseRoleAssignments("co-direccion de general", committees, [
-        parsed[0] as (typeof committees)[number],
-      ]).bySlug.get("a3"),
+      parseRoleAssignments("co-direccion de general", committees, parsed.slice(0, 1)).bySlug.get(
+        "a3",
+      ),
     ).toEqual([{ label: "general", coDirector: true }]);
   });
 });
@@ -185,30 +177,30 @@ describe("validación por fila", () => {
   });
 
   it("conserva campos opcionales al importar vacíos y muestra cambios de datos personales", () => {
-    const existing = new Map(catalog.existing);
-    const original = catalog.existing.get("ana@eafit.edu.co");
-    if (!original) throw new Error("Falta la persona sintética");
-    existing.set("ana@eafit.edu.co", {
-      ...original,
-      documentType: "TI",
-      documentNumber: "00123",
-      epikId: "00045",
-      birthDate: "2004-02-29",
-    });
-    const cells = parseCsv(
-      "CORREO;TIPO DE DOCUMENTO;DOCUMENTO;ID EPIK;FECHA DE NACIMIENTO\nana@eafit.edu.co;;;;",
-    );
-    const mapping = detectMapping(cells[0] ?? []);
-    const validateCells = () =>
-      validateRoster(rowsFromCells(cells, mapping), mapping, { ...catalog, existing });
-    expect(diffRoster(validateCells().rows, existing)[0]?.group).toBe("UNCHANGED");
-    cells[1] = ["ana@eafit.edu.co", "CC", "00999", "00099", "2003-12-31"];
-    expect(diffRoster(validateCells().rows, existing)[0]).toMatchObject({
+    const existing = new Map([
+      [
+        "ana@eafit.edu.co",
+        {
+          ...existingAna,
+          documentType: "TI",
+          documentNumber: "00123",
+          epikId: "00045",
+          birthDate: "2004-02-29",
+        },
+      ],
+    ]);
+    const validateLine = (line: string) =>
+      validate([line], "CORREO;TIPO DE DOCUMENTO;DOCUMENTO;ID EPIK;FECHA DE NACIMIENTO", {
+        ...catalog,
+        existing,
+      }).rows;
+    expect(diffRoster(validateLine("ana@eafit.edu.co;;;;"), existing)[0]?.group).toBe("UNCHANGED");
+    const changed = validateLine("ana@eafit.edu.co;CC;00999;00099;2003-12-31");
+    expect(diffRoster(changed, existing)[0]).toMatchObject({
       group: "CHANGED",
       changes: ["documentType", "documentNumber", "epikId", "birthDate"],
     });
-    cells[1] = ["ana@eafit.edu.co", "DESCONOCIDO", "", "", "2003-02-29"];
-    const invalid = validateCells().rows[0];
+    const invalid = validateLine("ana@eafit.edu.co;DESCONOCIDO;;;2003-02-29")[0];
     expect(invalid?.errors).toEqual([]);
     expect(invalid?.warnings).toHaveLength(2);
     expect(invalid?.birthDate).toBeUndefined();
@@ -231,18 +223,12 @@ describe("validación por fila", () => {
       validate(["Nueva;Persona;nueva@eafit.edu.co;;Derecho;A3;2026-2;GRADUADO;"]).rows[0]
         ?.errors[0],
     ).toContain(t("T-2083"));
-    const existing = new Map(catalog.existing);
-    const original = catalog.existing.get("ana@eafit.edu.co");
-    if (!original) throw new Error("Falta la persona sintética");
-    existing.set("ana@eafit.edu.co", {
-      ...original,
-      entryTerm: "2024-1",
-    });
-    const cells = parseCsv(
-      `${ROSTER_HEADER}\nAna;Arango;ana@eafit.edu.co;;Derecho;A3;2024-2;Activo;General`,
+    const existing = new Map([["ana@eafit.edu.co", { ...existingAna, entryTerm: "2024-1" }]]);
+    const result = validate(
+      ["Ana;Arango;ana@eafit.edu.co;;Derecho;A3;2024-2;Activo;General"],
+      ROSTER_HEADER,
+      { ...catalog, existing },
     );
-    const mapping = detectMapping(cells[0] ?? []);
-    const result = validateRoster(rowsFromCells(cells, mapping), mapping, { ...catalog, existing });
     expect(diffRoster(result.rows, existing)[0]?.group).toBe("ERROR");
     expect(result.rows[0]?.errors[0]).toContain(t("T-2084"));
   });
@@ -318,15 +304,14 @@ describe("validación por fila", () => {
         { code: "TESORERIA", label: "Tesorería", retired: true, replacedByCode: null },
       ],
     };
-    const cells = parseCsv(
+    const result = validate(
       [
-        ROSTER_HEADER,
         "Ana;Arango;ana@eafit.edu.co;;Derecho;A3;2026-2;Activo;Publicidad de A3",
         "Beto;Bedoya;beto@eafit.edu.co;;Derecho;A3;2026-2;Activo;Tesorería de A3",
-      ].join("\n"),
+      ],
+      ROSTER_HEADER,
+      withRetired,
     );
-    const mapping = detectMapping(cells[0] ?? []);
-    const result = validateRoster(rowsFromCells(cells, mapping), mapping, withRetired);
     const ana = result.rows.find((row) => row.email === "ana@eafit.edu.co");
     expect(ana?.errors).toEqual([]);
     expect(ana?.committees?.[0]?.roles).toEqual([{ roleCode: "MERCADEO", coDirector: false }]);
@@ -352,36 +337,12 @@ describe("validación por fila", () => {
       "Ana;Arango;ana@eafit.edu.co;;Derecho;A3;2026-2;Activo;General de A3",
       "Nueva;Persona;nueva@eafit.edu.co;;Derecho;PIXEL;2026-2;Activo;",
     ]);
-    const existing = new Map([
-      [
-        "ana@eafit.edu.co",
-        {
-          personId: "p1",
-          firstName: "Ana",
-          lastName: "Arango",
-          phone: null,
-          program: "Derecho",
-          personalEmail: null,
-          status: "ACTIVE" as const,
-          probation: false,
-          honoraryBlocked: false,
-          committees: [
-            {
-              slug: "a3",
-              roleCode: "GENERAL",
-              roles: [{ roleCode: "GENERAL", coDirector: false }],
-              transferredIn: false,
-            },
-          ],
-        },
-      ],
-    ]);
-    const diff = diffRoster(result.rows, existing);
+    const diff = diffRoster(result.rows, catalog.existing);
     expect(diff.map((item) => item.group)).toEqual(["UNCHANGED", "NEW"]);
     const changed = validate([
       "Ana;Arango;ana@eafit.edu.co;3001234567;Derecho;A3, IUS;2026-2;Licencia;",
     ]);
-    expect(diffRoster(changed.rows, existing)[0]).toMatchObject({
+    expect(diffRoster(changed.rows, catalog.existing)[0]).toMatchObject({
       group: "CHANGED",
       changes: ["phone", "status", "committees"],
     });
@@ -391,15 +352,13 @@ describe("validación por fila", () => {
   describe("la fila que trae como honoraria a quien no puede pasar a honorario", () => {
     type Held = Pick<ExistingPerson, "status" | "endReason" | "honoraryBlocked">;
     const errorsFor = (held: Held, status = "Honorario") => {
-      const original = catalog.existing.get("ana@eafit.edu.co");
-      if (!original) throw new Error("Falta la persona sintética");
-      const existing = new Map([["ana@eafit.edu.co", { ...original, ...held }]]);
-      const cells = parseCsv(
-        [ROSTER_HEADER, `Ana;Arango;ana@eafit.edu.co;;Derecho;A3;2026-2;${status};`].join("\n"),
+      const existing = new Map([["ana@eafit.edu.co", { ...existingAna, ...held }]]);
+      const { rows } = validate(
+        [`Ana;Arango;ana@eafit.edu.co;;Derecho;A3;2026-2;${status};`],
+        ROSTER_HEADER,
+        { ...catalog, existing },
       );
-      const mapping = detectMapping(cells[0] ?? []);
-      const rows = validateRoster(rowsFromCells(cells, mapping), mapping, { ...catalog, existing });
-      return { errors: rows.rows[0]?.errors, group: diffRoster(rows.rows, existing)[0]?.group };
+      return { errors: rows[0]?.errors, group: diffRoster(rows, existing)[0]?.group };
     };
     const rejected = [fillCopy(t("T-3265"), { nombre: "Ana Arango" })];
 
@@ -437,11 +396,8 @@ describe("validación por fila", () => {
   // ADR-127: la importación valida dos veces, antes y después de tomar los candados de las
   // personas. La segunda pasada puede sacar una fila, nunca sumar una que la primera ya rechazó.
   describe("la fila que una validación anterior del mismo archivo ya dejó en error", () => {
-    const again = (lines: string[], rejected: ReadonlyMap<number, readonly string[]>) => {
-      const cells = parseCsv([ROSTER_HEADER, ...lines].join("\n"));
-      const mapping = detectMapping(cells[0] ?? []);
-      return validateRoster(rowsFromCells(cells, mapping), mapping, { ...catalog, rejected });
-    };
+    const again = (lines: string[], rejected: ReadonlyMap<number, readonly string[]>) =>
+      validate(lines, ROSTER_HEADER, { ...catalog, rejected });
 
     it("sigue en error con lo que se le dijo entonces, aunque esta pasada no le encuentre ninguno, y ya no pide su término de ingreso", () => {
       const lines = [
@@ -502,15 +458,14 @@ describe("los comités que una fila le deja escritos a la persona", () => {
     today: string,
     current: Current,
     writes: { noColumn: boolean; active: boolean; onLeave: boolean; honorary: boolean },
-  ) =>
-    [
-      [today, "no trae ESTADO", current, undefined, writes.noColumn],
-      [today, "lo trae activo", current, "ACTIVE", writes.active],
-      [today, "lo trae en licencia", current, "ON_LEAVE", writes.onLeave],
-      [today, "lo trae honorario", current, "HONORARY", writes.honorary],
-      // La fila que da de baja no le deja comités a nadie, esté como esté hoy.
-      [today, "lo trae retirado", current, "INACTIVE", false],
-    ] as Array<[string, string, Current, MembershipStatus | undefined, boolean]>;
+  ): Array<[string, string, Current, MembershipStatus | undefined, boolean]> => [
+    [today, "no trae ESTADO", current, undefined, writes.noColumn],
+    [today, "lo trae activo", current, "ACTIVE", writes.active],
+    [today, "lo trae en licencia", current, "ON_LEAVE", writes.onLeave],
+    [today, "lo trae honorario", current, "HONORARY", writes.honorary],
+    // La fila que da de baja no le deja comités a nadie, esté como esté hoy.
+    [today, "lo trae retirado", current, "INACTIVE", false],
+  ];
   const always = { noColumn: true, active: true, onLeave: true, honorary: true };
   // Quien está de baja vuelve solo si el archivo trae otro estado; sin ESTADO sigue de baja.
   const ifReactivated = { noColumn: false, active: true, onLeave: true, honorary: true };
@@ -572,7 +527,7 @@ describe("los comités que una fila le deja escritos a la persona", () => {
     for (const [, , current, wanted] of TABLE) {
       expect(committeesToWrite(current, wanted ? { status: wanted } : {})).toBeNull();
     }
-    // Vacía no es ausente: la lista vacía se sigue pasando al comando, como antes de esta función.
+    // Vacía no es ausente: la lista vacía se le pasa igual al comando.
     expect(committeesToWrite({ status: "ACTIVE", endReason: null }, { committees: [] })).toEqual(
       [],
     );

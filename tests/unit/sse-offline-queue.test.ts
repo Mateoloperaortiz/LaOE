@@ -11,9 +11,10 @@ import {
   type QueueStorage,
   submitScan,
 } from "@/modules/participation/components/offline-queue";
+import type { ScanResult } from "@/modules/participation/components/scan-loop";
 import { sseComment, sseEvent, sseStream } from "@/shared/lib/sse";
 
-// La ola 4: el flujo SSE (ADR-179) y la cola del registro sin señal (ADR-182).
+// El flujo SSE (ADR-179) y la cola del registro sin señal (ADR-182).
 
 async function drain(stream: ReadableStream<Uint8Array>): Promise<string> {
   const reader = stream.getReader();
@@ -86,6 +87,8 @@ function memoryStorage(initial: QueuedScan[] = [], writable = true): QueueStorag
   };
 }
 
+const MESSAGES = { scanError: "No llegó.", queued: "Pendiente de subir." };
+
 describe("la cola sin señal", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -122,10 +125,7 @@ describe("la cola sin señal", () => {
         throw new TypeError("Failed to fetch");
       },
       rethrow: () => {},
-      messages: {
-        scanError: "No llegó.",
-        queued: "Pendiente de subir.",
-      },
+      messages: MESSAGES,
     });
 
     expect(outcome.state).toEqual({ kind: "queued", message: "Pendiente de subir." });
@@ -136,15 +136,14 @@ describe("la cola sin señal", () => {
   });
 
   it("sin señal también queda pendiente y si el navegador no guarda la cola muestra el error", async () => {
-    const okStorage = memoryStorage();
     const queued = await submitScan({
       token: "oe1-sin-red",
       now: 2_000,
       isOnline: false,
-      storage: okStorage,
+      storage: memoryStorage(),
       send: async () => ({ ok: true, message: "No debería correr" }),
       rethrow: () => {},
-      messages: { scanError: "No llegó.", queued: "Pendiente de subir." },
+      messages: MESSAGES,
     });
     expect(queued.state).toEqual({ kind: "queued", message: "Pendiente de subir." });
     expect(queued.pending).toBe(1);
@@ -160,7 +159,7 @@ describe("la cola sin señal", () => {
         throw new TypeError("Failed to fetch");
       },
       rethrow: () => {},
-      messages: { scanError: "No llegó.", queued: "Pendiente de subir." },
+      messages: MESSAGES,
     });
     expect(failed.state).toEqual({ kind: "error", message: "No llegó." });
     expect(failed.pending).toBe(0);
@@ -176,7 +175,7 @@ describe("la cola sin señal", () => {
       storage,
       send: async () => ({ ok: true, message: "Ana quedó registrada." }),
       rethrow: () => {},
-      messages: { scanError: "No llegó.", queued: "Pendiente de subir." },
+      messages: MESSAGES,
     });
 
     expect(outcome.state).toEqual({ kind: "result", ok: true, message: "Ana quedó registrada." });
@@ -188,7 +187,7 @@ describe("la cola sin señal", () => {
     vi.useFakeTimers();
     const storage = memoryStorage([{ token: "oe1-mala-senal", at: 1_000 }]);
     const send = vi
-      .fn<(token: string) => Promise<{ ok: boolean; message: string }>>()
+      .fn<(token: string) => Promise<ScanResult>>()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockResolvedValueOnce({ ok: true, message: "Ana quedó registrada." });
     const pendingSeen: number[] = [];
@@ -271,7 +270,7 @@ describe("la cola sin señal", () => {
       { token: "oe1-cerrada", at: 3_000 },
     ]);
     const send = vi
-      .fn<(token: string) => Promise<{ ok: boolean; message: string }>>()
+      .fn<(token: string) => Promise<ScanResult>>()
       .mockResolvedValueOnce({ ok: true, message: "Ana quedó registrada." })
       .mockResolvedValueOnce({ ok: false, message: "Ese carnet venció." })
       .mockResolvedValueOnce({ ok: false, message: "La ocasión ya cerró." });
@@ -310,7 +309,7 @@ describe("la cola sin señal", () => {
       { token: "oe1-pendiente", at: 2_000 },
     ]);
     const send = vi
-      .fn<(token: string) => Promise<{ ok: boolean; message: string }>>()
+      .fn<(token: string) => Promise<ScanResult>>()
       .mockResolvedValueOnce({ ok: false, message: "Ese carnet ya no vale." })
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockResolvedValueOnce({ ok: true, message: "Luis quedó registrado." });

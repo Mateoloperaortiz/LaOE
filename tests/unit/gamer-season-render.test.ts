@@ -32,7 +32,7 @@ const profile = (overrides: Partial<GamerProfile> = {}): GamerProfile => ({
 });
 
 function renderSeason(mine: GamerProfile, closed = false) {
-  const standing: GamerStanding = {
+  const ownStanding: GamerStanding = {
     personId: "persona-sintetica",
     name: "Persona sintética",
     anonymized: false,
@@ -47,8 +47,8 @@ function renderSeason(mine: GamerProfile, closed = false) {
       null,
       createElement(GamerSeason, { profile: mine, termCode: "2026-2", closed }),
       createElement(GamerLeaderboard, {
-        leaderboard: mine.rankingMetric === null || mine.rank === null ? [] : [standing],
-        personId: standing.personId,
+        leaderboard: mine.rankingMetric === null || mine.rank === null ? [] : [ownStanding],
+        personId: ownStanding.personId,
         rankingMetric: mine.rankingMetric,
       }),
       createElement(GamerStreak, { profile: mine, closed }),

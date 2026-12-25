@@ -61,7 +61,7 @@ describe("agendaEntries", () => {
     expect(ics).toContain("DTSTART:20260912T230000Z");
   });
 
-  // DT-129 (#164): el título y el lugar de una ocasión los escribe quien la organiza.
+  // El título y el lugar de una ocasión los escribe quien la organiza.
   it("una ocasión con un retorno de carro en el título o el lugar no mete propiedades en el calendario personal", () => {
     const entries = agendaEntries(
       [

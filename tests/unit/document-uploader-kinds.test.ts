@@ -7,17 +7,12 @@ import { tLabels, tList } from "@/shared/copy";
 
 // El selector de tipo de la subida de normativa (ADR-126). El componente es de cliente y recibe las
 // etiquetas por props: acá queda qué pieza de T-394 muestra cada tipo y que un código sin etiqueta
-// se muestra tal cual, que es el respaldo de hoy.
+// se muestra tal cual.
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
 const STRANGERS = ["NO_EXISTE", "constructor", "toString", "__proto__"];
 const CODES = [...DOCUMENT_KINDS, ...STRANGERS];
-
-/** Lo que `src/app/admin/documentos/page.tsx` le pasa al componente como etiquetas de los tipos. */
-function kindsProp() {
-  return { ...tLabels("T-394", DOCUMENT_KINDS) };
-}
 
 /** Cada opción del selector de tipo: su código y lo que muestra. */
 function kindOptions(): [string, string][] {
@@ -28,7 +23,8 @@ function kindOptions(): [string, string][] {
       maxBytes: 2,
       labels: {
         fields: [...tList("T-494")],
-        kinds: kindsProp(),
+        // Una copia llana, como la que pasa `src/app/admin/documentos/page.tsx`.
+        kinds: { ...tLabels("T-394", DOCUMENT_KINDS) },
         audiences: ["", ""],
         help: "",
         uploading: "",

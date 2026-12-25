@@ -61,10 +61,8 @@ describe("push", () => {
     });
   });
 
-  // DT-122: con el marcador ya rellenado, el título de T-189 llevaba además el tipo de solicitud, y con
-  // «cambio de comité» pasaba de los 40 caracteres: al dispositivo le llegaba «Tu solicitud de cambio de
-  // comité fue ap…». Lo que se afirma es lo que sale del recorte, con cada tipo de T-894 y cada decisión
-  // de T-195: quien alargue uno de esos textos se entera acá.
+  // Se afirma lo que sale del recorte con cada tipo de T-894 y cada decisión de T-195: quien alargue
+  // uno de esos textos se entera acá.
   it("el aviso de una solicitud respondida llega sin recortar con cualquier tipo de solicitud: el título dice la decisión entera y el aviso nombra el tipo", () => {
     const cut: string[] = [];
     for (const kind of tList("T-894")) {

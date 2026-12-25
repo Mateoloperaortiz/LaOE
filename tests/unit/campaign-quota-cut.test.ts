@@ -8,8 +8,8 @@ import {
   readQuotaCut,
 } from "@/modules/comms/domain/pure";
 
-// DT-117 (ADR-116): cuánto dura el corte de las campañas según la causa del rechazo, y cómo se lee
-// lo que quedó guardado en `campaigns.quotaExhaustedAt`.
+// Cuánto dura el corte de las campañas según la causa del rechazo, y cómo se lee lo que quedó
+// guardado en `campaigns.quotaExhaustedAt` (ADR-116).
 
 const ZONE = "America/Bogota";
 // Las 22:00 del 9 de marzo de 2031 en Colombia: en UTC ya es 10.

@@ -7,10 +7,7 @@ import { writeReviewMaterials } from "../review/board-materials";
 const tempDirs: string[] = [];
 
 afterEach(async () => {
-  while (tempDirs.length > 0) {
-    const dir = tempDirs.pop();
-    if (dir) await rm(dir, { recursive: true, force: true });
-  }
+  for (const dir of tempDirs.splice(0)) await rm(dir, { recursive: true, force: true });
 });
 
 describe("acta de revisión de la Junta", () => {

@@ -2,15 +2,15 @@ import { DrizzleQueryError } from "drizzle-orm/errors";
 import { describe, expect, it } from "vitest";
 import { logger } from "@/shared/log";
 import { withCode } from "../helpers/log-fixtures";
-import { captureLogs, errOf } from "../helpers/logs";
+import { errOf, written } from "../helpers/logs";
 
-// Lo que el registro oculta y lo que deja leer (ADR-118). La regla `*.code` se puso para el código
-// de ingreso y tapaba también el código de un error registrado como `err`: `57P01`, `ECONNRESET`.
-// Las líneas se leen ya serializadas, como llegan a los registros del despliegue.
+// Lo que el registro oculta y lo que deja leer (ADR-118): el código de ingreso no sale, y el de un
+// error registrado como `err` (`57P01`, `ECONNRESET`) sí. Las líneas se leen ya serializadas, como
+// llegan a los registros del despliegue.
 
 describe("el código de un error en el registro", () => {
   it("el código de un error de Postgres o de red sale legible en las líneas que registran `err`", async () => {
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.error(
         { err: withCode("terminating connection due to administrator command", "57P01") },
         "un cliente inactivo del pool falló",
@@ -21,7 +21,7 @@ describe("el código de un error en el registro", () => {
   });
 
   it("también desde el logger hijo que recibe cada handler del poller", async () => {
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger
         .child({ job: "comms.notification.requested", outboxId: "evento-sintetico", attempt: 1 })
         .warn({ err: withCode("connect ECONNREFUSED 127.0.0.1:5432", "ECONNREFUSED") }, "falló");
@@ -33,7 +33,7 @@ describe("el código de un error en el registro", () => {
     // Toda consulta pasa por Drizzle, que lanza un `DrizzleQueryError` con el error de Postgres como
     // causa: el código vive en la causa, no en el error que se registra.
     const cause = withCode("terminating connection due to administrator command", "57P01");
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.error(
         { err: new DrizzleQueryError("select 1", [], cause) },
         "no se pudo encolar el programado",
@@ -49,14 +49,14 @@ describe("el código de un error en el registro", () => {
         code: "NoSuchKey",
       },
     );
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.warn({ err: outer }, "media.process: el objeto no es una imagen válida");
     });
     expect(errOf(lines[0]).code).toBe("NoSuchKey");
   });
 
   it("el código de ingreso sigue oculto en cualquier otra clave, también en la línea que trae un error", async () => {
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.info(
         {
           challenge: { code: "481516" },
@@ -73,14 +73,12 @@ describe("el código de un error en el registro", () => {
     });
     expect(errOf(lines[0]).code).toBe("57P01");
     expect(lines[1]?.record).toMatchObject({ input: { code: "[oculto]" } });
-    const written = lines.map((entry) => entry.line).join("\n");
-    for (const code of ["481516", "234200", "108642"]) expect(written).not.toContain(code);
+    const output = lines.map((entry) => entry.line).join("\n");
+    for (const code of ["481516", "234200", "108642"]) expect(output).not.toContain(code);
   });
 
   it("un código, una clave, un token o un secreto de primer nivel también salen ocultos, y el código de un error sigue legible", async () => {
-    // Las rutas `*.code` y sus vecinas piden una clave encima: la misma clave suelta, en la línea o
-    // en lo que fija un logger hijo, salía tal cual.
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.info(
         {
           code: "481516",
@@ -102,9 +100,9 @@ describe("el código de un error en el registro", () => {
     expect(lines[1]?.record).toMatchObject({ code: "[oculto]", token: "[oculto]" });
     expect(lines[2]?.record).toMatchObject({ code: "[oculto]" });
     expect(errOf(lines[2]).code).toBe("57P01");
-    const written = lines.map((entry) => entry.line).join("\n");
+    const output = lines.map((entry) => entry.line).join("\n");
     for (const value of ["481516", "234200", "108642", "sintetic", "token-de-hijo"]) {
-      expect(written).not.toContain(value);
+      expect(output).not.toContain(value);
     }
   });
 
@@ -115,7 +113,7 @@ describe("el código de un error en el registro", () => {
       token: "token-sintetico",
       secret: "secreto-sintetico",
     });
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.error({ err }, "correo no enviado");
     });
     expect(errOf(lines[0])).toMatchObject({
@@ -133,7 +131,7 @@ describe("el código de un error en el registro", () => {
     const cause = withCode("terminating connection due to administrator command", "57P01");
     const query = 'select "id" from "person" where "email" = $1 and "ip" = $2';
     const values = ["valor.privado@eafit.edu.co", "203.0.113.7"];
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.error(
         { err: new DrizzleQueryError(query, values, cause) },
         "the-games: no disponible",
@@ -151,8 +149,8 @@ describe("el código de un error en el registro", () => {
     expect(errOf(lines[0])).toMatchObject({ type: "DrizzleQueryError", code: "57P01", query });
     expect(errOf(lines[0])).not.toHaveProperty("params");
     expect(String(errOf(lines[1]).message)).toContain(query);
-    const written = lines.map((entry) => entry.line).join("\n");
-    for (const value of values) expect(written).not.toContain(value);
+    const output = lines.map((entry) => entry.line).join("\n");
+    for (const value of values) expect(output).not.toContain(value);
   });
 
   // Un error de conversión de Postgres (SQLSTATE de la clase 22) cita en su mensaje el valor que
@@ -184,7 +182,7 @@ describe("el código de un error en el registro", () => {
     const value = "valor.privado@eafit.edu.co";
     const query = 'select "id" from "person" where "birth_date" = $1';
     const cause = () => withCode(template.replace("VALOR", value), code);
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       // Como llega de una consulta: envuelto por Drizzle, con el valor también entre sus parámetros.
       logger.error({ err: new DrizzleQueryError(query, [value], cause()) }, "falló");
       // Como causa más honda de otro error, y suelto, sin Drizzle.
@@ -211,7 +209,7 @@ describe("el código de un error en el registro", () => {
 
   it("el mensaje de un error que no es de conversión sale entero: la restricción que nombra es lo que sirve para depurar", async () => {
     const message = 'duplicate key value violates unique constraint "person_email_unique"';
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.error(
         { err: new DrizzleQueryError("insert into person", [], withCode(message, "23505")) },
         "falló",

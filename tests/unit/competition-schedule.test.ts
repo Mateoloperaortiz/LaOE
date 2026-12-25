@@ -80,10 +80,7 @@ describe("jornada 1", () => {
 
 describe("jornada 2 y las dos jornadas juntas", () => {
   it("la construcción de 15 bases cumple todo", () => {
-    for (let r1 = 1; r1 <= 15; r1++) {
-      const rounds = dayTwoRounds(15, r1);
-      assertDay(rounds, 15);
-    }
+    for (let r1 = 1; r1 <= 15; r1++) assertDay(dayTwoRounds(15, r1), 15);
   });
 
   it("con 15 rotaciones el jueves, cada equipo tiene exactamente una revancha (la inevitable)", () => {
@@ -138,10 +135,10 @@ describe("validador", () => {
     { id: "t3", number: 3, active: true },
     { id: "t4", number: 4, active: false },
   ];
-  const bases = [
-    { id: "b1", day: 1 as Day },
-    { id: "b2", day: 1 as Day },
-    { id: "c1", day: 2 as Day },
+  const bases: { id: string; day: Day }[] = [
+    { id: "b1", day: 1 },
+    { id: "b2", day: 1 },
+    { id: "c1", day: 2 },
   ];
 
   it("un calendario limpio no tiene errores", () => {

@@ -26,6 +26,7 @@ import {
   validatePreparedGalleryPhoto,
 } from "../../scripts/gallery-import-remote";
 import { sha256 } from "../../scripts/lib/sha256";
+import { first } from "../helpers/ghpoints";
 
 const mocks = vi.hoisted(() => ({
   close: vi.fn(),
@@ -95,17 +96,12 @@ beforeEach(async () => {
   mocks.album.mockResolvedValue({ id: "syntheticalbum" });
   mocks.find.mockImplementation(async (_actor: unknown, hash: string, collectionId?: string) => {
     const row = saved.get(hash);
-    return row
-      ? {
-          ...row,
-          albums:
-            collectionId === undefined
-              ? null
-              : collectionId === row.collectionId
-                ? structuredClone(row.albums)
-                : [],
-        }
-      : null;
+    if (!row) return null;
+    if (collectionId === undefined) return { ...row, albums: null };
+    return {
+      ...row,
+      albums: collectionId === row.collectionId ? structuredClone(row.albums) : [],
+    };
   });
   mocks.put.mockImplementation(async (key: string, bytes: Uint8Array, contentType: string) => {
     objects.set(key, { contentType, byteSize: bytes.length });
@@ -175,8 +171,7 @@ async function fixture(count = 1): Promise<{ plan: Preparation; entries: SourceE
       ctimeMs: 0,
     });
   }
-  const hero = entries[0];
-  if (!hero) throw new Error("synthetic fixture missing hero");
+  const hero = first(entries);
   const plan: Preparation = {
     version: 1,
     sourceRoot: join(directory, "source"),
@@ -214,6 +209,7 @@ const options = () => ({
 });
 const progressPath = () =>
   join(directory, `import-${galleryTargetHash(environment.APP_URL, environment)}.json`);
+const readProgress = async () => JSON.parse(await readFile(progressPath(), "utf8"));
 
 describe("inventario de Fotos", () => {
   it("omite jugadores y videos, reúne cámaras y mantiene selecciones sin duplicar bytes", () => {
@@ -242,13 +238,10 @@ describe("inventario de Fotos", () => {
     expect(() => validateGalleryImportPlan({ ...plan, complete: false }, entries)).toThrow(
       "completa",
     );
-    const entry = entries[0];
-    if (!entry) throw new Error("missing synthetic entry");
     expect(() =>
-      validateGalleryImportPlan(plan, [{ ...entry, relativePath: "Jugadores/photo.png" }]),
+      validateGalleryImportPlan(plan, [{ ...first(entries), relativePath: "Jugadores/photo.png" }]),
     ).toThrow("excluida");
-    const album = plan.albums[0];
-    if (!album) throw new Error("missing synthetic album");
+    const album = first(plan.albums);
     expect(() =>
       validateGalleryImportPlan({ ...plan, albums: [{ ...album, sourceHashes: [] }] }, entries),
     ).toThrow("pertenencia");
@@ -270,16 +263,14 @@ describe("inventario de Fotos", () => {
 
   it("detecta bytes alterados y enlaces externos antes de escribir", async () => {
     const { entries } = await fixture();
-    const entry = entries[0];
-    if (!entry) throw new Error("missing synthetic entry");
+    const entry = first(entries);
     const file = join(directory, "photos", entry.sourceHash, "w24.webp");
     await writeFile(file, "changed");
     await expect(validatePreparedGalleryPhoto(directory, entry, "synthetic")).rejects.toThrow(
       "SHA256",
     );
     const fresh = await fixture();
-    const clean = fresh.entries[0];
-    if (!clean) throw new Error("missing synthetic entry");
+    const clean = first(fresh.entries);
     const outside = join(directory, "outside.webp");
     await writeFile(outside, await readFile(file));
     await rm(file);
@@ -291,8 +282,7 @@ describe("inventario de Fotos", () => {
 
   it("rechaza EXIF aunque tamaño y hash del manifiesto coincidan", async () => {
     const { entries } = await fixture();
-    const entry = entries[0];
-    if (!entry) throw new Error("missing synthetic entry");
+    const entry = first(entries);
     const folder = join(directory, "photos", entry.sourceHash);
     const file = join(folder, "w24.webp");
     const bytes = await sharp(await readFile(file))
@@ -300,18 +290,13 @@ describe("inventario de Fotos", () => {
       .webp()
       .toBuffer();
     await writeFile(file, bytes);
-    const prepared = await readPreparedGalleryPhotoBeforeChange();
+    const prepared = JSON.parse(await readFile(join(folder, "prepared.json"), "utf8"));
+    prepared.variants[0].sha256 = sha256(bytes);
+    prepared.variants[0].byteSize = bytes.length;
     await writeGalleryJson(join(folder, "prepared.json"), prepared);
     await expect(validatePreparedGalleryPhoto(directory, entry, "synthetic")).rejects.toThrow(
       "saneada",
     );
-
-    async function readPreparedGalleryPhotoBeforeChange() {
-      const prepared = JSON.parse(await readFile(join(folder, "prepared.json"), "utf8"));
-      prepared.variants[0].sha256 = sha256(bytes);
-      prepared.variants[0].byteSize = bytes.length;
-      return prepared;
-    }
   });
 
   it("prepara una orientación correcta sin EXIF y omite ocultos, jugadores y videos", async () => {
@@ -340,8 +325,7 @@ describe("inventario de Fotos", () => {
     });
     const photo = await readPreparedGalleryPhoto(output, sha256(image));
     expect([photo.width, photo.height]).toEqual([20, 40]);
-    const variant = photo.variants[0];
-    if (!variant) throw new Error("missing synthetic variant");
+    const variant = first(photo.variants);
     const metadata = await sharp(await readFile(join(output, variant.path))).metadata();
     expect(metadata.exif).toBeUndefined();
     expect([metadata.width, metadata.height]).toEqual([20, 40]);
@@ -362,7 +346,7 @@ describe("carga privada reanudable", () => {
         expectedFeaturedCount: 1,
       }),
     );
-    const progress = JSON.parse(await readFile(progressPath(), "utf8"));
+    const progress = await readProgress();
     expect(progress.published).toBe(true);
     expect(Object.keys(progress.registered)).toHaveLength(2);
     expect(mocks.close).toHaveBeenCalledOnce();
@@ -372,7 +356,7 @@ describe("carga privada reanudable", () => {
     await fixture();
     mocks.register.mockRejectedValueOnce(new Error("synthetic transaction failure"));
     await expect(importGallery(options())).rejects.toThrow("transaction");
-    expect(JSON.parse(await readFile(progressPath(), "utf8")).registered).toEqual({});
+    expect((await readProgress()).registered).toEqual({});
     expect(mocks.publish).not.toHaveBeenCalled();
     await importGallery(options());
     expect(saved.size).toBe(1);
@@ -386,7 +370,7 @@ describe("carga privada reanudable", () => {
   it("la reanudación coteja DB y HEAD sin registrar de nuevo fotos completas, aunque el checkpoint diga otra cosa", async () => {
     await fixture(2);
     await importGallery({ ...options(), publish: false });
-    const checkpoint = JSON.parse(await readFile(progressPath(), "utf8"));
+    const checkpoint = await readProgress();
     checkpoint.registered = {};
     await writeGalleryJson(progressPath(), checkpoint);
     const before = mocks.head.mock.calls.length;
@@ -399,9 +383,7 @@ describe("carga privada reanudable", () => {
       expect.any(String),
       "syntheticcollection",
     );
-    expect(Object.keys(JSON.parse(await readFile(progressPath(), "utf8")).registered)).toHaveLength(
-      2,
-    );
+    expect(Object.keys((await readProgress()).registered)).toHaveLength(2);
   });
 
   it.each([
@@ -410,14 +392,14 @@ describe("carga privada reanudable", () => {
   ])("repara una pertenencia %s y deja intactas las demás fotos", async (failure) => {
     const { entries } = await fixture(2);
     await importGallery({ ...options(), publish: false });
-    const hash = entries[0]?.sourceHash;
-    const photo = hash ? saved.get(hash) : null;
+    const hash = first(entries).sourceHash;
+    const photo = saved.get(hash);
     if (!photo) throw new Error("missing saved synthetic photo");
     photo.albums = failure === "faltante" ? [] : [{ slug: "feria", sortOrder: 999 }];
     await importGallery({ ...options(), publish: false });
     expect(mocks.register).toHaveBeenCalledTimes(3);
     expect(mocks.put).toHaveBeenCalledTimes(2);
-    expect(saved.get(hash ?? "")?.albums).toEqual([{ slug: "feria", sortOrder: 0 }]);
+    expect(saved.get(hash)?.albums).toEqual([{ slug: "feria", sortOrder: 0 }]);
   });
 
   it("el checkpoint no omite una foto ausente de la base", async () => {
@@ -458,15 +440,15 @@ describe("carga privada reanudable", () => {
     await expect(importGallery(options())).rejects.toThrow("ADMIN");
     expect(saved.size).toBe(1);
     expect(mocks.publish).not.toHaveBeenCalled();
-    expect(JSON.parse(await readFile(progressPath(), "utf8")).configured).toBe(true);
-    expect(JSON.parse(await readFile(progressPath(), "utf8")).published).toBe(false);
+    const progress = await readProgress();
+    expect(progress.configured).toBe(true);
+    expect(progress.published).toBe(false);
   });
 
   it("verifica selección y paginación completa sin escrituras y detecta relaciones alteradas", async () => {
     const { plan } = await fixture(98);
     await importGallery(options());
-    const album = plan.albums[0];
-    if (!album) throw new Error("missing synthetic album");
+    const album = first(plan.albums);
     const photoView = (hash: string) => {
       const row = saved.get(hash);
       if (!row) throw new Error("missing saved synthetic photo");

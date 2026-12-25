@@ -193,8 +193,8 @@ describe("Wordle diario persistido", () => {
       .select()
       .from(interaction)
       .where(eq(interaction.personId, personId));
-    // La victoria escribe su interacción y, desde G-T5, la de la insignia Palabra a palabra 1
-    // que el mismo evento desbloquea; reentregar el evento no duplica ninguna.
+    // La victoria escribe su interacción y la de la insignia Palabra a palabra 1, que el mismo
+    // evento desbloquea; reentregar el evento no duplica ninguna.
     expect(timeline).toHaveLength(2);
     const wordleEntry = timeline.find((item) => itemPattern(tList("T-667")[6]).test(item.summary));
     expect(wordleEntry).toMatchObject({

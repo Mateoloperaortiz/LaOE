@@ -97,7 +97,7 @@ describe("los transportes sin clave de idempotencia", () => {
   it("SES la ignora: el correo sale igual y la clave no viaja en ninguna parte del comando", async () => {
     const sent = vi
       .spyOn(SESv2Client.prototype, "send")
-      .mockImplementation((async () => ({ MessageId: "ses-prueba" })) as never);
+      .mockImplementation(async () => ({ MessageId: "ses-prueba" }));
     const mail = new SesTransport("us-east-1", FROM);
 
     await expect(mail.send({ ...message, idempotencyKey: KEY })).resolves.toEqual({
@@ -105,7 +105,7 @@ describe("los transportes sin clave de idempotencia", () => {
     });
 
     expect(sent).toHaveBeenCalledOnce();
-    const { input } = sent.mock.calls[0]?.[0] as unknown as SendEmailCommand;
+    const { input } = sent.mock.calls[0]?.[0] as SendEmailCommand;
     expect(JSON.stringify(input)).not.toContain(KEY);
     expect(input.Destination).toEqual({ ToAddresses: [message.to] });
     expect(input.Content?.Simple?.Headers).toEqual([

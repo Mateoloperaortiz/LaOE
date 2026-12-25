@@ -3,7 +3,7 @@ import { z } from "zod";
 import { rowActionAction, saveResourceAction } from "@/app/admin/_kit/actions";
 import type { FormState } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
-import { IP } from "../helpers/admin-session";
+import { ADMIN_SESSION, IP } from "../helpers/admin-session";
 import { formData } from "../helpers/next";
 
 const state = vi.hoisted(() => ({
@@ -13,19 +13,18 @@ const state = vi.hoisted(() => ({
   update: vi.fn(),
   create: vi.fn(),
   rowAction: vi.fn(),
-  revalidate: vi.fn(),
 }));
 vi.mock("next/headers", () => import("../helpers/admin-session"));
-vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
 vi.mock("@/modules/identity/current", () => ({ getActor: state.actor }));
-// Del barrel del admin kit van nombradas las tres funciones que la action toma, con el código de
-// verdad: devuelto entero, `types` le tapaba a knip sus exports sin uso.
+// Del barrel del admin kit van nombradas las funciones que la action toma, con el código de verdad: con
+// `types` devuelto entero, knip no vería sus exports sin uso.
 vi.mock("@/shared/admin-kit", async () => {
   const { formDataToInput, formDataToValues, isInlineField, storedFormData, withLockedFormValues } =
     await import("@/shared/admin-kit/types");
   return { formDataToInput, formDataToValues, isInlineField, storedFormData, withLockedFormValues };
 });
 vi.mock("@/app/admin/_kit/registry", () => ({ getResource: state.resource }));
+
 const initial: FormState = { ok: false, message: null, errors: {}, values: {} };
 function form() {
   return formData({
@@ -38,12 +37,7 @@ function form() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  state.actor.mockResolvedValue({
-    personId: "admin-sintetico",
-    membershipStatus: "ACTIVE",
-    isAdmin: true,
-    permissions: [{ code: "ADMIN", committeeId: null }],
-  });
+  state.actor.mockResolvedValue(ADMIN_SESSION);
   state.get.mockResolvedValue({ id: "registro-sintetico", kind: "ORIGINAL" });
   state.resource.mockReturnValue({
     fields: [
@@ -61,16 +55,11 @@ beforeEach(() => {
 
 // El actor que el kit le entrega a un recurso: quién y desde dónde, armado con `actorContext`, y
 // nada más de la sesión (ADR-082, ADR-116).
-const kitActor = { personId: "admin-sintetico", ip: IP };
+const kitActor = { personId: ADMIN_SESSION.personId, ip: IP };
 
 describe("edición de recursos y valores inmutables", () => {
   it("rechaza la escritura de un ADMIN en licencia antes de consultar sus datos", async () => {
-    state.actor.mockResolvedValue({
-      personId: "admin-sintetico",
-      membershipStatus: "ON_LEAVE",
-      isAdmin: true,
-      permissions: [{ code: "ADMIN", committeeId: null }],
-    });
+    state.actor.mockResolvedValue({ ...ADMIN_SESSION, membershipStatus: "ON_LEAVE" });
     await expect(saveResourceAction(initial, form())).rejects.toThrow("redirect:/app");
     expect(state.get).not.toHaveBeenCalled();
     expect(state.update).not.toHaveBeenCalled();

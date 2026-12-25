@@ -36,7 +36,9 @@ const standingsRow = (teamId: string, rank: number, points: number) => ({
   losses: points > 0 ? 0 : 1,
 });
 
-function source(overrides: Partial<Parameters<typeof toShowcase>[0]> = {}) {
+type ShowcaseSource = Parameters<typeof toShowcase>[0];
+
+function source(overrides: Partial<ShowcaseSource> = {}): ShowcaseSource {
   return {
     competition,
     teams,
@@ -49,16 +51,16 @@ function source(overrides: Partial<Parameters<typeof toShowcase>[0]> = {}) {
       current: {
         day: 1 as const,
         number: 1,
-        status: "ACTIVE" as const,
+        status: "ACTIVE",
         plannedSeconds: 1200,
         startsAt: new Date("2026-10-01T18:00:00Z"),
         endsAt: new Date("2026-10-01T18:20:00Z"),
         matchups: [
           {
-            base: { name: "Inflable 1", kind: "MACRO" as const, location: null },
+            base: { name: "Inflable 1", kind: "MACRO", location: null },
             teamA: { id: "team-a" },
             teamB: { id: "team-b" },
-            outcome: "A_WIN" as const,
+            outcome: "A_WIN",
           },
         ],
       },
@@ -68,7 +70,7 @@ function source(overrides: Partial<Parameters<typeof toShowcase>[0]> = {}) {
       {
         id: "an-1",
         message: "La rotación 2 arranca en 5 minutos",
-        level: "INFO" as const,
+        level: "INFO",
         createdAt: new Date("2026-10-01T18:15:00Z"),
       },
     ],
@@ -76,7 +78,7 @@ function source(overrides: Partial<Parameters<typeof toShowcase>[0]> = {}) {
       {
         id: "mk-1",
         title: "¿Quién gana el inflable?",
-        status: "OPEN" as const,
+        status: "OPEN",
         closesAt: null,
         winnerTeamId: null,
         options: ["team-a", "team-b"],
@@ -85,7 +87,7 @@ function source(overrides: Partial<Parameters<typeof toShowcase>[0]> = {}) {
       {
         id: "mk-2",
         title: "Borrador",
-        status: "DRAFT" as const,
+        status: "DRAFT",
         closesAt: null,
         winnerTeamId: null,
         options: ["team-a", "team-b"],
@@ -135,11 +137,11 @@ describe("vitrina", () => {
           ...current,
           matchups: [
             {
-              base: { name: "Base 3", kind: "NORMAL" as const, location: null },
+              base: { name: "Base 3", kind: "NORMAL", location: null },
               teamA: { id: "team-a" },
               teamB: { id: "team-b" },
-              outcome: "A_WIN" as const,
-              official: "B_WIN" as const,
+              outcome: "A_WIN",
+              official: "B_WIN",
             },
           ],
         },

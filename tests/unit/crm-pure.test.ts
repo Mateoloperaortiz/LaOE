@@ -27,7 +27,6 @@ import {
   TIMELINE_RULES,
   type TimelineEntry,
   type TimelineLabels,
-  type TimelineLookup,
 } from "@/modules/crm/domain/timeline-pure";
 import { BOOSTER_KINDS } from "@/modules/participation/gamification-types";
 import { normalizePhone } from "@/modules/people/domain/person-pure";
@@ -65,11 +64,9 @@ const lookup = {
 const person = { actorId: null, personId: "p" };
 
 /** La entrada que deja un evento: su payload pasa por el contrato y después por la regla de su tipo. */
-function summarizeEvent<Definition extends DomainEventDefinition>(
+function summarize<Definition extends DomainEventDefinition>(
   definition: Definition,
   payload: z.input<Definition["schema"]>,
-  labels: TimelineLabels,
-  lookup: TimelineLookup,
 ): TimelineEntry | null {
   const rule = TIMELINE_RULES.find((item) => item.definition.type === definition.type);
   return rule ? entryFor(rule, definition.schema.parse(payload), labels, lookup) : null;
@@ -77,23 +74,18 @@ function summarizeEvent<Definition extends DomainEventDefinition>(
 
 describe("línea de tiempo", () => {
   it("conserva una presencia parcial como tal en la historia de la persona", () => {
-    const entry = summarizeEvent(
-      checkinPartial,
-      {
-        personId: "parcial-sintetica",
-        occasionId: "asamblea-prueba",
-        occasionTitle: "Asamblea de prueba",
-        termId: "t1",
-        category: "OTHER",
-        kind: "ASSEMBLY",
-        points: 0,
-        source: "IMPORT",
-        attendanceExtent: "PARTIAL",
-        attendanceList: "FIRST",
-      },
-      labels,
-      lookup,
-    );
+    const entry = summarize(checkinPartial, {
+      personId: "parcial-sintetica",
+      occasionId: "asamblea-prueba",
+      occasionTitle: "Asamblea de prueba",
+      termId: "t1",
+      category: "OTHER",
+      kind: "ASSEMBLY",
+      points: 0,
+      source: "IMPORT",
+      attendanceExtent: "PARTIAL",
+      attendanceList: "FIRST",
+    });
     expect(entry).toMatchObject({
       personId: "parcial-sintetica",
       summary: "Asistió parcialmente a Asamblea de prueba",
@@ -103,12 +95,13 @@ describe("línea de tiempo", () => {
 
   it("traduce cada evento a su texto de T-458 con los nombres resueltos", () => {
     expect(
-      summarizeEvent(
-        membershipChanged,
-        { personId: "p", from: "ACTIVE", to: "ON_LEAVE", reason: "Semestre afuera", actorId: "a" },
-        labels,
-        lookup,
-      ),
+      summarize(membershipChanged, {
+        personId: "p",
+        from: "ACTIVE",
+        to: "ON_LEAVE",
+        reason: "Semestre afuera",
+        actorId: "a",
+      }),
     ).toMatchObject({
       kind: "MEMBERSHIP",
       actorId: "a",
@@ -119,61 +112,47 @@ describe("línea de tiempo", () => {
       }),
     });
     expect(
-      summarizeEvent(
-        membershipChanged,
-        { ...person, from: "ACTIVE", to: "INACTIVE", reason: null, endReason: "GRADUATION" },
-        labels,
-        lookup,
-      )?.summary,
+      summarize(membershipChanged, {
+        ...person,
+        from: "ACTIVE",
+        to: "INACTIVE",
+        reason: null,
+        endReason: "GRADUATION",
+      })?.summary,
     ).toBe(fillCopy(tList("T-458")[2], { motivo: "GRADUATION" }));
     // El alta la cuenta person.admitted: aquí no deja entrada.
     expect(
-      summarizeEvent(
-        membershipChanged,
-        { ...person, from: null, to: "ACTIVE", reason: null },
-        labels,
-        lookup,
-      ),
+      summarize(membershipChanged, { ...person, from: null, to: "ACTIVE", reason: null }),
     ).toBeNull();
     // Sin cargos registrados, la pertenencia se cuenta por su cargo principal.
     expect(
-      summarizeEvent(
-        committeeMembershipChanged,
-        {
-          ...person,
-          termId: "t1",
-          committees: [
-            { committeeId: "c1", roleCode: "GENERAL", transferredIn: false, roles: [] },
-            { committeeId: "c2", roleCode: "MIEMBRO", transferredIn: false, roles: [] },
-          ],
-        },
-        labels,
-        lookup,
-      )?.summary,
+      summarize(committeeMembershipChanged, {
+        ...person,
+        termId: "t1",
+        committees: [
+          { committeeId: "c1", roleCode: "GENERAL", transferredIn: false, roles: [] },
+          { committeeId: "c2", roleCode: "MIEMBRO", transferredIn: false, roles: [] },
+        ],
+      })?.summary,
     ).toBe(
       fillCopy(tList("T-458")[4], { término: "2026-2", comités: "A3 · General, PIXEL · Miembro" }),
     );
     expect(
-      summarizeEvent(
-        committeeMembershipChanged,
-        {
-          ...person,
-          termId: "t1",
-          committees: [
-            {
-              committeeId: "c1",
-              roleCode: "GENERAL",
-              transferredIn: false,
-              roles: [
-                { roleCode: "GENERAL", coDirector: true },
-                { roleCode: "LOGISTICA", coDirector: false },
-              ],
-            },
-          ],
-        },
-        labels,
-        lookup,
-      )?.summary,
+      summarize(committeeMembershipChanged, {
+        ...person,
+        termId: "t1",
+        committees: [
+          {
+            committeeId: "c1",
+            roleCode: "GENERAL",
+            transferredIn: false,
+            roles: [
+              { roleCode: "GENERAL", coDirector: true },
+              { roleCode: "LOGISTICA", coDirector: false },
+            ],
+          },
+        ],
+      })?.summary,
     ).toBe(
       fillCopy(tList("T-458")[4], {
         término: "2026-2",
@@ -181,43 +160,30 @@ describe("línea de tiempo", () => {
       }),
     );
     expect(
-      summarizeEvent(
-        committeeRemovalRequested,
-        { personId: "p", actorId: "a", committeeId: "c1", termId: "t1", reason: "No volvió" },
-        labels,
-        lookup,
-      ),
+      summarize(committeeRemovalRequested, {
+        personId: "p",
+        actorId: "a",
+        committeeId: "c1",
+        termId: "t1",
+        reason: "No volvió",
+      }),
     ).toMatchObject({
       kind: "COMMITTEES",
       summary: t("T-2171", { comité: "A3", motivo: "No volvió" }),
     });
     expect(
-      summarizeEvent(
-        appointmentChanged,
-        { ...person, action: "ADDED", kind: "VP_GH", termId: "t1" },
-        labels,
-        lookup,
-      )?.summary,
+      summarize(appointmentChanged, { ...person, action: "ADDED", kind: "VP_GH", termId: "t1" })
+        ?.summary,
     ).toBe(fillCopy(tList("T-458")[5], { cargo: "Vicepresidencia de GH", término: "2026-2" }));
     expect(
-      summarizeEvent(
-        consentChanged,
-        { ...person, purpose: "DIRECTORY_PHOTO", action: "REVOKED" },
-        labels,
-        lookup,
-      )?.summary,
-    ).toBe(fillCopy(tList("T-458")[8], { propósito: "Foto en el directorio" }));
-    expect(
-      summarizeEvent(personUpdated, { ...person, fields: ["phone", "program"] }, labels, lookup)
+      summarize(consentChanged, { ...person, purpose: "DIRECTORY_PHOTO", action: "REVOKED" })
         ?.summary,
-    ).toBe(fillCopy(tList("T-458")[9], { campos: "Celular, Programa" }));
+    ).toBe(fillCopy(tList("T-458")[8], { propósito: "Foto en el directorio" }));
+    expect(summarize(personUpdated, { ...person, fields: ["phone", "program"] })?.summary).toBe(
+      fillCopy(tList("T-458")[9], { campos: "Celular, Programa" }),
+    );
     expect(
-      summarizeEvent(
-        permissionGranted,
-        { ...person, code: "ADMIN", committeeId: null },
-        labels,
-        lookup,
-      ),
+      summarize(permissionGranted, { ...person, code: "ADMIN", committeeId: null }),
     ).toMatchObject({
       kind: "PERMISSION",
       summary: fillCopy(tList("T-458")[14], { permiso: "ADMIN" }),
@@ -226,30 +192,23 @@ describe("línea de tiempo", () => {
   });
 
   it("un evento sin regla no deja rastro, y uno sin persona ni organización tampoco", () => {
-    expect(summarizeEvent(mediaProcess, { assetId: "x" }, labels, lookup)).toBeNull();
+    expect(summarize(mediaProcess, { assetId: "x" })).toBeNull();
     expect(
-      summarizeEvent(
-        submissionReceived,
-        {
-          actorId: null,
-          submissionId: "s1",
-          formId: "f1",
-          formTitle: "Contacto",
-          formSlug: "contacto",
-          personId: null,
-          email: "alguien@example.com",
-          actions: {},
-        },
-        labels,
-        lookup,
-      ),
+      summarize(submissionReceived, {
+        actorId: null,
+        submissionId: "s1",
+        formId: "f1",
+        formTitle: "Contacto",
+        formSlug: "contacto",
+        personId: null,
+        email: "alguien@example.com",
+        actions: {},
+      }),
     ).toBeNull();
   });
 
   it("un payload que no cumple el contrato no se cuenta a medias: falla", () => {
-    expect(() =>
-      summarizeEvent(personUpdated, { personId: "p" } as never, labels, lookup),
-    ).toThrow();
+    expect(() => summarize(personUpdated, { personId: "p" } as never)).toThrow();
   });
 
   it("cada tipo de evento tiene una sola regla", () => {
@@ -262,20 +221,15 @@ describe("línea de tiempo", () => {
 
   it("la tarjeta de una organización entra a la línea de tiempo de la organización", () => {
     expect(
-      summarizeEvent(
-        cardCreated,
-        {
-          actorId: "a",
-          cardId: "k1",
-          pipelineId: "pl1",
-          pipelineName: "Aliados",
-          stageName: "Contacto",
-          personId: null,
-          organizationId: "o1",
-        },
-        labels,
-        lookup,
-      ),
+      summarize(cardCreated, {
+        actorId: "a",
+        cardId: "k1",
+        pipelineId: "pl1",
+        pipelineName: "Aliados",
+        stageName: "Contacto",
+        personId: null,
+        organizationId: "o1",
+      }),
     ).toMatchObject({ personId: null, organizationId: "o1", kind: "PIPELINE" });
   });
 
@@ -289,38 +243,27 @@ describe("línea de tiempo", () => {
       email: "p@example.com",
       firstName: "Ana",
     };
-    const withoutReason = summarizeEvent(
-      requestDecided,
-      { ...base, status: "APPROVED", reason: null },
-      labels,
-      lookup,
-    );
-    const withReason = summarizeEvent(
-      requestDecided,
-      { ...base, status: "REJECTED", reason: "Fuera de plazo" },
-      labels,
-      lookup,
-    );
+    const withoutReason = summarize(requestDecided, { ...base, status: "APPROVED", reason: null });
+    const withReason = summarize(requestDecided, {
+      ...base,
+      status: "REJECTED",
+      reason: "Fuera de plazo",
+    });
     expect(withoutReason?.summary.endsWith(":")).toBe(false);
     expect(withReason?.summary).toContain("Fuera de plazo");
     expect(withoutReason?.metadata).toMatchObject({ status: "APPROVED", requestId: "r1" });
   });
 
   it("un Sudoku acreditado entra como participación con su dificultad y su modo (ADR-078)", () => {
-    const entry = summarizeEvent(
-      sudokuCompleted,
-      {
-        personId: "p",
-        termId: "t1",
-        runId: "r1",
-        day: "2026-09-19",
-        difficulty: "HARD",
-        assisted: false,
-        points: 6,
-      },
-      labels,
-      lookup,
-    );
+    const entry = summarize(sudokuCompleted, {
+      personId: "p",
+      termId: "t1",
+      runId: "r1",
+      day: "2026-09-19",
+      difficulty: "HARD",
+      assisted: false,
+      points: 6,
+    });
     expect(entry).toMatchObject({
       kind: "PARTICIPATION",
       summary: fillCopy(tList("T-667")[13], { fecha: "2026-09-19", n: 6 }),
@@ -361,66 +304,57 @@ describe("línea de tiempo de permanencia (fase 4)", () => {
   it("traduce evaluaciones, puntajes, créditos, grupos y decisiones con los textos de T-832", () => {
     const evaluation = { ...person, termId: "t1", groupId: "g1", kind: "GAP" };
     expect(
-      summarizeEvent(
-        evaluationRecorded,
-        {
-          ...evaluation,
-          groupName: "GAP Días EAFIT",
-          evaluation: "GOOD",
-          evaluatorName: "Miguel",
-          note: "",
-        },
-        labels,
-        lookup,
-      ),
+      summarize(evaluationRecorded, {
+        ...evaluation,
+        groupName: "GAP Días EAFIT",
+        evaluation: "GOOD",
+        evaluatorName: "Miguel",
+        note: "",
+      }),
     ).toMatchObject({
       kind: "PERMANENCE",
       summary: fillCopy(tList("T-832")[0], { grupo: "GAP Días EAFIT", evaluador: "Miguel" }),
     });
     // La importación histórica no sabe quién evaluó: se cuenta como GH.
     expect(
-      summarizeEvent(
-        evaluationRecorded,
-        { ...evaluation, groupName: "GT", evaluation: "INSUFFICIENT", note: "No fue" },
-        labels,
-        lookup,
-      )?.summary,
+      summarize(evaluationRecorded, {
+        ...evaluation,
+        groupName: "GT",
+        evaluation: "INSUFFICIENT",
+        note: "No fue",
+      })?.summary,
     ).toBe(fillCopy(tList("T-832")[1], { grupo: "GT", evaluador: "GH", nota: "No fue" }));
     const score = { ...person, termId: "t1", ruleId: "r1" };
     expect(
-      summarizeEvent(
-        leaderScoreRecorded,
-        {
-          ...score,
-          committeeId: "c1",
-          criterion: "Convivencia",
-          value: 3,
-          weight: 5,
-          note: "Llegó tarde",
-        },
-        labels,
-        lookup,
-      )?.summary,
+      summarize(leaderScoreRecorded, {
+        ...score,
+        committeeId: "c1",
+        criterion: "Convivencia",
+        value: 3,
+        weight: 5,
+        note: "Llegó tarde",
+      })?.summary,
     ).toBe(
       `${fillCopy(tList("T-832")[2], { criterio: "Convivencia", comité: "A3", valor: 3, peso: 5 })}: Llegó tarde`,
     );
     expect(
-      summarizeEvent(
-        manualCreditGranted,
-        { ...score, criterion: "Extra", value: 4, weight: 5, reason: "Apoyo" },
-        labels,
-        lookup,
-      )?.summary,
+      summarize(manualCreditGranted, {
+        ...score,
+        criterion: "Extra",
+        value: 4,
+        weight: 5,
+        reason: "Apoyo",
+      })?.summary,
     ).toBe(fillCopy(tList("T-832")[3], { criterio: "Extra", valor: 4, motivo: "Apoyo" }));
     // Condición del semestre (ADR-056): marcada o retirada, con el término y el motivo.
     const condition = { personId: "p", termId: "t1", committeeId: null, reportAsVeteran: false };
     expect(
-      summarizeEvent(
-        membershipTermChanged,
-        { ...condition, probation: true, reason: "Roster mal cargado", actorId: "a" },
-        labels,
-        lookup,
-      ),
+      summarize(membershipTermChanged, {
+        ...condition,
+        probation: true,
+        reason: "Roster mal cargado",
+        actorId: "a",
+      }),
     ).toMatchObject({
       kind: "PERMANENCE",
       actorId: "a",
@@ -428,28 +362,31 @@ describe("línea de tiempo de permanencia (fase 4)", () => {
       metadata: { event: "membership-term.changed", termId: "t1", probation: true },
     });
     expect(
-      summarizeEvent(
-        membershipTermChanged,
-        { ...condition, actorId: null, probation: false, reason: "" },
-        labels,
-        lookup,
-      )?.summary,
+      summarize(membershipTermChanged, {
+        ...condition,
+        actorId: null,
+        probation: false,
+        reason: "",
+      })?.summary,
     ).toBe(fillCopy(tList("T-832")[8], { término: "2026-2", motivo: "—" }));
     expect(
-      summarizeEvent(
-        workGroupMembershipChanged,
-        { ...person, termId: "t1", groupId: "g1", groupName: "CGH", kind: "CGH", change: "LEFT" },
-        labels,
-        lookup,
-      )?.summary,
+      summarize(workGroupMembershipChanged, {
+        ...person,
+        termId: "t1",
+        groupId: "g1",
+        groupName: "CGH",
+        kind: "CGH",
+        change: "LEFT",
+      })?.summary,
     ).toBe(fillCopy(tList("T-832")[5], { grupo: "CGH" }));
     expect(
-      summarizeEvent(
-        permanenceDecided,
-        { ...person, termId: "t1", committeeId: "c1", decision: "PROBATION", reason: "" },
-        labels,
-        lookup,
-      )?.summary,
+      summarize(permanenceDecided, {
+        ...person,
+        termId: "t1",
+        committeeId: "c1",
+        decision: "PROBATION",
+        reason: "",
+      })?.summary,
     ).toBe(fillCopy(tList("T-832")[6], { término: "2026-2", decisión: "Periodo de prueba (A3)" }));
   });
 });

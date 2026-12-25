@@ -15,7 +15,7 @@ import {
 } from "@/shared/adapters/google-wallet";
 import credentials from "../fixtures/wallet/toy-credentials.json";
 
-const { env } = vi.hoisted(() => ({ env: {} as Partial<Env> }));
+const env = vi.hoisted((): Partial<Env> => ({}));
 vi.mock("@/env", () => ({ getEnv: () => env }));
 
 function decode(token: string): { header: unknown; claims: Record<string, unknown> } {
@@ -188,7 +188,7 @@ describe("adaptador Google Wallet", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-09-07T00:00:00Z"));
     const requests: { url: string; init: RequestInit }[] = [];
-    const fake = vi.fn(async (url: string, init: RequestInit) => {
+    setGoogleWalletTransportForTests(async (url, init) => {
       requests.push({ url, init });
       if (url === "https://oauth2.googleapis.com/token") {
         const params = new URLSearchParams(String(init.body));
@@ -207,7 +207,6 @@ describe("adaptador Google Wallet", () => {
       expect(init.redirect).toBe("error");
       return Response.json({ id: "1234567890.persona" });
     });
-    setGoogleWalletTransportForTests(fake);
     await Promise.all([
       googleWalletRequest("GET", "/genericClass/1234567890.test"),
       googleWalletRequest("PUT", "genericObject/1234567890.persona", { state: "ACTIVE" }),
@@ -225,14 +224,13 @@ describe("adaptador Google Wallet", () => {
 
   it("devuelve estado HTTP sin filtrar cuerpos sensibles y limpia token ante 401", async () => {
     let oauthCount = 0;
-    const fake = vi.fn(async (url: string) => {
+    setGoogleWalletTransportForTests(async (url) => {
       if (url === "https://oauth2.googleapis.com/token") {
         oauthCount++;
         return Response.json({ access_token: "oauth-test", expires_in: 3600 });
       }
       return Response.json({ error: "datos-personales" }, { status: 401 });
     });
-    setGoogleWalletTransportForTests(fake);
     expect(await googleWalletRequest("GET", "genericObject/1234567890.persona")).toEqual({
       status: 401,
       body: null,
@@ -273,7 +271,7 @@ describe("adaptador Google Wallet", () => {
       return controller.signal;
     });
     setGoogleWalletTransportForTests(
-      async (_url, init) =>
+      (_url, init) =>
         new Promise<Response>((_resolve, reject) => {
           init.signal?.addEventListener("abort", () => reject(new Error("secreto")), {
             once: true,

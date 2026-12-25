@@ -1,7 +1,24 @@
 import { readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { NOTIFICATION_MAX_RECIPIENTS, notificationRequested } from "@/domain-events/comms";
+import { announcementPushRequested } from "@/domain-events/content";
+import { callOpened, cardCreated } from "@/domain-events/crm";
 import { type DomainEventDefinition, defineEvent, eventOf } from "@/domain-events/define";
+import { submissionReceived } from "@/domain-events/forms";
+import { permissionGranted } from "@/domain-events/identity";
+import {
+  badgeUnlocked,
+  challengePublished,
+  challengeRewardReversed,
+  checkinPartial,
+} from "@/domain-events/participation";
+import {
+  evaluationRecorded,
+  permanenceDecided,
+  permanenceRecompute,
+} from "@/domain-events/permanence";
+import { walletReconcile } from "@/domain-events/wallet";
 import { getHandlers, onEvent, onEvents, resetHandlersForTests } from "@/jobs/registry";
 import { sourceFiles } from "../helpers/ratchet";
 
@@ -91,7 +108,6 @@ describe("eventOf, onEvent y onEvents", () => {
 
 describe("contratos de participation y de comms", () => {
   it("una lista nueva conserva el hecho de asistencia parcial sin mandar el evento a dead letter", async () => {
-    const { checkinPartial } = await import("@/domain-events/participation");
     const payload = {
       occasionId: "o1",
       occasionTitle: "Asamblea sintética",
@@ -112,8 +128,7 @@ describe("contratos de participation y de comms", () => {
     expect(seen).toEqual([payload]);
   });
 
-  it("un logro puede no tener término ni traer booster", async () => {
-    const { badgeUnlocked } = await import("@/domain-events/participation");
+  it("un logro puede no tener término ni traer booster", () => {
     const base = {
       achievementId: "a1",
       personId: "p1",
@@ -131,8 +146,7 @@ describe("contratos de participation y de comms", () => {
     expect(() => badgeUnlocked.schema.parse(base)).toThrow();
   });
 
-  it("un premio revertido viene de una entrega o de un check-in, y el otro va en null", async () => {
-    const { challengeRewardReversed } = await import("@/domain-events/participation");
+  it("un premio revertido viene de una entrega o de un check-in, y el otro va en null", () => {
     const base = { personId: "p1", termId: "t1", rewardId: "r1" };
     expect(() =>
       challengeRewardReversed.schema.parse({ ...base, participationId: "x", checkInId: null }),
@@ -143,8 +157,7 @@ describe("contratos de participation y de comms", () => {
     expect(() => challengeRewardReversed.schema.parse(base)).toThrow();
   });
 
-  it("la audiencia de un reto viaja como texto: un valor nuevo no manda el evento a dead letter", async () => {
-    const { challengePublished } = await import("@/domain-events/participation");
+  it("la audiencia de un reto viaja como texto: un valor nuevo no manda el evento a dead letter", () => {
     expect(() =>
       challengePublished.schema.parse({
         challengeId: "c1",
@@ -159,10 +172,7 @@ describe("contratos de participation y de comms", () => {
     ).not.toThrow();
   });
 
-  it("el pedido de notificación es de comms: su tipo sí es un enumerado y el tope es compartido", async () => {
-    const { notificationRequested, NOTIFICATION_MAX_RECIPIENTS } = await import(
-      "@/domain-events/comms"
-    );
+  it("el pedido de notificación es de comms: su tipo sí es un enumerado y el tope es compartido", () => {
     const request = {
       kind: "REMINDER",
       recipients: [{ personId: "p1" }],
@@ -178,8 +188,7 @@ describe("contratos de participation y de comms", () => {
     expect(() => notificationRequested.schema.parse({ ...request, recipients: tooMany })).toThrow();
   });
 
-  it("el vencimiento de un pedido de notificación es opcional, y si viene es un instante ISO en UTC", async () => {
-    const { notificationRequested } = await import("@/domain-events/comms");
+  it("el vencimiento de un pedido de notificación es opcional, y si viene es un instante ISO en UTC", () => {
     const request = {
       kind: "REMINDER",
       recipients: [{ personId: "p1" }],
@@ -207,8 +216,7 @@ describe("contratos de participation y de comms", () => {
 });
 
 describe("contratos de permanence", () => {
-  it("el recálculo es de un término y, si viene, de una sola persona", async () => {
-    const { permanenceRecompute } = await import("@/domain-events/permanence");
+  it("el recálculo es de un término y, si viene, de una sola persona", () => {
     expect(permanenceRecompute.schema.parse({ termId: "t1" })).toEqual({ termId: "t1" });
     expect(permanenceRecompute.schema.parse({ termId: "t1", personId: "p1" })).toEqual({
       termId: "t1",
@@ -217,8 +225,7 @@ describe("contratos de permanence", () => {
     expect(() => permanenceRecompute.schema.parse({ personId: "p1" })).toThrow();
   });
 
-  it("la decisión por persona no tiene comité y la puede tomar el sistema", async () => {
-    const { permanenceDecided } = await import("@/domain-events/permanence");
+  it("la decisión por persona no tiene comité y la puede tomar el sistema", () => {
     const row = {
       actorId: null,
       personId: "p1",
@@ -235,8 +242,7 @@ describe("contratos de permanence", () => {
     expect(() => permanenceDecided.schema.parse(incomplete)).toThrow();
   });
 
-  it("la importación histórica registra una evaluación sin saber quién evaluó", async () => {
-    const { evaluationRecorded } = await import("@/domain-events/permanence");
+  it("la importación histórica registra una evaluación sin saber quién evaluó", () => {
     expect(() =>
       evaluationRecorded.schema.parse({
         actorId: "admin",
@@ -253,16 +259,14 @@ describe("contratos de permanence", () => {
 });
 
 describe("contratos de crm, identity, content, forms, wallet, comms y system", () => {
-  it("el programado de la billetera llega sin cursor y su payload de scheduler se descarta", async () => {
-    const { walletReconcile } = await import("@/domain-events/wallet");
+  it("el programado de la billetera llega sin cursor y su payload de scheduler se descarta", () => {
     expect(
       walletReconcile.schema.parse({ scheduled: "wallet", at: "2026-09-20T05:05:00.000Z" }),
     ).toEqual({});
     expect(walletReconcile.schema.parse({ cursor: "pase-100" })).toEqual({ cursor: "pase-100" });
   });
 
-  it("una tarjeta es de una persona o de una organización", async () => {
-    const { cardCreated } = await import("@/domain-events/crm");
+  it("una tarjeta es de una persona o de una organización", () => {
     const base = {
       actorId: "admin",
       cardId: "c1",
@@ -279,8 +283,7 @@ describe("contratos de crm, identity, content, forms, wallet, comms y system", (
     expect(() => cardCreated.schema.parse(base)).toThrow();
   });
 
-  it("una respuesta puede venir de alguien sin sesión y deja pasar las acciones que no conoce", async () => {
-    const { submissionReceived } = await import("@/domain-events/forms");
+  it("una respuesta puede venir de alguien sin sesión y deja pasar las acciones que no conoce", () => {
     const parsed = submissionReceived.schema.parse({
       actorId: null,
       submissionId: "s1",
@@ -294,8 +297,7 @@ describe("contratos de crm, identity, content, forms, wallet, comms y system", (
     expect(parsed.actions).toMatchObject({ editionId: "e1", tagIds: ["t1"] });
   });
 
-  it("el primer ADMIN lo otorga el sistema y un permiso global no tiene comité", async () => {
-    const { permissionGranted } = await import("@/domain-events/identity");
+  it("el primer ADMIN lo otorga el sistema y un permiso global no tiene comité", () => {
     expect(() =>
       permissionGranted.schema.parse({
         actorId: null,
@@ -306,9 +308,7 @@ describe("contratos de crm, identity, content, forms, wallet, comms y system", (
     ).not.toThrow();
   });
 
-  it("una convocatoria puede no tener cupo y un anuncio puede no tener comité", async () => {
-    const { callOpened } = await import("@/domain-events/crm");
-    const { announcementPushRequested } = await import("@/domain-events/content");
+  it("una convocatoria puede no tener cupo y un anuncio puede no tener comité", () => {
     expect(() =>
       callOpened.schema.parse({
         callId: "c1",

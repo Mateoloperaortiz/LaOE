@@ -178,9 +178,8 @@ describe("buscador de la paleta ⌘K", () => {
     expect(crm.searchOrganizations).toHaveBeenCalledWith("persona");
   });
 
-  // El subtítulo sale de la casa en el JSON de la paleta: la etiqueta del tipo es la pieza de T-949
-  // de su posición, y un tipo sin etiqueta sale tal cual (DT-011; ese respaldo espera la decisión
-  // abierta 75).
+  // La etiqueta del tipo es la pieza de T-949 de su posición. El respaldo de un tipo sin etiqueta espera
+  // la decisión abierta 75.
   it("una organización lleva de subtítulo la etiqueta de su tipo y sus contactos, y un tipo sin etiqueta sale tal cual", async () => {
     identity.getActor.mockResolvedValue({ isAdmin: true, permissions: [{ code: "ADMIN" }] });
     people.searchPeople.mockResolvedValue([]);

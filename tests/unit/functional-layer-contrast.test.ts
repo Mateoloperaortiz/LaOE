@@ -21,8 +21,8 @@ function block(selector: string): string {
 
 function declarations(body: string): Map<string, string> {
   const out = new Map<string, string>();
-  for (const match of body.matchAll(/--([a-z0-9-]+):\s*([^;]+);/gi)) {
-    out.set(match[1] as string, (match[2] as string).trim());
+  for (const [, name = "", value = ""] of body.matchAll(/--([a-z0-9-]+):\s*([^;]+);/gi)) {
+    out.set(name, value.trim());
   }
   return out;
 }
@@ -31,7 +31,8 @@ function property(body: string, name: string): string | undefined {
   return new RegExp(`(?:^|[\\s;{])${name}:\\s*([^;]+);`).exec(body)?.[1]?.trim();
 }
 
-const palette = declarations(block("@theme {"));
+const base = declarations(block("@theme {"));
+const desk = declarations(block('[data-densidad="escritorio"] {'));
 const light = declarations(block(":root {"));
 const darkPreference = declarations(block(':root:not([data-theme="light"]) {'));
 const darkChosen = declarations(block(':root[data-theme="dark"] {'));
@@ -39,10 +40,9 @@ const darkChosen = declarations(block(':root[data-theme="dark"] {'));
 function resolve(theme: Map<string, string>, name: string): string {
   const raw = theme.get(name);
   if (!raw) throw new Error(`--${name} no está definido en el tema`);
-  const hex = /^#[0-9a-f]{6}$/i.exec(raw);
-  if (hex) return raw.toLowerCase();
+  if (/^#[0-9a-f]{6}$/i.test(raw)) return raw.toLowerCase();
   const reference = /^var\(--color-(oe-[a-z-]+)\)$/.exec(raw);
-  const value = reference ? palette.get(`color-${reference[1]}`) : undefined;
+  const value = reference ? base.get(`color-${reference[1]}`) : undefined;
   if (!value) throw new Error(`--${name} no se reduce a un color fijo: ${raw}`);
   return value.toLowerCase();
 }
@@ -54,8 +54,8 @@ function luminance(hex: string): number {
 }
 
 function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
-  return (hi + 0.05) / (lo + 0.05);
+  const luminances = [luminance(a), luminance(b)];
+  return (Math.max(...luminances) + 0.05) / (Math.min(...luminances) + 0.05);
 }
 
 // Los tonos del degradado del fondo: los dos extremos y los del medio, en las dos áreas (ADR-163).
@@ -69,7 +69,7 @@ const GRADIENT = [
 ];
 
 // Cada texto de la capa funcional con el fondo sobre el que va (Banner, Badge, Button, Chip, Surface).
-const PAIRS: Array<[texto: string, fondo: string]> = [
+const PAIRS: Array<[text: string, background: string]> = [
   ["tinta", "superficie"],
   ["titulo", "superficie"],
   ["enlace", "superficie"],
@@ -197,8 +197,6 @@ describe("contraste de la capa funcional (ADR-158 regla 8 y ADR-163 regla 11)", 
 });
 
 describe("densidad de escritorio de la Operación (ADR-161 y ADR-163)", () => {
-  const desk = declarations(block('[data-densidad="escritorio"] {'));
-  const base = declarations(block("@theme {"));
   const SCALE = ["pantalla", "seccion", "cuerpo", "secundario", "etiqueta"];
 
   it("Mi OE conserva la escala de ADR-158", () => {
@@ -269,9 +267,6 @@ describe("densidad de escritorio de la Operación (ADR-161 y ADR-163)", () => {
 });
 
 describe("campos de formulario (ADR-163 regla 6, R6-B)", () => {
-  const desk = declarations(block('[data-densidad="escritorio"] {'));
-  const base = declarations(block("@theme {"));
-
   it("en Mi OE el campo es una superficie con sombra y en la Operación lleva la línea", () => {
     expect([light.get("campo-borde"), light.get("campo-sombra")]).toEqual([
       "transparent",

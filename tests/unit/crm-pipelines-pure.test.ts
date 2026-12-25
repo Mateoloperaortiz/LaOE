@@ -58,9 +58,7 @@ describe("solicitudes", () => {
     ).toMatchObject({ memorialConsent: true, contactConsent: false });
     const nothing = transferPayloadSchema.safeParse({ reason: "Cambio de aires" });
     expect(nothing.success).toBe(false);
-    if (!nothing.success) {
-      expect(nothing.error.issues[0]?.message).toBe("T-887");
-    }
+    expect(nothing.error?.issues[0]?.message).toBe("T-887");
     expect(
       transferPayloadSchema.safeParse({
         reason: "Cambio",

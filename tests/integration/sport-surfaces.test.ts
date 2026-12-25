@@ -45,7 +45,9 @@ async function fixture() {
     });
   await change("follow", 0);
   await change("claim", 0);
-  return { actor, id, change };
+  const registerAndroid = () =>
+    registerSportSurface(actor, { matchId: id, kind: "android", token: "sintetico:test-android" });
+  return { actor, id, change, registerAndroid };
 }
 beforeEach(async () => {
   await truncateAll();
@@ -92,12 +94,8 @@ it("ActivityKit pasa de un único inicio a actualizaciones, recupera un cambio p
 });
 
 it("un resultado posterior sin transmisión no genera un aviso Android; dejar de seguir retira su token", async () => {
-  const { actor, id, change } = await fixture();
-  await registerSportSurface(actor, {
-    matchId: id,
-    kind: "android",
-    token: "sintetico:test-android",
-  });
+  const { id, change, registerAndroid } = await fixture();
+  await registerAndroid();
   await change("finish", 1);
   await deliverSportSurfaces(id, new Date());
   expect(transport).not.toHaveBeenCalled();
@@ -105,12 +103,8 @@ it("un resultado posterior sin transmisión no genera un aviso Android; dejar de
   expect(await getDb().select().from(sportSurfaceDevice)).toHaveLength(0);
 });
 it("un token de Android solo recibe la revisión nueva mientras la sesión siga vigente", async () => {
-  const { actor, id, change } = await fixture();
-  await registerSportSurface(actor, {
-    matchId: id,
-    kind: "android",
-    token: "sintetico:test-android",
-  });
+  const { actor, id, change, registerAndroid } = await fixture();
+  await registerAndroid();
   await change("start", 1);
   await deliverSportSurfaces(id, new Date());
   await deliverSportSurfaces(id, new Date());
@@ -125,12 +119,8 @@ it("un token de Android solo recibe la revisión nueva mientras la sesión siga 
 });
 
 it("retiene un envío a una sesión revocada aunque su fecha de vencimiento aún sea futura", async () => {
-  const { actor, id, change } = await fixture();
-  await registerSportSurface(actor, {
-    matchId: id,
-    kind: "android",
-    token: "sintetico:test-android",
-  });
+  const { actor, id, change, registerAndroid } = await fixture();
+  await registerAndroid();
   await change("start", 1);
   await getDb()
     .update(person)

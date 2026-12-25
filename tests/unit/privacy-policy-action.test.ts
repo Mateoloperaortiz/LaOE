@@ -47,8 +47,7 @@ function actor(overrides: Partial<Actor> = {}): Actor {
   };
 }
 function save(version: string) {
-  const form = formData({ version });
-  return savePrivacyPolicyVersionAction(initial, form);
+  return savePrivacyPolicyVersionAction(initial, formData({ version }));
 }
 
 beforeEach(() => {

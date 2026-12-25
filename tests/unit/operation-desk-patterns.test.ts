@@ -5,6 +5,7 @@ import {
   labelFromTitle,
   MAX_FAVORITES,
   MAX_RECENTS,
+  type PinnedPage,
   parsePinned,
   pinnableHref,
   resolvePageLabel,
@@ -154,7 +155,7 @@ describe("Favoritos y Recientes (regla 3)", () => {
   });
 
   it("una visita sube a la primera fila de recientes sin repetirse", () => {
-    let recents = [] as { href: string; label: string }[];
+    let recents: PinnedPage[] = [];
     for (const href of [
       "/admin/a",
       "/admin/b",

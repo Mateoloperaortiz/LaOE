@@ -4,13 +4,13 @@ import { schemaTables, tableNamesWritten } from "../../scripts/lib/test-suite-me
 import { sourceFiles } from "../helpers/ratchet";
 
 // El vaciado de la base de pruebas saca su lista de tablas de PostgreSQL (ADR-124). Una tabla
-// escrita a mano en su archivo funcionaría igual y ninguna prueba de conducta lo notaría, hasta que
-// la lista se desfasara como la de antes: por eso esta prueba lee el código.
+// escrita a mano en su archivo funcionaría igual y ninguna prueba de conducta lo notaría hasta que la
+// lista se desfasara: por eso esta prueba lee el código.
 
 const EMPTYING = "tests/integration/db.ts";
 
 // Los únicos nombres que el archivo puede traer: los catálogos que llenan las migraciones, que no se
-// pueden deducir (spec #244). Las migraciones también llenan `page` y `event`, y esas se vacían.
+// pueden deducir. Las migraciones también llenan `page` y `event`, y esas se vacían.
 const CATALOGS = [
   "app_config",
   "badge_definition",

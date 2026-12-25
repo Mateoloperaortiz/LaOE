@@ -43,7 +43,7 @@ const state = (
 
 describe("constancia presencial por semana", () => {
   it("una asistencia parcial no completa la semana ni entrega el bono presencial", () => {
-    const partial = { ...occasion("2026-09-15"), attendanceExtent: "PARTIAL" as const };
+    const partial = occasion("2026-09-15", { attendanceExtent: "PARTIAL" });
     const result = state([occasion("2026-09-08"), partial, occasion("2026-09-22")]);
     expect(result.weeks.slice(0, 3).map((week) => [week.status, week.streak, week.bonus])).toEqual([
       ["COMPLETED", 1, 0],
@@ -216,8 +216,8 @@ describe("constancia presencial por semana", () => {
 
   it("el corte civil es el lunes a medianoche de Colombia y el semestre empieza en cero", () => {
     const result = state([
-      { ...occasion("2026-09-14"), startsAt: new Date("2026-09-14T04:59:59Z") },
-      { ...occasion("2026-09-14"), startsAt: new Date("2026-09-14T05:00:00Z") },
+      occasion("2026-09-14", { startsAt: new Date("2026-09-14T04:59:59Z") }),
+      occasion("2026-09-14", { startsAt: new Date("2026-09-14T05:00:00Z") }),
     ]);
     expect(result.weeks.slice(0, 2).map((week) => week.streak)).toEqual([1, 2]);
     expect(
@@ -228,14 +228,8 @@ describe("constancia presencial por semana", () => {
   });
 
   it("la escala tiene techo cinco y entrega cincuenta puntos en doce semanas", () => {
-    expect(Array.from({ length: 12 }, (_, index) => presenceBonusFor(index + 1))).toEqual([
-      0, 2, 3, 5, 5, 5, 5, 5, 5, 5, 5, 5,
-    ]);
-    expect(
-      Array.from({ length: 12 }, (_, index) => presenceBonusFor(index + 1)).reduce(
-        (sum, points) => sum + points,
-        0,
-      ),
-    ).toBe(50);
+    const bonuses = Array.from({ length: 12 }, (_, index) => presenceBonusFor(index + 1));
+    expect(bonuses).toEqual([0, 2, 3, 5, 5, 5, 5, 5, 5, 5, 5, 5]);
+    expect(bonuses.reduce((sum, points) => sum + points, 0)).toBe(50);
   });
 });

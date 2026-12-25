@@ -1,10 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// La pantalla de error de cada área (ADR-122). Las unitarias no montan componentes: se lee que cada
-// área tenga su límite de error y que los tres pinten la misma pantalla, con un solo texto, y las
-// dos áreas con un solo contenedor (DT-337, inciso c; ADR-123). Que la navegación del área se
-// conserve lo comprueba `tests/e2e/area-error.spec.ts`.
+// La pantalla de error de cada área (ADR-122, ADR-123). Las unitarias no montan componentes: se lee
+// el código. Que la navegación del área se conserve lo comprueba `tests/e2e/area-error.spec.ts`.
 
 const SCREEN = "src/shared/ui/ErrorScreen.tsx";
 const ROOT = "src/app/error.tsx";
@@ -26,7 +24,7 @@ describe("pantalla de error por área", () => {
     for (const path of AREAS) {
       const source = readFileSync(path, "utf8");
       expect(source, path).toContain('import { AreaErrorScreen } from "@/shared/ui/ErrorScreen";');
-      // El área solo elige el tamaño del botón (R6-C): `area="operation"` en /admin.
+      // El área solo elige el tamaño del botón : `area="operation"` en /admin.
       expect(source, path).toMatch(/<AreaErrorScreen reset=\{reset\}( area="operation")? \/>/);
       expect(source, path).not.toMatch(/\bt\(/);
     }

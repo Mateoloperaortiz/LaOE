@@ -59,12 +59,12 @@ describe("códigos y hashes", () => {
     expect(generateCode("123456")).toBe("123456");
   });
   it("el hash depende del secreto, el correo y el código", () => {
-    const a = hashCode("s", "a@eafit.edu.co", "111111");
-    expect(a).toBe(hashCode("s", "a@eafit.edu.co", "111111"));
-    expect(a).not.toBe(hashCode("t", "a@eafit.edu.co", "111111"));
-    expect(a).not.toBe(hashCode("s", "b@eafit.edu.co", "111111"));
-    expect(codeMatches(a, "s", "a@eafit.edu.co", "111111")).toBe(true);
-    expect(codeMatches(a, "s", "a@eafit.edu.co", "111112")).toBe(false);
+    const hash = hashCode("s", "a@eafit.edu.co", "111111");
+    expect(hash).toBe(hashCode("s", "a@eafit.edu.co", "111111"));
+    expect(hash).not.toBe(hashCode("t", "a@eafit.edu.co", "111111"));
+    expect(hash).not.toBe(hashCode("s", "b@eafit.edu.co", "111111"));
+    expect(codeMatches(hash, "s", "a@eafit.edu.co", "111111")).toBe(true);
+    expect(codeMatches(hash, "s", "a@eafit.edu.co", "111112")).toBe(false);
   });
   it("el hash señuelo tiene la forma de un SHA-256, cambia cada vez y ningún código lo cumple", () => {
     const decoy = decoyCodeHash();
@@ -235,19 +235,19 @@ describe("personAttemptKey", () => {
 });
 
 describe("emailLogDigest (ADR-114, regla 5)", () => {
-  const PASSWORD = "clave-sintetica-de-prueba-0123456789abcdef";
+  const SERVER_SECRET = "clave-sintetica-de-prueba-0123456789abcdef";
   const EMAIL = "ana.prueba@eafit.edu.co";
 
   it("da el mismo resumen para el mismo correo, se escriba como se escriba", () => {
-    const digest = emailLogDigest(PASSWORD, EMAIL);
+    const digest = emailLogDigest(SERVER_SECRET, EMAIL);
 
     for (const written of [EMAIL, "Ana.Prueba@EAFIT.edu.co", `  ${EMAIL}\n`, EMAIL.toUpperCase()]) {
-      expect(emailLogDigest(PASSWORD, written)).toBe(digest);
+      expect(emailLogDigest(SERVER_SECRET, written)).toBe(digest);
     }
   });
 
   it("es corto, en hexadecimal, y no deja ver ninguna parte del correo", () => {
-    const digest = emailLogDigest(PASSWORD, EMAIL);
+    const digest = emailLogDigest(SERVER_SECRET, EMAIL);
 
     expect(digest).toMatch(/^[0-9a-f]{16}$/);
     for (const part of ["ana", "prueba", "eafit", "@"]) {
@@ -258,7 +258,7 @@ describe("emailLogDigest (ADR-114, regla 5)", () => {
   it("distingue correos: dos distintos no comparten resumen", () => {
     const digests = new Set(
       [EMAIL, "ana.prueba@eafit.edu.com", "ana.pruebas@eafit.edu.co", "ana@eafit.edu.co", ""].map(
-        (mail) => emailLogDigest(PASSWORD, mail),
+        (mail) => emailLogDigest(SERVER_SECRET, mail),
       ),
     );
 
@@ -266,29 +266,31 @@ describe("emailLogDigest (ADR-114, regla 5)", () => {
   });
 
   it("depende de la clave del servidor: sin ella una lista de correos no lo reproduce", () => {
-    const digest = emailLogDigest(PASSWORD, EMAIL);
-    const long = digest.length;
+    const digest = emailLogDigest(SERVER_SECRET, EMAIL);
+    const digestLength = digest.length;
 
-    expect(emailLogDigest(`${PASSWORD}x`, EMAIL)).not.toBe(digest);
+    expect(emailLogDigest(`${SERVER_SECRET}x`, EMAIL)).not.toBe(digest);
     // Lo que alguien con el roster a mano podría calcular por su cuenta: hashes sin clave.
     for (const algorithm of ["sha256", "sha1", "md5"]) {
-      expect(createHash(algorithm).update(EMAIL).digest("hex").slice(0, long)).not.toBe(digest);
+      expect(createHash(algorithm).update(EMAIL).digest("hex").slice(0, digestLength)).not.toBe(
+        digest,
+      );
     }
   });
 
   it("lleva un separador propio: no es la firma que la misma clave da en otro uso", () => {
-    const digest = emailLogDigest(PASSWORD, EMAIL);
-    const long = digest.length;
+    const digest = emailLogDigest(SERVER_SECRET, EMAIL);
+    const digestLength = digest.length;
 
     // La clave sola firma el carnet; con ella sobre el correo saldría un valor de otro dominio.
-    expect(createHmac("sha256", PASSWORD).update(EMAIL).digest("hex").slice(0, long)).not.toBe(
-      digest,
-    );
-    expect(hashCode(PASSWORD, EMAIL, "").slice(0, long)).not.toBe(digest);
+    expect(
+      createHmac("sha256", SERVER_SECRET).update(EMAIL).digest("hex").slice(0, digestLength),
+    ).not.toBe(digest);
+    expect(hashCode(SERVER_SECRET, EMAIL, "").slice(0, digestLength)).not.toBe(digest);
   });
 
   it("no cambia de una versión a otra: los registros viejos se siguen correlacionando", () => {
-    expect(emailLogDigest(PASSWORD, EMAIL)).toBe("97ea576e28f9905a");
+    expect(emailLogDigest(SERVER_SECRET, EMAIL)).toBe("97ea576e28f9905a");
   });
 
   it("sin clave no hay resumen: se niega antes que dar un hash que se pueda invertir", () => {

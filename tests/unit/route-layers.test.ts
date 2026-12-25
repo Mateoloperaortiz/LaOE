@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 // Ninguna ruta queda fuera de una capa (ADR-188). Cada `page.tsx` de `src/app` vive dentro de un
 // layout que monta un marco de la capa funcional (la Operación, Mi OE o acceso) o que declara la
 // capa de marca (el portal y las pantallas de presentación). Una ruta nueva en una carpeta sin
-// marco pone esto en rojo: fue así como las pantallas de acceso se quedaron sin el rediseño.
+// marco pone esto en rojo.
 
 const APP = join(process.cwd(), "src/app");
 

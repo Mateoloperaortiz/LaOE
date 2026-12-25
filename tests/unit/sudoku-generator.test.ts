@@ -70,12 +70,8 @@ function countGivens(givens: string): number {
 
 describe("orden de sorteos del generador", () => {
   it.each(DIFFICULTIES)("la semilla fija de %s reproduce su tablero literal", (difficulty) => {
-    const golden = GOLDEN[difficulty];
-    expect(generateSudoku(golden.seed, difficulty)).toEqual({
-      givens: golden.givens,
-      solution: golden.solution,
-      attempts: golden.attempts,
-    });
+    const { seed, ...board } = GOLDEN[difficulty];
+    expect(generateSudoku(seed, difficulty)).toEqual(board);
   });
 
   it("la misma semilla da el mismo tablero y otra semilla da otro", () => {

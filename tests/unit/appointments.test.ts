@@ -19,9 +19,9 @@ describe("cargos de junta y de GH", () => {
     const labels = tList("T-444");
     expect(labels).toHaveLength(APPOINTMENT_KINDS.length);
     const byKind = tLabels("T-444", APPOINTMENT_KINDS);
-    expect(byKind.VP_COMMUNICATIONS).toBe(tList("T-444")[5]);
-    expect(byKind.MACROEVENT_DIRECTOR).toBe(tList("T-444")[8]);
-    expect(byKind.OTHER).toBe(tList("T-444")[9]);
+    expect(byKind.VP_COMMUNICATIONS).toBe(labels[5]);
+    expect(byKind.MACROEVENT_DIRECTOR).toBe(labels[8]);
+    expect(byKind.OTHER).toBe(labels[9]);
   });
 
   it("acepta la vicepresidencia nueva sin título y sigue exigiéndolo para Otro", () => {

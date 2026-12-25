@@ -10,18 +10,17 @@ import { tLabels, tList } from "@/shared/copy";
 // Inhabilidades y topes (Regl. art. 11 y 27 par. 3 y 4; ADR-060).
 
 const base = { hasBoardAppointment: false, isNew: false, officeBan: false };
-const general = (scopeId: string, coDirector = false): HeldRole => ({
-  kind: "COMMITTEE",
-  scopeId,
-  roleCode: "GENERAL",
-  coDirector,
-});
-const logistics = (scopeId: string, coDirector = false): HeldRole => ({
-  kind: "COMMITTEE",
-  scopeId,
-  roleCode: "LOGISTICA",
-  coDirector,
-});
+const committeeRole =
+  (roleCode: string) =>
+  (scopeId: string, coDirector = false): HeldRole => ({
+    kind: "COMMITTEE",
+    scopeId,
+    roleCode,
+    coDirector,
+  });
+const general = committeeRole("GENERAL");
+const logistics = committeeRole("LOGISTICA");
+const financial = committeeRole("FINANCIERO");
 const macro = (scopeId: string, coDirector = false): HeldRole => ({
   kind: "MACROEVENT",
   scopeId,
@@ -78,8 +77,8 @@ describe("inhabilidades para cargos", () => {
     expect(
       inhabilities({
         ...base,
-        existing: [{ kind: "COMMITTEE", scopeId: "a3", roleCode: "FINANCIERO", coDirector: false }],
-        wanted: [{ kind: "COMMITTEE", scopeId: "pixel", roleCode: "FINANCIERO", coDirector: true }],
+        existing: [financial("a3")],
+        wanted: [financial("pixel", true)],
       }),
     ).toEqual(["TWO_FINANCIERO"]);
     expect(

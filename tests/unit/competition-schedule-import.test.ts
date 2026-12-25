@@ -12,11 +12,8 @@ import { dayOneRounds } from "@/modules/competition/domain/schedule-pure";
 const name = (seed: number) => `Equipo de prueba ${seed}`;
 
 /** Una jornada completa como la entrega la OE: agrupada por equipo, con las dos filas de cada cruce. */
-function sheetOf(
-  separator = "\t",
-  options: { header?: boolean; basePrefix?: boolean; rotations?: number } = {},
-) {
-  const rounds = dayOneRounds(15, options.rotations ?? 15);
+function sheetOf(separator = "\t", { header = true, basePrefix = false } = {}) {
+  const rounds = dayOneRounds(15);
   const rows: { team: number; rotation: number; base: number; rival: number }[] = [];
   for (const [index, round] of rounds.entries()) {
     for (const { base, a, b } of round) {
@@ -29,13 +26,11 @@ function sheetOf(
     [
       name(row.team),
       row.rotation,
-      options.basePrefix ? `Base ${row.base}` : row.base,
+      basePrefix ? `Base ${row.base}` : row.base,
       name(row.rival),
     ].join(separator),
   );
-  return [...(options.header === false ? [] : ["Equipo\tRotacion\tBase\tRival"]), ...lines].join(
-    "\r\n",
-  );
+  return [...(header ? ["Equipo\tRotacion\tBase\tRival"] : []), ...lines].join("\r\n");
 }
 
 describe("lector de la hoja de rotaciones", () => {

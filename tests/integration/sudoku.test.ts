@@ -33,6 +33,7 @@ import { itemPattern } from "../helpers/copy";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { drainOutbox, redeliver } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { auditRows, outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 interface Options {
@@ -40,11 +41,18 @@ interface Options {
   assisted?: boolean;
 }
 
-async function openRun(personId: string, { difficulty = "EASY", assisted = false }: Options = {}) {
-  const result = await startSudokuAs(
-    { personId, ip: null },
-    { requestId: randomUUID(), difficulty, assisted },
-  );
+/** Pide empezar una partida con un `requestId` nuevo. */
+function startRun(personId: string, { difficulty = "EASY", assisted = false }: Options = {}) {
+  return startSudokuAs({ personId, ip: null }, { requestId: randomUUID(), difficulty, assisted });
+}
+
+/** Cierra la partida con esa cuadrícula y un `requestId` nuevo. */
+function finishRun(personId: string, runId: string, grid: string) {
+  return finishSudokuAs({ personId, ip: null }, { runId, grid, requestId: randomUUID() });
+}
+
+async function openRun(personId: string, options?: Options) {
+  const result = await startRun(personId, options);
   if (!result.ok) throw new Error(result.reason);
   return result.run;
 }
@@ -123,14 +131,8 @@ describe("Sudoku con la solución en el servidor", () => {
       { requestId, difficulty: "MEDIUM", assisted: false },
     );
     const reading = await getTodaySudoku(personId);
-    const failed = await finishSudokuAs(
-      { personId, ip: null },
-      { runId: start.run.id, grid: wrong(row.solution), requestId: randomUUID() },
-    );
-    const closing = await finishSudokuAs(
-      { personId, ip: null },
-      { runId: start.run.id, grid: row.solution, requestId: randomUUID() },
-    );
+    const failed = await finishRun(personId, start.run.id, wrong(row.solution));
+    const closing = await finishRun(personId, start.run.id, row.solution);
     expect(closing.ok).toBe(true);
     const responses = JSON.stringify([
       start,
@@ -154,10 +156,7 @@ describe("Sudoku con la solución en el servidor", () => {
     expect((await getTodaySudoku(personId)).open?.solution).toBe(row.solution);
     expect(JSON.stringify(run)).not.toContain(row.seed);
 
-    const closing = await finishSudokuAs(
-      { personId, ip: null },
-      { runId: run.id, grid: row.solution, requestId: randomUUID() },
-    );
+    const closing = await finishRun(personId, run.id, row.solution);
     // Cerrada la partida, ninguna lectura vuelve a traer la solución ni las dadas.
     const after = JSON.stringify([
       closing,
@@ -216,9 +215,7 @@ describe("Sudoku con la solución en el servidor", () => {
     const row = await rowOf(run.id);
     expect(row.creditedPoints).toBe(expected);
     expect(row.finishedAt).not.toBeNull();
-    const events = (await db().select().from(outbox)).filter(
-      (row) => row.eventType === "sudoku.completed",
-    );
+    const events = await outboxRows("sudoku.completed");
     expect(events).toHaveLength(1);
     expect(events[0]?.payload).toMatchObject({
       runId: run.id,
@@ -234,10 +231,7 @@ describe("Sudoku con la solución en el servidor", () => {
     const run = await openRun(personId);
     const row = await rowOf(run.id);
     const auditBefore = (await db().select().from(auditLog)).length;
-    const failed = await finishSudokuAs(
-      { personId, ip: null },
-      { runId: run.id, grid: wrong(row.solution), requestId: randomUUID() },
-    );
+    const failed = await finishRun(personId, run.id, wrong(row.solution));
     expect(failed).toMatchObject({ ok: false, reason: "NOT_SOLVED" });
     expect((await rowOf(run.id)).status).toBe("IN_PROGRESS");
     expect(await db().select().from(pointEntry)).toHaveLength(0);
@@ -245,17 +239,11 @@ describe("Sudoku con la solución en el servidor", () => {
 
     // Una cuadrícula válida de otro tablero tampoco sirve: se compara con la solución de este.
     const other = await solveAndFinish(await seedMember("sudoku.otro-tablero@eafit.edu.co"));
-    const foreign = await finishSudokuAs(
-      { personId, ip: null },
-      { runId: run.id, grid: other.solution, requestId: randomUUID() },
-    );
+    const foreign = await finishRun(personId, run.id, other.solution);
     expect(foreign).toMatchObject({ ok: false, reason: "NOT_SOLVED" });
 
     // El crédito sigue libre: la solución de verdad acredita después.
-    const good = await finishSudokuAs(
-      { personId, ip: null },
-      { runId: run.id, grid: row.solution, requestId: randomUUID() },
-    );
+    const good = await finishRun(personId, run.id, row.solution);
     expect(good).toMatchObject({ ok: true, run: { points: 2 } });
   });
 
@@ -283,12 +271,10 @@ describe("Sudoku con la solución en el servidor", () => {
       `0${solution.slice(1)}`,
       "x".repeat(81),
     ]) {
-      expect(
-        await finishSudokuAs(
-          { personId, ip: null },
-          { runId: run.id, grid, requestId: randomUUID() },
-        ),
-      ).toEqual({ ok: false, reason: "INVALID_INPUT" });
+      expect(await finishRun(personId, run.id, grid)).toEqual({
+        ok: false,
+        reason: "INVALID_INPUT",
+      });
     }
     expect((await rowOf(run.id)).status).toBe("IN_PROGRESS");
   });
@@ -299,27 +285,20 @@ describe("Sudoku con la solución en el servidor", () => {
     const request = { difficulty: "MEDIUM", assisted: false } as const;
     const one = await startSudokuAs({ personId, ip: null }, { requestId, ...request });
     const two = await startSudokuAs({ personId, ip: null }, { requestId, ...request });
-    const three = await startSudokuAs(
-      { personId, ip: null },
-      { requestId: randomUUID(), ...request },
-    );
+    const three = await startRun(personId, request);
     if (!one.ok || !two.ok || !three.ok) throw new Error("inicio denegado");
     expect(two.run).toEqual(one.run);
     expect(three.run.id).toBe(one.run.id);
 
     // Devolver en silencio un Medio a quien pidió Difícil confunde: se rechaza.
-    expect(
-      await startSudokuAs(
-        { personId, ip: null },
-        { requestId: randomUUID(), difficulty: "HARD", assisted: false },
-      ),
-    ).toEqual({ ok: false, reason: "OPEN_RUN" });
-    expect(
-      await startSudokuAs(
-        { personId, ip: null },
-        { requestId: randomUUID(), difficulty: "MEDIUM", assisted: true },
-      ),
-    ).toEqual({ ok: false, reason: "OPEN_RUN" });
+    expect(await startRun(personId, { difficulty: "HARD", assisted: false })).toEqual({
+      ok: false,
+      reason: "OPEN_RUN",
+    });
+    expect(await startRun(personId, { difficulty: "MEDIUM", assisted: true })).toEqual({
+      ok: false,
+      reason: "OPEN_RUN",
+    });
     expect(await db().select().from(sudokuRun)).toHaveLength(1);
   });
 
@@ -328,10 +307,7 @@ describe("Sudoku con la solución en el servidor", () => {
     await warmPool(10);
     const results = await Promise.all(
       Array.from({ length: 20 }, () =>
-        startSudokuAs(
-          { personId, ip: null },
-          { requestId: randomUUID(), difficulty: "MEDIUM", assisted: false },
-        ),
+        startRun(personId, { difficulty: "MEDIUM", assisted: false }),
       ),
     );
     expect(results.every((result) => result.ok)).toBe(true);
@@ -349,20 +325,16 @@ describe("Sudoku con la solución en el servidor", () => {
     const row = await rowOf(run.id);
     expect(row.finishedAt).not.toBeNull();
     expect(row.finishRequestId).toBeNull();
-    expect(
-      (await db().select().from(auditLog)).filter((row) => row.action === "sudoku.abandoned"),
-    ).toHaveLength(1);
+    expect(await auditRows("sudoku.abandoned")).toHaveLength(1);
 
     // Ya se puede empezar otra, con otra dificultad, y el crédito del día sigue libre.
     const other = await solveAndFinish(personId, { difficulty: "EASY" });
     expect(other.result).toMatchObject({ ok: true, run: { points: 2 } });
     // Una partida abandonada no se puede cerrar después, ni con la solución.
-    expect(
-      await finishSudokuAs(
-        { personId, ip: null },
-        { runId: run.id, grid: row.solution, requestId: randomUUID() },
-      ),
-    ).toMatchObject({ ok: false, reason: "FINISHED" });
+    expect(await finishRun(personId, run.id, row.solution)).toMatchObject({
+      ok: false,
+      reason: "FINISHED",
+    });
     // Y una resuelta no se abandona.
     expect(await abandonSudokuAs({ personId, ip: null }, { runId: other.run.id })).toMatchObject({
       ok: false,
@@ -373,7 +345,7 @@ describe("Sudoku con la solución en el servidor", () => {
   it("el requestId de inicio de una partida cerrada responde terminada, no un error", async () => {
     const personId = await seedMember("sudoku.inicio-viejo@eafit.edu.co");
     const requestId = randomUUID();
-    const request = { requestId, difficulty: "EASY", assisted: false } as const;
+    const request = { requestId, difficulty: "EASY", assisted: false };
     const start = await startSudokuAs({ personId, ip: null }, request);
     if (!start.ok) throw new Error(start.reason);
     await abandonSudokuAs({ personId, ip: null }, { runId: start.run.id });
@@ -399,12 +371,10 @@ describe("Sudoku con la solución en el servidor", () => {
     );
     expect(different).toMatchObject({ ok: false, reason: "REQUEST_CONFLICT" });
     // Otro requestId sobre una partida ya resuelta: terminada.
-    expect(
-      await finishSudokuAs(
-        { personId, ip: null },
-        { runId: run.id, grid: solution, requestId: randomUUID() },
-      ),
-    ).toMatchObject({ ok: false, reason: "FINISHED" });
+    expect(await finishRun(personId, run.id, solution)).toMatchObject({
+      ok: false,
+      reason: "FINISHED",
+    });
     expect(await db().select().from(pointEntry)).toHaveLength(1);
   });
 
@@ -427,19 +397,10 @@ describe("Sudoku con la solución en el servidor", () => {
     const { solution } = await rowOf(run.id);
     await warmPool(6);
     const results = await Promise.all(
-      Array.from({ length: 6 }, () =>
-        finishSudokuAs(
-          { personId, ip: null },
-          { runId: run.id, grid: solution, requestId: randomUUID() },
-        ),
-      ),
+      Array.from({ length: 6 }, () => finishRun(personId, run.id, solution)),
     );
     expect(results.filter((result) => result.ok)).toHaveLength(1);
-    expect(
-      results
-        .filter((result) => !result.ok)
-        .every((result) => !result.ok && result.reason === "FINISHED"),
-    ).toBe(true);
+    expect(results.every((result) => result.ok || result.reason === "FINISHED")).toBe(true);
     expect(await db().select().from(pointEntry)).toHaveLength(1);
   });
 
@@ -457,10 +418,7 @@ describe("Sudoku con la solución en el servidor", () => {
         .where(eq(sudokuRun.id, run.id)),
     );
     const { during, after } = await heldThenSettled(held, () =>
-      finishSudokuAs(
-        { personId, ip: null },
-        { runId: run.id, grid: solution, requestId: randomUUID() },
-      ),
+      finishRun(personId, run.id, solution),
     );
 
     // Sin la partida bajo candado el cierre la lee en curso, espera recién en su escritura y premia
@@ -488,9 +446,7 @@ describe("Sudoku con la solución en el servidor", () => {
     const today = await getTodaySudoku(personId);
     expect(today.credited?.id).toBe(first.run.id);
     expect(today.solved).toEqual({ EASY: 1, MEDIUM: 0, HARD: 1 });
-    expect(
-      (await db().select().from(auditLog)).filter((row) => row.action === "sudoku.solved"),
-    ).toHaveLength(1);
+    expect(await auditRows("sudoku.solved")).toHaveLength(1);
   });
 
   it("la base rechaza un segundo crédito del mismo día aunque se fuerce", async () => {
@@ -552,10 +508,7 @@ describe("Sudoku con la solución en el servidor", () => {
     // 05:00 UTC es la medianoche de Colombia: ya es otro día del juego.
     vi.setSystemTime(new Date("2027-01-01T06:00:00Z"));
     expect((await getTodaySudoku(personId)).open).toBeNull();
-    const result = await finishSudokuAs(
-      { personId, ip: null },
-      { runId: run.id, grid: solution, requestId: randomUUID() },
-    );
+    const result = await finishRun(personId, run.id, solution);
     expect(result).toMatchObject({ ok: false, reason: "EXPIRED", run: { status: "EXPIRED" } });
     expect(await db().select().from(pointEntry)).toHaveLength(0);
     expect((await rowOf(run.id)).creditedAt).toBeNull();
@@ -567,8 +520,8 @@ describe("Sudoku con la solución en el servidor", () => {
     vi.setSystemTime(new Date("2026-10-05T15:00:00Z"));
     const old = await openRun(personId, { difficulty: "HARD" });
     vi.setSystemTime(new Date("2026-10-06T15:00:00Z"));
-    const newcomer = await openRun(personId, { difficulty: "EASY" });
-    expect(newcomer.id).not.toBe(old.id);
+    const nextRun = await openRun(personId, { difficulty: "EASY" });
+    expect(nextRun.id).not.toBe(old.id);
     expect((await rowOf(old.id)).status).toBe("EXPIRED");
     expect(
       await db()
@@ -583,19 +536,14 @@ describe("Sudoku con la solución en el servidor", () => {
     const run = await openRun(personId);
     const row = await rowOf(run.id);
     await db().update(term).set({ pointsClosedAt: new Date() }).where(eq(term.id, row.termId));
-    const result = await finishSudokuAs(
-      { personId, ip: null },
-      { runId: run.id, grid: row.solution, requestId: randomUUID() },
-    );
+    const result = await finishRun(personId, run.id, row.solution);
     expect(result).toMatchObject({ ok: false, reason: "TERM_CLOSED" });
     expect(await db().select().from(pointEntry)).toHaveLength(0);
     expect((await getTodaySudoku(personId)).availability).toBe("TERM_CLOSED");
-    expect(
-      await startSudokuAs(
-        { personId, ip: null },
-        { requestId: randomUUID(), difficulty: "EASY", assisted: false },
-      ),
-    ).toEqual({ ok: false, reason: "TERM_CLOSED" });
+    expect(await startRun(personId, { difficulty: "EASY", assisted: false })).toEqual({
+      ok: false,
+      reason: "TERM_CLOSED",
+    });
   });
 
   it("quien no es activo ni honorario no puede jugar", async () => {
@@ -603,10 +551,7 @@ describe("Sudoku con la solución en el servidor", () => {
     const personId = await seedPerson("sudoku.licencia@eafit.edu.co");
     await seedMembership(personId, termId, "ON_LEAVE");
     expect((await getTodaySudoku(personId)).availability).toBe("NOT_ELIGIBLE");
-    const result = await startSudokuAs(
-      { personId, ip: null },
-      { requestId: randomUUID(), difficulty: "EASY", assisted: false },
-    );
+    const result = await startRun(personId, { difficulty: "EASY", assisted: false });
     expect(result).toEqual({ ok: false, reason: "NOT_ELIGIBLE" });
     expect(await db().select().from(sudokuRun)).toHaveLength(0);
   });
@@ -616,12 +561,7 @@ describe("Sudoku con la solución en el servidor", () => {
     const foreign = await seedMember("sudoku.ajena@eafit.edu.co");
     const run = await openRun(mine);
     const { solution } = await rowOf(run.id);
-    expect(
-      await finishSudokuAs(
-        { personId: foreign, ip: null },
-        { runId: run.id, grid: solution, requestId: randomUUID() },
-      ),
-    ).toEqual({ ok: false, reason: "NOT_FOUND" });
+    expect(await finishRun(foreign, run.id, solution)).toEqual({ ok: false, reason: "NOT_FOUND" });
     expect(await abandonSudokuAs({ personId: foreign, ip: null }, { runId: run.id })).toEqual({
       ok: false,
       reason: "NOT_FOUND",

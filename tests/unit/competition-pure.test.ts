@@ -35,17 +35,17 @@ describe("posiciones", () => {
     { id: "c", number: 3, name: "Tres", color: null, active: true },
     { id: "d", number: 4, name: "Cuatro", color: null, active: false },
   ];
-  const points = [
-    { teamId: "a", day: 1 as const, points: 1000 },
-    { teamId: "b", day: 1 as const, points: 500 },
-    { teamId: "c", day: 1 as const, points: 500 },
-    { teamId: "c", day: 2 as const, points: 1000 },
-    { teamId: "d", day: 1 as const, points: 9000 },
+  const points: Parameters<typeof computeStandings>[1] = [
+    { teamId: "a", day: 1, points: 1000 },
+    { teamId: "b", day: 1, points: 500 },
+    { teamId: "c", day: 1, points: 500 },
+    { teamId: "c", day: 2, points: 1000 },
+    { teamId: "d", day: 1, points: 9000 },
   ];
-  const results = [
-    { day: 1 as const, teamAId: "a", teamBId: "d", outcome: "A_WIN" as const },
-    { day: 1 as const, teamAId: "b", teamBId: "c", outcome: "DRAW" as const },
-    { day: 2 as const, teamAId: "c", teamBId: "a", outcome: "A_WIN" as const },
+  const results: Parameters<typeof computeStandings>[2] = [
+    { day: 1, teamAId: "a", teamBId: "d", outcome: "A_WIN" },
+    { day: 1, teamAId: "b", teamBId: "c", outcome: "DRAW" },
+    { day: 2, teamAId: "c", teamBId: "a", outcome: "A_WIN" },
   ];
 
   it("sin desempate: el puesto se comparte y el orden visual sigue el número", () => {

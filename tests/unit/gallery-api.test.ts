@@ -22,6 +22,8 @@ import { GET as albumGet } from "@/app/api/fotos/colecciones/[collection]/albume
 const photoContext = { params: Promise.resolve({ id: "fotoprueba12345" }) };
 const albumContext = { params: Promise.resolve({ collection: "prueba", album: "momentos" }) };
 const privateRequest = () => new Request("https://oe.example/api/fotos/fotoprueba12345?w=480");
+const albumRequest = (query = "") =>
+  new Request(`https://oe.example/api/fotos/colecciones/prueba/albumes/momentos${query}`);
 
 describe("API de fotos privada", () => {
   beforeEach(() => {
@@ -40,10 +42,7 @@ describe("API de fotos privada", () => {
     if (condition === "retirado")
       mocks.actor.mockResolvedValue({ personId: "miembroprueba", membershipStatus: "INACTIVE" });
     const photo = await photoGet(privateRequest(), photoContext);
-    const album = await albumGet(
-      new Request("https://oe.example/api/fotos/colecciones/prueba/albumes/momentos"),
-      albumContext,
-    );
+    const album = await albumGet(albumRequest(), albumContext);
     expect(photo.status).toBe(condition === "sin sesión" ? 401 : 403);
     expect(album.status).toBe(photo.status);
     expect(photo.headers.get("cache-control")).toBe("private, no-store");
@@ -80,14 +79,11 @@ describe("API de fotos privada", () => {
   });
 
   it("rechaza ancho inválido y fotos no publicadas, también sus miniaturas", async () => {
-    expect(
-      (
-        await photoGet(
-          new Request("https://oe.example/api/fotos/fotoprueba12345?w=../original"),
-          photoContext,
-        )
-      ).status,
-    ).toBe(404);
+    const invalidWidth = await photoGet(
+      new Request("https://oe.example/api/fotos/fotoprueba12345?w=../original"),
+      photoContext,
+    );
+    expect(invalidWidth.status).toBe(404);
     expect(mocks.photo).not.toHaveBeenCalled();
     mocks.photo.mockResolvedValue(null);
     expect((await photoGet(privateRequest(), photoContext)).status).toBe(404);
@@ -99,17 +95,11 @@ describe("API de fotos privada", () => {
 
   it("pagina sin caché y rechaza query inválida sin consultar el álbum", async () => {
     mocks.album.mockResolvedValue({ photos: [], page: 2, totalPages: 2 });
-    const response = await albumGet(
-      new Request("https://oe.example/api/fotos/colecciones/prueba/albumes/momentos?pagina=2"),
-      albumContext,
-    );
+    const response = await albumGet(albumRequest("?pagina=2"), albumContext);
     expect(response.status).toBe(200);
     expect(mocks.album).toHaveBeenCalledWith("prueba", "momentos", { page: 2 });
     expect(response.headers.get("cache-control")).toBe("private, no-store");
-    const bad = await albumGet(
-      new Request("https://oe.example/api/fotos/colecciones/prueba/albumes/momentos?pagina=-1"),
-      albumContext,
-    );
+    const bad = await albumGet(albumRequest("?pagina=-1"), albumContext);
     expect(bad.status).toBe(400);
     expect(mocks.album).toHaveBeenCalledTimes(1);
   });

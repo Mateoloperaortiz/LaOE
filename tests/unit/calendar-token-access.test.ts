@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CommandContext } from "@/db/tx";
 import {
   getOrCreateCalendarToken,
   rotateCalendarTokenAs,
@@ -22,8 +21,8 @@ vi.mock("@/modules/people", async () => {
 vi.mock("@/db/client", () => ({ getDb: () => state.db }));
 vi.mock("@/db/tx", () => ({
   SYSTEM_ACTOR: { personId: null },
-  runCommand: async (_actor: unknown, command: (ctx: CommandContext) => Promise<unknown>) =>
-    command({ tx: state.db, audit: state.audit } as unknown as CommandContext),
+  runCommand: (_actor: unknown, command: (ctx: unknown) => Promise<unknown>) =>
+    command({ tx: state.db, audit: state.audit }),
 }));
 
 beforeEach(() => {

@@ -298,14 +298,14 @@ describe("wallet por outbox y reconciliación diaria", () => {
         lastName: `Sintético ${index}`,
       })),
     );
-    const people = personIds.map((id) => ({ id }));
+    const passes = personIds.map((personId) => ({
+      personId,
+      externalId: `1234567890.carnet-oe-test.${personId}`,
+    }));
     await seedMemberships(personIds, termId);
     await seedCarnetTokens(personIds);
-    await seedWalletPasses(
-      personIds.map((id) => ({ personId: id, externalId: `1234567890.carnet-oe-test.${id}` })),
-    );
-    for (const { id } of people) {
-      const externalId = `1234567890.carnet-oe-test.${id}`;
+    await seedWalletPasses(passes);
+    for (const { externalId } of passes) {
       server.objects.set(externalId, {
         id: externalId,
         classId: "1234567890.carnet-oe-test",

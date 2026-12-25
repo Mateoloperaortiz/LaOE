@@ -14,12 +14,9 @@ const offline = async (): Promise<IssueGrantState> => {
   throw new TypeError("Failed to fetch");
 };
 
-function requested(kind: string): FormData {
-  return formData({ personId: "persona-de-prueba", kind });
-}
-
 function afterRejection(previous: IssueGrantState, kind: string): Promise<IssueGrantState> {
-  return guardAction(offline, issueGrantRejected, t("T-3252"))(previous, requested(kind));
+  const sent = formData({ personId: "persona-de-prueba", kind });
+  return guardAction(offline, issueGrantRejected, t("T-3252"))(previous, sent);
 }
 
 describe("el panel del enlace de acceso cuando la emisión no tuvo respuesta", () => {

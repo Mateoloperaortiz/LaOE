@@ -11,7 +11,7 @@ import { copyPattern } from "../helpers/copy";
 const state = vi.hoisted(() => ({
   actor: vi.fn(),
   credential: vi.fn(),
-  issueApp: vi.fn(),
+  issueCarnet: vi.fn(),
   membership: vi.fn(),
   person: vi.fn(),
   passes: vi.fn(),
@@ -27,7 +27,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
 vi.mock("@/modules/identity", () => ({
   requireActor: state.actor,
   getCarnetMetadata: state.credential,
-  issueCarnet: state.issueApp,
+  issueCarnet: state.issueCarnet,
 }));
 vi.mock("@/modules/people", async () => {
   const { canParticipate } = await import("@/modules/people/domain/access-pure");
@@ -103,7 +103,7 @@ beforeEach(() => {
     membershipStatus: "ACTIVE",
   });
   state.credential.mockResolvedValue(null);
-  state.issueApp.mockResolvedValue({
+  state.issueCarnet.mockResolvedValue({
     token: "oe1.carnet-sintetico-de-la-app",
     expiresAt: new Date("2026-09-07T15:00:00.000Z"),
   });
@@ -140,7 +140,7 @@ describe("HTML del carnet y sus billeteras", () => {
     expect(html).not.toContain("oe1.");
     expect(walletLinks(html)).toEqual([]);
     expect(html).not.toContain("<form");
-    expect(state.issueApp).not.toHaveBeenCalled();
+    expect(state.issueCarnet).not.toHaveBeenCalled();
     expect(state.credential).not.toHaveBeenCalled();
     expect(state.passes).not.toHaveBeenCalled();
   });

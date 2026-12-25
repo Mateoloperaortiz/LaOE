@@ -29,7 +29,7 @@ const nextEdition = {
   endsAt: null,
   location: "Lugar sintético",
   event: { slug: "evento-sintetico", name: "Evento sintético" },
-} as unknown as PublicEdition;
+} as PublicEdition;
 
 function draw(props: Parameters<typeof HomeHero>[0]): string {
   return renderToStaticMarkup(createElement(HomeHero, props));
@@ -52,7 +52,7 @@ describe("PortadaTitular", () => {
     const html = draw({
       moment: { kind: "convocatoria" },
       admission: { slug: "admision-sintetica", closesAt: new Date("2026-03-20T23:00:00Z") },
-      nextEdition: nextEdition,
+      nextEdition,
       nextCover: null,
     });
     expect(text(html, "h1")).toBe(t("T-025"));
@@ -75,40 +75,27 @@ describe("PortadaTitular", () => {
   });
 
   it("en semana de evento el titular es la edición, con su enlace y cuánto falta", () => {
-    const [missing, diasEafit, missingOne, day, isDay, today] = tList("T-5036");
-    const html = draw({
-      moment: { kind: "evento", days: 3 },
-      admission: null,
-      nextEdition: nextEdition,
-      nextCover: null,
-    });
+    const [missing, dayPlural, missingOne, day, is, today] = tList("T-5036");
+    const duringEvent = (days: number) =>
+      draw({ moment: { kind: "evento", days }, admission: null, nextEdition, nextCover: null });
+    const html = duringEvent(3);
     expect(text(html, "h1")).toBe("Edición sintética");
     expect(html).toContain('href="/eventos/evento-sintetico/sintetica"');
     expect(html).toContain(tList("T-5035")[0]);
     expect(text(html, 'p class="portal-afiche-fecha"')).toBe("12 de marzo");
-    expect(text(html, 'p class="portal-sello-redondo"')).toBe(`${missing} 3 ${diasEafit}`);
+    expect(text(html, 'p class="portal-sello-redondo"')).toBe(`${missing} 3 ${dayPlural}`);
 
-    const tomorrow = draw({
-      moment: { kind: "evento", days: 1 },
-      admission: null,
-      nextEdition: nextEdition,
-      nextCover: null,
-    });
+    const tomorrow = duringEvent(1);
     expect(text(tomorrow, 'p class="portal-sello-redondo"')).toBe(`${missingOne} 1 ${day}`);
-    const now = draw({
-      moment: { kind: "evento", days: 0 },
-      admission: null,
-      nextEdition: nextEdition,
-      nextCover: null,
-    });
-    expect(text(now, 'p class="portal-sello-redondo"')).toBe(`${isDay} ${today}`);
+    const now = duringEvent(0);
+    expect(text(now, 'p class="portal-sello-redondo"')).toBe(`${is} ${today}`);
   });
 
   it("el resto del semestre muestra el lema y lleva a cómo unirse", () => {
     const html = draw({
       moment: { kind: "semestre" },
       admission: null,
-      nextEdition: nextEdition,
+      nextEdition,
       nextCover: null,
     });
     expect(text(html, "h1")).toBe(t("T-002"));

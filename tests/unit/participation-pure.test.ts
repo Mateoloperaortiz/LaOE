@@ -35,11 +35,13 @@ import {
   termCommitteeScore,
 } from "@/modules/participation/domain/ledger-pure";
 import {
+  type AssemblyKind,
   canOpenOccasion,
   canTransitionOccasion,
   defaultWindow,
   isAutoCloseDue,
   isShortNotice,
+  type OccasionStatus,
   windowState,
 } from "@/modules/participation/domain/occasion-pure";
 import { newPublicId, PUBLIC_ID_ALPHABET } from "@/modules/participation/domain/public-id-pure";
@@ -127,28 +129,12 @@ describe("ocasión", () => {
     expect(canOpenOccasion({ isAdmin: false }, { points: 0 })).toBe(true);
     expect(canOpenOccasion({ isAdmin: false }, { points: 10 })).toBe(false);
     expect(canOpenOccasion({ isAdmin: true }, { points: 10 })).toBe(true);
-    const closesAt = new Date("2026-09-04T20:00:00Z");
-    expect(
-      isAutoCloseDue(
-        { status: "OPEN", checkInClosesAt: closesAt },
-        new Date("2026-09-05T19:59:00Z"),
-        24,
-      ),
-    ).toBe(false);
-    expect(
-      isAutoCloseDue(
-        { status: "OPEN", checkInClosesAt: closesAt },
-        new Date("2026-09-05T20:00:00Z"),
-        24,
-      ),
-    ).toBe(true);
-    expect(
-      isAutoCloseDue(
-        { status: "CLOSED", checkInClosesAt: closesAt },
-        new Date("2026-09-06T20:00:00Z"),
-        24,
-      ),
-    ).toBe(false);
+    const checkInClosesAt = new Date("2026-09-04T20:00:00Z");
+    const isDue = (status: OccasionStatus, now: string) =>
+      isAutoCloseDue({ status, checkInClosesAt }, new Date(now), 24);
+    expect(isDue("OPEN", "2026-09-05T19:59:00Z")).toBe(false);
+    expect(isDue("OPEN", "2026-09-05T20:00:00Z")).toBe(true);
+    expect(isDue("CLOSED", "2026-09-06T20:00:00Z")).toBe(false);
   });
 });
 
@@ -360,56 +346,23 @@ describe("elegibles del score", () => {
     const startsAt = new Date("2026-08-20T18:00:00Z");
     const before = new Date("2026-08-01T05:00:00Z");
     const after = new Date("2026-09-01T05:00:00Z");
+    type RosterMember = Parameters<typeof eligibleByCommittee>[0][number];
+    const member = (personId: string, overrides: Partial<RosterMember> = {}): RosterMember => ({
+      personId,
+      committeeId: "c1",
+      status: "ACTIVE",
+      joinedAt: before,
+      leftAt: null,
+      ...overrides,
+    });
     const roster = [
-      {
-        personId: "p1",
-        committeeId: "c1",
-        status: "ACTIVE" as const,
-        joinedAt: null,
-        leftAt: null,
-      },
-      {
-        personId: "p2",
-        committeeId: "c1",
-        status: "ACTIVE" as const,
-        joinedAt: before,
-        leftAt: null,
-      },
-      {
-        personId: "p3",
-        committeeId: "c1",
-        status: "ACTIVE" as const,
-        joinedAt: after,
-        leftAt: null,
-      },
-      {
-        personId: "p4",
-        committeeId: "c1",
-        status: "ACTIVE" as const,
-        joinedAt: before,
-        leftAt: before,
-      },
-      {
-        personId: "p5",
-        committeeId: "c1",
-        status: "ACTIVE" as const,
-        joinedAt: before,
-        leftAt: after,
-      },
-      {
-        personId: "p6",
-        committeeId: "c1",
-        status: "ON_LEAVE" as const,
-        joinedAt: before,
-        leftAt: null,
-      },
-      {
-        personId: "p7",
-        committeeId: "c2",
-        status: "ACTIVE" as const,
-        joinedAt: after,
-        leftAt: null,
-      },
+      member("p1", { joinedAt: null }),
+      member("p2"),
+      member("p3", { joinedAt: after }),
+      member("p4", { leftAt: before }),
+      member("p5", { leftAt: after }),
+      member("p6", { status: "ON_LEAVE" }),
+      member("p7", { committeeId: "c2", joinedAt: after }),
     ];
     const eligible = eligibleByCommittee(roster, startsAt);
     expect([...(eligible.get("c1") ?? [])].sort()).toEqual(["p1", "p2", "p5"]);
@@ -709,10 +662,11 @@ describe("viabilidad del comité (ADR-060 regla 8)", () => {
 });
 
 describe("requisito de asambleas del término", () => {
-  type Kind = "ORDINARY" | "BOARD_ELECTION" | "RUNOFF" | null;
-  type Status = "DRAFT" | "OPEN" | "CLOSED" | "CANCELLED";
   const term = { requiredOrdinaryAssemblies: 1 };
-  const occasion = (assemblyKind: Kind, status: Status = "OPEN") => ({ assemblyKind, status });
+  const occasion = (assemblyKind: AssemblyKind | null, status: OccasionStatus = "OPEN") => ({
+    assemblyKind,
+    status,
+  });
 
   it("sin asambleas especiales exige solo las ordinarias del término", () => {
     expect(

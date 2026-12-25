@@ -7,12 +7,9 @@ import {
 } from "@/modules/participation/domain/gamification-pure";
 import { APP_TIME_ZONE, atHourIn } from "@/shared/lib/dates-pure";
 
-// DT-010: los juegos traían dos cálculos del día civil y dos de «cuándo empieza el siguiente». Esta
-// propiedad los compara sobre un año de instantes y en cada medianoche de Colombia: es la que permitió
-// dejar uno solo, y la que avisa si la zona de la app deja de ser UTC−5 todo el año.
-//
-// Desde el ciclo 7 (ADR-119) el código solo tiene el cálculo por zona. La resta fija que traían
-// Wordle y Panal quedó acá, copiada tal cual de `wordleDay` y `nextWordleAt`, como referencia.
+// El día de los juegos y «cuándo empieza el siguiente» se calculan por la zona de la app (ADR-119).
+// Acá se comparan con la resta fija de cinco horas, sobre un año de instantes y en cada medianoche de
+// Colombia: avisa si la zona deja de ser UTC−5 todo el año.
 
 /** El día por la resta fija de cinco horas (la referencia) y el día por la zona (el del código). */
 const dayByFixedOffset = (at: Date): string =>
@@ -103,9 +100,8 @@ describe("el día civil de los juegos", () => {
     expect(wrong).toEqual([]);
   });
 
-  // DT-270: las pantallas del Wordle y del Panal anclaban el día de la partida al mediodía con el
-  // desfase escrito a mano (`T12:00:00-05:00`) para mostrarlo como fecha. El mediodía de la zona es el
-  // mismo instante, y con él la fecha que se muestra es la del día de la partida.
+  // Para mostrar el día de una partida como fecha se lo ancla al mediodía de la zona: tiene que ser el
+  // mismo instante que con el desfase fijo, y la fecha que se muestra, la de ese día.
   it("el mediodía con que las pantallas muestran el día es el mismo por el desfase fijo y por la zona", () => {
     const shown = new Intl.DateTimeFormat("es-CO", {
       timeZone: APP_TIME_ZONE,

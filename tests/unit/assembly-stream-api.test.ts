@@ -25,8 +25,8 @@ const OPERATOR = {
   email: "operador@eafit.edu.co",
   name: "Operador",
   firstName: "Operador",
-  membershipStatus: "ACTIVE" as const,
-  access: "MEMBER" as const,
+  membershipStatus: "ACTIVE",
+  access: "MEMBER",
   isAdmin: true,
   permissions: [],
   recentStepUpAt: null,
@@ -35,8 +35,8 @@ const MEMBER = { ...OPERATOR, personId: "miembro1", isAdmin: false };
 const ALUMNI = {
   ...MEMBER,
   personId: "egresado1",
-  membershipStatus: "INACTIVE" as const,
-  access: "ALUMNI" as const,
+  membershipStatus: "INACTIVE",
+  access: "ALUMNI",
 };
 
 const DRAFT_POLL = {
@@ -45,7 +45,7 @@ const DRAFT_POLL = {
   question: "Borrador interno",
   options: ["A", "B"],
   secret: false,
-  status: "DRAFT" as const,
+  status: "DRAFT",
   voters: 0,
   results: [
     { option: "A", votes: 0 },
@@ -58,7 +58,7 @@ const OPEN_POLL = {
   question: "¿Aprobamos el orden del día?",
   options: ["Sí", "No"],
   secret: false,
-  status: "OPEN" as const,
+  status: "OPEN",
   voters: 1,
   results: [
     { option: "Sí", votes: 1 },
@@ -80,9 +80,10 @@ async function readFirstEvent(response: Response): Promise<unknown> {
   }
 }
 
-function call(path: string): Promise<Response> {
+function call(query = ""): Promise<Response> {
   const controller = new AbortController();
-  return GET(new Request(`https://oe.example${path}`, { signal: controller.signal }), {
+  const url = `https://oe.example/api/asambleas/${OCCASION.id}/vivo${query}`;
+  return GET(new Request(url, { signal: controller.signal }), {
     params: Promise.resolve({ id: OCCASION.id }),
   });
 }
@@ -105,7 +106,7 @@ describe("flujo SSE de asambleas (/api/asambleas/[id]/vivo)", () => {
     mocks.getActor.mockResolvedValue(OPERATOR);
     mocks.canOperateOccasion.mockResolvedValue(true);
 
-    const response = await call(`/api/asambleas/${OCCASION.id}/vivo`);
+    const response = await call();
     expect(response.status).toBe(200);
     const payload = await readFirstEvent(response);
 
@@ -117,7 +118,7 @@ describe("flujo SSE de asambleas (/api/asambleas/[id]/vivo)", () => {
     mocks.getActor.mockResolvedValue(OPERATOR);
     mocks.canOperateOccasion.mockResolvedValue(true);
 
-    const response = await call(`/api/asambleas/${OCCASION.id}/vivo?vista=proyector`);
+    const response = await call("?vista=proyector");
     expect(response.status).toBe(200);
     const payload = await readFirstEvent(response);
 
@@ -129,7 +130,7 @@ describe("flujo SSE de asambleas (/api/asambleas/[id]/vivo)", () => {
     mocks.getActor.mockResolvedValue(OPERATOR);
     mocks.canOperateOccasion.mockResolvedValue(true);
 
-    const response = await call(`/api/asambleas/${OCCASION.id}/vivo?vista=consola`);
+    const response = await call("?vista=consola");
     expect(response.status).toBe(200);
     const payload = await readFirstEvent(response);
 
@@ -138,17 +139,17 @@ describe("flujo SSE de asambleas (/api/asambleas/[id]/vivo)", () => {
 
     mocks.getActor.mockResolvedValue(MEMBER);
     mocks.canOperateOccasion.mockResolvedValue(false);
-    expect((await call(`/api/asambleas/${OCCASION.id}/vivo?vista=consola`)).status).toBe(403);
-    expect((await call(`/api/asambleas/${OCCASION.id}/vivo?vista=proyector`)).status).toBe(403);
+    expect((await call("?vista=consola")).status).toBe(403);
+    expect((await call("?vista=proyector")).status).toBe(403);
   });
 
   it("un egresado no alcanza el flujo de asambleas (ADR-184 regla 4)", async () => {
     mocks.getActor.mockResolvedValue(ALUMNI);
     mocks.canOperateOccasion.mockResolvedValue(false);
 
-    expect((await call(`/api/asambleas/${OCCASION.id}/vivo`)).status).toBe(403);
-    expect((await call(`/api/asambleas/${OCCASION.id}/vivo?vista=proyector`)).status).toBe(403);
-    expect((await call(`/api/asambleas/${OCCASION.id}/vivo?vista=consola`)).status).toBe(403);
+    expect((await call()).status).toBe(403);
+    expect((await call("?vista=proyector")).status).toBe(403);
+    expect((await call("?vista=consola")).status).toBe(403);
     expect(mocks.listPolls).not.toHaveBeenCalled();
     expect(mocks.listPollsForMember).not.toHaveBeenCalled();
   });

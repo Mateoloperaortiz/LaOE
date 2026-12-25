@@ -4,8 +4,8 @@ import { withCode } from "../helpers/log-fixtures";
 
 // Lo que el adaptador de push devuelve cuando el servicio rechaza un envío (ADR-118). La librería
 // rechaza toda respuesta que no sea 2xx con el mismo mensaje, «Received unexpected response code»,
-// y deja el código en una propiedad del error: el adaptador lo descartaba, y un 401 de una clave
-// VAPID mala quedaba igual que un 500 del servicio. El error es el de la librería de verdad.
+// y deja el código en una propiedad del error: sin él, un 401 de una clave VAPID mala se confunde
+// con un 500 del servicio. El error es el de la librería de verdad.
 
 const webPush = vi.hoisted(() => ({ setVapidDetails: vi.fn(), sendNotification: vi.fn() }));
 vi.mock("web-push", () => ({ default: webPush }));

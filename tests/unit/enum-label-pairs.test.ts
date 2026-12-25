@@ -19,15 +19,11 @@ import {
   ZIP_PAIRS,
 } from "./enum-label-pairs.table";
 
-// La red de la migración de las etiquetas por valor (DT-011, spec #242, ADR-126). Hoy el código lee
-// la etiqueta de un valor por su posición en una lista del catálogo de textos: el `indexOf` del
-// valor en su enum va de subíndice de la lista. Esta prueba fija, par por par, qué posición literal
-// le toca a cada valor, para que pasar a leer por valor no cambie ninguna etiqueta. Compara
-// posiciones y no redacciones: lo que no puede ver es que alguien reordene las piezas de una lista
-// en docs/14-copy-y-textos.md, porque la prueba y el código leen la misma lista. La fila que una
-// migración deja sin copia local pierde ese archivo de `copies`. Las constantes que guardan a mano
-// la posición de cada valor no llevan `indexOf` y van en su propia tabla, `INDEX_PAIRS`: la
-// migración de la spec no las toca.
+// Las etiquetas por valor (ADR-126): qué posición literal de su lista del catálogo de textos le toca
+// a cada valor, par por par. Compara posiciones y no redacciones: lo que no puede ver es que alguien
+// reordene las piezas de una lista en docs/14-copy-y-textos.md, porque la prueba y el código leen la
+// misma lista. Las constantes que guardan a mano la posición de cada valor van en su propia tabla,
+// `INDEX_PAIRS`.
 
 const ONE_TO_ONE = [...PAIRS, ...UNSEEN_PAIRS];
 const JOBS = "src/modules/crm/jobs.ts";
@@ -53,8 +49,8 @@ function literal(values: readonly string[]): string {
 }
 
 /** Cada arreglo literal de textos del archivo que trae justo esos valores, en el orden que sea. Un
- * archivo puede escribir el mismo orden más de una vez (`Setup.tsx` de The Games lo escribía dos:
- * una para el índice y otra para el recorrido), y basta una copia cruzada para cambiar una etiqueta. */
+ * archivo puede escribir el mismo orden más de una vez, y basta una copia cruzada para cambiar una
+ * etiqueta. */
 function copiesWritten(file: string, values: readonly string[]): string[] {
   const arrays = sourceOf(file).matchAll(/\[(?:"[^"\]\\]*",?)+\]/g);
   return [...arrays]
@@ -131,10 +127,6 @@ describe("la tabla de los pares", () => {
     expect(UNDONE_UNEVEN_PAIRS.filter((pair) => pair.seen)).toHaveLength(1);
     expect(UNZIPPED_FIELDS.code).toBe("T-427");
     expect(DOMAIN_REASONS).toMatchObject({ code: "T-801", seen: true });
-    // Dieciocho uno a uno y el de largo distinto de T-566, también deshecho; el de T-2174 entró
-    // con DT-370.
-    // Los tres nuevos fijan cobertura, lista acreditada y estado de excusa por separado.
-    // Los tableros de GH Points de web y del cliente nativo comparten T-083.
     // El Wordle lee T-1240 con el orden que también usa la app.
     // Los tipos de base y de extra de The Games, que sus selectores leían por posición.
     expect(UNSEEN_PAIRS).toHaveLength(31);
@@ -195,12 +187,12 @@ describe("cada valor lee una posición literal de su lista", () => {
     pair,
   }) => {
     const values = valuesOf(pair);
-    const paired = ONE_TO_ONE.filter(
+    const paired: string[] = ONE_TO_ONE.filter(
       (item) => item.copies?.includes(file) && valuesOf(item).join() === values.join(),
     ).map((item) => item.code);
     const read = listsReadInline(file, values);
     expect(read).toContain(pair.code);
-    expect(read.filter((code) => !paired.includes(code as never))).toEqual([]);
+    expect(read.filter((code) => !paired.includes(code))).toEqual([]);
   });
 
   it.each(
@@ -368,17 +360,15 @@ describe("las constantes que guardan la posición de cada valor", () => {
     expect(uneven.map(named)).toEqual([
       "T-2511 × STATE_INDEX de src/app/admin/gamificacion/campanas/page.tsx",
     ]);
-    // Eran cuatro con el de T-801, que dejó la pestaña de permanencia (ADR-128).
     expect(UNEVEN_PAIRS.length + uneven.length).toBe(1);
     expect(UNDONE_UNEVEN_PAIRS).toHaveLength(2);
   });
 });
 
 describe("las etiquetas de la línea de tiempo en crm/jobs.ts", () => {
-  // Qué etiqueta le toca a cada valor lo fija tests/integration/crm-timeline-labels.test.ts, que pasa
-  // por `labels()` y lee el resumen guardado. Acá queda lo que solo se ve en el texto: que el `zip`
-  // ya no existe, qué posición escrita lee cada campo del par de largo distinto y que ningún orden
-  // se declara en el archivo.
+  // Qué etiqueta le toca a cada valor lo fija tests/integration/crm-timeline-labels.test.ts, que lee
+  // el resumen guardado. Acá queda lo que solo se ve en el texto: que no hay `zip`, qué posición
+  // escrita lee cada campo del par de largo distinto y que ningún orden se declara en el archivo.
   it("nueve de los diez pares se leen por valor y el de largo distinto ya no pasa por un zip", () => {
     const source = sourceOf(JOBS);
     expect(ZIP_PAIRS).toHaveLength(10);
@@ -422,9 +412,8 @@ describe("las etiquetas de la línea de tiempo en crm/jobs.ts", () => {
 });
 
 describe("los sitios que dejaron el orden del subíndice por una constante con nombre", () => {
-  // Con el orden escrito en el subíndice, la prueba de arriba fijaba qué lista leía el archivo con
-  // él. `tLabels` solo compara largos, así que `tLabels("T-750", ASSEMBLY_KINDS)` compila: acá
-  // queda que cada archivo lee con ese orden la lista de su par, y que el orden es el de la tabla.
+  // `tLabels` solo compara largos, así que `tLabels("T-750", ASSEMBLY_KINDS)` compila: acá queda que
+  // cada archivo lee con ese orden la lista de su par, y que el orden es el de la tabla.
   it.each(NAMED_READS)("$file lee $code, y ninguna otra lista, por valor con $order", ({
     file,
     order,

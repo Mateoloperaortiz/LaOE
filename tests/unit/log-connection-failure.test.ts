@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
 import { hostNotFound } from "../helpers/log-fixtures";
-import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
+import { errOf, type LoggedLine, written } from "../helpers/logs";
 
-// A dónde iba una conexión que no abrió no sale en el registro (DT-295 inciso k, ADR-120). Los
-// errores tienen la forma que les da Node: el destino en el mensaje y, aparte, en `address`, `port`
-// y `hostname`. Con el PostgreSQL de verdad: `tests/integration/log-connection-failure.test.ts`.
+// A dónde iba una conexión que no abrió no sale en el registro (ADR-120). Los errores tienen la forma
+// que les da Node: el destino en el mensaje y, aparte, en `address`, `port` y `hostname`. Con el
+// PostgreSQL de verdad: `tests/integration/log-connection-failure.test.ts`.
 
 const refused = (address: string) =>
   Object.assign(new Error(`connect ECONNREFUSED ${address}:5432`), {
@@ -37,7 +37,7 @@ function certificateMismatch(host: string, certificateName: string): Error {
 
 /** `error` como lo registran el poller y el programador, suelto y como causa de una consulta. */
 async function logged(error: Error): Promise<LoggedLine[]> {
-  const { lines } = await captureLogs(async () => {
+  const lines = await written(() => {
     logger.error({ err: error }, "el poller falló");
     logger.error(
       { err: new DrizzleQueryError("select 1", [], error), schedule: "permanencia" },
@@ -57,14 +57,7 @@ function stored(error: Error): string[] {
 describe("a dónde iba una conexión que no abrió", () => {
   it("el nombre que no resolvió no sale, ni suelto ni como causa de una consulta, y el código sigue legible", async () => {
     const host = "base-sintetica.internal";
-    const { lines } = await captureLogs(async () => {
-      logger.error({ err: hostNotFound(host) }, "el poller falló");
-      logger.error(
-        { err: new DrizzleQueryError("select 1", [], hostNotFound(host)), schedule: "permanencia" },
-        "no se pudo encolar el programado",
-      );
-    });
-    expect(lines).toHaveLength(2);
+    const lines = await logged(hostNotFound(host));
     for (const entry of lines) {
       expect(entry.line).not.toContain(host);
       expect(errOf(entry).code).toBe("ENOTFOUND");
@@ -79,11 +72,11 @@ describe("a dónde iba una conexión que no abrió", () => {
     const both = Object.assign(new AggregateError([refused("::1"), refused("127.0.0.1")], ""), {
       code: "ECONNREFUSED",
     });
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.error({ err: both }, "el poller falló");
     });
-    for (const written of ["::1", "127.0.0.1", ":5432"]) {
-      expect(lines[0]?.line).not.toContain(written);
+    for (const target of ["::1", "127.0.0.1", ":5432"]) {
+      expect(lines[0]?.line).not.toContain(target);
     }
     const err = errOf(lines[0]);
     expect(err.code).toBe("ECONNREFUSED");
@@ -101,7 +94,7 @@ describe("a dónde iba una conexión que no abrió", () => {
   });
 
   it("vale para cualquier conexión que no abre, sea de quien sea: el registro no sabe de quién era", async () => {
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.warn(
         { err: new TypeError("fetch failed", { cause: refused("203.0.113.7") }) },
         "correo no enviado",
@@ -142,7 +135,7 @@ describe("a dónde iba una conexión que no abrió", () => {
       address: "no-es-una-conexion",
       statusCode: 422,
     });
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.warn({ err }, "correo no enviado");
     });
     expect(errOf(lines[0])).toMatchObject({

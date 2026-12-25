@@ -11,7 +11,7 @@ import {
 } from "@/modules/participation/gamer-types";
 import { addDays } from "@/shared/lib/dates-pure";
 
-const season = (days: string[], today: string) =>
+const seasonStreak = (days: string[], today: string) =>
   gamerStreak(days, "2026-09-01", "2026-12-31", today);
 
 describe("clasificación gamer", () => {
@@ -114,7 +114,7 @@ describe("clasificación gamer", () => {
 
 describe("racha gamer del semestre", () => {
   it("una participación mantiene el día y varias no inflan la racha", () => {
-    expect(season(["2026-09-07", "2026-09-07", "2026-09-08"], "2026-09-08")).toMatchObject({
+    expect(seasonStreak(["2026-09-07", "2026-09-07", "2026-09-08"], "2026-09-08")).toMatchObject({
       currentStreak: 2,
       longestStreak: 2,
       weekWildcardUsed: false,
@@ -122,14 +122,14 @@ describe("racha gamer del semestre", () => {
   });
 
   it("hoy queda pendiente sin gastar el comodín antes de la medianoche", () => {
-    expect(season(["2026-09-07"], "2026-09-08")).toMatchObject({
+    expect(seasonStreak(["2026-09-07"], "2026-09-08")).toMatchObject({
       currentStreak: 1,
       weekWildcardUsed: false,
     });
   });
 
   it("el comodín automático conserva la racha sin sumar día ni adelantar una insignia", () => {
-    const streak = season(["2026-09-07", "2026-09-09"], "2026-09-09");
+    const streak = seasonStreak(["2026-09-07", "2026-09-09"], "2026-09-09");
     expect(streak).toMatchObject({
       currentStreak: 2,
       longestStreak: 2,
@@ -141,12 +141,12 @@ describe("racha gamer del semestre", () => {
 
   it("una segunda falta en la misma semana reinicia y conserva el récord histórico", () => {
     expect(
-      season(["2026-09-07", "2026-09-08", "2026-09-09", "2026-09-12"], "2026-09-12"),
+      seasonStreak(["2026-09-07", "2026-09-08", "2026-09-09", "2026-09-12"], "2026-09-12"),
     ).toMatchObject({ currentStreak: 1, longestStreak: 3, weekWildcardUsed: true });
   });
 
   it("renueva el comodín el lunes y conserva una racha que atraviesa dos semanas", () => {
-    expect(season(["2026-09-11", "2026-09-12", "2026-09-15"], "2026-09-15")).toMatchObject({
+    expect(seasonStreak(["2026-09-11", "2026-09-12", "2026-09-15"], "2026-09-15")).toMatchObject({
       currentStreak: 3,
       longestStreak: 3,
       weekWildcardUsed: true,
@@ -155,12 +155,12 @@ describe("racha gamer del semestre", () => {
 
   it("reconoce los hitos históricos de 3, 7 y 30 días y conserva las fechas", () => {
     const days = Array.from({ length: 30 }, (_, index) => addDays("2026-09-01", index));
-    expect(season(days, "2026-09-30").milestones).toEqual([
+    expect(seasonStreak(days, "2026-09-30").milestones).toEqual([
       { days: 3, reachedOn: "2026-09-03" },
       { days: 7, reachedOn: "2026-09-07" },
       { days: 30, reachedOn: "2026-09-30" },
     ]);
-    expect(season(days, "2026-10-05")).toMatchObject({
+    expect(seasonStreak(days, "2026-10-05")).toMatchObject({
       currentStreak: 0,
       longestStreak: 30,
       nextMilestone: null,

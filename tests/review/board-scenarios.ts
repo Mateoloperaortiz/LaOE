@@ -68,6 +68,7 @@ const roles = {
   member: "Miembro del comité",
   support: "Operación de soporte",
 } as const;
+
 async function reviewer(key: keyof typeof roles, previousTerm: string) {
   const label = roles[key];
   const email = `${key.toLowerCase()}@junta.example`;
@@ -163,21 +164,24 @@ export async function prepareBoardScenarios() {
   const endDay = addDays(startDay, 1);
   const start = atHourIn(APP_TIME_ZONE, startDay, 10);
   const end = atHourIn(APP_TIME_ZONE, startDay, 11);
-  for (const [key, slug, name] of [
+  for (const [key, eventSlug, name] of [
     ["inventiva", "inventiva", "INVENTIVA"],
     ["dias", "dias-eafit", "DÍAS"],
   ] as const) {
-    const [known] = await getDb().select({ id: event.id }).from(event).where(eq(event.slug, slug));
+    const [known] = await getDb()
+      .select({ id: event.id })
+      .from(event)
+      .where(eq(event.slug, eventSlug));
     const edition = await seedEdition(
-      known?.id ?? (await seedEvent(slug, name)),
+      known?.id ?? (await seedEvent(eventSlug, name)),
       "ensayo-junta",
       `${name} de ensayo`,
       { startsAt: start, endsAt: end, publicationStatus: "PUBLISHED" },
     );
-    if (key === "inventiva")
+    if (key === "inventiva") {
       await seedMacroeventDirector(who("macroFinance"), termId, edition, "FINANZAS");
-    if (key === "inventiva")
       await seedMacroeventDirector(who("macroMarketing"), termId, edition, "MERCADEO");
+    }
     await seedMacroeventDirector(who(key), termId, edition, "GESTION_HUMANA");
     await seedOccasion(termId, {
       editionId: edition,

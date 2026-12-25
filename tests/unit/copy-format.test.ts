@@ -25,9 +25,8 @@ describe("formato del inventario de textos", () => {
     }
   });
 
-  // DT-122: T-189 traía `{aprobada/rechazada}`, que `fillCopy` no reconoce, y el push de la respuesta a
-  // una solicitud salía con el marcador crudo. Lo que el inventario escribe entre llaves es una variable:
-  // si `fillCopy` no la sabe reemplazar con su propio nombre, el texto llega así a quien lo lee.
+  // Lo que el inventario escribe entre llaves es una variable: si `fillCopy` no la sabe reemplazar con
+  // su propio nombre (`{aprobada/rechazada}`), el texto llega con el marcador crudo a quien lo lee.
   it("todo marcador del inventario es uno que fillCopy sabe reemplazar", () => {
     const stuck: string[] = [];
     for (const [code, entry] of Object.entries(copyCatalog)) {

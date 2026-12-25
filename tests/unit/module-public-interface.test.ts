@@ -14,21 +14,20 @@ import { sourceFiles } from "../helpers/ratchet";
 // componente del propio módulo, que no puede importar `domain/` (regla `componentes-sin-servidor`).
 // Los tipos siguen el mismo criterio. Esta prueba lee el código y lo vigila: por cada módulo de
 // `src/modules` saca los nombres que su `index.ts` exporta y que nadie de producción importa así, y
-// los compara con `EXCEPTIONS`. Un nombre nuevo sin consumidor la pone en rojo, y una excepción que
-// sobra también (ADR-125). Lo que importa una prueba no cuenta como uso: decide la clase.
+// los compara con `EXCEPTIONS` (ADR-125). Un nombre nuevo sin consumidor la pone en rojo, y una
+// excepción que sobra también. Lo que importa una prueba no cuenta como uso: decide la clase.
 //
-// La poda del ciclo 13 cerró (spec #238, DT-012): lo que no importaba nadie de afuera, ni las
-// pruebas, salió de los `index.ts`, y la lista dejó de admitirlo. Un nombre así no se exporta: se
-// importa de `domain/` dentro del módulo. Lo vigila también knip, que analiza los exports de trece
-// `index.ts` desde que salieron de `entry` en `knip.ts`, y esta prueba no deja que vuelvan.
+// Un nombre que no importa nadie de afuera, ni las pruebas, no cabe en la lista: no se exporta, se
+// importa de `domain/` dentro del módulo. Lo vigila también knip, que analiza los exports de todo
+// `index.ts` que no esté en `entry` en `knip.ts`.
 //
 // En la lista queda solo lo que espera una decisión del dueño. Cada excepción tiene su clase, y la
-// clase es su motivo: dice qué decisión espera, y `WAITS` la nombra con su fila del ledger.
+// clase es su motivo: `WAITS` nombra la decisión que espera y su fila del ledger.
 //
-// - `solo-pruebas`: lo importa algún archivo de `tests/` y nadie más de afuera. Se queda en el
-//   `index.ts` hasta la decisión abierta 73, que dice por dónde entran las pruebas a esos nombres.
-// - `competition`: es de `competition` y no lo importa nadie de afuera. El módulo está quieto hasta
-//   la decisión abierta 8 y no se poda; por eso su `index.ts` es el único que knip toma de entrada.
+// - `solo-pruebas`: lo importa algún archivo de `tests/` y nadie más de afuera. La decisión dice por
+//   dónde entran las pruebas a esos nombres.
+// - `competition`: es de `competition` y no lo importa nadie de afuera. El módulo está quieto y no se
+//   poda; por eso su `index.ts` es el único que knip toma de entrada.
 //
 // La clase no se elige: sale del código. Si la prueba que importaba un nombre de `solo-pruebas` deja
 // de hacerlo, el nombre pasa a no importarlo nadie y sale del `index.ts`. La lista va por módulo, con
@@ -37,7 +36,7 @@ import { sourceFiles } from "../helpers/ratchet";
 
 /** La clase de un nombre que producción no importa de afuera. Sale del código. */
 type FoundClass = "nadie" | "solo-pruebas" | "competition";
-/** Las clases que la lista admite: las que esperan una decisión. `nadie` cerró con la poda. */
+/** Las clases que la lista admite: las que esperan una decisión. */
 type ExceptionClass = Exclude<FoundClass, "nadie">;
 
 /** El motivo de cada clase: la decisión abierta que espera y su fila del ledger. */
@@ -858,7 +857,7 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
       `${module}: no tiene nada en «competition» y su \`index.ts\` sigue en \`entry\` de knip, que así no analiza sus exports`;
     const missing =
       "competition: tiene nombres en «competition» y su `index.ts` no está en `entry` de knip, que así los marcaría";
-    const pattern = (entry: string) =>
+    const patternRefused = (entry: string) =>
       `\`${entry}\`: una entrada de knip que alcanza \`src\` nombra el \`index.ts\` de un módulo, no un patrón ni otro archivo`;
     const knip = (...entry: string[]) => ({ entry });
     expect(
@@ -867,7 +866,7 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
     expect(entryMismatches(knip(), ["alpha", "beta", "gamma"], exceptions)).toEqual([]);
 
     expect(entryMismatches(knip("src/modules/*/index.ts"), modules, exceptions)).toEqual([
-      pattern("src/modules/*/index.ts"),
+      patternRefused("src/modules/*/index.ts"),
       missing,
     ]);
     // El patrón se expande, no se mira su forma: un comodín en medio de `src` o un corchete nombran
@@ -892,7 +891,7 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
       ".",
     ]) {
       expect(entryMismatches(knip(entry, indexOf("competition")), modules, exceptions)).toEqual([
-        pattern(entry),
+        patternRefused(entry),
       ]);
     }
     // Lo que solo importan las pruebas no deja a un módulo de entrada, y escribirle «nadie» tampoco.

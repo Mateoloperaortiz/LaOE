@@ -2,14 +2,14 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
 import DocumentPreviewPage from "@/app/admin/documentos/[id]/page";
-import RetoPage from "@/app/admin/gamificacion/retos/[id]/page";
-import RevisionPage from "@/app/admin/gamificacion/revision/page";
-import JuntaPage from "@/app/admin/junta/page";
-import CumplimientoPage from "@/app/admin/permanencia/cumplimiento/page";
+import ChallengePage from "@/app/admin/gamificacion/retos/[id]/page";
+import ReviewPage from "@/app/admin/gamificacion/revision/page";
+import BoardPage from "@/app/admin/junta/page";
+import CompliancePage from "@/app/admin/permanencia/cumplimiento/page";
 import { GET as documentPdf } from "@/app/api/documentos/[id]/pdf/route";
 import { GET as personalData } from "@/app/api/mis-datos/route";
 import { GET as evidenceFile } from "@/app/api/retos/evidencia/[id]/route";
-import AjustesPage from "@/app/app/ajustes/page";
+import SettingsPage from "@/app/app/ajustes/page";
 import { SettingsSections } from "@/app/app/ajustes/SettingsSections";
 import DocumentPage from "@/app/app/normativa/[id]/page";
 import { DocumentReader } from "@/modules/content/components/DocumentReader";
@@ -33,15 +33,6 @@ vi.mock("@/env", () => ({
   getEnv: () => ({ APP_URL: "https://oe-sintetica.example", APP_TIMEZONE: "America/Bogota" }),
 }));
 vi.mock("next/server", () => ({ after: () => {} }));
-// El lector de normativa lee la IP del request para la evidencia que agenda (ADR-123).
-vi.mock("next/navigation", () => ({
-  notFound: () => {
-    throw new Error("not-found");
-  },
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
 vi.mock("@/modules/identity", () => {
   const actor = {
     personId: "persona-sintetica",
@@ -254,13 +245,13 @@ function props<P>(params: P, search: Search) {
 }
 
 const screens = {
-  board: (search: Search) => JuntaPage(props({}, search)),
-  compliance: (search: Search) => CumplimientoPage(props({}, search)),
-  settings: (search: Search) => AjustesPage(props({}, search)),
+  board: (search: Search) => BoardPage(props({}, search)),
+  compliance: (search: Search) => CompliancePage(props({}, search)),
+  settings: (search: Search) => SettingsPage(props({}, search)),
   miOeReader: (search: Search) => DocumentPage(props({ id: documentId }, search)),
   adminReader: (search: Search) => DocumentPreviewPage(props({ id: documentId }, search)),
-  reviewTray: (search: Search) => RevisionPage(props({}, search)),
-  challenge: (search: Search) => RetoPage(props({ id: challengeId }, search)),
+  reviewTray: (search: Search) => ReviewPage(props({}, search)),
+  challenge: (search: Search) => ChallengePage(props({ id: challengeId }, search)),
 };
 
 const RESOLVED: readonly unknown[] = [DownloadNotice, DocumentReader, DoneNotice];
@@ -387,8 +378,8 @@ describe("una descarga pedida sin sesión desde su pantalla vuelve a esa pantall
   });
 });
 
-// Las mismas dos pantallas dicen por qué falló una evidencia (#124, historia 8): el motivo que el
-// job dejó en la fila va junto al estado de la imagen, como en `/admin/medios`.
+// Las mismas dos pantallas dicen por qué falló una evidencia: el motivo que el job dejó en la fila
+// va junto al estado de la imagen, como en `/admin/medios`.
 describe("la revisión de evidencias dice por qué no se procesó una imagen", () => {
   it.each([
     ["la bandeja de revisión", screens.reviewTray],
@@ -399,11 +390,10 @@ describe("la revisión de evidencias dice por qué no se procesó una imagen", (
   });
 });
 
-// DT-250 inciso b (ADR-121): estas dos pantallas arman su enlace de exporte por fuera del kit, y
-// avisan igual que el listado del kit cuando el CSV va a salir recortado.
+// Estas dos pantallas arman su enlace de exporte por fuera del kit, y avisan igual que el listado
+// del kit cuando el CSV va a salir recortado (ADR-121).
 describe("aviso de exporte recortado en las pantallas que arman su enlace", () => {
   const over = EXPORT_ROW_LIMIT + 1;
-  const pageProps = { params: Promise.resolve({}), searchParams: Promise.resolve({}) };
 
   function complianceRow(index: number) {
     return {
@@ -437,19 +427,19 @@ describe("aviso de exporte recortado en las pantallas que arman su enlace", () =
 
   it("Cumplimiento avisa cuando su lista pasa del tope, y no cuando cabe entera", async () => {
     fake.complianceRows = Array.from({ length: over }, (_, index) => complianceRow(index));
-    expect(notices(await CumplimientoPage(pageProps))).toContain(
+    expect(notices(await screens.compliance({}))).toContain(
       t("T-3249", { n: EXPORT_ROW_LIMIT, total: over }),
     );
     fake.complianceRows = fake.complianceRows.slice(1);
-    expect(notices(await CumplimientoPage(pageProps))).toEqual([]);
+    expect(notices(await screens.compliance({}))).toEqual([]);
   });
 
   it("la junta avisa cuando las filas de su exporte pasan del tope, y no cuando caben", async () => {
     fake.boardExportRows = Array.from({ length: over }, () => ({}));
-    expect(notices(await JuntaPage(pageProps))).toContain(
+    expect(notices(await screens.board({}))).toContain(
       t("T-3249", { n: EXPORT_ROW_LIMIT, total: over }),
     );
     fake.boardExportRows = fake.boardExportRows.slice(1);
-    expect(notices(await JuntaPage(pageProps))).toEqual([]);
+    expect(notices(await screens.board({}))).toEqual([]);
   });
 });

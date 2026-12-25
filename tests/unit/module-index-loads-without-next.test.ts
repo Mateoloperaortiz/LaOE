@@ -19,39 +19,27 @@ import {
   sourcePaths,
 } from "../helpers/ratchet";
 
-// El `index.ts` de un módulo no lo carga solo Next. También lo carga, en Node y sin Next, la E2E
-// entera: `scripts/test-e2e.ts` lanza Playwright con `node --conditions=react-server` y sin tsx, y
-// las pruebas llegan a los módulos por la fábrica. El cargador de Playwright resuelve los paquetes
-// con la regla de Node para ESM, y `next` no trae mapa `exports`: un `import` estático de
-// `next/headers` no resuelve, la E2E se queda sin pruebas que correr, y ni el lint, ni los tipos,
-// ni las unitarias lo ven, porque Vitest sí lo resuelve (ADR-128). Lo que necesita Next se importa
-// dentro de la función que lo usa, como `writeSessionCookie` (ADR-127).
+// El `index.ts` de un módulo no lo carga solo Next: también la E2E entera, en Node y sin Next.
+// `scripts/test-e2e.ts` lanza Playwright con `node --conditions=react-server` y sin tsx, y las
+// pruebas llegan a los módulos por la fábrica. El cargador de Playwright resuelve los paquetes con la
+// regla de Node para ESM, y `next` no trae mapa `exports`: un `import` estático de `next/headers` no
+// resuelve y la E2E se queda sin pruebas que correr. Ni el lint, ni los tipos, ni las unitarias lo
+// ven, porque Vitest sí lo resuelve (ADR-128). Lo que necesita Next se importa dentro de la función
+// que lo usa, como `writeSessionCookie` (ADR-127).
 //
-// La E2E no llega a `src` solo por los `index.ts`: sus archivos, la fábrica y los ayudantes que
-// usan importan además los `schema.ts`, `@/db/client`, `@/shared/copy` y archivos de dominio
-// (ADR-129). Esos se cargan también, y la lista sale del código: `importClosure` sigue los `import`
-// de `playwright.config.ts` y de cada archivo de `tests/e2e`, pasa por lo que importan de `tests/`
-// y anota cada archivo de `src` al que llegan. Medido el 2026-10-13: 41 archivos, cuatro de ellos
-// un `index.ts`. De los otros 37, a 35 los carga también algún `index.ts` y a dos no
-// (`src/jobs/backoff.ts` y `src/jobs/testing.ts`). Se cargan los 37: que hoy a uno lo alcance un
-// `index.ts` no dice que mañana también.
+// La E2E importa además otros archivos de `src`: los `schema.ts`, `@/db/client`, `@/shared/copy` y
+// archivos de dominio (ADR-129). Esa lista sale del código, con `importClosure`. Se cargan todos,
+// también los que hoy alcanza algún `index.ts`: mañana puede no alcanzarlos.
 //
-// Esta prueba los carga de verdad: un solo proceso hijo importa el `index.ts` de cada módulo de
-// `src/modules` y cada archivo de `src` que importa la E2E, y dice cuál falló y con qué error, que
-// nombra el import que no resolvió y el archivo que lo pide. El hijo usa tsx, como los scripts de
-// `package.json`, y debajo un paso que deja en firme la respuesta de Node. Hace falta porque tsx la
-// relaja: cuando Node dice que un paquete no resuelve, tsx vuelve a pedirlo con la extensión puesta,
-// y con tsx solo esta prueba no cae (medido con tsx 4.23: por eso los scripts de `package.json` sí
-// cargan con ese import). Con el `import` sembrado arriba de `session-cookie.ts`, este hijo y el
-// cargador de Playwright 1.62 dieron lo mismo el 2026-10-13: caen `identity` y `wallet`, que lo carga
-// por `identity`, con el mismo error. Sembrado arriba de `src/jobs/backoff.ts`, que solo importa una
-// spec, cae ese archivo y ningún `index.ts`.
+// Un solo proceso hijo los importa de verdad y dice cuál falló y con qué error, que nombra el import
+// que no resolvió y el archivo que lo pide. El hijo usa tsx, como los scripts de `package.json`, y
+// debajo un paso que deja en firme la respuesta de Node: cuando Node dice que un paquete no resuelve,
+// tsx vuelve a pedirlo con la extensión puesta, y con tsx solo esta prueba no cae.
 //
-// El hijo no recibe `DATABASE_URL`: no hay base que abrir, y nada de lo que carga abre una conexión
-// al importarse (medido también con la base escrita). Tarda menos de dos segundos.
+// El hijo no recibe `DATABASE_URL`: nada de lo que carga abre una conexión al importarse.
 //
-// `EXCEPTIONS` es para lo que no carga sin Next a propósito, con su razón. Nace vacía: cargan todos.
-// Antes de sumar uno, mirá si el import puede ir dentro de la función.
+// `EXCEPTIONS` es para lo que no carga sin Next a propósito, con su razón. Antes de sumar uno, mirá
+// si el import puede ir dentro de la función.
 
 interface Exception {
   /** El módulo, por su carpeta, o el archivo de `src` que importa la E2E, por su ruta. */

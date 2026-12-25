@@ -6,10 +6,10 @@ import { labelsFromProps, tLabels as tLabelsInBrowser } from "@/shared/copy/clie
 import { pairCopyLabels } from "@/shared/copy/format";
 
 // `tLabels(código, ENUM)` da la etiqueta de un valor por valor y no por su posición en la lista
-// (DT-011, spec #242, ADR-126). Lo que se fija acá es el helper: que el par no compile si la
-// lista y el enum no tienen el mismo largo o si el enum no es una tupla, y que un valor que el enum
-// no trae dé `undefined`, para que el sitio que lo lee conserve su respaldo de hoy (decisión abierta
-// 75). Qué posición lee cada valor de cada par lo fija `enum-label-pairs.test.ts`.
+// (ADR-126). Acá se fija el helper: que el par no compile si la lista y el enum no tienen el mismo
+// largo o si el enum no es una tupla, y que un valor que el enum no trae dé `undefined`, para que
+// entre el respaldo del sitio que lo lee. Qué posición lee cada valor de cada par lo fija
+// `enum-label-pairs.test.ts`.
 
 /** Valores que ningún enum trae. Todos menos el primero son propiedades de `Object.prototype`. */
 const STRANGERS = [

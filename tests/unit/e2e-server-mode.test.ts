@@ -4,8 +4,8 @@ import { parseEnv } from "@/env";
 import { createE2eEnvironment } from "../e2e/environment";
 import { decidedE2eServer, e2eBuildEnvironment, planE2eServer } from "../e2e/server-mode";
 
-// DT-338 (ADR-123): una corrida completa contra `next dev` sin nada compilado se atasca hacia su
-// minuto 8; sin filtro va contra el build, como el CI.
+// Una corrida completa contra `next dev` sin nada compilado se atasca hacia su minuto 8: sin filtro
+// va contra el build, como el CI (ADR-123).
 describe("servidor de la E2E", () => {
   const build = { server: "build", compile: true };
   const dev = { server: "dev", compile: false };

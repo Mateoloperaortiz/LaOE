@@ -49,6 +49,7 @@ const complete = () => ({
     },
   ],
 });
+type CompleteDocument = ReturnType<typeof complete>;
 
 describe("normativa completa v2", () => {
   it("conserva secciones, tablas e imágenes y deriva su texto buscable", () => {
@@ -67,59 +68,59 @@ describe("normativa completa v2", () => {
     expect(blocksText(first?.blocks ?? [])).toBe(first?.body);
   });
 
-  it.each([
+  it.each<[string, (input: CompleteDocument) => void]>([
     [
       "hash",
-      (input: ReturnType<typeof complete>) => {
+      (input) => {
         input.sha256 = "incorrecto";
       },
     ],
     [
       "página fuera del original",
-      (input: ReturnType<typeof complete>) => {
+      (input) => {
         unitAt(input, 0).pages = [5];
       },
     ],
     [
       "página repetida",
-      (input: ReturnType<typeof complete>) => {
+      (input) => {
         unitAt(input, 0).pages = [2, 2];
       },
     ],
     [
       "páginas desordenadas",
-      (input: ReturnType<typeof complete>) => {
+      (input) => {
         unitAt(input, 0).pages = [3, 2];
       },
     ],
     [
       "referencia confundida con artículo",
-      (input: ReturnType<typeof complete>) => {
+      (input) => {
         unitAt(input, 0).key = "art-1-2";
       },
     ],
     [
       "sección sin título",
-      (input: ReturnType<typeof complete>) => {
+      (input) => {
         unitAt(input, 1).title = "";
       },
     ],
     [
       "artículo sin número",
-      (input: ReturnType<typeof complete>) => {
+      (input) => {
         unitAt(input, 0).number = null;
       },
     ],
     [
       "tabla incompleta",
-      (input: ReturnType<typeof complete>) => {
+      (input) => {
         const block = blockAt(input, 1);
         if ("rows" in block) block.rows = [["Taller"]];
       },
     ],
     [
       "imagen sin alternativa",
-      (input: ReturnType<typeof complete>) => {
+      (input) => {
         const block = blockAt(input, 2);
         if ("alt" in block) block.alt = "";
       },
@@ -201,12 +202,12 @@ describe("JSON del extractor de normativa", () => {
   });
 });
 
-function unitAt(input: ReturnType<typeof complete>, index: number) {
+function unitAt(input: CompleteDocument, index: number) {
   const unit = input.units[index];
   if (!unit) throw new Error("Falta la unidad sintética");
   return unit;
 }
-function blockAt(input: ReturnType<typeof complete>, index: number) {
+function blockAt(input: CompleteDocument, index: number) {
   const block = unitAt(input, 0).blocks[index];
   if (!block) throw new Error("Falta el bloque sintético");
   return block;

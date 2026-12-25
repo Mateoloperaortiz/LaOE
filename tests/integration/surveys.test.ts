@@ -105,7 +105,7 @@ describe("encuesta tras la ocasión", () => {
     });
     const ana = await seedMember("ana.resp@eafit.edu.co");
     const other = await seedMember("otra.resp@eafit.edu.co");
-    const { id: created } = await createOccasionAs(SYSTEM_ACTOR, {
+    const { id: occasionId } = await createOccasionAs(SYSTEM_ACTOR, {
       title: "Charla",
       kind: "ACTIVITY",
       category: "TALK",
@@ -119,10 +119,10 @@ describe("encuesta tras la ocasión", () => {
       committeeId,
       surveyFormId: formId,
     });
-    await db().update(occasion).set({ status: "OPEN" }).where(eq(occasion.id, created));
-    await seedCheckIn(created, ana, "APPROVED");
-    await closeOccasionAs(SYSTEM_ACTOR, created);
-    const { created: invites } = await createSurveyInvites(created);
+    await db().update(occasion).set({ status: "OPEN" }).where(eq(occasion.id, occasionId));
+    await seedCheckIn(occasionId, ana, "APPROVED");
+    await closeOccasionAs(SYSTEM_ACTOR, occasionId);
+    const { created: invites } = await createSurveyInvites(occasionId);
     const token = invites.find((item) => item.personId === ana)?.token ?? "";
     expect(token).not.toBe("");
 
@@ -143,21 +143,21 @@ describe("encuesta tras la ocasión", () => {
     });
     const responses = await db().select().from(occasionSurveyResponse);
     expect(responses).toHaveLength(1);
-    expect(responses[0]).toMatchObject({ occasionId: created, committeeId });
+    expect(responses[0]).toMatchObject({ occasionId: occasionId, committeeId });
     expect(responses[0]?.answers).toEqual({ calif: 5, comentario: "Muy bien" });
     expect(Object.keys(responses[0] ?? {})).not.toContain("personId");
     const audits = await auditRows("survey.answered");
     expect(audits).toHaveLength(1);
     expect(JSON.stringify(audits[0]?.after)).not.toContain("Muy bien");
 
-    const summary = await surveySummary(created);
+    const summary = await surveySummary(occasionId);
     expect(summary).toMatchObject({ invited: 1, answered: 1, formTitle: "encuesta" });
     expect(summary?.questions[0]?.average).toBe(5);
     expect(summary?.questions[1]?.texts).toBeNull();
     const committee = await surveySummaryForCommittee(termId, committeeId);
     expect(committee.rows).toHaveLength(1);
     expect(committee.rows[0]).toMatchObject({
-      occasionId: created,
+      occasionId: occasionId,
       invited: 1,
       answered: 1,
       average: 5,
@@ -168,13 +168,13 @@ describe("encuesta tras la ocasión", () => {
     await db()
       .update(occasion)
       .set({ closedAt: new Date(Date.now() - 30 * 86_400_000) })
-      .where(eq(occasion.id, created));
-    const { created: late } = await createSurveyInvites(created);
+      .where(eq(occasion.id, occasionId));
+    const { created: late } = await createSurveyInvites(occasionId);
     expect(late).toHaveLength(0);
     const [inviteRow] = await db()
       .select()
       .from(occasionSurveyInvite)
-      .where(eq(occasionSurveyInvite.occasionId, created));
+      .where(eq(occasionSurveyInvite.occasionId, occasionId));
     await db()
       .update(occasionSurveyInvite)
       .set({ answeredAt: null })

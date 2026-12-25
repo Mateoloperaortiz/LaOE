@@ -64,10 +64,9 @@ describe("emisión Apple Wallet", () => {
       barcodes: [{ format: "PKBarcodeFormatQR", message: credential?.token }],
       generic: { primaryFields: [{ key: "member", value: "Alma Sintética" }] },
     });
-    const manifest = JSON.parse(files.get("manifest.json")?.toString() ?? "{}") as Record<
-      string,
-      string
-    >;
+    const manifest: Record<string, string> = JSON.parse(
+      files.get("manifest.json")?.toString() ?? "{}",
+    );
     for (const [name, hash] of Object.entries(manifest)) {
       expect(
         createHash("sha1")

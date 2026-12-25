@@ -12,7 +12,7 @@ describe("destino del paso de seguridad móvil", () => {
     expect(stepDestination("sesiones")).toBe("/app/ajustes/sesiones");
   });
   it("descarta destinos ajenos o que contienen otra ruta", () => {
-    for (const v of [
+    for (const value of [
       undefined,
       "//otro.test",
       "ocasion-../persona",
@@ -20,6 +20,6 @@ describe("destino del paso de seguridad móvil", () => {
       `ocasion-${"a".repeat(65)}`,
       "ocasion-abc123def456?accion=otra",
     ])
-      expect(stepDestination(v)).toBe("/app/ajustes/privacidad");
+      expect(stepDestination(value)).toBe("/app/ajustes/privacidad");
   });
 });

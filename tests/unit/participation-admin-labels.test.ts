@@ -4,10 +4,8 @@ import { tList } from "@/shared/copy";
 
 // Dos etiquetas de `participation` que salen de la casa en un CSV del admin: el tipo de una ocasión
 // (`occasionKindLabel`, columna `tipo` del exporte de ocasiones) y el movimiento de una fila del
-// ledger de GH Points. Se fijan antes de pasar a leerlas por valor (DT-011, spec #242): cada valor
-// lleva la pieza de su posición en la lista, y un valor que el enum no trae conserva el respaldo de
-// hoy, que espera la decisión abierta 75. Como la tabla de enum-label-pairs, compara con posiciones
-// literales de la lista.
+// ledger de GH Points. Cada valor lleva la pieza de su posición en la lista, escrita acá como número
+// para no comparar el código consigo mismo, y un valor que el enum no trae tiene su propio respaldo.
 
 /** Valores que ningún enum trae; los cuatro últimos son propiedades de `Object.prototype`. */
 const STRANGERS = ["NO_EXISTE", "constructor", "toString", "hasOwnProperty", "__proto__"];
@@ -25,7 +23,7 @@ function ledgerRow(kind: string): LedgerRow {
     points: 10,
     reason: "Motivo de prueba",
     reversedById: null,
-  } as unknown as LedgerRow;
+  } as LedgerRow;
 }
 
 describe("cómo se nombra una ocasión", () => {

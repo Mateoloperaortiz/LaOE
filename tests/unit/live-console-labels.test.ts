@@ -4,9 +4,8 @@ import { CHECK_IN_STATUSES } from "@/modules/participation/domain/check-in-pure"
 import { tList } from "@/shared/copy";
 import { labelsFromProps } from "@/shared/copy/client";
 
-// Las etiquetas que la consola en vivo de una ocasión recibe por props (ADR-126). Antes recibía las
-// listas T-596 y T-597 y las leía con dos órdenes propios; ahora recibe la etiqueta de cada valor.
-// Nombra las cuatro fuentes y los cinco estados, incluida una excusa aceptada. Como la tabla de
+// Las etiquetas que la consola en vivo de una ocasión recibe por props, una por cada valor (ADR-126):
+// las cuatro fuentes y los cinco estados, incluida una excusa aceptada. Como la tabla de
 // enum-label-pairs, compara con posiciones literales de la lista.
 
 describe("las etiquetas que la consola en vivo recibe por props", () => {

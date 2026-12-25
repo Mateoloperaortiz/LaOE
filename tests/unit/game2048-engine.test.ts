@@ -12,7 +12,7 @@ import {
 import type { Game2048Move, Game2048State } from "@/modules/participation/game2048-types";
 
 const SEED = "0123456789abcdef";
-const OTHER = "fedcba9876543210";
+const OTHER_SEED = "fedcba9876543210";
 const ORDER: Game2048Move[] = ["L", "U", "R", "D"];
 
 /** Partida completa con un jugador simple: sirve de material para el resto de las pruebas. */
@@ -105,7 +105,7 @@ describe("determinismo del 2048", () => {
   });
 
   it("dos semillas distintas divergen", () => {
-    expect(newGame2048(OTHER).board).not.toEqual(newGame2048(SEED).board);
+    expect(newGame2048(OTHER_SEED).board).not.toEqual(newGame2048(SEED).board);
   });
 
   it("no usa coma flotante: puntaje y fichas son enteros", () => {
@@ -151,7 +151,7 @@ describe("replay verificado del 2048", () => {
 
   it("la misma lista con otra semilla no reproduce el puntaje", () => {
     const { state, moves } = playOut(SEED);
-    const foreign = replayGame2048(OTHER, moves);
+    const foreign = replayGame2048(OTHER_SEED, moves);
     expect(foreign === null || foreign.score !== state.score).toBe(true);
   });
 

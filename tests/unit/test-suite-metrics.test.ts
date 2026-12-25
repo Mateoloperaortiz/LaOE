@@ -7,8 +7,8 @@ import {
   unguardedConcurrencyTitles,
 } from "../../scripts/lib/test-suite-metrics";
 
-// Las tres medidas de la base de pruebas que imprime `npm run audit:metrics` (spec #244): cada una
-// cuenta sobre el texto de los archivos, así que acá se le pasa el texto.
+// Las medidas de la base de pruebas que imprime `npm run audit:metrics`: cada una cuenta sobre el texto
+// de los archivos, así que acá se le pasa el texto.
 
 const TABLES = new Set(["person", "term", "app_config", "committee_role"]);
 
@@ -77,6 +77,7 @@ describe("los insert sueltos", () => {
 
 describe("las pruebas de simultaneidad sin ayudante", () => {
   const racing = (title: string, crossing = "") => `it("${title}", async () => { ${crossing} });`;
+  const countIn = (text: string) => unguardedConcurrencyTests([{ path: "a.test.ts", text }]);
 
   it("cuenta la prueba que nombra una simultaneidad en el título, con cualquiera de sus palabras", () => {
     const text = [
@@ -92,10 +93,7 @@ describe("las pruebas de simultaneidad sin ayudante", () => {
       racing("un alta sola"),
     ].join("\n");
 
-    expect(unguardedConcurrencyTests([{ path: "a.test.ts", text }])).toEqual({
-      tests: 9,
-      files: 1,
-    });
+    expect(countIn(text)).toEqual({ tests: 9, files: 1 });
   });
 
   it("cuenta el título que va en la línea siguiente, el de una plantilla y el de it.each y test", () => {
@@ -106,10 +104,7 @@ describe("las pruebas de simultaneidad sin ayudante", () => {
       'test("dos giros a la vez", async () => {});',
     ].join("\n");
 
-    expect(unguardedConcurrencyTests([{ path: "a.test.ts", text }])).toEqual({
-      tests: 4,
-      files: 1,
-    });
+    expect(countIn(text)).toEqual({ tests: 4, files: 1 });
   });
 
   it("no cuenta el archivo que llama a warmPool ni el que llama a un ayudante de candados", () => {
@@ -142,20 +137,14 @@ describe("las pruebas de simultaneidad sin ayudante", () => {
     for (const helper of helpers) {
       const text = `import { ${helper} } from "../helpers/locks";\n${racing("dos altas a la vez", `await ${helper}();`)}`;
 
-      expect(unguardedConcurrencyTests([{ path: "a.test.ts", text }]), helper).toEqual({
-        tests: 0,
-        files: 0,
-      });
+      expect(countIn(text), helper).toEqual({ tests: 0, files: 0 });
     }
   });
 
   it("absuelve la llamada por el nombre local con que el archivo importa el ayudante", () => {
     const text = `import { warmPool as abrir } from "../helpers/pool";\n${racing("dos altas a la vez", "await abrir();")}`;
 
-    expect(unguardedConcurrencyTests([{ path: "a.test.ts", text }])).toEqual({
-      tests: 0,
-      files: 0,
-    });
+    expect(countIn(text)).toEqual({ tests: 0, files: 0 });
   });
 
   it("no absuelve al archivo que importa un ayudante y no lo llama", () => {
@@ -169,10 +158,7 @@ describe("las pruebas de simultaneidad sin ayudante", () => {
     for (const line of imports) {
       const text = `${line}\n${racing("dos altas a la vez")}`;
 
-      expect(unguardedConcurrencyTests([{ path: "a.test.ts", text }]), line).toEqual({
-        tests: 1,
-        files: 1,
-      });
+      expect(countIn(text), line).toEqual({ tests: 1, files: 1 });
     }
   });
 
@@ -192,10 +178,7 @@ describe("las pruebas de simultaneidad sin ayudante", () => {
     ];
 
     for (const text of texts) {
-      expect(unguardedConcurrencyTests([{ path: "a.test.ts", text }]), text).toEqual({
-        tests: 1,
-        files: 1,
-      });
+      expect(countIn(text), text).toEqual({ tests: 1, files: 1 });
     }
   });
 
@@ -206,10 +189,7 @@ describe("las pruebas de simultaneidad sin ayudante", () => {
       racing("dos altas a la vez"),
     ].join("\n");
 
-    expect(unguardedConcurrencyTests([{ path: "a.test.ts", text }])).toEqual({
-      tests: 1,
-      files: 1,
-    });
+    expect(countIn(text)).toEqual({ tests: 1, files: 1 });
   });
 
   it("dice de qué archivo es cada una y con qué título, en el orden en que se le pasan", () => {
@@ -241,10 +221,7 @@ describe("las pruebas de simultaneidad sin ayudante", () => {
       "});",
     ].join("\n");
 
-    expect(unguardedConcurrencyTests([{ path: "a.test.ts", text }])).toEqual({
-      tests: 0,
-      files: 0,
-    });
+    expect(countIn(text)).toEqual({ tests: 0, files: 0 });
   });
 });
 

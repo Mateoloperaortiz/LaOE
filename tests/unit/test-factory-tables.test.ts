@@ -8,9 +8,7 @@ import { countByKey, expectReasonedOnce, sourceFiles } from "../helpers/ratchet"
 // de la fábrica no admite un `.insert(` ni un `insert into` que no esté en su lista de excepciones.
 //
 // `EXCEPTIONS` es para el estado que ningún comando produce y que la prueba arma a propósito, y para
-// la escritura que no es siembra. Cada una lleva su razón. No hay otra lista ni un techo: la de
-// pendientes, que guardaba lo que faltaba mudar, quedó vacía y salió (#305). Un insert nuevo pasa por
-// la fábrica o entra acá con su razón escrita.
+// la escritura que no es siembra. Un insert nuevo pasa por la fábrica o entra acá con su razón.
 //
 // Lee todo `tests/` menos la fábrica, que es la que escribe, y las unitarias, que no tocan la base y
 // traen insert de muestra en sus cadenas.
@@ -36,8 +34,7 @@ interface Exception {
 const PROBE_SCHEMA =
   "Son filas del esquema de sondeo que la prueba crea para ejercitar la foto y la restauración de la E2E: no son tablas de la casa y la fábrica no las conoce.";
 
-// Antes de sumar uno acá, sembralo con la fábrica: la lista es para el estado que ningún comando
-// produce y que la prueba arma a propósito, y para la escritura que no es siembra.
+// Antes de sumar uno acá, sembralo con la fábrica.
 const EXCEPTIONS: Exception[] = [
   {
     path: "tests/e2e/committee-podium.spec.ts",

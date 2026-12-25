@@ -105,19 +105,19 @@ describe("medios (reglas puras)", () => {
   it("el srcset de una imagen lleva las variantes de ancho y no la completa", () => {
     const asset = { id: "abc", width: 1200, height: 800 };
     const ladder = { w480: { width: 480 }, w960: { width: 960 } };
-    const before = renderToStaticMarkup(
+    const withoutFull = renderToStaticMarkup(
       createElement(MediaImage, { asset: { ...asset, variants: ladder }, alt: "Portada" }),
     );
-    const after = renderToStaticMarkup(
+    const withFull = renderToStaticMarkup(
       createElement(MediaImage, {
         asset: { ...asset, variants: { full: { width: 1200 }, ...ladder } },
         alt: "Portada",
       }),
     );
-    expect(after).toBe(before);
-    expect(after).toContain('src="/api/media/abc?w=960"');
-    expect(after).toContain('srcSet="/api/media/abc?w=480 480w, /api/media/abc?w=960 960w"');
-    // Una imagen chica, que solo tiene la completa, se pide sin ancho y sin srcset, como antes.
+    expect(withFull).toBe(withoutFull);
+    expect(withFull).toContain('src="/api/media/abc?w=960"');
+    expect(withFull).toContain('srcSet="/api/media/abc?w=480 480w, /api/media/abc?w=960 960w"');
+    // Una imagen chica, que solo tiene la completa, se pide sin ancho y sin srcset.
     const small = renderToStaticMarkup(
       createElement(MediaImage, {
         asset: { id: "abc", width: 300, height: 200, variants: { full: { width: 300 } } },
