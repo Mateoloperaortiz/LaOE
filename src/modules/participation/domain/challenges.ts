@@ -16,6 +16,7 @@ import type {
   ChallengeState,
   MemberChallengeStatus,
   ParticipationStatus,
+  RewardBreakdown,
   RewardStatus,
 } from "../gamification-types";
 import {
@@ -206,6 +207,14 @@ export async function createChallenge(
   return created;
 }
 
+async function lockChallenge(ctx: CommandContext, id: string): Promise<ChallengeRow> {
+  const [row] = await ctx.tx.select().from(challenge).where(eq(challenge.id, id)).for("update");
+  if (!row) {
+    throw new DomainError(t("T-032"));
+  }
+  return row;
+}
+
 /**
  * Edición congelada: en DRAFT se reemplaza todo; publicado o cerrado solo cambian título y
  * descripción. Un reto cancelado ya no se edita.
@@ -216,10 +225,7 @@ export async function updateChallenge(
   input: ChallengeInput,
   context: ChallengeWriteContext,
 ): Promise<void> {
-  const [row] = await ctx.tx.select().from(challenge).where(eq(challenge.id, id)).for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await lockChallenge(ctx, id);
   if (row.status === "CANCELLED") {
     throw new DomainError(editorErrors[7]);
   }
@@ -285,10 +291,7 @@ export async function publishChallenge(
   id: string,
   now = new Date(),
 ): Promise<void> {
-  const [row] = await ctx.tx.select().from(challenge).where(eq(challenge.id, id)).for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await lockChallenge(ctx, id);
   if (row.status !== "DRAFT") {
     throw new DomainError(editorErrors[6]);
   }
@@ -336,10 +339,7 @@ export async function cancelChallenge(
   now = new Date(),
 ): Promise<{ released: number; granted: number }> {
   void context;
-  const [row] = await ctx.tx.select().from(challenge).where(eq(challenge.id, id)).for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await lockChallenge(ctx, id);
   if (row.status === "CANCELLED") {
     throw new DomainError(t("T-676", { estado: tList("T-2511")[4] }));
   }
@@ -497,14 +497,6 @@ export async function listChallengesAdmin(params: {
   now?: Date | undefined;
 }): Promise<{ rows: ChallengeAdminRow[]; total: number }> {
   const now = params.now ?? new Date();
-  const conditions = [];
-  if (params.termId) {
-    conditions.push(eq(challenge.termId, params.termId));
-  }
-  if (params.kind) {
-    conditions.push(eq(challenge.kind, params.kind));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
   const rows = await getDb()
     .select({
       row: challenge,
@@ -513,16 +505,22 @@ export async function listChallengesAdmin(params: {
     })
     .from(challenge)
     .leftJoin(challengeParticipation, eq(challengeParticipation.challengeId, challenge.id))
-    .where(where)
+    .where(
+      and(
+        params.termId ? eq(challenge.termId, params.termId) : undefined,
+        params.kind ? eq(challenge.kind, params.kind) : undefined,
+      ),
+    )
     .groupBy(challenge.id)
     .orderBy(desc(challenge.opensAt));
-  const mapped = rows.map((item) => ({
-    ...item.row,
-    state: challengeState(item.row, now),
-    participants: item.participants,
-    pending: item.pending,
-  }));
-  const filtered = params.state ? mapped.filter((row) => row.state === params.state) : mapped;
+  const filtered = rows
+    .map(({ row, participants, pending }) => ({
+      ...row,
+      state: challengeState(row, now),
+      participants,
+      pending,
+    }))
+    .filter((row) => !params.state || row.state === params.state);
   const start = (params.page - 1) * params.pageSize;
   return { rows: filtered.slice(start, start + params.pageSize), total: filtered.length };
 }
@@ -536,18 +534,12 @@ export interface AdminParticipantRow {
   files: EvidenceFileRow[];
 }
 
-/** Filas de participantes de un reto con nombre, premio, booster y evidencias. */
-async function participantRows(
+/** Participaciones con nombre, premio, booster y evidencias: la fila de la consola y la revisión. */
+export async function listParticipantRows(
   exec: Executor,
   where: SQL | undefined,
-): Promise<
-  Array<{
-    participation: ParticipationRow;
-    reward: RewardRow | null;
-    boosterKind: BoosterKind | null;
-  }>
-> {
-  return exec
+): Promise<AdminParticipantRow[]> {
+  const rows = await exec
     .select({
       participation: challengeParticipation,
       reward,
@@ -558,25 +550,6 @@ async function participantRows(
     .leftJoin(boosterItem, eq(boosterItem.id, reward.boosterItemId))
     .where(where)
     .orderBy(asc(challengeParticipation.submittedAt));
-}
-
-/** Participaciones con nombre, premio, booster y evidencias: la fila de la consola y la revisión. */
-export async function listParticipantRows(
-  exec: Executor,
-  where: SQL | undefined,
-): Promise<AdminParticipantRow[]> {
-  const rows = await participantRows(exec, where);
-  return attachNamesAndFiles(exec, rows);
-}
-
-async function attachNamesAndFiles(
-  exec: Executor,
-  rows: Array<{
-    participation: ParticipationRow;
-    reward: RewardRow | null;
-    boosterKind: BoosterKind | null;
-  }>,
-): Promise<AdminParticipantRow[]> {
   if (rows.length === 0) {
     return [];
   }
@@ -600,11 +573,9 @@ async function attachNamesAndFiles(
     filesByParticipation.set(file.participationId, list);
   }
   return rows.map((row) => ({
-    participation: row.participation,
+    ...row,
     personId: row.participation.personId,
     personName: people.get(row.participation.personId)?.fullName?.trim() ?? "",
-    reward: row.reward,
-    boosterKind: row.boosterKind,
     files: filesByParticipation.get(row.participation.id) ?? [],
   }));
 }
@@ -776,15 +747,6 @@ export interface MemberChallengeDetail extends MemberChallengeCard {
   } | null;
 }
 
-interface MemberReadRow {
-  row: ChallengeRow;
-  participation: ParticipationRow | null;
-  reward: RewardRow | null;
-  occasionTitle: string | null;
-  occasionPublicId: string | null;
-  occasionStartsAt: Date | null;
-}
-
 // El join de la participación filtra por la persona: una fila por reto, con su entrega si existe.
 function memberSelect(exec: Executor, personId: string) {
   return exec
@@ -808,16 +770,39 @@ function memberSelect(exec: Executor, personId: string) {
     .leftJoin(occasion, eq(occasion.id, challenge.occasionId));
 }
 
+type MemberReadRow = Awaited<ReturnType<typeof memberSelect>>[number];
+
+/** El premio guardado en su forma de entrega, para el replay idempotente y el detalle del reto. */
+export function breakdownOf(row: RewardRow): RewardBreakdown {
+  const extraRequested = Math.floor(
+    (row.basePoints * Math.min(row.personalPercent + row.campaignPercent, 100)) / 100,
+  );
+  return {
+    base: row.basePoints,
+    personalPercent: row.personalPercent as RewardBreakdown["personalPercent"],
+    campaignPercent: row.campaignPercent as RewardBreakdown["campaignPercent"],
+    extraRequested,
+    baseGranted: row.baseGranted,
+    extraGranted: row.extraPoints,
+    personalConsumed: row.boosterItemId !== null,
+    capped: row.baseGranted < row.basePoints || row.extraPoints < extraRequested,
+  };
+}
+
+interface ActiveCampaign {
+  percent: CampaignPercent;
+  endsAt: Date;
+}
+
 function toCard(
   item: MemberReadRow,
-  personId: string,
   state: ChallengeState,
-  campaigns: Map<string, { percent: CampaignPercent; endsAt: Date }>,
+  campaigns: Map<string, ActiveCampaign>,
   boosterKinds: Map<string, BoosterKind>,
 ): MemberChallengeCard {
-  const participation =
-    item.participation && item.participation.personId === personId ? item.participation : null;
-  const rewardRow = participation ? item.reward : null;
+  const { participation, reward: rewardRow } = item;
+  const points = rewardRow ? rewardRow.baseGranted + rewardRow.extraPoints : null;
+  const campaign = campaigns.get(item.row.id);
   return {
     id: item.row.id,
     kind: item.row.kind,
@@ -836,17 +821,11 @@ function toCard(
             startsAt: item.occasionStartsAt,
           }
         : null,
-    campaignPercent: campaigns.get(item.row.id)?.percent ?? 0,
-    campaignEndsAt: campaigns.get(item.row.id)?.endsAt ?? null,
+    campaignPercent: campaign?.percent ?? 0,
+    campaignEndsAt: campaign?.endsAt ?? null,
     boosterKind: boosterKinds.get(item.row.id) ?? null,
-    rewardPoints:
-      participation?.status === "COMPLETED" && rewardRow
-        ? rewardRow.baseGranted + rewardRow.extraPoints
-        : null,
-    pendingPoints:
-      participation?.status === "PENDING" && rewardRow
-        ? rewardRow.baseGranted + rewardRow.extraPoints
-        : null,
+    rewardPoints: participation?.status === "COMPLETED" ? points : null,
+    pendingPoints: participation?.status === "PENDING" ? points : null,
   };
 }
 
@@ -855,11 +834,12 @@ async function campaignPercentsFor(
   rows: MemberReadRow[],
   now: Date,
   exec: Executor,
-): Promise<Map<string, { percent: CampaignPercent; endsAt: Date }>> {
+): Promise<Map<string, ActiveCampaign>> {
   const challengeIds = rows.map((item) => item.row.id);
-  const occasionIds = rows
-    .map((item) => item.row.occasionId)
-    .filter((id): id is string => id !== null);
+  const occasionOf = new Map(
+    rows.flatMap(({ row }) => (row.occasionId ? [[row.occasionId, row.id]] : [])),
+  );
+  const occasionIds = rows.flatMap(({ row }) => row.occasionId ?? []);
   if (challengeIds.length === 0) {
     return new Map();
   }
@@ -884,12 +864,7 @@ async function campaignPercentsFor(
           : inArray(boostCampaign.challengeId, challengeIds),
       ),
     );
-  const byChallenge = new Map<string, { percent: CampaignPercent; endsAt: Date }>();
-  const occasionOf = new Map(
-    rows
-      .filter((item) => item.row.occasionId !== null)
-      .map((item) => [item.row.occasionId as string, item.row.id]),
-  );
+  const byChallenge = new Map<string, ActiveCampaign>();
   for (const campaign of campaigns) {
     const targets = [
       campaign.challengeId,
@@ -930,19 +905,17 @@ async function boosterKindsFor(
         inArray(boosterItem.targetChallengeId, challengeIds),
       ),
     );
-  const map = new Map<string, BoosterKind>();
-  for (const row of rows) {
-    if (row.targetChallengeId) {
-      map.set(row.targetChallengeId, row.kind);
-    }
-  }
-  return map;
+  return new Map(
+    rows.flatMap((row) => (row.targetChallengeId ? [[row.targetChallengeId, row.kind]] : [])),
+  );
 }
 
+const CLOSED_VISIBLE_MS = 30 * 86_400_000;
+
 /**
- * Los retos del término que la persona puede ver: publicados (programados, abiertos o cerrados), de
- * su público. Los cerrados se conservan solo si participó o cerraron hace menos de 30 días. El
- * público se resuelve acá, con el término de los retos (ADR-122): quien llama no lo arma.
+ * Los retos publicados del término que son del público de la persona. Los cerrados se conservan solo
+ * si participó o cerraron hace menos de 30 días. El público se resuelve acá, con el término de los
+ * retos (ADR-122).
  */
 export async function listChallengesForMember(
   personId: string,
@@ -954,20 +927,14 @@ export async function listChallengesForMember(
   if (!member) {
     return [];
   }
-  const rows = (await memberSelect(db, personId).where(
+  const rows = await memberSelect(db, personId).where(
     and(eq(challenge.termId, termId), eq(challenge.status, "PUBLISHED")),
-  )) as MemberReadRow[];
-  const list = rows.filter((item) => {
-    const state = challengeState(item.row, now);
-    if (state === "DRAFT" || state === "CANCELLED") return false;
-    if (!audienceIncludes(item.row, member)) return false;
-    if (state === "CLOSED") {
-      const participated = Boolean(item.participation);
-      const recent = now.getTime() - item.row.closesAt.getTime() <= 30 * 86_400_000;
-      if (!participated && !recent) return false;
-    }
-    return true;
-  });
+  );
+  const list = rows.filter(
+    ({ row, participation }) =>
+      audienceIncludes(row, member) &&
+      (participation !== null || now.getTime() - row.closesAt.getTime() <= CLOSED_VISIBLE_MS),
+  );
   const [campaigns, boosters] = await Promise.all([
     campaignPercentsFor(list, now, db),
     boosterKindsFor(
@@ -978,14 +945,13 @@ export async function listChallengesForMember(
     ),
   ]);
   return list
-    .map((item) => toCard(item, personId, challengeState(item.row, now), campaigns, boosters))
+    .map((item) => toCard(item, challengeState(item.row, now), campaigns, boosters))
     .sort((a, b) => a.closesAt.getTime() - b.closesAt.getTime());
 }
 
 /**
- * El detalle de un reto publicado, o null si no existe o la persona no es de su público. El público
- * se resuelve con el término del reto, como en los comandos, y no con el vigente: un reto por
- * comités de otro término es de quien era de esos comités entonces.
+ * El detalle de un reto publicado, o null si no existe o la persona no es de su público, que se
+ * resuelve con el término del reto y no con el vigente.
  */
 export async function getChallengeForMember(
   id: string,
@@ -993,9 +959,9 @@ export async function getChallengeForMember(
   now = new Date(),
 ): Promise<MemberChallengeDetail | null> {
   const db = getDb();
-  const [item] = (await memberSelect(db, personId).where(
+  const [item] = await memberSelect(db, personId).where(
     and(eq(challenge.id, id), eq(challenge.status, "PUBLISHED")),
-  )) as MemberReadRow[];
+  );
   if (!item) {
     return null;
   }
@@ -1005,8 +971,7 @@ export async function getChallengeForMember(
   }
   const state = challengeState(item.row, now);
   const questions = await questionsOf(db, id);
-  const participation =
-    item.participation && item.participation.personId === personId ? item.participation : null;
+  const { participation, reward: rewardRow } = item;
   const files = participation
     ? await db
         .select({ id: challengeEvidenceFile.id, status: challengeEvidenceFile.status })
@@ -1018,25 +983,15 @@ export async function getChallengeForMember(
     campaignPercentsFor([item], now, db),
     boosterKindsFor(personId, [id], now, db),
   ]);
-  const card = toCard(item, personId, state, campaigns, boosters);
-  const revealAnswers = state === "CLOSED";
-  const rewardRow = participation ? item.reward : null;
-  const extraRequested = rewardRow
-    ? Math.floor(
-        (rewardRow.basePoints *
-          Math.min(rewardRow.personalPercent + rewardRow.campaignPercent, 100)) /
-          100,
-      )
-    : 0;
   return {
-    ...card,
+    ...toCard(item, state, campaigns, boosters),
     description: item.row.description,
     passPercent: item.row.passPercent,
     questions: questions.map((question) => ({
       ordinal: question.ordinal,
       prompt: question.prompt,
       options: question.options,
-      correctIndex: revealAnswers ? question.correctIndex : null,
+      correctIndex: state === "CLOSED" ? question.correctIndex : null,
     })),
     participation: participation
       ? {
@@ -1052,9 +1007,7 @@ export async function getChallengeForMember(
             ? {
                 base: rewardRow.baseGranted,
                 extra: rewardRow.extraPoints,
-                capped:
-                  rewardRow.baseGranted < rewardRow.basePoints ||
-                  rewardRow.extraPoints < extraRequested,
+                capped: breakdownOf(rewardRow).capped,
                 personalConsumed: rewardRow.boosterItemId !== null,
                 boosterRequested:
                   rewardRow.requestedPersonalPercent > 0 && rewardRow.boosterItemId === null,

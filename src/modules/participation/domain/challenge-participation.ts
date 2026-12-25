@@ -30,6 +30,7 @@ import {
 import {
   type AdminParticipantRow,
   activeCampaignFor,
+  breakdownOf,
   type ChallengeRow,
   findTargetedBooster,
   listParticipantRows,
@@ -142,23 +143,6 @@ async function rewardOf(ctx: CommandContext, rewardId: string | null): Promise<R
   }
   const [row] = await ctx.tx.select().from(reward).where(eq(reward.id, rewardId)).limit(1);
   return row ?? null;
-}
-
-/** Breakdown reconstruido del premio guardado, para el replay idempotente. */
-function breakdownOf(row: RewardRow): RewardBreakdown {
-  const extraRequested = Math.floor(
-    (row.basePoints * Math.min(row.personalPercent + row.campaignPercent, 100)) / 100,
-  );
-  return {
-    base: row.basePoints,
-    personalPercent: row.personalPercent as RewardBreakdown["personalPercent"],
-    campaignPercent: row.campaignPercent as RewardBreakdown["campaignPercent"],
-    extraRequested,
-    baseGranted: row.baseGranted,
-    extraGranted: row.extraPoints,
-    personalConsumed: row.boosterItemId !== null,
-    capped: row.baseGranted < row.basePoints || row.extraPoints < extraRequested,
-  };
 }
 
 function rewardReasons(
