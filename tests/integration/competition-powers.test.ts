@@ -31,6 +31,7 @@ import {
 import { clearHubFailures } from "@/modules/competition/domain/hub";
 import { HUB_TERMS_VERSION } from "@/modules/competition/domain/hub-pure";
 import {
+  competition,
   competitionMatchup,
   competitionPointEntry,
   competitionPowerGrant,
@@ -48,7 +49,7 @@ import {
   seedTeams,
   seedTheGames,
 } from "../factories/competition";
-import { heldThenSettled, holdTransaction, outcome } from "../helpers/locks";
+import { firstThenSecond, heldThenSettled, holdTransaction, outcome } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
@@ -445,14 +446,17 @@ describe("poderes de The Games (ADR-098)", () => {
     expect(uses.filter((use) => use.teamId === team(6))).toHaveLength(1);
 
     const other = await matchupAt(first.id, base(2));
-    await Promise.allSettled([
-      startMatchupAs(actor, id, other.id),
-      declarePowerAs(actor, id, { matchupId: other.id, teamId: team(3), power: "DOUBLE_POINTS" }),
-    ]);
-    const startedAt = (await startedAtOf(other.id))?.getTime() ?? 0;
-    for (const use of (await activeUses(first.id)).filter((item) => item.teamId === team(3))) {
-      expect(use.createdAt.getTime()).toBeLessThanOrEqual(startedAt);
-    }
+    const row = await holdTransaction((tx) =>
+      tx.select().from(competition).where(eq(competition.id, id)).for("update"),
+    );
+    const [started, declared] = await firstThenSecond(
+      row,
+      () => startMatchupAs(actor, id, other.id),
+      () =>
+        declarePowerAs(actor, id, { matchupId: other.id, teamId: team(3), power: "DOUBLE_POINTS" }),
+    );
+    expect([outcome(started), outcome(declared)]).toEqual(["ok", t("T-3050")]);
+    expect((await activeUses(first.id)).filter((use) => use.teamId === team(3))).toEqual([]);
   });
 
   it("un pedido que encuentra la tarjeta tomada por otro escritor la espera y la vuelve a leer: anulada, no registra el uso", async () => {
