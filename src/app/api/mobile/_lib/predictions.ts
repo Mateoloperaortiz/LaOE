@@ -1,6 +1,11 @@
 import { actorContext } from "@/app/_lib/actor";
 import type { Actor } from "@/modules/identity";
-import { myPredictions, placePredictionAs, ticketStatusLabel } from "@/modules/predictions";
+import {
+  myPredictions,
+  type OpenMatch,
+  placePredictionAs,
+  ticketStatusLabel,
+} from "@/modules/predictions";
 import { labeledOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -20,20 +25,21 @@ import {
 
 const base = "/app/pronosticos";
 
-type Predictions = Awaited<ReturnType<typeof myPredictions>>;
-
-function matchSection(match: Predictions["matches"][number], mine: Predictions): MobileSection {
-  const [, , , remaining, single, parlay, amount, submit, , , , skip] = tList("T-5150");
-  const markets = match.markets.filter((market) => market.status === "OPEN");
+function matchSection(match: OpenMatch, balance: number): MobileSection {
+  const { markets, remaining } = match;
+  const [, , , remainingText, single, parlay, amount, submit, , , , skip] = tList("T-5150");
   const options = markets.flatMap((market) =>
     market.options.map((option) => ({
       value: `${market.id}:${option.id}`,
       label: `${market.title} · ${option.label}`,
     })),
   );
-  const cap = Math.max((mine.cap ?? 0) - match.spent, 0);
   const rows: MobileRow[] = [
-    textRow("match", formatDateTime(match.startsAt), remaining.replace("{n}", String(cap))),
+    textRow(
+      "match",
+      formatDateTime(match.startsAt),
+      remainingText.replace("{n}", String(remaining)),
+    ),
   ];
   const stake: MobileField = { name: "stake", type: "number", label: amount, required: true };
   const placeRow = (id: string, title: string, fields: MobileField[]) =>
@@ -43,7 +49,7 @@ function matchSection(match: Predictions["matches"][number], mine: Predictions):
       values: { occasionId: match.id },
       fields: [...fields, stake],
     });
-  if (options.length && cap > 0 && mine.balance > 0) {
+  if (options.length && remaining > 0 && balance > 0) {
     rows.push(placeRow("single", single, [selectField("pick", single, options)]));
     if (markets.length > 1)
       rows.push(
@@ -75,7 +81,7 @@ export async function predictionsScreen(actor: Actor, url: URL): Promise<MobileS
   if (url.searchParams.get("listo") === "1")
     sections.push({ id: "saved", rows: [textRow("saved", saved)] });
   if (!mine.matches.length) sections.push(emptySection(none));
-  sections.push(...mine.matches.map((match) => matchSection(match, mine)));
+  sections.push(...mine.matches.map((match) => matchSection(match, mine.balance)));
   sections.push({
     id: "tickets",
     title: history,

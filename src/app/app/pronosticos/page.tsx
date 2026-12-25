@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
-import { myPredictions, ticketStatusLabel } from "@/modules/predictions";
+import { myPredictions, type OpenMatch, ticketStatusLabel } from "@/modules/predictions";
 import { tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
@@ -31,9 +31,6 @@ export const metadata: Metadata = { title: pageTitle };
 
 const CONTROL = "min-h-11 rounded-xl border border-borde bg-fondo px-3";
 
-type Match = Awaited<ReturnType<typeof myPredictions>>["matches"][number];
-type PickFormProps = { match: Match; markets: Match["markets"]; remaining: number };
-
 function StakeField({ id, max }: { id: string; max: number }) {
   return (
     <label className="flex flex-col gap-1" htmlFor={id}>
@@ -51,7 +48,7 @@ function StakeField({ id, max }: { id: string; max: number }) {
   );
 }
 
-function SingleForm({ match, markets, remaining }: PickFormProps) {
+function SingleForm({ match }: { match: OpenMatch }) {
   return (
     <form action={placeSingleAction} className="flex flex-col gap-2">
       <h3 className="font-semibold">{singleLabel}</h3>
@@ -60,7 +57,7 @@ function SingleForm({ match, markets, remaining }: PickFormProps) {
         {singleLabel}
       </label>
       <select id={`sencillo-${match.id}`} name="pick" required className={CONTROL}>
-        {markets.map((market) => (
+        {match.markets.map((market) => (
           <optgroup key={market.id} label={market.title}>
             {market.options.map((option) => (
               <option key={option.id} value={`${market.id}:${option.id}`}>
@@ -70,7 +67,7 @@ function SingleForm({ match, markets, remaining }: PickFormProps) {
           </optgroup>
         ))}
       </select>
-      <StakeField id={`sencillo-${match.id}-stake`} max={remaining} />
+      <StakeField id={`sencillo-${match.id}-stake`} max={match.remaining} />
       <button type="submit" className="boton-primario self-start">
         {submitLabel}
       </button>
@@ -78,12 +75,12 @@ function SingleForm({ match, markets, remaining }: PickFormProps) {
   );
 }
 
-function ParlayForm({ match, markets, remaining }: PickFormProps) {
+function ParlayForm({ match }: { match: OpenMatch }) {
   return (
     <form action={placeParlayAction} className="flex flex-col gap-2">
       <h3 className="font-semibold">{parlayLabel}</h3>
       <input type="hidden" name="occasionId" value={match.id} />
-      {markets.map((market) => (
+      {match.markets.map((market) => (
         <div key={market.id} className="flex flex-col gap-1">
           <label htmlFor={`parley-${match.id}-${market.id}`}>{market.title}</label>
           <select
@@ -101,7 +98,7 @@ function ParlayForm({ match, markets, remaining }: PickFormProps) {
           </select>
         </div>
       ))}
-      <StakeField id={`parley-${match.id}-stake`} max={remaining} />
+      <StakeField id={`parley-${match.id}-stake`} max={match.remaining} />
       <button type="submit" className="boton-secundario self-start">
         {submitLabel}
       </button>
@@ -109,9 +106,7 @@ function ParlayForm({ match, markets, remaining }: PickFormProps) {
   );
 }
 
-function MatchCard({ match, cap }: { match: Match; cap: number }) {
-  const remaining = Math.max(cap - match.spent, 0);
-  const markets = match.markets.filter((market) => market.status === "OPEN");
+function MatchCard({ match }: { match: OpenMatch }) {
   return (
     <section
       aria-labelledby={`partido-${match.id}`}
@@ -122,13 +117,11 @@ function MatchCard({ match, cap }: { match: Match; cap: number }) {
           {match.title}
         </h2>
         <p className="m-0 text-sm text-tinta-secundaria">
-          {formatDateTime(match.startsAt)} · {remainingText.replace("{n}", String(remaining))}
+          {formatDateTime(match.startsAt)} · {remainingText.replace("{n}", String(match.remaining))}
         </p>
       </div>
-      <SingleForm match={match} markets={markets} remaining={remaining} />
-      {markets.length > 1 ? (
-        <ParlayForm match={match} markets={markets} remaining={remaining} />
-      ) : null}
+      <SingleForm match={match} />
+      {match.markets.length > 1 ? <ParlayForm match={match} /> : null}
     </section>
   );
 }
@@ -148,7 +141,7 @@ export default async function PredictionsPage({ searchParams }: PageProps<"/app/
       <DoneNotice>{!error && single(query.listo) === "1" ? placedText : null}</DoneNotice>
       {mine.matches.length === 0 ? <p className="text-tinta-secundaria">{noMatchesText}</p> : null}
       {mine.matches.map((match) => (
-        <MatchCard key={match.id} match={match} cap={mine.cap ?? 0} />
+        <MatchCard key={match.id} match={match} />
       ))}
       <Section id="tus-pronosticos" title={ticketsTitle} gap={3}>
         {mine.tickets.length === 0 ? (

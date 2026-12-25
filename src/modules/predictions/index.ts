@@ -10,4 +10,4 @@ export {
   setMatchCapAs,
   ticketStatusLabel,
 } from "./domain/predictions";
-export { getMatchCap, listPredictionMatches, myPredictions } from "./domain/reads";
+export { getMatchCap, listPredictionMatches, myPredictions, type OpenMatch } from "./domain/reads";
