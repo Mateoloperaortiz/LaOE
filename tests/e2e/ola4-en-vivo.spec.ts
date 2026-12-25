@@ -219,7 +219,9 @@ test("al subir la cola sin señal, el anfitrión ve cada rechazo del servidor co
   const validToken = await carnetToken(memberPage);
 
   const key = `oe.sin-senal.${seeded.id}`;
-  await page.goto(`/admin/ocasiones/${seeded.id}/anfitrion`);
+  // La cola se escribe desde la consola, que no tiene lector: escrita en el modo anfitrión, esa misma
+  // página alcanza a subirla mientras se recarga y los rechazos se van con ella.
+  await page.goto(`/admin/ocasiones/${seeded.id}`);
   const scannedAt = Date.now();
   await page.evaluate(
     ([storageKey, memberToken, at]) =>
@@ -232,7 +234,7 @@ test("al subir la cola sin señal, el anfitrión ve cada rechazo del servidor co
       ),
     [key, validToken, scannedAt] as const,
   );
-  await page.reload();
+  await page.goto(`/admin/ocasiones/${seeded.id}/anfitrion`);
 
   await expect.poll(() => readQueue(page, key)).toBeNull();
   const [rejectedTitle, dismissRejected] = tList("T-5222");
