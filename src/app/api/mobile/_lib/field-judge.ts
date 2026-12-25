@@ -1,10 +1,9 @@
 import { z } from "zod";
+import { competitionEntryFor } from "@/app/_authz/competition";
 import { sessionActorContext } from "@/app/_lib/actor";
 import {
-  competitionRoles,
   crewByRole,
   declarePowerAs,
-  getCompetition,
   type JudgeMatchupPowers,
   judgeView,
   type MatchupView,
@@ -43,10 +42,8 @@ import {
 const judgePath = (id: string) => `/admin/the-games/${id}/juez`;
 async function judgeAccess(actor: Actor, id: string) {
   if (!canParticipate(actor.membershipStatus)) return null;
-  const game = await getCompetition(id);
-  if (!game) return null;
-  const roles = await competitionRoles(actor, id);
-  return roles.operator || roles.judgeBaseIds.length ? { game, roles } : null;
+  const entry = await competitionEntryFor(actor, id);
+  return entry?.staff ? entry : null;
 }
 type PowerUse = JudgeMatchupPowers["uses"][number];
 
@@ -287,7 +284,7 @@ export async function judgeScreen(actor: Actor, id: string): Promise<MobileScree
       id: "operations",
       rows: [link(`/admin/the-games/${id}?area=resultados`, t("T-2845"))],
     });
-  return { title: t("T-2875"), eyebrow: access.game.name, subtitle: t("T-2880"), sections };
+  return { title: t("T-2875"), eyebrow: access.competition.name, subtitle: t("T-2880"), sections };
 }
 type JudgeActor = Awaited<ReturnType<typeof sessionActorContext<Actor>>>;
 function command(

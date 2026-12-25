@@ -1,4 +1,4 @@
-import { competitionStaffFor } from "@/app/_authz/competition";
+import { competitionEntryFor } from "@/app/_authz/competition";
 import { listStandings } from "@/modules/competition";
 import { getActor } from "@/modules/identity";
 import { sseResponse } from "@/shared/lib/sse";
@@ -14,7 +14,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/the-g
   if (!actor) {
     return Response.json({ error: "sin sesión" }, { status: 401 });
   }
-  const found = await competitionStaffFor(actor, id);
+  const found = await competitionEntryFor(actor, id);
   if (!found) {
     return Response.json({ error: "no existe" }, { status: 404 });
   }
