@@ -11,7 +11,11 @@ import {
   membership,
   person,
 } from "../schema";
-import { type AppointmentLabelInput, labelInput, withEditionLabels } from "./appointments";
+import {
+  type AppointmentLabelInput,
+  appointmentLabelInput,
+  withEditionLabels,
+} from "./appointments";
 import { liveConsentExists } from "./consents";
 import { termCodesById } from "./persons";
 import { appointmentHistoryEntry, type RoleHistoryEntry } from "./role-history";
@@ -126,7 +130,10 @@ export async function listAlumniByYear(): Promise<AlumniYear[]> {
       fullName: row.fullName?.trim() ?? "",
       photoAssetId: row.photoAllowed ? row.photoAssetId : null,
       committees: committeeLines(committees.filter((item) => item.personId === row.id)),
-      appointments: own.map((item) => ({ ...labelInput(item), termCode: item.termCode })),
+      appointments: own.map((item) => ({
+        ...appointmentLabelInput(item),
+        termCode: item.termCode,
+      })),
       roleHistory: own.map(appointmentHistoryEntry),
       fromTermCode: termCodes.get(row.firstTermId) ?? null,
       toTermCode,

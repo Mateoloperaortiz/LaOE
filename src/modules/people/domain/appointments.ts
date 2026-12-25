@@ -134,7 +134,9 @@ export async function withEditionLabels<Row extends { editionId: string | null }
 }
 
 /** De un cargo, solo lo que su etiqueta lee. */
-export function labelInput(item: Required<AppointmentLabelInput>): Required<AppointmentLabelInput> {
+export function appointmentLabelInput(
+  item: Required<AppointmentLabelInput>,
+): Required<AppointmentLabelInput> {
   const { kind, title, roleLabel, editionLabel, coDirector } = item;
   return { kind, title, roleLabel, editionLabel, coDirector };
 }

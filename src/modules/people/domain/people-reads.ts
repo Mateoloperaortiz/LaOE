@@ -13,7 +13,7 @@ import {
   person,
 } from "../schema";
 import { OPERATING_STATUSES } from "./access-pure";
-import { LIVE_COMMITTEE_STATUSES, liveIn } from "./committees";
+import { LIVE_COMMITTEE_STATUSES, liveMembershipIn } from "./committees";
 import { isNewMemberInTerm } from "./new-member-pure";
 import {
   presenceCommitteeIntervals,
@@ -164,7 +164,7 @@ export async function listCommitteeIdsForPersonInTerm(
   const rows = await exec
     .select({ committeeId: committeeMembership.committeeId })
     .from(committeeMembership)
-    .where(and(eq(committeeMembership.personId, personId), liveIn(termId)));
+    .where(and(eq(committeeMembership.personId, personId), liveMembershipIn(termId)));
   return rows.map((row) => row.committeeId);
 }
 

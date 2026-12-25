@@ -29,7 +29,7 @@ import {
   personTag,
   segment,
 } from "../schema";
-import { liveIn } from "./committees";
+import { liveMembershipIn } from "./committees";
 
 // Segmentos: filtros guardados que alimentan exportes y, después, campañas (02-crm.md). El filtro se
 // valida con Zod al leer; se evalúa en SQL sobre el término actual.
@@ -104,7 +104,7 @@ function belongsInTerm({ committeeIds, roleCodes }: SegmentFilter, termId: strin
       .where(
         and(
           eq(committeeMembership.personId, person.id),
-          liveIn(termId),
+          liveMembershipIn(termId),
           committeeIds.length > 0
             ? inArray(committeeMembership.committeeId, committeeIds)
             : undefined,

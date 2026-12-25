@@ -50,7 +50,7 @@ import {
   type CommitteeRef,
   committeeRefColumns,
   LIVE_COMMITTEE_STATUSES,
-  liveIn,
+  liveMembershipIn,
   toCommitteeRef,
 } from "./committees";
 import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
@@ -207,7 +207,7 @@ export async function listCommitteesMissingRequiredRoles(
       .selectDistinct(committeeRefColumns)
       .from(committee)
       .innerJoin(committeeMembership, eq(committeeMembership.committeeId, committee.id))
-      .where(and(inArray(committee.status, LIVE_COMMITTEE_STATUSES), liveIn(termId)))
+      .where(and(inArray(committee.status, LIVE_COMMITTEE_STATUSES), liveMembershipIn(termId)))
       .orderBy(asc(committee.name)),
     db
       .select({
@@ -323,7 +323,7 @@ export async function searchCommitteeMembers(
     .where(
       and(
         inArray(committeeMembership.committeeId, committeeIds),
-        liveIn(termId),
+        liveMembershipIn(termId),
         isNull(person.anonymizedAt),
         nameMatches(q),
       ),
@@ -518,7 +518,7 @@ export async function addCommitteeMember(
   }
   const held = await ctx.tx.$count(
     committeeMembership,
-    and(eq(committeeMembership.personId, who.id), liveIn(scope.termId)),
+    and(eq(committeeMembership.personId, who.id), liveMembershipIn(scope.termId)),
   );
   const max = await requireConfig("committees.max");
   if (held >= max) {

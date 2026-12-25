@@ -12,11 +12,15 @@ import {
   membership,
   person,
 } from "../schema";
-import { type AppointmentLabelInput, labelInput, withEditionLabels } from "./appointments";
+import {
+  type AppointmentLabelInput,
+  appointmentLabelInput,
+  withEditionLabels,
+} from "./appointments";
 import type { RoleView } from "./committee-direction-pure";
 import { listLiveCommitteesOf, rolesOf } from "./committee-memberships";
 import { listLiveRolesByMembership } from "./committee-role-assignments";
-import { LIVE_COMMITTEE_STATUSES, liveIn } from "./committees";
+import { LIVE_COMMITTEE_STATUSES, liveMembershipIn } from "./committees";
 import { liveConsentExists } from "./consents";
 import { countPeople, inCommittee } from "./persons";
 import type { MembershipStatus } from "./reads";
@@ -116,7 +120,9 @@ async function decorate(rows: BaseRow[], term: TermRow | null): Promise<Director
     committees: committees
       .filter((item) => item.personId === row.personId)
       .map(({ personId: _personId, ...item }) => item),
-    appointments: appointments.filter((item) => item.personId === row.personId).map(labelInput),
+    appointments: appointments
+      .filter((item) => item.personId === row.personId)
+      .map(appointmentLabelInput),
   }));
 }
 
@@ -177,7 +183,7 @@ export async function listInternalCommittees(): Promise<InternalCommittee[]> {
       ? db
           .select({ committeeId: committeeMembership.committeeId, n: count() })
           .from(committeeMembership)
-          .where(liveIn(term.id))
+          .where(liveMembershipIn(term.id))
           .groupBy(committeeMembership.committeeId)
       : Promise.resolve([]),
   ]);
@@ -257,7 +263,7 @@ export async function listInternalRoster(slug: string): Promise<InternalRoster |
 function inRosterOf(committeeId: string, termId: string) {
   return and(
     eq(committeeMembership.committeeId, committeeId),
-    liveIn(termId),
+    liveMembershipIn(termId),
     isNull(person.anonymizedAt),
     inArray(membership.status, DIRECTORY_STATUSES),
   );

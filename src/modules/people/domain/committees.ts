@@ -99,7 +99,7 @@ export async function listAllCommittees(exec: Executor = getDb()): Promise<Commi
 export const LIVE_COMMITTEE_STATUSES = ["ACTIVE", "ON_TRIAL"] as const;
 
 /** Las pertenencias vivas de un término: quien ya salió del comité no cuenta. */
-export const liveIn = (termId: string) =>
+export const liveMembershipIn = (termId: string) =>
   and(eq(committeeMembership.termId, termId), isNull(committeeMembership.leftAt));
 
 /**

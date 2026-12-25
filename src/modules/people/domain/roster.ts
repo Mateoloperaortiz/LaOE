@@ -37,7 +37,7 @@ import {
   setCommitteeMembershipsIfChanged,
 } from "./committee-memberships";
 import { listLiveRolesByMembership } from "./committee-role-assignments";
-import { listAllCommittees, liveIn } from "./committees";
+import { listAllCommittees, liveMembershipIn } from "./committees";
 import { isNewAfterReturn, lacksCandidacyApproval, leadershipContext } from "./inhabilities";
 import {
   type HeldRole,
@@ -217,7 +217,7 @@ async function existingByEmail(
       })
       .from(committeeMembership)
       .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
-      .where(and(inArray(committeeMembership.personId, ids), liveIn(termId))),
+      .where(and(inArray(committeeMembership.personId, ids), liveMembershipIn(termId))),
     db
       .select({ personId: membershipTerm.personId, probation: membershipTerm.probation })
       .from(membershipTerm)

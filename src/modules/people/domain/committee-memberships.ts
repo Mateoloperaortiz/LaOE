@@ -22,7 +22,7 @@ import {
   roleAssignmentInputSchema,
   rolesFromInput,
 } from "./committee-role-assignments";
-import { liveIn } from "./committees";
+import { liveMembershipIn } from "./committees";
 import { assertNoInhabilities, leadershipRolesOf, type Override } from "./inhabilities";
 import type { HeldRole } from "./inhabilities-pure";
 import type { MembershipStatus } from "./reads";
@@ -87,7 +87,7 @@ export async function listLiveCommitteesOf(personIds: string[], termId: string) 
     .from(committeeMembership)
     .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
     .innerJoin(committeeRole, eq(committeeRole.code, committeeMembership.roleCode))
-    .where(and(inArray(committeeMembership.personId, personIds), liveIn(termId)))
+    .where(and(inArray(committeeMembership.personId, personIds), liveMembershipIn(termId)))
     .orderBy(asc(committee.name));
   const roles = await listLiveRolesByMembership(
     getDb(),
@@ -169,7 +169,7 @@ export async function getMyMembership(
     .from(committeeMembership)
     .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
     .innerJoin(committeeRole, eq(committeeRole.code, committeeMembership.roleCode))
-    .where(and(eq(committeeMembership.personId, personId), liveIn(current.id)))
+    .where(and(eq(committeeMembership.personId, personId), liveMembershipIn(current.id)))
     .orderBy(asc(committee.name));
   const roles = await listLiveRolesByMembership(
     exec,
@@ -232,7 +232,7 @@ async function liveCommitteesPayload(
       transferredIn: committeeMembership.transferredIn,
     })
     .from(committeeMembership)
-    .where(and(eq(committeeMembership.personId, personId), liveIn(termId)));
+    .where(and(eq(committeeMembership.personId, personId), liveMembershipIn(termId)));
   const roles = await listLiveRolesByMembership(
     exec,
     rows.map((row) => row.id),

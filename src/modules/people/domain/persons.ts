@@ -13,7 +13,7 @@ import { groupBy } from "@/shared/lib/group-by";
 import { committeeMembership, membership, membershipStatus, person, personStage } from "../schema";
 import { committeeRolesLabel } from "./committee-direction-pure";
 import { listLiveCommitteesOf } from "./committee-memberships";
-import { liveIn } from "./committees";
+import { liveMembershipIn } from "./committees";
 import { nameMatches } from "./people-reads";
 import { birthDateSchema, cardUidSchema, documentTypeSchema, normalizePhone } from "./person-pure";
 
@@ -264,7 +264,7 @@ export function inCommittee(committeeId: string, termId: string): SQL {
         and(
           eq(committeeMembership.personId, person.id),
           eq(committeeMembership.committeeId, committeeId),
-          liveIn(termId),
+          liveMembershipIn(termId),
         ),
       ),
   );

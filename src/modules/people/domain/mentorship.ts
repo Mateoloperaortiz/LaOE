@@ -23,7 +23,7 @@ import {
   OPERATING_STATUSES,
   signInAccess,
 } from "./access-pure";
-import { liveIn } from "./committees";
+import { liveMembershipIn } from "./committees";
 import { termCodesById } from "./persons";
 
 // Padrinos (ADR-185): un nuevo del semestre tiene a lo sumo un padrino, que es un veterano que
@@ -320,7 +320,7 @@ async function peopleViews(personIds: string[], termId: string): Promise<Mentors
       .select({ personId: committeeMembership.personId, name: committee.name })
       .from(committeeMembership)
       .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
-      .where(and(inArray(committeeMembership.personId, personIds), liveIn(termId)))
+      .where(and(inArray(committeeMembership.personId, personIds), liveMembershipIn(termId)))
       .orderBy(asc(committee.name)),
   ]);
   return personIds.flatMap((id) => {

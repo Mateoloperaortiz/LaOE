@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, runCommand } from "@/db/tx";
 import { committeeMembership, person } from "../schema";
-import { liveIn } from "./committees";
+import { liveMembershipIn } from "./committees";
 
 // La capa social (ADR-175): la actividad de una persona se ve en la comunidad solo si ella lo prendió.
 // Este módulo guarda la preferencia y responde quién la tiene prendida y quién es del comité.
@@ -58,7 +58,7 @@ export async function committeeMembersAmong(
     .where(
       and(
         eq(committeeMembership.committeeId, committeeId),
-        liveIn(termId),
+        liveMembershipIn(termId),
         inArray(committeeMembership.personId, ids),
       ),
     );
@@ -77,7 +77,7 @@ export async function listCommitteeMates(
     .where(
       and(
         eq(committeeMembership.committeeId, committeeId),
-        liveIn(termId),
+        liveMembershipIn(termId),
         isNull(person.anonymizedAt),
       ),
     );

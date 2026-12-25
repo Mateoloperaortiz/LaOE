@@ -8,7 +8,7 @@ import {
   membershipEvent,
   membershipTerm,
 } from "../schema";
-import { liveIn } from "./committees";
+import { liveMembershipIn } from "./committees";
 
 // La condición con la que alguien sale a licencia (ADR-060, ADR-118): se congela al salir, se
 // guarda en la membresía y se retoma al volver a activo. Vive aparte de `membership.ts` porque
@@ -42,7 +42,7 @@ export async function conditionAtDeparture(
       and(
         eq(committeeMembership.personId, current.personId),
         eq(committeeMembership.transferredIn, true),
-        liveIn(term.id),
+        liveMembershipIn(term.id),
       ),
     );
   for (const transfer of transfers) {

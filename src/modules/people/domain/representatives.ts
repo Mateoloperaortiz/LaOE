@@ -13,7 +13,7 @@ import {
   person,
 } from "../schema";
 import { OPERATING_STATUSES } from "./access-pure";
-import { liveIn } from "./committees";
+import { liveMembershipIn } from "./committees";
 import { lockMembershipCycle } from "./wallet-member";
 
 // Representación de los comités ante la Asamblea Directiva (Est. art. 16.2 y 33.3; Regl. art. 14;
@@ -84,7 +84,7 @@ export async function setRepresentative(
         and(
           eq(committeeMembership.committeeId, input.committeeId),
           eq(committeeMembership.personId, input.personId),
-          liveIn(input.termId),
+          liveMembershipIn(input.termId),
         ),
       )
       .for("share");
