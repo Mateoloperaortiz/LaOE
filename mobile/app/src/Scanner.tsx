@@ -17,25 +17,22 @@ type Labels = {
   noCode: string;
   invalid: string;
 };
-export function QRReader({
-  labels,
-  accept,
-  disabled = false,
-  formats = ["qr"],
-  showPhoto = true,
-  inline = false,
-  station = false,
-  Control = Button,
-}: {
+type ReaderOptions = {
   labels: Labels;
   accept: (value: string) => boolean;
   disabled?: boolean;
   formats?: ("qr" | "code128")[];
-  showPhoto?: boolean;
-  inline?: boolean;
   station?: boolean;
-  Control?: typeof Button;
-}) {
+};
+
+/** La lectura de códigos: una sola por apertura, o seguidas y sin repetir en modo estación. */
+function useReader({
+  labels,
+  accept,
+  disabled,
+  formats,
+  station,
+}: ReaderOptions & Required<Pick<ReaderOptions, "formats">>) {
   const [permission, ask] = useCameraPermissions();
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +93,7 @@ export function QRReader({
     setVisible(false);
     setError(null);
   }
-  async function photo() {
+  async function pickPhoto() {
     setError(null);
     handled.current = false;
     try {
@@ -112,16 +109,49 @@ export function QRReader({
       if (mounted.current) setError(labels.photoError);
     }
   }
-  const camera = visible && focused && !disabled && (
+  return {
+    visible,
+    scanning: visible && focused && !disabled,
+    error,
+    start,
+    stop: () => setVisible(false),
+    receive,
+    pickPhoto,
+    cameraFailed() {
+      setVisible(false);
+      setError(labels.cameraError);
+    },
+  };
+}
+
+export function QRReader({
+  labels,
+  accept,
+  disabled = false,
+  formats = ["qr"],
+  showPhoto = true,
+  inline = false,
+  station = false,
+  Control = Button,
+}: ReaderOptions & {
+  showPhoto?: boolean;
+  inline?: boolean;
+  Control?: typeof Button;
+}) {
+  const { visible, scanning, error, start, stop, receive, pickPhoto, cameraFailed } = useReader({
+    labels,
+    accept,
+    disabled,
+    formats,
+    station,
+  });
+  const camera = scanning && (
     <CameraView
       style={{ flex: 1 }}
       facing="back"
       barcodeScannerSettings={{ barcodeTypes: formats }}
       onBarcodeScanned={(v) => receive(v.data)}
-      onMountError={() => {
-        setVisible(false);
-        setError(labels.cameraError);
-      }}
+      onMountError={cameraFailed}
     />
   );
   return (
@@ -136,10 +166,10 @@ export function QRReader({
         <Control
           disabled={disabled}
           label={labels.buttons[station && visible ? 1 : 0]}
-          onPress={station && visible ? () => setVisible(false) : start}
+          onPress={station && visible ? stop : start}
         />
         {showPhoto && (
-          <Control disabled={disabled} secondary label={labels.buttons[2]} onPress={photo} />
+          <Control disabled={disabled} secondary label={labels.buttons[2]} onPress={pickPhoto} />
         )}
       </View>
       <ErrorText text={error} />
@@ -148,12 +178,12 @@ export function QRReader({
           <View style={{ height: 170, borderRadius: 12, overflow: "hidden" }}>{camera}</View>
         )
       ) : (
-        <Modal visible={visible} animationType="slide" onRequestClose={() => setVisible(false)}>
+        <Modal visible={visible} animationType="slide" onRequestClose={stop}>
           <View style={{ flex: 1, backgroundColor: "#001f3e" }}>
             {camera}
             <SafeAreaView edges={["bottom", "left", "right"]} style={{ padding: 16, gap: 8 }}>
               <ErrorText text={error} />
-              <Button secondary label={labels.buttons[1]} onPress={() => setVisible(false)} />
+              <Button secondary label={labels.buttons[1]} onPress={stop} />
             </SafeAreaView>
           </View>
         </Modal>

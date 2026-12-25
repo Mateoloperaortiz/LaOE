@@ -1,10 +1,24 @@
 import { type ComponentRef, useRef, useState } from "react";
-import { Switch, TextInput, View } from "react-native";
+import { Switch, type TextInput, View } from "react-native";
+import { AccessInput } from "./AccessInput";
 import { AccessLayout } from "./AccessLayout";
-import { login } from "./api";
+import { errorMessage, login } from "./api";
 import { t } from "./copy";
 import { isTabletDevice } from "./tabletDevice";
 import { Button, ErrorText, Label, useColors } from "./theme";
+
+type Mode = "password" | "requestCode" | "code";
+const texts: Record<Mode, { title: string; description: string; context: string; submit: string }> =
+  {
+    password: { title: "T-040", description: "T-2093", context: "T-2098", submit: "T-046" },
+    requestCode: { title: "T-040", description: "T-041", context: "T-2100", submit: "T-043" },
+    code: { title: "T-045", description: "T-041", context: "T-2100", submit: "T-046" },
+  };
+
+function canSubmit(mode: Mode, email: string, secret: string) {
+  if (!email.trim()) return false;
+  return mode === "requestCode" || (mode === "code" ? /^\d{6}$/.test(secret) : !!secret);
+}
 
 export function Login({
   onSignedIn,
@@ -15,34 +29,14 @@ export function Login({
 }) {
   const c = useColors();
   const nextField = useRef<ComponentRef<typeof TextInput>>(null);
-  const [mode, setMode] = useState<"password" | "requestCode" | "code">("password");
+  const [mode, setMode] = useState<Mode>("password");
   const [email, setEmail] = useState("");
   const [secret, setSecret] = useState("");
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showLink, setShowLink] = useState(false);
-  const [link, setLink] = useState("");
-  const enterLink = () => {
-    if (!acceptLink(link.trim())) setError(t("T-2107"));
-    else {
-      setLink("");
-      setShowLink(false);
-      setError(null);
-    }
-  };
-  const inputStyle = {
-    fontFamily: "Jakarta",
-    fontSize: 16,
-    color: c.body,
-    backgroundColor: c.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: c.line,
-    paddingHorizontal: 14,
-    minHeight: 50,
-  };
-  function change(next: typeof mode) {
+  const text = texts[mode];
+  function change(next: Mode) {
     setMode(next);
     setSecret("");
     setError(null);
@@ -59,7 +53,7 @@ export function Login({
         await onSignedIn();
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("T-033"));
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -67,24 +61,20 @@ export function Login({
   return (
     <AccessLayout
       phoneLogo
-      title={t(mode === "code" ? "T-045" : "T-040")}
-      description={t(mode === "password" ? "T-2093" : "T-041")}
-      context={mode === "password" ? t("T-2098") : t("T-2100")}
+      title={t(text.title)}
+      description={t(text.description)}
+      context={t(text.context)}
     >
       {!isTabletDevice && mode !== "password" && <Label kind="secondary">{t("T-2100")}</Label>}
       {mode !== "code" && (
         <View style={{ gap: 6 }}>
-          <Label kind="card">{t("T-042")}</Label>
-          <TextInput
+          <AccessInput
+            label={t("T-042")}
             testID="login-email"
-            accessibilityLabel={t("T-042")}
             value={email}
             onChangeText={setEmail}
-            style={inputStyle}
             keyboardType="email-address"
             autoComplete="email"
-            autoCorrect={false}
-            autoCapitalize="none"
             editable={!busy}
             returnKeyType={mode === "requestCode" ? "send" : "next"}
             onSubmitEditing={
@@ -99,15 +89,11 @@ export function Login({
       )}
       {mode !== "requestCode" && (
         <View style={{ gap: 6 }}>
-          <Label kind="card">{t(mode === "code" ? "T-238" : "T-2094")}</Label>
-          <TextInput
+          <AccessInput
+            label={t(mode === "code" ? "T-238" : "T-2094")}
             key={mode}
             ref={nextField}
             testID="login-secret"
-            accessibilityLabel={t(mode === "code" ? "T-238" : "T-2094")}
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={inputStyle}
             value={secret}
             onChangeText={setSecret}
             editable={!busy}
@@ -133,12 +119,8 @@ export function Login({
       )}
       <ErrorText text={error} />
       <Button
-        label={t(mode === "requestCode" ? "T-043" : "T-046")}
-        disabled={
-          !email.trim() ||
-          (mode === "password" && !secret) ||
-          (mode === "code" && !/^\d{6}$/.test(secret))
-        }
+        label={t(text.submit)}
+        disabled={!canSubmit(mode, email, secret)}
         onPress={submit}
         busy={busy}
       />
@@ -158,26 +140,45 @@ export function Login({
           label={t(mode === "password" ? "T-2099" : "T-2133")}
           onPress={() => change(mode === "password" ? "requestCode" : "password")}
         />
-        {showLink ? (
-          <View style={{ gap: 6 }}>
-            <Label kind="card">{t("T-5223")}</Label>
-            <TextInput
-              testID="access-link"
-              accessibilityLabel={t("T-5223")}
-              autoCapitalize="none"
-              autoCorrect={false}
-              value={link}
-              onChangeText={setLink}
-              keyboardType="url"
-              style={inputStyle}
-              onSubmitEditing={enterLink}
-            />
-            <Button secondary disabled={!link.trim()} label={t("T-046")} onPress={enterLink} />
-          </View>
-        ) : (
-          <Button secondary disabled={busy} label={t("T-5223")} onPress={() => setShowLink(true)} />
-        )}
+        <LinkEntry acceptLink={acceptLink} disabled={busy} setError={setError} />
       </View>
     </AccessLayout>
+  );
+}
+
+/** Para quien recibió el enlace de acceso pero no pudo abrirlo en la app. */
+function LinkEntry({
+  acceptLink,
+  disabled,
+  setError,
+}: {
+  acceptLink: (url: string) => boolean;
+  disabled: boolean;
+  setError: (error: string | null) => void;
+}) {
+  const [shown, setShown] = useState(false);
+  const [link, setLink] = useState("");
+  function enter() {
+    if (!acceptLink(link.trim())) return setError(t("T-2107"));
+    setLink("");
+    setShown(false);
+    setError(null);
+  }
+  if (!shown)
+    return (
+      <Button secondary disabled={disabled} label={t("T-5223")} onPress={() => setShown(true)} />
+    );
+  return (
+    <View style={{ gap: 6 }}>
+      <AccessInput
+        label={t("T-5223")}
+        testID="access-link"
+        value={link}
+        onChangeText={setLink}
+        keyboardType="url"
+        onSubmitEditing={enter}
+      />
+      <Button secondary disabled={!link.trim()} label={t("T-046")} onPress={enter} />
+    </View>
   );
 }

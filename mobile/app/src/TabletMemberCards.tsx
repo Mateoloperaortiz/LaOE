@@ -155,22 +155,25 @@ function AlumniYear({ section, index }: { section: Section; index: number }) {
   );
 }
 
-export function usesTabletMemberCard(path: string, section: Section) {
-  const [row] = section.rows;
-  if (path === "/app/asistencia" && section.rows.length === 1)
-    return (
-      (section.id === "scanner" && row.id === "instructions") ||
-      (section.id === "card" && row.href === "/app/carnet" && !row.action)
-    );
-  if (path.split("?")[0] === "/app/carnet")
-    return section.id === "card" && section.rows.length === 1 && !!row.qr;
-  if (path === "/app/egresados")
-    return (
-      (section.id === "empty" && section.rows.length === 1) ||
-      (/^\d{4}$/.test(section.id) &&
-        section.rows.every((person) => person.avatar && !person.href && !person.action))
-    );
-  return false;
+export function usesTabletMemberCard(page: string, { id, rows }: Section) {
+  const [row] = rows;
+  const single = rows.length === 1;
+  switch (page) {
+    case "/app/asistencia":
+      if (!single) return false;
+      if (id === "scanner") return row.id === "instructions";
+      return id === "card" && row.href === "/app/carnet" && !row.action;
+    case "/app/carnet":
+      return id === "card" && single && !!row.qr;
+    case "/app/egresados":
+      if (id === "empty") return single;
+      return (
+        /^\d{4}$/.test(id) &&
+        rows.every((person) => person.avatar && !person.href && !person.action)
+      );
+    default:
+      return false;
+  }
 }
 
 export function TabletMemberCard({

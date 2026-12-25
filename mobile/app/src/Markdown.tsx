@@ -1,4 +1,4 @@
-import { type MarkedToken, marked, type Token } from "marked";
+import { type MarkedToken, marked, type Token, type Tokens } from "marked";
 import { type ReactNode, useMemo } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { PrivateImage } from "./Media";
@@ -15,158 +15,157 @@ function positions<T>(items: T[], text: (item: T) => string) {
   });
 }
 
+type Format = { c: ReturnType<typeof useColors>; open: (path: string) => void };
+
+const emphasis = {
+  strong: { fontFamily: "Jakarta600" },
+  em: { fontStyle: "italic" },
+  del: { textDecorationLine: "line-through" },
+} as const;
+
 export function Markdown({ source, open }: { source: string; open: (path: string) => void }) {
   const c = useColors();
   const tokens = useMemo(() => marked.lexer(source, { gfm: true }), [source]);
-  function inline(list: Token[]): ReactNode {
-    return positions(list as MarkedToken[], (token) => token.raw).map(({ item: token, start }) => {
-      switch (token.type) {
-        case "strong":
-          return (
-            <Text key={start} style={{ fontFamily: "Jakarta600" }}>
-              {inline(token.tokens)}
-            </Text>
-          );
-        case "em":
-          return (
-            <Text key={start} style={{ fontStyle: "italic" }}>
-              {inline(token.tokens)}
-            </Text>
-          );
-        case "del":
-          return (
-            <Text key={start} style={{ textDecorationLine: "line-through" }}>
-              {inline(token.tokens)}
-            </Text>
-          );
-        case "codespan":
-          return (
-            <Text key={start} style={{ fontFamily: "monospace", backgroundColor: c.selected }}>
-              {token.text}
-            </Text>
-          );
-        case "link":
-          return (
-            <Text
-              key={start}
-              accessibilityRole="link"
-              onPress={() => open(token.href)}
-              style={{ color: c.action, textDecorationLine: "underline" }}
-            >
-              {inline(token.tokens)}
-            </Text>
-          );
-        case "br":
-          return "\n";
-        case "text":
-          return token.tokens ? inline(token.tokens) : token.text;
-        case "escape":
-        case "image":
-          return token.text;
-        case "checkbox":
-          return token.checked ? "☑ " : "☐ ";
-        default:
-          return null;
+  return <View style={{ gap: 10 }}>{blocks(tokens, { c, open })}</View>;
+}
+
+function inline(list: Token[], format: Format): ReactNode {
+  const { c, open } = format;
+  return positions(list as MarkedToken[], (token) => token.raw).map(({ item: token, start }) => {
+    switch (token.type) {
+      case "strong":
+      case "em":
+      case "del":
+        return (
+          <Text key={start} style={emphasis[token.type]}>
+            {inline(token.tokens, format)}
+          </Text>
+        );
+      case "codespan":
+        return (
+          <Text key={start} style={{ fontFamily: "monospace", backgroundColor: c.selected }}>
+            {token.text}
+          </Text>
+        );
+      case "link":
+        return (
+          <Text
+            key={start}
+            accessibilityRole="link"
+            onPress={() => open(token.href)}
+            style={{ color: c.action, textDecorationLine: "underline" }}
+          >
+            {inline(token.tokens, format)}
+          </Text>
+        );
+      case "br":
+        return "\n";
+      case "text":
+        return token.tokens ? inline(token.tokens, format) : token.text;
+      case "escape":
+      case "image":
+        return token.text;
+      case "checkbox":
+        return token.checked ? "☑ " : "☐ ";
+      default:
+        return null;
+    }
+  });
+}
+
+function blocks(list: Token[], format: Format): ReactNode {
+  const { c } = format;
+  return positions(list as MarkedToken[], (token) => token.raw).map(({ item: token, start }) => {
+    switch (token.type) {
+      case "heading":
+        return (
+          <Label key={start} kind={token.depth < 3 ? "section" : "card"} accessibilityRole="header">
+            {inline(token.tokens, format)}
+          </Label>
+        );
+      case "paragraph":
+      case "text": {
+        const [image, ...others] = token.tokens ?? [];
+        if (image?.type === "image" && !others.length && localRoute(image.href))
+          return <PrivateImage key={start} path={image.href} label={image.text} />;
+        return (
+          <Label selectable key={start}>
+            {token.tokens ? inline(token.tokens, format) : token.text}
+          </Label>
+        );
       }
-    });
-  }
-  function blocks(list: Token[]): ReactNode {
-    return positions(list as MarkedToken[], (token) => token.raw).map(({ item: token, start }) => {
-      switch (token.type) {
-        case "heading":
-          return (
-            <Label
-              key={start}
-              kind={token.depth < 3 ? "section" : "card"}
-              accessibilityRole="header"
-            >
-              {inline(token.tokens)}
-            </Label>
-          );
-        case "paragraph":
-        case "text": {
-          if (
-            token.tokens?.length === 1 &&
-            token.tokens[0].type === "image" &&
-            localRoute(token.tokens[0].href)
-          )
-            return (
-              <PrivateImage key={start} path={token.tokens[0].href} label={token.tokens[0].text} />
-            );
-          return (
-            <Label selectable key={start}>
-              {token.tokens ? inline(token.tokens) : token.text}
-            </Label>
-          );
-        }
-        case "code":
-          return (
-            <Text
-              selectable
-              key={start}
-              style={{
-                fontFamily: "monospace",
-                color: c.body,
-                backgroundColor: c.selected,
-                padding: 10,
-              }}
-            >
-              {token.text}
-            </Text>
-          );
-        case "blockquote":
-          return (
-            <View
-              key={start}
-              style={{ borderLeftColor: c.action, borderLeftWidth: 3, paddingLeft: 12, gap: 6 }}
-            >
-              {blocks(token.tokens)}
-            </View>
-          );
-        case "hr":
-          return <View key={start} style={{ height: 1, backgroundColor: c.line }} />;
-        case "list":
-          return (
-            <View key={start} style={{ gap: 6 }}>
-              {positions(token.items, (item) => item.raw).map(({ item, start: rowStart }, j) => (
-                <View key={rowStart} style={{ flexDirection: "row", gap: 8 }}>
-                  <Label>{token.ordered ? `${String(Number(token.start) + j)}.` : "•"}</Label>
-                  <View style={{ flex: 1, gap: 6 }}>{blocks(item.tokens)}</View>
-                </View>
-              ))}
-            </View>
-          );
-        case "table":
-          return (
-            <ScrollView key={start} horizontal nestedScrollEnabled>
-              <View>
-                {positions([token.header, ...token.rows], (row) =>
-                  row.map((cell) => cell.text).join("|"),
-                ).map(({ item: cells, start: rowStart }, j) => (
-                  <View
-                    key={rowStart}
-                    style={{ flexDirection: "row", borderBottomWidth: 1, borderColor: c.line }}
-                  >
-                    {positions(cells, (cell) => cell.text).map(
-                      ({ item: cell, start: cellStart }) => (
-                        <Label
-                          key={cellStart}
-                          kind={j === 0 ? "card" : "body"}
-                          style={{ width: 150, padding: 8 }}
-                        >
-                          {inline(cell.tokens)}
-                        </Label>
-                      ),
-                    )}
-                  </View>
-                ))}
-              </View>
-            </ScrollView>
-          );
-        default:
-          return null;
-      }
-    });
-  }
-  return <View style={{ gap: 10 }}>{blocks(tokens)}</View>;
+      case "code":
+        return (
+          <Text
+            selectable
+            key={start}
+            style={{
+              fontFamily: "monospace",
+              color: c.body,
+              backgroundColor: c.selected,
+              padding: 10,
+            }}
+          >
+            {token.text}
+          </Text>
+        );
+      case "blockquote":
+        return (
+          <View
+            key={start}
+            style={{ borderLeftColor: c.action, borderLeftWidth: 3, paddingLeft: 12, gap: 6 }}
+          >
+            {blocks(token.tokens, format)}
+          </View>
+        );
+      case "hr":
+        return <View key={start} style={{ height: 1, backgroundColor: c.line }} />;
+      case "list":
+        return <ListBlock key={start} token={token} format={format} />;
+      case "table":
+        return <TableBlock key={start} token={token} format={format} />;
+      default:
+        return null;
+    }
+  });
+}
+
+function ListBlock({ token, format }: { token: Tokens.List; format: Format }) {
+  return (
+    <View style={{ gap: 6 }}>
+      {positions(token.items, (item) => item.raw).map(({ item, start: rowStart }, j) => (
+        <View key={rowStart} style={{ flexDirection: "row", gap: 8 }}>
+          <Label>{token.ordered ? `${String(Number(token.start) + j)}.` : "•"}</Label>
+          <View style={{ flex: 1, gap: 6 }}>{blocks(item.tokens, format)}</View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function TableBlock({ token, format }: { token: Tokens.Table; format: Format }) {
+  return (
+    <ScrollView horizontal nestedScrollEnabled>
+      <View>
+        {positions([token.header, ...token.rows], (row) =>
+          row.map((cell) => cell.text).join("|"),
+        ).map(({ item: cells, start: rowStart }, j) => (
+          <View
+            key={rowStart}
+            style={{ flexDirection: "row", borderBottomWidth: 1, borderColor: format.c.line }}
+          >
+            {positions(cells, (cell) => cell.text).map(({ item: cell, start: cellStart }) => (
+              <Label
+                key={cellStart}
+                kind={j === 0 ? "card" : "body"}
+                style={{ width: 150, padding: 8 }}
+              >
+                {inline(cell.tokens, format)}
+              </Label>
+            ))}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
 }

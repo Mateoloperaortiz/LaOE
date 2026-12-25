@@ -64,8 +64,53 @@ function ListRow({ row, ...actions }: Actions & { row: Row }) {
   );
 }
 
-function Upcoming({ rows, ...actions }: Actions & { rows: Row[] }) {
+function NextActivity({ row, ...actions }: Actions & { row: Row }) {
   const c = useColors();
+  return (
+    <Target row={row} {...actions} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View style={{ flex: 1, gap: 3 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          {row.meta && (
+            <Label kind="label" color={c.muted}>
+              {row.meta}
+            </Label>
+          )}
+          {row.badge && (
+            <View
+              style={{
+                alignSelf: "flex-start",
+                borderRadius: 15,
+                paddingHorizontal: 9,
+                paddingVertical: 2,
+                backgroundColor: row.badge.active ? "#ffd84b" : c.selected,
+              }}
+            >
+              <Label kind="label" color={row.badge.active ? "#001f3e" : c.ink}>
+                {row.badge.label}
+              </Label>
+            </View>
+          )}
+        </View>
+        <Label kind="section" style={{ marginTop: 8 }}>
+          {row.title}
+        </Label>
+        {row.agenda?.range ? (
+          <View style={{ gap: 6, marginVertical: 6 }}>
+            <Label>{row.agenda.range}</Label>
+            {!!row.agenda.location && <Label kind="secondary">{row.agenda.location}</Label>}
+          </View>
+        ) : (
+          row.detail && <Label kind="secondary">{row.detail}</Label>
+        )}
+      </View>
+      <View style={{ transform: [{ rotate: "135deg" }] }}>
+        <Icon name="ArrowLeft" color={c.ink} size={20} />
+      </View>
+    </Target>
+  );
+}
+
+function Upcoming({ rows, ...actions }: Actions & { rows: Row[] }) {
   return (
     <Card style={{ padding: 16, gap: 10 }}>
       {rows.map((row) =>
@@ -78,53 +123,7 @@ function Upcoming({ rows, ...actions }: Actions & { rows: Row[] }) {
             />
           </View>
         ) : (
-          <Target
-            key={row.id}
-            row={row}
-            {...actions}
-            style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
-          >
-            <View style={{ flex: 1, gap: 3 }}>
-              <View
-                style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}
-              >
-                {row.meta && (
-                  <Label kind="label" color={c.muted}>
-                    {row.meta}
-                  </Label>
-                )}
-                {row.badge && (
-                  <View
-                    style={{
-                      alignSelf: "flex-start",
-                      borderRadius: 15,
-                      paddingHorizontal: 9,
-                      paddingVertical: 2,
-                      backgroundColor: row.badge.active ? "#ffd84b" : c.selected,
-                    }}
-                  >
-                    <Label kind="label" color={row.badge.active ? "#001f3e" : c.ink}>
-                      {row.badge.label}
-                    </Label>
-                  </View>
-                )}
-              </View>
-              <Label kind="section" style={{ marginTop: 8 }}>
-                {row.title}
-              </Label>
-              {row.agenda?.range ? (
-                <View style={{ gap: 6, marginVertical: 6 }}>
-                  <Label>{row.agenda.range}</Label>
-                  {!!row.agenda.location && <Label kind="secondary">{row.agenda.location}</Label>}
-                </View>
-              ) : (
-                row.detail && <Label kind="secondary">{row.detail}</Label>
-              )}
-            </View>
-            <View style={{ transform: [{ rotate: "135deg" }] }}>
-              <Icon name="ArrowLeft" color={c.ink} size={20} />
-            </View>
-          </Target>
+          <NextActivity key={row.id} row={row} {...actions} />
         ),
       )}
     </Card>
@@ -175,64 +174,64 @@ function Progress({ progress }: { progress: NonNullable<Row["progress"]> }) {
   );
 }
 
+function Notice({ row, ...actions }: Actions & { row: Row }) {
+  const warning = row.noticeTone === "warning";
+  const color = "#001f3e";
+  return (
+    <Target
+      row={row}
+      {...actions}
+      style={{
+        padding: 16,
+        borderRadius: 14,
+        backgroundColor: warning ? "#ffe279" : "#d4dff0",
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: 12,
+      }}
+    >
+      <Svg
+        width={20}
+        height={20}
+        viewBox="0 0 24 24"
+        stroke={color}
+        strokeWidth={1.8}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        accessible={false}
+      >
+        {warning ? (
+          <Path d="M12 3 22 20H2Z M12 9v5 M12 17h.01" />
+        ) : (
+          <>
+            <Circle cx={12} cy={12} r={9} />
+            <Path d="M12 11v5 M12 8h.01" />
+          </>
+        )}
+      </Svg>
+      <Label style={{ flex: 1, textDecorationLine: row.href ? "underline" : "none" }} color={color}>
+        {row.title}
+      </Label>
+    </Target>
+  );
+}
+
 function ProgressRows({ rows, ...actions }: Actions & { rows: Row[] }) {
   const measures = rows.filter((row) => row.progress);
   return (
     <>
       {rows
         .filter((row) => !row.progress)
-        .map((row) => {
-          if (!row.noticeTone)
-            return (
-              <Card key={row.id} style={{ padding: 4 }}>
-                <ListRow row={row} {...actions} />
-              </Card>
-            );
-          const warning = row.noticeTone === "warning";
-          const color = "#001f3e";
-          return (
-            <Target
-              key={row.id}
-              row={row}
-              {...actions}
-              style={{
-                padding: 16,
-                borderRadius: 14,
-                backgroundColor: warning ? "#ffe279" : "#d4dff0",
-                flexDirection: "row",
-                alignItems: "flex-start",
-                gap: 12,
-              }}
-            >
-              <Svg
-                width={20}
-                height={20}
-                viewBox="0 0 24 24"
-                stroke={color}
-                strokeWidth={1.8}
-                fill="none"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                accessible={false}
-              >
-                {warning ? (
-                  <Path d="M12 3 22 20H2Z M12 9v5 M12 17h.01" />
-                ) : (
-                  <>
-                    <Circle cx={12} cy={12} r={9} />
-                    <Path d="M12 11v5 M12 8h.01" />
-                  </>
-                )}
-              </Svg>
-              <Label
-                style={{ flex: 1, textDecorationLine: row.href ? "underline" : "none" }}
-                color={color}
-              >
-                {row.title}
-              </Label>
-            </Target>
-          );
-        })}
+        .map((row) =>
+          row.noticeTone ? (
+            <Notice key={row.id} row={row} {...actions} />
+          ) : (
+            <Card key={row.id} style={{ padding: 4 }}>
+              <ListRow row={row} {...actions} />
+            </Card>
+          ),
+        )}
       {measures.length > 0 && (
         <Card style={{ padding: 16, gap: 16 }}>
           {measures.map((row) => (
@@ -411,60 +410,64 @@ function Completed({ section }: { section: Section }) {
   );
 }
 
+/** La fila que solo lleva a la página completa pasa a ser el enlace del título. */
+function headingRowOf({ id, rows }: Section) {
+  if (id === "permanencia") return rows.find((row) => row.href === "/app/permanencia");
+  if (id === "games" && rows.length > 1) return rows.find((row) => row.href === "/app/juegos");
+  return undefined;
+}
+
+function Challenge({ row, ...actions }: Actions & { row: Row }) {
+  const c = useColors();
+  return (
+    <View style={{ gap: 12, alignItems: "flex-start" }}>
+      <Label kind="label" color={c.muted}>
+        {t("T-2445")}
+      </Label>
+      <ChallengePreview row={row} />
+      <Button
+        secondary
+        label={t("T-2446")}
+        disabled={!!actions.busy}
+        onPress={() => actions.onRowPress(row)}
+      />
+    </View>
+  );
+}
+
+function BlockContent({ section, rows, ...actions }: Actions & { section: Section; rows: Row[] }) {
+  switch (section.id) {
+    case "next":
+      return <Upcoming rows={rows} {...actions} />;
+    case "permanencia":
+    case "goal":
+      return <ProgressRows rows={rows} {...actions} />;
+    case "board":
+    case "committees":
+      return <Tiles rows={rows} committees={section.id === "committees"} {...actions} />;
+    default:
+      return (
+        <Card style={{ padding: 4, gap: 0 }}>
+          {rows.map((row) => (
+            <ListRow row={row} key={row.id} {...actions} />
+          ))}
+        </Card>
+      );
+  }
+}
+
 function Block({
   section,
   open,
   ...actions
 }: Actions & { section: Section; open: (href: string) => void }) {
   const c = useColors();
-  const { id } = section;
-  if (id === "done") return <Completed section={section} />;
-  const headingRow =
-    id === "permanencia"
-      ? section.rows.find((row) => row.href === "/app/permanencia")
-      : id === "games" && section.rows.length > 1
-        ? section.rows.find((row) => row.href === "/app/juegos")
-        : undefined;
-  const header =
-    section.link ??
-    (headingRow?.href ? { href: headingRow.href, title: headingRow.title } : undefined);
-  const rows =
-    id === "tasks"
-      ? [
-          ...section.rows.filter((row) => row.action?.id !== "onboarding"),
-          ...section.rows.filter((row) => row.action?.id === "onboarding"),
-        ]
-      : section.rows.filter((row) => row !== headingRow);
-  let content: ReactNode;
-  if (id === "next") content = <Upcoming rows={rows} {...actions} />;
-  else if (id === "permanencia" || id === "goal")
-    content = <ProgressRows rows={rows} {...actions} />;
-  else if (id === "board" || id === "committees")
-    content = <Tiles rows={rows} committees={id === "committees"} {...actions} />;
-  else if (id === "games" && headingRow && rows[0]) {
-    const challenge = rows[0];
-    content = (
-      <View style={{ gap: 12, alignItems: "flex-start" }}>
-        <Label kind="label" color={c.muted}>
-          {t("T-2445")}
-        </Label>
-        <ChallengePreview row={challenge} />
-        <Button
-          secondary
-          label={t("T-2446")}
-          disabled={!!actions.busy}
-          onPress={() => actions.onRowPress(challenge)}
-        />
-      </View>
-    );
-  } else
-    content = (
-      <Card style={{ padding: 4, gap: 0 }}>
-        {rows.map((row) => (
-          <ListRow row={row} key={row.id} {...actions} />
-        ))}
-      </Card>
-    );
+  if (section.id === "done") return <Completed section={section} />;
+  const headingRow = headingRowOf(section);
+  const header = section.link ?? headingRow;
+  const isOnboarding = (row: Row) => section.id === "tasks" && row.action?.id === "onboarding";
+  const rest = section.rows.filter((row) => row !== headingRow);
+  const rows = [...rest.filter((row) => !isOnboarding(row)), ...rest.filter(isOnboarding)];
   return (
     <View style={{ gap: 12 }}>
       <View
@@ -477,8 +480,12 @@ function Block({
         }}
       >
         {section.title && <Label kind="section">{section.title}</Label>}
-        {header && (
-          <Pressable accessibilityRole="link" hitSlop={8} onPress={() => open(header.href)}>
+        {header?.href && (
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={8}
+            onPress={() => header.href && open(header.href)}
+          >
             <Label kind="secondary" color={c.ink} style={{ textDecorationLine: "underline" }}>
               {header.title}
             </Label>
@@ -490,7 +497,11 @@ function Block({
           {section.description}
         </Label>
       )}
-      {content}
+      {section.id === "games" && headingRow && rows[0] ? (
+        <Challenge row={rows[0]} {...actions} />
+      ) : (
+        <BlockContent section={section} rows={rows} {...actions} />
+      )}
     </View>
   );
 }

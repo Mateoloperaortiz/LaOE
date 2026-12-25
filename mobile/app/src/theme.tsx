@@ -106,6 +106,19 @@ export function Label({
     />
   );
 }
+/** Lo que comparten los campos de texto; cada uno pone su alto y su relleno. */
+export function useInputStyle() {
+  const c = useColors();
+  return {
+    fontFamily: "Jakarta",
+    fontSize: 16,
+    color: c.body,
+    backgroundColor: c.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: c.line,
+  };
+}
 export function Card({ style, ...props }: ViewProps) {
   const c = useColors();
   return (

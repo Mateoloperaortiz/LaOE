@@ -40,72 +40,71 @@ export class ApiError extends Error {
     super(message);
   }
 }
+export const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : t("T-033");
 type Options = { method?: "GET" | "POST" | "DELETE"; body?: unknown; signal?: AbortSignal };
-async function send<T>(path: string, init: Options = {}, remember?: boolean): Promise<T> {
-  if (
-    !localRoute(path) ||
-    !(
-      path.startsWith("/api/mobile/") ||
-      ["/api/media/presign", "/api/media/confirm", "/api/retos/evidencia/presign"].includes(path)
-    )
-  )
+const jsonRoutes = ["/api/media/presign", "/api/media/confirm", "/api/retos/evidencia/presign"];
+
+/** El error de la casa; si la sesión enviada ya no vale, la olvida y avisa. */
+async function rejection(res: Response, sentCookie: string | null) {
+  const { error, path } = await res.json().catch(() => ({}));
+  if (res.status === 401 && sentCookie && sentCookie === cookie) {
+    await forget();
+    for (const notify of listeners) notify();
+  }
+  return new ApiError(res.status, typeof error === "string" ? error : t("T-033"), path);
+}
+async function keepSession(res: Response, remember: boolean) {
+  const token = /(?:^|,\s*)oe_sesion=([a-zA-Z0-9._~+/-]+)(?:;|$)/i.exec(
+    res.headers.get("set-cookie") ?? "",
+  )?.[1];
+  if (!token) throw new Error(t("T-033"));
+  if (remember) await SecureStore.setItemAsync(sessionKey, token, options);
+  else await SecureStore.deleteItemAsync(sessionKey, options);
+  cookie = token;
+}
+const failureText = { GET: "T-033", POST: "T-3252", DELETE: "T-3263" } as const;
+
+/** `remember` solo lo pasa el ingreso: guarda la sesión que responde la casa, en el equipo o no. */
+export async function request<T>(
+  path: string,
+  { method = "GET", body, signal }: Options = {},
+  remember?: boolean,
+): Promise<T> {
+  if (!localRoute(path) || !(path.startsWith("/api/mobile/") || jsonRoutes.includes(path)))
     throw new Error(t("T-032"));
   await restore();
   const sentCookie = cookie;
   const headers: Record<string, string> = { Accept: "application/json" };
   if (sentCookie) headers.Cookie = "oe_sesion=" + sentCookie;
-  if (init.body !== undefined) headers["Content-Type"] = "application/json";
+  if (body !== undefined) headers["Content-Type"] = "application/json";
   // Both native transports disable their cookie jar for "omit". Only our Keychain/Keystore cookie travels.
   const controller = new AbortController();
   const cancel = () => controller.abort();
-  if (init.signal?.aborted) cancel();
-  init.signal?.addEventListener("abort", cancel);
+  if (signal?.aborted) cancel();
+  signal?.addEventListener("abort", cancel);
   const timer = setTimeout(cancel, 25000);
   try {
     const res = await fetch(origin + path, {
-      method: init.method ?? "GET",
+      method,
       headers,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: body === undefined ? undefined : JSON.stringify(body),
       redirect: "error",
       credentials: "omit",
       signal: controller.signal,
     });
-    if (!res.ok) {
-      const error = await res.json().catch(() => ({}));
-      if (res.status === 401 && sentCookie && sentCookie === cookie) {
-        await forget();
-        for (const fn of listeners) fn();
-      }
-      throw new ApiError(
-        res.status,
-        typeof error.error === "string" ? error.error : t("T-033"),
-        error.path,
-      );
-    }
-    if (remember !== undefined) {
-      const token = /(?:^|,\s*)oe_sesion=([a-zA-Z0-9._~+/-]+)(?:;|$)/i.exec(
-        res.headers.get("set-cookie") ?? "",
-      )?.[1];
-      if (!token) throw new Error(t("T-033"));
-      if (remember) await SecureStore.setItemAsync(sessionKey, token, options);
-      else await SecureStore.deleteItemAsync(sessionKey, options);
-      cookie = token;
-    }
-    if (init.method === "DELETE" && path === "/api/mobile/session") await forget();
+    if (!res.ok) throw await rejection(res, sentCookie);
+    if (remember !== undefined) await keepSession(res, remember);
+    if (method === "DELETE" && path === "/api/mobile/session") await forget();
     if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
   } catch (err) {
-    if (err instanceof ApiError || init.signal?.aborted) throw err;
-    throw new Error(
-      t(init.method === "DELETE" ? "T-3263" : init.method === "POST" ? "T-3252" : "T-033"),
-    );
+    if (err instanceof ApiError || signal?.aborted) throw err;
+    throw new Error(t(failureText[method]));
   } finally {
     clearTimeout(timer);
-    init.signal?.removeEventListener("abort", cancel);
+    signal?.removeEventListener("abort", cancel);
   }
-}
-export function request<T>(path: string, init?: Options) {
-  return send<T>(path, init);
 }
 
 /** Los votos llegan por el mismo flujo que consume la asamblea en la web. */
@@ -151,7 +150,7 @@ export function login(
   secret: string,
   remember: boolean,
 ) {
-  return send(
+  return request(
     "/api/mobile/session",
     {
       method: "POST",
@@ -170,14 +169,14 @@ export function login(
 }
 export type Grant = { kind: "ACTIVATION" | "RECOVERY"; name: string };
 export function inspectGrant(token: string, signal: AbortSignal) {
-  return send<Grant>("/api/mobile/activation", {
+  return request<Grant>("/api/mobile/activation", {
     method: "POST",
     body: { method: "inspect", token },
     signal,
   });
 }
 export function activateGrant(token: string, password: string, confirmation: string) {
-  return send(
+  return request(
     "/api/mobile/activation",
     { method: "POST", body: { method: "activate", token, password, confirmation } },
     true,
@@ -206,15 +205,20 @@ export async function hasSession() {
   return cookie !== null;
 }
 
+const downloads =
+  /^\/api\/(?:documentos\/[^/]+\/pdf|piezas\/[^/]+|retos\/evidencia\/[^/]+|contratos\/[^/]+\/[^/]+|mis-datos|wallet\/(?:apple|google)|ics\/mi-agenda\.ics)(?:\?|$)/;
+const extensions: Record<string, string> = {
+  "application/json": "json",
+  "application/pdf": "pdf",
+  "text/calendar": "ics",
+  "application/vnd.apple.pkpass": "pkpass",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+};
+
 /** Resolve private downloads on our origin, then open a signed URL without forwarding credentials. */
 export async function openFile(path: string) {
-  if (
-    !localRoute(path) ||
-    !/^\/api\/(?:documentos\/[^/]+\/pdf|piezas\/[^/]+|retos\/evidencia\/[^/]+|contratos\/[^/]+\/[^/]+|mis-datos|wallet\/(?:apple|google)|ics\/mi-agenda\.ics)(?:\?|$)/.test(
-      path,
-    )
-  )
-    throw new Error(t("T-032"));
+  if (!localRoute(path) || !downloads.test(path)) throw new Error(t("T-032"));
   await restore();
   const res = await fetch(origin + path, {
     credentials: "omit",
@@ -222,49 +226,46 @@ export async function openFile(path: string) {
     headers: cookie ? { Cookie: "oe_sesion=" + cookie } : {},
   });
   if (res.status >= 300 && res.status < 400) {
-    const location = res.headers.get("location");
-    if (
-      path === "/api/wallet/google" &&
-      (!location || !/^https:\/\/pay\.google\.com\/gp\/v\/save\/[A-Za-z0-9_.-]+$/.test(location))
-    )
-      throw new Error(t("T-1208"));
-    if (path === "/api/wallet/apple") throw new Error(t("T-1216"));
-    if (!location || !/^https:\/\//.test(location)) throw new Error(t("T-032"));
     const { Linking } = await import("react-native");
-    await Linking.openURL(location);
+    await Linking.openURL(signedLocation(path, res.headers.get("location")));
     return;
   }
   if (!res.ok) throw new ApiError(res.status, t("T-033"));
+  await shareDownload(path, res);
+}
+function signedLocation(path: string, location: string | null) {
+  if (path === "/api/wallet/apple") throw new Error(t("T-1216"));
+  if (path === "/api/wallet/google") {
+    if (!location || !/^https:\/\/pay\.google\.com\/gp\/v\/save\/[A-Za-z0-9_.-]+$/.test(location))
+      throw new Error(t("T-1208"));
+  } else if (!location || !/^https:\/\//.test(location)) throw new Error(t("T-032"));
+  return location;
+}
+async function shareDownload(path: string, res: Response) {
   const type = res.headers.get("content-type")?.split(";")[0];
-  if (path === "/api/wallet/apple" && type !== "application/vnd.apple.pkpass")
-    throw new Error(t("T-1216"));
-  const ext: Record<string, string> = {
-    "application/json": "json",
-    "application/pdf": "pdf",
-    "text/calendar": "ics",
-    "application/vnd.apple.pkpass": "pkpass",
-    "image/jpeg": "jpg",
-    "image/png": "png",
-  };
-  if (!type || !ext[type]) throw new Error(t("T-032"));
+  const isPass = type === "application/vnd.apple.pkpass";
+  if (path === "/api/wallet/apple" && !isPass) throw new Error(t("T-1216"));
+  if (!type || !extensions[type]) throw new Error(t("T-032"));
   const [{ File, Paths }, sharing, { randomUUID }] = await Promise.all([
     import("expo-file-system"),
     import("expo-sharing"),
     import("expo-crypto"),
   ]);
-  const file = new File(Paths.cache, "Mi-OE-" + randomUUID() + "." + ext[type]);
+  const file = new File(Paths.cache, "Mi-OE-" + randomUUID() + "." + extensions[type]);
   try {
     file.write(new Uint8Array(await res.arrayBuffer()));
-    if (type === "application/vnd.apple.pkpass") {
-      try {
-        if (!(await (await import("./appleWallet")).presentPass(file.uri))) throw new Error();
-      } catch {
-        throw new Error(t("T-1216"));
-      }
-    } else await sharing.shareAsync(file.uri, { mimeType: type });
+    if (isPass) await presentPass(file.uri);
+    else await sharing.shareAsync(file.uri, { mimeType: type });
   } finally {
     if (file.exists) file.delete();
   }
+}
+async function presentPass(uri: string) {
+  try {
+    const wallet = await import("./appleWallet");
+    if (await wallet.presentPass(uri)) return;
+  } catch {}
+  throw new Error(t("T-1216"));
 }
 
 /** Los bytes de imagen los descarga y decodifica la vista nativa. La cookie solo viaja a la casa. */
@@ -294,27 +295,29 @@ export async function imageSource(
   if (!uri) throw new Error(t("T-032"));
   return { uri };
 }
+/** Los formatos y el peso que recibe la casa; lo que el teléfono no informe se deja pasar. */
+export function acceptsImage(type: string | undefined, bytes: number | undefined) {
+  return (
+    (!type || ["image/jpeg", "image/png", "image/webp"].includes(type)) &&
+    (bytes === undefined || (bytes >= 5120 && bytes <= 5 * 1024 * 1024))
+  );
+}
 async function uploadImage(
   asset: import("expo-image-picker").ImagePickerAsset,
   purpose: "photo" | "evidence",
 ) {
   const { File } = await import("expo-file-system");
   const file = new File(asset.uri);
-  const size = file.size,
-    type = asset.mimeType || file.type;
-  if (
-    !["image/jpeg", "image/png", "image/webp"].includes(type) ||
-    size < 5120 ||
-    size > 5 * 1024 * 1024
-  )
-    throw new Error(t("T-419"));
+  const size = file.size;
+  const type = asset.mimeType || file.type;
+  if (!type || !acceptsImage(type, size)) throw new Error(t("T-419"));
   const metadata = {
     filename: asset.fileName || file.name,
     visibility: "PRIVATE",
     purpose: "photo",
   };
   const photo = purpose === "photo";
-  const signed = await send<{ url: string; fields: Record<string, string>; key: string }>(
+  const signed = await request<{ url: string; fields: Record<string, string>; key: string }>(
     photo ? "/api/media/presign" : "/api/retos/evidencia/presign",
     { method: "POST", body: { ...(photo ? metadata : {}), byteSize: size, contentType: type } },
   );
@@ -332,7 +335,7 @@ async function uploadImage(
   if (!uploaded.ok) throw new Error(t("T-363"));
   if (!photo) return signed.key;
   return (
-    await send<{ id: string }>("/api/media/confirm", {
+    await request<{ id: string }>("/api/media/confirm", {
       method: "POST",
       body: { ...metadata, key: signed.key },
     })

@@ -5,13 +5,116 @@ import { t } from "./copy";
 import { Icon } from "./Icon";
 import { Label, useColors } from "./theme";
 
+const navy = "#001f3e";
+const blue = "#94b6f0";
+const sky = "#d4dff0";
+const cream = "#f6f8ed";
+const yellow = "#ffd84b";
+
+type Board = {
+  columns: number;
+  size: number;
+  height?: number;
+  left: number;
+  top: number;
+  tiles: { fill: string; label?: number }[];
+};
+
+function previewBoard(slug: string, tablet: boolean): Board {
+  switch (slug) {
+    case "sudoku":
+      return {
+        columns: 3,
+        size: 16,
+        left: 7,
+        top: 7,
+        tiles: Array.from({ length: 9 }, (_, i) => ({
+          fill: cream,
+          label: i % 2 === 0 ? i + 1 : undefined,
+        })),
+      };
+    case "2048": {
+      const edge = tablet ? 12 : 7;
+      return {
+        columns: 2,
+        size: tablet ? 19 : 23,
+        left: edge,
+        top: edge,
+        tiles: [2, 4, 8, 16].map((label) => ({ fill: label === 16 ? yellow : cream, label })),
+      };
+    }
+    case "wordle":
+      return {
+        columns: 5,
+        size: 9,
+        height: tablet ? 20 : 9,
+        left: 6,
+        top: tablet ? 22 : 28,
+        tiles: (tablet
+          ? [navy, navy, yellow, navy, navy]
+          : [yellow, yellow, cream, cream, cream]
+        ).map((fill) => ({ fill })),
+      };
+    default:
+      return { columns: 5, size: 9, left: 7, top: 7, tiles: Array(5).fill({ fill: cream }) };
+  }
+}
+
+const honeycomb = [
+  [23, 17],
+  [41, 17],
+  [14, 32],
+  [32, 32],
+  [50, 32],
+  [23, 47],
+  [41, 47],
+];
+
+function Honeycomb() {
+  return honeycomb.map(([x, y], i) => (
+    <Path
+      key={`${x},${y}`}
+      d={`M${x - 8} ${y}l4 -7h8l4 7-4 7h-8z`}
+      fill={i === 3 ? yellow : blue}
+    />
+  ));
+}
+
+function BoardTiles({ slug, tablet }: { slug: string; tablet: boolean }) {
+  const { columns, size, height = size, left, top, tiles } = previewBoard(slug, tablet);
+  return tiles.map(({ fill, label }, i) => {
+    const x = left + (i % columns) * (size + 1);
+    const y = top + Math.floor(i / columns) * (size + 1);
+    const tile = (
+      <>
+        <Rect width={size} height={height} rx={2} fill={fill} />
+        {label && (
+          <SvgText
+            x={size / 2}
+            y={size * 0.71}
+            textAnchor="middle"
+            fontSize={size * 0.49}
+            fontWeight="bold"
+            fill={navy}
+          >
+            {label}
+          </SvgText>
+        )}
+      </>
+    );
+    return tablet ? (
+      <G key={`${x},${y}`} transform={`translate(${x} ${y})`}>
+        {tile}
+      </G>
+    ) : (
+      <Svg key={`${x},${y}`} x={x} y={y} width={size} height={height}>
+        {tile}
+      </Svg>
+    );
+  });
+}
+
 export function GamePreview({ slug, tablet = false }: { slug: string; tablet?: boolean }) {
-  const navy = "#001f3e",
-    blue = "#94b6f0",
-    sky = "#d4dff0",
-    cream = "#f6f8ed",
-    yellow = "#ffd84b";
-  const squares = slug === "sudoku" ? 9 : slug === "2048" ? 4 : 5;
   return (
     <Svg
       width={tablet ? 80 : 64}
@@ -21,174 +124,111 @@ export function GamePreview({ slug, tablet = false }: { slug: string; tablet?: b
       accessible={false}
     >
       <Rect width={64} height={64} rx={10} fill={sky} />
-      {slug === "panal"
-        ? [
-            [23, 17],
-            [41, 17],
-            [14, 32],
-            [32, 32],
-            [50, 32],
-            [23, 47],
-            [41, 47],
-          ].map(([x, y], i) => (
-            <Path
-              key={`${x},${y}`}
-              d={`M${x - 8} ${y}l4 -7h8l4 7-4 7h-8z`}
-              fill={i === 3 ? yellow : blue}
-            />
-          ))
-        : Array.from({ length: squares }, (_, i) => {
-            const cols = slug === "sudoku" ? 3 : slug === "2048" ? 2 : 5;
-            const size = slug === "sudoku" ? 16 : slug === "2048" ? (tablet ? 19 : 23) : 9;
-            const offset = slug === "wordle" ? 6 : tablet && slug === "2048" ? 12 : 7;
-            const x = offset + (i % cols) * (size + 1),
-              y =
-                (slug === "wordle" ? (tablet ? 22 : 28) : offset) +
-                Math.floor(i / cols) * (size + 1);
-            const height = tablet && slug === "wordle" ? 20 : size;
-            let fill = slug === "2048" && i === 3 ? yellow : cream;
-            if (slug === "wordle") {
-              const accent = tablet ? i === 2 : i < 2;
-              fill = accent ? yellow : tablet ? navy : cream;
-            }
-            const num =
-              slug === "2048" ? [2, 4, 8, 16][i] : slug === "sudoku" && i % 2 === 0 ? i + 1 : null;
-            const tile = (
-              <>
-                <Rect width={size} height={height} rx={2} fill={fill} />
-                {num && (
-                  <SvgText
-                    x={size / 2}
-                    y={size * 0.71}
-                    textAnchor="middle"
-                    fontSize={size * 0.49}
-                    fontWeight="bold"
-                    fill={navy}
-                  >
-                    {num}
-                  </SvgText>
-                )}
-              </>
-            );
-            return tablet ? (
-              <G key={`${x},${y}`} transform={`translate(${x} ${y})`}>
-                {tile}
-              </G>
-            ) : (
-              <Svg key={`${x},${y}`} x={x} y={y} width={size} height={height}>
-                {tile}
-              </Svg>
-            );
-          })}
+      {slug === "panal" ? <Honeycomb /> : <BoardTiles slug={slug} tablet={tablet} />}
     </Svg>
   );
 }
-export function GameCard({
-  row,
-  title,
-  open,
-  hero,
-}: {
-  row: Row;
-  title: string;
-  open: (path: string) => void;
-  hero: boolean;
-}) {
-  const c = useColors();
+
+type GameProps = { row: Row; open: (path: string) => void };
+
+/** El juego del día, en grande. */
+export function GameHero({ row, title, open }: GameProps & { title: string }) {
   const { width } = useWindowDimensions();
-  const path = row.href;
-  if (!path) return null;
-  if (hero)
-    return (
+  const wide = width >= 700;
+  return (
+    <View
+      style={{
+        borderRadius: 16,
+        backgroundColor: navy,
+        padding: 24,
+        gap: 16,
+        marginBottom: 22,
+      }}
+    >
       <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
         style={{
-          borderRadius: 16,
-          backgroundColor: "#001f3e",
-          padding: 24,
-          gap: 16,
-          marginBottom: 22,
+          height: wide ? 125 : 110,
+          flexDirection: "row",
+          gap: 9,
+          justifyContent: "flex-end",
         }}
       >
+        {[blue, yellow, "#eba15e"].map((col, i) => (
+          <View
+            key={col}
+            style={{
+              width: wide ? 75 : 55,
+              height: [84, 100, 68][i],
+              marginTop: [5, 22, 2][i],
+              backgroundColor: col,
+              borderRadius: 8,
+            }}
+          />
+        ))}
+      </View>
+      <Text
+        accessibilityRole="header"
+        style={{
+          fontFamily: "Sofia",
+          color: "#f6f6f6",
+          fontSize: 46,
+          lineHeight: 49,
+          maxWidth: 360,
+        }}
+      >
+        {title}
+      </Text>
+      <Label color={sky}>{row.detail}</Label>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => row.href && open(row.href)}
+        style={{
+          alignSelf: "flex-start",
+          minHeight: 48,
+          gap: 8,
+          paddingHorizontal: 20,
+          alignItems: "center",
+          justifyContent: "center",
+          flexDirection: "row",
+          backgroundColor: yellow,
+          borderRadius: 24,
+        }}
+      >
+        <Label kind="card" color={navy}>
+          {row.title}
+        </Label>
+        <Icon name="ChevronRight" color={navy} size={18} />
+      </Pressable>
+      <Label kind="secondary" color={sky}>
+        {t("T-3491")}
+      </Label>
+      {row.meta && (
         <View
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-          style={{
-            height: width >= 700 ? 125 : 110,
-            flexDirection: "row",
-            gap: 9,
-            justifyContent: "flex-end",
-          }}
-        >
-          {["#94b6f0", "#ffd84b", "#eba15e"].map((col, i) => (
-            <View
-              key={col}
-              style={{
-                width: width >= 700 ? 75 : 55,
-                height: [84, 100, 68][i],
-                marginTop: [5, 22, 2][i],
-                backgroundColor: col,
-                borderRadius: 8,
-              }}
-            />
-          ))}
-        </View>
-        <Text
-          accessibilityRole="header"
-          style={{
-            fontFamily: "Sofia",
-            color: "#f6f6f6",
-            fontSize: 46,
-            lineHeight: 49,
-            maxWidth: 360,
-          }}
-        >
-          {title}
-        </Text>
-        <Label color="#d4dff0">{row.detail}</Label>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => open(path)}
           style={{
             alignSelf: "flex-start",
-            minHeight: 48,
-            gap: 8,
-            paddingHorizontal: 20,
-            alignItems: "center",
-            justifyContent: "center",
-            flexDirection: "row",
-            backgroundColor: "#ffd84b",
-            borderRadius: 24,
+            backgroundColor: sky,
+            borderRadius: 12,
+            paddingHorizontal: 10,
+            paddingVertical: 3,
           }}
         >
-          <Label kind="card" color="#001f3e">
-            {row.title}
+          <Label kind="label" color={navy}>
+            {row.meta}
           </Label>
-          <Icon name="ChevronRight" color="#001f3e" size={18} />
-        </Pressable>
-        <Label kind="secondary" color="#d4dff0">
-          {t("T-3491")}
-        </Label>
-        {row.meta && (
-          <View
-            style={{
-              alignSelf: "flex-start",
-              backgroundColor: "#d4dff0",
-              borderRadius: 12,
-              paddingHorizontal: 10,
-              paddingVertical: 3,
-            }}
-          >
-            <Label kind="label" color="#001f3e">
-              {row.meta}
-            </Label>
-          </View>
-        )}
-      </View>
-    );
+        </View>
+      )}
+    </View>
+  );
+}
+
+export function GameRow({ row, open }: GameProps) {
+  const c = useColors();
   return (
     <Pressable
       accessibilityRole="link"
-      onPress={() => open(path)}
+      onPress={() => row.href && open(row.href)}
       style={{
         flexDirection: "row",
         gap: 14,
@@ -198,7 +238,7 @@ export function GameCard({
         paddingVertical: 14,
       }}
     >
-      <GamePreview slug={path.split("/").at(-1) ?? ""} />
+      <GamePreview slug={row.href?.split("/").at(-1) ?? ""} />
       <View style={{ flex: 1, gap: 5 }}>
         <Label kind="section">{row.title}</Label>
         {row.detail && <Label kind="secondary">{row.detail}</Label>}

@@ -1,29 +1,17 @@
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, TextInput } from "react-native";
+import { ActivityIndicator, type TextInput } from "react-native";
+import { AccessInput } from "./AccessInput";
 import { AccessLayout } from "./AccessLayout";
-import { activateGrant, type Grant, inspectGrant } from "./api";
+import { activateGrant, errorMessage, type Grant, inspectGrant } from "./api";
 import { t } from "./copy";
 import { isTabletDevice } from "./tabletDevice";
 import { Button, ErrorText, Label, useColors } from "./theme";
 
-export function Activation({
-  token,
-  onSignedIn,
-  onCancel,
-}: {
-  token: string;
-  onSignedIn: () => Promise<void>;
-  onCancel: () => void;
-}) {
-  const c = useColors();
-  const nextField = useRef<ComponentRef<typeof TextInput>>(null);
+/** Comprueba el enlace antes de pedir la contraseña; `inspect` lo vuelve a intentar. */
+function useGrant(token: string) {
   const [grant, setGrant] = useState<Grant | null>(null);
-  const [password, setPassword] = useState(""),
-    [confirmation, setConfirmation] = useState("");
-  const [loading, setLoading] = useState(true),
-    [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [consumed, setConsumed] = useState(false);
   const activeInspection = useRef<AbortController | undefined>(undefined);
   const inspect = useCallback(() => {
     activeInspection.current?.abort();
@@ -36,7 +24,7 @@ export function Activation({
         if (!controller.signal.aborted) setGrant(value);
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setError(e instanceof Error ? e.message : t("T-033"));
+        if (!controller.signal.aborted) setError(errorMessage(e));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -46,6 +34,25 @@ export function Activation({
     inspect();
     return () => activeInspection.current?.abort();
   }, [inspect]);
+  return { grant, loading, error, setError, inspect };
+}
+
+export function Activation({
+  token,
+  onSignedIn,
+  onCancel,
+}: {
+  token: string;
+  onSignedIn: () => Promise<void>;
+  onCancel: () => void;
+}) {
+  const c = useColors();
+  const nextField = useRef<ComponentRef<typeof TextInput>>(null);
+  const { grant, loading, error, setError, inspect } = useGrant(token);
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [consumed, setConsumed] = useState(false);
   async function submit() {
     if (saving) return;
     setSaving(true);
@@ -63,22 +70,11 @@ export function Activation({
       }
       await onSignedIn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("T-033"));
+      setError(errorMessage(e));
     } finally {
       setSaving(false);
     }
   }
-  const fieldStyle = {
-    fontFamily: "Jakarta",
-    fontSize: 16,
-    color: c.body,
-    backgroundColor: c.surface,
-    borderColor: c.line,
-    borderWidth: 1,
-    borderRadius: 14,
-    minHeight: 50,
-    paddingHorizontal: 14,
-  };
   return (
     <AccessLayout
       title={t("T-2101")}
@@ -93,32 +89,24 @@ export function Activation({
           <Label kind="secondary">{t("T-2111")}</Label>
           {!consumed && (
             <>
-              <Label kind="card">{t("T-2103")}</Label>
-              <TextInput
+              <AccessInput
+                label={t("T-2103")}
                 testID="activate-password"
                 returnKeyType={isTabletDevice ? "next" : undefined}
                 onSubmitEditing={isTabletDevice ? () => nextField.current?.focus() : undefined}
-                accessibilityLabel={t("T-2103")}
                 autoComplete="new-password"
                 secureTextEntry
-                autoCorrect={false}
-                autoCapitalize="none"
-                style={fieldStyle}
                 value={password}
                 onChangeText={setPassword}
                 editable={!saving}
               />
               <Label kind="secondary">{t("T-2105")}</Label>
-              <Label kind="card">{t("T-2104")}</Label>
-              <TextInput
+              <AccessInput
+                label={t("T-2104")}
                 testID="activate-confirmation"
                 ref={nextField}
-                accessibilityLabel={t("T-2104")}
                 autoComplete="new-password"
                 secureTextEntry
-                autoCorrect={false}
-                autoCapitalize="none"
-                style={fieldStyle}
                 value={confirmation}
                 onChangeText={setConfirmation}
                 editable={!saving}

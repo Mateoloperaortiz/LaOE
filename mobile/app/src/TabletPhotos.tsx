@@ -7,10 +7,8 @@ import { PrivateImage } from "./Media";
 import { type PhotoGroup, tabletPhotoRows } from "./tabletPhotoLayout";
 import { Label, useColors } from "./theme";
 
-export { tabletPhotoRows } from "./tabletPhotoLayout";
-
-const navy = "#001f3e",
-  paper = "#f6f6f6";
+const navy = "#001f3e";
+const paper = "#f6f6f6";
 type Open = (path: string) => void;
 const icons = {
   arrow: "M6 18 18 6M6 6h12v12",
@@ -138,6 +136,10 @@ export function TabletAlbumEnd({ screen }: { screen: Screen }) {
   );
 }
 
+type Tab = "featured" | "albums";
+const rowsOf = (screen: Screen, id: string) =>
+  screen.sections.find((section) => section.id === id)?.rows ?? [];
+
 export function TabletPhotos({
   screen,
   path,
@@ -149,42 +151,46 @@ export function TabletPhotos({
   width: number;
   open: Open;
 }) {
+  if (path.split("?")[0] !== "/app/fotos") return <AlbumHeading screen={screen} open={open} />;
+  return <Gallery screen={screen} width={width} open={open} />;
+}
+
+function AlbumHeading({ screen, open }: { screen: Screen; open: Open }) {
   const c = useColors();
-  const { fontScale } = useWindowDimensions();
-  const [tab, setTab] = useState<"featured" | "albums">("featured");
-  const rows = (id: string) => screen.sections.find((section) => section.id === id)?.rows ?? [];
-  if (path.split("?")[0] !== "/app/fotos") {
-    const title = screen.album?.collectionTitle;
-    return (
-      <View>
-        <Pressable
-          style={[styles.iconLabel, styles.back]}
-          accessibilityRole="link"
-          onPress={() => open("/app/fotos")}
-        >
-          <Icon name="back" color={c.ink} size={18} />
-          <Label kind="label">{title ? t("T-3283", { coleccion: title }) : t("T-3270")}</Label>
-        </Pressable>
-        <View style={[styles.between, styles.albumIntro]}>
-          <View style={styles.shrink}>
-            <Label kind="title">{screen.title}</Label>
-            {screen.subtitle && (
-              <Label kind="secondary" style={styles.albumMeta}>
-                {screen.subtitle}
-              </Label>
-            )}
-          </View>
-          <MembersOnly />
+  const title = screen.album?.collectionTitle;
+  return (
+    <View>
+      <Pressable
+        style={[styles.iconLabel, styles.back]}
+        accessibilityRole="link"
+        onPress={() => open("/app/fotos")}
+      >
+        <Icon name="back" color={c.ink} size={18} />
+        <Label kind="label">{title ? t("T-3283", { coleccion: title }) : t("T-3270")}</Label>
+      </Pressable>
+      <View style={[styles.between, styles.albumIntro]}>
+        <View style={styles.shrink}>
+          <Label kind="title">{screen.title}</Label>
+          {screen.subtitle && (
+            <Label kind="secondary" style={styles.albumMeta}>
+              {screen.subtitle}
+            </Label>
+          )}
         </View>
-        {!rows("photos").some((row) => row.image) && <Label kind="secondary">{t("T-3295")}</Label>}
+        <MembersOnly />
       </View>
-    );
-  }
-  const cover = rows("cover")[0],
-    albums = rows("albums");
-  const grouped = tab === "featured" ? tabletPhotoRows(rows("featured"), width) : [];
-  const size = width >= 850 ? 80 : 70;
-  const stacked = fontScale > 1.4;
+      {!rowsOf(screen, "photos").some((row) => row.image) && (
+        <Label kind="secondary">{t("T-3295")}</Label>
+      )}
+    </View>
+  );
+}
+
+function Gallery({ screen, width, open }: { screen: Screen; width: number; open: Open }) {
+  const [tab, setTab] = useState<Tab>("featured");
+  const c = useColors();
+  const [cover] = rowsOf(screen, "cover");
+  const albums = rowsOf(screen, "albums");
   return (
     <View>
       <View style={[styles.iconLabel, styles.crumb]}>
@@ -202,89 +208,16 @@ export function TabletPhotos({
       </View>
       {cover ? (
         <>
-          <View style={[styles.hero, stacked && { flexDirection: "column" }]}>
-            <View
-              style={[
-                styles.heroCopy,
-                { width: stacked ? "100%" : "36.17%", padding: width >= 850 ? 32 : 25 },
-              ]}
-            >
-              <Label
-                kind="section"
-                color="#ffd84b"
-                style={[styles.heroTitle, { fontSize: size, lineHeight: size * 0.92 }]}
-              >
-                {cover.title.replace(/ (\d{4})$/, "\n$1")}
-              </Label>
-              {cover.detail && (
-                <Label color={paper} style={styles.heroText}>
-                  {cover.detail}
-                </Label>
-              )}
-            </View>
-            {cover.image && (
-              <View style={[styles.heroPicture, stacked && { minHeight: 200 }]}>
-                <View style={StyleSheet.absoluteFill}>
-                  <PrivateImage path={cover.image} label={cover.title} thumbnail />
-                </View>
-                <View style={styles.legend}>
-                  <Label kind="label" color={navy} style={styles.noteText}>
-                    {t("T-3273")}
-                  </Label>
-                </View>
-              </View>
-            )}
-          </View>
-          <View accessibilityRole="tablist" style={[styles.tabs, { borderColor: c.line }]}>
-            {(["featured", "albums"] as const).map((key) => (
-              <Pressable
-                key={key}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: tab === key }}
-                onPress={() => setTab(key)}
-                style={[styles.tab, { borderColor: tab === key ? c.ink : "transparent" }]}
-              >
-                <Label kind="card" color={tab === key ? c.ink : c.muted} style={styles.tabText}>
-                  {t(key === "featured" ? "T-3274" : "T-3275")}
-                </Label>
-              </Pressable>
-            ))}
-          </View>
+          <Cover cover={cover} width={width} />
+          <GalleryTabs tab={tab} choose={setTab} />
           {tab === "featured" ? (
-            <>
-              <View style={[styles.between, styles.sectionHeading]}>
-                <View style={styles.shrink}>
-                  <Label kind="section">{t("T-3276")}</Label>
-                  <Label kind="secondary" style={styles.small}>
-                    {t("T-3277")}
-                  </Label>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  style={styles.textAction}
-                  onPress={() => setTab("albums")}
-                >
-                  <Label kind="label">{t("T-3278")}</Label>
-                  <Icon name="arrow" color={c.ink} />
-                </Pressable>
-              </View>
-              {grouped.length ? (
-                grouped.map((group) => <TabletPhotoRow key={group.id} group={group} open={open} />)
-              ) : (
-                <Label kind="secondary">{t("T-3294")}</Label>
-              )}
-              {albums.length > 0 && (
-                <>
-                  <View style={[styles.sectionHeading, styles.nextSection]}>
-                    <Label kind="section">{t("T-3279")}</Label>
-                    <Label kind="secondary" style={styles.small}>
-                      {t("T-3280")}
-                    </Label>
-                  </View>
-                  <Albums rows={albums} width={width} open={open} />
-                </>
-              )}
-            </>
+            <Featured
+              photos={rowsOf(screen, "featured")}
+              albums={albums}
+              width={width}
+              open={open}
+              showAlbums={() => setTab("albums")}
+            />
           ) : (
             <>
               <Label kind="section" style={styles.sectionHeading}>
@@ -303,6 +236,117 @@ export function TabletPhotos({
         <Label kind="secondary">{t("T-3294")}</Label>
       )}
     </View>
+  );
+}
+
+function Cover({ cover, width }: { cover: Row; width: number }) {
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale > 1.4;
+  const size = width >= 850 ? 80 : 70;
+  return (
+    <View style={[styles.hero, stacked && { flexDirection: "column" }]}>
+      <View
+        style={[
+          styles.heroCopy,
+          { width: stacked ? "100%" : "36.17%", padding: width >= 850 ? 32 : 25 },
+        ]}
+      >
+        <Label
+          kind="section"
+          color="#ffd84b"
+          style={[styles.heroTitle, { fontSize: size, lineHeight: size * 0.92 }]}
+        >
+          {cover.title.replace(/ (\d{4})$/, "\n$1")}
+        </Label>
+        {cover.detail && (
+          <Label color={paper} style={styles.heroText}>
+            {cover.detail}
+          </Label>
+        )}
+      </View>
+      {cover.image && (
+        <View style={[styles.heroPicture, stacked && { minHeight: 200 }]}>
+          <View style={StyleSheet.absoluteFill}>
+            <PrivateImage path={cover.image} label={cover.title} thumbnail />
+          </View>
+          <View style={styles.legend}>
+            <Label kind="label" color={navy} style={styles.noteText}>
+              {t("T-3273")}
+            </Label>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function GalleryTabs({ tab, choose }: { tab: Tab; choose: (tab: Tab) => void }) {
+  const c = useColors();
+  return (
+    <View accessibilityRole="tablist" style={[styles.tabs, { borderColor: c.line }]}>
+      {(["featured", "albums"] as const).map((key) => (
+        <Pressable
+          key={key}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: tab === key }}
+          onPress={() => choose(key)}
+          style={[styles.tab, { borderColor: tab === key ? c.ink : "transparent" }]}
+        >
+          <Label kind="card" color={tab === key ? c.ink : c.muted} style={styles.tabText}>
+            {t(key === "featured" ? "T-3274" : "T-3275")}
+          </Label>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function Featured({
+  photos,
+  albums,
+  width,
+  open,
+  showAlbums,
+}: {
+  photos: Row[];
+  albums: Row[];
+  width: number;
+  open: Open;
+  showAlbums: () => void;
+}) {
+  const c = useColors();
+  const groups = tabletPhotoRows(photos, width);
+  return (
+    <>
+      <View style={[styles.between, styles.sectionHeading]}>
+        <View style={styles.shrink}>
+          <Label kind="section">{t("T-3276")}</Label>
+          <Label kind="secondary" style={styles.small}>
+            {t("T-3277")}
+          </Label>
+        </View>
+        <Pressable accessibilityRole="button" style={styles.textAction} onPress={showAlbums}>
+          <Label kind="label">{t("T-3278")}</Label>
+          <Icon name="arrow" color={c.ink} />
+        </Pressable>
+      </View>
+      {groups.length ? (
+        groups.map((group) => <TabletPhotoRow key={group.id} group={group} open={open} />)
+      ) : (
+        <Label kind="secondary">{t("T-3294")}</Label>
+      )}
+      {albums.length > 0 && (
+        <>
+          <View style={[styles.sectionHeading, styles.nextSection]}>
+            <Label kind="section">{t("T-3279")}</Label>
+            <Label kind="secondary" style={styles.small}>
+              {t("T-3280")}
+            </Label>
+          </View>
+          <Albums rows={albums} width={width} open={open} />
+        </>
+      )}
+    </>
   );
 }
 

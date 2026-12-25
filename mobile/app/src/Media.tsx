@@ -10,11 +10,22 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { imageSource, type Row } from "./api";
+import { acceptsImage, imageSource, type Row } from "./api";
 import { t, tList } from "./copy";
 import { Icon } from "./Icon";
 import { isTabletDevice } from "./tabletDevice";
 import { Button, ErrorText, Label, useColors } from "./theme";
+
+const isLogo = (path: string) => path.startsWith("/logos/committees/");
+const avatarSize = { width: 48, height: 48, borderRadius: 24 };
+function pictureSize(path: string, full: boolean, thumbnail: boolean) {
+  const logo = isLogo(path);
+  return {
+    width: logo ? 108 : "100%",
+    height: full || thumbnail ? "100%" : logo ? 48 : 180,
+    borderRadius: logo || thumbnail ? 0 : 12,
+  } as const;
+}
 
 export function PrivateImage({
   path,
@@ -34,7 +45,7 @@ export function PrivateImage({
   const [loaded, setLoaded] = useState<{ path: string; source: ImageSource } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const c = useColors();
-  const logo = path.startsWith("/logos/committees/");
+  const logo = isLogo(path);
   useEffect(() => {
     const controller = new AbortController();
     setFailed(null);
@@ -47,14 +58,13 @@ export function PrivateImage({
       });
     return () => controller.abort();
   }, [path]);
-  if (failed === path && avatar) return null;
   if (failed === path)
-    return (
+    return avatar ? null : (
       <Label kind="secondary" color={onDarkCanvas ? "#dae5f2" : undefined}>
         {label}
       </Label>
     );
-  if (!loaded || loaded.path !== path)
+  if (loaded?.path !== path)
     return (
       <ActivityIndicator
         accessibilityLabel={t("T-3020")}
@@ -72,11 +82,7 @@ export function PrivateImage({
       contentFit={avatar || thumbnail ? "cover" : "contain"}
       contentPosition={logo ? "left" : "center"}
       tintColor={logo ? c.ink : undefined}
-      style={{
-        width: avatar ? 48 : logo ? 108 : "100%",
-        height: avatar ? 48 : full || thumbnail ? "100%" : logo ? 48 : 180,
-        borderRadius: avatar ? 24 : logo || thumbnail ? 0 : 12,
-      }}
+      style={avatar ? avatarSize : pictureSize(path, full, thumbnail)}
     />
   );
 }
@@ -99,12 +105,7 @@ export function PhotoField({
       });
       if (result.canceled) return;
       const candidate = result.assets[0];
-      if (
-        (candidate.fileSize !== undefined &&
-          (candidate.fileSize < 5120 || candidate.fileSize > 5 * 1024 * 1024)) ||
-        (candidate.mimeType &&
-          !["image/jpeg", "image/png", "image/webp"].includes(candidate.mimeType))
-      ) {
+      if (!acceptsImage(candidate.mimeType, candidate.fileSize)) {
         setError(t("T-419"));
         return;
       }
@@ -161,38 +162,10 @@ export function TabletPhotoViewer({
 }) {
   const c = useColors();
   const { width, height, fontScale } = useWindowDimensions();
-  const strip = useRef<FlatList<Row>>(null);
   const [previous, next] = tList("T-258");
   const item = rows[current];
   const withStrip = height / Math.max(1, fontScale) >= 480 && rows.length > 1;
-  const step = width < 600 ? 62 : 82;
   const inset = width < 600 ? 12 : 24;
-  useEffect(() => {
-    if (withStrip && current >= 0)
-      strip.current?.scrollToIndex({ index: current, viewPosition: 0.5, animated: false });
-  }, [current, withStrip]);
-  const direction = (label: string, back: boolean, target?: string) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !target }}
-      disabled={!target}
-      onPress={() => target && choose(target)}
-      style={{
-        width: 48,
-        height: 48,
-        alignItems: "center",
-        justifyContent: "center",
-        borderRadius: 12,
-        backgroundColor: c.subtle,
-        opacity: target ? 1 : 0.4,
-      }}
-    >
-      <View style={back ? { transform: [{ scaleX: -1 }] } : undefined}>
-        <Icon name="ChevronRight" color={c.ink} />
-      </View>
-    </Pressable>
-  );
   return (
     <Modal
       visible
@@ -257,55 +230,109 @@ export function TabletPhotoViewer({
               paddingVertical: 8,
             }}
           >
-            {direction(previous, true, rows[current - 1]?.href)}
-            {withStrip && (
-              <FlatList
-                ref={strip}
-                horizontal
-                style={{ flexGrow: 0, flexShrink: 1 }}
-                data={rows}
-                keyExtractor={(row) => row.id}
-                showsHorizontalScrollIndicator={false}
-                getItemLayout={(_, index) => ({ length: step, offset: index * step, index })}
-                initialScrollIndex={Math.max(0, current)}
-                initialNumToRender={12}
-                renderItem={({ item: photo, index }) => (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t("T-3284", { n: index + 1 })}
-                    accessibilityHint={photo.title}
-                    accessibilityState={{ selected: index === current }}
-                    onPress={() => photo.href && choose(photo.href)}
-                    style={{
-                      width: step - 6,
-                      height: 48,
-                      marginHorizontal: 3,
-                      padding: 2,
-                      borderRadius: 7,
-                      borderColor: index === current ? c.action : "transparent",
-                      borderWidth: 2,
-                    }}
-                  >
-                    <View
-                      style={{
-                        flex: 1,
-                        borderRadius: 3,
-                        overflow: "hidden",
-                        backgroundColor: c.subtle,
-                      }}
-                    >
-                      {photo.image && (
-                        <PrivateImage path={photo.image} thumbnail label={photo.title} />
-                      )}
-                    </View>
-                  </Pressable>
-                )}
-              />
-            )}
-            {direction(next, false, rows[current + 1]?.href)}
+            <StepButton label={previous} target={rows[current - 1]?.href} choose={choose} back />
+            {withStrip && <PhotoStrip rows={rows} current={current} choose={choose} />}
+            <StepButton label={next} target={rows[current + 1]?.href} choose={choose} />
           </View>
         </View>
       </SafeAreaView>
     </Modal>
+  );
+}
+
+function StepButton({
+  label,
+  target,
+  choose,
+  back = false,
+}: {
+  label: string;
+  target: string | undefined;
+  choose: (path: string) => void;
+  back?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !target }}
+      disabled={!target}
+      onPress={() => target && choose(target)}
+      style={{
+        width: 48,
+        height: 48,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: 12,
+        backgroundColor: c.subtle,
+        opacity: target ? 1 : 0.4,
+      }}
+    >
+      <View style={back ? { transform: [{ scaleX: -1 }] } : undefined}>
+        <Icon name="ChevronRight" color={c.ink} />
+      </View>
+    </Pressable>
+  );
+}
+
+function PhotoStrip({
+  rows,
+  current,
+  choose,
+}: {
+  rows: Row[];
+  current: number;
+  choose: (path: string) => void;
+}) {
+  const c = useColors();
+  const { width } = useWindowDimensions();
+  const step = width < 600 ? 62 : 82;
+  const strip = useRef<FlatList<Row>>(null);
+  useEffect(() => {
+    if (current >= 0)
+      strip.current?.scrollToIndex({ index: current, viewPosition: 0.5, animated: false });
+  }, [current]);
+  return (
+    <FlatList
+      ref={strip}
+      horizontal
+      style={{ flexGrow: 0, flexShrink: 1 }}
+      data={rows}
+      keyExtractor={(row) => row.id}
+      showsHorizontalScrollIndicator={false}
+      getItemLayout={(_, index) => ({ length: step, offset: index * step, index })}
+      initialScrollIndex={Math.max(0, current)}
+      initialNumToRender={12}
+      renderItem={({ item: photo, index }) => (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("T-3284", { n: index + 1 })}
+          accessibilityHint={photo.title}
+          accessibilityState={{ selected: index === current }}
+          onPress={() => photo.href && choose(photo.href)}
+          style={{
+            width: step - 6,
+            height: 48,
+            marginHorizontal: 3,
+            padding: 2,
+            borderRadius: 7,
+            borderColor: index === current ? c.action : "transparent",
+            borderWidth: 2,
+          }}
+        >
+          <View
+            style={{
+              flex: 1,
+              borderRadius: 3,
+              overflow: "hidden",
+              backgroundColor: c.subtle,
+            }}
+          >
+            {photo.image && <PrivateImage path={photo.image} thumbnail label={photo.title} />}
+          </View>
+        </Pressable>
+      )}
+    />
   );
 }
