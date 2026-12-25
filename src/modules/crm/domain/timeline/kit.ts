@@ -82,13 +82,6 @@ export function rule<Definition extends DomainEventDefinition>(
   };
 }
 
-export function fill(text: string, values: Record<string, string>): string {
-  return text.replace(
-    /\{([a-zA-Zñáéíóú ]+)\}/g,
-    (match, key: string) => values[key.trim()] ?? match,
-  );
-}
-
 export function label(map: Record<string, string>, key: string): string {
   return map[key] ?? key;
 }

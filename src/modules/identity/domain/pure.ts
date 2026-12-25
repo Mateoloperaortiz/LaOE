@@ -1,14 +1,8 @@
-import {
-  createHash,
-  createHmac,
-  randomBytes,
-  randomInt,
-  scrypt,
-  timingSafeEqual,
-} from "node:crypto";
+import { createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { stripAccents } from "@/shared/lib/accents";
 import { APP_SCREEN, internalPath } from "@/shared/lib/internal-path";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { COMMON_PASSWORDS } from "../data/common-passwords";
 
 // Reglas de acceso sin I/O (ADR-010, ADR-051): códigos, contraseñas, hashes, tokens, destino
@@ -69,7 +63,7 @@ export function generateCode(fixed?: string): string {
 }
 
 export function hashCode(secret: string, email: string, code: string): string {
-  return createHash("sha256").update(`${secret}:${email}:${code}`).digest("hex");
+  return sha256Hex(`${secret}:${email}:${code}`);
 }
 
 export function codeMatches(
@@ -206,9 +200,7 @@ export function generateSessionToken(): string {
   return randomBytes(32).toString("base64url");
 }
 
-export function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
+export { sha256Hex as hashToken } from "@/shared/lib/sha256";
 
 /**
  * Destino después del ingreso o de un paso de seguridad: solo una pantalla de la aplicación, nunca

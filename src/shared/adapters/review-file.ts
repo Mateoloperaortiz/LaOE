@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
 import { z } from "zod";
 import { DomainError } from "@/shared/lib/errors";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { getObject, headObject, presignUpload, putObject } from "./storage";
 
 /** Archivos privados que se conservan tal como los revisó la junta. */
@@ -53,7 +53,7 @@ export async function archiveReviewFile(
   if (
     bytes.byteLength !== info.byteSize ||
     (format === "pdf" && Buffer.from(bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") ||
-    createHash("sha256").update(bytes).digest("hex") !== expectedDigest
+    sha256Hex(bytes) !== expectedDigest
   )
     throw new DomainError(invalid);
   await putObject(destination, bytes, binary);

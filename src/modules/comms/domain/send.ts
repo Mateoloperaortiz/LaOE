@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { and, eq, gte } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, type Executor, SYSTEM_ACTOR } from "@/db/tx";
@@ -12,6 +11,7 @@ import {
   QuotaExceededError,
   type QuotaReason,
 } from "@/shared/adapters/mail";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { logger } from "@/shared/log";
 import { message } from "../schema";
 import { findRecordedMessage, type RecordedMessage, recordMessage } from "./messages";
@@ -115,7 +115,7 @@ const PROVIDER_KEY_MAX = 256;
  */
 function providerKey(personId: string, dedupeKey: string): string {
   const key = `${new URL(getEnv().APP_URL).host}/${dedupeKey}/${personId}`;
-  return key.length <= PROVIDER_KEY_MAX ? key : createHash("sha256").update(key).digest("hex");
+  return key.length <= PROVIDER_KEY_MAX ? key : sha256Hex(key);
 }
 
 /**

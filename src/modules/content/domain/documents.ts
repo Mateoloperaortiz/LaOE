@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
 import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -8,6 +7,7 @@ import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { deleteObject, getObject, headObject, presignRead } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { document, documentArticle, mediaAsset } from "../schema";
 import {
   ARTICLES_FORMAT,
@@ -88,7 +88,7 @@ export async function confirmDocument(
     await deleteObject(input.key);
     throw new DomainError(t("T-501"), "file");
   }
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const sha256 = sha256Hex(bytes);
   const row = await writtenRow(
     ctx.tx
       .insert(document)
@@ -211,23 +211,21 @@ export function unpublishDocument(ctx: CommandContext, id: string): Promise<void
 
 /** Huella independiente del nombre del archivo y de los IDs internos de las filas. */
 export function documentContentChecksum(json: ArticlesJson): string {
-  return createHash("sha256")
-    .update(
-      JSON.stringify(
-        json.articles.map((unit) => ({
-          key: unit.key,
-          chapterKey: unit.chapterKey,
-          chapterTitle: unit.chapterTitle,
-          unitType: unit.unitType,
-          number: unit.number,
-          title: unit.title,
-          pages: unit.pages,
-          blocks: unit.blocks,
-          body: unit.body,
-        })),
-      ),
-    )
-    .digest("hex");
+  return sha256Hex(
+    JSON.stringify(
+      json.articles.map((unit) => ({
+        key: unit.key,
+        chapterKey: unit.chapterKey,
+        chapterTitle: unit.chapterTitle,
+        unitType: unit.unitType,
+        number: unit.number,
+        title: unit.title,
+        pages: unit.pages,
+        blocks: unit.blocks,
+        body: unit.body,
+      })),
+    ),
+  );
 }
 
 async function validateImageReferences(ctx: CommandContext, units: Pick<ArticleRow, "blocks">[]) {

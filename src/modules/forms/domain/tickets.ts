@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { and, count, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, runCommand } from "@/db/tx";
@@ -6,6 +6,7 @@ import { getEdition } from "@/modules/events";
 import { getPeopleByIds } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { editionRegistration } from "../schema";
 
 // La entrada propia de un inscrito (ADR-187, ADR-085): cada inscripción a una edición lleva un
@@ -15,11 +16,7 @@ import { editionRegistration } from "../schema";
 /** Un código nuevo y su hash: el código sale una sola vez, en la respuesta de la inscripción. */
 export function newTicket(): { code: string; hash: string } {
   const code = randomBytes(18).toString("base64url");
-  return { code, hash: hashTicket(code) };
-}
-
-function hashTicket(code: string): string {
-  return createHash("sha256").update(code).digest("hex");
+  return { code, hash: sha256Hex(code) };
 }
 
 /** Lo que el lector trae: el código solo o el enlace entero de la entrada. */
@@ -49,7 +46,7 @@ export async function getTicket(code: string): Promise<TicketView | null> {
       checkedInAt: editionRegistration.checkedInAt,
     })
     .from(editionRegistration)
-    .where(eq(editionRegistration.ticketHash, hashTicket(code)));
+    .where(eq(editionRegistration.ticketHash, sha256Hex(code)));
   if (!row) return null;
   const [edition, people] = await Promise.all([
     getEdition(row.editionId),
@@ -84,7 +81,7 @@ export function checkInTicketAs(
       .where(
         and(
           eq(editionRegistration.editionId, editionId),
-          eq(editionRegistration.ticketHash, hashTicket(ticketCodeFrom(scanned))),
+          eq(editionRegistration.ticketHash, sha256Hex(ticketCodeFrom(scanned))),
         ),
       )
       .for("update");

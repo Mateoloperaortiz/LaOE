@@ -1,6 +1,6 @@
 // Convierte el markdown mínimo del inventario de textos (**negrita**) a texto plano y a HTML seguro.
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")

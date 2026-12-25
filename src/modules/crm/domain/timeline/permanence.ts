@@ -5,7 +5,8 @@ import {
   permanenceDecided,
   workGroupMembershipChanged,
 } from "@/domain-events/permanence";
-import { fill, label, rule, type TimelineRule } from "./kit";
+import { fillCopy } from "@/shared/copy/format";
+import { label, rule, type TimelineRule } from "./kit";
 
 // Permanencia: evaluaciones, puntajes del líder, créditos manuales, grupos de trabajo y el cierre.
 
@@ -14,7 +15,7 @@ export const PERMANENCE_RULES: readonly TimelineRule[] = [
     evaluationRecorded,
     ({ groupId, groupName, evaluation, note, evaluatorName }, { labels }) => ({
       kind: "PERMANENCE",
-      summary: fill(labels.permanenceTexts[evaluation === "GOOD" ? 0 : 1] ?? "", {
+      summary: fillCopy(labels.permanenceTexts[evaluation === "GOOD" ? 0 : 1] ?? "", {
         grupo: groupName,
         evaluador: evaluatorName || "GH",
         nota: note,
@@ -26,11 +27,11 @@ export const PERMANENCE_RULES: readonly TimelineRule[] = [
   rule(
     leaderScoreRecorded,
     ({ committeeId, ruleId, criterion, value, weight, note }, { labels, lookup }) => {
-      const base = fill(labels.permanenceTexts[2] ?? "", {
+      const base = fillCopy(labels.permanenceTexts[2] ?? "", {
         criterio: criterion,
         comité: committeeId ? lookup.committeeName(committeeId) : "",
-        valor: String(value),
-        peso: String(weight),
+        valor: value,
+        peso: weight,
       });
       return {
         kind: "PERMANENCE",
@@ -42,9 +43,9 @@ export const PERMANENCE_RULES: readonly TimelineRule[] = [
 
   rule(manualCreditGranted, ({ ruleId, criterion, value, reason }, { labels }) => ({
     kind: "PERMANENCE",
-    summary: fill(labels.permanenceTexts[3] ?? "", {
+    summary: fillCopy(labels.permanenceTexts[3] ?? "", {
       criterio: criterion,
-      valor: String(value),
+      valor: value,
       motivo: reason,
     }),
     metadata: { ruleId, value },
@@ -52,13 +53,15 @@ export const PERMANENCE_RULES: readonly TimelineRule[] = [
 
   rule(workGroupMembershipChanged, ({ groupId, groupName, change }, { labels }) => ({
     kind: "PERMANENCE",
-    summary: fill(labels.permanenceTexts[change === "JOINED" ? 4 : 5] ?? "", { grupo: groupName }),
+    summary: fillCopy(labels.permanenceTexts[change === "JOINED" ? 4 : 5] ?? "", {
+      grupo: groupName,
+    }),
     metadata: { groupId, change },
   })),
 
   rule(permanenceDecided, ({ termId, committeeId, decision, reason }, { labels, lookup }) => {
     const committee = committeeId ? ` (${lookup.committeeName(committeeId)})` : "";
-    const base = fill(labels.permanenceTexts[6] ?? "", {
+    const base = fillCopy(labels.permanenceTexts[6] ?? "", {
       término: lookup.termCode(termId),
       decisión: `${label(labels.decisions, decision)}${committee}`,
     });
