@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 
 /** Agrega un campo desde la página del formulario. */
@@ -16,3 +16,7 @@ export async function addFormField(
   await panel.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(tList("T-933")[0])).toBeVisible();
 }
+
+/** El nombre del archivo que conserva un campo de archivo. */
+export const selectedFilename = (field: Locator) =>
+  field.evaluate((input: HTMLInputElement) => input.files?.[0]?.name);

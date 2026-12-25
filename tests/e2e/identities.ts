@@ -12,6 +12,8 @@ export const E2E_EMAIL = "prueba.e2e@eafit.edu.co";
 export const E2E_MEMBER_EMAIL = "prueba.miembro@eafit.edu.co";
 /** Contraseña de las dos identidades sintéticas (ADR-051): la suite entra sin pedir códigos. */
 export const E2E_PASSWORD = "trapecio verde 41";
+/** El código de un solo uso que el entorno de la E2E deja fijo. */
+export const E2E_CODE = process.env.OTP_FIXED_CODE ?? "123456";
 /** Término viejo de pruebas para el cierre de puntos (ADR-035). */
 export const E2E_CLOSING_TERM = "2019-2";
 /** Término viejo para el cierre de permanencia (ADR-036): puntos cerrados, permanencia abierta y vacía. */

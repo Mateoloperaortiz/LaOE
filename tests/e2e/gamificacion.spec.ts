@@ -24,6 +24,7 @@ import { rejectBucketUploads } from "./bucket-helper";
 import { test } from "./fixtures";
 import { adminPerson, currentTerm, E2E_MEMBER_EMAIL, memberIds, memberPerson } from "./identities";
 import { drainEvents } from "./outbox";
+import { expectNoOverflow } from "./overflow";
 import { openAs } from "./sessions";
 
 // Retos en Mi OE (ADR-067): la bandera se prende desde /admin/gamificacion/limites, el admin crea y
@@ -520,9 +521,7 @@ test("trivia en móvil: radios por teclado y sin scroll horizontal", async ({ pa
   await page.getByRole("radio", { name: "2", exact: true }).press(" ");
   await page.getByRole("button", { name: tList("T-2420")[1] }).press("Enter");
   await expect(page.getByText(t("T-2422", { aciertos: 2, total: 2, n: 5 }))).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await expectNoOverflow(page);
   await expectNoViolations(page);
   await page.screenshot({ path: "test-results/reto-trivia-mobile.png", fullPage: true });
 });

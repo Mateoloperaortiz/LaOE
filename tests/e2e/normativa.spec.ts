@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { getDb } from "@/db/client";
@@ -19,8 +19,10 @@ import {
 import { expectNoViolations } from "./axe";
 import { failConfirmations, rejectBucketUploads } from "./bucket-helper";
 import { test } from "./fixtures";
+import { selectedFilename } from "./form-fields";
 import { E2E_EMAIL } from "./identities";
 import { prepareReaderDocument } from "./normativa-fixture";
+import { pageOverflow } from "./overflow";
 import { openAs } from "./sessions";
 
 // Normativa (ADR-034): el admin sube un PDF sintético y carga tres artículos; el miembro busca,
@@ -31,9 +33,6 @@ const title = "e2e-estatutos-prueba";
 const titleV2 = "e2e-estatutos-completos-de-la-organización-de-prueba";
 
 const [titleField, kindField, versionField, audienceField, fileField] = tList("T-494");
-
-const selectedFilename = (field: Locator) =>
-  field.evaluate((input: HTMLInputElement) => input.files?.[0]?.name);
 
 /** Sube un documento para miembros desde el panel y espera a que abra su ficha. */
 async function uploadDocument(page: Page, name: string, filename: string, buffer: Buffer) {
@@ -416,10 +415,7 @@ test.describe("normativa completa como miembro", () => {
           `${t("T-397", { n: 3 })} · ${SAMPLE_LONG_ARTICLE_TITLE}`,
         );
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        );
-        expect(overflow).toBeLessThanOrEqual(1);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(1);
         await expectNoViolations(page);
         const diagram = page.getByRole("img", {
           name: "Organigrama de prueba: una coordinación y dos equipos.",

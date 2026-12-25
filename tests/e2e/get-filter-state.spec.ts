@@ -1,19 +1,10 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { t } from "@/shared/copy";
 import { seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
 import { deferred } from "../helpers/locks";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
-
-async function markDocument(page: Page): Promise<string> {
-  const marker = crypto.randomUUID();
-  await page.evaluate((value) => Reflect.set(window, "__e2eGetFilterDocument", value), marker);
-  return marker;
-}
-
-async function expectSameDocument(page: Page, marker: string): Promise<void> {
-  expect(await page.evaluate(() => Reflect.get(window, "__e2eGetFilterDocument"))).toBe(marker);
-}
+import { expectSameDocument, markDocument } from "./same-document";
 
 test.describe("filtro público", () => {
   test.use({ storageState: { cookies: [], origins: [] } });

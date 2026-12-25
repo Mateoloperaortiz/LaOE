@@ -4,6 +4,7 @@ import { prepareBoardScenarios } from "../review/board-scenarios";
 import { expectNoViolations } from "./axe";
 import { signIn } from "./board-sign-in";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
 
 const destination = "/admin/cotizaciones";
 const supplier = "Proveedor sintético del comité";
@@ -22,7 +23,7 @@ async function review(page: Page, outcome: "CHANGES" | "REVIEWED", note: string)
 
 async function fits(page: Page) {
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expectNoOverflow(page);
   await expectNoViolations(page);
 }
 

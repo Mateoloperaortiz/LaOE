@@ -1,25 +1,20 @@
+import { conventionalTermDates } from "@/modules/terms";
+
+function calendarTerm(year: number, semester: 1 | 2) {
+  const code = `${year}-${semester}`;
+  return { code, semester, ...conventionalTermDates(code) };
+}
+
 /** Calendario sintético: semestres completos, sin los recesos del calendario real de la OE. */
 export function calendarFor(now: Date) {
   if (!Number.isFinite(now.getTime())) throw new Error("Fecha E2E inválida");
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(now);
   const year = Number(day.slice(0, 4));
   const semester = Number(day.slice(5, 7)) <= 6 ? 1 : 2;
-  const previousYear = semester === 1 ? year - 1 : year;
-  const previousSemester = semester === 1 ? 2 : 1;
   return {
     day,
-    current: {
-      code: `${year}-${semester}`,
-      semester,
-      startsOn: `${year}-${semester === 1 ? "01-01" : "07-01"}`,
-      endsOn: `${year}-${semester === 1 ? "06-30" : "12-31"}`,
-    },
-    previous: {
-      code: `${previousYear}-${previousSemester}`,
-      semester: previousSemester,
-      startsOn: `${previousYear}-${previousSemester === 1 ? "01-01" : "07-01"}`,
-      endsOn: `${previousYear}-${previousSemester === 1 ? "06-30" : "12-31"}`,
-    },
+    current: calendarTerm(year, semester),
+    previous: semester === 1 ? calendarTerm(year - 1, 2) : calendarTerm(year, 1),
   };
 }
 

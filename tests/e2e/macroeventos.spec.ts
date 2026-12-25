@@ -1,22 +1,19 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
-import { event } from "@/modules/events/schema";
 import { t, tList } from "@/shared/copy";
-import { seedEdition } from "../factories";
+import { macroeventId, seedEdition } from "../factories";
 import { expectNoViolations } from "./axe";
 import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
+import { expectNoOverflow } from "./overflow";
 import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 test("mesa, GT y evaluación del macroevento desde una ficha", async ({ page }) => {
-  const [macro] = await getDb().select().from(event).where(eq(event.slug, "enfemenino"));
   const member = await memberPerson();
-  if (!macro) throw new Error("Faltan datos sintéticos");
-  await seedEdition(macro.id, "equipo-prueba", "Edición del equipo de prueba", {
+  const eventId = await macroeventId("enfemenino");
+  await seedEdition(eventId, "equipo-prueba", "Edición del equipo de prueba", {
     startsAt: new Date(`${withinTermInput()}-05:00`),
   });
   await page.goto("/admin/macroeventos");
@@ -80,9 +77,7 @@ test("mesa, GT y evaluación del macroevento desde una ficha", async ({ page }) 
   await expectNoViolations(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("combobox", { name: t("T-2344"), exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await expectNoOverflow(page);
   await expectNoViolations(page);
 });
 

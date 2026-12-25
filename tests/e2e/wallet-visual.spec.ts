@@ -3,7 +3,8 @@ import { t } from "@/shared/copy";
 import { seedSentEmails } from "../factories";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
-import { downloadOwnData } from "./own-data";
+import { pageOverflow } from "./overflow";
+import { exportedOwnData } from "./own-data";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -21,7 +22,7 @@ async function capture(
   await testInfo.attach(name, { path, contentType: "image/png" });
 }
 
-async function expectNoOverflow(page: Page): Promise<void> {
+async function expectCarnetFits(page: Page): Promise<void> {
   const dimensions = await page.evaluate(() => {
     const title = document.querySelector<HTMLElement>(".cartel h2");
     const poster = document.querySelector<HTMLElement>(".cartel");
@@ -30,13 +31,13 @@ async function expectNoOverflow(page: Page): Promise<void> {
     const posterBounds = poster.getBoundingClientRect();
     const qrBounds = qr.getBoundingClientRect();
     return {
-      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       titleOverflow: title.scrollWidth - title.clientWidth,
       qrClippedLeft: posterBounds.left - qrBounds.left,
       qrClippedRight: qrBounds.right - posterBounds.right,
     };
   });
-  for (const [element, overflow] of Object.entries(dimensions)) {
+  const overflows = { pageOverflow: await pageOverflow(page), ...dimensions };
+  for (const [element, overflow] of Object.entries(overflows)) {
     expect
       .soft(overflow, `${element}: no debe desbordar ni quedar recortado`)
       .toBeLessThanOrEqual(1);
@@ -86,7 +87,7 @@ for (const width of [375, 768, 1440]) {
       expect.soft(focus.visible).toBe(true);
       expect.soft(focus.outlineStyle).not.toBe("none");
       expect.soft(focus.outlineWidth).toBeGreaterThanOrEqual(2);
-      await expectNoOverflow(page);
+      await expectCarnetFits(page);
       await expectNoViolations(page);
 
       // Fixture visual sintético y local al DOM. No cambia la identidad persistida
@@ -104,9 +105,9 @@ for (const width of [375, 768, 1440]) {
           ),
       );
       await capture(page, testInfo, `carnet-${width}-${theme}-nombre-sintetico`);
-      await expectNoOverflow(page);
+      await expectCarnetFits(page);
 
-      const exported = await (await downloadOwnData(page)).json();
+      const exported = await exportedOwnData(page);
       // La región accesible se renderiza cuando hay mensajes: este caso prepara el suyo.
       await seedSentEmails(exported.person.id, 1, {
         provider: "console",
@@ -139,11 +140,7 @@ for (const width of [375, 768, 1440]) {
           true,
         );
       }
-      expect(
-        await adminPage.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        ),
-      ).toBeLessThanOrEqual(1);
+      expect(await pageOverflow(adminPage)).toBeLessThanOrEqual(1);
       await expectNoViolations(adminPage);
     });
   }

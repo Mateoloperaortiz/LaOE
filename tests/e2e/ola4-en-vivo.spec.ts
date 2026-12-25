@@ -9,6 +9,7 @@ import { checkIn } from "@/modules/participation/schema";
 import { t, tList } from "@/shared/copy";
 import { seedCheckIn, seedOccasion } from "../factories";
 import { expectNoViolations } from "./axe";
+import { carnetToken } from "./carnet-token";
 import { test } from "./fixtures";
 import { adminPerson, memberIds } from "./identities";
 import { openAs } from "./sessions";
@@ -159,8 +160,7 @@ test("un carnet leído con mala señal queda pendiente y se reintenta solo al vo
   const key = `oe.sin-senal.${seeded.id}`;
   const memberPage = await openAs(browser, "member");
   await memberPage.goto("/app/carnet");
-  const token = (await memberPage.locator("figure[data-token]").getAttribute("data-token")) ?? "";
-  expect(token).toMatch(/^oe1\./);
+  const token = await carnetToken(memberPage);
 
   const dir = mkdtempSync(join(tmpdir(), "carnet-mala-senal-"));
   const photo = join(dir, "carnet.png");
@@ -218,9 +218,7 @@ test("al subir la cola sin señal, el anfitrión ve cada rechazo del servidor co
   await seedCheckIn(seeded.id, memberId, "APPROVED");
   const memberPage = await openAs(browser, "member");
   await memberPage.goto("/app/carnet");
-  const validToken =
-    (await memberPage.locator("figure[data-token]").getAttribute("data-token")) ?? "";
-  expect(validToken).toMatch(/^oe1\./);
+  const validToken = await carnetToken(memberPage);
 
   const key = `oe.sin-senal.${seeded.id}`;
   await page.goto(`/admin/ocasiones/${seeded.id}/anfitrion`);

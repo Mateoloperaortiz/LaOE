@@ -1,11 +1,9 @@
 import { expect } from "@playwright/test";
-import { sql } from "drizzle-orm";
-import { getDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
-import { E2E_EMAIL } from "./identities";
-import { passStepUp } from "./stepup";
+import { adminPerson, E2E_EMAIL } from "./identities";
+import { expireStepUp, passStepUp } from "./stepup";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -26,10 +24,7 @@ test("un segmento se crea con filtros, cuenta personas y su export exige step-up
   const href = (await row.getByRole("link", { name: t("T-472") }).getAttribute("href")) ?? "";
   expect(href).toMatch(/^\/api\/export\/personas\?segmento=/);
 
-  // El ingreso cuenta como step-up 15 minutos: se envejece para que lo pida.
-  await getDb().execute(
-    sql`update session set otp_verified_at = now() - interval '20 minutes' where person_id = (select id from person where email = ${E2E_EMAIL})`,
-  );
+  await expireStepUp((await adminPerson()).id);
   const blocked = await page.request.get(href, { maxRedirects: 0 });
   expect(blocked.status()).toBe(302);
   expect(blocked.headers().location).toContain("/ingresar/paso");

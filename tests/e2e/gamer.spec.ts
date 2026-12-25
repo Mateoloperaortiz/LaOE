@@ -13,17 +13,10 @@ import { seedMember, seedWordleGame } from "../factories";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./identities";
+import { expectNoOverflow } from "./overflow";
 import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
-
-async function expectNoHorizontalScroll(page: Page): Promise<void> {
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    ),
-  ).toBe(0);
-}
 
 async function seedGamerCredits(personId: string, termId: string, days: number, answer = "PRUEB") {
   const today = dateKeyIn(APP_TIME_ZONE, new Date());
@@ -103,7 +96,7 @@ test("la historia del semestre vive en gamer, muestra sus hitos y conserva GH se
   await expectNoViolations(page);
   await page.screenshot({ path: ".impeccable/review/podio-gamer/uno-desktop.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expectNoHorizontalScroll(page);
+  await expectNoOverflow(page);
   await expectNoViolations(page);
   await page.screenshot({ path: ".impeccable/review/podio-gamer/uno-mobile.png", fullPage: true });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
@@ -135,7 +128,7 @@ test("las rachas esperan el lanzamiento y siguen activas después de apagar los 
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expectNoHorizontalScroll(page);
+  await expectNoOverflow(page);
   await expectNoViolations(page);
   await page.screenshot({
     path: ".impeccable/review/podio-gamer/preparado-mobile.png",
@@ -176,7 +169,7 @@ async function capturePodium(
   await page.setViewportSize({ width, height: 900 });
   await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
   await page.evaluate(() => window.scrollTo(0, 0));
-  await expectNoHorizontalScroll(page);
+  await expectNoOverflow(page);
   await expectNoViolations(page);
   await page.screenshot({ path: `.impeccable/review/podio-gamer/${name}.png`, fullPage: true });
   if (name === "tres-1280-light" || name === "tres-360-light") {

@@ -1,15 +1,14 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { event } from "@/modules/events/schema";
 import { CONTRACT_FILE_SLOTS, listContracts } from "@/modules/finance";
 import { appointment } from "@/modules/people/schema";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tLabels, tList } from "@/shared/copy";
 import {
+  macroeventId,
   seedAppointment,
   seedEdition,
-  seedEvent,
   seedMacroeventDirector,
   seedTerm,
 } from "../factories";
@@ -25,12 +24,8 @@ test("Finanzas de una edición presenta tres PDF y Presidencia registra su firma
 }) => {
   test.slow();
   const owner = await memberPerson();
-  const [known] = await getDb()
-    .select({ id: event.id })
-    .from(event)
-    .where(eq(event.slug, "inventiva"));
   const editionId = await seedEdition(
-    known?.id ?? (await seedEvent("inventiva", "INVENTIVA")),
+    await macroeventId("inventiva"),
     "finanzas-prueba",
     "Edición de contratos",
   );

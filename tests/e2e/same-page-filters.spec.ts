@@ -1,8 +1,9 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { seedMember, seedOccasion, seedWorkGroup, seedWorkGroupMembership } from "../factories";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
+import { expectSameDocument, markDocument } from "./same-document";
 import { expectNoPageJump, trackScroll } from "./scroll-observer";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
@@ -44,16 +45,6 @@ async function seedLongGroup(): Promise<{ groupId: string; candidate: string; qu
     source: "E2E",
   });
   return { groupId, candidate, query };
-}
-
-async function markDocument(page: Page): Promise<string> {
-  const marker = crypto.randomUUID();
-  await page.evaluate((value) => Reflect.set(window, "__e2eFilterDocument", value), marker);
-  return marker;
-}
-
-async function expectSameDocument(page: Page, marker: string): Promise<void> {
-  expect(await page.evaluate(() => Reflect.get(window, "__e2eFilterDocument"))).toBe(marker);
 }
 
 for (const width of [390, 1440]) {

@@ -1,8 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
-import { event } from "@/modules/events/schema";
 import { addSpaceAs, decideSpaceAs, requestSpaceAs } from "@/modules/inventory";
 import { listLogisticsSources } from "@/modules/people";
 import { tList } from "@/shared/copy";
@@ -14,11 +11,11 @@ import {
   utcToZonedInput,
 } from "@/shared/lib/dates-pure";
 import {
+  macroeventId,
   seedAppointment,
   seedCommittee,
   seedCommitteeMembership,
   seedEdition,
-  seedEvent,
   seedMacroeventDirector,
   seedOccasion,
   seedTerm,
@@ -82,9 +79,8 @@ test("Logística pide un espacio y las direcciones elevan a GH un cruce de macro
   ).toBeVisible();
   await seedAppointment(admin.id, term, "VP_GH");
   for (const slug of ["inventiva", "dias-eafit"]) {
-    const [known] = await getDb().select({ id: event.id }).from(event).where(eq(event.slug, slug));
     const editionId = await seedEdition(
-      known?.id ?? (await seedEvent(slug, slug)),
+      await macroeventId(slug),
       `${slug}-${stamp}`,
       `Edición ${stamp}`,
     );

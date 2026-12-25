@@ -9,6 +9,7 @@ import { copyExact, copyPattern } from "../helpers/copy";
 import { playOut } from "../helpers/game2048";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -280,11 +281,7 @@ test("en móvil se juega con los botones de dirección y sin desbordar", async (
     if ((await readBoard(page)).join() !== before.join()) break;
   }
   expect((await readBoard(page)).join()).not.toBe(before.join());
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    ),
-  ).toBe(0);
+  await expectNoOverflow(page);
   await expectNoViolations(page);
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await expectNoViolations(page);

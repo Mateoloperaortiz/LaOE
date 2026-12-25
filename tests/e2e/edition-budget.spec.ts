@@ -4,6 +4,7 @@ import { prepareBoardScenarios } from "../review/board-scenarios";
 import { expectNoViolations } from "./axe";
 import { signIn } from "./board-sign-in";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
 
 test("Finanzas de INVENTIVA abre su presupuesto con dos autorizaciones y el pago conserva el disponible", async ({
   browser,
@@ -55,8 +56,6 @@ test("Finanzas de INVENTIVA abre su presupuesto con dos autorizaciones y el pago
   await finance.getByRole("button", { name: tList("T-6046")[1] }).click();
   await expect(finance.locator("article")).toContainText(tList("T-6046")[2]);
   await expect(finance.locator("dl")).toContainText("90.000");
-  expect(await finance.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-    true,
-  );
+  await expectNoOverflow(finance);
   await expectNoViolations(finance);
 });

@@ -4,6 +4,7 @@ import { copyPattern } from "../helpers/copy";
 import { checkAdminResponsive } from "./admin-responsive-check";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -58,10 +59,7 @@ test("todos los destinos administrativos funcionan en móvil", async ({ page }) 
     const response = await page.goto(href);
     expect(response?.status(), href).toBeLessThan(400);
     await expect(page.getByRole("heading", { level: 1 }), href).toHaveCount(1);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-      href,
-    ).toBe(true);
+    await expectNoOverflow(page, href);
     await expectNoViolations(page);
   }
 });
@@ -74,9 +72,7 @@ test("el texto al 200 % conserva controles y contenido", async ({ page }, testIn
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
   });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await expectNoOverflow(page);
   await panel.getByLabel(t("T-273"), { exact: true }).fill("Lectura ampliada");
   await panel.getByRole("button", { name: t("T-253"), exact: true }).scrollIntoViewIfNeeded();
   await expect(panel.getByRole("button", { name: t("T-253"), exact: true })).toBeInViewport();

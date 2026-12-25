@@ -8,6 +8,7 @@ import { seedCommittee, seedForm, seedPipeline } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
 
 /** Cada enlace con ese nombre en el contenido apunta a `href`: el titular y el cierre llevan la misma acción. */
 async function expectLinksTo(page: Page, name: string, href: string) {
@@ -161,9 +162,7 @@ for (const width of [360, 390, 768, 1440]) {
       await page.addInitScript((value) => localStorage.setItem("oe-tema", value), theme);
       await page.goto("/");
       await page.evaluate(() => document.fonts.ready);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-        true,
-      );
+      await expectNoOverflow(page);
       if (width < 640) {
         // El titular es un afiche: su texto y su acción caben en la primera pantalla, y el lado
         // gráfico queda debajo.
@@ -198,7 +197,7 @@ test("portal con texto al 200 % mantiene navegación y búsqueda accesibles", as
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
   });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expectNoOverflow(page);
   await expect(
     page
       .getByRole("navigation", { name: t("T-1540") })

@@ -2,7 +2,6 @@ import { randomBytes } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { event } from "@/modules/events/schema";
 import {
   approveBudgetAs,
   decideEventApprovalAs,
@@ -25,13 +24,13 @@ import { workGroup } from "@/modules/permanence/schema";
 import { APP_TIME_ZONE, addDays, atHourIn, dateKeyIn } from "@/shared/lib/dates-pure";
 import {
   currentTermCode,
+  macroeventId,
   seedAppointment,
   seedCommittee,
   seedCommitteeMembership,
   seedConfig,
   seedCredential,
   seedEdition,
-  seedEvent,
   seedMacroeventDirector,
   seedOccasion,
   seedPermission,
@@ -167,12 +166,8 @@ export async function prepareBoardScenarios() {
     ["inventiva", "inventiva", "INVENTIVA"],
     ["dias", "dias-eafit", "DÍAS"],
   ] as const) {
-    const [known] = await getDb()
-      .select({ id: event.id })
-      .from(event)
-      .where(eq(event.slug, eventSlug));
     const edition = await seedEdition(
-      known?.id ?? (await seedEvent(eventSlug, name)),
+      await macroeventId(eventSlug),
       "ensayo-junta",
       `${name} de ensayo`,
       { startsAt: start, endsAt: end, publicationStatus: "PUBLISHED" },

@@ -5,6 +5,7 @@ import { issueAccessGrantAs } from "@/modules/identity/domain/access-grant";
 import { t } from "@/shared/copy";
 import { seedCredential } from "../factories";
 import { seedMemberWithConsent } from "../factories/consented-member";
+import { E2E_CODE } from "./identities";
 import { passStepUp } from "./stepup";
 
 const SESSIONS = {
@@ -53,7 +54,7 @@ export async function signInWithCode(
   await page.goto(path);
   await page.getByLabel(t("T-042")).fill(email);
   await page.getByRole("button", { name: t("T-043") }).click();
-  await page.getByLabel(t("T-238")).fill(process.env.OTP_FIXED_CODE ?? "123456");
+  await page.getByLabel(t("T-238")).fill(E2E_CODE);
   await page.getByRole("button", { name: t("T-046"), exact: true }).click();
 }
 

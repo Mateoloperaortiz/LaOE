@@ -2,10 +2,8 @@ import { expect, type Page } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_PASSWORD } from "./identities";
+import { E2E_CODE, E2E_EMAIL, E2E_PASSWORD } from "./identities";
 import { passStepUp } from "./stepup";
-
-const CODE = process.env.OTP_FIXED_CODE ?? "123456";
 
 // Next inyecta un anunciador de rutas con role="alert": los errores se buscan por su id.
 const passwordError = (page: Page) => page.locator("#password-error");
@@ -80,7 +78,7 @@ test("el método por código sigue disponible como alterno", async ({ page }) =>
   await page.getByRole("button", { name: t("T-046"), exact: true }).click();
   await expect(codeError(page)).toContainText(t("T-049", { n: 4 }));
 
-  await page.getByLabel(t("T-238")).fill(CODE);
+  await page.getByLabel(t("T-238")).fill(E2E_CODE);
   await page.getByRole("button", { name: t("T-046"), exact: true }).click();
   await expect(page).toHaveURL(/\/app$/);
 });

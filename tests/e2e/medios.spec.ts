@@ -8,6 +8,7 @@ import { noisePng } from "../helpers/noise-png";
 import { expectNoViolations } from "./axe";
 import { failConfirmations, rejectBucketUploads } from "./bucket-helper";
 import { test } from "./fixtures";
+import { selectedFilename } from "./form-fields";
 
 // En CI el poller está apagado: la prueba que necesita las variantes las genera ella misma.
 
@@ -100,11 +101,7 @@ test("la imagen y su visibilidad se conservan después de un fallo", async ({ pa
   await submit.click();
   await expect(panel.getByRole("alert")).toHaveText("Subida de prueba interrumpida.");
   await expect(panel.getByLabel(t("T-365"))).toHaveValue("PRIVATE");
-  expect(
-    await panel
-      .getByLabel(t("T-356"))
-      .evaluate((input: HTMLInputElement) => input.files?.[0]?.name),
-  ).toBe("conservar.png");
+  expect(await selectedFilename(panel.getByLabel(t("T-356")))).toBe("conservar.png");
   await submit.click();
   await expect.poll(() => attempts).toBe(2);
   await expect(panel.getByRole("alert")).toBeVisible();
@@ -164,11 +161,7 @@ test("si el bucket rechaza la imagen se avisa con el texto de siempre, no se con
   expect(bucket.uploads).toBe(1);
   expect(confirmations).toBe(0);
   await expect(panel.getByLabel(t("T-365"))).toHaveValue("PRIVATE");
-  expect(
-    await panel
-      .getByLabel(t("T-356"))
-      .evaluate((input: HTMLInputElement) => input.files?.[0]?.name),
-  ).toBe("e2e-rechazada.png");
+  expect(await selectedFilename(panel.getByLabel(t("T-356")))).toBe("e2e-rechazada.png");
 });
 
 test("si la confirmación de la imagen falla se muestra lo que dijo el servidor y, si no dijo nada, el texto de siempre", async ({

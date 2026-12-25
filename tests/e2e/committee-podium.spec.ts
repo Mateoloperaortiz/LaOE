@@ -22,6 +22,7 @@ import { copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
+import { expectNoOverflow } from "./overflow";
 import { switchTheme } from "./theme";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -188,7 +189,7 @@ test("empates en el mismo escalón y un único grupo con nombres extensos", asyn
   await page.setViewportSize({ width: 320, height: 900 });
   await expect(first.getByRole("button")).toHaveCount(4);
   await expect(podium.getByRole("list")).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await expectNoOverflow(page);
   await expectNoViolations(page);
   if (process.env.PODIUM_REVIEW_DIR) {
     await mkdir(process.env.PODIUM_REVIEW_DIR, { recursive: true });

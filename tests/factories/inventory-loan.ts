@@ -1,7 +1,35 @@
 import { createId } from "@paralleldrive/cuid2";
 import { getDb } from "@/db/client";
-import { reserveAs } from "@/modules/inventory";
+import { reserveAs, setReservationGrantAs } from "@/modules/inventory";
 import { inventoryLoanApproval } from "@/modules/inventory/schema";
+import { listLogisticsSources } from "@/modules/people";
+import { seedAppointment, seedCommittee, seedCommitteeMembership, seedMember } from ".";
+import { actor } from "./actor";
+
+/**
+ * Una VP Administrativa que le da el permiso de reservar a `directorId`, dirección de Logística de
+ * un comité nuevo con ese `slug`.
+ */
+export async function seedReservationGrant(directorId: string, termId: string, slug: string) {
+  const vp = await seedMember(`vp-${slug}@eafit.edu.co`, {
+    firstName: "Vicepresidencia",
+    lastName: `Sintética ${slug}`,
+    source: "E2E",
+  });
+  await seedAppointment(vp, termId, "VP_ADMIN");
+  const committeeId = await seedCommittee(slug, `Comité ${slug}`);
+  await seedCommitteeMembership(directorId, committeeId, termId, "LOGISTICA");
+  const source = (await listLogisticsSources(directorId)).find(
+    (row) => row.committeeId === committeeId,
+  );
+  if (!source) throw new Error("Falta el cargo logístico sintético");
+  await setReservationGrantAs(actor(vp), {
+    sourceKind: source.kind,
+    sourceId: source.id,
+    enabled: true,
+  });
+  return { vp, source };
+}
 
 type ReserveInput = Parameters<typeof reserveAs>[1];
 /** Los recorridos de disponibilidad y entrega parten de una lista ya avalada. */
