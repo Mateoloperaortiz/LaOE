@@ -4,13 +4,10 @@ import {
   gameEditionFor,
   getGamerLeaderboard,
   getGamerProfile,
-  getTodayColor,
-  getTodayGame2048,
-  getTodayPanal,
-  getTodaySudoku,
-  getTodayWordle,
+  getTodayGames,
   LEAGUE_TIERS,
   myLeague,
+  type TodayGame,
 } from "@/modules/participation";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -31,8 +28,7 @@ function gameRow(
   slug: string,
   title: string,
   detail: string,
-  availability: string,
-  credited: boolean,
+  { availability, credited }: TodayGame,
 ): MobileRow {
   const [available, done, unavailable] = tList("T-2623");
   const state = credited ? done : available;
@@ -88,12 +84,8 @@ function rankingRows(metric: Profile["rankingMetric"] | undefined, leaders: Lead
 
 export async function gamesScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const id = actor.personId;
-  const [color, wordle, game2048, sudoku, panal, terms, current] = await Promise.all([
-    getTodayColor(id),
-    getTodayWordle(id),
-    getTodayGame2048(id),
-    getTodaySudoku(id),
-    getTodayPanal(id),
+  const [games, terms, current] = await Promise.all([
+    getTodayGames(id),
     listAllTerms(),
     getCurrentTerm(),
   ]);
@@ -101,7 +93,6 @@ export async function gamesScreen(actor: Actor, url: URL): Promise<MobileScreen>
   const [profile, leaders] = term
     ? await Promise.all([getGamerProfile(id, term.id), getGamerLeaderboard(term.id)])
     : [null, []];
-  const wordleWon = wordle.game?.status === "WON";
   return {
     title: t("T-2621"),
     eyebrow: t("T-4894", { n: gameEditionFor(dayKeyFor(new Date())) }),
@@ -115,16 +106,16 @@ export async function gamesScreen(actor: Actor, url: URL): Promise<MobileScreen>
         id: "color",
         title: t("T-3488"),
         style: "feature",
-        rows: [gameRow("color", t("T-3490"), t("T-3489"), color.availability, !!color.credited)],
+        rows: [gameRow("color", t("T-3490"), t("T-3489"), games.COLOR)],
       },
       {
         id: "catalogue",
         title: t("T-3492"),
         rows: [
-          gameRow("wordle", t("T-2626"), t("T-2627"), wordle.availability, wordleWon),
-          gameRow("2048", t("T-2628"), t("T-2629"), game2048.availability, !!game2048.credited),
-          gameRow("sudoku", t("T-2675"), t("T-2676"), sudoku.availability, !!sudoku.credited),
-          gameRow("panal", t("T-2722"), t("T-2723"), panal.availability, !!panal.game?.points),
+          gameRow("wordle", t("T-2626"), t("T-2627"), games.WORDLE),
+          gameRow("2048", t("T-2628"), t("T-2629"), games.GAME2048),
+          gameRow("sudoku", t("T-2675"), t("T-2676"), games.SUDOKU),
+          gameRow("panal", t("T-2722"), t("T-2723"), games.PANAL),
         ],
       },
       ...termsSection("terms", terms, ({ id }) => `/app/juegos?semestre=${id}`),

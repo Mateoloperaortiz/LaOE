@@ -6,11 +6,8 @@ import {
   gameEditionFor,
   getGamerLeaderboard,
   getGamerProfile,
-  getTodayColor,
-  getTodayGame2048,
-  getTodayPanal,
-  getTodaySudoku,
-  getTodayWordle,
+  getTodayGames,
+  type TodayGame,
 } from "@/modules/participation";
 import { GamePreview } from "@/modules/participation/components/GamePreview";
 import {
@@ -33,12 +30,9 @@ export const metadata: Metadata = { title: t("T-2621") };
 
 type Estado = 0 | 1 | 2; // T-2623: disponible hoy · ya sumaste hoy · no disponible ahora
 
-function estadoDe(hoy: { availability: string }, sumado: unknown): Estado {
-  if (hoy.availability !== "AVAILABLE") return 2;
-  return sumado ? 1 : 0;
-}
-
-function EstadoDeHoy({ estado }: { estado: Estado }) {
+function EstadoDeHoy({ game: { availability, credited } }: { game: TodayGame }) {
+  const available: Estado = credited ? 1 : 0;
+  const estado: Estado = availability === "AVAILABLE" ? available : 2;
   const fondos = ["sky", "amarillo", "paper"] as const;
   return <Insignia fondo={fondos[estado]}>{tList("T-2623")[estado]}</Insignia>;
 }
@@ -50,7 +44,7 @@ const CATALOGUE = [
   { game: "PANAL", href: "/app/juegos/panal", name: "T-2722", summary: "T-2723" },
 ] as const;
 
-function Catalogue({ states }: { states: Record<(typeof CATALOGUE)[number]["game"], Estado> }) {
+function Catalogue({ games }: { games: Awaited<ReturnType<typeof getTodayGames>> }) {
   return (
     <section aria-labelledby="games-catalogue-title">
       <h2 id="games-catalogue-title" className={styles.catalogueTitle}>
@@ -64,7 +58,7 @@ function Catalogue({ states }: { states: Record<(typeof CATALOGUE)[number]["game
               <div className={styles.gameCopy}>
                 <h3 className={styles.gameName}>{t(name)}</h3>
                 <p className={styles.gameDescription}>{t(summary)}</p>
-                <EstadoDeHoy estado={states[game]} />
+                <EstadoDeHoy game={games[game]} />
               </div>
               <ArrowRightIcon />
             </Link>
@@ -76,7 +70,7 @@ function Catalogue({ states }: { states: Record<(typeof CATALOGUE)[number]["game
 }
 
 /** El juego de color, destacado sobre el catálogo. */
-function ColorFeature({ state }: { state: Estado }) {
+function ColorFeature({ game }: { game: TodayGame }) {
   return (
     <section className={styles.feature} aria-labelledby="color-feature-title" data-capa="marca">
       <div>
@@ -90,7 +84,7 @@ function ColorFeature({ state }: { state: Estado }) {
         </Link>
         <p className={styles.featureNote}>{t("T-3491")}</p>
         <div className="mt-3">
-          <EstadoDeHoy estado={state} />
+          <EstadoDeHoy game={game} />
         </div>
       </div>
       <div className={styles.featureArt}>
@@ -103,12 +97,8 @@ function ColorFeature({ state }: { state: Estado }) {
 export default async function JuegosPage({ searchParams }: PageProps<"/app/juegos">) {
   const actor = await requireActor("/app/juegos");
   const search = await searchParams;
-  const [wordle, game2048, sudoku, panal, color, terms, current] = await Promise.all([
-    getTodayWordle(actor.personId),
-    getTodayGame2048(actor.personId),
-    getTodaySudoku(actor.personId),
-    getTodayPanal(actor.personId),
-    getTodayColor(actor.personId),
+  const [games, terms, current] = await Promise.all([
+    getTodayGames(actor.personId),
     listAllTerms(),
     getCurrentTerm(),
   ]);
@@ -142,16 +132,9 @@ export default async function JuegosPage({ searchParams }: PageProps<"/app/juego
         </div>
       </header>
 
-      <ColorFeature state={estadoDe(color, color.credited)} />
+      <ColorFeature game={games.COLOR} />
 
-      <Catalogue
-        states={{
-          WORDLE: estadoDe(wordle, wordle.game?.status === "WON"),
-          GAME2048: estadoDe(game2048, game2048.credited),
-          SUDOKU: estadoDe(sudoku, sudoku.credited),
-          PANAL: estadoDe(panal, panal.game?.points),
-        }}
-      />
+      <Catalogue games={games} />
 
       <div id="mas-gamer" className={styles.gamer}>
         {terms.length > 1 ? (

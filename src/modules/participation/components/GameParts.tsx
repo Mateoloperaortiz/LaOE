@@ -1,3 +1,5 @@
+import { type ClientCopyCode, t } from "@/shared/copy/client";
+
 type RewardTableProps = {
   caption: string;
   headings: string[];
@@ -112,4 +114,17 @@ export function GameQuestion({ text, primary, secondary }: QuestionProps) {
       </button>
     </>
   );
+}
+
+type UnavailableProps<Reason extends string> = {
+  availability: Reason | "AVAILABLE";
+  copy: Record<NoInfer<Reason>, ClientCopyCode>;
+};
+
+/** Por qué hoy no se puede jugar. */
+export function Unavailable<Reason extends string>({
+  availability,
+  copy,
+}: UnavailableProps<Reason>) {
+  return availability === "AVAILABLE" ? null : <p className="text-sm">{t(copy[availability])}</p>;
 }

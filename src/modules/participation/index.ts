@@ -274,6 +274,7 @@ export {
   surveySummaryForCommittee,
 } from "./domain/surveys";
 export { SURVEY_TEXT_MIN } from "./domain/surveys-pure";
+export { getTodayGames, type TodayGame } from "./domain/today-games";
 export {
   getTodayWordle,
   listWordleGamesFor,

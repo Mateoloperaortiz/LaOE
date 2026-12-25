@@ -19,7 +19,7 @@ import type {
   SudokuStartResult,
   TodaySudoku,
 } from "../sudoku-types";
-import { GameHeader, GameQuestion, GameRules } from "./GameParts";
+import { GameHeader, GameQuestion, GameRules, Unavailable } from "./GameParts";
 import { prizeLabel } from "./game-copy";
 import { SudokuBoard } from "./SudokuBoard";
 import { clearStoredRun, readStoredRun, writeStoredRun } from "./stored-run";
@@ -157,31 +157,6 @@ function Summary({ live: { run, play } }: { live: Live }) {
   );
 }
 
-type AbandonProps = {
-  confirming: boolean;
-  onConfirming: (confirming: boolean) => void;
-  pending: boolean;
-  onAbandon: () => void;
-};
-
-function Abandon({ confirming, onConfirming, pending, onAbandon }: AbandonProps) {
-  const [confirmLabel, keepPlayingLabel] = tList("T-2695");
-  if (confirming) {
-    return (
-      <GameQuestion
-        text={t("T-2694")}
-        primary={{ label: confirmLabel, onClick: onAbandon, disabled: pending }}
-        secondary={{ label: keepPlayingLabel, onClick: () => onConfirming(false) }}
-      />
-    );
-  }
-  return (
-    <button type="button" onClick={() => onConfirming(true)} className="boton-secundario">
-      {t("T-2693")}
-    </button>
-  );
-}
-
 function Prize({ points }: { points: number }) {
   return (
     <p className="text-sm font-semibold">
@@ -287,12 +262,55 @@ function useSudokuGame({ initial, onStart, onFinish, onAbandon }: Props) {
   return { ...board, confirming, setConfirming, send, begin, abandon, store, move };
 }
 
+type GameProps = { game: ReturnType<typeof useSudokuGame> };
+
+function Abandon({ game: { confirming, setConfirming, pending, abandon } }: GameProps) {
+  const [confirmLabel, keepPlayingLabel] = tList("T-2695");
+  if (confirming) {
+    return (
+      <GameQuestion
+        text={t("T-2694")}
+        primary={{ label: confirmLabel, onClick: abandon, disabled: pending }}
+        secondary={{ label: keepPlayingLabel, onClick: () => setConfirming(false) }}
+      />
+    );
+  }
+  return (
+    <button type="button" onClick={() => setConfirming(true)} className="boton-secundario">
+      {t("T-2693")}
+    </button>
+  );
+}
+
+function Actions({ game }: GameProps) {
+  const { live, resuming, playing, confirming, pending, retry } = game;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {retry ? (
+        <button type="button" onClick={() => game.send(retry)} className="boton-primario">
+          {t("T-2663")}
+        </button>
+      ) : null}
+      {resuming && live ? (
+        <GameQuestion
+          text={t("T-2691", {
+            dificultad: difficultyName(live.run.difficulty),
+            modo: modeName(live.run.assisted),
+          })}
+          primary={{ label: t("T-2692"), onClick: () => game.setResuming(false) }}
+          secondary={{ label: t("T-2693"), onClick: game.abandon, disabled: pending }}
+        />
+      ) : null}
+      {playing && (confirming || !retry) ? <Abandon game={game} /> : null}
+    </div>
+  );
+}
+
 export function Sudoku(props: Props) {
   const { initial } = props;
   const game = useSudokuGame(props);
-  const { live, resuming, done, confirming, pending, retry } = game;
+  const { live, done, pending } = game;
   const [choice, setChoice] = useState<Choice>({ difficulty: "EASY", assisted: false });
-  const onBoard = live !== null && !resuming && !done;
 
   return (
     <section
@@ -305,12 +323,12 @@ export function Sudoku(props: Props) {
 
       {done ? <Prize points={done.points} /> : live ? <Summary live={live} /> : null}
 
-      {onBoard ? (
+      {live && game.playing ? (
         <SudokuBoard
           run={live.run}
           play={live.play}
-          paused={confirming}
-          locked={pending || retry !== null}
+          paused={game.confirming}
+          locked={pending || game.retry !== null}
           onMove={game.move}
           onUndo={(play) => game.store(play, "")}
           onAnnounce={game.setAnnounce}
@@ -332,35 +350,9 @@ export function Sudoku(props: Props) {
         {game.sending ? t("T-2707") : game.message || game.announce}
       </output>
 
-      <div className="flex flex-wrap gap-2">
-        {retry ? (
-          <button type="button" onClick={() => game.send(retry)} className="boton-primario">
-            {t("T-2663")}
-          </button>
-        ) : null}
-        {resuming && live ? (
-          <GameQuestion
-            text={t("T-2691", {
-              dificultad: difficultyName(live.run.difficulty),
-              modo: modeName(live.run.assisted),
-            })}
-            primary={{ label: t("T-2692"), onClick: () => game.setResuming(false) }}
-            secondary={{ label: t("T-2693"), onClick: game.abandon, disabled: pending }}
-          />
-        ) : null}
-        {onBoard && (confirming || !retry) ? (
-          <Abandon
-            confirming={confirming}
-            onConfirming={game.setConfirming}
-            pending={pending}
-            onAbandon={game.abandon}
-          />
-        ) : null}
-      </div>
+      <Actions game={game} />
 
-      {initial.availability !== "AVAILABLE" ? (
-        <p className="text-sm">{t(ERROR_COPY[initial.availability])}</p>
-      ) : null}
+      <Unavailable availability={initial.availability} copy={ERROR_COPY} />
 
       <Solved solved={initial.solved} />
 

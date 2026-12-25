@@ -131,6 +131,8 @@ export function useBoardGame<
     ...request,
     live,
     setLive,
+    /** La partida está en el tablero: ni a la espera de retomarla ni terminada. */
+    playing: live !== null && !resuming && !done,
     resuming,
     setResuming,
     startRun,

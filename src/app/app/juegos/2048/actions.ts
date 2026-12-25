@@ -14,14 +14,12 @@ import { revalidateGame } from "../revalidate";
 
 const PAGE = "/app/juegos/2048";
 
-const ownActor = () => requireActorContext(PAGE);
-
 export async function startGame2048Action(input: unknown): Promise<Game2048StartResult> {
-  return startGame2048As(await ownActor(), input);
+  return startGame2048As(await requireActorContext(PAGE), input);
 }
 
 export async function finishGame2048Action(input: unknown): Promise<Game2048Result> {
-  const result = await finishGame2048As(await ownActor(), input);
+  const result = await finishGame2048As(await requireActorContext(PAGE), input);
   if (result.ok) {
     revalidateGame(PAGE, result.run.points);
   }
