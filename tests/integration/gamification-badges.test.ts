@@ -588,7 +588,7 @@ describe("flujo en vivo por el outbox", () => {
     const completePush = (await messagesOf(newcomer)).find((item) =>
       item.dedupeKey?.startsWith(`challenge:${completed?.id}`),
     );
-    expect(completePush).toBeTruthy();
+    expect(completePush?.subject).toMatch(itemPattern(tList("T-2567")[0]));
     expect(delivered).toContainEqual({
       endpoint: fcmEndpoint("nuevo"),
       title: completePush?.subject,
@@ -622,7 +622,7 @@ describe("flujo en vivo por el outbox", () => {
     const rejectionPush = (await messagesOf(personId)).find((item) =>
       item.dedupeKey?.endsWith(":rejected"),
     );
-    expect(rejectionPush).toBeTruthy();
+    expect(rejectionPush?.subject).toMatch(itemPattern(tList("T-2568")[0]));
     expect(delivered).toEqual([{ endpoint: fcmEndpoint("flujo4"), title: rejectionPush?.subject }]);
     const interactions = await interactionsOf(personId);
     expect(

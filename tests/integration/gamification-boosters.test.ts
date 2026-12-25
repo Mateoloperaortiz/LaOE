@@ -715,7 +715,7 @@ describe("campañas de impulso", () => {
     const challengeId = await seedTrivia(termId);
     const now = Date.now();
 
-    // Campaña pasada (+100) no aplica; la vigente +50 sí; una futura +25 espera.
+    // Ni la pasada ni la futura (+100) aplican, aunque sean mayores; la vigente (+50) sí.
     const base = { challengeIds: [challengeId], occasionIds: [] };
     await createCampaigns(adminId, {
       ...base,
@@ -734,7 +734,7 @@ describe("campañas de impulso", () => {
     await createCampaigns(adminId, {
       ...base,
       name: "Futura",
-      percent: 25,
+      percent: 100,
       startsAt: new Date(now + 86_400_000),
       endsAt: new Date(now + 172_800_000),
     });
