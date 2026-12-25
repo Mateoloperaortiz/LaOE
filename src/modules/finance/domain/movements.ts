@@ -17,7 +17,7 @@ import {
   eventApproval,
 } from "../schema";
 import { lockCommitteeBudget } from "./budget-lock";
-import { availableOf, committedOf, monthKey } from "./budget-pure";
+import { availableOf, type BudgetMovements, committedOf, monthKey } from "./budget-pure";
 import { eventFitsBudget } from "./event-approvals";
 
 // Movimientos del Financiero sobre un presupuesto abierto (ADR-059, ADR-060). Nada se edita ni se
@@ -128,16 +128,9 @@ function assertAvailable(
   budget: Budget,
   line: { id: string; name: string },
   amount: number,
-  { lines, expenses, transfers, committed }: Awaited<ReturnType<typeof movementsOf>>,
+  movements: BudgetMovements,
 ): void {
-  const available = availableOf(
-    line.id,
-    lines,
-    expenses,
-    transfers,
-    budget.sanctionPercent,
-    committed,
-  );
+  const available = availableOf(line.id, movements, budget.sanctionPercent);
   if (amount > available) {
     throw new DomainError(
       t("T-2196", { rubro: line.name, monto: formatExactMoney(available) }),

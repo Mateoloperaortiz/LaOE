@@ -28,6 +28,14 @@ interface TransferLike {
   amount: number;
 }
 
+/** Los rubros de un presupuesto y todo lo que mueve su disponible. */
+export interface BudgetMovements {
+  lines: readonly LineLike[];
+  expenses: readonly LineAmount[];
+  transfers: readonly TransferLike[];
+  committed: readonly LineAmount[];
+}
+
 export interface LineSummary {
   id: string;
   name: string;
@@ -86,11 +94,8 @@ export function sanctioned(assigned: number, percent: number): number {
  * (ADR-059, con lo comprometido de ADR-207). Una solicitud pendiente no aparta nada.
  */
 export function summarizeLines(
-  lines: readonly LineLike[],
-  expenses: readonly LineAmount[],
-  transfers: readonly TransferLike[],
-  sanctionPercent = 0,
-  committed: readonly LineAmount[] = [],
+  { lines, expenses, transfers, committed }: BudgetMovements,
+  sanctionPercent: number,
 ): LineSummary[] {
   return [...lines]
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "es"))
@@ -115,16 +120,11 @@ export function summarizeLines(
 
 export function availableOf(
   lineId: string,
-  lines: readonly LineLike[],
-  expenses: readonly LineAmount[],
-  transfers: readonly TransferLike[],
-  sanctionPercent = 0,
-  committed: readonly LineAmount[] = [],
+  movements: BudgetMovements,
+  sanctionPercent: number,
 ): number {
   return (
-    summarizeLines(lines, expenses, transfers, sanctionPercent, committed).find(
-      (l) => l.id === lineId,
-    )?.available ?? 0
+    summarizeLines(movements, sanctionPercent).find((line) => line.id === lineId)?.available ?? 0
   );
 }
 

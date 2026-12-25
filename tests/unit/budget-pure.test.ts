@@ -19,10 +19,11 @@ const expenses = [
   { lineId: "a", amount: 50.5 },
 ];
 const transfers = [{ fromLineId: "a", toLineId: "b", amount: 100 }];
+const movements = { lines, expenses, transfers, committed: [] };
 
 describe("presupuesto por rubros", () => {
   it("disponible = asignado + recibido − trasladado − gastado, en el orden de los rubros", () => {
-    const summary = summarizeLines(lines, expenses, transfers);
+    const summary = summarizeLines(movements, 0);
     expect(summary.map((line) => line.name)).toEqual(["Alimentación", "Logística"]);
     expect(summary[1]).toMatchObject({
       assigned: 1000,
@@ -32,7 +33,7 @@ describe("presupuesto por rubros", () => {
       available: 649.5,
     });
     expect(summary[0]).toMatchObject({ assigned: 500, transferredIn: 100, available: 600 });
-    expect(availableOf("a", lines, expenses, transfers)).toBe(649.5);
+    expect(availableOf("a", movements, 0)).toBe(649.5);
     expect(totalsOf(summary)).toEqual({
       assigned: 1500,
       spent: 250.5,
@@ -46,10 +47,10 @@ describe("presupuesto por rubros", () => {
       { lineId: "a", amount: 300 },
       { lineId: "a", amount: 49.5 },
     ];
-    const summary = summarizeLines(lines, expenses, transfers, 0, committed);
+    const summary = summarizeLines({ ...movements, committed }, 0);
     expect(summary[1]).toMatchObject({ spent: 250.5, committed: 349.5, available: 300 });
     expect(summary[0]).toMatchObject({ committed: 0, available: 600 });
-    expect(availableOf("a", lines, expenses, transfers, 0, committed)).toBe(300);
+    expect(availableOf("a", { ...movements, committed }, 0)).toBe(300);
     expect(totalsOf(summary)).toEqual({
       assigned: 1500,
       spent: 250.5,
@@ -62,7 +63,9 @@ describe("presupuesto por rubros", () => {
     expect(sanctioned(1000, 10)).toBe(900);
     expect(sanctioned(333.33, 10)).toBe(300);
     expect(sanctioned(1000, 0)).toBe(1000);
-    expect(summarizeLines(lines, [], [], 10)[1]?.available).toBe(900);
+    expect(
+      summarizeLines({ lines, expenses: [], transfers: [], committed: [] }, 10)[1]?.available,
+    ).toBe(900);
   });
 
   it("se abre con las dos aprobaciones y al menos un rubro; el mes sale de la fecha", () => {

@@ -164,11 +164,8 @@ export async function getBudgetSummary(id: string): Promise<BudgetSummary | null
   const approvalTitle = (approvalId: string | null) =>
     approvals.find((item) => item.id === approvalId)?.title ?? null;
   const lines = summarizeLines(
-    rawLines,
-    expenses,
-    transfers,
+    { lines: rawLines, expenses, transfers, committed: committedOf(financialApprovals) },
     budget.sanctionPercent,
-    committedOf(financialApprovals),
   );
   return {
     budget,
