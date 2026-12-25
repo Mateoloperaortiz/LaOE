@@ -88,7 +88,7 @@ describe("importación del roster", () => {
   it("quien vuelve de licencia como nuevo con un cargo queda en error y las demás filas se aplican", async () => {
     const termId = await seedTerm();
     const code = currentTermCode();
-    const previous = previousTermCode();
+    const previous = previousTermCode(code);
     await seedCommittee("a3");
     const adminId = await seedMember("gh.regreso@eafit.edu.co");
     const back = await seedMember("vuelve.regreso@eafit.edu.co", { entryTermCode: previous });

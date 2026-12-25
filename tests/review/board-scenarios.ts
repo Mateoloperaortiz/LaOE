@@ -117,7 +117,7 @@ export async function prepareBoardScenarios() {
   const year = Number(day.slice(0, 4));
   const termCode = currentTermCode();
   const termId = await seedTerm(termCode);
-  const previous = previousTermCode();
+  const previous = previousTermCode(termCode);
   await seedConfig("privacy.policyVersion", TEST_POLICY_VERSION);
   const accounts: Array<Awaited<ReturnType<typeof reviewer>>> = [];
   for (const key of Object.keys(roles) as Array<keyof typeof roles>)

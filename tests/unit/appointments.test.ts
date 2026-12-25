@@ -19,6 +19,7 @@ describe("cargos de junta y de GH", () => {
     const labels = tList("T-444");
     expect(labels).toHaveLength(APPOINTMENT_KINDS.length);
     const byKind = tLabels("T-444", APPOINTMENT_KINDS);
+    expect(byKind.VP_FINANCE).toBe("Vicepresidencia Financiera");
     expect(byKind.VP_COMMUNICATIONS).toBe(labels[5]);
     expect(byKind.MACROEVENT_DIRECTOR).toBe(labels[8]);
     expect(byKind.OTHER).toBe(labels[9]);

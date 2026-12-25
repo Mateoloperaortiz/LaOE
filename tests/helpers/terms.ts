@@ -1,8 +1,7 @@
 import { currentTermCode } from "../factories";
 
-/** El código del término anterior al que contiene hoy. */
-export function previousTermCode(): string {
-  const code = currentTermCode();
+/** El código del término anterior a `code`, que es el que contiene hoy si no se da otro. */
+export function previousTermCode(code = currentTermCode()): string {
   const year = Number(code.slice(0, 4));
   return code.endsWith("-2") ? `${year}-1` : `${year - 1}-2`;
 }
