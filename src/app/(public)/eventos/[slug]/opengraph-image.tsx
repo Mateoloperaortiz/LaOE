@@ -2,7 +2,6 @@ import { getPublishedEvent } from "@/modules/events";
 import { OG_CONTENT_TYPE, OG_SIZE } from "@/shared/brand/og";
 import { t } from "@/shared/copy";
 import { recordImage } from "../../_ui/og";
-import { isSlug } from "../../_ui/slug";
 
 // Lee la base: nunca se prerrenderiza (ADR-033).
 export const dynamic = "force-dynamic";
@@ -13,7 +12,7 @@ export const contentType = OG_CONTENT_TYPE;
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const event = isSlug(slug) ? await getPublishedEvent(slug) : null;
+  const event = await getPublishedEvent(slug);
   return recordImage(
     event && {
       key: event.slug,

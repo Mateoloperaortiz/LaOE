@@ -12,21 +12,13 @@ import { ContactItem, publicContacts } from "../_ui/ContactItem";
 import { EditablePage } from "../_ui/EditablePage";
 import { OpenAdmissionLabel } from "../_ui/OpenAdmissionLabel";
 import { findOpenAdmission } from "../_ui/PortalClosing";
-import { isSlug } from "../_ui/slug";
 
 // Páginas fijas y editables del portal (La OE, Unirse, Privacidad y las que el admin cree después).
 // Las rutas estáticas (cartelera, eventos, comités) tienen prioridad sobre este segmento.
 
-async function loadPage(slug: string) {
-  if (!isSlug(slug)) {
-    return null;
-  }
-  return findPublicPage(slug);
-}
-
 export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const page = await loadPage(slug);
+  const page = await findPublicPage(slug);
   if (!page) {
     return {};
   }
@@ -92,7 +84,7 @@ async function JoinHero({ title }: { title: string }) {
 
 export default async function PortalPage({ params }: PageProps<"/[slug]">) {
   const { slug } = await params;
-  const page = await loadPage(slug);
+  const page = await findPublicPage(slug);
   if (!page) {
     notFound();
   }

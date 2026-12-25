@@ -23,6 +23,7 @@ import { t } from "@/shared/copy";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 import { groupBy } from "@/shared/lib/group-by";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
+import { isSlug } from "@/shared/lib/slug";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 import { editionCommittee, event, eventEdition } from "../schema";
 import { coverAssetIdSchema, PUBLICATION_STATUSES, slugSchema } from "./events";
@@ -361,6 +362,7 @@ export const listPublishedEditionsOf = cache(async (eventId: string): Promise<Pu
 
 export const getPublishedEdition = cache(
   async (eventSlug: string, editionSlug: string): Promise<PublicEdition | null> => {
+    if (!isSlug(eventSlug) || !isSlug(editionSlug)) return null;
     const rows = await selectPublic(
       and(isPublic, eq(event.slug, eventSlug), eq(eventEdition.slug, editionSlug)),
     ).limit(1);

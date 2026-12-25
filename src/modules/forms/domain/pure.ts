@@ -24,7 +24,6 @@ export const HONEYPOT_FIELD = "sitio_web";
 export const FORM_WINDOW_MS = 15 * 60_000;
 export const FORM_MAX_PER_IP = 10;
 
-export const FORM_SLUG = /^[a-z0-9-]{2,60}$/;
 const FIELD_KEY = /^[a-z0-9_]{1,40}$/;
 
 const fieldSchema = z

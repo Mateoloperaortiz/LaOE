@@ -9,10 +9,10 @@ import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { bogotaDateTime } from "@/shared/lib/date-input";
 import { DomainError } from "@/shared/lib/errors";
+import { isSlug, SLUG } from "@/shared/lib/slug";
 import { form, formSubmission } from "../schema";
 import {
   actionsSchema,
-  FORM_SLUG,
   type FormActions,
   type FormField,
   type FormOpenState,
@@ -33,7 +33,7 @@ export const formInputSchema = z
       .string()
       .trim()
       .toLowerCase()
-      .regex(FORM_SLUG, { message: t("T-914") }),
+      .regex(SLUG, { message: t("T-914") }),
     title: z.string().trim().min(2).max(120),
     description: z.string().max(20_000).default(""),
     audience: z.enum(["PUBLIC", "MEMBERS"]).default("PUBLIC"),
@@ -151,7 +151,7 @@ function toPublicForm(item: { row: FormRecord; submissionCount: number }, now: D
 /** El formulario por su identificador, con su estado de apertura; nulo si no existe. */
 export const getPublicForm = cache(
   async (slug: string, now = new Date()): Promise<PublicForm | null> => {
-    if (!FORM_SLUG.test(slug)) return null;
+    if (!isSlug(slug)) return null;
     const [row] = await getDb()
       .select({ row: form, submissionCount })
       .from(form)
