@@ -1,9 +1,9 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { listMyCommitteeCapabilities } from "@/modules/people";
 import { rolesResource } from "@/modules/people/admin";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -13,6 +13,7 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
+import { pendingEvents } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // Caracterización de `createCommitteeRole` y `updateCommitteeRole` por su única puerta, el recurso
@@ -58,13 +59,6 @@ function auditsOf(code: string) {
     .from(auditLog)
     .where(and(eq(auditLog.entityType, "committee_role"), eq(auditLog.entityId, code)))
     .orderBy(asc(auditLog.action));
-}
-
-function pendingEvents() {
-  return db()
-    .select({ eventType: outbox.eventType })
-    .from(outbox)
-    .where(isNull(outbox.processedAt));
 }
 
 const voceria = { code: "C9_VOCERIA", label: "Vocería", sortOrder: 70 };

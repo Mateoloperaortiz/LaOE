@@ -18,9 +18,9 @@ import {
 import { recordMessage } from "@/modules/comms/domain/messages";
 import { message, pushDelivery } from "@/modules/comms/schema";
 import { createAnnouncement, getAnnouncement, publishAndPushAnnouncement } from "@/modules/content";
-import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { seedMember } from "../factories";
 import { fcmEndpoint, flakyNeighbour, subscribeDevice } from "../helpers/comms";
+import { anonymize } from "../helpers/gh";
 import { deferred, waitingForLock } from "../helpers/locks";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { outboxRows } from "../helpers/records";
@@ -323,8 +323,7 @@ describe("reintentos de push por dispositivo (ADR-144)", () => {
     await enqueueNotification(personId);
     await drainOutbox({ expectFailures: [notificationRequested] });
     expect(await db().select().from(pushDelivery)).toHaveLength(1);
-    await requestDeletionAs({ personId, ip: null });
-    await anonymizePersonAs({ personId: null, ip: null }, personId);
+    await anonymize(personId);
     await drainOutbox({ now: afterBackoff() });
     expect(attempts).toBe(1);
     expect(await db().select().from(pushDelivery)).toEqual([]);

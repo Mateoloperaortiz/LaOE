@@ -50,7 +50,7 @@ import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { itemPattern } from "../helpers/copy";
 import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
-import { auditActors, auditRows, outboxRows } from "../helpers/records";
+import { auditActors, auditRows, messagesOf, outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // Colección de insignias (ADR-067): los hechos que sostienen cada familia, el desbloqueo
@@ -76,10 +76,6 @@ async function badgeOf(code: string) {
   const [row] = await db().select().from(badgeDefinition).where(eq(badgeDefinition.code, code));
   if (!row) throw new Error(`badge ${code}`);
   return row;
-}
-
-async function messagesOf(personId: string) {
-  return db().select().from(message).where(eq(message.personId, personId));
 }
 
 async function interactionsOf(personId: string) {

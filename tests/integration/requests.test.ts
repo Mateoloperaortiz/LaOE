@@ -5,7 +5,6 @@ import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { requestDecided } from "@/domain-events/crm";
 import { eventOf } from "@/domain-events/define";
 import { setMailTransportsForTests } from "@/modules/comms";
-import { message } from "@/modules/comms/schema";
 import {
   countPendingRequests,
   createRequestAs,
@@ -48,6 +47,7 @@ import {
 import { mailInto } from "../helpers/comms";
 import { copyPattern, itemPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
+import { messagesOf } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Solicitudes (ADR-031, ADR-037): una pendiente por tipo, retirar, rechazar con motivo, aprobar
@@ -92,13 +92,11 @@ describe("solicitudes", () => {
 
     await runCommand(SYSTEM_ACTOR, (ctx) => ctx.emit(evento("ESTADO_FUTURO", "solicitud-1")));
     await drainOutbox();
-    expect(await getDb().select().from(message).where(eq(message.personId, personId))).toHaveLength(
-      0,
-    );
+    expect(await messagesOf(personId)).toHaveLength(0);
 
     await runCommand(SYSTEM_ACTOR, (ctx) => ctx.emit(evento("REJECTED", "solicitud-2")));
     await drainOutbox();
-    const enviados = await getDb().select().from(message).where(eq(message.personId, personId));
+    const enviados = await messagesOf(personId);
     expect(enviados.length).toBeGreaterThan(0);
   });
 
@@ -176,7 +174,7 @@ describe("solicitudes", () => {
       }),
     ).rejects.toThrow(t("T-1007"));
     await drainOutbox();
-    const mails = await getDb().select().from(message).where(eq(message.personId, personId));
+    const mails = await messagesOf(personId);
     expect(mails).toHaveLength(1);
     expect(mails[0]?.subject).toBe(t("T-205", { tipo: tipoLicencia }).split(" · ")[0]);
     const timeline = await getDb()
@@ -230,7 +228,7 @@ describe("solicitudes", () => {
     });
     expect(await getMembershipRef(other.personId)).toMatchObject({ status: "ACTIVE" });
     await drainOutbox();
-    const mails = await getDb().select().from(message).where(eq(message.personId, other.personId));
+    const mails = await messagesOf(other.personId);
     expect(mails).toHaveLength(1);
   });
 

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { Cron } from "croner";
-import { asc, eq, isNull, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
@@ -22,6 +22,7 @@ import { seedMediaAsset, seedMember } from "../factories";
 import { noisePng, uploadMedia } from "../helpers/media";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Lo que se entrega de un medio (ADR-114), por la interfaz pública de `content` y contra Garage en
@@ -139,13 +140,6 @@ async function startBackfill(): Promise<void> {
 async function withFullVariant(): Promise<string[]> {
   const rows = await getDb().select().from(mediaAsset).orderBy(asc(mediaAsset.id));
   return rows.filter((row) => "full" in row.variants).map((row) => row.id);
-}
-
-async function pendingEvents(): Promise<Array<{ type: string; payload: unknown }>> {
-  return getDb()
-    .select({ type: outbox.eventType, payload: outbox.payload })
-    .from(outbox)
-    .where(isNull(outbox.processedAt));
 }
 
 /** El instante en que ya venció la pausa entre dos lotes. */
@@ -415,7 +409,10 @@ describe("el relleno de los medios procesados antes", () => {
     // El primer lote, por id, y el siguiente agendado con el cursor en el último que tomó.
     expect(await withFullVariant()).toEqual(ids.slice(0, BACKFILL_BATCH));
     expect(await pendingEvents()).toEqual([
-      { type: "media.backfill", payload: { cursor: ids[BACKFILL_BATCH - 1] } },
+      expect.objectContaining({
+        eventType: "media.backfill",
+        payload: { cursor: ids[BACKFILL_BATCH - 1] },
+      }),
     ]);
     // Todavía no venció la pausa: drenar de nuevo no lo adelanta.
     expect(await drainOutbox()).toEqual({ processed: 0, failed: 0 });
@@ -503,7 +500,9 @@ describe("el relleno de los medios procesados antes", () => {
       { queued: 1, more: false },
       { queued: 1, more: false },
     ]);
-    expect(await pendingEvents()).toEqual([{ type: "media.process", payload: { assetId: id } }]);
+    expect(await pendingEvents()).toEqual([
+      expect.objectContaining({ eventType: "media.process", payload: { assetId: id } }),
+    ]);
 
     // Y si igual corren varios a la vez, cada uno suma la completa sin pisar lo que había.
     const outcomes = await Promise.all(Array.from({ length: 4 }, () => processMedia(id)));

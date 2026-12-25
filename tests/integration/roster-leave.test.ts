@@ -1,7 +1,6 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
-import { enqueueEvent } from "@/db/tx";
 import { task } from "@/modules/crm/schema";
 import {
   applyRosterImportAs,
@@ -13,7 +12,8 @@ import { membership, person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import { todayKey } from "@/shared/lib/dates";
 import { currentTermCode, seedCommittee, seedMember, seedPerson, seedTerm } from "../factories";
-import { drainOutbox } from "../helpers/outbox";
+import { deliver, drainOutbox } from "../helpers/outbox";
+import { rosterCsv } from "../helpers/roster";
 import { db, truncateAll } from "./db";
 
 // Una licencia lleva su fecha de regreso (Est. art. 5.4; ADR-060). El roster no la trae: la que
@@ -21,13 +21,8 @@ import { db, truncateAll } from "./db";
 // licencia nunca vence y el programado diario no le abre a GH la tarea de licencia vencida.
 
 const DAY = 24 * 60 * 60 * 1000;
-const HEADER = "NOMBRE;APELLIDO;CORREO;CELULAR;PREGRADO;COMITES;ENTRADA A LA OE;ESTADO;CARGO";
 const NEW_EMAIL = "nueva.licencia@eafit.edu.co";
 const EXISTING_EMAIL = "sin.membresia@eafit.edu.co";
-
-function csv(lines: string[]): Uint8Array {
-  return new TextEncoder().encode(`﻿${[HEADER, ...lines].join("\r\n")}\r\n`);
-}
 
 /** La fecha de dentro de `days` días (o de hace, si es negativo). */
 function dayIn(days: number): string {
@@ -50,7 +45,7 @@ async function applyRosterWithLeaves(termId: string): Promise<void> {
   await seedCommittee("a3");
   const adminId = await seedMember("admin.roster@eafit.edu.co");
   await seedPerson(EXISTING_EMAIL, { firstName: "Sara", lastName: "Sola" });
-  const bytes = csv([
+  const bytes = rosterCsv([
     `Nora;Nueva;${NEW_EMAIL};;Derecho;A3;${code};Licencia;`,
     `Sara;Sola;${EXISTING_EMAIL};;Derecho;A3;${code};Licencia;`,
   ]);
@@ -78,10 +73,7 @@ async function openLeaveTasks(): Promise<Array<string | null>> {
   return rows.map((row) => row.personId).sort();
 }
 
-async function leaveCheck(): Promise<void> {
-  await enqueueEvent(db(), { type: "membership.leave-check", payload: {} });
-  await drainOutbox();
-}
+const leaveCheck = () => deliver({ type: "membership.leave-check", payload: {} });
 
 describe("licencias que nacen del roster", () => {
   beforeEach(truncateAll);
@@ -150,7 +142,7 @@ describe("licencias que nacen del roster", () => {
       {
         filename: "roster.csv",
         contentType: "text/csv",
-        bytes: csv([`Vera;Vieja;${oldEmail};;Derecho;A3;${code};Licencia;`]),
+        bytes: rosterCsv([`Vera;Vieja;${oldEmail};;Derecho;A3;${code};Licencia;`]),
         termId,
       },
     );

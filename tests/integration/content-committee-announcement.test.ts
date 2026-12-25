@@ -1,4 +1,4 @@
-import { asc, eq, isNull } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import {
@@ -12,7 +12,6 @@ import {
   createCommitteeAnnouncementAs,
   getAnnouncement,
 } from "@/modules/content";
-import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { committeeMembership } from "@/modules/people/schema";
 import { auditLog, outbox } from "@/modules/system/schema";
 import {
@@ -24,7 +23,9 @@ import {
   seedTerm,
 } from "../factories";
 import { fcmEndpoint, pushInto } from "../helpers/comms";
+import { anonymize } from "../helpers/gh";
 import { drainOutbox } from "../helpers/outbox";
+import { pendingEvents } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // Caracterización de `createCommitteeAnnouncementAs`: el anuncio que la dirección de un comité
@@ -55,14 +56,6 @@ async function auditsOf(entityId: string) {
     .where(eq(auditLog.entityId, entityId))
     .orderBy(asc(auditLog.action));
   return rows;
-}
-
-/** Lo que el poller todavía no tomó: los eventos que dejó el último comando. */
-function pendingEvents() {
-  return db()
-    .select({ eventType: outbox.eventType, payload: outbox.payload, dedupeKey: outbox.dedupeKey })
-    .from(outbox)
-    .where(isNull(outbox.processedAt));
 }
 
 async function pushesOf(personId: string) {
@@ -127,8 +120,7 @@ async function fixture() {
     .update(committeeMembership)
     .set({ leftAt: new Date() })
     .where(eq(committeeMembership.id, ex.membershipId));
-  await requestDeletionAs(actor(anonimizada));
-  await anonymizePersonAs(system, anonimizada);
+  await anonymize(anonimizada);
   // Lo que dejó el armado (la limpieza de la anonimizada) se procesa antes de publicar.
   await drainOutbox();
   return {

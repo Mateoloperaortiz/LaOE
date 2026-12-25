@@ -1,7 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { enqueueEvent } from "@/db/tx";
 import { task } from "@/modules/crm/schema";
 import { changeMembershipStatusAs } from "@/modules/people";
 import { listExpiredLeaves } from "@/modules/people/domain/membership";
@@ -9,7 +8,7 @@ import { membership, membershipEvent } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { leaveUntilSoon, seedMember } from "../factories";
-import { drainOutbox } from "../helpers/outbox";
+import { deliver } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
 // Licencia vencida sin regreso (Est. art. 11.3; ADR-060): el programado abre una tarea a GH por
@@ -36,8 +35,7 @@ describe("licencias vencidas", () => {
 
     expect((await listExpiredLeaves("2026-09-13")).map((row) => row.personId)).toEqual([vencida]);
 
-    await enqueueEvent(getDb(), { type: "membership.leave-check", payload: {} });
-    await drainOutbox();
+    await deliver({ type: "membership.leave-check", payload: {} });
     const abiertas = () =>
       getDb()
         .select()
@@ -50,8 +48,7 @@ describe("licencias vencidas", () => {
       title: t("T-2277", { nombre: "Vera Vencida", fecha: "31 de enero de 2026" }),
     });
 
-    await enqueueEvent(getDb(), { type: "membership.leave-check", payload: {} });
-    await drainOutbox();
+    await deliver({ type: "membership.leave-check", payload: {} });
     expect(await abiertas()).toHaveLength(1);
   });
 

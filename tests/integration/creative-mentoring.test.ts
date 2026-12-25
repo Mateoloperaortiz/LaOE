@@ -2,7 +2,6 @@ import { createId } from "@paralleldrive/cuid2";
 import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { notificationRequested } from "@/domain-events/comms";
 import { creativeMentoringFor, leaveCreativeFeedbackAs, publishCreativeAs } from "@/modules/comms";
 import { creativeApproval } from "@/modules/comms/schema";
 import { listMarketingDirectors } from "@/modules/people";
@@ -18,7 +17,7 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { seedCreativePiece } from "../factories/creative";
-import { outboxRows } from "../helpers/records";
+import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
 beforeEach(truncateAll);
@@ -139,16 +138,12 @@ it("pasar de titular a codirección no reinicia las tres primeras y el CCM y Mer
     second,
     third,
   ]);
-  const notices = async () =>
-    (await outboxRows(notificationRequested.type)).map((row) =>
-      notificationRequested.schema.parse(row.payload),
-    );
-  const to = (url: string, list: Awaited<ReturnType<typeof notices>>) =>
+  const to = (url: string, list: Awaited<ReturnType<typeof requestedNotices>>) =>
     list
       .filter((notice) => notice.url === url)
       .flatMap((notice) => notice.recipients.map((r) => r.personId))
       .sort();
-  const published = await notices();
+  const published = await requestedNotices();
   for (const id of [first, second, third])
     expect(to(`/app/mercadeo#${id}`, published)).toEqual([director, mentor, peer].sort());
   expect(to(`/app/mercadeo#${fourth}`, published)).toEqual([]);
@@ -157,7 +152,7 @@ it("pasar de titular a codirección no reinicia las tres primeras y el CCM y Mer
     { id: createId(), pieceId: second, body: "Buen contraste." },
     now,
   );
-  const commented = (await notices()).filter((notice) =>
+  const commented = (await requestedNotices()).filter((notice) =>
     notice.dedupeKey?.startsWith("mercadeo-observacion:"),
   );
   expect(to(`/app/mercadeo#${second}`, commented)).toEqual([director, peer].sort());

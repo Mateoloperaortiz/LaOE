@@ -1,7 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import { notificationRequested } from "@/domain-events/comms";
 import { checkoutAs, createItemAs, readCatalog, setReservationGrantAs } from "@/modules/inventory";
 import { sendReturnReminders } from "@/modules/inventory/domain/reminders";
 import { listLogisticsSources } from "@/modules/people";
@@ -17,7 +16,7 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
-import { outboxRows } from "../helpers/records";
+import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Los avisos de devolución (ADR-191): uno cuando faltan 24 horas y otro al vencerse, a quien
@@ -81,12 +80,6 @@ async function prestamo() {
   return { reserva, director, delegate };
 }
 
-async function avisos() {
-  return (await outboxRows(notificationRequested.type)).map(
-    (row) => row.payload as { dedupeKey: string; recipients: Array<{ personId: string }> },
-  );
-}
-
 const correr = (at: string) =>
   runCommand(SYSTEM_ACTOR, (ctx) => sendReturnReminders(ctx, new Date(at)));
 
@@ -97,7 +90,7 @@ describe("los avisos de devolución del inventario", () => {
     expect(await correr("2026-10-29T16:00:00Z")).toEqual({ soon: 1, overdue: 0 });
     expect(await correr("2026-10-30T17:00:00Z")).toEqual({ soon: 0, overdue: 1 });
     expect(await correr("2026-10-30T19:00:00Z")).toEqual({ soon: 0, overdue: 0 });
-    const enviados = await avisos();
+    const enviados = await requestedNotices();
     expect(enviados.map((row) => row.dedupeKey).sort()).toEqual([
       `inventario-devolver:${reserva.id}`,
       `inventario-vencido:${reserva.id}`,
@@ -112,7 +105,7 @@ describe("los avisos de devolución del inventario", () => {
     const { reserva } = await prestamo();
     await correr("2026-10-30T16:30:00Z");
     await correr("2026-10-30T17:30:00Z");
-    const claves = (await avisos()).map((row) => row.dedupeKey);
+    const claves = (await requestedNotices()).map((row) => row.dedupeKey);
     expect(new Set(claves)).toEqual(new Set([`inventario-vencido:${reserva.id}`]));
   });
 });

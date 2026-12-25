@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { enqueueEvent } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { personAnonymized } from "@/domain-events/people";
 import {
@@ -17,7 +16,7 @@ import { pruneInbox, recordInbox } from "@/modules/comms/domain/inbox";
 import { inboxItem } from "@/modules/comms/schema";
 import { person } from "@/modules/people/schema";
 import { seedInboxItem, seedMember } from "../factories";
-import { drainOutbox } from "../helpers/outbox";
+import { deliver } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
 // El centro de avisos de Mi OE (ADR-166): lo que entra, una sola vez; lo que no entra; quién lo lee y
@@ -137,8 +136,7 @@ describe("centro de avisos", () => {
     const beto = await seedMember("beto.borrado@oe-sintetica.example");
     await seedInboxItem(ana, { kind: "POINTS", title: "De Ana", dedupeKey: "a" });
     await seedInboxItem(beto, { kind: "POINTS", title: "De Beto", dedupeKey: "b" });
-    await enqueueEvent(getDb(), eventOf(personAnonymized, { actorId: null, personId: ana }));
-    await drainOutbox();
+    await deliver(eventOf(personAnonymized, { actorId: null, personId: ana }));
     expect(await listInbox(ana, null)).toEqual([]);
     expect((await listInbox(beto, null)).map((item) => item.title)).toEqual(["De Beto"]);
   });

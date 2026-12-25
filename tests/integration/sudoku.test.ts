@@ -35,8 +35,6 @@ import { drainOutbox, redeliver } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { db, truncateAll } from "./db";
 
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
-
 interface Options {
   difficulty?: SudokuDifficulty;
   assisted?: boolean;

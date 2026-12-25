@@ -3,7 +3,6 @@ import { eq, inArray } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
-import { enqueueEvent } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { evidenceProcess } from "@/domain-events/participation";
 import { personAnonymized } from "@/domain-events/people";
@@ -37,7 +36,7 @@ import {
 } from "../factories";
 import { enableGamification } from "../helpers/gamification";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
-import { drainOutbox } from "../helpers/outbox";
+import { deliver, drainOutbox } from "../helpers/outbox";
 import { db, truncateAll } from "./db";
 
 // Evidencias (ADR-067): validación de subida, verificación de objetos, re-encode a WebP sin
@@ -472,8 +471,7 @@ describe("evidencias de retos", () => {
     await seedChallengeEvidenceFile(participationId, key, { byteSize: bytes.length });
     expect(await headObject(key)).not.toBeNull();
 
-    await enqueueEvent(db(), eventOf(personAnonymized, { actorId: null, personId }));
-    await drainOutbox();
+    await deliver(eventOf(personAnonymized, { actorId: null, personId }));
 
     expect(
       await db()

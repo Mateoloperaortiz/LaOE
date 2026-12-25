@@ -27,6 +27,7 @@ import {
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { ghActor } from "../helpers/gh";
+import { rosterCsv } from "../helpers/roster";
 import { truncateAll } from "./db";
 
 // «Reportar como activo» deja de eximir del aval de postulación (ADR-209, que enmienda la regla 1 de
@@ -36,11 +37,6 @@ import { truncateAll } from "./db";
 
 const admin = { personId: null, ip: null };
 const newMember = tList("T-2281")[2] ?? "";
-const HEADER = "NOMBRE;APELLIDO;CORREO;CELULAR;PREGRADO;COMITES;ENTRADA A LA OE;ESTADO;CARGO";
-
-function csv(lines: string[]): Uint8Array {
-  return new TextEncoder().encode(`﻿${[HEADER, ...lines].join("\r\n")}\r\n`);
-}
 
 async function preview(actorId: string, termId: string, bytes: Uint8Array) {
   const { jobId } = await createRosterPreviewAs(
@@ -150,7 +146,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
     const draft = await preview(
       adminId,
       termId,
-      csv([
+      rosterCsv([
         `Vuelve;Reportado;vuelve.activo@eafit.edu.co;;Derecho;A3;${previous};Activo;General de A3`,
       ]),
     );
@@ -168,7 +164,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
     const draft = await preview(
       adminId,
       termId,
-      csv([
+      rosterCsv([
         `Nueva;En La Casa;nueva.casa@eafit.edu.co;;Derecho;A3;${previous};Activo;General de A3`,
         `Otra;Sin Cargo;otra.casa@eafit.edu.co;;Derecho;A3;${previous};Activo;`,
       ]),

@@ -3,7 +3,6 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { setPushSenderForTests } from "@/modules/comms";
-import { message } from "@/modules/comms/schema";
 import {
   answerSurveyAs,
   closeOccasionAs,
@@ -30,7 +29,7 @@ import {
 } from "../factories";
 import { fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
-import { auditRows } from "../helpers/records";
+import { auditRows, messagesOf } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // Encuesta anónima tras la ocasión (ADR-038): una invitación por asistente aprobado al cerrar, push
@@ -84,7 +83,7 @@ describe("encuesta tras la ocasión", () => {
     expect(invites.map((row) => row.personId).sort()).toEqual([ana, bruno].sort());
     expect(pushed).toHaveLength(1);
     expect(pushed[0]?.url).toMatch(/^\/app\/encuesta\/[A-Za-z0-9_-]{24,}$/);
-    const rows = await db().select().from(message).where(eq(message.personId, ana));
+    const rows = await messagesOf(ana);
     expect(rows[0]).toMatchObject({
       kind: "SURVEY",
       subject: t("T-191", { actividad: "Integración" }).split(" · ")[0],

@@ -2,7 +2,6 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import { notificationRequested } from "@/domain-events/comms";
 import { grantRecognitionAs } from "@/modules/crm";
 import { interaction } from "@/modules/crm/schema";
 import {
@@ -46,7 +45,7 @@ import { ghActor } from "../helpers/gh";
 import { outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
-import { auditRows, outboxRows } from "../helpers/records";
+import { auditRows, outboxRows, requestedNotices } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // Faltas y sanciones (Regl. cap. 9; ADR-060; ADR-196): registro con fechas derivadas y línea de
@@ -803,13 +802,6 @@ describe("las faltas por avalar", () => {
     return { termId, director, personId, id };
   }
 
-  async function avisos() {
-    return (await outboxRows(notificationRequested.type)).map(
-      (row) =>
-        row.payload as { dedupeKey: string; body: string; recipients: Array<{ personId: string }> },
-    );
-  }
-
   async function recorded(id: string): Promise<number> {
     return (await outboxRows("sanction.recorded")).filter((row) => row.payload.sanctionId === id)
       .length;
@@ -824,7 +816,7 @@ describe("las faltas por avalar", () => {
     ]);
     expect(await sanctionStateFor(f.personId)).toMatchObject({ suspendedUntil: null });
     expect(await recorded(f.id)).toBe(0);
-    expect(await avisos()).toEqual([
+    expect(await requestedNotices()).toEqual([
       expect.objectContaining({
         dedupeKey: `falta-por-avalar:${f.id}`,
         recipients: [expect.objectContaining({ personId: gh.personId })],
@@ -852,7 +844,7 @@ describe("las faltas por avalar", () => {
     });
     expect(await recorded(f.id)).toBe(1);
     expect(
-      (await avisos()).find((aviso) => aviso.dedupeKey === `falta-decidida:${f.id}`),
+      (await requestedNotices()).find((aviso) => aviso.dedupeKey === `falta-decidida:${f.id}`),
     ).toMatchObject({
       recipients: [expect.objectContaining({ personId: f.director })],
     });
@@ -876,7 +868,9 @@ describe("las faltas por avalar", () => {
     ]);
     expect(await sanctionStateFor(f.personId)).toMatchObject({ suspendedUntil: null });
     expect(await recorded(f.id)).toBe(0);
-    const decidida = (await avisos()).find((aviso) => aviso.dedupeKey === `falta-decidida:${f.id}`);
+    const decidida = (await requestedNotices()).find(
+      (aviso) => aviso.dedupeKey === `falta-decidida:${f.id}`,
+    );
     expect(decidida?.body).toContain("No hubo citación a descargos");
   });
 

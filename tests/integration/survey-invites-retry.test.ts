@@ -3,11 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
-import {
-  NOTIFICATION_MAX_RECIPIENTS,
-  notificationRequested,
-  notificationRequestedSchema,
-} from "@/domain-events/comms";
+import { NOTIFICATION_MAX_RECIPIENTS } from "@/domain-events/comms";
 import { occasionClosed } from "@/domain-events/participation";
 import { setPushSenderForTests } from "@/modules/comms";
 import {
@@ -28,7 +24,7 @@ import { fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
-import { outboxRows } from "../helpers/records";
+import { requestedNotices } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // Las invitaciones a la encuesta toleran el reintento (ADR-118). El enlace de cada persona solo
@@ -69,9 +65,7 @@ async function acceptSurveyNotices(): Promise<void> {
 
 /** Cada destinatario de los avisos de encuesta que quedaron en el outbox, entregados o no. */
 async function surveyNotices(occasionId: string): Promise<{ personId: string; url: string }[]> {
-  const rows = await outboxRows(notificationRequested.type);
-  return rows
-    .map((row) => notificationRequestedSchema.parse(row.payload))
+  return (await requestedNotices())
     .filter((notice) => notice.kind === "SURVEY" && notice.tag === `survey-${occasionId}`)
     .flatMap((notice) => notice.recipients)
     .map((recipient) => ({ personId: recipient.personId, url: recipient.url ?? "" }));

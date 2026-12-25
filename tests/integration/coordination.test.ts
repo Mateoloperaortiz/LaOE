@@ -3,7 +3,6 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { overlappingIds } from "@/app/admin/_kit/calendar-grid";
 import { closeDb, getDb } from "@/db/client";
-import { notificationRequested } from "@/domain-events/comms";
 import {
   addSpaceAs,
   cancelSpaceAs,
@@ -46,7 +45,7 @@ import {
   seedTerm,
 } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
-import { outboxRows } from "../helpers/records";
+import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const now = new Date("2026-09-16T14:00:00Z");
@@ -199,12 +198,8 @@ it("los cruces sin acuerdo van a GH entre macroeventos y a Administrativa con un
   expect((await reportedConflictsFor(director)).filter((r) => r.resolvedAt)).toHaveLength(2);
 });
 
-const notices = async () =>
-  (await outboxRows(notificationRequested.type)).map((row) =>
-    notificationRequested.schema.parse(row.payload),
-  );
 const recipientsOf = async (dedupeKey: string) =>
-  (await notices())
+  (await requestedNotices())
     .filter((notice) => notice.dedupeKey === dedupeKey)
     .flatMap((notice) => notice.recipients.map((r) => r.personId))
     .sort();
@@ -332,7 +327,7 @@ it("quien pidió retira o cancela, quien decide revoca con motivo, y la franja q
     releasedAs: "HOLDER",
     releaseNote: "Se cruzó con mantenimiento",
   });
-  const [revoked] = (await notices()).filter(
+  const [revoked] = (await requestedNotices()).filter(
     (notice) => notice.dedupeKey === `espacio-liberado:${waiting}`,
   );
   expect(revoked).toMatchObject({

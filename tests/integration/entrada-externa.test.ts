@@ -1,10 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { getEnv } from "@/env";
-import { getPublicForm, getTicket, submitFormAs, ticketCounts } from "@/modules/forms";
+import { getTicket, submitFormAs, ticketCounts } from "@/modules/forms";
 import { checkInTicketAs } from "@/modules/forms/domain/tickets";
 import { t } from "@/shared/copy";
-import { seedEdition, seedEvent, seedForm } from "../factories";
+import { seedEdition, seedEvent } from "../factories";
+import { openForm } from "../helpers/forms";
 import { truncateAll } from "./db";
 
 // La entrada externa y la inscripción por la API (ADR-187): cada inscripción a una edición lleva su
@@ -25,13 +26,11 @@ async function edicionConFormulario(publicationStatus: "PUBLISHED" | "DRAFT" = "
     startsAt: new Date(Date.now() + 10 * 86_400_000),
     publicationStatus,
   });
-  await seedForm("inscripcion-dias", {
+  const { view } = await openForm("inscripcion-dias", {
     fields,
     consentRequired: false,
     actions: { createPerson: true, editionId },
   });
-  const view = await getPublicForm("inscripcion-dias");
-  if (!view) throw new Error("form");
   return { editionId, view };
 }
 

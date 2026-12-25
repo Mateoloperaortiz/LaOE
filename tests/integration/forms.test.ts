@@ -22,12 +22,13 @@ import { t } from "@/shared/copy";
 import {
   seedEdition,
   seedEvent,
-  seedForm,
+  type seedForm,
   seedMember,
   seedSubmission,
   seedTag,
   seedTerm,
 } from "../factories";
+import { openForm } from "../helpers/forms";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -42,12 +43,8 @@ const fields = [
   { key: "comite", label: "Comité", type: "SELECT", options: ["A3", "PIXEL"] },
 ];
 
-async function publicForm(slug: string, overrides: Parameters<typeof seedForm>[1] = {}) {
-  const id = await seedForm(slug, { fields, ...overrides });
-  const view = await getPublicForm(slug);
-  if (!view) throw new Error("form");
-  return { id, view };
-}
+const publicForm = (slug: string, overrides: Parameters<typeof seedForm>[1] = {}) =>
+  openForm(slug, { fields, ...overrides });
 
 describe("envío de un formulario público", () => {
   beforeEach(truncateAll);

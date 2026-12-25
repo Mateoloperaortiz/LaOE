@@ -29,6 +29,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { openForm } from "../helpers/forms";
 import { db, truncateAll } from "./db";
 
 async function setPolicy(version: string): Promise<void> {
@@ -99,9 +100,7 @@ describe("política pendiente (ADR-039)", () => {
   });
 
   it("revierte la persona y los efectos de un formulario público, también sin persona vinculada", async () => {
-    await seedForm("politica-publica");
-    const form = await getPublicForm("politica-publica");
-    if (!form) throw new Error("formulario de prueba");
+    const { view: form } = await openForm("politica-publica");
     await setPolicy("pendiente");
     expect(
       await submitFormAs(null, form, {

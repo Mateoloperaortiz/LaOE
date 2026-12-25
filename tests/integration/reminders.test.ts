@@ -24,6 +24,7 @@ import {
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { itemPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
+import { messagesOf } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // Recordatorios (ADR-038) y avisos de permanencia: audiencia por comité o solo nuevos, una vez por
@@ -169,7 +170,7 @@ describe("resultado de permanencia por correo (T-202)", () => {
     expect(sent[0]?.to).toBe("ana.cierre@eafit.edu.co");
     expect(sent[0]?.subject).toMatch(itemPattern(tList("T-202")[0]));
     expect(sent[0]?.text).toContain("/app/permanencia");
-    const rows = await db().select().from(message).where(eq(message.personId, ana));
+    const rows = await messagesOf(ana);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ channel: "EMAIL", kind: "TRANSACTIONAL" });
   });

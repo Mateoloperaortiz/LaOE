@@ -2,7 +2,7 @@ import { and, asc, eq, type SQL, sql } from "drizzle-orm";
 import pino from "pino";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
-import { enqueueEvent, SYSTEM_ACTOR } from "@/db/tx";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { getHandlers } from "@/jobs/registry";
 import {
   completePersonTaskAs,
@@ -34,7 +34,7 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
-import { drainOutbox } from "../helpers/outbox";
+import { deliver, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { db, truncateAll } from "./db";
 
@@ -79,15 +79,9 @@ async function handle(type: string, payload: Record<string, unknown>, id: string
   }
 }
 
-async function leaveCheck(): Promise<void> {
-  await enqueueEvent(db(), { type: "membership.leave-check", payload: {} });
-  await drainOutbox();
-}
+const leaveCheck = () => deliver({ type: "membership.leave-check", payload: {} });
 
-async function termCheck(): Promise<void> {
-  await enqueueEvent(db(), { type: "participation.term-check", payload: {} });
-  await drainOutbox();
-}
+const termCheck = () => deliver({ type: "participation.term-check", payload: {} });
 
 /** Un comité con su directora de GH (capacidad `ROSTER`) y una veterana que está en dos comités. */
 async function committeeFixture() {

@@ -1,7 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { notificationRequested } from "@/domain-events/comms";
 import {
   changeEventApprovalRiskAs,
   decideEventApprovalAs,
@@ -15,7 +14,7 @@ import { APPOINTMENT_KINDS } from "@/modules/people";
 import { auditLog } from "@/modules/system/schema";
 import { t, tLabels, tList } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
-import { outboxRows } from "../helpers/records";
+import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // ADR-197: el comité declara el semáforo de riesgo y lo justifica; la Presidencia puede devolver el
@@ -71,13 +70,6 @@ async function entriesOf(id: string) {
     .from(eventApprovalEntry)
     .where(eq(eventApprovalEntry.approvalId, id))
     .orderBy(asc(eventApprovalEntry.createdAt), asc(eventApprovalEntry.version));
-}
-
-async function avisos() {
-  return (await outboxRows(notificationRequested.type)).map(
-    (row) =>
-      row.payload as { dedupeKey: string; body: string; recipients: Array<{ personId: string }> },
-  );
 }
 
 async function auditActions(): Promise<string[]> {
@@ -175,7 +167,7 @@ describe("devolver con comentarios", () => {
 
     await returnEventApprovalAs(f.president, f.aval, { note: "Falta el plan de seguridad" });
 
-    const devuelto = (await avisos()).find(
+    const devuelto = (await requestedNotices()).find(
       (row) => row.dedupeKey === `aval-evento-devuelto:${f.aval}:v1`,
     );
     expect(devuelto?.recipients).toEqual([expect.objectContaining({ personId: f.requesterId })]);
@@ -220,7 +212,7 @@ describe("la versión nueva", () => {
     ]);
     // La versión 1 conserva lo que decía.
     expect(entries[0]).toMatchObject({ title: "Noche sintética", eventOn: "2099-11-20" });
-    expect(await avisos()).toContainEqual(
+    expect(await requestedNotices()).toContainEqual(
       expect.objectContaining({
         dedupeKey: `aval-evento:${f.aval}:v2`,
         recipients: [expect.objectContaining({ personId: f.presidentId })],
@@ -229,7 +221,7 @@ describe("la versión nueva", () => {
 
     // Y la Presidencia decide la versión nueva; el aviso llega a quien lo pidió y a quien lo corrigió.
     await decideEventApprovalAs(f.president, f.aval, { decision: "APPROVED" });
-    const decidido = (await avisos()).find(
+    const decidido = (await requestedNotices()).find(
       (row) => row.dedupeKey === `aval-evento-decidido:${f.aval}`,
     );
     expect(decidido?.recipients.map((item) => item.personId).sort()).toEqual(
@@ -283,7 +275,7 @@ describe("cambiar el semáforo", () => {
       authorId: f.presidentId,
     });
     expect(await auditActions()).toContain("event-approval.risk-changed");
-    expect(await avisos()).toContainEqual(
+    expect(await requestedNotices()).toContainEqual(
       expect.objectContaining({
         recipients: [expect.objectContaining({ personId: f.requesterId })],
         body: expect.stringContaining("Se publica en redes con un tema sensible"),

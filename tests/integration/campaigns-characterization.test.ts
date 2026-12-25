@@ -22,12 +22,7 @@ import {
   message,
   notificationPreference,
 } from "@/modules/comms/schema";
-import {
-  anonymizePersonAs,
-  endMembershipAs,
-  requestDeletionAs,
-  revokeConsentAs,
-} from "@/modules/people";
+import { endMembershipAs, requestDeletionAs, revokeConsentAs } from "@/modules/people";
 import { setConfig } from "@/modules/system";
 import { type MailMessage, QuotaExceededError } from "@/shared/adapters/mail";
 import { t } from "@/shared/copy";
@@ -42,6 +37,7 @@ import {
   setPerMinute,
 } from "../helpers/campaigns";
 import { type MailAccept, mailGate, mailInto, untilHeld } from "../helpers/comms";
+import { anonymize } from "../helpers/gh";
 import {
   deferred,
   firstThenSecond,
@@ -54,6 +50,7 @@ import {
 import { captureLogs, expectNoEmail, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { messagesOf } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // El lote de una campaña (ADR-038, ADR-115), por el tick que exporta `comms` y con el transporte de
@@ -1363,12 +1360,6 @@ describe("cancelar con un lote en curso (ADR-115 regla 4)", () => {
   });
 });
 
-/** Anonimiza a pedido, como lo hace GH: primero la solicitud de la persona y después el comando. */
-async function anonymize(personId: string): Promise<void> {
-  await requestDeletionAs({ personId, ip: null });
-  await anonymizePersonAs(SYSTEM_ACTOR, personId);
-}
-
 /** Quienes siguen pendientes en la campaña, en el orden de la prueba. */
 async function waitingMembers(campaignId: string, roster: Recipient[]): Promise<Recipient[]> {
   const pending = new Set(
@@ -1640,9 +1631,7 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
     // que venza el reclamo del lote que se cayó.
     await anonymize(record.personId);
     await drainOutbox();
-    expect(await db().select().from(message).where(eq(message.personId, record.personId))).toEqual(
-      [],
-    );
+    expect(await messagesOf(record.personId)).toEqual([]);
 
     expect(await runCampaignTick(minute(CLAIM_MINUTES))).toEqual({ started: 0, sent: 2 });
     expect(await recipientOf(id, record.personId)).toMatchObject({

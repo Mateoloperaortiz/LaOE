@@ -1,6 +1,5 @@
-import { and, count, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import {
   addMembersAs,
   applyMemberImportAs,
@@ -13,9 +12,9 @@ import {
   seedWorkCommitteesAs,
   setEvaluatorsAs,
 } from "@/modules/permanence";
-import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedAppointment, seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
+import { pendingEvents } from "../helpers/records";
 import { seedWorkCommittees } from "../helpers/work-committees";
 import { truncateAll } from "./db";
 
@@ -23,14 +22,6 @@ import { truncateAll } from "./db";
 // roles derivados, importación por CSV y recompute por persona.
 
 const admin = { personId: null, ip: null };
-
-async function pendingRecomputes(): Promise<number> {
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(outbox)
-    .where(and(eq(outbox.eventType, "permanence.recompute"), isNull(outbox.processedAt)));
-  return row?.n ?? 0;
-}
 
 describe("grupos de trabajo", () => {
   beforeEach(truncateAll);
@@ -96,7 +87,7 @@ describe("grupos de trabajo", () => {
     expect(detail?.members.map((member) => member.personId)).toEqual([active]);
     expect(detail?.evaluators.map((item) => item.personId)).toEqual([evaluator]);
     expect((await listMyGroupRoles(evaluator, termId)).evaluates.map((g) => g.id)).toEqual([id]);
-    expect(await pendingRecomputes()).toBe(1);
+    expect(await pendingEvents("permanence.recompute")).toHaveLength(1);
     expect(await removeMemberAs(admin, id, active)).toBe(true);
     expect(await removeMemberAs(admin, id, active)).toBe(false);
     expect((await getGroupDetail(id))?.members[0]?.leftAt).toBeInstanceOf(Date);

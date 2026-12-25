@@ -10,7 +10,7 @@ import { createSession, resolveActor } from "@/modules/identity/domain/session";
 import { accessGrant, session } from "@/modules/identity/schema";
 import { endMembershipAs } from "@/modules/people";
 import { seedCredential, seedMembership, seedPerson, seedTerm } from "../factories";
-import { drainOutbox } from "../helpers/outbox";
+import { deliver, drainOutbox } from "../helpers/outbox";
 import { db, truncateAll } from "./db";
 
 // Salir de la OE también retira la credencial (ADR-030, ADR-051): un hash de contraseña no es
@@ -71,8 +71,7 @@ describe("retiro y anonimización retiran la credencial", () => {
     const personId = await seedMember("se-borra@eafit.edu.co");
     await issueAccessGrantAs({ personId: emisor, ip: null }, { personId, kind: "ACTIVATION" });
 
-    await enqueueEvent(db(), eventOf(personAnonymized, { actorId: null, personId }));
-    await drainOutbox();
+    await deliver(eventOf(personAnonymized, { actorId: null, personId }));
 
     expect(await findPasswordHash(personId)).toBeNull();
     expect(await db().select().from(accessGrant).where(eq(accessGrant.personId, personId))).toEqual(

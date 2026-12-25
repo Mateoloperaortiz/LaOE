@@ -49,8 +49,6 @@ import { truncateAll } from "./db";
 
 // Evaluaciones, puntajes, créditos y reconocimientos (ADR-026, ADR-028, ADR-036).
 
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
-
 async function interactionsOf(personId: string) {
   return (await listInteractions(personId, "PERMANENCE")).map((item) => item.summary);
 }

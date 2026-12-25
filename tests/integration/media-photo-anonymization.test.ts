@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { enqueueEvent } from "@/db/tx";
 import { mediaProcess } from "@/domain-events/content";
 import { personAnonymized } from "@/domain-events/people";
 import { confirmUploadAs, getMedia, prepareUpload } from "@/modules/content";
@@ -25,9 +24,10 @@ import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { seedForm, seedMember, seedSubmission } from "../factories";
 import { memberActor } from "../factories/actor";
+import { anonymize } from "../helpers/gh";
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { noisePng, uploadAsBrowser } from "../helpers/media";
-import { afterBackoff, drainOutbox } from "../helpers/outbox";
+import { afterBackoff, deliver, drainOutbox } from "../helpers/outbox";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -187,11 +187,6 @@ async function statusFor(viewerId: string, id: string): Promise<number> {
   return response.status;
 }
 
-async function anonymize(personId: string): Promise<void> {
-  await requestDeletionAs({ personId, ip: null });
-  await anonymizePersonAs(admin, personId);
-}
-
 describe("la foto propia al anonimizar", () => {
   beforeEach(async () => {
     await truncateAll();
@@ -289,8 +284,7 @@ describe("la foto propia al anonimizar", () => {
     expect(await statusFor(stays, old.id)).toBe(302);
 
     // Lo que encola el programado `prune` de las 3:00.
-    await enqueueEvent(getDb(), { type: "people.prune", payload: {} });
-    await drainOutbox();
+    await deliver({ type: "people.prune", payload: {} });
 
     expect(await getMedia(old.id)).toBeNull();
     expect(await stillStored(old.objects)).toEqual([]);

@@ -39,14 +39,11 @@ import {
 } from "../factories";
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
+import { messagesOf } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // Push por evento (ADR-038): anuncio con audiencia por comité, puntos solo con puntos, convocatoria
 // abierta y reconocimiento publicado. El envío real se reemplaza por un contador.
-
-async function messagesOf(personId: string) {
-  return db().select().from(message).where(eq(message.personId, personId));
-}
 
 describe("push por evento", () => {
   const delivered: string[] = [];

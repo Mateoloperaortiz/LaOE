@@ -1,13 +1,14 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
 import { approveBudgetAs, closeBudgetAs, openBudgetAs, setBudgetLinesAs } from "@/modules/finance";
 import { budgetsResource } from "@/modules/finance/admin";
 import { committeeBudget } from "@/modules/finance/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedCommittee, seedMember } from "../factories";
+import { pendingEvents } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // Caracterización de `updateBudgetAs` por su única puerta, el recurso Presupuestos del kit
@@ -46,13 +47,6 @@ async function updatesOf(id: string) {
         eq(auditLog.action, "budget.updated"),
       ),
     );
-}
-
-function pendingEvents() {
-  return db()
-    .select({ eventType: outbox.eventType })
-    .from(outbox)
-    .where(isNull(outbox.processedAt));
 }
 
 async function fixture() {

@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { getPublicForm, submitFormAs } from "@/modules/forms";
+import { submitFormAs } from "@/modules/forms";
 import { formSubmission } from "@/modules/forms/schema";
-import { seedForm, seedSubmission } from "../factories";
+import { seedSubmission } from "../factories";
+import { openForm } from "../helpers/forms";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
@@ -14,13 +15,6 @@ import { truncateAll } from "./db";
 // crea, donde lo que falla sin el candado es el `insert` repetido de la persona, sin traducir.
 
 const fields = [{ key: "motivo", label: "¿Por qué?", type: "TEXTAREA", required: true }];
-
-async function openForm(slug: string, overrides: Parameters<typeof seedForm>[1] = {}) {
-  const id = await seedForm(slug, { fields, ...overrides });
-  const view = await getPublicForm(slug);
-  if (!view) throw new Error("form");
-  return { id, view };
-}
 
 type PublicForm = Awaited<ReturnType<typeof openForm>>["view"];
 
@@ -42,7 +36,7 @@ describe("envíos a la vez al mismo formulario", () => {
   afterAll(closeDb);
 
   it("tres envíos a la vez por el último cupo: entra uno y los otros dos reciben que el formulario está lleno", async () => {
-    const { id, view } = await openForm("ultimo-cupo", { maxSubmissions: 2 });
+    const { id, view } = await openForm("ultimo-cupo", { fields, maxSubmissions: 2 });
     await seedSubmission(id, "primera@gmail.com");
 
     await warmPool();
@@ -63,7 +57,7 @@ describe("envíos a la vez al mismo formulario", () => {
     ["que no crea persona", {}],
     ["que crea a la persona", { createPerson: true }],
   ])("dos envíos a la vez con el mismo correo a un formulario de una respuesta por persona %s: entra uno y el otro recibe que ya respondió", async (_kind, actions) => {
-    const { id, view } = await openForm("una-por-correo", { actions });
+    const { id, view } = await openForm("una-por-correo", { fields, actions });
 
     await warmPool();
     const results = await Promise.all([

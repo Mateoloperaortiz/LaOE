@@ -51,14 +51,8 @@ import { copyPattern, itemPattern } from "../helpers/copy";
 import { putOnProbation, suspendMember } from "../helpers/gh";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { auditRows } from "../helpers/records";
+import { ROSTER_HEADER, rosterCsv } from "../helpers/roster";
 import { db, truncateAll } from "./db";
-
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
-const HEADER = "NOMBRE;APELLIDO;CORREO;CELULAR;PREGRADO;COMITES;ENTRADA A LA OE;ESTADO;CARGO";
-
-function csv(lines: string[], header = HEADER): Uint8Array {
-  return new TextEncoder().encode(`﻿${[header, ...lines].join("\r\n")}\r\n`);
-}
 
 async function preview(
   actorId: string,
@@ -85,7 +79,7 @@ describe("importación del roster", () => {
     const adminId = await seedMember("gh@eafit.edu.co");
     await seedAppointment(adminId, termId, "VP_GH");
     const candidate = await seedMember("persona@eafit.edu.co");
-    const file = csv([
+    const file = rosterCsv([
       `Una;Persona;persona@eafit.edu.co;;Derecho;A3;${currentTermCode()};Activo;General de A3`,
     ]);
     const first = await preview(adminId, termId, file);
@@ -125,7 +119,7 @@ describe("importación del roster", () => {
         ],
       })
       .where(eq(membership.personId, back));
-    const file = csv([
+    const file = rosterCsv([
       `Vuelve;De Licencia;vuelve.regreso@eafit.edu.co;;Derecho;A3;${previous};Activo;General de A3`,
       `Otra;Persona;otra.regreso@eafit.edu.co;;Derecho;A3;${code};Activo;`,
     ]);
@@ -150,7 +144,7 @@ describe("importación del roster", () => {
     const adminId = await seedMember("admin.campos@eafit.edu.co");
     const header =
       "NOMBRE;APELLIDO;TIPO DE DOCUMENTO;DOCUMENTO;CORREO;ID EPIK;CELULAR;FECHA DE NACIMIENTO;PREGRADO;COMITES;ENTRADA A LA OE;ESTADO";
-    const bytes = csv(
+    const bytes = rosterCsv(
       [
         `Persona;Sintética;TI;00123;roster.campos@eafit.edu.co;00045;;2004-02-29;Derecho;A3;${code};PERÍODO DE PRUEBA`,
       ],
@@ -178,7 +172,7 @@ describe("importación del roster", () => {
     const update = await preview(
       adminId,
       termId,
-      csv(
+      rosterCsv(
         ["roster.campos@eafit.edu.co;CC;;;;Ingeniería"],
         "CORREO;TIPO DE DOCUMENTO;DOCUMENTO;ID EPIK;FECHA DE NACIMIENTO;PREGRADO",
       ),
@@ -199,7 +193,7 @@ describe("importación del roster", () => {
     const conflicting = await preview(
       adminId,
       termId,
-      csv(["roster.campos@eafit.edu.co;2018-1"], "CORREO;ENTRADA A LA OE"),
+      rosterCsv(["roster.campos@eafit.edu.co;2018-1"], "CORREO;ENTRADA A LA OE"),
     );
     expect(conflicting.counts.ERROR).toBe(1);
     expect(
@@ -210,7 +204,7 @@ describe("importación del roster", () => {
     const repeat = await preview(
       adminId,
       termId,
-      csv(
+      rosterCsv(
         ["roster.campos@eafit.edu.co;CC;00123;00045;2004-02-29"],
         "CORREO;TIPO DE DOCUMENTO;DOCUMENTO;ID EPIK;FECHA DE NACIMIENTO",
       ),
@@ -229,7 +223,7 @@ describe("importación del roster", () => {
     const draft = await preview(
       adminId,
       termId,
-      csv(["Persona;Sintética;roster.politica@eafit.edu.co;;Derecho;A3;2024-2;Activo;"]),
+      rosterCsv(["Persona;Sintética;roster.politica@eafit.edu.co;;Derecho;A3;2024-2;Activo;"]),
     );
     await db()
       .update(appConfig)
@@ -249,7 +243,7 @@ describe("importación del roster", () => {
     const code = currentTermCode();
     await Promise.all(["a3", "pixel", "ius"].map((slug) => seedCommittee(slug)));
     const adminId = await seedMember("admin@eafit.edu.co");
-    const bytes = csv([
+    const bytes = rosterCsv([
       "Mateo;Prueba;prueba.mateo@eafit.edu.co;3001234567;Ingeniería de Sistemas;A3, PIXEL;2024-2;Activo;General de A3",
       `Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;IUS;${code};Activo;`,
       "Juan;Gómez;prueba.juan@eafit.edu.co;3109876543;Economía;A3;2023-1;Licencia;Financiero",
@@ -318,7 +312,7 @@ describe("importación del roster", () => {
     const base = await preview(
       adminId,
       termId,
-      csv([
+      rosterCsv([
         `Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;A3, PIXEL;${code};Activo;`,
         `Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Activo;`,
       ]),
@@ -328,7 +322,7 @@ describe("importación del roster", () => {
     const update = await preview(
       adminId,
       termId,
-      csv(
+      rosterCsv(
         ["prueba.ana@eafit.edu.co;Tesorería de A3", "prueba.nadie@eafit.edu.co;General de PIXEL"],
         "CORREO;CARGO",
       ),
@@ -351,7 +345,7 @@ describe("importación del roster", () => {
     const retiro = await preview(
       adminId,
       termId,
-      csv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Retirado;`]),
+      rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Retirado;`]),
     );
     expect(retiro.rows[0]).toMatchObject({ group: "CHANGED", changes: ["status"] });
     await applyRosterImportAs({ personId: adminId, ip: null }, retiro.jobId);
@@ -369,7 +363,7 @@ describe("importación del roster", () => {
     const base = await preview(
       adminId,
       termId,
-      csv([
+      rosterCsv([
         `Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;A3;${code};Activo;`,
         `Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Activo;`,
       ]),
@@ -440,7 +434,7 @@ describe("importación del roster", () => {
     const otra = await preview(
       adminId,
       termId,
-      csv([
+      rosterCsv([
         `Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;A3, PIXEL;${code};Activo;`,
         `Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Activo;`,
       ]),
@@ -482,7 +476,7 @@ describe("importación del roster", () => {
     const next = await preview(
       adminId,
       termId,
-      csv([
+      rosterCsv([
         `Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;A3;${code};Activo;General de A3`,
         `Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};${listedAs};General de PIXEL`,
       ]),
@@ -615,11 +609,11 @@ describe("importación del roster", () => {
       adminId,
       termId,
       word === null
-        ? csv(
+        ? rosterCsv(
             [`Juan;Gómez;${email};;Economía;A3;${code};General de A3`],
-            HEADER.replace(";ESTADO", ""),
+            ROSTER_HEADER.replace(";ESTADO", ""),
           )
-        : csv([`Juan;Gómez;${email};;Economía;A3;${code};${word};General de A3`]),
+        : rosterCsv([`Juan;Gómez;${email};;Economía;A3;${code};${word};General de A3`]),
     );
     const applied = await applyRosterImportAs({ personId: adminId, ip: null }, shown.jobId);
 
@@ -665,7 +659,7 @@ describe("importación del roster", () => {
     await seedCommittee("a3");
     const adminId = await seedMember("admin@eafit.edu.co");
     const filas = (programaDeAna: string) =>
-      csv([
+      rosterCsv([
         `Ana;Pérez;prueba.ana@eafit.edu.co;;${programaDeAna};A3;${code};Activo;`,
         `Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;A3;${code};Activo;`,
       ]);
@@ -707,7 +701,10 @@ describe("importación del roster", () => {
     const sinEstado = await preview(
       adminId,
       termId,
-      csv(["admin@eafit.edu.co;Derecho", "prueba.entra@eafit.edu.co;Economía"], "CORREO;PREGRADO"),
+      rosterCsv(
+        ["admin@eafit.edu.co;Derecho", "prueba.entra@eafit.edu.co;Economía"],
+        "CORREO;PREGRADO",
+      ),
     );
     expect(sinEstado.counts).toEqual({ NEW: 0, CHANGED: 1, UNCHANGED: 1, ERROR: 0 });
 
@@ -756,7 +753,7 @@ describe("importación del roster", () => {
     await seedCommittee("a3");
     await seedCommittee("pixel");
     const adminId = await seedMember("admin@eafit.edu.co");
-    const filas = csv([
+    const filas = rosterCsv([
       `Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;A3, PIXEL;${code};Activo;`,
       `Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;A3;${code};Periodo de prueba;`,
     ]);
@@ -786,7 +783,7 @@ describe("importación del roster", () => {
     await seedCommittee("a3");
     const adminId = await seedMember("admin@eafit.edu.co");
     const fila = (estado: string) =>
-      csv([`Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;A3;${code};${estado};`]);
+      rosterCsv([`Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;A3;${code};${estado};`]);
     const base = await preview(adminId, termId, fila("Activo"));
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
     const ana = await personaDe("prueba.ana@eafit.edu.co");
@@ -828,7 +825,7 @@ describe("importación del roster", () => {
     const draft = await preview(
       adminId,
       termId,
-      csv(["prueba.ana@eafit.edu.co;Derecho"], "CORREO;PREGRADO"),
+      rosterCsv(["prueba.ana@eafit.edu.co;Derecho"], "CORREO;PREGRADO"),
     );
     expect(draft.counts).toEqual({ NEW: 0, CHANGED: 0, UNCHANGED: 1, ERROR: 0 });
     // Otra transacción tiene el candado del ciclo de Ana y le cambió el programa, sin confirmar: el
@@ -880,7 +877,7 @@ describe("importación del roster", () => {
     const otra = await preview(
       adminId,
       termId,
-      csv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Periodo de prueba;`]),
+      rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Periodo de prueba;`]),
     );
     const applied = await applyRosterImportAs({ personId: adminId, ip: null }, otra.jobId);
 
@@ -910,7 +907,7 @@ describe("importación del roster", () => {
     const otra = await preview(
       adminId,
       termId,
-      csv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Retirado;`]),
+      rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Retirado;`]),
     );
     const applied = await applyRosterImportAs({ personId: adminId, ip: null }, otra.jobId);
 
@@ -927,7 +924,7 @@ describe("importación del roster", () => {
     await seedCommittee("pixel");
     const adminId = await seedMember("admin@eafit.edu.co");
     const fila = (estado: string) =>
-      csv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};${estado};`]);
+      rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};${estado};`]);
     const base = await preview(adminId, termId, fila("Periodo de prueba"));
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
     const [juan] = await db()
@@ -955,7 +952,7 @@ describe("importación del roster", () => {
     const otra = await preview(
       adminId,
       termId,
-      csv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Activo;`]),
+      rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Activo;`]),
     );
     const applied = await applyRosterImportAs({ personId: adminId, ip: null }, otra.jobId);
 
@@ -978,7 +975,7 @@ describe("importación del roster", () => {
       const second = await preview(
         adminId,
         termId,
-        csv([
+        rosterCsv([
           `Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;A3, PIXEL;${code};Activo;`,
           `Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Honorario;`,
         ]),
@@ -1092,7 +1089,10 @@ describe("importación del roster", () => {
     const comites = await preview(
       adminId,
       termId,
-      csv(["prueba.ana@eafit.edu.co;A3, PIXEL", "prueba.juan@eafit.edu.co;A3"], "CORREO;COMITES"),
+      rosterCsv(
+        ["prueba.ana@eafit.edu.co;A3, PIXEL", "prueba.juan@eafit.edu.co;A3"],
+        "CORREO;COMITES",
+      ),
       "comites.csv",
     );
     const applied = await applyRosterImportAs({ personId: adminId, ip: null }, comites.jobId);
@@ -1120,7 +1120,7 @@ describe("importación del roster", () => {
     const wrong = await preview(
       adminId,
       termId,
-      csv([
+      rosterCsv([
         `Uno;Uno;prueba.uno@eafit.edu.co;;Derecho;A3;${code};Activo;General de A3`,
         `Dos;Dos;prueba.dos@eafit.edu.co;;Derecho;A3;${code};Activo;General de A3`,
         `Tres;Tres;prueba.tres@eafit.edu.co;;Derecho;PIXL;${code};Activo;`,
@@ -1136,7 +1136,7 @@ describe("importación del roster", () => {
     const odd = await preview(
       adminId,
       termId,
-      csv([`Cuatro;Cuatro;prueba.cuatro@eafit.edu.co;A3;${code};Activo`], "N;A;MAIL;C;E;S"),
+      rosterCsv([`Cuatro;Cuatro;prueba.cuatro@eafit.edu.co;A3;${code};Activo`], "N;A;MAIL;C;E;S"),
     );
     expect(odd.mapping).toEqual([null, null, null, null, null, null]);
     await remapRosterPreviewAs({ personId: adminId, ip: null }, odd.jobId, [

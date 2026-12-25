@@ -27,12 +27,12 @@ import { currentTermCode, seedCommittee, seedMember, seedTerm } from "../factori
 import { firstThenSecond, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
+import { rosterCsv } from "../helpers/roster";
 import { db, truncateAll } from "./db";
 
 // Una importación del roster sale de la vista previa una sola vez (ADR-113) y los permisos de líder
 // se registran sobre la importación ya aplicada (ADR-114), por la interfaz pública de `people`.
 
-const HEADER = "NOMBRE;APELLIDO;CORREO;CELULAR;PREGRADO;COMITES;ENTRADA A LA OE;ESTADO;CARGO";
 const ANA = "prueba.ana@eafit.edu.co";
 const JUAN = "prueba.juan@eafit.edu.co";
 
@@ -66,11 +66,10 @@ async function previewOf(lines: string[]): Promise<{ admin: Admin; jobId: string
   const termId = await seedTerm();
   await seedCommittee("a3");
   const admin = { personId: await seedMember("admin.importa@eafit.edu.co"), ip: null };
-  const bytes = new TextEncoder().encode(`${[HEADER, ...lines].join("\r\n")}\r\n`);
   const { jobId } = await createRosterPreviewAs(admin, {
     filename: "roster.csv",
     contentType: "text/csv",
-    bytes,
+    bytes: rosterCsv(lines),
     termId,
   });
   return { admin, jobId };

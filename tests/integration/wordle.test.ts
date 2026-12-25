@@ -41,8 +41,6 @@ import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
-
 async function started(personId: string): Promise<WordleGameView> {
   const result = await startWordleAs({ personId, ip: null });
   if (!result.ok) throw new Error(result.reason);
