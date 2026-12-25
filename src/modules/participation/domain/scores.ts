@@ -52,8 +52,8 @@ export async function recomputeOccasionScore(
   occasionId: string,
   roster: ReadonlyArray<TermCommitteeMember>,
   shrinkK: number,
-  now = new Date(),
 ): Promise<number> {
+  const now = new Date();
   return getDb().transaction(async (tx) => {
     await shortAdvisoryLock(tx, `score:${occasionId}`);
     const [row] = await tx.select().from(occasion).where(eq(occasion.id, occasionId)).limit(1);

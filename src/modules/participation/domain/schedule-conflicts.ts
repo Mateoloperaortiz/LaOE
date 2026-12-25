@@ -200,7 +200,8 @@ function visibleTitles(
   };
 }
 
-export async function weeklyScheduleConflicts(personId: string, day: string, now = new Date()) {
+export async function weeklyScheduleConflicts(personId: string, day: string) {
+  const now = new Date();
   const exec = getDb();
   const scope = await scopeFor(personId, exec, now);
   return (await pairsFor(scope, day, exec, now)).map((row) => ({
@@ -321,8 +322,8 @@ async function conflictIdByKey(exec: Executor, pairKey: string): Promise<string 
 export function reportConflictAs(
   actor: Actor,
   raw: { day: string; pairKey: string; attempts: string },
-  now = new Date(),
 ) {
+  const now = new Date();
   const input = z
     .object({
       day: z.iso.date(),
@@ -391,7 +392,8 @@ export function reportConflictAs(
   });
 }
 
-export function resolveConflictAs(actor: Actor, id: string, raw: string, now = new Date()) {
+export function resolveConflictAs(actor: Actor, id: string, raw: string) {
+  const now = new Date();
   const note = z.string().trim().min(3).max(2000).parse(raw);
   return runCommand(actor, async (ctx) => {
     const row = await requireRow(

@@ -1,15 +1,13 @@
-import type { assemblyOverview } from "@/modules/participation";
+import type { AssemblyOverviewRow } from "@/modules/participation";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PlainTable } from "../../_kit/table";
 
-export type AssemblyRequirement = Awaited<ReturnType<typeof assemblyOverview>>[number];
-
 const FILTERS = ["todos", "cumplen", "no-cumplen", "ajustados"] as const;
 type Filter = (typeof FILTERS)[number];
 
-const MATCHES: Record<Filter, (row: AssemblyRequirement) => boolean> = {
+const MATCHES: Record<Filter, (row: AssemblyOverviewRow) => boolean> = {
   todos: () => true,
   cumplen: (row) => row.compliance.compliant,
   "no-cumplen": (row) => !row.compliance.compliant,
@@ -36,9 +34,10 @@ function FilterNav({ base, filter }: { base: string; filter: Filter }) {
   );
 }
 
-function ComplianceRow({ row, base }: { row: AssemblyRequirement; base: string }) {
+function ComplianceRow({ row, base }: { row: AssemblyOverviewRow; base: string }) {
   const [yes, no, meets, failing, adjusted] = tList("T-642");
   const { requirement, compliance } = row;
+  const election = compliance.boardElectionAttended ? yes : no;
   return (
     <tr className="border-borde border-t">
       <td className="py-2 pr-4 font-semibold">
@@ -53,9 +52,7 @@ function ComplianceRow({ row, base }: { row: AssemblyRequirement; base: string }
       </td>
       <td className="py-2 pr-4 tabular-nums">{requirement.requiredOrdinary}</td>
       <td className="py-2 pr-4 tabular-nums">{compliance.ordinaryAttended}</td>
-      <td className="py-2 pr-4">
-        {requirement.requiresBoardElection ? (compliance.boardElectionAttended ? yes : no) : "—"}
-      </td>
+      <td className="py-2 pr-4">{requirement.requiresBoardElection ? election : "—"}</td>
       <td className="py-2 pr-4 tabular-nums">
         {requirement.requiresRunoff
           ? `${compliance.runoffAttendedCount ?? Number(compliance.runoffAttended)} / ${requirement.requiredRunoffs ?? 1}`
@@ -84,7 +81,7 @@ export function Compliance({
   base,
   requested,
 }: {
-  rows: AssemblyRequirement[];
+  rows: AssemblyOverviewRow[];
   base: string;
   /** El filtro que pide la dirección; uno desconocido deja todas las filas. */
   requested: string;

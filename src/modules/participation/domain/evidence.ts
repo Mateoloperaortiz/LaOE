@@ -162,10 +162,8 @@ type EvidenceProcessOutcome = "ready" | "failed" | "skipped";
  * Re-encodea la imagen a WebP sin metadatos, reducida a `EVIDENCE_MAX_SIDE`. Un original que el
  * decodificador rechaza queda FAILED con su motivo y sin reintento; un fallo del bucket relanza.
  */
-export async function processEvidenceFile(
-  fileId: string,
-  now = new Date(),
-): Promise<EvidenceProcessOutcome> {
+export async function processEvidenceFile(fileId: string): Promise<EvidenceProcessOutcome> {
+  const now = new Date();
   const db = getDb();
   const result = await db.transaction(
     async (tx): Promise<{ outcome: EvidenceProcessOutcome; original?: string }> => {

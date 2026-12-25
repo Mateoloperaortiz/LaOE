@@ -1,7 +1,7 @@
 import {
   ASSEMBLY_KINDS,
   type listAssemblyRepresentation,
-  type listTermAssemblies,
+  type OccasionRow,
 } from "@/modules/participation";
 import { occasionStatusCell } from "@/modules/participation/admin";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -13,7 +13,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { recomputeRepresentationAction } from "../actions";
 
-type Assembly = Awaited<ReturnType<typeof listTermAssemblies>>[number];
 type Representation = Awaited<ReturnType<typeof listAssemblyRepresentation>>;
 
 function AssemblyCard({
@@ -21,7 +20,7 @@ function AssemblyCard({
   termId,
   representation,
 }: {
-  assembly: Assembly;
+  assembly: OccasionRow;
   termId: string;
   representation: Representation;
 }) {
@@ -62,7 +61,7 @@ export function AssemblyCards({
   termId,
   representation,
 }: {
-  assemblies: Assembly[];
+  assemblies: OccasionRow[];
   termId: string;
   representation: Representation;
 }) {

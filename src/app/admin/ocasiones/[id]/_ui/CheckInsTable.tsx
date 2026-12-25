@@ -1,3 +1,4 @@
+import type { OccasionConsole } from "@/app/_reads/occasion-console";
 import {
   CHECK_IN_SOURCES,
   CHECK_IN_STATUSES,
@@ -60,13 +61,6 @@ function StatusFilter({ base, current }: { base: string; current: CheckInStatus 
   );
 }
 
-type CheckInEntry = {
-  checkIn: CheckInRow;
-  name: string;
-  committees: string[];
-  excuse: Parameters<typeof excuseCell>[1];
-};
-
 /** Todos los registros de la ocasión, plegados mientras no se filtren por estado. */
 export function CheckInsTable({
   occasionId,
@@ -75,7 +69,7 @@ export function CheckInsTable({
   canDecide,
 }: {
   occasionId: string;
-  entries: CheckInEntry[];
+  entries: OccasionConsole["entries"];
   status: CheckInStatus | undefined;
   canDecide: boolean;
 }) {

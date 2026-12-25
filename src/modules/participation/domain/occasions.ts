@@ -393,8 +393,8 @@ export async function cancelOccasion(
   ctx: CommandContext,
   id: string,
   reason: string,
-  now = new Date(),
 ): Promise<OccasionRow> {
+  const now = new Date();
   const before = await transition(ctx, id, "CANCELLED");
   const cancelReason = requireFound(reason.trim(), t("T-609"), "reason");
   await ctx.tx

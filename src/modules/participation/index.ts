@@ -11,6 +11,7 @@ export {
   listCommitteeApplause,
 } from "./domain/applause";
 export {
+  type AssemblyOverviewRow,
   assemblyAdjustmentsFor,
   assemblyOverview,
   assemblyStatusFor,
@@ -277,6 +278,7 @@ export {
   createSurveyInvites,
   getSurveyInviteForActor,
   listPendingSurveys,
+  type OccasionSurveySummary,
   surveySummary,
   surveySummaryForCommittee,
 } from "./domain/surveys";

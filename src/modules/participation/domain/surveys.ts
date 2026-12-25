@@ -25,16 +25,13 @@ interface CreatedInvite {
 }
 
 /**
- * Crea las invitaciones que falten para los check-ins aprobados de una ocasión cerrada con encuesta y
- * manda el push T-191 con la URL propia de cada persona. Idempotente por (ocasión, persona).
- *
- * El enlace solo existe acá, en memoria: la base guarda su huella. Por eso cada tanda confirma sus
- * invitaciones y el aviso que las lleva en una sola transacción (ADR-118).
+ * Las invitaciones que falten para los asistentes de una ocasión cerrada. El enlace solo existe acá, en
+ * memoria: cada tanda confirma sus invitaciones y su aviso en una sola transacción (ADR-118).
  */
 export async function createSurveyInvites(
   occasionId: string,
-  now = new Date(),
 ): Promise<{ created: CreatedInvite[]; invited: number }> {
+  const now = new Date();
   const db = getDb();
   const [row] = await db.select().from(occasion).where(eq(occasion.id, occasionId)).limit(1);
   if (!row || !row.surveyFormId || row.status !== "CLOSED") {
@@ -224,8 +221,8 @@ export async function answerSurveyAs(
   actor: Actor & { personId: string },
   key: SurveyKey,
   raw: Record<string, unknown>,
-  now = new Date(),
 ): Promise<AnswerSurveyResult> {
+  const now = new Date();
   const invite = await getSurveyInviteForActor(actor.personId, key, now);
   if (invite.state !== "OPEN") {
     return { ok: false, state: invite.state };
@@ -240,7 +237,7 @@ export async function answerSurveyAs(
   return answered ? { ok: true } : { ok: false, state: "NOT_FOUND" };
 }
 
-interface OccasionSurveySummary extends SurveySummary {
+export interface OccasionSurveySummary extends SurveySummary {
   invited: number;
   formTitle: string;
 }

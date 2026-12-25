@@ -1,13 +1,15 @@
 import { canRegisterByHand } from "@/app/_lib/manual-check-in";
-import { loadOccasionConsole } from "@/app/_reads/occasion-console";
+import { loadOccasionConsole, type OccasionConsole } from "@/app/_reads/occasion-console";
 import type { Actor } from "@/modules/identity";
 import {
   CHECK_IN_SOURCES,
   CHECK_IN_STATUSES,
   type CheckInDecision,
+  type CheckInRow,
   canOpenOccasion,
   canRequestExcuse,
   type OccasionListRow,
+  type OccasionSurveySummary,
   SURVEY_TEXT_MIN,
   surveySummary,
 } from "@/modules/participation";
@@ -37,9 +39,6 @@ import {
 import { cancelStepPath, consolePath } from "./occasion-actions";
 import { occasionLive } from "./occasion-live";
 
-type Console = Awaited<ReturnType<typeof loadOccasionConsole>>;
-type CheckIn = Console["entries"][number]["checkIn"];
-type Survey = NonNullable<Awaited<ReturnType<typeof surveySummary>>>;
 type Polls = Awaited<ReturnType<typeof occasionLive>>["polls"];
 
 function commandRow(
@@ -59,7 +58,7 @@ function commandRow(
 }
 
 function decisionRow(
-  checkIn: CheckIn,
+  checkIn: CheckInRow,
   decision: CheckInDecision,
   label: string,
   name: string | undefined,
@@ -125,7 +124,7 @@ function managementSection(
 
 function pendingSection(
   id: string,
-  { pending, people }: Pick<Console, "pending" | "people">,
+  { pending, people }: Pick<OccasionConsole, "pending" | "people">,
 ): MobileSection[] {
   if (!pending.length) return [];
   const [approve, reject] = tList("T-592");
@@ -157,7 +156,7 @@ function attendanceField(): MobileField {
 function registerSection(
   occasion: OccasionListRow,
   q: string,
-  found: Console["results"],
+  found: OccasionConsole["results"],
 ): MobileSection {
   const [title, register] = tList("T-598");
   const fields = occasion.kind === "ASSEMBLY" ? [attendanceField()] : [];
@@ -178,7 +177,7 @@ function registerSection(
 function scoresSection({
   scores,
   committeeNames,
-}: Pick<Console, "scores" | "committeeNames">): MobileSection {
+}: Pick<OccasionConsole, "scores" | "committeeNames">): MobileSection {
   const [, present, eligible, rate, smoothedRate] = tList("T-605");
   return {
     id: "scores",
@@ -260,7 +259,9 @@ function pollSection(id: string, polls: Polls): MobileSection {
   };
 }
 
-function answerLabel(type: Survey["questions"][number]["type"], value: string): string {
+type Question = OccasionSurveySummary["questions"][number];
+
+function answerLabel(type: Question["type"], value: string): string {
   if (type === "CHECKBOX") {
     const [yes, no] = tList("T-1058");
     return value === "true" ? yes : no;
@@ -271,7 +272,7 @@ function answerLabel(type: Survey["questions"][number]["type"], value: string): 
   return value === "5" ? `${high} ${value}` : value;
 }
 
-function questionLines(question: Survey["questions"][number]): string[] {
+function questionLines(question: Question): string[] {
   const { type, average, texts } = question;
   const counts = question.distribution.map((d) => `${answerLabel(type, d.value)} · ${d.count}`);
   if (type === "RATING")
@@ -279,7 +280,7 @@ function questionLines(question: Survey["questions"][number]): string[] {
   return counts.length ? counts : (texts ?? [t("T-1165", { n: SURVEY_TEXT_MIN })]);
 }
 
-function surveyRows(survey: Survey | null): MobileRow[] {
+function surveyRows(survey: OccasionSurveySummary | null): MobileRow[] {
   if (!survey) return [textRow("none", t("T-1166"))];
   const count = textRow(
     "count",
@@ -293,10 +294,10 @@ function surveyRows(survey: Survey | null): MobileRow[] {
   ];
 }
 
-type Registration = { check: CheckIn; name: string; cells: string[] };
+type Registration = { check: CheckInRow; name: string; cells: string[] };
 
 /** Cada registro con las celdas que van en la lista y en la hoja impresa. */
-function registrations(entries: Console["entries"]): Registration[] {
+function registrations(entries: OccasionConsole["entries"]): Registration[] {
   const statuses = tLabels("T-597", CHECK_IN_STATUSES);
   const sources = tLabels("T-596", CHECK_IN_SOURCES);
   return entries.map(({ checkIn: check, name = "", committees, excuse }) => ({
