@@ -18,6 +18,9 @@ import {
   galleryVariant,
 } from "./gallery-pure";
 
+/** La colección que abre Fotos, en la web y en la app. */
+export const CURRENT_COLLECTION = "dias-2026";
+
 // La ruta o página compone sesión y consentimiento. Estas lecturas solo proyectan lo publicado.
 
 function inPublishedAlbum(collectionId: string) {

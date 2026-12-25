@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { actorContext } from "@/app/_lib/actor";
 import {
   type ArticleRow,
+  CURRENT_COLLECTION,
   DOCUMENT_KINDS,
   type GalleryPhoto,
   getGalleryAlbum,
@@ -174,7 +175,7 @@ function photoRow(photo: GalleryPhoto): MobileRow {
   };
 }
 export async function galleryScreen(): Promise<MobileScreen> {
-  const collection = await getGalleryCollection("dias-2026");
+  const collection = await getGalleryCollection(CURRENT_COLLECTION);
   if (!collection)
     return {
       title: t("T-3270"),
@@ -220,7 +221,7 @@ export async function albumScreen(
   url: URL,
 ): Promise<MobileScreen | null> {
   const page = Number(url.searchParams.get("pagina") ?? "1");
-  const album = await getGalleryAlbum(collectionSlug, slug, { page, pageSize: 48 });
+  const album = await getGalleryAlbum(collectionSlug, slug, { page });
   if (!album) return null;
   const [prev, next] = tList("T-258");
   const base = `${photosPath}/${collectionSlug}/${slug}?pagina=`;
@@ -230,7 +231,7 @@ export async function albumScreen(
       collectionTitle: album.collectionTitle,
       count: album.photoCount,
       page: album.page,
-      pageSize: 48,
+      pageSize: album.pageSize,
     },
     subtitle: dots(album.caption, t("T-3282", { n: album.photoCount })),
     sections: [

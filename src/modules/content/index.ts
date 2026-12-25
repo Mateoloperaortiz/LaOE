@@ -48,7 +48,12 @@ export {
   imageAssetIds,
   parseArticlesJson,
 } from "./domain/documents-pure";
-export { getGalleryAlbum, getGalleryCollection, openGalleryPhoto } from "./domain/gallery";
+export {
+  CURRENT_COLLECTION,
+  getGalleryAlbum,
+  getGalleryCollection,
+  openGalleryPhoto,
+} from "./domain/gallery";
 export {
   configureGalleryCollectionAs,
   findGalleryPhotoForImportAs,
