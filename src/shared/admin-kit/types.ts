@@ -179,6 +179,13 @@ export function indexResources(resources: readonly AnyResource[]): Map<string, A
   return byKey;
 }
 
+/** Los campos y los filtros pueden ser una lista o una función que los lee de la base. */
+export async function resolveFields(resource: {
+  fields: FieldDefinition[] | (() => Promise<FieldDefinition[]>);
+}): Promise<FieldDefinition[]> {
+  return typeof resource.fields === "function" ? resource.fields() : resource.fields;
+}
+
 export async function resolveFilters(resource: AnyResource): Promise<FilterDefinition[]> {
   return typeof resource.filters === "function" ? resource.filters() : (resource.filters ?? []);
 }

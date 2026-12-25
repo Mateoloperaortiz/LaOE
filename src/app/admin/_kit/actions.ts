@@ -19,11 +19,11 @@ import {
   withLockedFormValues,
 } from "@/shared/admin-kit";
 import type { InlineState } from "@/shared/admin-kit/InlineEditCell";
+import { resolveFields } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { BATCH_LIMIT } from "./list-view";
 import { getResource } from "./registry";
-import { resourceFields } from "./resource-fields";
 
 // Acciones genéricas del admin kit: validan con Zod, exigen ADMIN (y step-up si el recurso lo pide) y
 // llaman a los comandos del módulo, con la IP del request en el actor para la auditoría (ADR-116).
@@ -69,7 +69,7 @@ export async function saveResourceAction(
     redirect("/admin");
   }
   const actor = await requireResourceActor(resource, returnTo);
-  const fields = await resourceFields(resource);
+  const fields = await resolveFields(resource);
   let submitted = formData;
   if (id) {
     const existing = await resource.get(id);
@@ -162,7 +162,7 @@ export async function inlineEditAction(
     redirect("/admin");
   }
   const actor = await requireResourceActor(resource, returnTo);
-  const fields = await resourceFields(resource);
+  const fields = await resolveFields(resource);
   const field = fields.find((item) => item.name === fieldName);
   const declared = Object.values(resource.inlineEdit ?? {}).includes(fieldName);
   if (!field || !declared || !isInlineField(field)) {

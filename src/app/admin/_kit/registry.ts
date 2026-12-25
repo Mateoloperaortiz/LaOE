@@ -42,9 +42,8 @@ import { termCodesById } from "@/modules/terms";
 import { termsResource } from "@/modules/terms/admin";
 import type { AnyResource } from "@/shared/admin-kit";
 import { namedOptions } from "@/shared/admin-kit/options";
-import { indexResources, type ResourceDefinition } from "@/shared/admin-kit/types";
+import { indexResources, type ResourceDefinition, resolveFields } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
-import { resourceFields } from "./resource-fields";
 
 async function committeeOptions() {
   return namedOptions(await listCommitteesForSelection());
@@ -55,7 +54,7 @@ async function committeeOptions() {
 const announcementsWithCommitteeResource = {
   ...announcementsResource,
   fields: async () => [
-    ...(await resourceFields(announcementsResource)),
+    ...(await resolveFields(announcementsResource)),
     {
       name: "committeeId",
       label: t("T-838"),
@@ -79,7 +78,7 @@ export const editionsWithRegistrationsResource = {
   ...editionsResource,
   fields: async () => {
     const [fields, options] = await Promise.all([
-      resourceFields(editionsResource),
+      resolveFields(editionsResource),
       committeeOptions(),
     ]);
     return fields.map((field) => (field.name === "committeeIds" ? { ...field, options } : field));
@@ -122,7 +121,7 @@ export const callsWithGroupResource = {
   ...callsResource,
   fields: async () => {
     const [fields, groups, termCode] = await Promise.all([
-      resourceFields(callsResource),
+      resolveFields(callsResource),
       listGroupOptions(),
       termCodesById(),
     ]);
