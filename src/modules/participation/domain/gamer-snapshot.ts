@@ -30,9 +30,6 @@ export const gamerSnapshotStats = z.object({
 export function storedGamerMetric(
   stats: z.infer<typeof gamerSnapshotStats>,
 ): GamerRankingMetric | null {
-  return stats.gamerRankingMetric !== undefined
-    ? stats.gamerRankingMetric
-    : stats.gamerPositions !== undefined
-      ? "PARTICIPATIONS"
-      : null;
+  if (stats.gamerRankingMetric !== undefined) return stats.gamerRankingMetric;
+  return stats.gamerPositions === undefined ? null : "PARTICIPATIONS";
 }

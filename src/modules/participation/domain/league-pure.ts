@@ -27,9 +27,8 @@ export function leagueTable<T extends LeagueRow>(rows: readonly T[]): T[] {
 }
 
 /**
- * La liga de cada persona para la semana siguiente. Entre quienes sumaron algo, los primeros
- * `LEAGUE_MOVE` suben y, de los que quedan, los últimos `LEAGUE_MOVE` bajan; en Diamante nadie sube y en
- * Bronce nadie baja. Una liga con pocos que sumaron prefiere subir a bajar.
+ * La liga de cada persona para la semana siguiente. En Diamante nadie sube y en Bronce nadie baja;
+ * una liga con pocos que sumaron prefiere subir a bajar.
  */
 export function nextTiers(rows: readonly LeagueRow[]): Map<string, LeagueTier> {
   const next = new Map<string, LeagueTier>();

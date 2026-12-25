@@ -30,16 +30,15 @@ import { getGamificationLaunch } from "./gamification-launch";
 import { legacyGamerKind } from "./ledger-classification";
 
 /**
- * Proyección del historial ya validado por cada juego. Usa el día de la partida, no el instante
- * de aprobación; Panal puede entregar tres premios, pero aporta una sola participación diaria.
- * Los créditos legados identificables conservan su fecha en Colombia y una reversión los excluye.
+ * Los créditos vivos de los juegos, con el día de la partida y no el del crédito. Los legados
+ * identificables conservan su fecha en Colombia y una reversión los excluye.
  */
-async function participationRows(
+function creditRows(
   exec: Executor,
   termId?: string,
   personId?: string,
 ): Promise<Array<GamerCredit & { termId: string }>> {
-  const rows = await exec
+  return exec
     .select({
       personId: pointEntry.personId,
       termId: pointEntry.termId,
@@ -65,7 +64,12 @@ async function participationRows(
         sql`not exists (select 1 from point_entry reversal where reversal.reversal_of_id = ${pointEntry.id})`,
       ),
     );
-  return rows;
+}
+
+function participationsOf(credits: readonly GamerCredit[]): GamerParticipation[] {
+  return uniqueGamerParticipations(
+    credits.map(({ personId, day, game }) => ({ personId, day, game })),
+  );
 }
 
 export async function loadGamerParticipations(
@@ -73,29 +77,33 @@ export async function loadGamerParticipations(
   exec: Executor = getDb(),
   personId?: string,
 ): Promise<GamerParticipation[]> {
-  return uniqueGamerParticipations(
-    (await participationRows(exec, termId, personId)).map(({ personId, day, game }) => ({
-      personId,
-      day,
-      game,
-    })),
-  );
+  return participationsOf(await creditRows(exec, termId, personId));
 }
 
 /** Historia propia, sin nombres ni puestos de otras personas, para Mis datos y Persona 360. */
 export async function listGamerHistoryFor(
   personId: string,
 ): Promise<Array<{ termId: string; day: string; game: GamerGame }>> {
-  const rows = await participationRows(getDb(), undefined, personId);
+  const rows = await creditRows(getDb(), undefined, personId);
   const unique = new Map<string, { termId: string; day: string; game: GamerGame }>();
-  for (const row of rows)
-    unique.set(`${row.termId}:${row.day}:${row.game}`, {
-      termId: row.termId,
-      day: row.day,
-      game: row.game,
-    });
+  for (const { termId, day, game } of rows)
+    unique.set(`${termId}:${day}:${game}`, { termId, day, game });
   return [...unique.values()].sort(
     (a, b) => a.day.localeCompare(b.day) || a.game.localeCompare(b.game),
+  );
+}
+
+function rankMembers(
+  members: readonly ActiveMemberRef[],
+  credits: readonly GamerCredit[],
+): GamerStanding[] {
+  return rankGamer(
+    members.map(({ personId, fullName, anonymized }) => ({
+      personId,
+      name: fullName.trim(),
+      anonymized,
+    })),
+    credits,
   );
 }
 
@@ -105,76 +113,70 @@ export async function rankGamerFromMembers(
   termId: string,
   members: readonly ActiveMemberRef[],
 ): Promise<GamerStanding[]> {
-  return rankGamer(
-    members.map((member) => ({
-      personId: member.personId,
-      name: member.fullName.trim(),
-      anonymized: member.anonymized,
-    })),
-    await participationRows(exec, termId),
-  );
+  return rankMembers(members, await creditRows(exec, termId));
+}
+
+interface GamerSeason {
+  ranking: GamerStanding[];
+  positions: Array<{
+    personId: string;
+    rank: number;
+    points: number | null;
+    participations?: number | undefined;
+    activeDays?: number | undefined;
+  }>;
+  totalPlayers: number;
+  rankingMetric: GamerRankingMetric | null;
+}
+
+/** La clasificación que guardó el cierre; sin ella, o de antes de esta competencia, va vacía. */
+async function frozenSeason(termId: string): Promise<GamerSeason> {
+  const empty = { ranking: [], positions: [], totalPlayers: 0, rankingMetric: null };
+  const [frozen] = await getDb()
+    .select({ topGamer: termStanding.topGamer, stats: termStanding.stats })
+    .from(termStanding)
+    .where(eq(termStanding.termId, termId));
+  if (!frozen) return empty;
+  const stats = gamerSnapshotStats.parse(frozen.stats);
+  const rankingMetric = storedGamerMetric(stats);
+  if (!rankingMetric) return empty;
+  const ranking = z
+    .array(standingGamer)
+    .parse(frozen.topGamer)
+    .map((row) => ({
+      ...row,
+      points: rankingMetric === "POINTS" ? row.points : null,
+      anonymized: false,
+    }));
+  return {
+    ranking,
+    positions:
+      stats.gamerPositions ??
+      ranking.map(({ personId, rank, points }) => ({ personId, rank, points })),
+    totalPlayers: stats.gamerPlayers ?? ranking.length,
+    rankingMetric,
+  };
 }
 
 const seasonForRender = cache(async (termId: string) => {
   const [members, credits, term, launch] = await Promise.all([
     listActiveMemberRefs(true),
-    participationRows(getDb(), termId),
+    creditRows(getDb(), termId),
     getTerm(termId),
     getGamificationLaunch(),
   ]);
-  const participations = uniqueGamerParticipations(
-    credits.map(({ personId, day, game }) => ({ personId, day, game })),
-  );
-  let ranking = term?.pointsClosedAt
-    ? []
-    : rankGamer(
-        members.map((member) => ({
-          personId: member.personId,
-          name: member.fullName.trim(),
-          anonymized: member.anonymized,
-        })),
-        credits,
-      );
-  let rankingMetric: GamerRankingMetric | null = term?.pointsClosedAt ? null : "POINTS";
-  let positions: Array<{
-    personId: string;
-    rank: number;
-    points: number | null;
-    participations?: number;
-    activeDays?: number;
-  }> = ranking.map((row) => ({
-    personId: row.personId,
-    rank: row.rank,
-    points: row.points,
-    participations: row.participations,
-    activeDays: row.activeDays,
-  }));
-  let totalPlayers = ranking.length;
+  const participations = participationsOf(credits);
   if (term?.pointsClosedAt) {
-    const [frozen] = await getDb()
-      .select({ topGamer: termStanding.topGamer, stats: termStanding.stats })
-      .from(termStanding)
-      .where(eq(termStanding.termId, termId));
-    if (frozen) {
-      const stats = gamerSnapshotStats.parse(frozen.stats);
-      rankingMetric = storedGamerMetric(stats);
-      if (rankingMetric) {
-        ranking = z
-          .array(standingGamer)
-          .parse(frozen.topGamer)
-          .map((row) => ({
-            ...row,
-            points: rankingMetric === "POINTS" ? row.points : null,
-            anonymized: false,
-          }));
-        positions =
-          stats.gamerPositions ??
-          ranking.map((row) => ({ personId: row.personId, rank: row.rank, points: row.points }));
-        totalPlayers = stats.gamerPlayers ?? ranking.length;
-      }
-    }
+    return { ...(await frozenSeason(termId)), participations, credits, term, launch };
   }
-  return { ranking, positions, totalPlayers, participations, credits, rankingMetric, term, launch };
+  const ranking = rankMembers(members, credits);
+  const live: GamerSeason = {
+    ranking,
+    positions: ranking,
+    totalPlayers: ranking.length,
+    rankingMetric: "POINTS",
+  };
+  return { ...live, participations, credits, term, launch };
 });
 
 /** Misma privacidad de GH Points: diez personas y el puesto propio por otra lectura. */
@@ -185,32 +187,26 @@ export async function getGamerLeaderboard(termId: string): Promise<GamerStanding
 export async function getGamerProfile(personId: string, termId: string): Promise<GamerProfile> {
   const { positions, totalPlayers, participations, credits, rankingMetric, term, launch } =
     await seasonForRender(termId);
-  const effectiveNow = term?.pointsClosedAt ?? new Date();
+  const closedAt = term?.pointsClosedAt;
+  const effectiveNow = closedAt ?? new Date();
   const today = todayKey(effectiveNow);
   const mine = participations.filter((row) => row.personId === personId);
-  const frozen = term?.pointsClosedAt
-    ? positions.find((row) => row.personId === personId)
-    : undefined;
+  const position = positions.find((row) => row.personId === personId);
+  const frozen = closedAt ? position : undefined;
+  const points = closedAt
+    ? (frozen?.points ?? null)
+    : credits.filter((row) => row.personId === personId).reduce((sum, row) => sum + row.points, 0);
   return {
     launched: Boolean(
       term?.gamePointsSeparated && launch.launchedAt && new Date(launch.launchedAt) <= effectiveNow,
     ),
-    points:
-      rankingMetric !== "POINTS"
-        ? null
-        : term?.pointsClosedAt
-          ? (frozen?.points ?? null)
-          : credits
-              .filter((row) => row.personId === personId)
-              .reduce((sum, row) => sum + row.points, 0),
+    points: rankingMetric === "POINTS" ? points : null,
     rankingMetric,
     participations: frozen?.participations ?? mine.length,
     activeDays: frozen?.activeDays ?? new Set(mine.map((row) => row.day)).size,
-    rank: positions.find((row) => row.personId === personId)?.rank ?? null,
+    rank: position?.rank ?? null,
     totalPlayers,
-    todayGames: term?.pointsClosedAt
-      ? []
-      : mine.filter((row) => row.day === today).map((row) => row.game),
+    todayGames: closedAt ? [] : mine.filter((row) => row.day === today).map((row) => row.game),
     ...gamerStreak(
       mine.map((row) => row.day),
       term?.startsOn ?? today,
