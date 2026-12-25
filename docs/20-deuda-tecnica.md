@@ -818,6 +818,51 @@ Lo que movió el ciclo 16: lo que dejó la revisión del ciclo 15 y tres redes c
 
 Lo que movió el ciclo 17: la primera mitad de las filas que ya no esperaban nada ([#350](https://github.com/Mateoloperaortiz/LaOE/issues/350)): reglas del dominio escritas dos veces, lo que le quedaba al registro y arreglos de las pruebas. La causal de la baja de quien sale de la OE y el motivo que muestra la ficha salen de una sola regla; el Desglose de permanencia y la mesa de cumplimiento cuentan las asambleas con las funciones de `participation`; y el saneo de errores sale de `log.ts` a `src/shared/lib/error-sanitizer.ts`, con lo que `log.ts` pasa de 894 a 329 líneas. Ninguna pantalla muestra otra cosa. Es el primer ciclo de la cola que resuelve tantas filas como abre: siete y siete. En las medidas: los archivos de más de mil líneas bajan de 7 a 6, porque el lector de las posiciones volvió a quedar bajo las mil; `as unknown as` sube de 4 a 5, por la lectura de un campo de un error en el saneo; y `throw new Error(` sube de 139 a 140, por la guarda de la lectura de las decisiones. En `src` cambian 15 archivos, con 909 líneas agregadas y 520 quitadas.
 
+### Tras la limpieza general · 2026-12-25 · `refactor/deslop`
+
+| Métrica | Valor |
+| --- | --- |
+| Archivos y líneas en `src` (sin el catálogo de textos) | 1679 · 183550 |
+| Líneas en `src/app` · `src/modules` | 69794 · 100838 |
+| Funciones de más de 100 · 200 · 300 líneas (`src` y `scripts`) | 32 · 0 · 0 |
+| Funciones con complejidad mayor a 30 | 1 |
+| Archivos de más de 500 · 1000 líneas | 27 · 1 |
+| Exports de `participation` · `people` · `crm` (`index.ts`) | 282 · 282 · 125 |
+| Exports de los `index.ts` de los módulos: todos · sin consumidor de producción fuera del módulo · de esos, los que importa alguna prueba | 1563 · 85 · 56 |
+| Nombres de función de nivel superior declarados en 2 o más archivos de `src` | 168 |
+| `as unknown as` en `src` | 5 |
+| `tList(` · accesos posicionales `[n] ?? ""` en `src` | 1226 · 18 |
+| Componentes cliente · los que importan `@/shared/copy` | 133 · 0 |
+| `throw new Error(` en `src` | 73 |
+| `getDb()` en `src/modules` | 664 |
+| Eventos de dominio: en el catálogo · todavía emitidos como cadena suelta | 81 · 0 |
+| Elementos crudos en `src` (input · select · table · button) | 327 · 72 · 43 · 203 |
+| Tablas del esquema nombradas en el vaciado de pruebas (`tests/integration/db.ts`) | 6 |
+| Insert sueltos, `.insert(` · `insert into`: en `tests/integration` sin la fábrica · en `tests/e2e` | 53 · 20 · 2 · 1 |
+| Pruebas que nombran una simultaneidad en el título sin `warmPool` ni `helpers/locks` en su archivo · archivos | 3 · 3 |
+| Etiquetas por `indexOf` · recorridos por índice · índice en constante · pares `zip` (`src`) | 0 · 3 · 3 · 1 |
+| Otras lecturas por posición de una lista del catálogo: constante de posiciones · subíndice calculado · `Record` de `tLabels` leído con un número | 1 · 14 · 0 |
+
+Lo que movió la limpieza ([ADR-224](adr/ADR-224-un-solo-lugar-para-cada-cosa.md)): no abrió un ciclo ni tomó filas de esta libreta; al terminar, un lector y un revisor compararon con el código las 195 filas que se podían haber movido. Ocho quedan resueltas: cuatro por la limpieza (DT-029, DT-045, DT-278 y DT-356) y cuatro que ya lo estaban sin que nadie las marcara (DT-053, DT-128, DT-323 y DT-364). Treinta avanzaron y dicen qué les falta. En sesenta y siete cambiaron los nombres de los archivos o las funciones que citan. Se suma DT-409. Los errores que aparecieron en el camino no están en esta libreta: el dueño los tiene en un informe aparte.
+
+Los nombres de función declarados en dos o más archivos subieron de 134 a 168 y los componentes cliente de 112 a 133, contra la foto del 25 de diciembre: son las piezas en que se partieron las pantallas grandes.
+
+Estado de la libreta el 2026-12-25, 409 filas:
+
+| Prioridad | Resueltos | Diferidos | Aceptados | No eran deuda |
+| --- | --- | --- | --- | --- |
+| Corrección | 69 | 70 | 1 | 0 |
+| Seguridad | 38 | 22 | 3 | 0 |
+| Privacidad | 5 | 1 | 0 | 0 |
+| Integridad | 12 | 24 | 2 | 2 |
+| Simplicidad | 9 | 7 | 0 | 0 |
+| Mantenibilidad | 30 | 45 | 2 | 0 |
+| Testabilidad | 26 | 5 | 1 | 0 |
+| Observabilidad | 13 | 9 | 0 | 0 |
+| Rendimiento | 6 | 4 | 0 | 0 |
+| Sin prioridad | 0 | 0 | 0 | 3 |
+| **Total** | **208** | **187** | **9** | **5** |
+
 ### Cierre del refactor · 2026-10-09
 
 Todo hallazgo quedó en uno de los cuatro estados finales. Las cifras están al día tras el ciclo 17 (2026-10-13). Son 408.
