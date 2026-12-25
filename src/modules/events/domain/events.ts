@@ -1,4 +1,4 @@
-import { and, asc, count, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, getTableColumns, ilike, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -61,17 +61,7 @@ export async function listEvents(
   const [rows, [total]] = await Promise.all([
     db
       .select({
-        id: event.id,
-        slug: event.slug,
-        name: event.name,
-        summary: event.summary,
-        description: event.description,
-        audience: event.audience,
-        publicationStatus: event.publicationStatus,
-        coverAssetId: event.coverAssetId,
-        sortOrder: event.sortOrder,
-        createdAt: event.createdAt,
-        updatedAt: event.updatedAt,
+        ...getTableColumns(event),
         editionCount,
       })
       .from(event)

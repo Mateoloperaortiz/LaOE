@@ -1,46 +1,27 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
-import { BudgetLinesTable } from "@/app/admin/_kit/BudgetLinesTable";
 import {
-  APPROVERS,
-  approvalStatusLabel,
+  type BudgetSummary,
   budgetKindLabel,
   budgetStatusLabel,
   getBudgetSummary,
-  LATE_BUDGET_SANCTION_PERCENT,
 } from "@/modules/finance";
 import { requireAdminActor } from "@/modules/identity";
-import { APPOINTMENT_KINDS } from "@/modules/people";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
-import { t, tLabels, tList } from "@/shared/copy";
-import { formatDate, formatDateTime, todayKey } from "@/shared/lib/dates";
+import { t, tList } from "@/shared/copy";
 import { formatExactMoney } from "@/shared/lib/money";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { FinancialApprovals } from "../../_kit/FinancialApprovals";
-import {
-  approveAction,
-  closeAction,
-  openAction,
-  requestBudgetApprovalAction,
-  sanctionAction,
-  setLinesAction,
-} from "./actions";
+import { Approvals, Sanction } from "./_ui/Decisions";
+import { civil } from "./_ui/format";
+import { Lines } from "./_ui/Lines";
+import { EventApprovals, Movements, Prerequests } from "./_ui/Records";
 
 // Detalle de un presupuesto (ADR-059, ADR-060): rubros, aprobaciones, apertura y cierre, sanción,
 // presolicitudes, avales (la Presidencia decide) y movimientos. ADMIN anota la aprobación de
 // Desarrollo Estudiantil y pide el aval de la VP Financiera, que lo decide en su Mesa (ADR-208).
 
 const ID = /^[a-z0-9-]{10,40}$/;
-const BLANK_LINES = 3;
-
-function civil(key: string): string {
-  return formatDate(new Date(`${key}T12:00:00Z`));
-}
 
 export async function generateMetadata({
   params,
@@ -55,6 +36,41 @@ export async function generateMetadata({
   };
 }
 
+function Header({ budget, totals }: Pick<BudgetSummary, "budget" | "totals">) {
+  return (
+    <header className="flex flex-col gap-2">
+      <Link href="/admin/presupuestos" className="text-sm underline">
+        {tList("T-2200")[0]}
+      </Link>
+      <h1 className="text-display-lg">
+        {budget.committeeName} · {budget.year} ·{" "}
+        {budget.kind === "EXTRAORDINARY"
+          ? t("T-2309", { actividad: budget.title })
+          : budgetKindLabel(budget.kind)}
+      </h1>
+      <p className="flex flex-wrap items-center gap-2 text-sm">
+        <Insignia fondo={budget.status === "OPEN" ? "azul" : "paper"}>
+          {budgetStatusLabel(budget.status)}
+        </Insignia>
+        <span>
+          {t("T-2310", {
+            asignado: formatExactMoney(totals.assigned),
+            gastado: formatExactMoney(totals.spent),
+            comprometido: formatExactMoney(totals.committed),
+            disponible: formatExactMoney(totals.available),
+          })}
+        </span>
+        {budget.submittedOn ? (
+          <span className="text-tinta-suave">
+            · {tList("T-2288")[2]}: {civil(budget.submittedOn)}
+          </span>
+        ) : null}
+      </p>
+      {budget.notes ? <p className="max-w-prose text-sm text-tinta-suave">{budget.notes}</p> : null}
+    </header>
+  );
+}
+
 export default async function Page({
   params,
   searchParams,
@@ -67,320 +83,26 @@ export default async function Page({
   await requireAdminActor(`/admin/presupuestos/${id}`);
   const search: SearchParams = await searchParams;
   const error = single(search.error);
-  const guardado = single(search.guardado) === "1";
-  const { budget, lines, rawLines, totals, prerequests, approvals, expenses, transfers } = summary;
-  const [plural] = tList("T-2200");
-  const [nombre, asignadoCampo, orden] = tList("T-2203");
-  const [aprobaciones, sancionTitulo, presolicitudes, avales, movimientos] = tList("T-2302");
-  const [registrarAprobacion, abrir, cerrar, aplicarSancion, guardarRubros] = tList("T-2303");
-  const aprobadores = tLabels("T-2304", APPROVERS);
-  const [sinMovimientos, sinPresolicitudes, sinAvales] = tList("T-2311");
-  const [quienAprueba, fecha, porcentaje, motivo] = tList("T-2312");
-  // El aval de evento lo decide la Presidencia por su cargo (ADR-195), no esta página.
-  const loDecide = tList("T-5086")[3].replace(
-    "{cargo}",
-    tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT,
-  );
-  const [, , presentadoEl, aprobDE, aprobVP, sancionCampo, motivoSancion] = tList("T-2288");
-  const editable = budget.status !== "CLOSED";
-  const rows = [...rawLines, ...Array.from({ length: BLANK_LINES }, () => null)];
 
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-2">
-        <Link href="/admin/presupuestos" className="text-sm underline">
-          {plural}
-        </Link>
-        <h1 className="text-display-lg">
-          {budget.committeeName} · {budget.year} ·{" "}
-          {budget.kind === "EXTRAORDINARY"
-            ? t("T-2309", { actividad: budget.title })
-            : budgetKindLabel(budget.kind)}
-        </h1>
-        <p className="flex flex-wrap items-center gap-2 text-sm">
-          <Insignia fondo={budget.status === "OPEN" ? "azul" : "paper"}>
-            {budgetStatusLabel(budget.status)}
-          </Insignia>
-          <span>
-            {t("T-2310", {
-              asignado: formatExactMoney(totals.assigned),
-              gastado: formatExactMoney(totals.spent),
-              comprometido: formatExactMoney(totals.committed),
-              disponible: formatExactMoney(totals.available),
-            })}
-          </span>
-          {budget.submittedOn ? (
-            <span className="text-tinta-suave">
-              · {presentadoEl}: {civil(budget.submittedOn)}
-            </span>
-          ) : null}
-        </p>
-        {budget.notes ? (
-          <p className="max-w-prose text-sm text-tinta-suave">{budget.notes}</p>
-        ) : null}
-      </header>
+      <Header budget={summary.budget} totals={summary.totals} />
       {error ? (
         <p role="alert" className="rounded-xl border-2 border-oe-orange px-4 py-2 text-sm">
           {error === "T-260" ? t("T-260") : error}
         </p>
       ) : null}
-      {guardado ? (
+      {single(search.guardado) === "1" ? (
         <output className="block rounded-xl border-2 border-borde px-4 py-2 text-sm">
           {t("T-2308")}
         </output>
       ) : null}
-
-      <section aria-labelledby="rubros" className="flex flex-col gap-3">
-        <h2 id="rubros" className="text-display-md">
-          {tList("T-2190")[1]}
-        </h2>
-        <BudgetLinesTable label={tList("T-2190")[1]} lines={lines} />
-        {budget.status === "OPEN" ? (
-          <p className="max-w-prose text-sm text-tinta-suave">{t("T-5164")}</p>
-        ) : null}
-        {editable ? (
-          <ActionForm action={setLinesAction} className="flex flex-col gap-3">
-            <AdminFormBody>
-              <input type="hidden" name="budgetId" value={budget.id} />
-              <div className="grid gap-2">
-                {rows.map((line, index) => (
-                  <div key={line?.id ?? `nueva-${index}`} className="grid gap-2 sm:grid-cols-3">
-                    <input type="hidden" name={`line-${index}-id`} value={line?.id ?? ""} />
-                    <label className="flex flex-col gap-1 text-xs" htmlFor={`line-${index}-name`}>
-                      {nombre}
-                      <input
-                        id={`line-${index}-name`}
-                        name={`line-${index}-name`}
-                        defaultValue={line?.name ?? ""}
-                        className={inputClass}
-                      />
-                    </label>
-                    <label
-                      className="flex flex-col gap-1 text-xs"
-                      htmlFor={`line-${index}-assigned`}
-                    >
-                      {asignadoCampo}
-                      <input
-                        id={`line-${index}-assigned`}
-                        name={`line-${index}-assigned`}
-                        type="number"
-                        min={0}
-                        step="0.01"
-                        defaultValue={line ? String(line.assigned) : ""}
-                        className={inputClass}
-                      />
-                    </label>
-                    <label
-                      className="flex flex-col gap-1 text-xs"
-                      htmlFor={`line-${index}-sortOrder`}
-                    >
-                      {orden}
-                      <input
-                        id={`line-${index}-sortOrder`}
-                        name={`line-${index}-sortOrder`}
-                        type="number"
-                        min={0}
-                        defaultValue={line ? String(line.sortOrder) : String(index)}
-                        className={inputClass}
-                      />
-                    </label>
-                  </div>
-                ))}
-              </div>
-              <AdminSubmitButton type="submit" className="boton-secundario self-start">
-                {guardarRubros}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
-        ) : null}
-      </section>
-
-      <section aria-labelledby="aprobaciones" className="flex flex-col gap-3">
-        <h2 id="aprobaciones" className="text-display-md">
-          {aprobaciones}
-        </h2>
-        <p className="max-w-prose text-sm text-tinta-suave">{t("T-2305")}</p>
-        <p className="max-w-prose text-sm text-tinta-suave">{t("T-5217")}</p>
-        <p className="text-sm">
-          {aprobDE}:{" "}
-          {budget.studentDevelopmentApprovedOn ? civil(budget.studentDevelopmentApprovedOn) : "—"} ·{" "}
-          {aprobVP}: {budget.vpFinanceApprovedOn ? civil(budget.vpFinanceApprovedOn) : "—"}
-        </p>
-        <FinancialApprovals
-          budget={budget}
-          history={summary.financialApprovals}
-          action={requestBudgetApprovalAction}
-        />
-        {editable ? (
-          <div className="flex flex-wrap items-end gap-4">
-            <ActionForm action={approveAction} className="flex flex-wrap items-end gap-3">
-              <AdminFormBody>
-                <input type="hidden" name="budgetId" value={budget.id} />
-                <Campo id="aprobacion-approver" label={quienAprueba}>
-                  <select id="aprobacion-approver" name="approver" required className={inputClass}>
-                    {APPROVERS.filter((code) => code === "STUDENT_DEVELOPMENT").map((code) => (
-                      <option key={code} value={code}>
-                        {aprobadores[code] ?? code}
-                      </option>
-                    ))}
-                  </select>
-                </Campo>
-                <Campo id="aprobacion-on" label={fecha}>
-                  <input
-                    id="aprobacion-on"
-                    name="on"
-                    type="date"
-                    required
-                    defaultValue={todayKey()}
-                    className={inputClass}
-                  />
-                </Campo>
-                <AdminSubmitButton type="submit" className="boton-secundario">
-                  {registrarAprobacion}
-                </AdminSubmitButton>
-              </AdminFormBody>
-            </ActionForm>
-            {budget.status === "DRAFT" ? (
-              <ActionForm action={openAction}>
-                <AdminFormBody>
-                  <input type="hidden" name="budgetId" value={budget.id} />
-                  <AdminSubmitButton type="submit" className="boton-primario">
-                    {abrir}
-                  </AdminSubmitButton>
-                </AdminFormBody>
-              </ActionForm>
-            ) : (
-              <ActionForm action={closeAction}>
-                <AdminFormBody>
-                  <input type="hidden" name="budgetId" value={budget.id} />
-                  <AdminSubmitButton type="submit" className="boton-secundario">
-                    {cerrar}
-                  </AdminSubmitButton>
-                </AdminFormBody>
-              </ActionForm>
-            )}
-          </div>
-        ) : null}
-      </section>
-
-      <section aria-labelledby="sancion" className="flex flex-col gap-3">
-        <h2 id="sancion" className="text-display-md">
-          {sancionTitulo}
-        </h2>
-        <p className="max-w-prose text-sm text-tinta-suave">{t("T-2306")}</p>
-        <p className="text-sm">
-          {sancionCampo}: {budget.sanctionPercent} %
-          {budget.sanctionReason ? ` · ${motivoSancion}: ${budget.sanctionReason}` : ""}
-        </p>
-        {editable ? (
-          <ActionForm action={sanctionAction} className="flex flex-wrap items-end gap-3">
-            <AdminFormBody>
-              <input type="hidden" name="budgetId" value={budget.id} />
-              <Campo id="sancion-percent" label={porcentaje}>
-                <input
-                  id="sancion-percent"
-                  name="percent"
-                  type="number"
-                  min={0}
-                  max={100}
-                  step="0.01"
-                  defaultValue={String(budget.sanctionPercent || LATE_BUDGET_SANCTION_PERCENT)}
-                  className={inputClass}
-                />
-              </Campo>
-              <Campo id="sancion-reason" label={motivo}>
-                <input id="sancion-reason" name="reason" required className={inputClass} />
-              </Campo>
-              <AdminSubmitButton type="submit" className="boton-secundario">
-                {aplicarSancion}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
-        ) : null}
-      </section>
-
-      <section aria-labelledby="presolicitudes" className="flex flex-col gap-3">
-        <h2 id="presolicitudes" className="text-display-md">
-          {presolicitudes}
-        </h2>
-        {prerequests.length === 0 ? (
-          <p className="text-sm text-tinta-suave">{sinPresolicitudes}</p>
-        ) : (
-          <ul className="flex list-none flex-col gap-1 p-0 text-sm">
-            {prerequests.map((item) => (
-              <li key={item.id}>
-                {item.month} · {civil(item.submittedOn)}
-                {item.notes ? ` · ${item.notes}` : ""}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="avales" className="flex flex-col gap-3">
-        <h2 id="avales" className="text-display-md">
-          {avales}
-        </h2>
-        <p className="max-w-prose text-sm text-tinta-suave">{t("T-2301")}</p>
-        {approvals.length === 0 ? (
-          <p className="text-sm text-tinta-suave">{sinAvales}</p>
-        ) : (
-          <ul className="flex list-none flex-col gap-3 p-0 text-sm">
-            {approvals.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde p-3"
-              >
-                <p>
-                  <span className="font-semibold">{item.title}</span> · {civil(item.eventOn)}{" "}
-                  <Insignia
-                    fondo={
-                      item.status === "APPROVED"
-                        ? "azul"
-                        : item.status === "REJECTED"
-                          ? "naranja"
-                          : "paper"
-                    }
-                  >
-                    {approvalStatusLabel(item.status)}
-                  </Insignia>
-                  <span className="text-tinta-suave"> · {formatDateTime(item.requestedAt)}</span>
-                </p>
-                {item.description ? <p className="text-tinta-suave">{item.description}</p> : null}
-                {item.decisionNote ? <p>{item.decisionNote}</p> : null}
-                {item.status === "PENDING" ? <p className="text-tinta-suave">{loDecide}</p> : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="movimientos" className="flex flex-col gap-3">
-        <h2 id="movimientos" className="text-display-md">
-          {movimientos}
-        </h2>
-        {expenses.length === 0 && transfers.length === 0 ? (
-          <p className="text-sm text-tinta-suave">{sinMovimientos}</p>
-        ) : (
-          <ul className="flex list-none flex-col gap-1 p-0 text-sm">
-            {expenses.map((item) => (
-              <li key={item.id}>
-                {civil(item.spentOn)} · {item.lineName} · {formatExactMoney(item.amount)} ·{" "}
-                {item.description}
-                {item.supplier ? ` · ${item.supplier}` : ""}
-                {item.approvalTitle ? ` · ${item.approvalTitle}` : ""}
-              </li>
-            ))}
-            {transfers.map((item) => (
-              <li key={item.id}>
-                {formatDateTime(item.createdAt)} · {item.fromLineName} → {item.toLineName} ·{" "}
-                {formatExactMoney(item.amount)} · {item.reason}
-                {item.approvalTitle ? ` · ${item.approvalTitle}` : ""}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <Lines summary={summary} />
+      <Approvals summary={summary} />
+      <Sanction budget={summary.budget} />
+      <Prerequests prerequests={summary.prerequests} />
+      <EventApprovals approvals={summary.approvals} />
+      <Movements summary={summary} />
     </div>
   );
 }

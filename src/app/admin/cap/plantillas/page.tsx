@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
-import { single } from "@/app/_lib/search";
+import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
 import { currentSeatAuthority, listMacroeventRoles } from "@/modules/people";
 import { FOLLOW_UP_KINDS, roleQuestions, templateQuestions } from "@/modules/permanence";
 import { tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { Banner } from "@/shared/ui/Banner";
 import { Button } from "@/shared/ui/Button";
 import { Field, TextArea } from "@/shared/ui/Field";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
@@ -18,6 +17,41 @@ import { saveTemplateAction } from "../actions";
 const [titulo] = tList("T-5134");
 export const metadata: Metadata = { title: titulo };
 
+function TemplateForm({
+  id,
+  title,
+  target,
+  questions,
+  minRows,
+}: {
+  id: string;
+  title: string;
+  target: { kind: (typeof FOLLOW_UP_KINDS)[number]; roleCode?: string };
+  questions: string[];
+  minRows: number;
+}) {
+  const [, , unaPorLinea, guardar] = tList("T-5134");
+  return (
+    <form action={saveTemplateAction} className="flex flex-col gap-3">
+      <h2 className="text-display-md">{title}</h2>
+      {Object.entries(target).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      <Field id={id} label={`${title}: ${unaPorLinea}`}>
+        <TextArea
+          id={id}
+          name="questions"
+          rows={Math.max(minRows, questions.length + 1)}
+          defaultValue={questions.join("\n")}
+        />
+      </Field>
+      <Button type="submit" variant="secundaria" area="operacion" className="self-start">
+        {guardar}
+      </Button>
+    </form>
+  );
+}
+
 export default async function Page({ searchParams }: PageProps<"/admin/cap/plantillas">) {
   const roles = await requireAdminAreaRoles("/admin/cap/plantillas");
   if ((await currentSeatAuthority(roles.actor.personId, "PRESIDENT")) !== "HOLDER") {
@@ -28,17 +62,16 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap/plant
     FOLLOW_UP_KINDS.map(async (kind) => ({ kind, questions: await templateQuestions(kind) })),
   );
   // El empalme lleva, además de las generales, las preguntas propias de cada cargo de la mesa.
-  const roles2 = await listMacroeventRoles();
+  const macroeventRoles = await listMacroeventRoles();
   const byRole = await Promise.all(
-    roles2.map(async (role) => ({
+    macroeventRoles.map(async (role) => ({
       ...role,
       questions: await roleQuestions("EDITION_HANDOVER", role.code),
     })),
   );
   const kinds = tLabels("T-5123", FOLLOW_UP_KINDS);
-  const [heading, intro, unaPorLinea, guardar] = tList("T-5134");
+  const [heading, intro] = tList("T-5134");
   const [, , , , , , volver] = tList("T-5130");
-  const error = single(query.error);
 
   return (
     <div className="flex flex-col gap-6">
@@ -46,49 +79,27 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap/plant
       <p className="text-sm">
         <Link href="/admin/cap">{volver}</Link>
       </p>
-      {error ? (
-        <Banner tone="error" title={error} />
-      ) : single(query.guardado) === "1" ? (
-        <Banner tone="exito" title={tList("T-4302")[0]} />
-      ) : null}
+      <ResultBanner query={query} />
       <div className="grid gap-6 lg:grid-cols-2">
         {templates.map(({ kind, questions }) => (
-          <form key={kind} action={saveTemplateAction} className="flex flex-col gap-3">
-            <h2 className="text-display-md">{kinds[kind] ?? kind}</h2>
-            <input type="hidden" name="kind" value={kind} />
-            <Field id={`plantilla-${kind}`} label={`${kinds[kind] ?? kind}: ${unaPorLinea}`}>
-              <TextArea
-                id={`plantilla-${kind}`}
-                name="questions"
-                rows={Math.max(4, questions.length + 1)}
-                defaultValue={questions.join("\n")}
-              />
-            </Field>
-            <Button type="submit" variant="secundaria" area="operacion" className="self-start">
-              {guardar}
-            </Button>
-          </form>
+          <TemplateForm
+            key={kind}
+            id={`plantilla-${kind}`}
+            title={kinds[kind] ?? kind}
+            target={{ kind }}
+            questions={questions}
+            minRows={4}
+          />
         ))}
         {byRole.map((role) => (
-          <form key={role.code} action={saveTemplateAction} className="flex flex-col gap-3">
-            <h2 className="text-display-md">{`${kinds.EDITION_HANDOVER ?? ""} · ${role.label}`}</h2>
-            <input type="hidden" name="kind" value="EDITION_HANDOVER" />
-            <input type="hidden" name="roleCode" value={role.code} />
-            <Field
-              id={`plantilla-cargo-${role.code}`}
-              label={`${kinds.EDITION_HANDOVER ?? ""} · ${role.label}: ${unaPorLinea}`}
-            >
-              <TextArea
-                id={`plantilla-cargo-${role.code}`}
-                name="questions"
-                rows={Math.max(3, role.questions.length + 1)}
-                defaultValue={role.questions.join("\n")}
-              />
-            </Field>
-            <Button type="submit" variant="secundaria" area="operacion" className="self-start">
-              {guardar}
-            </Button>
-          </form>
+          <TemplateForm
+            key={role.code}
+            id={`plantilla-cargo-${role.code}`}
+            title={`${kinds.EDITION_HANDOVER ?? ""} · ${role.label}`}
+            target={{ kind: "EDITION_HANDOVER", roleCode: role.code }}
+            questions={role.questions}
+            minRows={3}
+          />
         ))}
       </div>
     </div>

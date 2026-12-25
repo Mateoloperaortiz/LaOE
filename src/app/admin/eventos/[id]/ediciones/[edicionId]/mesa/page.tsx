@@ -20,17 +20,138 @@ import { addDirectorAction, removeDirectorAction } from "./actions";
 
 const ID = /^[a-z0-9-]{10,40}$/;
 
-/** Los errores llegan como el código T-260 (validación) o como el texto del dominio. */
-function errorText(value: string): string {
-  return value === "T-260" ? t("T-260") : value;
-}
-
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/eventos/[id]/ediciones/[edicionId]/mesa">): Promise<Metadata> {
   const { edicionId } = await params;
   const edicion = ID.test(edicionId) ? await getEdition(edicionId) : null;
   return { title: edicion ? `${t("T-2266")} · ${edicion.name}` : t("T-2266") };
+}
+
+function BoardTable({
+  eventId,
+  editionId,
+  board,
+}: {
+  eventId: string;
+  editionId: string;
+  board: Awaited<ReturnType<typeof listMacroeventBoard>>;
+}) {
+  const [cargo, persona, , quitar] = tList("T-2270");
+  return (
+    <AdminTableRegion
+      label={t("T-2266")}
+      className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
+    >
+      <table className="admin-data-table w-full text-left text-sm">
+        <thead className="eyebrow bg-fondo-suave text-xs">
+          <tr>
+            <th scope="col" className="px-3 py-2">
+              {cargo}
+            </th>
+            <th scope="col" className="px-3 py-2">
+              {persona}
+            </th>
+            <th scope="col" className="px-3 py-2">
+              <span className="sr-only">{quitar}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {board.map((row) => (
+            <tr key={row.id} className="border-t border-borde">
+              <td className="px-3 py-2">
+                {row.roleLabel}{" "}
+                {row.coDirector ? <Insignia fondo="paper">{t("T-2153")}</Insignia> : null}
+              </td>
+              <td className="px-3 py-2">
+                <Link href={`/admin/personas/${row.personId}`} className="underline">
+                  {row.fullName}
+                </Link>
+              </td>
+              <td className="px-3 py-2 text-right">
+                <ActionForm action={removeDirectorAction}>
+                  <AdminFormBody>
+                    <input type="hidden" name="eventId" value={eventId} />
+                    <input type="hidden" name="editionId" value={editionId} />
+                    <input type="hidden" name="appointmentId" value={row.id} />
+                    <AdminSubmitButton
+                      type="submit"
+                      className="boton-secundario min-h-8 px-3 py-1 text-xs"
+                    >
+                      {quitar}
+                    </AdminSubmitButton>
+                  </AdminFormBody>
+                </ActionForm>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </AdminTableRegion>
+  );
+}
+
+function AddDirectorForm({
+  eventId,
+  editionId,
+  roles,
+  members,
+}: {
+  eventId: string;
+  editionId: string;
+  roles: Awaited<ReturnType<typeof listMacroeventRoles>>;
+  members: Awaited<ReturnType<typeof listActiveMemberRefs>>;
+}) {
+  const [cargo, persona, agregar] = tList("T-2270");
+  const [excepcion, excepcionAyuda] = tList("T-2283");
+  return (
+    <ActionForm action={addDirectorAction} className="flex max-w-xl flex-col gap-4">
+      <AdminFormBody>
+        <input type="hidden" name="eventId" value={eventId} />
+        <input type="hidden" name="editionId" value={editionId} />
+        <Campo id="mesa-roleCode" label={cargo}>
+          <select
+            id="mesa-roleCode"
+            name="roleCode"
+            required
+            className={inputClass}
+            defaultValue=""
+          >
+            <option value="">—</option>
+            {roles.map((role) => (
+              <option key={role.code} value={role.code}>
+                {role.label}
+              </option>
+            ))}
+          </select>
+        </Campo>
+        <Campo id="mesa-personId" label={persona}>
+          <select
+            id="mesa-personId"
+            name="personId"
+            required
+            className={inputClass}
+            defaultValue=""
+          >
+            <option value="">—</option>
+            {members.map((member) => (
+              <option key={member.personId} value={member.personId}>
+                {member.fullName}
+              </option>
+            ))}
+          </select>
+        </Campo>
+        <Casilla id="mesa-coDirector" name="coDirector" label={t("T-2153")} />
+        <Campo id="mesa-overrideReason" label={excepcion} help={excepcionAyuda}>
+          <input id="mesa-overrideReason" name="overrideReason" className={inputClass} />
+        </Campo>
+        <AdminSubmitButton type="submit" className="boton-primario self-start">
+          {agregar}
+        </AdminSubmitButton>
+      </AdminFormBody>
+    </ActionForm>
+  );
 }
 
 export default async function Page({
@@ -46,7 +167,6 @@ export default async function Page({
   await requireAdminActor(base);
   const search: SearchParams = await searchParams;
   const error = single(search.error);
-  const guardado = single(search.guardado) === "1";
   const [board, roles, members] = await Promise.all([
     listMacroeventBoard(edicion.id),
     listMacroeventRoles(edicion.eventSlug),
@@ -55,9 +175,6 @@ export default async function Page({
   const activos = members
     .filter((member) => !member.anonymized)
     .sort((a, b) => a.fullName.localeCompare(b.fullName, "es"));
-  const [cargo, persona, agregar, quitar] = tList("T-2270");
-  const [excepcion, excepcionAyuda] = tList("T-2283");
-  const titulo = t("T-2266");
 
   return (
     <div className="flex flex-col gap-8">
@@ -66,17 +183,17 @@ export default async function Page({
           {t("T-318", { evento: edicion.eventName })}
         </Link>
         <h1 className="text-display-lg">
-          {titulo} · {edicion.eventName} · {edicion.name}
+          {t("T-2266")} · {edicion.eventName} · {edicion.name}
         </h1>
         <p className="text-sm text-tinta-suave">{formatDateTime(edicion.startsAt)}</p>
         <p className="max-w-prose text-sm text-tinta-suave">{t("T-2267")}</p>
       </header>
       {error ? (
         <p role="alert" className="rounded-xl border-2 border-oe-orange px-4 py-2 text-sm">
-          {errorText(error)}
+          {error === "T-260" ? t("T-260") : error}
         </p>
       ) : null}
-      {guardado ? (
+      {single(search.guardado) === "1" ? (
         <output className="block rounded-xl border-2 border-borde px-4 py-2 text-sm">
           {t("T-2273")}
         </output>
@@ -84,102 +201,9 @@ export default async function Page({
       {board.length === 0 ? (
         <p className="text-tinta-suave">{t("T-2272")}</p>
       ) : (
-        <AdminTableRegion
-          label={titulo}
-          className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
-        >
-          <table className="admin-data-table w-full text-left text-sm">
-            <thead className="eyebrow bg-fondo-suave text-xs">
-              <tr>
-                <th scope="col" className="px-3 py-2">
-                  {cargo}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  {persona}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  <span className="sr-only">{quitar}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {board.map((row) => (
-                <tr key={row.id} className="border-t border-borde">
-                  <td className="px-3 py-2">
-                    {row.roleLabel}{" "}
-                    {row.coDirector ? <Insignia fondo="paper">{t("T-2153")}</Insignia> : null}
-                  </td>
-                  <td className="px-3 py-2">
-                    <Link href={`/admin/personas/${row.personId}`} className="underline">
-                      {row.fullName}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    <ActionForm action={removeDirectorAction}>
-                      <AdminFormBody>
-                        <input type="hidden" name="eventId" value={id} />
-                        <input type="hidden" name="editionId" value={edicion.id} />
-                        <input type="hidden" name="appointmentId" value={row.id} />
-                        <AdminSubmitButton
-                          type="submit"
-                          className="boton-secundario min-h-8 px-3 py-1 text-xs"
-                        >
-                          {quitar}
-                        </AdminSubmitButton>
-                      </AdminFormBody>
-                    </ActionForm>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </AdminTableRegion>
+        <BoardTable eventId={id} editionId={edicion.id} board={board} />
       )}
-      <ActionForm action={addDirectorAction} className="flex max-w-xl flex-col gap-4">
-        <AdminFormBody>
-          <input type="hidden" name="eventId" value={id} />
-          <input type="hidden" name="editionId" value={edicion.id} />
-          <Campo id="mesa-roleCode" label={cargo}>
-            <select
-              id="mesa-roleCode"
-              name="roleCode"
-              required
-              className={inputClass}
-              defaultValue=""
-            >
-              <option value="">—</option>
-              {roles.map((role) => (
-                <option key={role.code} value={role.code}>
-                  {role.label}
-                </option>
-              ))}
-            </select>
-          </Campo>
-          <Campo id="mesa-personId" label={persona}>
-            <select
-              id="mesa-personId"
-              name="personId"
-              required
-              className={inputClass}
-              defaultValue=""
-            >
-              <option value="">—</option>
-              {activos.map((member) => (
-                <option key={member.personId} value={member.personId}>
-                  {member.fullName}
-                </option>
-              ))}
-            </select>
-          </Campo>
-          <Casilla id="mesa-coDirector" name="coDirector" label={t("T-2153")} />
-          <Campo id="mesa-overrideReason" label={excepcion} help={excepcionAyuda}>
-            <input id="mesa-overrideReason" name="overrideReason" className={inputClass} />
-          </Campo>
-          <AdminSubmitButton type="submit" className="boton-primario self-start">
-            {agregar}
-          </AdminSubmitButton>
-        </AdminFormBody>
-      </ActionForm>
+      <AddDirectorForm eventId={id} editionId={edicion.id} roles={roles} members={activos} />
     </div>
   );
 }

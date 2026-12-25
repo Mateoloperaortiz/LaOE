@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
+import { single } from "@/app/_lib/search";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { listEditions, listMacroevents } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import { listActiveMemberRefs, listMacroeventBoard, listMacroeventRoles } from "@/modules/people";
 import { findMacroeventGroup, getGroupDetail } from "@/modules/permanence";
+import type { TermRow } from "@/modules/terms";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { SectionNav } from "@/shared/admin-kit/SectionNav";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -12,18 +14,110 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { Board } from "./_ui/Board";
+import type { MacroContext } from "./_ui/Fields";
 import { Team } from "./_ui/Team";
+
+type Edition = Awaited<ReturnType<typeof listEditions>>["rows"][number];
 
 // Las áreas de la vista, en el orden de T-2375.
 const MACROEVENT_TABS = ["mesa", "equipo", "gap", "ediciones"] as const;
-
-const single = (value: string | string[] | undefined) =>
-  Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 
 export async function generateMetadata({ params }: PageProps<"/admin/macroeventos/[slug]">) {
   const { slug } = await params;
   const event = (await listMacroevents()).find((row) => row.slug === slug);
   return { title: event ? `${event.name} · ${t("T-2344")}` : t("T-2344") };
+}
+
+function ViewFilter({
+  context,
+  terms,
+  editions,
+}: {
+  context: MacroContext;
+  terms: Pick<TermRow, "id" | "code">[];
+  editions: Edition[];
+}) {
+  return (
+    <ActionForm
+      action={`/admin/macroeventos/${context.slug}`}
+      className="flex flex-wrap items-end gap-3"
+      method="get"
+    >
+      <input type="hidden" name="area" value={context.area} />
+      <div className="flex flex-col gap-1">
+        <label htmlFor="termId" className="text-sm font-semibold">
+          {tList("T-570")[0]}
+        </label>
+        <select id="termId" name="termId" className={inputClass} defaultValue={context.termId}>
+          {terms.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.code}
+            </option>
+          ))}
+        </select>
+      </div>
+      {editions.length ? (
+        <div className="flex min-w-0 max-w-full flex-col gap-1">
+          <label htmlFor="editionId" className="text-sm font-semibold">
+            {t("T-2355")}
+          </label>
+          <select
+            id="editionId"
+            name="editionId"
+            className={inputClass}
+            defaultValue={context.editionId}
+          >
+            {editions.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+      <button className="boton-secundario" type="submit">
+        {t("T-250")}
+      </button>
+    </ActionForm>
+  );
+}
+
+function Editions({
+  editions,
+  editionsHref,
+  boardHref,
+}: {
+  editions: Edition[];
+  editionsHref: string;
+  boardHref: (editionId: string) => string;
+}) {
+  const labels = tList("T-2375");
+  return (
+    <section className="flex flex-col items-start gap-4">
+      <h2 className="text-display-md">{labels[3]}</h2>
+      <p className="max-w-prose text-tinta-suave">{t("T-2372")}</p>
+      <Link href={editionsHref} className="boton-secundario">
+        {t("T-2356")}
+      </Link>
+      {editions.length ? (
+        <ul className="m-0 w-full list-none divide-y divide-borde p-0">
+          {editions.map((row) => (
+            <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+              <div>
+                <h3 className="font-semibold">{row.name}</h3>
+                <p className="text-sm text-tinta-suave">{formatDateTime(row.startsAt)}</p>
+              </div>
+              <Link className="text-sm underline" href={boardHref(row.id)}>
+                {labels[0]}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>{t("T-2354")}</p>
+      )}
+    </section>
+  );
 }
 
 export default async function MacroeventPage({
@@ -44,14 +138,11 @@ export default async function MacroeventPage({
   if (!term) return <p>{t("T-650")}</p>;
   const editions = editionsResult.rows.sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
   const edition = editions.find((row) => row.id === single(search.editionId)) ?? editions[0];
-  const area = ["mesa", "equipo", "gap", "ediciones"].includes(single(search.area))
-    ? single(search.area)
-    : "mesa";
+  const area = MACROEVENT_TABS.find((tab) => tab === single(search.area)) ?? "mesa";
   const context = { slug, termId: term.id, area, editionId: edition?.id ?? "" };
   const base = `/admin/macroeventos/${slug}`;
   const href = (target: string, editionId = edition?.id ?? "") =>
     `${base}?${new URLSearchParams({ termId: term.id, area: target, ...(editionId ? { editionId } : {}) })}`;
-  const labels = tList("T-2375");
   const tabLabels = tLabels("T-2375", MACROEVENT_TABS);
   const options = MACROEVENT_TABS.map((value) => ({
     value,
@@ -79,48 +170,12 @@ export default async function MacroeventPage({
         </Link>
         <p className="max-w-prose text-tinta-suave">{t("T-2345")}</p>
       </header>
-      <ActionForm
+      <ViewFilter
         key={JSON.stringify([term.id, edition?.id])}
-        action={base}
-        className="flex flex-wrap items-end gap-3"
-        method="get"
-      >
-        <input type="hidden" name="area" value={area} />
-        <div className="flex flex-col gap-1">
-          <label htmlFor="termId" className="text-sm font-semibold">
-            {tList("T-570")[0]}
-          </label>
-          <select id="termId" name="termId" className={inputClass} defaultValue={term.id}>
-            {terms.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.code}
-              </option>
-            ))}
-          </select>
-        </div>
-        {editions.length ? (
-          <div className="flex min-w-0 max-w-full flex-col gap-1">
-            <label htmlFor="editionId" className="text-sm font-semibold">
-              {t("T-2355")}
-            </label>
-            <select
-              id="editionId"
-              name="editionId"
-              className={inputClass}
-              defaultValue={edition?.id}
-            >
-              {editions.map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
-        <button className="boton-secundario" type="submit">
-          {t("T-250")}
-        </button>
-      </ActionForm>
+        context={context}
+        terms={terms}
+        editions={editions}
+      />
       {single(search.guardado) === "1" ? (
         <output className="rounded-xl border border-borde px-4 py-3">{t("T-259")}</output>
       ) : null}
@@ -149,30 +204,11 @@ export default async function MacroeventPage({
         </>
       ) : null}
       {area === "ediciones" ? (
-        <section className="flex flex-col items-start gap-4">
-          <h2 className="text-display-md">{labels[3]}</h2>
-          <p className="max-w-prose text-tinta-suave">{t("T-2372")}</p>
-          <Link href={editionsHref} className="boton-secundario">
-            {t("T-2356")}
-          </Link>
-          {editions.length ? (
-            <ul className="m-0 w-full list-none divide-y divide-borde p-0">
-              {editions.map((row) => (
-                <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-                  <div>
-                    <h3 className="font-semibold">{row.name}</h3>
-                    <p className="text-sm text-tinta-suave">{formatDateTime(row.startsAt)}</p>
-                  </div>
-                  <Link className="text-sm underline" href={href("mesa", row.id)}>
-                    {labels[0]}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>{t("T-2354")}</p>
-          )}
-        </section>
+        <Editions
+          editions={editions}
+          editionsHref={editionsHref}
+          boardHref={(editionId) => href("mesa", editionId)}
+        />
       ) : null}
     </div>
   );

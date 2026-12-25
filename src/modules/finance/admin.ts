@@ -24,17 +24,7 @@ const [tipo, actividad, presentadoEl] = tList("T-2288");
 const statusOptions = BUDGET_STATUSES.map((value) => ({ value, label: budgetStatusLabel(value) }));
 const kindOptions = BUDGET_KINDS.map((value) => ({ value, label: budgetKindLabel(value) }));
 
-function statusCell(status: BudgetListRow["status"]) {
-  return {
-    text: budgetStatusLabel(status),
-    badge:
-      status === "OPEN"
-        ? ("azul" as const)
-        : status === "CLOSED"
-          ? ("paper" as const)
-          : ("sky" as const),
-  };
-}
+const STATUS_BADGE = { DRAFT: "sky", OPEN: "azul", CLOSED: "paper" } as const;
 
 async function fields(): Promise<FieldDefinition[]> {
   const committees = await listCommitteesForSelection();
@@ -78,7 +68,11 @@ export const budgetsResource: ResourceDefinition<BudgetListRow, BudgetInput> = {
           ? t("T-2309", { actividad: row.title })
           : budgetKindLabel(row.kind),
     },
-    { key: "status", label: estado, render: (row) => statusCell(row.status) },
+    {
+      key: "status",
+      label: estado,
+      render: (row) => ({ text: budgetStatusLabel(row.status), badge: STATUS_BADGE[row.status] }),
+    },
     {
       key: "assigned",
       label: tList("T-2191")[1],
@@ -119,8 +113,8 @@ export const budgetsResource: ResourceDefinition<BudgetListRow, BudgetInput> = {
     submittedOn: row.submittedOn ?? "",
     notes: row.notes,
   }),
-  create: (actor, input) => createBudgetAs(actor, input),
-  update: (actor, id, input) => updateBudgetAs(actor, id, input),
+  create: createBudgetAs,
+  update: updateBudgetAs,
   personalData: false,
   exportRow: (row) => ({
     comité: row.committeeName,

@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { type Actor, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { listAllCommittees } from "@/modules/people";
 import { isCafMember } from "@/modules/permanence";
 import { t } from "@/shared/copy";
@@ -43,6 +43,33 @@ const quoteInput = z.object({
   supportUrl: z.string().trim(),
 });
 
+/** Retira la versión vigente que se reemplaza, que es del mismo comité, evento y rubro. */
+async function supersedeQuote(
+  ctx: CommandContext,
+  previousId: string,
+  of: { committeeId: string; eventId: string; lineId: string },
+) {
+  const [previous] = await ctx.tx
+    .select()
+    .from(financeQuote)
+    .where(
+      and(
+        eq(financeQuote.id, previousId),
+        eq(financeQuote.committeeId, of.committeeId),
+        eq(financeQuote.eventId, of.eventId),
+        eq(financeQuote.lineId, of.lineId),
+        isNull(financeQuote.supersededAt),
+      ),
+    )
+    .for("update");
+  if (!previous) throw new DomainError(t("T-5681"));
+  await ctx.tx
+    .update(financeQuote)
+    .set({ supersededAt: new Date() })
+    .where(eq(financeQuote.id, previous.id));
+  return previous;
+}
+
 export function sendQuoteAs(actor: Actor, raw: z.input<typeof quoteInput>, grants: QuoteGrants) {
   return runCommand(actor, async (ctx) => {
     const data = quoteInput.parse(raw);
@@ -73,26 +100,13 @@ export function sendQuoteAs(actor: Actor, raw: z.input<typeof quoteInput>, grant
     let seriesId = data.requestId;
     let version = 1;
     if (data.previousId) {
-      const [previous] = await ctx.tx
-        .select()
-        .from(financeQuote)
-        .where(
-          and(
-            eq(financeQuote.id, data.previousId),
-            eq(financeQuote.committeeId, committee.id),
-            eq(financeQuote.eventId, event.id),
-            eq(financeQuote.lineId, data.lineId),
-            isNull(financeQuote.supersededAt),
-          ),
-        )
-        .for("update");
-      if (!previous) throw new DomainError(t("T-5681"));
+      const previous = await supersedeQuote(ctx, data.previousId, {
+        committeeId: committee.id,
+        eventId: event.id,
+        lineId: data.lineId,
+      });
       seriesId = previous.seriesId;
       version = previous.version + 1;
-      await ctx.tx
-        .update(financeQuote)
-        .set({ supersededAt: new Date() })
-        .where(eq(financeQuote.id, previous.id));
     }
     const [inserted] = await ctx.tx
       .insert(financeQuote)

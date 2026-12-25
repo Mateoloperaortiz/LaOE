@@ -18,10 +18,10 @@ import {
 import { lockCommitteeBudget } from "./budget-lock";
 import { availableOf, committedOf, monthKey } from "./budget-pure";
 
-// Movimientos del Financiero (ADR-059, ADR-060): presolicitud mensual, gasto y traslado sobre un
-// presupuesto abierto, sin superar el disponible, ligados al aval del evento cuando lo hay. Nada se
-// edita ni se borra: un error se corrige con un movimiento contrario, con motivo. El disponible
-// descuenta lo que apartan las compras aprobadas sin pago (ADR-207).
+// Movimientos del Financiero sobre un presupuesto abierto (ADR-059, ADR-060). Nada se edita ni se
+// borra: un error se corrige con un movimiento contrario, con motivo.
+
+type Budget = typeof committeeBudget.$inferSelect;
 
 const money = z.coerce.number().positive().max(1_000_000_000_000);
 
@@ -71,16 +71,12 @@ async function openBudgetOf(ctx: CommandContext, budgetId: string, scope: Moveme
   return budget;
 }
 
-function assertOpen(budget: typeof committeeBudget.$inferSelect) {
+function assertOpen(budget: Budget) {
   if (budget.status !== "OPEN") throw new DomainError(t("T-2204", { año: budget.year }));
 }
 
 /** El aval debe estar aprobado y ser del comité del presupuesto (Regl. art. 36 par. 1). */
-async function approvedApproval(
-  ctx: CommandContext,
-  approvalId: string,
-  budget: typeof committeeBudget.$inferSelect,
-) {
+async function approvedApproval(ctx: CommandContext, approvalId: string, budget: Budget) {
   const [row] = await ctx.tx
     .select()
     .from(eventApproval)
@@ -127,6 +123,28 @@ async function movementsOf(ctx: CommandContext, budgetId: string, paying?: strin
   return { lines, expenses, transfers, committed };
 }
 
+function assertAvailable(
+  budget: Budget,
+  line: { id: string; name: string },
+  amount: number,
+  { lines, expenses, transfers, committed }: Awaited<ReturnType<typeof movementsOf>>,
+): void {
+  const available = availableOf(
+    line.id,
+    lines,
+    expenses,
+    transfers,
+    budget.sanctionPercent,
+    committed,
+  );
+  if (amount > available) {
+    throw new DomainError(
+      t("T-2196", { rubro: line.name, monto: formatExactMoney(available) }),
+      "amount",
+    );
+  }
+}
+
 /** Presolicitud del mes (Est. art. 38.3 y par. 1): una por mes y presupuesto; sin ella no hay gasto. */
 export async function submitPrerequest(
   ctx: CommandContext,
@@ -171,14 +189,10 @@ export async function submitPrerequest(
   return row;
 }
 
-/**
- * El presupuesto está tomado. La fecha corresponde a la solicitud o al pago efectivo. El disponible
- * ya descuenta lo comprometido; al registrar el pago, `paying` es la compra que se paga y lo que
- * ella apartó no cuenta contra ella.
- */
+/** Con el presupuesto ya tomado. `on` es la fecha de la solicitud o la del pago de `paying`. */
 export async function validatePurchase(
   ctx: CommandContext,
-  budget: typeof committeeBudget.$inferSelect,
+  budget: Budget,
   input: Omit<z.output<typeof purchaseRequestSchema>, "requestId" | "budgetId">,
   on = input.plannedOn,
   paying?: string,
@@ -196,25 +210,12 @@ export async function validatePurchase(
   if (!prerequest) {
     throw new DomainError(t("T-2292", { mes: month }));
   }
-  const { lines, expenses, transfers, committed } = await movementsOf(ctx, budget.id, paying);
-  const line = lines.find((item) => item.id === input.lineId);
+  const movements = await movementsOf(ctx, budget.id, paying);
+  const line = movements.lines.find((item) => item.id === input.lineId);
   if (!line) {
     throw new DomainError(t("T-032"), "lineId");
   }
-  const available = availableOf(
-    line.id,
-    lines,
-    expenses,
-    transfers,
-    budget.sanctionPercent,
-    committed,
-  );
-  if (input.amount > available) {
-    throw new DomainError(
-      t("T-2196", { rubro: line.name, monto: formatExactMoney(available) }),
-      "amount",
-    );
-  }
+  assertAvailable(budget, line, input.amount, movements);
   const event = input.approvalId ? await approvedApproval(ctx, input.approvalId, budget) : null;
   if (event && (!event.decidedAt || todayKey(event.decidedAt) > on)) {
     throw new DomainError(t("T-2330"), "approvalId");
@@ -242,26 +243,13 @@ export async function validateTransfer(
     throw new DomainError(t("T-2293"), "toLineId");
   }
   const budget = await openBudgetOf(ctx, input.budgetId, scope);
-  const { lines, expenses, transfers, committed } = await movementsOf(ctx, budget.id);
-  const from = lines.find((item) => item.id === input.fromLineId);
-  const to = lines.find((item) => item.id === input.toLineId);
+  const movements = await movementsOf(ctx, budget.id);
+  const from = movements.lines.find((item) => item.id === input.fromLineId);
+  const to = movements.lines.find((item) => item.id === input.toLineId);
   if (!from || !to) {
     throw new DomainError(t("T-032"), "fromLineId");
   }
-  const available = availableOf(
-    from.id,
-    lines,
-    expenses,
-    transfers,
-    budget.sanctionPercent,
-    committed,
-  );
-  if (input.amount > available) {
-    throw new DomainError(
-      t("T-2196", { rubro: from.name, monto: formatExactMoney(available) }),
-      "amount",
-    );
-  }
+  assertAvailable(budget, from, input.amount, movements);
   if (!input.approvalId) {
     throw new DomainError(t("T-2294"), "approvalId");
   }

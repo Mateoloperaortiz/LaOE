@@ -1,16 +1,7 @@
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
-import {
-  balanceFor,
-  findCheckIn,
-  getOccasion,
-  ghBalanceIn,
-  listAthleticMatches,
-  type PredictionEntryKind,
-  recordPredictionEntry,
-} from "@/modules/participation";
+import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { getOccasion, ghBalanceIn, recordPredictionEntry } from "@/modules/participation";
 import { currentSeatAuthority } from "@/modules/people";
 import { leadsWorkCommittee } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
@@ -23,21 +14,17 @@ import {
   predictionSettings,
   predictionTicket,
 } from "../schema";
-import { distributePool, parlayWon } from "./pools-pure";
 import { PREDICTION_MARKET_STATUSES, PREDICTION_TICKET_STATUSES } from "./predictions-pure";
+import { getMatchCap, isRegistered, SETTINGS_ID } from "./reads";
+import { reasonFor, settleParlays, settleSingles } from "./settlement";
 
-// Los pronósticos del Athletic (ADR-197 y su precisión). Quien lidera el Athletic en el semestre
-// crea, abre, resuelve y cancela los pronósticos de cada partido; quien decide por la VP de Gestión
-// Humana fija el tope por persona y por partido. Pronostica quien registró su asistencia al
-// partido, hasta que empieza, con los GH Points que tiene. Cada pronóstico sencillo entra a la
-// bolsa de su pronóstico; cada parley, a la bolsa de parleys de su partido.
+// Los pronósticos del Athletic (ADR-197): quien lidera el Athletic en el semestre los administra,
+// quien decide por la VP de Gestión Humana fija el tope por persona y por partido, y pronostica quien
+// registró su asistencia, hasta que el partido empieza.
 
 type MarketRow = typeof predictionMarket.$inferSelect;
 type TicketRow = typeof predictionTicket.$inferSelect;
 
-const SETTINGS_ID = "ATHLETIC";
-const REGISTERED = ["PENDING", "APPROVED"] as const;
-const DAY_MS = 86_400_000;
 const guard = (index: number) => tList("T-5149")[index] ?? "";
 
 async function termIdNow(): Promise<string> {
@@ -64,12 +51,9 @@ async function athleticMatch(occasionId: string) {
   return match;
 }
 
-/**
- * Apostar, abrir, resolver y cancelar en un mismo partido van de a uno: una apuesta no entra mientras
- * se cierra un pronóstico, y dos cierres del mismo partido no se pierden de vista el uno al otro (la
- * bolsa de parleys se reparte cuando el último se resuelve). Va antes que la fila del pronóstico, que
- * el candado por persona y que el del semestre.
- */
+// Todo en un mismo partido va de a uno: la bolsa de parleys se reparte cuando se resuelve el último
+// pronóstico, y dos cierres a la vez no lo verían. Va antes que la fila del pronóstico, que el candado
+// por persona y que el del semestre.
 async function lockMatch(ctx: CommandContext, occasionId: string): Promise<void> {
   await ctx.tx.execute(
     sql`select pg_advisory_xact_lock(hashtext(${`prediction-match:${occasionId}`}))`,
@@ -98,14 +82,6 @@ async function lockMarket(ctx: CommandContext, id: string): Promise<MarketRow> {
 }
 
 // --- El tope ---
-
-export async function getMatchCap(exec: Executor = getDb()): Promise<number | null> {
-  const [row] = await exec
-    .select({ matchCap: predictionSettings.matchCap })
-    .from(predictionSettings)
-    .where(eq(predictionSettings.id, SETTINGS_ID));
-  return row?.matchCap ?? null;
-}
 
 /** Gestión Humana fija cuántos GH Points puede apostar una persona en un partido. */
 async function setMatchCap(ctx: CommandContext, rawCap: number): Promise<void> {
@@ -244,11 +220,8 @@ export async function cancelMarket(
 }
 
 /**
- * Al cancelar el partido se anulan sus pronósticos en borrador o abiertos, y cada persona recibe lo que
- * apostó en ellos (ADR-197, precisión de la regla 7: si se cancela, se devuelve todo). Lo dispara el
- * aviso de la ocasión cancelada. Lo ya resuelto se queda como está. Repetirlo no devuelve dos veces:
- * no encuentra pronósticos por anular ni apuestas abiertas, y el libro admite un solo movimiento por
- * apuesta y tipo.
+ * Anula los pronósticos sin resolver del partido cancelado y devuelve lo apostado (ADR-197, precisión de
+ * la regla 7). Repetirlo no devuelve dos veces: ya no hay apuestas abiertas.
  */
 export async function cancelMatchPredictions(
   ctx: CommandContext,
@@ -311,29 +284,13 @@ const ticketInputSchema = z.object({
 });
 
 type TicketInput = z.input<typeof ticketInputSchema>;
+type Ticket = z.output<typeof ticketInputSchema>;
 
-/**
- * Un pronóstico sencillo (una elección) o un parley (varias, de pronósticos distintos del mismo
- * partido). Solo quien registró su asistencia, hasta que el partido empieza, dentro del tope y del
- * saldo GH.
- */
-async function placePrediction(
+/** Cada elección es de un pronóstico abierto de ese partido, y ningún pronóstico se repite. */
+async function assertPicks(
   ctx: CommandContext,
-  raw: TicketInput,
-  now = new Date(),
-): Promise<{ id: string }> {
-  const input = ticketInputSchema.parse(raw);
-  const personId = ctx.actor.personId;
-  if (!personId) throw new DomainError(guard(9));
-  // Primero el partido: los pronósticos se leen ya sin un cierre en curso, y el cierre que llegue
-  // después espera a esta apuesta y la liquida o la devuelve.
-  await lockMatch(ctx, input.occasionId);
-  const match = await athleticMatch(input.occasionId);
-  if (match.startsAt <= now) throw new DomainError(guard(3));
-  const checkIn = await findCheckIn(input.occasionId, personId);
-  if (!checkIn || !(REGISTERED as readonly string[]).includes(checkIn.status)) {
-    throw new DomainError(guard(9));
-  }
+  input: Pick<Ticket, "occasionId" | "picks">,
+): Promise<void> {
   const marketIds = input.picks.map((pick) => pick.marketId);
   if (new Set(marketIds).size !== marketIds.length) throw new DomainError(guard(10));
   const markets = await ctx.tx
@@ -361,12 +318,16 @@ async function placePrediction(
       throw new DomainError(guard(11));
     }
   }
-  const termId = await termIdNow();
-  // Uno a la vez por persona: dos pronósticos simultáneos no gastan el mismo saldo ni el mismo tope.
-  await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`prediction:${personId}`}))`);
+}
+
+/** Lo devuelto ya volvió al saldo y no cuenta contra el tope del partido. */
+async function assertWithinCap(
+  ctx: CommandContext,
+  personId: string,
+  input: Pick<Ticket, "occasionId" | "stake">,
+): Promise<void> {
   const cap = await getMatchCap(ctx.tx);
   if (cap === null) throw new DomainError(guard(6));
-  // Lo devuelto ya volvió al saldo y no cuenta contra el tope del partido.
   const [spent] = await ctx.tx
     .select({ total: sql<number>`coalesce(sum(${predictionTicket.stake}), 0)::int` })
     .from(predictionTicket)
@@ -381,6 +342,28 @@ async function placePrediction(
   if (used + input.stake > cap) {
     throw new DomainError(t("T-5153", { n: Math.max(cap - used, 0) }), "stake");
   }
+}
+
+/** Un pronóstico sencillo (una elección) o un parley (varias, de pronósticos del mismo partido). */
+async function placePrediction(
+  ctx: CommandContext,
+  raw: TicketInput,
+  now = new Date(),
+): Promise<{ id: string }> {
+  const input = ticketInputSchema.parse(raw);
+  const personId = ctx.actor.personId;
+  if (!personId) throw new DomainError(guard(9));
+  // Primero el partido: los pronósticos se leen ya sin un cierre en curso, y el cierre que llegue
+  // después espera a esta apuesta y la liquida o la devuelve.
+  await lockMatch(ctx, input.occasionId);
+  const match = await athleticMatch(input.occasionId);
+  if (match.startsAt <= now) throw new DomainError(guard(3));
+  if (!(await isRegistered(input.occasionId, personId))) throw new DomainError(guard(9));
+  await assertPicks(ctx, input);
+  const termId = await termIdNow();
+  // Uno a la vez por persona: dos pronósticos simultáneos no gastan el mismo saldo ni el mismo tope.
+  await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`prediction:${personId}`}))`);
+  await assertWithinCap(ctx, personId, input);
   if ((await ghBalanceIn(ctx, personId, termId)) < input.stake) {
     throw new DomainError(guard(12), "stake");
   }
@@ -407,355 +390,6 @@ async function placePrediction(
     after: { occasionId: input.occasionId, stake: input.stake, picks: input.picks },
   });
   return ticket;
-}
-
-function reasonFor(kind: PredictionEntryKind, match: string): string {
-  const [stake, payout, refund] = tList("T-5152");
-  const text = kind === "PREDICTION_STAKE" ? stake : kind === "PREDICTION_PAYOUT" ? payout : refund;
-  return (text ?? "").replace("{partido}", match);
-}
-
-// --- Repartir ---
-
-interface Settling {
-  ticket: TicketRow;
-  won: boolean;
-}
-
-/** Cierra un grupo de pronósticos: los que ya no asisten se devuelven; el resto, por bolsa. */
-async function settle(
-  ctx: CommandContext,
-  group: Settling[],
-  refunds: TicketRow[],
-  match: string,
-  now: Date,
-): Promise<void> {
-  const eligible: Settling[] = [];
-  for (const item of group) {
-    const checkIn = await findCheckIn(item.ticket.occasionId, item.ticket.personId);
-    if (checkIn && (REGISTERED as readonly string[]).includes(checkIn.status)) eligible.push(item);
-    else refunds.push(item.ticket);
-  }
-  const outcome = distributePool(
-    eligible.map((item) => ({
-      id: item.ticket.id,
-      stake: item.ticket.stake,
-      createdAt: item.ticket.createdAt,
-      won: item.won,
-    })),
-  );
-  if (outcome.kind === "REFUNDED") refunds.push(...eligible.map((item) => item.ticket));
-  for (const ticket of refunds) await close(ctx, ticket, "REFUNDED", ticket.stake, match, now);
-  if (outcome.kind === "PAID") {
-    for (const item of eligible) {
-      const payout = outcome.payouts.get(item.ticket.id) ?? 0;
-      await close(ctx, item.ticket, payout > 0 ? "WON" : "LOST", payout, match, now);
-    }
-  }
-}
-
-async function close(
-  ctx: CommandContext,
-  ticket: TicketRow,
-  status: "WON" | "LOST" | "REFUNDED",
-  payout: number,
-  match: string,
-  now: Date,
-): Promise<void> {
-  await ctx.tx
-    .update(predictionTicket)
-    .set({ status, payout, settledAt: now })
-    .where(and(eq(predictionTicket.id, ticket.id), eq(predictionTicket.status, "OPEN")));
-  if (payout <= 0) return;
-  const kind = status === "REFUNDED" ? "PREDICTION_REFUND" : "PREDICTION_PAYOUT";
-  await recordPredictionEntry(ctx, {
-    personId: ticket.personId,
-    termId: ticket.termId,
-    kind,
-    points: payout,
-    ticketId: ticket.id,
-    reason: reasonFor(kind, match),
-  });
-}
-
-/** Los pronósticos sencillos de un pronóstico ya resuelto o cancelado. */
-async function settleSingles(
-  ctx: CommandContext,
-  market: MarketRow,
-  match: string,
-  now: Date,
-): Promise<void> {
-  const rows = await ctx.tx
-    .select({ ticket: predictionTicket, optionId: predictionPick.optionId })
-    .from(predictionPick)
-    .innerJoin(predictionTicket, eq(predictionTicket.id, predictionPick.ticketId))
-    .where(and(eq(predictionPick.marketId, market.id), eq(predictionTicket.status, "OPEN")));
-  const counts = await pickCounts(
-    ctx,
-    rows.map((row) => row.ticket.id),
-  );
-  const singles = rows.filter((row) => counts.get(row.ticket.id) === 1);
-  if (market.status === "CANCELLED") {
-    await settle(
-      ctx,
-      [],
-      singles.map((row) => row.ticket),
-      match,
-      now,
-    );
-    return;
-  }
-  await settle(
-    ctx,
-    singles.map((row) => ({ ticket: row.ticket, won: row.optionId === market.winningOptionId })),
-    [],
-    match,
-    now,
-  );
-}
-
-async function pickCounts(ctx: CommandContext, ticketIds: string[]): Promise<Map<string, number>> {
-  if (ticketIds.length === 0) return new Map();
-  const rows = await ctx.tx
-    .select({ ticketId: predictionPick.ticketId, n: sql<number>`count(*)::int` })
-    .from(predictionPick)
-    .where(inArray(predictionPick.ticketId, ticketIds))
-    .groupBy(predictionPick.ticketId);
-  return new Map(rows.map((row) => [row.ticketId, row.n]));
-}
-
-/**
- * La bolsa de parleys de un partido se reparte cuando ya se resolvió o se canceló cada pronóstico que
- * incluyen sus parleys abiertos. Un parley con un pronóstico cancelado se devuelve.
- */
-async function settleParlays(
-  ctx: CommandContext,
-  occasionId: string,
-  match: string,
-  now: Date,
-): Promise<void> {
-  const open = await ctx.tx
-    .select()
-    .from(predictionTicket)
-    .where(and(eq(predictionTicket.occasionId, occasionId), eq(predictionTicket.status, "OPEN")));
-  const counts = await pickCounts(
-    ctx,
-    open.map((ticket) => ticket.id),
-  );
-  const parlays = open.filter((ticket) => (counts.get(ticket.id) ?? 0) > 1);
-  if (parlays.length === 0) return;
-  const picks = await ctx.tx
-    .select({
-      ticketId: predictionPick.ticketId,
-      optionId: predictionPick.optionId,
-      status: predictionMarket.status,
-      winningOptionId: predictionMarket.winningOptionId,
-    })
-    .from(predictionPick)
-    .innerJoin(predictionMarket, eq(predictionMarket.id, predictionPick.marketId))
-    .where(
-      inArray(
-        predictionPick.ticketId,
-        parlays.map((ticket) => ticket.id),
-      ),
-    );
-  if (picks.some((pick) => pick.status === "OPEN" || pick.status === "DRAFT")) return;
-  const refunds: TicketRow[] = [];
-  const group: Settling[] = [];
-  for (const ticket of parlays) {
-    const own = picks.filter((pick) => pick.ticketId === ticket.id);
-    if (own.some((pick) => pick.status === "CANCELLED")) refunds.push(ticket);
-    else group.push({ ticket, won: parlayWon(own) });
-  }
-  await settle(ctx, group, refunds, match, now);
-}
-
-// --- Lecturas ---
-
-interface MarketView {
-  id: string;
-  title: string;
-  status: MarketRow["status"];
-  winningOptionId: string | null;
-  options: Array<{ id: string; label: string; pool: number }>;
-  /** Lo apostado en pronósticos sencillos de este pronóstico. */
-  pool: number;
-}
-
-interface MatchView {
-  id: string;
-  title: string;
-  startsAt: Date;
-  markets: MarketView[];
-  /** Lo apostado en parleys de este partido. */
-  parlayPool: number;
-}
-
-async function marketsFor(occasionIds: string[]): Promise<Map<string, MarketView[]>> {
-  const result = new Map<string, MarketView[]>();
-  if (occasionIds.length === 0) return result;
-  const db = getDb();
-  const markets = await db
-    .select()
-    .from(predictionMarket)
-    .where(inArray(predictionMarket.occasionId, occasionIds))
-    .orderBy(asc(predictionMarket.createdAt));
-  const ids = markets.map((market) => market.id);
-  const [options, picks] =
-    ids.length === 0
-      ? [[], []]
-      : await Promise.all([
-          db
-            .select()
-            .from(predictionOption)
-            .where(inArray(predictionOption.marketId, ids))
-            .orderBy(asc(predictionOption.sortOrder)),
-          db
-            .select({
-              ticketId: predictionPick.ticketId,
-              marketId: predictionPick.marketId,
-              optionId: predictionPick.optionId,
-              stake: predictionTicket.stake,
-            })
-            .from(predictionPick)
-            .innerJoin(predictionTicket, eq(predictionTicket.id, predictionPick.ticketId))
-            .where(inArray(predictionPick.marketId, ids)),
-        ]);
-  const legs = new Map<string, number>();
-  for (const pick of picks) legs.set(pick.ticketId, (legs.get(pick.ticketId) ?? 0) + 1);
-  const singles = picks.filter((pick) => legs.get(pick.ticketId) === 1);
-  for (const market of markets) {
-    const own = options.filter((option) => option.marketId === market.id);
-    const view: MarketView = {
-      id: market.id,
-      title: market.title,
-      status: market.status,
-      winningOptionId: market.winningOptionId,
-      options: own.map((option) => ({
-        id: option.id,
-        label: option.label,
-        pool: singles
-          .filter((pick) => pick.optionId === option.id)
-          .reduce((sum, pick) => sum + pick.stake, 0),
-      })),
-      pool: singles
-        .filter((pick) => pick.marketId === market.id)
-        .reduce((sum, pick) => sum + pick.stake, 0),
-    };
-    result.set(market.occasionId, [...(result.get(market.occasionId) ?? []), view]);
-  }
-  return result;
-}
-
-async function parlayPools(occasionIds: string[]): Promise<Map<string, number>> {
-  if (occasionIds.length === 0) return new Map();
-  const rows = await getDb()
-    .select({
-      occasionId: predictionTicket.occasionId,
-      stake: predictionTicket.stake,
-      legs: sql<number>`(select count(*) from prediction_pick p where p.ticket_id = ${predictionTicket.id})::int`,
-    })
-    .from(predictionTicket)
-    .where(inArray(predictionTicket.occasionId, occasionIds));
-  const pools = new Map<string, number>();
-  for (const row of rows) {
-    if (row.legs > 1) pools.set(row.occasionId, (pools.get(row.occasionId) ?? 0) + row.stake);
-  }
-  return pools;
-}
-
-/** Los partidos del último mes y de los próximos dos meses, con sus pronósticos y bolsas. */
-export async function listPredictionMatches(now = new Date()): Promise<MatchView[]> {
-  const matches = await listAthleticMatches(
-    new Date(now.getTime() - 30 * DAY_MS),
-    new Date(now.getTime() + 60 * DAY_MS),
-  );
-  const ids = matches.map((match) => match.id);
-  const [markets, pools] = await Promise.all([marketsFor(ids), parlayPools(ids)]);
-  return matches.map((match) => ({
-    id: match.id,
-    title: match.title,
-    startsAt: match.startsAt,
-    markets: markets.get(match.id) ?? [],
-    parlayPool: pools.get(match.id) ?? 0,
-  }));
-}
-
-interface MyTicket {
-  id: string;
-  occasionId: string;
-  stake: number;
-  status: TicketRow["status"];
-  payout: number | null;
-  picks: Array<{ marketTitle: string; optionLabel: string }>;
-}
-
-interface MyPredictions {
-  balance: number;
-  cap: number | null;
-  /** Los partidos con asistencia registrada que todavía no empiezan, con lo que ya apostó en cada uno. */
-  matches: Array<MatchView & { spent: number }>;
-  tickets: MyTicket[];
-}
-
-/** Lo que ve una persona en Mi OE: dónde puede pronosticar y lo que ya pronosticó. */
-export async function myPredictions(personId: string, now = new Date()): Promise<MyPredictions> {
-  const term = await getCurrentTerm();
-  const [all, cap, balance, tickets] = await Promise.all([
-    listPredictionMatches(now),
-    getMatchCap(),
-    term ? balanceFor(personId, term.id) : 0,
-    getDb()
-      .select()
-      .from(predictionTicket)
-      .where(eq(predictionTicket.personId, personId))
-      .orderBy(desc(predictionTicket.createdAt))
-      .limit(50),
-  ]);
-  const upcoming: Array<MatchView & { spent: number }> = [];
-  for (const match of all) {
-    if (match.startsAt <= now || !match.markets.some((market) => market.status === "OPEN"))
-      continue;
-    const checkIn = await findCheckIn(match.id, personId);
-    if (!checkIn || !(REGISTERED as readonly string[]).includes(checkIn.status)) continue;
-    const spent = tickets
-      .filter((ticket) => ticket.occasionId === match.id && ticket.status !== "REFUNDED")
-      .reduce((sum, ticket) => sum + ticket.stake, 0);
-    upcoming.push({ ...match, spent });
-  }
-  const picks =
-    tickets.length === 0
-      ? []
-      : await getDb()
-          .select({
-            ticketId: predictionPick.ticketId,
-            marketTitle: predictionMarket.title,
-            optionLabel: predictionOption.label,
-          })
-          .from(predictionPick)
-          .innerJoin(predictionMarket, eq(predictionMarket.id, predictionPick.marketId))
-          .innerJoin(predictionOption, eq(predictionOption.id, predictionPick.optionId))
-          .where(
-            inArray(
-              predictionPick.ticketId,
-              tickets.map((ticket) => ticket.id),
-            ),
-          );
-  return {
-    balance,
-    cap,
-    matches: upcoming,
-    tickets: tickets.map((ticket) => ({
-      id: ticket.id,
-      occasionId: ticket.occasionId,
-      stake: ticket.stake,
-      status: ticket.status,
-      payout: ticket.payout,
-      picks: picks
-        .filter((pick) => pick.ticketId === ticket.id)
-        .map((pick) => ({ marketTitle: pick.marketTitle, optionLabel: pick.optionLabel })),
-    })),
-  };
 }
 
 export function marketStatusLabel(status: MarketRow["status"]): string {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
-import { single } from "@/app/_lib/search";
+import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
 import { listEditionRefs } from "@/modules/events";
 import { currentSeatAuthority, getPeopleByIds } from "@/modules/people";
 import {
@@ -16,9 +16,11 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
 import { Button } from "@/shared/ui/Button";
-import { Field, TextArea, TextInput } from "@/shared/ui/Field";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { EmptyState } from "@/shared/ui/States";
+import { EntryForm } from "../../_ui/EntryForm";
+import { History } from "../../_ui/History";
+import { type People, personName } from "../../_ui/person-name";
 import { closeEditionAction, saveEditionEntryAction } from "../../actions";
 
 // El seguimiento de una edición de macroevento (ADR-197): el plan del mes con las direcciones
@@ -27,6 +29,58 @@ import { closeEditionAction, saveEditionEntryAction } from "../../actions";
 
 const [titulo] = tList("T-5137");
 export const metadata: Metadata = { title: titulo };
+
+/** El empalme de cada cargo de la mesa: sin todos, el seguimiento no se cierra. */
+function Handovers({
+  editionId,
+  handovers,
+  people,
+  canClose,
+}: {
+  editionId: string;
+  handovers: Awaited<ReturnType<typeof editionHandovers>>;
+  people: People;
+  canClose: boolean;
+}) {
+  const [, , , , , empalmesTitulo, entregado, falta, cerrar] = tList("T-5137");
+  return (
+    <section aria-labelledby="edicion-empalmes" className="flex flex-col gap-3">
+      <h2 id="edicion-empalmes" className="text-display-md">
+        {empalmesTitulo}
+      </h2>
+      {handovers.length === 0 ? (
+        <EmptyState title={tList("T-5137")[11]} />
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+          {handovers.map((item) => (
+            <li key={item.roleCode} className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold">{item.roleLabel}</span>
+              <span className="text-tinta-secundaria">
+                {item.holders.map((id) => personName(people, id)).join(", ")}
+              </span>
+              <Badge tone={item.entry ? "exito" : "aviso"}>
+                {item.entry
+                  ? entregado.replace(
+                      "{fecha}",
+                      formatDate(new Date(`${item.entry.occurredOn}T12:00:00Z`)),
+                    )
+                  : falta}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canClose ? (
+        <form action={closeEditionAction}>
+          <input type="hidden" name="editionId" value={editionId} />
+          <Button type="submit" variant="secundaria" area="operacion">
+            {cerrar}
+          </Button>
+        </form>
+      ) : null}
+    </section>
+  );
+}
 
 export default async function Page({
   params,
@@ -53,29 +107,23 @@ export default async function Page({
       ...handovers.flatMap((item) => item.holders),
     ]),
   ]);
-  const name = (personId: string | null) =>
-    personId ? (people.get(personId)?.fullName ?? "—") : "—";
   const month = todayKey().slice(0, 7);
   const plan = log.find((entry) => entry.kind === "EDITION_PLAN" && entry.month === month);
-  const planAnswer = (question: string) =>
-    plan?.answers.find((item) => item.question === question)?.answer ?? "";
   const [
     ,
     planTitulo,
     reunionTitulo,
     fechaReunion,
     guardar,
-    empalmesTitulo,
-    entregado,
-    falta,
-    cerrar,
+    ,
+    ,
+    ,
+    ,
     cerrado,
     historia,
     vacio,
     volver,
   ] = tList("T-5137");
-  const [planDelMes, reunionDel] = tList("T-5138");
-  const error = single(query.error);
 
   return (
     <div className="flex flex-col gap-6">
@@ -83,132 +131,44 @@ export default async function Page({
       <p className="text-sm">
         <Link href="/admin/cap/ediciones">{volver}</Link>
       </p>
-      {error ? (
-        <Banner tone="error" title={error} />
-      ) : single(query.guardado) === "1" ? (
-        <Banner tone="exito" title={tList("T-4302")[0]} />
-      ) : null}
+      <ResultBanner query={query} />
       {closure ? (
         <Banner tone="info" title={cerrado.replace("{fecha}", formatDateTime(closure.closedAt))} />
       ) : null}
 
-      <section aria-labelledby="edicion-empalmes" className="flex flex-col gap-3">
-        <h2 id="edicion-empalmes" className="text-display-md">
-          {empalmesTitulo}
-        </h2>
-        {handovers.length === 0 ? (
-          <EmptyState title={vacio} />
-        ) : (
-          <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
-            {handovers.map((item) => (
-              <li key={item.roleCode} className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold">{item.roleLabel}</span>
-                <span className="text-tinta-secundaria">{item.holders.map(name).join(", ")}</span>
-                <Badge tone={item.entry ? "exito" : "aviso"}>
-                  {item.entry
-                    ? entregado.replace(
-                        "{fecha}",
-                        formatDate(new Date(`${item.entry.occurredOn}T12:00:00Z`)),
-                      )
-                    : falta}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        )}
-        {writes ? (
-          <form action={closeEditionAction}>
-            <input type="hidden" name="editionId" value={id} />
-            <Button type="submit" variant="secundaria" area="operacion">
-              {cerrar}
-            </Button>
-          </form>
-        ) : null}
-      </section>
+      <Handovers editionId={id} handovers={handovers} people={people} canClose={writes} />
 
       {writes ? (
         <div className="grid gap-6 lg:grid-cols-2">
-          <form action={saveEditionEntryAction} className="flex flex-col gap-3">
-            <h2 className="text-display-md">{planTitulo.replace("{mes}", month)}</h2>
-            <input type="hidden" name="editionId" value={id} />
-            <input type="hidden" name="kind" value="EDITION_PLAN" />
-            <input type="hidden" name="month" value={month} />
-            {planQuestions.map((question, index) => (
-              <Field key={question} id={`ed-plan-${index}`} label={question}>
-                <TextArea
-                  id={`ed-plan-${index}`}
-                  name="answers"
-                  rows={2}
-                  maxLength={4000}
-                  defaultValue={planAnswer(question)}
-                />
-              </Field>
-            ))}
-            <Button type="submit" area="operacion" className="self-start">
-              {guardar}
-            </Button>
-          </form>
-          <form action={saveEditionEntryAction} className="flex flex-col gap-3">
-            <h2 className="text-display-md">{reunionTitulo}</h2>
-            <input type="hidden" name="editionId" value={id} />
-            <input type="hidden" name="kind" value="EDITION_MEETING" />
-            <Field id="ed-reunion-fecha" label={fechaReunion}>
-              <TextInput
-                id="ed-reunion-fecha"
-                name="occurredOn"
-                type="date"
-                required
-                defaultValue={todayKey()}
-              />
-            </Field>
-            {meetingQuestions.map((question, index) => (
-              <Field key={question} id={`ed-reunion-${index}`} label={question}>
-                <TextArea id={`ed-reunion-${index}`} name="answers" rows={2} maxLength={4000} />
-              </Field>
-            ))}
-            <Button type="submit" area="operacion" className="self-start">
-              {guardar}
-            </Button>
-          </form>
+          <EntryForm
+            id="ed-plan"
+            title={planTitulo.replace("{mes}", month)}
+            submit={guardar}
+            action={saveEditionEntryAction}
+            target={{ editionId: id, kind: "EDITION_PLAN", month }}
+            questions={planQuestions}
+            answers={plan?.answers}
+          />
+          <EntryForm
+            id="ed-reunion"
+            title={reunionTitulo}
+            submit={guardar}
+            action={saveEditionEntryAction}
+            target={{ editionId: id, kind: "EDITION_MEETING" }}
+            questions={meetingQuestions}
+            dateLabel={fechaReunion}
+          />
         </div>
       ) : null}
 
-      <section aria-labelledby="edicion-historia" className="flex flex-col gap-3">
-        <h2 id="edicion-historia" className="text-display-md">
-          {historia}
-        </h2>
-        {log.length === 0 ? (
-          <EmptyState title={vacio} />
-        ) : (
-          <ol className="m-0 flex list-none flex-col gap-4 p-0">
-            {log.map((entry) => (
-              <li key={entry.id} className="flex flex-col gap-2 border-l-2 border-borde pl-3">
-                <p className="m-0 font-semibold">
-                  {entry.kind === "EDITION_PLAN"
-                    ? planDelMes.replace("{mes}", entry.month ?? "")
-                    : reunionDel.replace(
-                        "{fecha}",
-                        formatDate(new Date(`${entry.occurredOn}T12:00:00Z`)),
-                      )}
-                </p>
-                <p className="m-0 text-sm text-tinta-secundaria">
-                  {name(entry.authorId)} · {formatDateTime(entry.updatedAt)}
-                </p>
-                <dl className="m-0 flex flex-col gap-1 text-sm">
-                  {entry.answers
-                    .filter((item) => item.answer.length > 0)
-                    .map((item) => (
-                      <div key={item.question}>
-                        <dt className="font-semibold">{item.question}</dt>
-                        <dd className="m-0 whitespace-pre-line">{item.answer}</dd>
-                      </div>
-                    ))}
-                </dl>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      <History
+        id="edicion-historia"
+        title={historia}
+        empty={vacio}
+        labels={tList("T-5138")}
+        log={log}
+        people={people}
+      />
     </div>
   );
 }

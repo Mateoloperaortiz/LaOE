@@ -17,6 +17,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowUpRightIcon } from "@/shared/ui/icons/ArrowUpRightIcon";
 import { base } from "./access";
 import { reviewQuoteAction } from "./actions";
+import { RequiredOptions } from "./RequiredOptions";
 
 type Quote = QuoteWorkspace["quotes"][number];
 const roles = tLabels("T-5664", QUOTE_REVIEWERS);
@@ -144,14 +145,9 @@ export function Review({
                   required
                   className={inputClass}
                 >
-                  <option value="" disabled>
-                    —
-                  </option>
-                  {QUOTE_FEEDBACK.map((value) => (
-                    <option key={value} value={value}>
-                      {feedback[value]}
-                    </option>
-                  ))}
+                  <RequiredOptions
+                    rows={QUOTE_FEEDBACK.map((id) => ({ id, label: feedback[id] }))}
+                  />
                 </select>
               </Campo>
               <Campo id={`note-${item.id}`} label={observations} help={t("T-5679")}>
