@@ -292,13 +292,7 @@ export async function closeTermPoints(
   id: string,
   at = new Date(),
 ): Promise<TermRow> {
-  const [before] = await ctx.tx.select().from(term).where(eq(term.id, id)).for("update");
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
-  if (before.pointsClosedAt) {
-    throw new DomainError(t("T-629"));
-  }
+  const before = await lockOpenTermForClosing(ctx.tx, id);
   await ctx.tx.update(term).set({ pointsClosedAt: at }).where(eq(term.id, id));
   await ctx.audit({
     action: "term.points-closed",
@@ -319,10 +313,7 @@ export async function closeTermPermanence(
   id: string,
   at = new Date(),
 ): Promise<TermRow> {
-  const [before] = await ctx.tx.select().from(term).where(eq(term.id, id)).for("update");
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await lockTermPoints(ctx.tx, id, "exclusive");
   if (!before.pointsClosedAt) {
     throw new DomainError(t("T-799", { término: before.code }));
   }

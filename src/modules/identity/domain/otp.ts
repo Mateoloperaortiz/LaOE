@@ -143,7 +143,19 @@ export async function requestOtp(input: RequestOtpInput): Promise<void> {
     return;
   }
 
-  const nombre = member.preferredName ?? member.firstName;
+  await sendCode(
+    { personId: member.personId, email, purpose },
+    member.preferredName ?? member.firstName,
+    code,
+  );
+}
+
+/** Inline, no por outbox: la persona está esperando el código (ADR-012). */
+async function sendCode(
+  to: { personId: string; email: string; purpose: OtpPurpose },
+  nombre: string,
+  code: string,
+): Promise<void> {
   const cuerpo = t("T-054", { nombre, código: code });
   // Mismo envoltorio que el resto de los correos, con el pie transaccional T-2092 en vez del pie
   // legal de campañas: el lenguaje de lista de correo empuja la clasificación a masivo (ADR-050).
@@ -154,10 +166,9 @@ export async function requestOtp(input: RequestOtpInput): Promise<void> {
     closing: t("T-002"),
     footer: t("T-2092"),
   });
-  // Inline, no por outbox: la persona está esperando el código (ADR-012).
   const receipt = await sendTransactionalEmail({
-    personId: member.personId,
-    to: email,
+    personId: to.personId,
+    to: to.email,
     // El asunto nunca lleva el código: se guarda en `message` y se ve en la administración.
     subject: t("T-053"),
     text,
@@ -167,8 +178,8 @@ export async function requestOtp(input: RequestOtpInput): Promise<void> {
   // Sin esta línea no hay forma de saber si a alguien se le intentó enviar algo; el código nunca se registra.
   logger.info(
     {
-      personId: member.personId,
-      purpose,
+      personId: to.personId,
+      purpose: to.purpose,
       status: receipt.status,
       provider: receipt.provider,
       providerId: receipt.providerId,
@@ -177,9 +188,15 @@ export async function requestOtp(input: RequestOtpInput): Promise<void> {
   );
 }
 
+export interface CodeRejection {
+  ok: false;
+  reason: "EXPIRED" | "INVALID" | "LOCKED";
+  attemptsLeft: number;
+}
+
 export type VerifyOtpResult =
   | { ok: true; token: string; sessionId: string; expiresAt: Date; personId: string }
-  | { ok: false; reason: "EXPIRED" | "INVALID" | "LOCKED"; attemptsLeft: number };
+  | CodeRejection;
 
 export interface VerifyOtpInput {
   email: string;
@@ -190,9 +207,7 @@ export interface VerifyOtpInput {
   now?: Date;
 }
 
-type CheckResult =
-  | { ok: true; email: string }
-  | { ok: false; reason: "EXPIRED" | "INVALID" | "LOCKED"; attemptsLeft: number };
+type CheckResult = { ok: true; email: string } | CodeRejection;
 
 /**
  * Comprueba el código contra el reto vivo más reciente, contando el intento. Corre dentro de una

@@ -13,7 +13,8 @@ import {
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { logger } from "@/shared/log";
-import { accessGrant, credential, permission } from "../schema";
+import { accessGrant, permission } from "../schema";
+import { savePasswordHash } from "./password";
 import {
   ACCESS_GRANT_TTL_MS,
   checkPassword,
@@ -39,6 +40,8 @@ export interface IssuedAccessGrant {
   token: string;
   expiresAt: Date;
 }
+
+const alive = (now: Date) => [isNull(accessGrant.consumedAt), gt(accessGrant.expiresAt, now)];
 
 /**
  * Emite el enlace y consume los que la persona tuviera vivos: hay uno solo a la vez, así que ante
@@ -84,13 +87,7 @@ export async function issueAccessGrant(
   await ctx.tx
     .update(accessGrant)
     .set({ consumedAt: now })
-    .where(
-      and(
-        eq(accessGrant.personId, input.personId),
-        isNull(accessGrant.consumedAt),
-        gt(accessGrant.expiresAt, now),
-      ),
-    );
+    .where(and(eq(accessGrant.personId, input.personId), ...alive(now)));
   const token = generateAccessToken();
   const expiresAt = new Date(now.getTime() + ACCESS_GRANT_TTL_MS);
   const [row] = await ctx.tx
@@ -194,10 +191,9 @@ export async function lockAccessGrantsOf(tx: Tx, personId: string): Promise<void
 }
 
 /**
- * Borra los enlaces de una persona: los llaman el retiro y la anonimización, como a la credencial,
- * y la concesión de un permiso.
+ * Borra los enlaces de una persona: los llaman el retiro, la anonimización y la concesión de un
+ * permiso. Con `upTo`, solo los emitidos hasta ese instante (la baja de un egresado; ADR-184).
  */
-/** Con `upTo`, solo los emitidos hasta ese instante (la baja de un egresado; ADR-184). */
 export async function deleteAccessGrantsFor(
   exec: Executor,
   personId: string,
@@ -231,13 +227,7 @@ export async function resolveAccessGrant(
   const [row] = await getDb()
     .select({ personId: accessGrant.personId, kind: accessGrant.kind })
     .from(accessGrant)
-    .where(
-      and(
-        eq(accessGrant.tokenHash, hashToken(token)),
-        isNull(accessGrant.consumedAt),
-        gt(accessGrant.expiresAt, now),
-      ),
-    );
+    .where(and(eq(accessGrant.tokenHash, hashToken(token)), ...alive(now)));
   if (!row) {
     return null;
   }
@@ -296,24 +286,12 @@ export async function consumeAccessGrant(
     const consumed = await tx
       .update(accessGrant)
       .set({ consumedAt: now, consumedIp: input.ip })
-      .where(
-        and(
-          eq(accessGrant.tokenHash, tokenHash),
-          isNull(accessGrant.consumedAt),
-          gt(accessGrant.expiresAt, now),
-        ),
-      )
+      .where(and(eq(accessGrant.tokenHash, tokenHash), ...alive(now)))
       .returning({ id: accessGrant.id });
     if (consumed.length === 0) {
       return { ok: false, reason: "INVALID" };
     }
-    await tx
-      .insert(credential)
-      .values({ personId: reading.personId, passwordHash })
-      .onConflictDoUpdate({
-        target: credential.personId,
-        set: { passwordHash, updatedAt: now },
-      });
+    await savePasswordHash(tx, reading.personId, passwordHash, now);
     const closed = await destroySessionsFor(tx, reading.personId);
     const created = await createSession(tx, {
       personId: reading.personId,

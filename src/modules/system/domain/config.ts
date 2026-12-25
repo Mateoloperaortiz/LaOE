@@ -198,90 +198,79 @@ export async function setConfig<K extends ConfigKey>(
 }
 
 /**
- * Cambia una clave en su propio comando y suelta su entrada de la caché cuando la transacción ya
- * terminó: una lectura que cayó antes del commit no deja el valor anterior guardado. Suelta la
- * entrada también si el comando falla: de más solo cuesta una lectura.
+ * Corre un cambio de una clave en su propio comando y suelta su entrada de la caché cuando la
+ * transacción ya terminó: una lectura que cayó antes del commit no deja guardado el valor anterior.
+ * También la suelta si el comando falla: de más solo cuesta una lectura.
  */
-export async function writeConfig<K extends ConfigKey>(
+async function changeConfig<Result>(
+  actor: Actor,
+  key: ConfigKey,
+  command: (ctx: CommandContext) => Promise<Result>,
+): Promise<Result> {
+  try {
+    return await runCommand(actor, command);
+  } finally {
+    cache.delete(key);
+  }
+}
+
+export function writeConfig<K extends ConfigKey>(
   actor: Actor,
   key: K,
   value: ConfigValue<K>,
 ): Promise<void> {
-  try {
-    await runCommand(actor, (ctx) => setConfig(ctx, key, value));
-  } finally {
-    cache.delete(key);
-  }
+  return changeConfig(actor, key, (ctx) => setConfig(ctx, key, value));
 }
 
 /** Las claves que no se siembran y cuyo valor por defecto lo pone el código cuando no hay fila. */
 type ResettableConfigKey = "campaigns.transactionalReserve";
 
 /**
- * Quita la fila de una clave que no se siembra, en su propio comando: vuelve a regir su valor por
- * defecto. Queda en la auditoría como un cambio más, con el valor que tenía y nada después. Sin
- * fila no escribe y responde `false`. Suelta la caché igual que `writeConfig`.
+ * Quita la fila de una clave que no se siembra: vuelve a regir su valor por defecto, y la auditoría
+ * guarda el que tenía. Sin fila no escribe y responde `false`.
  */
-export async function resetConfig(actor: Actor, key: ResettableConfigKey): Promise<boolean> {
-  try {
-    return await runCommand(actor, async (ctx) => {
-      const [before] = await ctx.tx
-        .delete(appConfig)
-        .where(eq(appConfig.key, key))
-        .returning({ value: appConfig.value });
-      if (!before) {
-        return false;
-      }
-      await ctx.audit({
-        action: "config.updated",
-        entityType: "app_config",
-        entityId: key,
-        before: before.value,
-        after: null,
-      });
-      return true;
+export function resetConfig(actor: Actor, key: ResettableConfigKey): Promise<boolean> {
+  return changeConfig(actor, key, async (ctx) => {
+    const [before] = await ctx.tx
+      .delete(appConfig)
+      .where(eq(appConfig.key, key))
+      .returning({ value: appConfig.value });
+    if (!before) {
+      return false;
+    }
+    await ctx.audit({
+      action: "config.updated",
+      entityType: "app_config",
+      entityId: key,
+      before: before.value,
+      after: null,
     });
-  } finally {
-    cache.delete(key);
-  }
+    return true;
+  });
 }
 
 /**
- * Cambia una clave según el valor que tiene, en su propio comando. Lo lee por la conexión del
- * comando y bajo un candado por clave, que dura lo que la transacción: dos cambios a la vez deciden
+ * Cambia una clave según el valor que tiene, bajo un candado por clave: dos cambios a la vez deciden
  * uno después del otro, también cuando la clave todavía no tiene fila. `next` devuelve el valor
- * nuevo, o `undefined` para dejarla como está. Suelta la caché igual que `writeConfig`.
+ * nuevo, o `undefined` para dejarla como está.
  */
-export async function reviseConfig<K extends ConfigKey>(
+export function reviseConfig<K extends ConfigKey>(
   actor: Actor,
   key: K,
   next: (current: ConfigValue<K> | null) => ConfigValue<K> | undefined,
 ): Promise<void> {
-  try {
-    await runCommand(actor, async (ctx) => {
-      await ctx.tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`config:${key}`}, 0))`,
-      );
-      const value = next(await readConfig(ctx.tx, key));
-      if (value !== undefined) {
-        await setConfig(ctx, key, value);
-      }
-    });
-  } finally {
-    cache.delete(key);
-  }
+  return changeConfig(actor, key, async (ctx) => {
+    await ctx.tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`config:${key}`}, 0))`,
+    );
+    const value = next(await readConfig(ctx.tx, key));
+    if (value !== undefined) {
+      await setConfig(ctx, key, value);
+    }
+  });
 }
 
 /** Invalida la lectura tras un comando compuesto o al restaurar la base de pruebas. */
 export function clearConfigCache(): void {
   cache.clear();
-}
-
-/** Wrapper de comando para src/app (que no abre transacciones): setConfig auditado. */
-export function setConfigAs<K extends ConfigKey>(
-  actor: Actor & { personId: string },
-  key: K,
-  value: ConfigValue<K>,
-): Promise<void> {
-  return writeConfig(actor, key, value);
 }

@@ -22,8 +22,8 @@ export {
   resetConfig,
   reviseConfig,
   setConfig,
-  setConfigAs,
   writeConfig,
+  writeConfig as setConfigAs,
 } from "./domain/config";
 export { recordExport, recordSelfExport } from "./domain/exports";
 export { checkDatabase } from "./domain/health";

@@ -1,6 +1,6 @@
 import { and, count, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import type { Executor } from "@/db/tx";
+import type { Executor, Tx } from "@/db/tx";
 import { getEnv } from "@/env";
 import { findEligibleMemberByEmail } from "@/modules/people";
 import { logger } from "@/shared/log";
@@ -81,6 +81,26 @@ export async function listPeopleWithPassword(personIds: string[]): Promise<Set<s
   return new Set(rows.map((row) => row.personId));
 }
 
+/** Sin credencial se gasta el mismo tiempo que con una: si no, el reloj enumeraría el roster. */
+async function matchesStored(stored: string | null, given: string): Promise<boolean> {
+  if (stored) return verifyPassword(stored, given);
+  await burnPasswordTime();
+  return false;
+}
+
+/** Crea o cambia la contraseña guardada de una persona. */
+export async function savePasswordHash(
+  tx: Tx,
+  personId: string,
+  passwordHash: string,
+  now: Date,
+): Promise<void> {
+  await tx
+    .insert(credential)
+    .values({ personId, passwordHash })
+    .onConflictDoUpdate({ target: credential.personId, set: { passwordHash, updatedAt: now } });
+}
+
 export type SignInResult =
   | { ok: true; token: string; sessionId: string; expiresAt: Date; personId: string }
   | { ok: false; reason: "INVALID" | "LOCKED" };
@@ -114,10 +134,7 @@ export async function signInWithPassword(input: SignInInput): Promise<SignInResu
 
   const member = await findEligibleMemberByEmail(email);
   const stored = member ? await findPasswordHash(member.personId) : null;
-  // Sin credencial se gasta el mismo tiempo que con una: si no, el reloj enumeraría el roster.
-  const matches = stored
-    ? await verifyPassword(stored, input.password)
-    : await burnPasswordTime().then(() => false);
+  const matches = await matchesStored(stored, input.password);
 
   if (!member || !stored || !matches) {
     await recordAttempt(email, input.ip, false);
@@ -143,10 +160,9 @@ export async function signInWithPassword(input: SignInInput): Promise<SignInResu
 }
 
 /**
- * Borra la contraseña de una persona. La llaman el retiro y la anonimización (ADR-014, ADR-030):
- * quien ya no entra no necesita credencial, y un hash de contraseña no es historia institucional.
+ * Borra la contraseña de una persona: la llaman el retiro y la anonimización (ADR-014, ADR-030).
+ * Con `upTo`, solo la fijada hasta ese instante (la baja de un egresado; ADR-184).
  */
-/** Con `upTo`, solo la contraseña fijada hasta ese instante (la baja de un egresado; ADR-184). */
 export async function deleteCredentialFor(
   exec: Executor,
   personId: string,
@@ -218,10 +234,7 @@ async function checkOwnPassword(
   if (attemptId === null) {
     return "LOCKED";
   }
-  const matches = secret.stored
-    ? await verifyPassword(secret.stored, secret.given)
-    : await burnPasswordTime().then(() => false);
-  if (!matches) {
+  if (!(await matchesStored(secret.stored, secret.given))) {
     return "INVALID";
   }
   await settlePersonAttempt(attemptId);
@@ -298,10 +311,7 @@ export async function setOwnPassword(input: SetOwnPasswordInput): Promise<SetPas
   }
   const passwordHash = await hashPassword(input.password);
   return getDb().transaction(async (tx) => {
-    await tx
-      .insert(credential)
-      .values({ personId: input.personId, passwordHash })
-      .onConflictDoUpdate({ target: credential.personId, set: { passwordHash, updatedAt: now } });
+    await savePasswordHash(tx, input.personId, passwordHash, now);
     const closed = await destroySessionsFor(tx, input.personId, input.keepSessionId);
     logger.info({ personId: input.personId, closed }, "contraseña propia guardada");
     return { ok: true, closed };

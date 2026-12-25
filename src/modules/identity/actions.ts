@@ -7,7 +7,7 @@ import { z } from "zod";
 import { t } from "@/shared/copy";
 import { clientIp, userAgent } from "@/shared/lib/request";
 import { getActor } from "./current";
-import { requestOtp, verifyOtp, verifyStepUp } from "./domain/otp";
+import { type CodeRejection, requestOtp, verifyOtp, verifyStepUp } from "./domain/otp";
 import { signInWithPassword, verifyStepUpPassword } from "./domain/password";
 import { normalizeEmail, safeNextPath } from "./domain/pure";
 import { closeOtherSessions } from "./domain/session";
@@ -84,6 +84,12 @@ const codeSchema = z
   .trim()
   .regex(/^\d{6}$/);
 
+function codeError({ reason, attemptsLeft }: CodeRejection): string {
+  if (reason === "EXPIRED") return t("T-048");
+  if (reason === "LOCKED") return t("T-050");
+  return t("T-049", { n: attemptsLeft });
+}
+
 /** Método alterno: un solo formulario en dos pasos, pedir el código y verificarlo. */
 export async function codeLoginAction(
   previous: CodeLoginState,
@@ -124,13 +130,7 @@ export async function codeLoginAction(
       remember,
     });
     if (!result.ok) {
-      const error =
-        result.reason === "EXPIRED"
-          ? t("T-048")
-          : result.reason === "LOCKED"
-            ? t("T-050")
-            : t("T-049", { n: result.attemptsLeft });
-      return { ...base, step: "code", email: email.data, error };
+      return { ...base, step: "code", email: email.data, error: codeError(result) };
     }
     await writeSessionCookie({ token: result.token, expiresAt: result.expiresAt, remember });
     redirect(next);
@@ -215,13 +215,7 @@ export async function stepUpAction(
       sessionId: actor.sessionId,
     });
     if (!result.ok) {
-      const error =
-        result.reason === "EXPIRED"
-          ? t("T-048")
-          : result.reason === "LOCKED"
-            ? t("T-050")
-            : t("T-049", { n: result.attemptsLeft });
-      return { ...base, mode: "code", sent: true, error };
+      return { ...base, mode: "code", sent: true, error: codeError(result) };
     }
     redirect(next);
   }
