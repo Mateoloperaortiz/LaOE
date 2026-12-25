@@ -108,7 +108,7 @@ export async function cancelOccasionAs(
 /** Check-in propio: resuelve ocasión y membresía afuera; el cierre se valida dentro. */
 export async function checkInSelfAs(
   actor: Actor & { personId: string },
-  input: { publicId: string; code?: string | null; boosterId?: string | null; now?: Date },
+  input: { publicId: string; code?: string | null; boosterId?: string | null },
 ): Promise<SelfCheckInResult> {
   const row = await getOccasionByPublicId(input.publicId);
   if (!row) {
@@ -128,7 +128,6 @@ export async function checkInSelfAs(
           personId: actor.personId,
           code: input.code,
           boosterId: input.boosterId,
-          now: input.now,
         },
         { membership, member, settings },
       ),
@@ -150,7 +149,7 @@ export async function checkInSelfAs(
 /** Alta por el organizador (anfitrión o admin): la autorización la decide la acción de la página. */
 export async function hostCheckInAs(
   actor: Actor & { personId: string },
-  input: Omit<HostCheckInInput, "now">,
+  input: HostCheckInInput,
 ): Promise<{ checkInId: string; points: number }> {
   const membership = await getMembershipRef(input.personId);
   const settings = await loadGamificationSettings();
@@ -171,7 +170,7 @@ export async function hostCheckInAs(
 
 export async function decideCheckInAs(
   actor: Actor & { personId: string },
-  input: Pick<DecideInput, "checkInId" | "occasionId" | "decision" | "reason" | "seenStatus">,
+  input: DecideInput,
 ): Promise<void> {
   const settings = await loadGamificationSettings();
   return runCommand(actor, (ctx) => decideCheckIn(ctx, input, { settings }));
@@ -264,7 +263,7 @@ export async function closeTermPointsAs(
       evaluatedAt: closedAt,
       committees,
     });
-    return writeTermStanding(ctx, termId, standing, { openOccasions });
+    return writeTermStanding(ctx, termId, standing);
   });
 }
 

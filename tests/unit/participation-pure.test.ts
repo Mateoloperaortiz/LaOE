@@ -42,11 +42,7 @@ import {
   isShortNotice,
   windowState,
 } from "@/modules/participation/domain/occasion-pure";
-import {
-  isPublicId,
-  newPublicId,
-  PUBLIC_ID_ALPHABET,
-} from "@/modules/participation/domain/public-id-pure";
+import { newPublicId, PUBLIC_ID_ALPHABET } from "@/modules/participation/domain/public-id-pure";
 import {
   newRotatingSecret,
   rotatingCodeAt,
@@ -55,6 +51,7 @@ import {
 } from "@/modules/participation/domain/rotating-code-pure";
 import { eligibleByCommittee } from "@/modules/participation/domain/scores";
 import { midpointDay } from "@/shared/lib/dates-pure";
+import { isPublicId } from "@/shared/lib/occasion-public-id";
 
 describe("publicId", () => {
   it("genera diez caracteres del alfabeto sin ambiguos y valida el formato", () => {

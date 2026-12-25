@@ -5,20 +5,7 @@ import { checkIn, occasion } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import { CHECK_IN_STATUSES, type CheckInStatus } from "./check-in-pure";
 
-// Check-ins (ADR-006, ADR-035): el unique (ocasión, persona) decide los duplicados y los efectos
-// viajan por outbox. Cada camino valida su entrada, toma sus candados y hace una sola llamada a
-// `transitionCheckIn` (ADR-119), que escribe la fila, el crédito, la auditoría y los eventos.
-//
-// Orden de candados (ADR-116), el mismo en todos los caminos: término (compartido; los lotes,
-// exclusivo desde el inicio) → ocasión (compartido; abrir, cerrar y cancelar la toman exclusiva) →
-// persona (compartido, solo la excusa) → asistencias (fila, por id; la que nace se inserta aquí) →
-// recálculo del puntaje (`score:<ocasión>` en el outbox: el segundo que lo encola espera al
-// primero) → premio (`reward:<persona>`, su fila, el booster) → reto presencial y su entrega. Quien
-// toma varias asistencias las toma todas antes de encolar nada.
-
 export type CheckInRow = typeof checkIn.$inferSelect;
-
-// Lecturas.
 
 /** Check-ins de una ocasión, del más reciente al más viejo; con `statuses` acota por estado. */
 export async function listCheckIns(

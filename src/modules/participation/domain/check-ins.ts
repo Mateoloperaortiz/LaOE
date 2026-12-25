@@ -33,6 +33,17 @@ import type { OccasionRow } from "./occasion-reads";
 import { occasionStateError } from "./occasions";
 import { verifyRotatingCode } from "./rotating-code-pure";
 
+// Check-ins (ADR-006, ADR-035): el unique (ocasión, persona) decide los duplicados y los efectos
+// viajan por outbox. Cada camino valida su entrada, toma sus candados y hace una sola llamada a
+// `transitionCheckIn` (ADR-119), que escribe la fila, el crédito, la auditoría y los eventos.
+//
+// Orden de candados (ADR-116), el mismo en todos los caminos: término (compartido; los lotes,
+// exclusivo desde el inicio) → ocasión (compartido; abrir, cerrar y cancelar la toman exclusiva) →
+// persona (compartido, solo la excusa) → asistencias (fila, por id; la que nace se inserta aquí) →
+// recálculo del puntaje (`score:<ocasión>` en el outbox: el segundo que lo encola espera al
+// primero) → premio (`reward:<persona>`, su fila, el booster) → reto presencial y su entrega. Quien
+// toma varias asistencias las toma todas antes de encolar nada.
+
 async function readOccasion(ctx: CommandContext, id: string): Promise<OccasionRow | null> {
   const [row] = await ctx.tx.select().from(occasion).where(eq(occasion.id, id)).limit(1);
   return row ?? null;
@@ -102,7 +113,6 @@ interface SelfCheckInInput {
   code?: string | null | undefined;
   /** Booster a apuntar a la ocasión dentro de la misma transacción (ADR-067). */
   boosterId?: string | null | undefined;
-  now?: Date | undefined;
 }
 
 interface SelfCheckInContext {
@@ -153,7 +163,7 @@ export async function checkInSelf(
   input: SelfCheckInInput,
   context: SelfCheckInContext,
 ): Promise<SelfCheckInResult> {
-  const now = input.now ?? new Date();
+  const now = new Date();
   const observed = await readOccasion(ctx, input.occasionId);
   if (!observed) {
     return { ok: false, reason: "NOT_FOUND" };
@@ -225,7 +235,6 @@ export interface HostCheckInInput {
   scan?: "LIVE" | "QUEUED";
   attendanceExtent?: AttendanceExtent | undefined;
   attendanceList?: AttendanceList | null | undefined;
-  now?: Date;
 }
 
 function assertInvited(
@@ -265,7 +274,7 @@ export async function hostCheckIn(
   input: HostCheckInInput,
   context: { membership: MembershipRef | null; settings: GamificationSettings },
 ): Promise<{ checkInId: string; points: number }> {
-  const now = input.now ?? new Date();
+  const now = new Date();
   const observed = await requireOccasion(ctx, input.occasionId);
   // Lo que el escáner encoló sin conexión no aprovecha el permiso de la consola sobre lo cerrado.
   const openFor = input.scan === "QUEUED" ? "HOST" : input.source;

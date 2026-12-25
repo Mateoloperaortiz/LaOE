@@ -87,7 +87,7 @@ export const COMPUTED_INDEX_READS: ComputedIndexRead[] = [
   },
   {
     path: "src/app/app/juegos/page.tsx",
-    read: 'tList("T-2623")[estado]',
+    read: 'tList("T-2623")[state]',
     reason: `${DOMAIN_NUMBER} el estado de cada juego de la biblioteca, que la página calcula como 0, 1 o 2.`,
     lists: ["T-2623"],
   },

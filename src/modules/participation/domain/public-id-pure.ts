@@ -1,7 +1,5 @@
 import { randomInt } from "node:crypto";
 
-export { isPublicId } from "@/shared/lib/occasion-public-id";
-
 // Identificador público de una ocasión (ADR-035): diez caracteres sin ambiguos para dictarlo o
 // imprimirlo. Su forma, sin nada de servidor, vive en `src/shared/lib/occasion-public-id.ts`.
 

@@ -3,7 +3,7 @@ import { writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import type { ParticipationStatus } from "../gamification-types";
-import { challenge, challengeParticipation, type checkIn } from "../schema";
+import { challenge, challengeParticipation } from "../schema";
 import { challengeBoosts } from "./challenge-boosts";
 import {
   decideParticipation,
@@ -16,6 +16,8 @@ import {
   updateParticipation,
 } from "./challenge-participation";
 import type { ChallengeRow, ParticipationRow } from "./challenges";
+import type { CheckInRow } from "./check-in-reads";
+import type { CheckInBoostOutcome } from "./checkin-boost";
 import { audienceIncludes, challengeState } from "./gamification-pure";
 import { type GamificationSettings, resolveMemberContext } from "./member-context";
 import type { OccasionRow } from "./occasion-reads";
@@ -29,13 +31,10 @@ import {
   reverseReward,
 } from "./rewards";
 
-// El tipo sale del esquema y no de check-ins.ts: ese módulo llega a este por check-in-transition.ts.
-type CheckInRow = typeof checkIn.$inferSelect;
-
 interface PresentialInput {
   checkIn: CheckInRow;
   occasion: OccasionRow;
-  outcome: "APPROVED" | "PENDING" | "REJECTED" | "CANCELLED";
+  outcome: CheckInBoostOutcome;
   reason?: string | null;
   /**
    * Motivo con el que se cierra la entrega pendiente en un rechazo. Sin él vale el automático de

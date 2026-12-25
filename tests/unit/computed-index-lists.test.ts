@@ -89,7 +89,7 @@ const LEVEL_POSITIONS = distinct(
   ),
 );
 
-const GAME_STATES = writtenIn("src/app/app/juegos/page.tsx", /type Estado = ([\d |]+);/)
+const GAME_STATES = writtenIn("src/app/app/juegos/page.tsx", /type TodayState = ([\d |]+);/)
   .split("|")
   .map(Number);
 
@@ -194,7 +194,7 @@ const LISTS: ListRow[] = [
   {
     code: "T-2623",
     number: "el estado de un juego de la biblioteca",
-    source: "el tipo `Estado`, que es de `src/app/app/juegos/page.tsx` y no se puede importar",
+    source: "el tipo `TodayState`, que es de `src/app/app/juegos/page.tsx` y no se puede importar",
     seen: "text",
     pieces: GAME_STATES.length,
     positions: GAME_STATES,

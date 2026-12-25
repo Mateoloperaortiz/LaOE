@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
 import type { Actor } from "@/modules/identity";
-import { checkInSelfAs, isPublicId, type SelfCheckInResult } from "@/modules/participation";
+import { checkInSelfAs, type SelfCheckInResult } from "@/modules/participation";
+import { isPublicId } from "@/shared/lib/occasion-public-id";
 
 const inputSchema = z.object({
   publicId: z.string().trim().refine(isPublicId),

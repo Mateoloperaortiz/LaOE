@@ -25,6 +25,7 @@ import {
   canTransitionCheckIn,
   isCompleteAttendance,
 } from "./check-in-pure";
+import type { CheckInRow } from "./check-in-reads";
 import { applyCheckInBoost, type CheckInBoostOutcome } from "./checkin-boost";
 import { creditCheckIn, reverseCheckInCredit } from "./ledger";
 import { lockPersonRewards } from "./locks";
@@ -37,8 +38,6 @@ import { applyPresentialCheckIn } from "./presential-challenges";
 // check-ins.ts validan su entrada, toman sus candados y llaman a `transitionCheckIn`. Qué efecto
 // tiene cada estado de destino lo dice una sola tabla, `EFFECTS`.
 
-// El tipo sale del schema y no de check-ins.ts: ese módulo importa este.
-type CheckInRow = typeof checkIn.$inferSelect;
 type Emitted = Parameters<CommandContext["emit"]>[0];
 
 /** Señal para el wrapper: la fila ya existía (violación del unique dentro de la transacción). */

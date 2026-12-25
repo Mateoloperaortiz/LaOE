@@ -171,7 +171,7 @@ describe("representación en la asamblea", () => {
       unexcused: 0,
       excused: 1,
       ladder: 0,
-      suplente: expect.objectContaining({ personId: pixelAlternate }),
+      alternate: expect.objectContaining({ personId: pixelAlternate }),
     });
     expect(of(ius)).toMatchObject({ assemblies: 2, represented: 0, unexcused: 2, ladder: 2 });
 
