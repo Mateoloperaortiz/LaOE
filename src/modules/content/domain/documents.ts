@@ -9,7 +9,6 @@ import { deleteObject, getObject, headObject, presignRead } from "@/shared/adapt
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { sha256Hex } from "@/shared/lib/sha256";
-import { uniqueIds } from "@/shared/lib/unique-ids";
 import { document, documentArticle, mediaAsset } from "../schema";
 import {
   ARTICLES_FORMAT,
@@ -20,6 +19,7 @@ import {
   DOCUMENT_MAX_BYTES,
   DOCUMENT_MIN_BYTES,
   documentKey,
+  imageAssetIds,
   isPdfHeader,
   parseArticlesJson,
 } from "./documents-pure";
@@ -224,11 +224,7 @@ export function documentContentChecksum(json: ArticlesJson): string {
 }
 
 async function validateImageReferences(ctx: CommandContext, units: Pick<ArticleRow, "blocks">[]) {
-  const ids = uniqueIds(
-    units.flatMap((unit) =>
-      unit.blocks.map((block) => (block.type === "image" ? block.assetId : undefined)),
-    ),
-  );
+  const ids = imageAssetIds(units);
   if (!ids.length) return;
   const assets = await ctx.tx
     .select({ id: mediaAsset.id })
