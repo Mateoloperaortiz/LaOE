@@ -1,11 +1,11 @@
 import { POINT_ENTRY_KINDS } from "@/modules/participation";
 import type { searchPeople } from "@/modules/people";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
 import { LabeledField } from "@/shared/ui/LabeledField";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 
 export type LedgerQuery = { q: string; personId: string; termId: string; kind: string };
 export type Term = { id: string; code: string };
@@ -51,7 +51,7 @@ export function Filters({
         </select>
       </LabeledField>
       {personId ? <input type="hidden" name="personId" value={personId} /> : null}
-      <AdminSubmitButton className="boton-secundario">{t("T-250")}</AdminSubmitButton>
+      <SubmitButton className="boton-secundario">{t("T-250")}</SubmitButton>
     </ActionForm>
   );
 }

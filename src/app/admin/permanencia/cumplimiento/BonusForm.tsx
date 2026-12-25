@@ -5,10 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import type { PermanenceBonusGroup } from "@/modules/permanence";
 import { AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type BonusState, parseBonusTotal } from "./bonus-input";
 
@@ -106,12 +106,12 @@ export function BonusForm({
           />
         </AdminField>
         <div className="flex flex-wrap items-center gap-3">
-          <AdminSubmitButton
+          <SubmitButton
             disabled={pending || required === 0 || totalHundredths !== required || !reason.trim()}
             className="boton-calido"
           >
             {t("T-4874")}
-          </AdminSubmitButton>
+          </SubmitButton>
           <Link href={back} scroll={false} className="boton-secundario">
             {t("T-254")}
           </Link>

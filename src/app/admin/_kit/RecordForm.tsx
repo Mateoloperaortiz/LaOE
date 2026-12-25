@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 
 type Props = {
   action: (formData: FormData) => Promise<void>;
@@ -32,7 +32,7 @@ export function RecordButton({
 }: Props) {
   return (
     <RecordForm action={action} hidden={hidden}>
-      <AdminSubmitButton className={className}>{children}</AdminSubmitButton>
+      <SubmitButton className={className}>{children}</SubmitButton>
     </RecordForm>
   );
 }

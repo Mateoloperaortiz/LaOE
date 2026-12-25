@@ -6,9 +6,9 @@ import type { FormView } from "@/modules/forms";
 import type { TagRow } from "@/modules/people";
 import { AdminBlock, AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { labeledOptions, namedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { saveActionsAction } from "../actions";
 
 /** Qué hace la casa con cada respuesta (ADR-037). */
@@ -65,7 +65,7 @@ export function ActionsSection({
             defaultValue={view.parsedActions.tagIds}
           />
           <p className="text-sm text-tinta-suave">{t("T-931")}</p>
-          <AdminSubmitButton className="boton-calido self-start">{t("T-253")}</AdminSubmitButton>
+          <SubmitButton className="boton-calido self-start">{t("T-253")}</SubmitButton>
         </RecordForm>
       </AdminBlock>
     </section>

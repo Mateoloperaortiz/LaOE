@@ -1,13 +1,13 @@
 import { type SearchParams, single, withQuery } from "@/app/_lib/search";
 import { SelectField } from "@/app/admin/_kit/fields";
 import { QUOTE_STATES, type QuoteWorkspace, quoteCheckDate } from "@/modules/finance";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDay } from "@/shared/lib/dates";
 import { groupBy } from "@/shared/lib/group-by";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { QUOTES_PATH } from "./access";
 import { QuoteEditor } from "./QuoteEditor";
 import { Review } from "./Review";
@@ -74,7 +74,7 @@ function QuoteFilters({
         options={QUOTE_STATES.map((s) => [s, stateLabels[s]])}
       />
       <div className="col-span-full flex flex-wrap items-center gap-3">
-        <AdminSubmitButton className="boton-secundario">{filter}</AdminSubmitButton>
+        <SubmitButton className="boton-secundario">{filter}</SubmitButton>
         {Object.values(filters).some(Boolean) ? (
           <Link href={QUOTES_PATH} className="inline-flex min-h-11 items-center text-sm">
             {clear}

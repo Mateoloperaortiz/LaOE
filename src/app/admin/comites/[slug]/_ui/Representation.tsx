@@ -9,10 +9,10 @@ import {
   type RepresentativeView,
   type RosterMember,
 } from "@/modules/people";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { setRepresentativesAction } from "../actions";
 
 /** El titular y el suplente ante la Asamblea Directiva y cuánto se ha hecho representar (ADR-060). */
@@ -66,9 +66,7 @@ export async function Representation({
               members={members}
             />
           </div>
-          <AdminSubmitButton className="boton-secundario self-start">
-            {t("T-2256")}
-          </AdminSubmitButton>
+          <SubmitButton className="boton-secundario self-start">{t("T-2256")}</SubmitButton>
         </RecordForm>
       ) : (
         <p className="text-sm">

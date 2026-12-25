@@ -13,13 +13,13 @@ import {
   listMacroeventRoles,
 } from "@/modules/people";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { codedOptions } from "@/shared/admin-kit/options";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { findEdition, requireEdition } from "../edition";
 import { addDirectorAction, removeDirectorAction } from "./actions";
 
@@ -128,7 +128,7 @@ function AddDirectorForm({
         help={exceptionHelp}
         name="overrideReason"
       />
-      <AdminSubmitButton className="boton-primario self-start">{add}</AdminSubmitButton>
+      <SubmitButton className="boton-primario self-start">{add}</SubmitButton>
     </RecordForm>
   );
 }

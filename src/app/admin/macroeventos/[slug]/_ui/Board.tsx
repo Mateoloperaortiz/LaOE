@@ -1,10 +1,10 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { ElectionGuidance } from "@/modules/people/components/ElectionGuidance";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { codedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { type MacroContext, MacroForm, MemberSelect } from "./Fields";
 
 type Role = { code: string; label: string };
@@ -40,12 +40,12 @@ function Seat({
       </div>
       {row ? (
         <MacroForm context={context} operation="remove-director" hidden={{ appointmentId: row.id }}>
-          <AdminSubmitButton
+          <SubmitButton
             className="min-h-11 min-w-11 underline"
             aria-label={`${removeLabel} · ${row.fullName}`}
           >
             {removeLabel}
-          </AdminSubmitButton>
+          </SubmitButton>
         </MacroForm>
       ) : null}
     </div>
@@ -91,7 +91,7 @@ function AppointForm({
           help={exceptionHelp}
           name="overrideReason"
         />
-        <AdminSubmitButton className="boton-primario self-start">{t("T-2374")}</AdminSubmitButton>
+        <SubmitButton className="boton-primario self-start">{t("T-2374")}</SubmitButton>
       </MacroForm>
     </section>
   );

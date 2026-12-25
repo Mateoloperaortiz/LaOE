@@ -8,12 +8,12 @@ import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { type CheckInRow, getOccasion } from "@/modules/participation";
 import { QrReader } from "@/modules/participation/components/QrReader";
 import { type getPeopleByIds, personNameOf, type searchMembersByName } from "@/modules/people";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { DecideCheckIn } from "../_ui/DecideCheckIn";
 import { registerAction, scanAction } from "../actions";
 
@@ -88,7 +88,7 @@ function SearchByName({
             className="w-full rounded-xl border-2 border-borde bg-fondo px-3 py-3 text-lg text-tinta focus:border-titulo focus:outline-none"
           />
         </label>
-        <AdminSubmitButton className="boton-secundario min-h-12">{t("T-250")}</AdminSubmitButton>
+        <SubmitButton className="boton-secundario min-h-12">{t("T-250")}</SubmitButton>
       </ActionForm>
       <FoundPeople q={q} people={results}>
         {(item) => (

@@ -11,7 +11,6 @@ import {
   listChallengesAdmin,
 } from "@/modules/participation";
 import { Pagination } from "@/shared/admin-kit";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { termOptions } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
@@ -23,6 +22,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { controlClass } from "@/shared/ui/field-class";
 import { LabeledField } from "@/shared/ui/LabeledField";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 
 // Lista de retos del admin (ADR-067).
 
@@ -176,7 +176,7 @@ export default async function ChallengesPage({
           blank="—"
           options={CHALLENGE_KINDS.map((kind) => ({ value: kind, label: kindLabel(kind) }))}
         />
-        <AdminSubmitButton className="boton-secundario">{t("T-250")}</AdminSubmitButton>
+        <SubmitButton className="boton-secundario">{t("T-250")}</SubmitButton>
       </ActionForm>
 
       {result.rows.length === 0 ? (

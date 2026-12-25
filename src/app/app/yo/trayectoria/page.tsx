@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
 import { linkedInAddUrl, listTrajectory } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { siteUrl } from "@/shared/lib/site-url";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { PageHeader } from "../../_ui/PageHeader";
 import { Section } from "../../_ui/Section";
 import { publishAction, revokeAction } from "./actions";
@@ -62,9 +62,9 @@ function TrajectoryEntry({ item }: { item: TrajectoryItem }) {
           <ActionForm action={publishAction}>
             <input type="hidden" name="kind" value={item.kind} />
             <input type="hidden" name="sourceId" value={item.sourceId} />
-            <AdminSubmitButton className="boton-primario min-h-11 px-4 py-2 text-sm">
+            <SubmitButton className="boton-primario min-h-11 px-4 py-2 text-sm">
               {publishLabel}
-            </AdminSubmitButton>
+            </SubmitButton>
           </ActionForm>
         )}
       </div>
@@ -104,9 +104,9 @@ function PublishedActions({
       </a>
       <ActionForm action={revokeAction}>
         <input type="hidden" name="publicId" value={credential.publicId} />
-        <AdminSubmitButton className="boton-secundario min-h-11 px-4 py-2 text-sm">
+        <SubmitButton className="boton-secundario min-h-11 px-4 py-2 text-sm">
           {unpublishLabel}
-        </AdminSubmitButton>
+        </SubmitButton>
       </ActionForm>
     </>
   );

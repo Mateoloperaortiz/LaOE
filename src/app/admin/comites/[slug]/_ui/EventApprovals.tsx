@@ -11,10 +11,10 @@ import {
   riskLevelLabel,
 } from "@/modules/finance";
 import type { InternalCommittee } from "@/modules/people";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { requestApprovalAction, resubmitApprovalAction } from "../actions";
 
 /**
@@ -65,9 +65,7 @@ export async function EventApprovals({
             }))}
           />
         </EventFields>
-        <AdminSubmitButton className="boton-secundario self-start">
-          {requestLabel}
-        </AdminSubmitButton>
+        <SubmitButton className="boton-secundario self-start">{requestLabel}</SubmitButton>
       </RecordForm>
     </section>
   );
@@ -105,7 +103,7 @@ async function Correction({ slug, item }: { slug: string; item: EventApprovalLis
           className="mt-3 flex max-w-xl flex-col gap-3"
         >
           <EventFields prefix={`version-${item.id}`} item={item} />
-          <AdminSubmitButton className="boton-secundario self-start">{sendLabel}</AdminSubmitButton>
+          <SubmitButton className="boton-secundario self-start">{sendLabel}</SubmitButton>
         </RecordForm>
       </details>
     </div>

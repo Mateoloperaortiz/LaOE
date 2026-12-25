@@ -4,11 +4,11 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { searchPeople, TagRow } from "@/modules/people";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { namedOptions } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import {
   addNoteAction,
   createContactAction,
@@ -32,7 +32,7 @@ function OrganizationForm({
   return (
     <RecordForm action={action} hidden={{ organizationId }} className="flex flex-col gap-4">
       {children}
-      <AdminSubmitButton className="boton-calido self-start">{submit}</AdminSubmitButton>
+      <SubmitButton className="boton-calido self-start">{submit}</SubmitButton>
     </RecordForm>
   );
 }
@@ -68,7 +68,7 @@ export function LinkContact({
       >
         <input type="hidden" name="accion" value="vincular" />
         <TextField id="v-q" label={person} name="q" type="search" defaultValue={q} />
-        <AdminSubmitButton className="boton-secundario self-start">{t("T-250")}</AdminSubmitButton>
+        <SubmitButton className="boton-secundario self-start">{t("T-250")}</SubmitButton>
       </ActionForm>
       {q && candidates.length === 0 ? <p className="text-tinta-suave">{t("T-256")}</p> : null}
       <ul className="flex list-none flex-col gap-3 p-0">
@@ -83,9 +83,7 @@ export function LinkContact({
               <p className="text-xs text-tinta-suave">{candidate.email}</p>
               <TextField id={`v-role-${candidate.id}`} label={role} name="role" />
               <AdminCheckbox id={`v-primary-${candidate.id}`} name="isPrimary" label={primary} />
-              <AdminSubmitButton className="boton-calido self-start">
-                {tList("T-954")[1]}
-              </AdminSubmitButton>
+              <SubmitButton className="boton-calido self-start">{tList("T-954")[1]}</SubmitButton>
             </RecordForm>
           </li>
         ))}

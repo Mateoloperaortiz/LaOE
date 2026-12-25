@@ -6,7 +6,6 @@ import { GroupKindBadge } from "@/app/admin/_kit/group-badges";
 import { searchMembersByName } from "@/modules/people";
 import { getGroupDetail } from "@/modules/permanence";
 import { GroupImporter } from "@/modules/permanence/components/GroupImporter";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -14,6 +13,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
 import { LabeledControl } from "@/shared/ui/LabeledField";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { EvaluatorsSection } from "./_ui/Evaluators";
 import { Candidates, MembersTable } from "./_ui/Members";
 import { importAction } from "./actions";
@@ -91,9 +91,9 @@ export default async function WorkGroupPage({
               className={inputClass}
             />
           </LabeledControl>
-          <AdminSubmitButton className="boton-secundario min-h-10 px-4 py-2 text-sm">
+          <SubmitButton className="boton-secundario min-h-10 px-4 py-2 text-sm">
             {t("T-250")}
-          </AdminSubmitButton>
+          </SubmitButton>
         </ActionForm>
         <Candidates groupId={id} q={q} members={live} candidates={candidates} />
       </section>

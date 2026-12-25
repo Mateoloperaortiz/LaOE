@@ -1,9 +1,9 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { GroupDetail } from "@/modules/permanence";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { setEvaluatorsAction } from "../actions";
 
 /** Quién evalúa el grupo; solo ADMIN lo cambia. */
@@ -42,9 +42,7 @@ export function EvaluatorsSection({
             {t("T-847")}
           </label>
           <textarea id="emails" name="emails" rows={3} className={inputClass} />
-          <AdminSubmitButton className="boton-secundario self-start">
-            {tList("T-748")[2]}
-          </AdminSubmitButton>
+          <SubmitButton className="boton-secundario self-start">{tList("T-748")[2]}</SubmitButton>
         </RecordForm>
       ) : null}
     </section>

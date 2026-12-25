@@ -1,10 +1,10 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { CAMPAIGN_PERCENTS } from "@/modules/participation";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { inputClass } from "@/shared/ui/field-class";
 import { LabeledField } from "@/shared/ui/LabeledField";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { defaultWindow } from "../../_ui/default-window";
 import { createCampaignAction } from "../actions";
 
@@ -103,7 +103,7 @@ export function CampaignForm({
           </LabeledField>
         </div>
         <div className="flex items-center gap-3">
-          <AdminSubmitButton className="boton-primario">{create}</AdminSubmitButton>
+          <SubmitButton className="boton-primario">{create}</SubmitButton>
         </div>
       </RecordForm>
     </section>

@@ -5,12 +5,12 @@ import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { listCompetitions } from "@/modules/competition";
 import { listEditionOptions } from "@/modules/events";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { labeledOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { createCompetitionAction } from "./actions";
 
 // The Games en el admin (ADR-089): ADMIN ve todas las competencias y crea la de cada edición; la
@@ -77,9 +77,7 @@ export default async function CompetitionsPage({ searchParams }: PageProps<"/adm
             <TextField id="name" label={name} name="name" required maxLength={80} />
             <AdminCheckbox id="isRehearsal" name="isRehearsal" label={rehearsal} />
             <div>
-              <AdminSubmitButton className="boton-primario min-h-11">
-                {t("T-2803")}
-              </AdminSubmitButton>
+              <SubmitButton className="boton-primario min-h-11">{t("T-2803")}</SubmitButton>
             </div>
           </ActionForm>
         </section>

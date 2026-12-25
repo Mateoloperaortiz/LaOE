@@ -2,10 +2,10 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { CardView } from "@/modules/crm";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { namedOptions } from "@/shared/admin-kit/options";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { admitFromCardAction } from "../actions";
 import type { AdmissionChoices } from "./card-data";
 
@@ -49,9 +49,9 @@ export function CardAdmission({
         required
       />
       <div className="flex gap-3">
-        <AdminSubmitButton className="boton-calido" disabled={!term}>
+        <SubmitButton className="boton-calido" disabled={!term}>
           {t("T-983")}
-        </AdminSubmitButton>
+        </SubmitButton>
         <Link href={cardHref} className="boton-secundario">
           {t("T-254")}
         </Link>

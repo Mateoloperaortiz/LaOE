@@ -11,10 +11,10 @@ import { channelLabel, kindLabel, statusLabel } from "@/modules/comms/admin";
 import { getCarnetMetadata } from "@/modules/identity";
 import { canParticipate, type Person360 } from "@/modules/people";
 import { listPassesFor, type WalletPassRecord } from "@/modules/wallet";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { IssueGrantPanel } from "../../IssueGrantPanel";
 import { revokeCarnetAction } from "../actions";
 import { personHref } from "./person";
@@ -143,9 +143,7 @@ function Wallet({
             className="mt-4 flex flex-col items-start gap-4"
           >
             <p className="max-w-prose text-sm">{t("T-1220")}</p>
-            <AdminSubmitButton className="boton-secundario text-sm">
-              {t("T-1212")}
-            </AdminSubmitButton>
+            <SubmitButton className="boton-secundario text-sm">{t("T-1212")}</SubmitButton>
           </RecordForm>
         </details>
       ) : null}

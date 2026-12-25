@@ -2,12 +2,12 @@ import { createId } from "@paralleldrive/cuid2";
 import { TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { QuoteWorkspace } from "@/modules/finance";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { sendQuoteAction } from "./actions";
 import { QuotePicker } from "./QuotePicker";
 
@@ -125,9 +125,7 @@ export function QuoteEditor({
           defaultValue={previous?.supportUrl}
         />
         <div className="flex flex-wrap gap-3">
-          <AdminSubmitButton className="boton-primario">
-            {previous ? correct : send}
-          </AdminSubmitButton>
+          <SubmitButton className="boton-primario">{previous ? correct : send}</SubmitButton>
           <Link href={cancelHref} className="boton-secundario">
             {t("T-5707")}
           </Link>

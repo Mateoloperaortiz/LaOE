@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { BudgetSummary, EventApprovalListRow } from "@/modules/finance";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { namedOptions } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { formatDay, todayKey } from "@/shared/lib/dates";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { requestPurchaseAction, requestTransferAction, submitPrerequestAction } from "../actions";
 
 // Lo que el comité pide sobre un presupuesto abierto: la presolicitud del mes, una compra y un traslado.
@@ -77,7 +77,7 @@ export function PrerequestForm({
         defaultValue={todayKey().slice(0, 7)}
       />
       <TextField id={`presol-${budgetId}-notes`} label={notes} name="notes" />
-      <AdminSubmitButton className="boton-secundario self-start">{submit}</AdminSubmitButton>
+      <SubmitButton className="boton-secundario self-start">{submit}</SubmitButton>
     </BudgetForm>
   );
 }
@@ -122,7 +122,7 @@ export function PurchaseForm({ slug, budget, lines, approvals }: MovementProps) 
         blank={noApproval}
         options={approvalOptions(budget, approvals)}
       />
-      <AdminSubmitButton className="boton-primario self-start">{t("T-2192")}</AdminSubmitButton>
+      <SubmitButton className="boton-primario self-start">{t("T-2192")}</SubmitButton>
     </BudgetForm>
   );
 }
@@ -167,7 +167,7 @@ export function TransferForm({ slug, budget, lines, approvals }: MovementProps) 
         blank={tList("T-2307")[2]}
         options={approvalOptions(budget, upcoming)}
       />
-      <AdminSubmitButton className="boton-secundario self-start">{t("T-2193")}</AdminSubmitButton>
+      <SubmitButton className="boton-secundario self-start">{t("T-2193")}</SubmitButton>
     </BudgetForm>
   );
 }

@@ -2,11 +2,11 @@ import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { labeledOptions } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { createCardAction } from "../actions";
 import type { NewCardChoices } from "./card-data";
 
@@ -37,7 +37,7 @@ export function NewCardPanel({
           type="search"
           defaultValue={q}
         />
-        <AdminSubmitButton className="boton-secundario self-start">{t("T-250")}</AdminSubmitButton>
+        <SubmitButton className="boton-secundario self-start">{t("T-250")}</SubmitButton>
       </ActionForm>
       <RecordForm action={createCardAction} hidden={{ pipelineId }} className="flex flex-col gap-4">
         <SubjectPicker searched={q !== ""} choices={choices} />
@@ -59,7 +59,7 @@ export function NewCardPanel({
           options={assignees}
         />
         <TextField id="n-due" label={due} name="dueAt" type="datetime-local" />
-        <AdminSubmitButton className="boton-calido self-start">{t("T-253")}</AdminSubmitButton>
+        <SubmitButton className="boton-calido self-start">{t("T-253")}</SubmitButton>
       </RecordForm>
     </RecordPanel>
   );

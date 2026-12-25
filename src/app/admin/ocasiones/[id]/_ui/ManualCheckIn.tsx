@@ -3,11 +3,11 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { OccasionListRow } from "@/modules/participation";
 import { attendanceChoices } from "@/modules/participation/admin";
 import type { searchMembersByName } from "@/modules/people";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
 import { LabeledField } from "@/shared/ui/LabeledField";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { registerAction } from "../actions";
 
 /** En una asamblea se firman todas las listas o solo una. */
@@ -55,7 +55,7 @@ export function ManualCheckIn({
         <LabeledField label={t("T-599")}>
           <input name="q" defaultValue={q} className={inputClass} />
         </LabeledField>
-        <AdminSubmitButton className="boton-secundario">{t("T-250")}</AdminSubmitButton>
+        <SubmitButton className="boton-secundario">{t("T-250")}</SubmitButton>
       </ActionForm>
       <FoundPeople q={q} people={results}>
         {(item) => (
@@ -70,9 +70,9 @@ export function ManualCheckIn({
               hidden={{ occasionId: occasion.id, personId: item.id, back: "consola" }}
             >
               {isAssembly ? <AttendanceChoice /> : null}
-              <AdminSubmitButton className="boton-primario min-h-9 px-4 py-1 text-sm">
+              <SubmitButton className="boton-primario min-h-9 px-4 py-1 text-sm">
                 {register}
-              </AdminSubmitButton>
+              </SubmitButton>
             </RecordForm>
           </li>
         )}

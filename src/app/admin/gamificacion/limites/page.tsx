@@ -7,12 +7,12 @@ import {
   getGamificationLaunch,
   loadGamificationSettings,
 } from "@/modules/participation";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { inputClass } from "@/shared/ui/field-class";
 import { LabeledField } from "@/shared/ui/LabeledField";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { saveLimitsAction } from "./actions";
 
 // Límites y activación (ADR-067): topes diario/semanal, premios por defecto y la bandera
@@ -76,7 +76,7 @@ export default async function LimitsPage({
           {t("T-2552")}
         </label>
         <div className="flex items-center gap-3">
-          <AdminSubmitButton className="boton-primario">{t("T-253")}</AdminSubmitButton>
+          <SubmitButton className="boton-primario">{t("T-253")}</SubmitButton>
         </div>
       </RecordForm>
     </div>

@@ -8,10 +8,10 @@ import {
   type GroupMemberView,
   teamAreaLabel,
 } from "@/modules/permanence";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { Areas } from "./Areas";
 import { type MacroContext, MacroForm, MemberSelect } from "./Fields";
 
@@ -32,9 +32,7 @@ function MissingGroup({
       <p className="max-w-prose text-tinta-suave">{t(gap ? "T-2386" : "T-2348")}</p>
       {!closed ? (
         <MacroForm context={context} operation="prepare">
-          <AdminSubmitButton className="boton-primario">
-            {t(gap ? "T-2385" : "T-2349")}
-          </AdminSubmitButton>
+          <SubmitButton className="boton-primario">{t(gap ? "T-2385" : "T-2349")}</SubmitButton>
         </MacroForm>
       ) : null}
     </div>
@@ -57,9 +55,7 @@ function MemberActions({ context, member }: { context: MacroContext; member: Gro
           className="mt-3 flex flex-col gap-3"
         >
           <Areas slug={context.slug} selected={member.areas} />
-          <AdminSubmitButton className="boton-secundario self-start">
-            {t("T-2380")}
-          </AdminSubmitButton>
+          <SubmitButton className="boton-secundario self-start">{t("T-2380")}</SubmitButton>
         </MacroForm>
       </details>
       <details className="w-full max-w-xl">
@@ -92,16 +88,16 @@ function MemberActions({ context, member }: { context: MacroContext; member: Gro
             maxLength={1000}
             defaultValue={member.note ?? ""}
           />
-          <AdminSubmitButton className="boton-primario self-start">{t("T-2362")}</AdminSubmitButton>
+          <SubmitButton className="boton-primario self-start">{t("T-2362")}</SubmitButton>
         </MacroForm>
       </details>
       <MacroForm context={context} operation="remove-member" hidden={hidden}>
-        <AdminSubmitButton
+        <SubmitButton
           className="min-h-11 min-w-11 text-sm underline"
           aria-label={`${removeLabel} · ${member.name}`}
         >
           {removeLabel}
-        </AdminSubmitButton>
+        </SubmitButton>
       </MacroForm>
     </div>
   );
@@ -151,7 +147,7 @@ function AddMemberForm({ context, members }: { context: MacroContext; members: M
         {t("T-2381")}
       </label>
       <p className="text-sm text-tinta-suave">{t("T-2382")}</p>
-      <AdminSubmitButton className="boton-secundario self-start">{addLabel}</AdminSubmitButton>
+      <SubmitButton className="boton-secundario self-start">{addLabel}</SubmitButton>
     </MacroForm>
   );
 }
@@ -194,7 +190,7 @@ function ConfigureForm({
         blank={t("T-2367")}
         options={namedOptions(editions)}
       />
-      <AdminSubmitButton className="boton-primario self-start">{t("T-2363")}</AdminSubmitButton>
+      <SubmitButton className="boton-primario self-start">{t("T-2363")}</SubmitButton>
     </MacroForm>
   );
 }

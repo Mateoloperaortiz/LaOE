@@ -1,10 +1,10 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { TableHead } from "@/app/admin/_kit/table";
 import { listTasks } from "@/modules/crm";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { completeTaskAction } from "../actions";
 import { PanelLink } from "./PanelLink";
 import { personHref } from "./person";
@@ -52,9 +52,9 @@ export async function TasksTab({ personId }: { personId: string }) {
                         action={completeTaskAction}
                         hidden={{ personId, taskId: item.id }}
                       >
-                        <AdminSubmitButton className="boton-secundario min-h-8 px-3 py-1 text-xs">
+                        <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-xs">
                           {t("T-462")}
-                        </AdminSubmitButton>
+                        </SubmitButton>
                       </RecordForm>
                     ) : null}
                   </td>

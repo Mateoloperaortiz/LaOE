@@ -2,10 +2,10 @@ import { canRegisterByHand } from "@/app/_lib/manual-check-in";
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { Actor } from "@/modules/identity";
 import { canOpenOccasion, type OccasionListRow } from "@/modules/participation";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PrintButton } from "@/shared/ui/PrintButton";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { lifecycleAction, rotatingAction } from "../actions";
 
 function LifecycleButton({ occasionId, op }: { occasionId: string; op: "open" | "close" }) {
@@ -36,9 +36,9 @@ function RotatingCodeButtons({ occasion }: { occasion: OccasionListRow }) {
       hidden={{ occasionId: occasion.id }}
     >
       {ops.map(({ op, label }) => (
-        <AdminSubmitButton key={op} name="op" value={op} className="boton-secundario">
+        <SubmitButton key={op} name="op" value={op} className="boton-secundario">
           {label}
-        </AdminSubmitButton>
+        </SubmitButton>
       ))}
     </RecordForm>
   );

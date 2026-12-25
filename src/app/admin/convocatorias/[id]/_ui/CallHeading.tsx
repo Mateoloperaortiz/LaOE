@@ -2,12 +2,12 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { CALL_SELECTIONS, type CallListRow } from "@/modules/crm";
 import { callStatusCell } from "@/modules/crm/admin";
 import type { getGroup } from "@/modules/permanence";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { setStatusAction } from "../actions";
 
 export function CallHeading({
@@ -52,9 +52,9 @@ export function CallHeading({
           action={setStatusAction}
           hidden={{ callId: call.id, status: call.status === "OPEN" ? "CLOSED" : "OPEN" }}
         >
-          <AdminSubmitButton className="boton-secundario min-h-10 px-4 py-2 text-sm">
+          <SubmitButton className="boton-secundario min-h-10 px-4 py-2 text-sm">
             {call.status === "OPEN" ? close : open}
-          </AdminSubmitButton>
+          </SubmitButton>
         </RecordForm>
         {isAdmin ? (
           <>

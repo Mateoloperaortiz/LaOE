@@ -5,13 +5,13 @@ import { DOCUMENT_KINDS, type DocumentRow, getDocumentWithArticles } from "@/mod
 import { DocumentReader } from "@/modules/content/components/DocumentReader";
 import { requireAdminActor } from "@/modules/identity";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { audienceCell, statusCell } from "@/shared/admin-kit/publication";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels } from "@/shared/copy";
 import { isGeneratedId } from "@/shared/lib/record-id";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { loadArticlesAction, publicationAction } from "../actions";
 
 async function loadPreview(id: string) {
@@ -49,13 +49,13 @@ function ManagementSection({ document }: { document: DocumentRow }) {
               <input type="hidden" name="id" value={document.id} />
               <input type="hidden" name="contentSha256" value={document.contentSha256 ?? ""} />
               <input type="hidden" name="intent" value={published ? "unpublish" : "publish"} />
-              <AdminSubmitButton
+              <SubmitButton
                 formAction={publicationAction}
                 formNoValidate
                 className={published ? "boton-secundario" : "boton-calido"}
               >
                 {published ? t("T-343") : t("T-342")}
-              </AdminSubmitButton>
+              </SubmitButton>
             </div>
           </div>
           <div className="flex min-w-0 flex-col gap-3 border-t border-borde pt-4">
@@ -76,9 +76,9 @@ function ManagementSection({ document }: { document: DocumentRow }) {
                 aria-describedby="document-json-help"
                 className="block w-full min-w-0 text-sm sm:w-auto"
               />
-              <AdminSubmitButton className="boton-secundario" disabled={published}>
+              <SubmitButton className="boton-secundario" disabled={published}>
                 {t("T-1291")}
-              </AdminSubmitButton>
+              </SubmitButton>
             </div>
           </div>
         </AdminFormBody>

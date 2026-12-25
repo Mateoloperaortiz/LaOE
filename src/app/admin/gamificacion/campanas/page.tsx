@@ -8,12 +8,12 @@ import {
   listChallengesAdmin,
   listOccasionsForTerm,
 } from "@/modules/participation";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { CampaignForm } from "./_ui/CampaignForm";
 import { cancelCampaignAction } from "./actions";
 
@@ -84,9 +84,9 @@ export default async function CampaignsPage({
                     {campaign.state === "ACTIVE" || campaign.state === "SCHEDULED" ? (
                       <ActionForm action={cancelCampaignAction}>
                         <HiddenFields values={{ id: campaign.id, termId: term.id }} />
-                        <AdminSubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
+                        <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
                           {cancel}
-                        </AdminSubmitButton>
+                        </SubmitButton>
                       </ActionForm>
                     ) : null}
                   </td>

@@ -7,7 +7,7 @@ import { t } from "@/shared/copy/client";
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & { pendingLabel?: string };
 
 /** Conserva el submitter de los formularios con varias decisiones y evita envíos repetidos. */
-export function AdminSubmitButton({
+export function SubmitButton({
   children,
   disabled,
   pendingLabel,

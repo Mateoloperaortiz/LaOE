@@ -5,13 +5,13 @@ import type { getChallengeAdmin, listOccasionsForTerm } from "@/modules/particip
 import { ChallengeCard } from "@/modules/participation/components/ChallengeCard";
 import { ChallengeEditor } from "@/modules/participation/components/ChallengeEditor";
 import type { getPeopleByIds } from "@/modules/people";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { deliveryStatusLabel } from "../../../_ui/delivery-labels";
 import { evidenceFiles } from "../../../_ui/evidence-files";
 import { AnnulPanel, ReasonPanel } from "../../../_ui/ReasonPanel";
@@ -74,7 +74,7 @@ export function ChallengeForm({
         defaults={defaults}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <AdminSubmitButton className="boton-primario">{tList("T-2510")[0]}</AdminSubmitButton>
+        <SubmitButton className="boton-primario">{tList("T-2510")[0]}</SubmitButton>
         <Link href="/admin/gamificacion/retos" className="boton-secundario">
           {t("T-254")}
         </Link>
@@ -90,7 +90,7 @@ export function ChallengeActions({ challenge, back }: { challenge: Challenge; ba
       {challenge.status === "DRAFT" ? (
         <ActionForm action={publishChallengeAction}>
           <HiddenFields values={{ id: challenge.id, back }} />
-          <AdminSubmitButton className="boton-calido">{publish}</AdminSubmitButton>
+          <SubmitButton className="boton-calido">{publish}</SubmitButton>
           <p className="mt-1 max-w-md text-xs text-tinta-suave">{t("T-2512")}</p>
         </ActionForm>
       ) : null}
@@ -101,7 +101,7 @@ export function ChallengeActions({ challenge, back }: { challenge: Challenge; ba
       ) : null}
       <ActionForm action={duplicateChallengeAction}>
         <HiddenFields values={{ id: challenge.id, back }} />
-        <AdminSubmitButton className="boton-secundario">{duplicate}</AdminSubmitButton>
+        <SubmitButton className="boton-secundario">{duplicate}</SubmitButton>
       </ActionForm>
     </div>
   );
@@ -180,9 +180,9 @@ function ParticipantActions({
             <HiddenFields
               values={{ participationId: participation.id, decision: "APPROVE", back }}
             />
-            <AdminSubmitButton className="boton-primario min-h-8 px-3 py-1 text-xs">
+            <SubmitButton className="boton-primario min-h-8 px-3 py-1 text-xs">
               {approve}
-            </AdminSubmitButton>
+            </SubmitButton>
           </ActionForm>
           <Link
             href={`${back}?accion=rechazar&participationId=${participation.id}`}

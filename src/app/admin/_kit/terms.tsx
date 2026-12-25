@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { type SearchParams, single } from "@/app/_lib/search";
 import { getCurrentTerm, listAllTerms, type TermRow } from "@/modules/terms";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 
 /** El semestre que pide la URL; si no es válido, el actual y, a falta de actual, el primero. */
 export async function resolveTerm(
@@ -56,9 +56,9 @@ export function TermFilter({
           </option>
         ))}
       </select>
-      <AdminSubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
+      <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
         {t("T-250")}
-      </AdminSubmitButton>
+      </SubmitButton>
     </ActionForm>
   );
 }

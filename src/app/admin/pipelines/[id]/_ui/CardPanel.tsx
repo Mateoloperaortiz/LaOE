@@ -5,12 +5,12 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import type { CardView } from "@/modules/crm";
 import { AdminFact, adminFieldClass } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDate, formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { addCardNoteAction, createCardTaskAction, updateCardAction } from "../actions";
 import type { CardDetail } from "./card-data";
 
@@ -47,9 +47,7 @@ export function CardPanel({
         <TaskList tasks={detail.tasks} />
         <RecordForm action={createCardTaskAction} hidden={ids} className="flex flex-col gap-2">
           <TaskFields idPrefix="ct" assignees={assignees} />
-          <AdminSubmitButton className="boton-secundario self-start">
-            {t("T-251")}
-          </AdminSubmitButton>
+          <SubmitButton className="boton-secundario self-start">{t("T-251")}</SubmitButton>
         </RecordForm>
       </PanelSection>
     </RecordPanel>
@@ -180,7 +178,7 @@ function CardForm({
           />
         </>
       ) : null}
-      <AdminSubmitButton className="boton-secundario self-start">{t("T-253")}</AdminSubmitButton>
+      <SubmitButton className="boton-secundario self-start">{t("T-253")}</SubmitButton>
     </RecordForm>
   );
 }
@@ -200,7 +198,7 @@ function NoteForm({ ids }: { ids: CardIds }) {
         className={adminFieldClass}
         placeholder={t("T-455")}
       />
-      <AdminSubmitButton className="boton-secundario self-start">{addNote}</AdminSubmitButton>
+      <SubmitButton className="boton-secundario self-start">{addNote}</SubmitButton>
     </RecordForm>
   );
 }

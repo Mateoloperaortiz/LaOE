@@ -21,11 +21,11 @@ import { RosterUploader } from "@/modules/people/components/RosterUploader";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia, Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { LabeledControl } from "@/shared/ui/LabeledField";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { applyAction, discardAction, remapAction } from "./actions";
 import { jobUrl, parseProposalIndexes, proposalSelectionVersion } from "./selection";
 
@@ -74,7 +74,7 @@ function ColumnMapping({ preview }: { preview: RosterPreview }) {
           );
         })}
       </div>
-      <AdminSubmitButton className="boton-primario self-start">{t("T-1475")}</AdminSubmitButton>
+      <SubmitButton className="boton-primario self-start">{t("T-1475")}</SubmitButton>
     </RecordForm>
   );
 }
@@ -223,7 +223,7 @@ function ReviewStep({ preview }: { preview: RosterPreview }) {
           {t("T-1477")}
         </Link>
         <RecordForm action={discardAction} hidden={{ jobId: preview.jobId }}>
-          <AdminSubmitButton className="boton-secundario">{tList("T-479")[3]}</AdminSubmitButton>
+          <SubmitButton className="boton-secundario">{tList("T-479")[3]}</SubmitButton>
         </RecordForm>
       </div>
     </div>
@@ -282,13 +282,13 @@ function ConfirmStep({
         ) : null}
         <div className="flex flex-wrap gap-3">
           {canApply ? (
-            <AdminSubmitButton className="boton-primario" disabled={!policyReady}>
+            <SubmitButton className="boton-primario" disabled={!policyReady}>
               {applyLabel}
-            </AdminSubmitButton>
+            </SubmitButton>
           ) : null}
-          <AdminSubmitButton formAction={discardAction} className="boton-secundario">
+          <SubmitButton formAction={discardAction} className="boton-secundario">
             {discardLabel}
-          </AdminSubmitButton>
+          </SubmitButton>
         </div>
       </RecordForm>
       <Link

@@ -1,10 +1,10 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { Section } from "@/app/admin/_kit/Section";
 import { COMMITTEE_SANCTION_KINDS, type RosterMember, SANCTION_KINDS } from "@/modules/people";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { inputClass } from "@/shared/ui/field-class";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { recordCommitteeSanctionAction } from "../actions";
 
 const fieldClass = "flex flex-col gap-1 text-sm";
@@ -69,9 +69,7 @@ export function RecordCommitteeSanction({
             />
           </label>
         </div>
-        <AdminSubmitButton className="boton-secundario self-start">
-          {tList("T-2232")[0]}
-        </AdminSubmitButton>
+        <SubmitButton className="boton-secundario self-start">{tList("T-2232")[0]}</SubmitButton>
       </RecordForm>
     </Section>
   );

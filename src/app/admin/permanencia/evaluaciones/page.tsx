@@ -10,12 +10,12 @@ import {
   loadPermanenceConfig,
   type TrayMember,
 } from "@/modules/permanence";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
 import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { EvaluationBadge, evaluatedBy, GroupKindBadge } from "../../_kit/group-badges";
 import { evaluateAction } from "./actions";
 
@@ -134,20 +134,20 @@ function EvaluationForm({
         </label>
         <input id={noteId} name="note" defaultValue={member.note ?? ""} className={inputClass} />
       </div>
-      <AdminSubmitButton
+      <SubmitButton
         name="evaluation"
         value="GOOD"
         className="boton-calido min-h-10 px-4 py-2 text-sm"
       >
         {good}
-      </AdminSubmitButton>
-      <AdminSubmitButton
+      </SubmitButton>
+      <SubmitButton
         name="evaluation"
         value="INSUFFICIENT"
         className="boton-secundario min-h-10 px-4 py-2 text-sm"
       >
         {insufficient}
-      </AdminSubmitButton>
+      </SubmitButton>
     </RecordForm>
   );
 }

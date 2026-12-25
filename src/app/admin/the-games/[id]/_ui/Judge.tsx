@@ -16,11 +16,11 @@ import {
   teamOn,
 } from "@/modules/competition";
 import { RivalCountdown } from "@/modules/competition/components/RivalCountdown";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { judgePowerAction, judgeResultAction } from "../actions";
 import { formatPoints, outcomeInline } from "./shared";
 
@@ -75,7 +75,7 @@ function RegisteredPower({ ids, use }: { ids: FormIds; use: PowerUse }) {
       </div>
       <ActionForm action={judgePowerAction} className="ml-auto">
         <HiddenFields values={{ ...ids, operation: "withdraw", useId: use.id }} />
-        <AdminSubmitButton className="boton-secundario min-h-11">{t("T-3103")}</AdminSubmitButton>
+        <SubmitButton className="boton-secundario min-h-11">{t("T-3103")}</SubmitButton>
       </ActionForm>
     </div>
   );
@@ -114,9 +114,9 @@ function PowerCards({
                     power: item.power,
                   }}
                 />
-                <AdminSubmitButton className="boton-primario min-h-11 w-full">
+                <SubmitButton className="boton-primario min-h-11 w-full">
                   {t("T-3101")}
-                </AdminSubmitButton>
+                </SubmitButton>
               </ActionForm>
             </div>
           </details>
@@ -166,9 +166,7 @@ function OpenPowers({
           <p className="font-semibold">{t("T-3105")}</p>
           <ActionForm action={judgePowerAction}>
             <HiddenFields values={{ ...ids, operation: "start" }} />
-            <AdminSubmitButton className="boton-primario min-h-11 w-full">
-              {t("T-3106")}
-            </AdminSubmitButton>
+            <SubmitButton className="boton-primario min-h-11 w-full">{t("T-3106")}</SubmitButton>
           </ActionForm>
         </div>
       </details>
@@ -278,9 +276,9 @@ function ResultChoices({
               {powersOpen ? <p className="text-sm">{t("T-3197")}</p> : null}
               <ActionForm action={judgeResultAction}>
                 <HiddenFields values={{ ...ids, outcome, label }} />
-                <AdminSubmitButton className="boton-primario min-h-14 w-full text-lg">
+                <SubmitButton className="boton-primario min-h-14 w-full text-lg">
                   {t("T-3198")}
-                </AdminSubmitButton>
+                </SubmitButton>
               </ActionForm>
             </div>
           </details>

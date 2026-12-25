@@ -9,13 +9,13 @@ import {
   type QuoteWorkspace,
   quoteSupportUrl,
 } from "@/modules/finance";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowUpRightIcon } from "@/shared/ui/icons/ArrowUpRightIcon";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { QUOTES_PATH } from "./access";
 import { reviewQuoteAction } from "./actions";
 
@@ -154,9 +154,7 @@ export function Review({
               minLength={2}
               maxLength={1500}
             />
-            <AdminSubmitButton className="boton-primario justify-self-start">
-              {save}
-            </AdminSubmitButton>
+            <SubmitButton className="boton-primario justify-self-start">{save}</SubmitButton>
           </RecordForm>
         </details>
       ) : null}

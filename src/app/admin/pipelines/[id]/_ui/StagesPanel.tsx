@@ -3,8 +3,8 @@ import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import type { BoardColumn } from "@/modules/crm";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { deleteStageAction, moveStageAction, saveStageAction } from "../actions";
 
 export function StagesPanel({
@@ -26,9 +26,7 @@ export function StagesPanel({
             <li key={stage.id} className="flex flex-col gap-2 rounded-xl border border-borde p-3">
               <RecordForm action={saveStageAction} hidden={ids} className="flex flex-col gap-2">
                 <StageFields stage={stage} />
-                <AdminSubmitButton className="boton-secundario self-start">
-                  {t("T-253")}
-                </AdminSubmitButton>
+                <SubmitButton className="boton-secundario self-start">{t("T-253")}</SubmitButton>
               </RecordForm>
               <div className="flex flex-wrap gap-2">
                 {index > 0 ? (
@@ -55,7 +53,7 @@ export function StagesPanel({
         className="flex flex-col gap-2 rounded-xl border border-borde border-dashed p-3"
       >
         <StageFields />
-        <AdminSubmitButton className="boton-calido self-start">{t("T-251")}</AdminSubmitButton>
+        <SubmitButton className="boton-calido self-start">{t("T-251")}</SubmitButton>
       </RecordForm>
     </RecordPanel>
   );
