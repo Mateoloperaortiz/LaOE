@@ -1,3 +1,4 @@
+import { LabeledControl } from "@/app/admin/_kit/fields";
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { estimateAudience } from "@/modules/comms";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
@@ -18,10 +19,7 @@ function ScheduleForm({ campaign }: { campaign: Campaign }) {
       className="flex flex-wrap items-end gap-3"
       hidden={{ campaignId: campaign.id }}
     >
-      <div className="flex flex-col gap-1">
-        <label htmlFor="scheduledAt" className="eyebrow text-xs">
-          {fieldLabel}
-        </label>
+      <LabeledControl id="scheduledAt" label={fieldLabel}>
         <input
           id="scheduledAt"
           name="scheduledAt"
@@ -30,7 +28,7 @@ function ScheduleForm({ campaign }: { campaign: Campaign }) {
           defaultValue={utcToBogotaInput(campaign.scheduledAt ?? inOneHour)}
           className={inputClass}
         />
-      </div>
+      </LabeledControl>
       <AdminSubmitButton type="submit" className="boton-secundario">
         {submitLabel}
       </AdminSubmitButton>

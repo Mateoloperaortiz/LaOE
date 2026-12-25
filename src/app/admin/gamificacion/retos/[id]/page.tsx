@@ -4,6 +4,7 @@ import { requireStepUp } from "@/app/_lib/actor";
 import { downloadHref } from "@/app/_lib/download";
 import { single } from "@/app/_lib/search";
 import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
+import { PlainTableHead } from "@/app/admin/_kit/table";
 import { requireAdminActor } from "@/modules/identity";
 import {
   getChallengeAdmin,
@@ -17,7 +18,6 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { HeadCells } from "../../../_kit/table";
 import { deliveryStatusLabel, evidenceUnavailableReason } from "../../_ui/delivery-labels";
 import {
   ActionPanel,
@@ -101,12 +101,7 @@ export default async function RetoPage({
         ) : (
           <AdminTableRegion label={t("T-2517")}>
             <table className="admin-data-table w-full text-sm">
-              <thead>
-                <tr className="text-left">
-                  <HeadCells columns={columns} />
-                  <th scope="col" className="py-2" />
-                </tr>
-              </thead>
+              <PlainTableHead columns={columns} withActions />
               <tbody>
                 {participants.map((row) => (
                   <tr key={row.participation.id} className="border-borde border-t align-top">

@@ -1,4 +1,4 @@
-import { t, tList } from "@/shared/copy";
+import { tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { LabeledField, ReasonField } from "../../_kit/fields";

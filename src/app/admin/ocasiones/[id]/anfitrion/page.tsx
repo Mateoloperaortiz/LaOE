@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireOperator } from "@/app/_authz/occasion";
 import { single } from "@/app/_lib/search";
+import { FoundPeople } from "@/app/admin/_kit/FoundPeople";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { getOccasion, listCheckIns } from "@/modules/participation";
 import { LectorCarnet } from "@/modules/participation/components/LectorCarnet";
@@ -92,29 +93,23 @@ function SearchByName({
           {t("T-250")}
         </AdminSubmitButton>
       </ActionForm>
-      {q ? (
-        results.length === 0 ? (
-          <p className="text-tinta-suave">{t("T-600")}</p>
-        ) : (
-          <ul className="flex list-none flex-col gap-2 p-0">
-            {results.map((item) => (
-              <li
-                key={item.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-borde bg-fondo px-4 py-3"
-              >
-                <span className="text-lg font-semibold">{item.fullName.trim()}</span>
-                <RecordButton
-                  action={registerAction}
-                  hidden={{ occasionId, personId: item.id, back: "anfitrion" }}
-                  className="boton-primario min-h-12"
-                >
-                  {altaBoton}
-                </RecordButton>
-              </li>
-            ))}
-          </ul>
-        )
-      ) : null}
+      <FoundPeople q={q} people={results}>
+        {(item) => (
+          <li
+            key={item.id}
+            className="flex items-center justify-between gap-3 rounded-xl border border-borde bg-fondo px-4 py-3"
+          >
+            <span className="text-lg font-semibold">{item.fullName.trim()}</span>
+            <RecordButton
+              action={registerAction}
+              hidden={{ occasionId, personId: item.id, back: "anfitrion" }}
+              className="boton-primario min-h-12"
+            >
+              {altaBoton}
+            </RecordButton>
+          </li>
+        )}
+      </FoundPeople>
     </section>
   );
 }

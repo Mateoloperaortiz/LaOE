@@ -95,7 +95,7 @@ export default async function GrupoPage({
             {t("T-250")}
           </AdminSubmitButton>
         </ActionForm>
-        {q ? <Candidates groupId={id} members={live} candidates={candidates} /> : null}
+        <Candidates groupId={id} q={q} members={live} candidates={candidates} />
       </section>
 
       <EvaluatorsSection groupId={id} evaluators={detail.evaluators} editable={isAdmin} />

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
+import { TableHead } from "@/app/admin/_kit/table";
 import { requireAdminActor } from "@/modules/identity";
 import { listOutbox, type OutboxRow } from "@/modules/system";
 import { BarraTitulo, Insignia } from "@/shared/brand";
@@ -17,27 +18,15 @@ function Tabla({ rows, retry }: { rows: OutboxRow[]; retry: boolean }) {
   return (
     <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
       <table className="admin-data-table w-full text-left text-sm">
-        <thead className="eyebrow bg-fondo-suave text-xs">
-          <tr>
+        <TableHead
+          columns={[evento, intentos, retry ? error : proximo, retry ? creado : procesado]}
+        >
+          {retry ? (
             <th scope="col" className="px-3 py-2">
-              {evento}
+              <span className="sr-only">{t("T-245")}</span>
             </th>
-            <th scope="col" className="px-3 py-2">
-              {intentos}
-            </th>
-            <th scope="col" className="px-3 py-2">
-              {retry ? error : proximo}
-            </th>
-            <th scope="col" className="px-3 py-2">
-              {retry ? creado : procesado}
-            </th>
-            {retry ? (
-              <th scope="col" className="px-3 py-2">
-                <span className="sr-only">{t("T-245")}</span>
-              </th>
-            ) : null}
-          </tr>
-        </thead>
+          ) : null}
+        </TableHead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className="border-t border-borde align-top">

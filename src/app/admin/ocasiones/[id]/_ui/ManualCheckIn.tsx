@@ -1,3 +1,4 @@
+import { FoundPeople } from "@/app/admin/_kit/FoundPeople";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import {
   ATTENDANCE_EXTENTS,
@@ -64,35 +65,26 @@ export function ManualCheckIn({
           {t("T-250")}
         </AdminSubmitButton>
       </ActionForm>
-      {q ? (
-        results.length === 0 ? (
-          <p className="text-tinta-suave">{t("T-600")}</p>
-        ) : (
-          <ul className="flex list-none flex-col gap-2 p-0">
-            {results.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-borde bg-fondo px-4 py-2"
-              >
-                <span className="font-semibold">{item.fullName.trim()}</span>
-                <RecordForm
-                  action={registerAction}
-                  className="flex flex-wrap items-end gap-3"
-                  hidden={{ occasionId: occasion.id, personId: item.id, back: "consola" }}
-                >
-                  {isAssembly ? <AttendanceChoice /> : null}
-                  <AdminSubmitButton
-                    type="submit"
-                    className="boton-primario min-h-9 px-4 py-1 text-sm"
-                  >
-                    {register}
-                  </AdminSubmitButton>
-                </RecordForm>
-              </li>
-            ))}
-          </ul>
-        )
-      ) : null}
+      <FoundPeople q={q} people={results}>
+        {(item) => (
+          <li
+            key={item.id}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-borde bg-fondo px-4 py-2"
+          >
+            <span className="font-semibold">{item.fullName.trim()}</span>
+            <RecordForm
+              action={registerAction}
+              className="flex flex-wrap items-end gap-3"
+              hidden={{ occasionId: occasion.id, personId: item.id, back: "consola" }}
+            >
+              {isAssembly ? <AttendanceChoice /> : null}
+              <AdminSubmitButton type="submit" className="boton-primario min-h-9 px-4 py-1 text-sm">
+                {register}
+              </AdminSubmitButton>
+            </RecordForm>
+          </li>
+        )}
+      </FoundPeople>
       {isAssembly ? (
         <p id="asistencia-ayuda" className="max-w-prose text-sm text-tinta-suave">
           {t("T-3587")}

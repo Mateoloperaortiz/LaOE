@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
-import { resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
+import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import {
   assemblyOverview,
@@ -25,14 +25,7 @@ export default async function AsambleasPage({ searchParams }: PageProps<"/admin/
   await requireAdminActor("/admin/asambleas");
   const search = await searchParams;
   const { terms, term } = await resolveTerm(search.termId);
-  if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-637", { término: "" })}</h1>
-        <p className="text-tinta-suave">{t("T-548")}</p>
-      </div>
-    );
-  }
+  if (!term) return <NoTerms title={t("T-637", { término: "" })} message={t("T-548")} />;
   const [assemblies, overview, representation, byAssembly] = await Promise.all([
     listTermAssemblies(term.id),
     assemblyOverview(term),
@@ -58,7 +51,7 @@ export default async function AsambleasPage({ searchParams }: PageProps<"/admin/
           </DoneNotice>
           <ErrorNotice>{accion ? null : error}</ErrorNotice>
         </div>
-        <TermFilter action="/admin/asambleas" label={tList("T-570")[0]} term={term} terms={terms} />
+        <TermFilter action="/admin/asambleas" term={term} terms={terms} />
       </header>
       <AssemblyCards assemblies={assemblies} termId={term.id} representation={byAssembly} />
       <CommitteeRepresentation rows={representation} />

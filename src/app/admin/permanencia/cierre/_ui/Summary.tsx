@@ -1,3 +1,4 @@
+import { StatCard } from "@/app/admin/_kit/StatCard";
 import type { listClosingRows } from "@/modules/permanence";
 import type { TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
@@ -43,13 +44,7 @@ export function SummaryCards({ summary }: { summary: ClosingSummary }) {
   return (
     <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {cards.map(([label, value]) => (
-        <div
-          key={label}
-          className="flex flex-col gap-1 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
-        >
-          <dt className="eyebrow text-xs">{label}</dt>
-          <dd className="font-display text-display-lg leading-none">{value}</dd>
-        </div>
+        <StatCard key={label} label={label} value={value} />
       ))}
     </dl>
   );

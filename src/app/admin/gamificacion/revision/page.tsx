@@ -3,6 +3,7 @@ import { requireStepUp } from "@/app/_lib/actor";
 import { downloadHref } from "@/app/_lib/download";
 import { single } from "@/app/_lib/search";
 import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
+import { LabeledField } from "@/app/admin/_kit/fields";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import { listPendingReviews } from "@/modules/participation";
@@ -36,10 +37,9 @@ function ReviewForms({ participationId, back }: { participationId: string; back:
       </ActionForm>
       <ActionForm action={reviewAction} className="flex flex-wrap items-end gap-2">
         <HiddenFields values={{ participationId, decision: "REJECT", back }} />
-        <label className="flex flex-col gap-1">
-          <span className="eyebrow text-xs">{t("T-2526")}</span>
+        <LabeledField label={t("T-2526")}>
           <input name="reason" required className={inputClass} />
-        </label>
+        </LabeledField>
         <AdminSubmitButton className="boton-secundario min-h-9 px-4 py-1 text-sm">
           {reject}
         </AdminSubmitButton>
@@ -82,8 +82,7 @@ export default async function RevisionPage({
         method="get"
         className="flex flex-wrap items-end gap-3"
       >
-        <label className="flex flex-col gap-1">
-          <span className="eyebrow text-xs">{tList("T-2565")[0]}</span>
+        <LabeledField label={tList("T-2565")[0]}>
           <select
             name="termId"
             defaultValue={term?.id ?? ""}
@@ -95,7 +94,7 @@ export default async function RevisionPage({
               </option>
             ))}
           </select>
-        </label>
+        </LabeledField>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="todas" value="1" defaultChecked={all} />
           {filters[1]}

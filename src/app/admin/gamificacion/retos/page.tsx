@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { single, withQuery } from "@/app/_lib/search";
+import { LabeledField } from "@/app/admin/_kit/fields";
+import { PlainTableHead } from "@/app/admin/_kit/table";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { CHALLENGE_KINDS, type ChallengeState, listChallengesAdmin } from "@/modules/participation";
@@ -13,7 +15,6 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { controlClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { HeadCells } from "../../_kit/table";
 
 // Lista de retos del admin (ADR-067): filtros por semestre, estado y formato.
 
@@ -40,12 +41,11 @@ function FilterSelect({
   children: ReactNode;
 }) {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="eyebrow text-xs">{label}</span>
+    <LabeledField label={label}>
       <select name={name} defaultValue={value} className={controlClass}>
         {children}
       </select>
-    </label>
+    </LabeledField>
   );
 }
 
@@ -131,11 +131,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
       ) : (
         <AdminTableRegion label={title}>
           <table className="admin-data-table w-full text-sm">
-            <thead>
-              <tr className="text-left">
-                <HeadCells columns={columns} />
-              </tr>
-            </thead>
+            <PlainTableHead columns={columns} />
             <tbody>
               {result.rows.map((row) => (
                 <tr key={row.id} className="border-borde border-t">

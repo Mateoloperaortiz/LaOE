@@ -1,3 +1,4 @@
+import { TableHead } from "@/app/admin/_kit/table";
 import { type listRecipients, RECIPIENT_STATUSES, SKIP_REASONS } from "@/modules/comms";
 import { BarraTitulo, Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -31,15 +32,7 @@ export function RecipientsSection({
       ) : (
         <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
           <table className="admin-data-table w-full text-left text-sm">
-            <thead className="eyebrow bg-fondo-suave text-xs">
-              <tr>
-                {[person, status, reason, sentAt].map((column) => (
-                  <th key={column} scope="col" className="px-3 py-2">
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+            <TableHead columns={[person, status, reason, sentAt]} />
             <tbody>
               {recipients.rows.map((row) => (
                 <tr key={row.id} className="border-t border-borde">

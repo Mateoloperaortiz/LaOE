@@ -80,12 +80,7 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
           <DoneNotice look="box">{doneMessage(search)}</DoneNotice>
           <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
-        <TermFilter
-          action="/admin/permanencia/reglas"
-          label={tList("T-570")[0]}
-          term={term}
-          terms={terms}
-        />
+        <TermFilter action="/admin/permanencia/reglas" term={term} terms={terms} />
       </header>
 
       <TablaReglas

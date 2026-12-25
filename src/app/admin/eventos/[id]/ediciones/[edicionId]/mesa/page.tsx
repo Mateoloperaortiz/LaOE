@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
+import { TableHead } from "@/app/admin/_kit/table";
 import { getEdition } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import { listActiveMemberRefs, listMacroeventBoard, listMacroeventRoles } from "@/modules/people";
-import { Campo, Casilla, inputClass } from "@/shared/admin-kit/AdminFields";
+import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { Insignia } from "@/shared/brand";
@@ -43,19 +45,11 @@ function BoardTable({
       className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
     >
       <table className="admin-data-table w-full text-left text-sm">
-        <thead className="eyebrow bg-fondo-suave text-xs">
-          <tr>
-            <th scope="col" className="px-3 py-2">
-              {cargo}
-            </th>
-            <th scope="col" className="px-3 py-2">
-              {persona}
-            </th>
-            <th scope="col" className="px-3 py-2">
-              <span className="sr-only">{quitar}</span>
-            </th>
-          </tr>
-        </thead>
+        <TableHead columns={[cargo, persona]}>
+          <th scope="col" className="px-3 py-2">
+            <span className="sr-only">{quitar}</span>
+          </th>
+        </TableHead>
         <tbody>
           {board.map((row) => (
             <tr key={row.id} className="border-t border-borde">
@@ -104,30 +98,31 @@ function AddDirectorForm({
       className="flex max-w-xl flex-col gap-4"
       hidden={{ eventId, editionId }}
     >
-      <Campo id="mesa-roleCode" label={cargo}>
-        <select id="mesa-roleCode" name="roleCode" required className={inputClass} defaultValue="">
-          <option value="">—</option>
-          {roles.map((role) => (
-            <option key={role.code} value={role.code}>
-              {role.label}
-            </option>
-          ))}
-        </select>
-      </Campo>
-      <Campo id="mesa-personId" label={persona}>
-        <select id="mesa-personId" name="personId" required className={inputClass} defaultValue="">
-          <option value="">—</option>
-          {members.map((member) => (
-            <option key={member.personId} value={member.personId}>
-              {member.fullName}
-            </option>
-          ))}
-        </select>
-      </Campo>
+      <SelectField
+        id="mesa-roleCode"
+        label={cargo}
+        name="roleCode"
+        required
+        blank="—"
+        options={roles.map((role) => ({ value: role.code, label: role.label }))}
+        defaultValue=""
+      />
+      <SelectField
+        id="mesa-personId"
+        label={persona}
+        name="personId"
+        required
+        blank="—"
+        options={members.map((member) => ({ value: member.personId, label: member.fullName }))}
+        defaultValue=""
+      />
       <Casilla id="mesa-coDirector" name="coDirector" label={t("T-2153")} />
-      <Campo id="mesa-overrideReason" label={excepcion} help={excepcionAyuda}>
-        <input id="mesa-overrideReason" name="overrideReason" className={inputClass} />
-      </Campo>
+      <TextField
+        id="mesa-overrideReason"
+        label={excepcion}
+        help={excepcionAyuda}
+        name="overrideReason"
+      />
       <AdminSubmitButton type="submit" className="boton-primario self-start">
         {agregar}
       </AdminSubmitButton>

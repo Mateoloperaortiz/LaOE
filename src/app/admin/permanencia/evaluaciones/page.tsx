@@ -52,12 +52,7 @@ export default async function EvaluacionesPage({
           <ErrorNotice>{error === "T-260" ? t("T-260") : error}</ErrorNotice>
         </div>
         {isAdmin ? (
-          <TermFilter
-            action="/admin/permanencia/evaluaciones"
-            label={tList("T-570")[0]}
-            term={term}
-            terms={terms}
-          />
+          <TermFilter action="/admin/permanencia/evaluaciones" term={term} terms={terms} />
         ) : null}
       </header>
 

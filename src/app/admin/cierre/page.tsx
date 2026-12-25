@@ -109,7 +109,7 @@ export default async function CierrePage({ searchParams }: PageProps<"/admin/cie
           <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
           <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
-        <TermFilter action="/admin/cierre" label={tList("T-570")[0]} term={term} terms={terms} />
+        <TermFilter action="/admin/cierre" term={term} terms={terms} />
       </header>
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map(([label, value]) =>

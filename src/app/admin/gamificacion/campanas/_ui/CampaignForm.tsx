@@ -1,3 +1,4 @@
+import { LabeledField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
@@ -30,10 +31,9 @@ export function CampaignForm({
       </h2>
       <p className="text-sm text-tinta-suave">{t("T-2536")}</p>
       <RecordForm action={createCampaignAction} className="flex flex-col gap-5" hidden={{ termId }}>
-        <label className="flex flex-col gap-1">
-          <span className="eyebrow text-xs">{name}</span>
+        <LabeledField label={name}>
           <input name="name" required maxLength={120} className={inputClass} />
-        </label>
+        </LabeledField>
         <fieldset className="flex flex-col gap-2">
           <legend className="eyebrow text-xs">{percent}</legend>
           <div className="flex flex-wrap gap-3">
@@ -82,8 +82,7 @@ export function CampaignForm({
           )}
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-1">
-            <span className="eyebrow text-xs">{starts}</span>
+          <LabeledField label={starts}>
             <input
               name="startsAt"
               type="datetime-local"
@@ -91,9 +90,8 @@ export function CampaignForm({
               defaultValue={opensAt}
               className={inputClass}
             />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="eyebrow text-xs">{ends}</span>
+          </LabeledField>
+          <LabeledField label={ends}>
             <input
               name="endsAt"
               type="datetime-local"
@@ -101,7 +99,7 @@ export function CampaignForm({
               defaultValue={closesAt}
               className={inputClass}
             />
-          </label>
+          </LabeledField>
         </div>
         <div className="flex items-center gap-3">
           <AdminSubmitButton type="submit" className="boton-primario">

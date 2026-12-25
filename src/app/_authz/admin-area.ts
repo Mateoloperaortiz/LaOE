@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { decidesAs, holdsPresidency } from "@/app/admin/_kit/seats";
 import { listMyCompetitionRoles, type MyCompetitionRole } from "@/modules/competition";
 import { type Actor, canOperate, hasPermission, requireActor } from "@/modules/identity";
 import {
@@ -112,11 +113,9 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
   const boardSeats = activeTerm ? await seatsDecidedBy(personId, activeTerm.id) : [];
   // El inventario es de quien decide por la VP Administrativa: la titular o, sin VP activa en el
   // término, la Presidencia (ADR-193).
-  const managesInventory = boardSeats.some((item) => item.seat === "VP_ADMIN");
+  const managesInventory = decidesAs({ boardSeats }, "VP_ADMIN");
   const operatesInventory = managesInventory || (await inActiveTerm(hasCmlMembershipInTerm));
-  const readsCapLog =
-    boardSeats.some((item) => item.seat === "PRESIDENT" && item.as === "HOLDER") ||
-    (await inActiveTerm(isCapMember));
+  const readsCapLog = holdsPresidency({ boardSeats }) || (await inActiveTerm(isCapMember));
   const caf = await inActiveTerm(isCafMember);
   const leadsAthletic = await inActiveTerm((person, termId) =>
     leadsWorkCommittee(person, termId, "ATHLETIC"),
@@ -155,17 +154,10 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
     evaluatedGroups: groups.evaluates,
     competitions,
     any:
-      isAdmin ||
-      isBoard ||
-      boardSeats.length > 0 ||
-      operatesInventory ||
-      readsCapLog ||
-      caf ||
-      leadsAthletic ||
-      committees.length > 0 ||
-      groups.leads.length > 0 ||
-      groups.evaluates.length > 0 ||
-      competitions.length > 0,
+      [isAdmin, isBoard, operatesInventory, readsCapLog, caf, leadsAthletic].includes(true) ||
+      [boardSeats, committees, groups.leads, groups.evaluates, competitions].some(
+        (list) => list.length > 0,
+      ),
   };
 }
 

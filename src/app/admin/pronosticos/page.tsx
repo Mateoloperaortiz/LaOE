@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
+import { decidesAs } from "@/app/admin/_kit/seats";
 import { getMatchCap, listPredictionMatches } from "@/modules/predictions";
 import { tList } from "@/shared/copy";
 import { Button } from "@/shared/ui/Button";
@@ -20,7 +21,7 @@ export const metadata: Metadata = { title: titulo };
 
 export default async function Page({ searchParams }: PageProps<"/admin/pronosticos">) {
   const roles = await requireAdminAreaRoles("/admin/pronosticos");
-  const setsCap = roles.boardSeats.some((item) => item.seat === "VP_GH");
+  const setsCap = decidesAs(roles, "VP_GH");
   if (!roles.leadsAthletic && !setsCap) redirect("/admin");
   const query = await searchParams;
   const now = new Date();

@@ -50,12 +50,7 @@ export default async function CierrePermanenciaPage({
           <DoneNotice look="blue">{single(search.aplicado) === "1" ? t("T-811") : null}</DoneNotice>
           <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
-        <TermFilter
-          action="/admin/permanencia/cierre"
-          label={tList("T-570")[0]}
-          term={term}
-          terms={terms}
-        />
+        <TermFilter action="/admin/permanencia/cierre" term={term} terms={terms} />
       </header>
 
       <ClosingStatus term={term} summary={summary} />

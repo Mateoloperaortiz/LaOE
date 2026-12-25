@@ -1,21 +1,12 @@
-import type { ReactNode } from "react";
 import type { CampaignHold, getCampaign, getCampaignBacklog } from "@/modules/comms";
 import { campaignStatusLabel, quotaProviderLabel, quotaReasonLabel } from "@/modules/comms/admin";
 import { BarraTitulo, Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { CampaignFact } from "../../_ui/CampaignCard";
 
 export type Campaign = NonNullable<Awaited<ReturnType<typeof getCampaign>>>;
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <dt className="eyebrow text-xs">{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
 
 /** Nombre, estado y ficha de la campaña, con la velocidad de envío. */
 export function CampaignSummary({
@@ -46,22 +37,22 @@ export function CampaignSummary({
         </Link>
       </p>
       <dl className="grid gap-4 rounded-xl border border-borde bg-fondo p-4 sm:grid-cols-2">
-        <Fact label={template}>
+        <CampaignFact label={template}>
           <Link href={`/admin/plantillas/${campaign.templateId}`}>{campaign.templateName}</Link>
-        </Fact>
-        <Fact label={segment}>{campaign.segmentName}</Fact>
+        </CampaignFact>
+        <CampaignFact label={segment}>{campaign.segmentName}</CampaignFact>
         {campaign.scheduledAt ? (
-          <Fact label={scheduled}>{formatDateTime(campaign.scheduledAt)}</Fact>
+          <CampaignFact label={scheduled}>{formatDateTime(campaign.scheduledAt)}</CampaignFact>
         ) : null}
         {campaign.status !== "DRAFT" ? (
-          <Fact label={sent}>
+          <CampaignFact label={sent}>
             {t("T-1133", {
               enviados: campaign.sentCount,
               total: campaign.totalCount,
               fallidos: campaign.failedCount,
               omitidos: campaign.skippedCount,
             })}
-          </Fact>
+          </CampaignFact>
         ) : null}
       </dl>
     </>

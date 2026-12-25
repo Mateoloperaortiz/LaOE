@@ -43,10 +43,11 @@ import { termsResource } from "@/modules/terms/admin";
 import type { AnyResource } from "@/shared/admin-kit";
 import { indexResources, type ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
+import { namedOptions } from "./fields";
 import { resourceFields } from "./resource-fields";
 
 async function committeeOptions() {
-  return (await listCommitteesForSelection()).map((item) => ({ value: item.id, label: item.name }));
+  return namedOptions(await listCommitteesForSelection());
 }
 
 // La cartelera gana el comité de su cartelera interna (ADR-036): `content` no importa `people`, así que

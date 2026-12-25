@@ -8,7 +8,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice } from "@/shared/ui/Notice";
-import { CampaignCard } from "../_ui/CampaignCard";
+import { CampaignCard, CampaignFact } from "../_ui/CampaignCard";
 import { CutSection, ReserveSection } from "./_ui/QuotaSections";
 
 // El cupo de correo de las campañas (ADR-116), solo ADMIN. «Hoy» es el día del proveedor, que no es
@@ -77,10 +77,9 @@ export default async function Page({ searchParams }: PageProps<"/admin/campanas/
       <CampaignCard id="cupo-hoy" title={tList("T-3228")[0]} color="amarillo">
         <dl className="grid gap-4 sm:grid-cols-2">
           {facts.map(([label, value]) => (
-            <div key={label} className="flex flex-col gap-1">
-              <dt className="eyebrow text-xs">{label}</dt>
-              <dd>{value}</dd>
-            </div>
+            <CampaignFact key={label} label={label}>
+              {value}
+            </CampaignFact>
           ))}
         </dl>
         <p className="max-w-prose text-sm text-tinta-suave">

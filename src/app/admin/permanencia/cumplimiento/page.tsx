@@ -5,12 +5,11 @@ import { exportLimitNotice } from "@/app/admin/_kit/export-limit-notice";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { COMPLIANCE_FILTERS, complianceSummary, listCompliance } from "@/modules/permanence";
-import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { RecordButton } from "../../_kit/RecordForm";
-import { HeadCells } from "../../_kit/table";
+import { PlainTable } from "../../_kit/table";
 import { FilterNav } from "../_ui/FilterNav";
 import { BonusLink, ComplianceCells } from "./_ui/ComplianceCells";
 import { recomputeAction } from "./actions";
@@ -47,12 +46,7 @@ export default async function CumplimientoPage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <TermFilter
-            action="/admin/permanencia/cumplimiento"
-            label={tList("T-570")[0]}
-            term={term}
-            terms={terms}
-          />
+          <TermFilter action="/admin/permanencia/cumplimiento" term={term} terms={terms} />
           <RecordButton
             action={recomputeAction}
             hidden={{ termId: term.id }}
@@ -94,36 +88,27 @@ export default async function CumplimientoPage({
       {rows.length === 0 ? (
         <p className="text-tinta-suave">{t("T-797")}</p>
       ) : (
-        <AdminTableRegion label={t("T-788")} className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left">
-                <HeadCells look="tight" columns={tList("T-790")} />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} className="border-borde border-t">
-                  <td className="py-2 pr-3 font-semibold">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <Link
-                        href={`/admin/personas/${row.personId}?pestana=permanencia`}
-                        className="underline"
-                      >
-                        {row.personName}
-                      </Link>
-                      {bonusHref ? <BonusLink row={row} bonusHref={bonusHref} /> : null}
-                    </div>
-                  </td>
-                  <ComplianceCells row={row} />
-                  <td className="py-2 pr-3 tabular-nums">
-                    {row.state ? `${row.mandatoryAttended} / ${row.mandatoryTotal}` : ""}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </AdminTableRegion>
+        <PlainTable label={t("T-788")} look="tight" columns={tList("T-790")}>
+          {rows.map((row) => (
+            <tr key={row.id} className="border-borde border-t">
+              <td className="py-2 pr-3 font-semibold">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <Link
+                    href={`/admin/personas/${row.personId}?pestana=permanencia`}
+                    className="underline"
+                  >
+                    {row.personName}
+                  </Link>
+                  {bonusHref ? <BonusLink row={row} bonusHref={bonusHref} /> : null}
+                </div>
+              </td>
+              <ComplianceCells row={row} />
+              <td className="py-2 pr-3 tabular-nums">
+                {row.state ? `${row.mandatoryAttended} / ${row.mandatoryTotal}` : ""}
+              </td>
+            </tr>
+          ))}
+        </PlainTable>
       )}
       {bonusHref && single(search.bono) === "1" ? (
         <BonusPanel termId={term.id} personId={single(search.persona)} filter={filter} />

@@ -1,3 +1,4 @@
+import { LabeledControl } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { getCampaignQuotaStatus } from "@/modules/comms";
 import { quotaProviderLabel, quotaReasonLabel } from "@/modules/comms/admin";
@@ -17,10 +18,7 @@ export function ReserveSection({ status }: { status: QuotaStatus }) {
     <CampaignCard id="cupo-margen" title={tList("T-3228")[1]} color="naranja">
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-3233")}</p>
       <RecordForm action={saveReserveAction} className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="reserve" className="eyebrow text-xs">
-            {fieldLabel}
-          </label>
+        <LabeledControl id="reserve" label={fieldLabel}>
           <input
             id="reserve"
             name="reserve"
@@ -33,7 +31,7 @@ export function ReserveSection({ status }: { status: QuotaStatus }) {
             defaultValue={status.reserveSetting ?? status.daily?.reserve ?? ""}
             className={inputClass}
           />
-        </div>
+        </LabeledControl>
         <AdminSubmitButton type="submit" className="boton-secundario">
           {submitLabel}
         </AdminSubmitButton>

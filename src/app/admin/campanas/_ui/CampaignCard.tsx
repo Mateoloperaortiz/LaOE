@@ -24,3 +24,13 @@ export function CampaignCard({
     </section>
   );
 }
+
+/** Un dato con su rótulo pequeño encima; va dentro de un `<dl>`. */
+export function CampaignFact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="eyebrow text-xs">{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}

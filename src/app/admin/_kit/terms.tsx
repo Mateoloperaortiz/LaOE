@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { type SearchParams, single } from "@/app/_lib/search";
 import { getCurrentTerm, listAllTerms, type TermRow } from "@/modules/terms";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { t } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 
 /** El semestre que pide la URL; si no es válido, el actual y, a falta de actual, el primero. */
@@ -16,7 +16,7 @@ export async function resolveTerm(
 
 export function TermFilter({
   action,
-  label,
+  label = tList("T-570")[0],
   name = "termId",
   term,
   terms,
@@ -24,7 +24,7 @@ export function TermFilter({
   children,
 }: {
   action: string;
-  label: string;
+  label?: string;
   /** El parámetro de la URL, que también es el id del selector. */
   name?: string;
   term: Pick<TermRow, "id">;
@@ -63,11 +63,11 @@ export function TermFilter({
   );
 }
 
-export function NoTerms({ title }: { title: string }) {
+export function NoTerms({ title, message = t("T-650") }: { title: string; message?: string }) {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-display-lg">{title}</h1>
-      <p className="text-tinta-suave">{t("T-650")}</p>
+      <p className="text-tinta-suave">{message}</p>
     </div>
   );
 }

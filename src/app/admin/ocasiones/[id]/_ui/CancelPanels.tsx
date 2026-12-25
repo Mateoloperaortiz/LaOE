@@ -3,7 +3,7 @@ import { t, tList } from "@/shared/copy";
 import { ReasonField } from "../../../_kit/fields";
 import { PanelForm } from "../../../_kit/PanelForm";
 import { cancelAction, decideAction } from "../actions";
-import { DecisionFields } from "./DecideCheckIn";
+import { decisionFields } from "./DecideCheckIn";
 
 export function CancelOccasionPanel({ occasion }: { occasion: OccasionListRow }) {
   return (
@@ -34,10 +34,10 @@ export function CancelCheckInPanel({
       title={cancel}
       closeHref={`/admin/ocasiones/${checkIn.occasionId}`}
       action={decideAction}
+      hidden={decisionFields(checkIn, "CANCEL")}
       submit={cancel}
       warm
     >
-      <DecisionFields checkIn={checkIn} decision="CANCEL" />
       <p className="font-semibold">{name}</p>
       <ReasonField label={t("T-434")} help={t("T-609")} />
     </PanelForm>

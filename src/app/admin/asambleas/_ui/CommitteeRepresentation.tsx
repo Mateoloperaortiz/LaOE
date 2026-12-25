@@ -1,3 +1,4 @@
+import { TableHead } from "@/app/admin/_kit/table";
 import type { listCommitteeRepresentation } from "@/modules/participation";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { Insignia } from "@/shared/brand";
@@ -25,15 +26,7 @@ export function CommitteeRepresentation({
           className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
         >
           <table className="admin-data-table w-full text-left text-sm">
-            <thead className="eyebrow bg-fondo-suave text-xs">
-              <tr>
-                {tList("T-2249").map((column) => (
-                  <th key={column} scope="col" className="px-3 py-2">
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+            <TableHead columns={tList("T-2249")} />
             <tbody>
               {rows.map((row) => (
                 <tr key={row.committeeId} className="border-borde border-t">
