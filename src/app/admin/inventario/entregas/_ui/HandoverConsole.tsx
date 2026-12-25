@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useState } from "react";
 import { t } from "@/shared/copy/client";
+import { returnLines } from "@/shared/lib/return-lines";
 import type { checkoutAction, returnAction } from "../actions";
 import {
   type Candidate,
@@ -10,7 +11,6 @@ import {
   type Draft,
   type Place,
   type Reservation,
-  returnLinesOf,
   type UpdateDraft,
   useDraft,
 } from "./draft";
@@ -72,7 +72,10 @@ export function HandoverConsole({
     return receive({
       ...common,
       ...(note ? { note } : {}),
-      lines: returnLinesOf(reservation, candidates, draft),
+      lines: returnLines(
+        candidates.filter((entry) => draft.scans.includes(entry.code)),
+        draft,
+      ),
     });
   }
 

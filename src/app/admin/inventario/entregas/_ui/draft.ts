@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import type { InventoryReservationView } from "@/modules/inventory";
-import type { returnAction } from "../actions";
+import type { ReturnDraft } from "@/shared/lib/return-lines";
 
 export type Reservation = Pick<InventoryReservationView, "id" | "collectorId" | "lines"> & {
   status: "CONFIRMED" | "OUT";
 };
 export type Place = { location: string; box: string };
-type ReturnLines = Parameters<typeof returnAction>[0]["lines"];
 
 /** Lo que se puede leer en esta reserva: cada unidad con su código, o el código del material. */
 export type Candidate = {
@@ -18,13 +17,10 @@ export type Candidate = {
   quantity: number;
 };
 
-export type Draft = {
+export type Draft = ReturnDraft & {
   requestId: string;
   scans: string[];
-  damaged: string[];
   note: string;
-  quantities: Record<string, number>;
-  damagedQuantities: Record<string, number>;
   /** Se pidió confirmar y no llegó al servidor: se reintenta con la misma clave. */
   pending: boolean;
 };
@@ -100,43 +96,5 @@ export function candidatesOf(reservation: Reservation, places: Record<string, Pl
             quantity: reservation.status === "OUT" ? line.outstanding : line.quantity,
           },
         ];
-  });
-}
-
-/** Las líneas de una devolución: solo las que tienen algún código leído. */
-export function returnLinesOf(
-  reservation: Reservation,
-  candidates: Candidate[],
-  draft: Draft,
-): ReturnLines {
-  return reservation.lines.flatMap((line) => {
-    const selected = candidates.filter(
-      (entry) => entry.lineId === line.id && draft.scans.includes(entry.code),
-    );
-    if (selected.length === 0) return [];
-    if (line.mode === "QUANTITY") {
-      return [
-        {
-          lineId: line.id,
-          quantity: draft.quantities[line.id] ?? line.outstanding,
-          damagedQuantity: draft.damagedQuantities[line.id] ?? 0,
-          unitIds: [],
-          damagedUnitIds: [],
-        },
-      ];
-    }
-    const unitIds = selected.flatMap((entry) => entry.unitId ?? []);
-    const damagedUnitIds = selected.flatMap((entry) =>
-      entry.unitId && draft.damaged.includes(entry.code) ? entry.unitId : [],
-    );
-    return [
-      {
-        lineId: line.id,
-        quantity: unitIds.length,
-        damagedQuantity: damagedUnitIds.length,
-        unitIds,
-        damagedUnitIds,
-      },
-    ];
   });
 }
