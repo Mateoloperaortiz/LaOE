@@ -1,4 +1,7 @@
 import type { Page } from "@playwright/test";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { session } from "@/modules/identity/schema";
 import { t } from "@/shared/copy";
 import { E2E_PASSWORD } from "./identities";
 
@@ -13,4 +16,12 @@ export async function passStepUpIfNeeded(page: Page): Promise<void> {
   if (page.url().includes("/ingresar/paso")) {
     await passStepUp(page);
   }
+}
+
+/** El ingreso vale como step-up por quince minutos: lo envejece para que la casa vuelva a pedirlo. */
+export async function expireStepUp(personId: string): Promise<void> {
+  await getDb()
+    .update(session)
+    .set({ otpVerifiedAt: new Date(Date.now() - 20 * 60_000) })
+    .where(eq(session.personId, personId));
 }

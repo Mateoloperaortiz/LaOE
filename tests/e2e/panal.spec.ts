@@ -8,15 +8,14 @@ import { panalGame, pointEntry } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { waitForHydration } from "./hydration";
+import { expectNoOverflow } from "./overflow";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 async function start(page: Page) {
   await page.goto("/app/juegos/panal");
-  await page.waitForFunction(() => {
-    const node = document.querySelector("#panal button");
-    return node && Object.keys(node).some((key) => key.startsWith("__reactProps$"));
-  });
+  await waitForHydration(page, "#panal button");
   await page.getByRole("button", { name: t("T-2725") }).click();
   await expect(page.getByLabel(t("T-2726"), { exact: true })).toBeEnabled();
   const [row] = await getDb().select().from(panalGame);
@@ -112,11 +111,7 @@ test("celular, botones, mezclar sin cambiar la central y temas accesibles", asyn
   for (const additional of puzzle.words.filter((item) => item !== word).slice(0, 4))
     await send(page, additional);
   await expect(page.getByText(t("T-3434"), { exact: true })).toBeVisible();
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    ),
-  ).toBe(0);
+  await expectNoOverflow(page);
   await expectNoViolations(page);
   await mkdir(".impeccable/review/panal-checkpoints", { recursive: true });
   await capture(page, "mobile");

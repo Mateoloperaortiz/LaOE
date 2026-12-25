@@ -1,15 +1,10 @@
-import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
-import sharp from "sharp";
+import { noisePng } from "../helpers/png";
 
 // Sube una imagen sintética por la API (presign → bucket → confirm) y drena el outbox para que quede lista.
 
 export async function uploadCover(page: Page, name: string): Promise<string> {
-  const buffer = await sharp(randomBytes(640 * 360 * 3), {
-    raw: { width: 640, height: 360, channels: 3 },
-  })
-    .png({ compressionLevel: 0 })
-    .toBuffer();
+  const buffer = await noisePng(640, 360);
   const presign = await page.request.post("/api/media/presign", {
     data: {
       filename: name,

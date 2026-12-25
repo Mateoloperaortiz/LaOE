@@ -4,7 +4,7 @@ import { passStepUp } from "./stepup";
 
 /** La sesión guardada puede superar quince minutos: confirma por la UI y repite la descarga. */
 export async function downloadOwnData(page: Page): Promise<APIResponse> {
-  const screen = page.url();
+  const returnUrl = page.url();
   const first = await page.request.get("/api/mis-datos", { maxRedirects: 0 });
   if (first.status() !== 302) return first;
   const target = new URL(first.headers().location ?? "https://sin-destino.invalid");
@@ -18,6 +18,9 @@ export async function downloadOwnData(page: Page): Promise<APIResponse> {
   await expect(page.getByText(t("T-3211"), { exact: true })).toBeVisible();
   const response = await page.request.get("/api/mis-datos", { maxRedirects: 0 });
   expect(response.status()).toBe(200);
-  await page.goto(screen);
+  await page.goto(returnUrl);
   return response;
 }
+
+/** Lo que trae el archivo de «Mis datos». */
+export const exportedOwnData = async (page: Page) => (await downloadOwnData(page)).json();

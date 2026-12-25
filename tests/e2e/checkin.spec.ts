@@ -6,12 +6,11 @@ import { t } from "@/shared/copy";
 import { seedAlias, seedCheckIn, seedOccasion } from "../factories";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
-import { currentTerm, E2E_MEMBER_EMAIL, memberPerson } from "./identities";
+import { currentTerm, E2E_CODE, E2E_MEMBER_EMAIL, memberPerson } from "./identities";
 
 // Sin sesión: la persona escanea el QR con el celular limpio.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-const CODE = process.env.OTP_FIXED_CODE ?? "123456";
 const PUBLIC_ID = "e2eqr00001";
 const LEGACY_ID = "e2elegacy1";
 /** El éxito sin el cierre de marca, que la pantalla pinta aparte como sello. */
@@ -47,7 +46,7 @@ test("sin sesión el QR lleva a entrar, vuelve solo y acredita los puntos una so
   await expect(page).toHaveURL(/\/ingresar\/codigo\?next=%2Fa%2Fe2eqr00001$/);
   await page.getByLabel(t("T-042")).fill(E2E_MEMBER_EMAIL);
   await page.getByRole("button", { name: t("T-043") }).click();
-  await page.getByLabel(t("T-238")).fill(CODE);
+  await page.getByLabel(t("T-238")).fill(E2E_CODE);
   await page.getByRole("button", { name: t("T-046") }).click();
   await expect(page).toHaveURL(new RegExp(`/a/${PUBLIC_ID}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("e2e-Integración por QR");

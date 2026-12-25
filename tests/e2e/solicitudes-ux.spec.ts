@@ -3,7 +3,6 @@ import { type BrowserContext, expect } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { request } from "@/modules/crm/schema";
-import { session } from "@/modules/identity/schema";
 import { person } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
@@ -18,8 +17,9 @@ import { expectNoViolations } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { holdPost } from "./hold-post";
-import { currentTerm } from "./identities";
+import { currentTerm, E2E_CODE } from "./identities";
 import { openAs, signInWithCode } from "./sessions";
+import { expireStepUp } from "./stepup";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -362,10 +362,7 @@ test("Mis datos con sesión vencida lleva al ingreso sin descargar nada, y de vu
 test("Mis datos con paso vencido confirma la identidad, vuelve al aviso de Ajustes y exige repetir la descarga", async ({
   page,
 }) => {
-  await getDb()
-    .update(session)
-    .set({ otpVerifiedAt: new Date(Date.now() - 20 * 60_000) })
-    .where(eq(session.personId, personId));
+  await expireStepUp(personId);
   const downloads: string[] = [];
   page.on("download", (download) => downloads.push(download.suggestedFilename()));
   await page.goto("/app/ajustes#privacidad");
@@ -380,7 +377,7 @@ test("Mis datos con paso vencido confirma la identidad, vuelve al aviso de Ajust
   expect(await selfExports()).toEqual([]);
   // Esta identidad entró por OTP y no tiene contraseña: confirma mediante el paso real por código.
   await page.getByRole("button", { name: t("T-2099"), exact: true }).click();
-  await page.getByLabel(t("T-238"), { exact: true }).fill(process.env.OTP_FIXED_CODE ?? "123456");
+  await page.getByLabel(t("T-238"), { exact: true }).fill(E2E_CODE);
   await page.getByRole("button", { name: t("T-046"), exact: true }).click();
   await expect(page).toHaveURL(
     (url) => url.pathname === "/app/ajustes" && url.searchParams.get("descarga") === "1",

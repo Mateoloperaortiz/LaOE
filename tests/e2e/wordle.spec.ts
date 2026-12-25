@@ -7,7 +7,8 @@ import { copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
-import { downloadOwnData } from "./own-data";
+import { expectNoOverflow } from "./overflow";
+import { exportedOwnData } from "./own-data";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -30,7 +31,7 @@ test("inicia sin filtrar la respuesta, rechaza palabras ausentes y acredita una 
   await expect(word).toBeVisible();
   const saved = await savedGame();
   expect(await page.content()).not.toContain(`"answer":"${saved.answer}"`);
-  const exported = await (await downloadOwnData(page)).json();
+  const exported = await exportedOwnData(page);
   expect(
     exported.wordleGames.find((item: { id: string }) => item.id === saved.id),
   ).not.toHaveProperty("answer");
@@ -96,9 +97,7 @@ test("retoma los intentos en otra pestaña y funciona en móvil con teclado tác
   );
   await expect(second.locator("#wordle").getByRole("listitem").first()).toContainText("Ñ");
   await second.close();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await expectNoOverflow(page);
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await expectNoViolations(page);
   await page.screenshot({ path: "test-results/wordle-mobile.png", fullPage: true });

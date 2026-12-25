@@ -8,6 +8,7 @@ import { seedConfig, seedPage } from "../factories";
 import { test } from "./fixtures";
 import { adminPerson } from "./identities";
 import { openAs } from "./sessions";
+import { expireStepUp } from "./stepup";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -94,10 +95,7 @@ test("publica primero, habilita desde el control y vuelve a bloquear de inmediat
 
 test("un formulario abierto no guarda cuando vence el step-up", async ({ page }) => {
   await page.goto(PATH);
-  await getDb()
-    .update(session)
-    .set({ otpVerifiedAt: new Date(Date.now() - 20 * 60_000) })
-    .where(eq(session.personId, (await adminPerson()).id));
+  await expireStepUp((await adminPerson()).id);
   await page.getByLabel(t("T-1182")).fill("e2e-no-se-guarda");
   await page.getByRole("button", { name: t("T-253"), exact: true }).click();
   await expect(page).toHaveURL(/\/ingresar\/paso\?next=/);

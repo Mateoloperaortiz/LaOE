@@ -6,6 +6,8 @@ import { t, tList } from "@/shared/copy";
 import { copyExact, copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { waitForHydration } from "./hydration";
+import { expectNoOverflow } from "./overflow";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -28,16 +30,13 @@ function option(page: Page, name: Difficulty | Mode) {
 }
 
 /**
- * Abre el juego y espera a que React tome el formulario. Los radios son controlados: un clic que
- * llega antes de la hidratación se pierde cuando React repone su estado inicial, y la prueba
- * empezaría un Fácil creyendo que pidió un Difícil. La marca es la que React deja en el nodo.
+ * Abre el juego y espera a que React tome el formulario. Los radios son controlados: un clic
+ * adelantado se pierde cuando React repone su estado inicial, y la prueba empezaría un Fácil
+ * creyendo que pidió un Difícil.
  */
 async function open(page: Page) {
   await page.goto("/app/juegos/sudoku");
-  await page.waitForFunction(() => {
-    const node = document.querySelector("#sudoku form, #sudoku button");
-    return node !== null && Object.keys(node).some((key) => key.startsWith("__reactProps$"));
-  });
+  await waitForHydration(page, "#sudoku form, #sudoku button");
 }
 
 function cellInput(page: Page, cell: number) {
@@ -292,11 +291,7 @@ test("en móvil se juega con el teclado en pantalla y sin desbordar", async ({ p
 
   const side = await cellInput(page, 0).evaluate((node) => node.getBoundingClientRect().width);
   expect(side).toBeGreaterThanOrEqual(34);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    ),
-  ).toBe(0);
+  await expectNoOverflow(page);
   await expectNoViolations(page);
   await page.screenshot({ path: "test-results/sudoku-movil-claro.png", fullPage: true });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });

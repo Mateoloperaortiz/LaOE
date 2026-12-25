@@ -8,9 +8,9 @@ import { seedCommittee, seedTerm } from "../factories";
 import { expectNoViolations } from "./axe";
 import { E2E_CALENDAR, E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL } from "./identities";
+import { adminPerson } from "./identities";
 import { signInWithCode } from "./sessions";
-import { passStepUp } from "./stepup";
+import { expireStepUp, passStepUp } from "./stepup";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -51,10 +51,8 @@ test("el asistente importa un roster con step-up y el nuevo miembro entra por OT
     page.getByRole("heading", { level: 2, name: tList("T-1487")[3], exact: true }),
   ).toBeVisible();
 
-  // Aplicar exige un step-up reciente y el ingreso cuenta como uno: se envejece.
-  await getDb().execute(
-    sql`update session set otp_verified_at = now() - interval '20 minutes' where person_id = (select id from person where email = ${E2E_EMAIL})`,
-  );
+  // Aplicar exige un step-up reciente.
+  await expireStepUp((await adminPerson()).id);
   await page.getByRole("button", { name: tList("T-479")[2] }).click();
   await expect(page).toHaveURL(/\/ingresar\/paso/);
   await passStepUp(page);
@@ -117,9 +115,7 @@ test("la reautenticación conserva una propuesta de líder desmarcada", async ({
   const proposal = page.getByRole("checkbox");
   await expect(proposal).toHaveCount(1);
   await proposal.uncheck();
-  await getDb().execute(
-    sql`update session set otp_verified_at = now() - interval '20 minutes' where person_id = (select id from person where email = ${E2E_EMAIL})`,
-  );
+  await expireStepUp((await adminPerson()).id);
   await page.getByRole("button", { name: tList("T-479")[2] }).click();
   await expect(page).toHaveURL(/\/ingresar\/paso/);
   expect(decodeURIComponent(page.url())).not.toContain(email);

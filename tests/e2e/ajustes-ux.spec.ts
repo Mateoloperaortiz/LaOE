@@ -1,10 +1,12 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { t, tList } from "@/shared/copy";
 import { deferred } from "../helpers/locks";
 import { expectNoViolations } from "./axe";
 import { failConfirmations, rejectBucketUploads } from "./bucket-helper";
 import { test } from "./fixtures";
+import { selectedFilename } from "./form-fields";
+import { expectNoOverflow } from "./overflow";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -26,9 +28,6 @@ async function openPhotoForm(page: Page) {
     save: photo.getByRole("button", { name: t("T-1620"), exact: true }),
   };
 }
-
-const pickedName = (picker: Locator) =>
-  picker.evaluate((input: HTMLInputElement) => input.files?.[0]?.name);
 
 test("la foto se revisa antes de subir, bloquea dobles envíos y conserva el archivo para reintentar", async ({
   page,
@@ -66,7 +65,7 @@ test("la foto se revisa antes de subir, bloquea dobles envíos y conserva el arc
   await expect(photo.getByRole("alert")).toHaveText("Fallo temporal de prueba");
   expect(presigns).toBe(1);
   await expect(photo.getByText(/e2e-foto-reemplazada\.png/)).toBeVisible();
-  expect(await pickedName(picker)).toBe("e2e-foto-reemplazada.png");
+  expect(await selectedFilename(picker)).toBe("e2e-foto-reemplazada.png");
   await page.unroute("**/api/media/presign");
   const confirmed = page.waitForResponse(
     (response) => response.url().includes("/api/media/confirm") && response.status() === 201,
@@ -127,7 +126,7 @@ test("si el bucket rechaza la foto se avisa con el texto de siempre, no se confi
   await expect(photo.getByRole("alert")).toHaveText(t("T-363"));
   expect(bucket.uploads).toBe(1);
   expect(confirmations).toBe(0);
-  expect(await pickedName(picker)).toBe("e2e-foto-rechazada.png");
+  expect(await selectedFilename(picker)).toBe("e2e-foto-rechazada.png");
   await expect(save).toBeEnabled();
 });
 
@@ -143,7 +142,7 @@ test("si la confirmación de la foto falla se muestra lo que dijo el servidor y,
   await picker.setInputFiles(await sample("e2e-foto-sin-confirmar.png"));
   await save.click();
   await expect(photo.getByRole("alert")).toHaveText("Confirmación de prueba rechazada.");
-  expect(await pickedName(picker)).toBe("e2e-foto-sin-confirmar.png");
+  expect(await selectedFilename(picker)).toBe("e2e-foto-sin-confirmar.png");
   await save.click();
   await expect(photo.getByRole("alert")).toHaveText(t("T-363"));
   expect(confirm.confirmations).toBe(2);
@@ -234,9 +233,7 @@ for (const width of [360, 390, 768, 1440]) {
         sections.getByRole("link", { name: tList("T-133")[3], exact: true }),
       ).toHaveAttribute("aria-current", "location");
       await expect(sessions.getByRole("cell", { name: t("T-232"), exact: true })).toBeVisible();
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-      ).toBe(true);
+      await expectNoOverflow(page);
       expect(
         await sessions.locator("table").evaluate((table) => table.scrollWidth <= table.clientWidth),
       ).toBe(true);
@@ -264,9 +261,7 @@ for (const width of [360, 390, 768, 1440]) {
       for (const label of [tList("T-133")[2], tList("T-133")[4], tList("T-133")[5]]) {
         await sections.getByRole("link", { name: label, exact: true }).click();
         await expect(page.getByRole("heading", { name: label, exact: true })).toBeVisible();
-        expect(
-          await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-        ).toBe(true);
+        await expectNoOverflow(page);
         await expectNoViolations(page);
       }
     });

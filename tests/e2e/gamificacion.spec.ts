@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
@@ -19,11 +18,13 @@ import { t, tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
 import { seedOccasion, seedWordleGame } from "../factories";
 import { copyPattern } from "../helpers/copy";
+import { noisePng } from "../helpers/png";
 import { expectNoViolations } from "./axe";
 import { rejectBucketUploads } from "./bucket-helper";
 import { test } from "./fixtures";
 import { adminPerson, currentTerm, E2E_MEMBER_EMAIL, memberIds, memberPerson } from "./identities";
 import { drainEvents } from "./outbox";
+import { expectNoOverflow } from "./overflow";
 import { openAs } from "./sessions";
 
 // Retos en Mi OE (ADR-067): la bandera se prende desde /admin/gamificacion/limites, el admin crea y
@@ -80,13 +81,6 @@ async function memberBalance(): Promise<number> {
 
 function openWindow(): { opensAt: Date; closesAt: Date } {
   return { opensAt: new Date(Date.now() - 3_600_000), closesAt: new Date(Date.now() + 86_400_000) };
-}
-
-/** Un PNG de ruido sin comprimir: pesa lo que mide, así pasa el mínimo de bytes de una evidencia. */
-function noisePng(width: number, height: number): Promise<Buffer> {
-  return sharp(randomBytes(width * height * 3), { raw: { width, height, channels: 3 } })
-    .png({ compressionLevel: 0 })
-    .toBuffer();
 }
 
 test.beforeEach(async ({ browser }) => {
@@ -527,9 +521,7 @@ test("trivia en móvil: radios por teclado y sin scroll horizontal", async ({ pa
   await page.getByRole("radio", { name: "2", exact: true }).press(" ");
   await page.getByRole("button", { name: tList("T-2420")[1] }).press("Enter");
   await expect(page.getByText(t("T-2422", { aciertos: 2, total: 2, n: 5 }))).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await expectNoOverflow(page);
   await expectNoViolations(page);
   await page.screenshot({ path: "test-results/reto-trivia-mobile.png", fullPage: true });
 });

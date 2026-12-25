@@ -1,10 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { sql } from "drizzle-orm";
-import { getDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { test } from "./fixtures";
-import { E2E_EMAIL } from "./identities";
-import { passStepUp } from "./stepup";
+import { adminPerson, E2E_EMAIL } from "./identities";
+import { expireStepUp, passStepUp } from "./stepup";
 
 // Sesión de ADMIN guardada por auth.setup.ts: una sola entrada para toda la suite del admin.
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
@@ -207,10 +205,7 @@ test("la paleta busca comités y personas", async ({ page }) => {
 });
 
 test("otorgar un permiso exige step-up y queda en la lista", async ({ page }) => {
-  // El OTP del ingreso cuenta como step-up 15 minutos: se envejece para forzar el código nuevo.
-  await getDb().execute(
-    sql`update session set otp_verified_at = now() - interval '20 minutes' where person_id = (select id from person where email = ${E2E_EMAIL})`,
-  );
+  await expireStepUp((await adminPerson()).id);
 
   await page.goto("/admin/permisos");
   await page.getByRole("link", { name: t("T-251") }).click();

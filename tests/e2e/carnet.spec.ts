@@ -3,8 +3,9 @@ import { verifyCarnet } from "@/modules/identity/domain/carnet-pure";
 import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
+import { carnetToken } from "./carnet-token";
 import { test } from "./fixtures";
-import { downloadOwnData } from "./own-data";
+import { exportedOwnData } from "./own-data";
 import { openAs } from "./sessions";
 
 // Carnet (ADR-034): el QR lleva un token firmado que `verifyCarnet` acepta.
@@ -19,7 +20,7 @@ test("el carnet muestra un QR con un token firmado de 24 horas", async ({ page }
   const figure = page.locator("figure[data-token]");
   await expect(figure.locator("svg")).toBeVisible();
   await expect(figure.getByText(copyPattern("T-401"))).toBeVisible();
-  const token = (await figure.getAttribute("data-token")) ?? "";
+  const token = await carnetToken(page);
   const result = verifyCarnet(token, { secret: process.env.SESSION_SECRET ?? "" });
   expect(result.ok).toBe(true);
   if (result.ok) {
@@ -34,9 +35,7 @@ interface CarnetExport {
   walletPasses: unknown[];
 }
 
-async function exportCarnet(page: Page): Promise<CarnetExport> {
-  return (await downloadOwnData(page)).json();
-}
+const exportCarnet = (page: Page): Promise<CarnetExport> => exportedOwnData(page);
 
 // El servidor de la suite siempre tiene Apple de juguete y Google apagado (ADR-040).
 test("ofrece el pase Apple y explica sus datos; Google apagado no se ofrece", async ({ page }) => {
@@ -106,8 +105,7 @@ test("revoca el QR de billetera y conserva el carnet de Mi OE", async ({ page })
   await page.getByRole("button", { name: t("T-1193"), exact: true }).click();
   await expect(page).toHaveURL(/guardado=carnet/);
   await expect(page.getByText(copyPattern("T-1195"))).toBeVisible();
-  const token = (await page.locator("figure[data-token]").getAttribute("data-token")) ?? "";
-  expect(token).toMatch(/^oe1\./);
+  const token = await carnetToken(page);
   expect(verifyCarnet(token, { secret: process.env.SESSION_SECRET ?? "" }).ok).toBe(true);
   const after = await exportCarnet(page);
   expect(after.carnet.revision).toBe(before.carnet.revision + 1);
