@@ -44,7 +44,7 @@ describe("las capas del rediseño", () => {
 
   it("los tres marcos de trabajo declaran la capa funcional", () => {
     const frames = [
-      "src/app/admin/_components/AdminShell.tsx",
+      "src/app/admin/_ui/AdminShell.tsx",
       "src/app/app/_ui/MemberShell.tsx",
       "src/app/_ui/AccessFrame.tsx",
     ];

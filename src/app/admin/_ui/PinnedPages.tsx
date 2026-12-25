@@ -2,6 +2,11 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
+import { tList } from "@/shared/copy/client";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { readStored, writeStored } from "@/shared/ui/browser-storage";
+import { StarFilledIcon } from "@/shared/ui/icons/StarFilledIcon";
+import { StarIcon } from "@/shared/ui/icons/StarIcon";
 import {
   addRecent,
   FAVORITES_KEY,
@@ -11,12 +16,7 @@ import {
   RECENTS_KEY,
   resolvePageLabel,
   toggleFavorite,
-} from "@/shared/admin-kit/pinned-pages";
-import { tList } from "@/shared/copy/client";
-import { AppLink as Link } from "@/shared/ui/AppLink";
-import { readStored, writeStored } from "@/shared/ui/browser-storage";
-import { StarFilledIcon } from "@/shared/ui/icons/StarFilledIcon";
-import { StarIcon } from "@/shared/ui/icons/StarIcon";
+} from "./pinned-pages";
 
 // Favoritos y Recientes de la Operación (ADR-167): la estrella de la barra superior fija la
 // pantalla que se mira, con sus filtros, y la barra lateral muestra lo fijado y las últimas

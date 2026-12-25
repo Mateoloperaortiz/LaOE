@@ -6,11 +6,11 @@ import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { CommandPalette } from "@/shared/admin-kit";
 import { ThemeToggle } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { AdminShell } from "./_components/AdminShell";
-import { DeskCounter, DeskLink } from "./_components/DeskCounter";
-import { hasPanorama } from "./_components/Panorama";
 import { createItemsFor } from "./_kit/create-items";
 import { operationNavigation } from "./_kit/role-navigation";
+import { AdminShell } from "./_ui/AdminShell";
+import { DeskCounter, DeskLink } from "./_ui/DeskCounter";
+import { hasPanorama } from "./_ui/Panorama";
 
 // Administración: ADMIN completo; un líder de comité, la dirección de un comité por sus cargos
 // (ADR-058), un líder o evaluador de grupo y la junta entran con la navegación recortada a lo suyo

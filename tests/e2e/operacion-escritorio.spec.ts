@@ -1,8 +1,8 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
+import type { PinnedPage } from "@/app/admin/_ui/pinned-pages";
 import { getDb } from "@/db/client";
 import { tag } from "@/modules/people/schema";
-import type { PinnedPage } from "@/shared/admin-kit/pinned-pages";
 import { t, tList } from "@/shared/copy";
 import { seedTag } from "../factories";
 import { expectNoViolations } from "./axe";

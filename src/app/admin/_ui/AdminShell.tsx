@@ -4,7 +4,6 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AdminFormDrafts } from "@/shared/admin-kit/AdminFormDrafts";
 import type { AdminNavGroup } from "@/shared/admin-kit/navigation";
-import { SPACE_KEYS } from "@/shared/admin-kit/operation-keys";
 import { useDismissibleMenu } from "@/shared/admin-kit/use-dismissible-menu";
 import { t, tList } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -20,6 +19,7 @@ import type { CreateItem } from "../_kit/create-items";
 import { CreateMenu } from "./CreateMenu";
 import { Navigation } from "./Navigation";
 import { OperationShortcuts, type ShortcutSpace } from "./OperationShortcuts";
+import { SPACE_KEYS } from "./operation-keys";
 import { FavoriteToggle, RecentTracker } from "./PinnedPages";
 
 // El marco de la Operación (ADR-159, con los patrones de escritorio de ADR-167). Desde 1280 px la barra

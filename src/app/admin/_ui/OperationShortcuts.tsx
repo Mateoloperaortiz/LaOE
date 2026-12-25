@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { type RefObject, useEffect, useEffectEvent, useId, useRef } from "react";
-import { type FocusPlace, operationCommand } from "@/shared/admin-kit/operation-keys";
 import { t, tList } from "@/shared/copy/client";
 import { isTextEntry } from "@/shared/ui/list-navigation";
+import { type FocusPlace, operationCommand } from "./operation-keys";
 
 // Los atajos de la Operación y su mapa (ADR-167). Cada uno hace lo mismo que un clic que ya existe; las
 // teclas las lee `operationCommand`. J, K, X, Enter y Esc son de la lista y del panel (ListShortcuts,
