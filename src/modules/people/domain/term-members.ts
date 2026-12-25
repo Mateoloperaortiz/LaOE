@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import { appointment, committee, committeeMembership, membership, membershipTerm } from "../schema";
 import type { MembershipStatus } from "./access-pure";
-import { LIVE_COMMITTEE_STATUSES, liveMembershipIn } from "./committees";
+import { LIVE_COMMITTEE_STATUSES, liveCommitteeMembershipIn } from "./committees";
 import { isNewMemberInTerm } from "./new-member-pure";
 
 // Quién está en cada comité en un término y quién tiene cargo de junta o de GH.
@@ -18,7 +18,7 @@ export async function listCommitteeIdsForPersonInTerm(
   const rows = await exec
     .select({ committeeId: committeeMembership.committeeId })
     .from(committeeMembership)
-    .where(and(eq(committeeMembership.personId, personId), liveMembershipIn(termId)));
+    .where(and(eq(committeeMembership.personId, personId), liveCommitteeMembershipIn(termId)));
   return rows.map((row) => row.committeeId);
 }
 

@@ -19,7 +19,7 @@ import {
 import { canParticipate } from "./access-pure";
 import { removeAppointment } from "./appointments";
 import { seatAuthorityInTerm } from "./board-seats";
-import { changeRoles, requireLiveMembership } from "./committee-memberships";
+import { changeRoles, requireLiveCommitteeMembership } from "./committee-memberships";
 import { listLiveRolesByMembership } from "./committee-role-assignments";
 import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
 import { addMacroeventDirector } from "./macroevent-seats";
@@ -298,7 +298,7 @@ async function setCommitteeDirector(
     committeeRow.status === "INACTIVE"
   )
     throw new DomainError(t("T-4108"));
-  const entry = await requireLiveMembership(ctx.tx, input.personId, scope);
+  const entry = await requireLiveCommitteeMembership(ctx.tx, input.personId, scope);
   if (input.assigned && memberStatus !== "ACTIVE") throw new DomainError(t("T-2173"), "personId");
   const roles = (await listLiveRolesByMembership(ctx.tx, [entry.id])).get(entry.id) ?? [];
   const wanted = roles

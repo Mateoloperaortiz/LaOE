@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { Executor } from "@/db/tx";
 import { committee, committeeMembership, membership, person } from "../schema";
 import { SIGN_IN_STATUSES } from "./access-pure";
-import { LIVE_COMMITTEE_STATUSES, liveMembershipIn } from "./committees";
+import { LIVE_COMMITTEE_STATUSES, liveCommitteeMembershipIn } from "./committees";
 import { liveConsentExists } from "./consents";
 import { listCommitteeIdsForPersonInTerm } from "./term-members";
 
@@ -36,7 +36,7 @@ export async function listAvailabilityCommittees(exec: Executor, personId: strin
       and(
         inArray(committee.id, ids),
         inArray(committee.status, LIVE_COMMITTEE_STATUSES),
-        liveMembershipIn(termId),
+        liveCommitteeMembershipIn(termId),
       ),
     )
     .orderBy(asc(committee.name));

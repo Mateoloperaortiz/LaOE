@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { CommandContext } from "@/db/tx";
 import { committeeMembership, committeeRepresentative } from "../schema";
-import { endRoles, type MembershipRef } from "./committee-role-assignments";
+import { type CommitteeMembershipRef, endRoles } from "./committee-role-assignments";
 
 // Todo lo que cierra una pertenencia a un comité pasa por acá (ADR-118): sella `leftAt`, cierra los
 // cargos vivos y retira la representación ante la Asamblea Directiva. No recalcula las asambleas ya
@@ -9,7 +9,7 @@ import { endRoles, type MembershipRef } from "./committee-role-assignments";
 
 export async function closeCommitteeMembership(
   ctx: CommandContext,
-  row: MembershipRef,
+  row: CommitteeMembershipRef,
   now: Date,
 ): Promise<void> {
   await ctx.tx

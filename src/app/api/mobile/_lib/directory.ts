@@ -7,7 +7,7 @@ import type { Actor } from "@/modules/identity";
 import {
   appointmentLabel,
   boardApprovalLabel,
-  getCurrentMembership,
+  getCurrentCommittees,
   type InternalCommittee,
   listDirectory,
   listInternalCommittees,
@@ -197,7 +197,7 @@ function candidacySections(
 }
 export async function committeesScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const [mine, committees, candidacies] = await Promise.all([
-    getCurrentMembership(actor.personId),
+    getCurrentCommittees(actor.personId),
     listInternalCommittees(),
     myCandidacies(actor.personId),
   ]);

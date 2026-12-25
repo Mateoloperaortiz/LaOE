@@ -15,7 +15,7 @@ import {
   updatePersonAs,
 } from "@/modules/people/domain/commands";
 import {
-  getCurrentMembership,
+  getCurrentCommittees,
   setCommitteeMemberships,
 } from "@/modules/people/domain/committee-memberships";
 import { listConsents } from "@/modules/people/domain/consents";
@@ -536,7 +536,7 @@ describe("comités del término", () => {
         { committeeId: eco, roleCode: "MIEMBRO", transferredIn: false },
       ]),
     );
-    const mine = await getCurrentMembership(personId);
+    const mine = await getCurrentCommittees(personId);
     expect(mine.term?.id).toBe(termId);
     expect(mine.committees.map((item) => `${item.committeeName}:${item.roleCode}`)).toEqual([
       "IUS:LOGISTICA",

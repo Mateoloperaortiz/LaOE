@@ -1,6 +1,6 @@
 import { listRecognitionsFor, type RecognitionView } from "@/modules/crm";
 import {
-  type CurrentMembership,
+  type CurrentCommittees,
   committeeRolesLabel,
   type HonoraryEligibility,
   honoraryEligibility,
@@ -24,10 +24,10 @@ import { Sanctions } from "./Sanctions";
 
 export async function MembershipTab({
   data,
-  currentMembership,
+  currentCommittees,
 }: {
   data: Person360;
-  currentMembership: CurrentMembership;
+  currentCommittees: CurrentCommittees;
 }) {
   const personId = data.person.id;
   const [facts, workCommitteeTermIds, recognitions] = await Promise.all([
@@ -38,8 +38,8 @@ export async function MembershipTab({
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <StatusHistory data={data} />
-      <TermCommittees data={data} currentMembership={currentMembership} />
-      <RoleHistory data={data} currentMembership={currentMembership} />
+      <TermCommittees data={data} currentCommittees={currentCommittees} />
+      <RoleHistory data={data} currentCommittees={currentCommittees} />
       <Condition data={data} />
       <Honorary honorary={honoraryEligibility({ ...facts, workCommitteeTermIds })} />
       <Recognitions
@@ -85,10 +85,10 @@ function StatusHistory({ data: { membership, events } }: { data: Person360 }) {
 
 function TermCommittees({
   data,
-  currentMembership,
+  currentCommittees,
 }: {
   data: Person360;
-  currentMembership: CurrentMembership;
+  currentCommittees: CurrentCommittees;
 }) {
   const personId = data.person.id;
   return (
@@ -104,9 +104,9 @@ function TermCommittees({
           </Link>
         </div>
       ) : null}
-      {currentMembership.term && data.membership ? (
+      {currentCommittees.term && data.membership ? (
         <PanelLink href={personHref(personId, "membresia", { accion: "comites" })}>
-          {t("T-448", { término: currentMembership.term.code })}
+          {t("T-448", { término: currentCommittees.term.code })}
         </PanelLink>
       ) : null}
       {data.committeesByTerm.length === 0 ? (

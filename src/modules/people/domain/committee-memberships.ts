@@ -15,15 +15,15 @@ import type { MembershipStatus } from "./access-pure";
 import { MEMBER_ROLE, type RoleView, rolesKey } from "./committee-direction-pure";
 import { closeCommitteeMembership } from "./committee-membership-closing";
 import {
+  type CommitteeMembershipRef,
   type LiveRole,
   listLiveRolesByMembership,
-  type MembershipRef,
   type RoleAssignmentInput,
   replaceRoles,
   roleAssignmentInputSchema,
   rolesFromInput,
 } from "./committee-role-assignments";
-import { liveMembershipIn } from "./committees";
+import { liveCommitteeMembershipIn } from "./committees";
 import { assertNoInhabilities, leadershipRolesOf, type Override } from "./inhabilities";
 import type { HeldRole } from "./inhabilities-pure";
 import { lockMembershipCycle } from "./wallet-member";
@@ -87,7 +87,7 @@ export async function listLiveCommitteesOf(personIds: string[], termId: string) 
     .from(committeeMembership)
     .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
     .innerJoin(committeeRole, eq(committeeRole.code, committeeMembership.roleCode))
-    .where(and(inArray(committeeMembership.personId, personIds), liveMembershipIn(termId)))
+    .where(and(inArray(committeeMembership.personId, personIds), liveCommitteeMembershipIn(termId)))
     .orderBy(asc(committee.name));
   const roles = await listLiveRolesByMembership(
     getDb(),
@@ -116,7 +116,7 @@ const viewColumns = {
 };
 
 /** «Cargo del comité», o que fue del comité si no tuvo cargo. */
-export function membershipTitle({
+export function committeeMembershipTitle({
   roles,
   committeeName: comité,
 }: Pick<CommitteeMembershipView, "roles" | "committeeName">): string {
@@ -153,7 +153,7 @@ export async function listCommitteeMembershipsByTerm(personId: string): Promise<
     .sort((a, b) => startsOn(b.termId).localeCompare(startsOn(a.termId)));
 }
 
-export interface CurrentMembership {
+export interface CurrentCommittees {
   term: TermRow | null;
   committees: (CommitteeMembershipView & { logoKey: string | null })[];
   /** Entró en el término actual: el inicio le muestra el onboarding. */
@@ -161,11 +161,11 @@ export interface CurrentMembership {
 }
 
 /** Los comités vivos de la persona en el término actual (inicio de Mi OE, directorio, carnet). */
-export async function getCurrentMembership(
+export async function getCurrentCommittees(
   personId: string,
   exec: Executor = getDb(),
   now = new Date(),
-): Promise<CurrentMembership> {
+): Promise<CurrentCommittees> {
   const current = await getCurrentTerm(now, exec);
   if (!current) {
     return { term: null, committees: [], isNew: false };
@@ -179,7 +179,7 @@ export async function getCurrentMembership(
     .from(committeeMembership)
     .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
     .innerJoin(committeeRole, eq(committeeRole.code, committeeMembership.roleCode))
-    .where(and(eq(committeeMembership.personId, personId), liveMembershipIn(current.id)))
+    .where(and(eq(committeeMembership.personId, personId), liveCommitteeMembershipIn(current.id)))
     .orderBy(asc(committee.name));
   const roles = await listLiveRolesByMembership(
     exec,
@@ -211,13 +211,13 @@ export async function lockCommitteeChanges(tx: Tx, personId: string): Promise<vo
  * Los mismos comités vivos, para quien va a armar un cambio sobre ellos dentro de su comando: lo que
  * devuelve no cambia hasta que la transacción confirme (ADR-121 regla 15).
  */
-export async function getCurrentMembershipForUpdate(
+export async function getCurrentCommitteesForUpdate(
   tx: Tx,
   personId: string,
   now = new Date(),
-): Promise<CurrentMembership> {
+): Promise<CurrentCommittees> {
   await lockCommitteeChanges(tx, personId);
-  return getCurrentMembership(personId, tx, now);
+  return getCurrentCommittees(personId, tx, now);
 }
 
 interface LiveCommitteePayload {
@@ -242,7 +242,7 @@ async function liveCommitteesPayload(
       transferredIn: committeeMembership.transferredIn,
     })
     .from(committeeMembership)
-    .where(and(eq(committeeMembership.personId, personId), liveMembershipIn(termId)));
+    .where(and(eq(committeeMembership.personId, personId), liveCommitteeMembershipIn(termId)));
   const roles = await listLiveRolesByMembership(
     exec,
     rows.map((row) => row.id),
@@ -292,11 +292,11 @@ export async function findCommitteeMembership(
 }
 
 /** La pertenencia viva de la persona al comité, o T-2173. */
-export async function requireLiveMembership(
+export async function requireLiveCommitteeMembership(
   exec: Executor,
   personId: string,
   scope: { committeeId: string; termId: string },
-): Promise<MembershipRef> {
+): Promise<CommitteeMembershipRef> {
   const row = await findCommitteeMembership(exec, { personId, ...scope });
   if (!row || row.leftAt !== null) {
     throw new DomainError(t("T-2173"), "personId");
@@ -307,7 +307,7 @@ export async function requireLiveMembership(
 /** Deja los cargos de una pertenencia como dice la lista; si cambian, lo audita y lo avisa. */
 export async function changeRoles(
   ctx: CommandContext,
-  member: MembershipRef,
+  member: CommitteeMembershipRef,
   roles: RoleAssignmentInput[],
   now: Date,
 ): Promise<{ changed: boolean }> {
@@ -328,8 +328,8 @@ export async function changeRoles(
 
 export async function createCommitteeMembership(
   exec: Executor,
-  values: Omit<MembershipRef, "id"> & { transferredIn: boolean; joinedAt: Date },
-): Promise<MembershipRef> {
+  values: Omit<CommitteeMembershipRef, "id"> & { transferredIn: boolean; joinedAt: Date },
+): Promise<CommitteeMembershipRef> {
   const created = await writtenRow(
     exec.insert(committeeMembership).values(values).returning({ id: committeeMembership.id }),
   );

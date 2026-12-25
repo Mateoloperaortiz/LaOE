@@ -30,7 +30,7 @@ export interface LiveRole extends RoleAssignmentInput {
   sortOrder: number;
 }
 
-export interface MembershipRef {
+export interface CommitteeMembershipRef {
   id: string;
   personId: string;
   committeeId: string;
@@ -163,7 +163,7 @@ function isRoleTaken(error: unknown): boolean {
 /** Abre los cargos; una violación de los índices únicos (un titular y una codirección) es T-452. */
 async function openRoles(
   exec: Executor,
-  membership: MembershipRef,
+  membership: CommitteeMembershipRef,
   roles: RoleAssignmentInput[],
   catalog: RoleCatalog,
   now: Date,
@@ -200,7 +200,7 @@ async function openRoles(
 /** Deja los cargos vivos de la pertenencia como dice la lista: cierra los que sobran y abre los nuevos. */
 export async function replaceRoles(
   exec: Executor,
-  membership: MembershipRef,
+  membership: CommitteeMembershipRef,
   roles: RoleAssignmentInput[],
   now: Date,
 ): Promise<RolesChange> {

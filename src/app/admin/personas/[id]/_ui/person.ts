@@ -1,4 +1,4 @@
-import { type CurrentMembership, type Person360, partitionRoleHistory } from "@/modules/people";
+import { type CurrentCommittees, type Person360, partitionRoleHistory } from "@/modules/people";
 import type { Tab } from "./person-tabs";
 
 export type Person = Person360["person"];
@@ -17,7 +17,7 @@ export function liveMembership({ membership }: Person360): Person360["membership
 }
 
 /** Los cargos de ahora, los pasados y los que vienen. */
-export function roleHistoryOf(data: Person360, { term }: CurrentMembership) {
+export function roleHistoryOf(data: Person360, { term }: CurrentCommittees) {
   return partitionRoleHistory(data.roleHistory, term, liveMembership(data) !== null);
 }
 

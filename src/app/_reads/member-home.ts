@@ -13,7 +13,7 @@ import {
   loadGamificationSettings,
   nextChallengeForMember,
 } from "@/modules/participation";
-import { canParticipate, getCurrentMembership } from "@/modules/people";
+import { canParticipate, getCurrentCommittees } from "@/modules/people";
 import { getPersonPermanence, listTeamParticipations } from "@/modules/permanence";
 
 export type MemberHome = Awaited<ReturnType<typeof loadMemberHome>>;
@@ -21,7 +21,7 @@ export type MemberHome = Awaited<ReturnType<typeof loadMemberHome>>;
 export async function loadMemberHome(actor: Actor) {
   const participationAllowed = canParticipate(actor.membershipStatus);
   const [mine, editions, announcements, devices, gamification, unread] = await Promise.all([
-    getCurrentMembership(actor.personId),
+    getCurrentCommittees(actor.personId),
     findUpcomingEditionsForMembers(6),
     listMemberAnnouncements(6),
     countSubscriptionsFor(actor.personId),

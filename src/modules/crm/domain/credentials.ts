@@ -4,9 +4,9 @@ import { getDb } from "@/db/client";
 import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import {
+  committeeMembershipTitle,
   getPeopleByIds,
   listCommitteeMembershipsByTerm,
-  membershipTitle,
   personNameOf,
 } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
@@ -50,7 +50,7 @@ async function trajectorySources(personId: string): Promise<Omit<TrajectoryItem,
       group.items.map((item) => ({
         kind: "COMMITTEE" as const,
         sourceId: item.id,
-        title: membershipTitle(item),
+        title: committeeMembershipTitle(item),
         termCode: group.termCode,
       })),
     ),

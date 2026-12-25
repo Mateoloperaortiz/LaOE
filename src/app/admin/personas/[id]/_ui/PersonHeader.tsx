@@ -1,6 +1,6 @@
 import type { ActorPermission } from "@/modules/identity";
 import {
-  type CurrentMembership,
+  type CurrentCommittees,
   committeeRolesLabel,
   type Person360,
   type TagRow,
@@ -71,19 +71,19 @@ function isAdmissible({ person, membership }: Person360): boolean {
 /** Quién es, en qué está y qué se puede hacer con ella. */
 export function PersonHeader({
   data,
-  currentMembership,
+  currentCommittees,
   permissions,
   committeeNames,
   tags,
 }: {
   data: Person360;
-  currentMembership: CurrentMembership;
+  currentCommittees: CurrentCommittees;
   permissions: ActorPermission[];
   committeeNames: Map<string, string>;
   tags: TagRow[];
 }) {
   const { person, membership } = data;
-  const { current } = roleHistoryOf(data, currentMembership);
+  const { current } = roleHistoryOf(data, currentCommittees);
   const [email, phone, program, joined] = tList("T-511");
   const stage = stageCell(person.stage);
   const status = membership && membershipStatusCell(membership.status);
@@ -122,10 +122,7 @@ export function PersonHeader({
           value={membership?.firstTermCode}
         />
       </dl>
-      <CurrentCommittees
-        committees={currentMembership.committees}
-        admissible={isAdmissible(data)}
-      />
+      <CommitteeBadges committees={currentCommittees.committees} admissible={isAdmissible(data)} />
       {current.length > 0 ? (
         <section aria-label={t("T-374")} className="flex flex-col gap-3">
           <h2 className="text-base font-semibold text-titulo">{t("T-374")}</h2>
@@ -164,11 +161,11 @@ function Actions({ data }: { data: Person360 }) {
   );
 }
 
-function CurrentCommittees({
+function CommitteeBadges({
   committees,
   admissible,
 }: {
-  committees: CurrentMembership["committees"];
+  committees: CurrentCommittees["committees"];
   admissible: boolean;
 }) {
   return (

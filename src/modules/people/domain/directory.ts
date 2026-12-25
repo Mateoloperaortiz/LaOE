@@ -22,7 +22,7 @@ import {
 import type { RoleView } from "./committee-direction-pure";
 import { listLiveCommitteesOf, rolesOf } from "./committee-memberships";
 import { listLiveRolesByMembership } from "./committee-role-assignments";
-import { LIVE_COMMITTEE_STATUSES, liveMembershipIn } from "./committees";
+import { LIVE_COMMITTEE_STATUSES, liveCommitteeMembershipIn } from "./committees";
 import { liveConsentExists } from "./consents";
 import { countPeople, inCommittee } from "./persons";
 
@@ -187,7 +187,7 @@ export async function listInternalCommittees(): Promise<InternalCommittee[]> {
       ? db
           .select({ committeeId: committeeMembership.committeeId, n: count() })
           .from(committeeMembership)
-          .where(liveMembershipIn(term.id))
+          .where(liveCommitteeMembershipIn(term.id))
           .groupBy(committeeMembership.committeeId)
       : [],
   ]);
@@ -267,7 +267,7 @@ export async function listInternalRoster(slug: string): Promise<InternalRoster |
 function inRosterOf(committeeId: string, termId: string) {
   return and(
     eq(committeeMembership.committeeId, committeeId),
-    liveMembershipIn(termId),
+    liveCommitteeMembershipIn(termId),
     isNull(person.anonymizedAt),
     inArray(membership.status, DIRECTORY_STATUSES),
   );

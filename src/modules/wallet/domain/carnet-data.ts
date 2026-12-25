@@ -3,7 +3,7 @@ import type { Executor } from "@/db/tx";
 import { getCarnetCredential } from "@/modules/identity";
 import {
   committeeRolesLabel,
-  getCurrentMembership,
+  getCurrentCommittees,
   getMembershipRef,
   getPersonRecord,
   getWalletMemberState,
@@ -32,7 +32,7 @@ export async function loadCarnetData(
   }
   const person = await getPersonRecord(personId, exec);
   const membershipRef = await getMembershipRef(personId, exec);
-  const current = await getCurrentMembership(personId, exec, now);
+  const current = await getCurrentCommittees(personId, exec, now);
   if (!person || !membershipRef) {
     throw new DomainError(t("T-032"));
   }

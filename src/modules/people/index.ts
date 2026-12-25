@@ -123,13 +123,13 @@ export {
 export {
   type CommitteeMembershipInput,
   type CommitteeRoleRow,
-  type CurrentMembership,
+  type CurrentCommittees,
   committeeMembershipInputSchema,
-  getCurrentMembership,
-  getCurrentMembershipForUpdate,
+  committeeMembershipTitle,
+  getCurrentCommittees,
+  getCurrentCommitteesForUpdate,
   listCommitteeMembershipsByTerm,
   listCommitteeRoles,
-  membershipTitle,
   setCommitteeMemberships,
 } from "./domain/committee-memberships";
 export {

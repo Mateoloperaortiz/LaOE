@@ -1,4 +1,4 @@
-import type { CurrentMembership, Person360, TagRow } from "@/modules/people";
+import type { CurrentCommittees, Person360, TagRow } from "@/modules/people";
 import type { TermRow } from "@/modules/terms";
 import {
   AdmitPanel,
@@ -18,7 +18,7 @@ type Props = {
   action: string;
   frame: PanelFrame;
   data: Person360;
-  currentMembership: CurrentMembership;
+  currentCommittees: CurrentCommittees;
   terms: TermRow[];
   /** El término que pide la URL, si existe. */
   term: TermRow | undefined;
@@ -32,7 +32,7 @@ export function ActivePanel({
   action,
   frame,
   data,
-  currentMembership,
+  currentCommittees,
   terms,
   term,
   tags,
@@ -64,18 +64,18 @@ export function ActivePanel({
           <AdmitPanel
             frame={frame}
             person={person}
-            currentMembership={currentMembership}
+            currentCommittees={currentCommittees}
             policyReady={policyReady}
           />
         )
       );
     case "comites":
       return (
-        currentMembership.term && (
+        currentCommittees.term && (
           <CommitteesPanel
             frame={frame}
-            currentMembership={currentMembership}
-            term={currentMembership.term}
+            currentCommittees={currentCommittees}
+            term={currentCommittees.term}
           />
         )
       );
@@ -86,15 +86,15 @@ export function ActivePanel({
             frame={frame}
             data={data}
             terms={terms}
-            term={term ?? currentMembership.term ?? terms[0] ?? null}
+            term={term ?? currentCommittees.term ?? terms[0] ?? null}
           />
         )
       );
     case "cargo":
-      return <AppointmentPanel frame={frame} currentMembership={currentMembership} terms={terms} />;
+      return <AppointmentPanel frame={frame} currentCommittees={currentCommittees} terms={terms} />;
     case "premio":
       return (
-        live && <AwardPanel frame={frame} currentMembership={currentMembership} terms={terms} />
+        live && <AwardPanel frame={frame} currentCommittees={currentCommittees} terms={terms} />
       );
     case "nota":
       return <NotePanel frame={frame} noteId={noteId} />;

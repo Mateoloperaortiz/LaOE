@@ -21,7 +21,7 @@ import { committee, committeeMembership, membership, membershipTerm, person } fr
 import { MEMBERSHIP_STATUSES } from "./access-pure";
 import { type CommitteeRoleRow, listCommitteeRoles } from "./committee-memberships";
 import { listLiveRolesByMembership } from "./committee-role-assignments";
-import { listAllCommittees, liveMembershipIn } from "./committees";
+import { listAllCommittees, liveCommitteeMembershipIn } from "./committees";
 import { isNewAfterReturn, lacksCandidacyApproval, leadershipContext } from "./inhabilities";
 import {
   type HeldRole,
@@ -187,7 +187,7 @@ async function existingByEmail(
       })
       .from(committeeMembership)
       .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
-      .where(and(inArray(committeeMembership.personId, ids), liveMembershipIn(termId))),
+      .where(and(inArray(committeeMembership.personId, ids), liveCommitteeMembershipIn(termId))),
     db
       .select({ personId: membershipTerm.personId, probation: membershipTerm.probation })
       .from(membershipTerm)
