@@ -1,9 +1,9 @@
+import { WORDLE_DENIAL_COPY } from "@domain/participation/denial-copy";
 import { normalizeGameWord } from "@domain/participation/game-word";
 import type { WordleResult } from "@domain/participation/wordle-types";
 import { randomUUID } from "expo-crypto";
 import { useState } from "react";
 import { t } from "../copy";
-import { wordleError } from "./errors";
 import { useGame } from "./game";
 
 export type WordleGame = ReturnType<typeof useWordle>;
@@ -26,7 +26,7 @@ export function useWordle(onSessionExpired: () => void) {
   function apply(result: WordleResult) {
     const { game: next } = result;
     if (next) controller.updateDay((day) => ({ ...day, game: next }));
-    if (!result.ok) controller.setMessage(t(wordleError[result.reason]));
+    if (!result.ok) controller.setMessage(t(WORDLE_DENIAL_COPY[result.reason]));
   }
   return {
     controller: controller,

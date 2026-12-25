@@ -4,7 +4,8 @@
     "strict": true,
     "paths": {
       "@domain/participation/*": ["../../src/modules/participation/*"],
-      "@/modules/participation/*": ["../../src/modules/participation/*"]
+      "@/modules/participation/*": ["../../src/modules/participation/*"],
+      "@/shared/*": ["../../src/shared/*"]
     }
   },
   "include": ["App.tsx", "index.ts", "src/**/*.ts", "src/**/*.tsx"]

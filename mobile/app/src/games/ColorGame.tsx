@@ -1,11 +1,11 @@
 import { COLOR_POINT_THRESHOLDS, COLOR_ROUNDS } from "@domain/participation/color-engine";
 import type { ColorRoundResult, ColorRunView, HslColor } from "@domain/participation/color-types";
+import { COLOR_DENIAL_COPY } from "@domain/participation/denial-copy";
 import Slider from "@react-native-community/slider";
 import { View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Label, useColors } from "../theme";
-import { colorError } from "./errors";
 import { Button, type GameProps, GameWorkspace, reward, Stage } from "./game";
 import { type ColorGameState, useColorGame } from "./useColorGame";
 
@@ -178,7 +178,9 @@ export function ColorGame({ onSessionExpired }: GameProps) {
           board={
             <>
               <Label kind="secondary">{t(day.credited ? "T-3524" : "T-3522")}</Label>
-              {day.availability !== "AVAILABLE" && <Label>{t(colorError[day.availability])}</Label>}
+              {day.availability !== "AVAILABLE" && (
+                <Label>{t(COLOR_DENIAL_COPY[day.availability])}</Label>
+              )}
               <PhaseBoard game={game} />
             </>
           }

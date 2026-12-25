@@ -1,9 +1,9 @@
+import { PANAL_DENIAL_COPY } from "@domain/participation/denial-copy";
 import { normalizeGameWord } from "@domain/participation/game-word";
 import { isPanalPangram, panalWordError, panalWordScore } from "@domain/participation/panal-engine";
 import type { PanalResult } from "@domain/participation/panal-types";
 import { useEffect, useState } from "react";
 import { t } from "../copy";
-import { panalError } from "./errors";
 import { reward, useGame } from "./game";
 
 export type PanalGame = ReturnType<typeof usePanal>;
@@ -30,7 +30,7 @@ export function usePanal(onSessionExpired: () => void) {
     const { game: next } = result;
     if (next) controller.updateDay((day) => ({ ...day, game: next }));
     if (!result.ok) {
-      controller.setMessage(t(panalError[result.reason]));
+      controller.setMessage(t(PANAL_DENIAL_COPY[result.reason]));
       return;
     }
     setDraft("");
@@ -44,7 +44,7 @@ export function usePanal(onSessionExpired: () => void) {
     const word = normalizeGameWord(draft);
     const error = panalWordError(word, puzzle.letters, puzzle.center);
     if (error) {
-      controller.setMessage(t(panalError[error]));
+      controller.setMessage(t(PANAL_DENIAL_COPY[error]));
       return;
     }
     if (game.words.includes(word)) {

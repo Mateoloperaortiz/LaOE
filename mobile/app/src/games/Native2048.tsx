@@ -1,10 +1,10 @@
+import { GAME2048_DENIAL_COPY } from "@domain/participation/denial-copy";
 import { GAME2048_REWARDS, GAME2048_RULES_VERSION } from "@domain/participation/game2048-engine";
 import type { Game2048Move, TodayGame2048 } from "@domain/participation/game2048-types";
 import { PanResponder, Text, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
-import { tilesError } from "./errors";
 import { Button, type GameProps, GameWorkspace, reward, Stage, styles } from "./game";
 import { type LiveTiles, type TilesGame, useTiles } from "./useTiles";
 
@@ -144,7 +144,8 @@ function Resume({ game, live }: { game: TilesGame; live: LiveTiles }) {
 
 function Controls({ game, day }: { game: TilesGame; day: TodayGame2048 }) {
   const { live, run } = game;
-  if (day.availability !== "AVAILABLE") return <Label>{t(tilesError[day.availability])}</Label>;
+  if (day.availability !== "AVAILABLE")
+    return <Label>{t(GAME2048_DENIAL_COPY[day.availability])}</Label>;
   if (run && run.rulesVersion !== GAME2048_RULES_VERSION) return <Label>{t("T-2660")}</Label>;
   if (live) return live.resuming ? <Resume game={game} live={live} /> : <MovePad game={game} />;
   if (run) return null;

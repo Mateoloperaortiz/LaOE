@@ -1,3 +1,4 @@
+import { SUDOKU_DENIAL_COPY } from "@domain/participation/denial-copy";
 import {
   looksSolved,
   SUDOKU_DIFFICULTIES,
@@ -10,7 +11,6 @@ import { Switch, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Label } from "../theme";
-import { sudokuError } from "./errors";
 import { Button, type GameProps, GameWorkspace, reward, Stage, styles } from "./game";
 import { SudokuGrid } from "./SudokuGrid";
 import { type SudokuBoard, type SudokuGame, useSudoku } from "./useSudoku";
@@ -160,7 +160,7 @@ function Today({ game, day }: { game: SudokuGame; day: TodaySudoku }) {
   const statistics = <Statistics solved={day.solved} />;
   const blocked =
     day.availability !== "AVAILABLE"
-      ? sudokuError[day.availability]
+      ? SUDOKU_DENIAL_COPY[day.availability]
       : run && run.rulesVersion !== SUDOKU_RULES_VERSION && "T-2717";
   if (blocked)
     return (

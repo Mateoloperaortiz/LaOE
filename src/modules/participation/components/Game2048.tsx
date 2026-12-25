@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { type ClientCopyCode, t, tLabels, tList } from "@/shared/copy/client";
+import { t, tLabels, tList } from "@/shared/copy/client";
 import { ArrowDownIcon } from "@/shared/ui/icons/ArrowDownIcon";
 import { ArrowLeftIcon } from "@/shared/ui/icons/ArrowLeftIcon";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
 import { ArrowUpIcon } from "@/shared/ui/icons/ArrowUpIcon";
+import { GAME2048_DENIAL_COPY } from "../denial-copy";
 import {
   applyGame2048Move,
   GAME2048_REWARDS,
@@ -76,18 +77,6 @@ const TILES: Record<number, string> = {
   1024: "border-oe-navy bg-oe-navy text-oe-paper",
 };
 const TOP_TILE = "border-oe-yellow bg-oe-navy text-oe-yellow";
-
-const ERROR_COPY: Record<Game2048Denial, ClientCopyCode> = {
-  INVALID_INPUT: "T-2660",
-  INVALID_MOVES: "T-2661",
-  NOT_FOUND: "T-2660",
-  NOT_ELIGIBLE: "T-2659",
-  NO_TERM: "T-2658",
-  TERM_CLOSED: "T-2658",
-  EXPIRED: "T-2655",
-  FINISHED: "T-2656",
-  REQUEST_CONFLICT: "T-2660",
-};
 
 function tileClass(value: number): string {
   return TILES[value] ?? TOP_TILE;
@@ -205,7 +194,7 @@ function useGame2048({ initial, onStart, onFinish }: Props) {
   const { ask, setMessage, live, setLive, setDone, setAnnounce } = board;
 
   function fail(reason: Game2048Denial) {
-    setMessage(t(ERROR_COPY[reason]));
+    setMessage(t(GAME2048_DENIAL_COPY[reason]));
     if (game2048ReleasedBy(reason)) {
       setLive(null);
       clearStoredRun(STORAGE_KEY);
@@ -332,7 +321,7 @@ export function Game2048(props: Props) {
 
       <Actions game={game} available={initial.availability === "AVAILABLE"} />
 
-      <Unavailable availability={initial.availability} copy={ERROR_COPY} />
+      <Unavailable availability={initial.availability} copy={GAME2048_DENIAL_COPY} />
 
       <GameRules
         title={t("T-2649")}

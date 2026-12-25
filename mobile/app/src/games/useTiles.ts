@@ -1,4 +1,5 @@
 import { game2048Finished } from "@domain/participation/components/game2048-resume";
+import { GAME2048_DENIAL_COPY } from "@domain/participation/denial-copy";
 import {
   applyGame2048Move,
   GAME2048_RULES_VERSION,
@@ -16,7 +17,6 @@ import type {
 import { randomUUID } from "expo-crypto";
 import { useState } from "react";
 import { t } from "../copy";
-import { tilesError } from "./errors";
 import { useGame } from "./game";
 import { clearGame, saveGame, useSavedRun } from "./savedGame";
 
@@ -59,14 +59,14 @@ export function useTiles(onSessionExpired: () => void) {
           credited: result.ok && result.run.points > 0 ? result.run : day.credited,
         }));
         if (result.ok) setFinished(result.run);
-        else controller.setMessage(t(tilesError[result.reason]));
+        else controller.setMessage(t(GAME2048_DENIAL_COPY[result.reason]));
       },
     );
   }
   function begin() {
     controller.send<Game2048StartResult>("start", { requestId: randomUUID() }, (result) => {
       if (!result.ok) {
-        controller.setMessage(t(tilesError[result.reason]));
+        controller.setMessage(t(GAME2048_DENIAL_COPY[result.reason]));
         return;
       }
       setFinished(null);

@@ -1,3 +1,4 @@
+import { PANAL_DENIAL_COPY } from "@domain/participation/denial-copy";
 import {
   panalCheckpoints,
   panalRank,
@@ -9,7 +10,6 @@ import Svg, { Polygon } from "react-native-svg";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
-import { panalError } from "./errors";
 import { Button, type GameProps, GameWorkspace, Input, reward, Stage, styles } from "./game";
 import { type PanalGame, usePanal } from "./usePanal";
 
@@ -213,7 +213,7 @@ export function Panal({ onSessionExpired }: GameProps) {
       controller={game.controller}
     >
       {today && today.availability !== "AVAILABLE" && (
-        <Label>{t(panalError[today.availability])}</Label>
+        <Label>{t(PANAL_DENIAL_COPY[today.availability])}</Label>
       )}
       {puzzle && (
         <GameWorkspace board={<Board puzzle={puzzle} game={game} />}>

@@ -1,3 +1,4 @@
+import { SUDOKU_DENIAL_COPY } from "@domain/participation/denial-copy";
 import { looksSolved, SUDOKU_RULES_VERSION } from "@domain/participation/sudoku-engine";
 import {
   applySudokuAction,
@@ -18,7 +19,6 @@ import { randomUUID } from "expo-crypto";
 import { useState } from "react";
 import { Alert } from "react-native";
 import { t, tList } from "../copy";
-import { sudokuError } from "./errors";
 import { useGame } from "./game";
 import { clearGame, saveGame, useSavedRun } from "./savedGame";
 
@@ -48,7 +48,7 @@ export function useSudoku(onSessionExpired: () => void) {
   const pencil = board?.pencil ?? false;
   function finish(result: SudokuResult) {
     if (!result.ok) {
-      controller.setMessage(t(sudokuError[result.reason]));
+      controller.setMessage(t(SUDOKU_DENIAL_COPY[result.reason]));
       if (["INVALID_INPUT", "NOT_SOLVED", "REQUEST_CONFLICT"].includes(result.reason)) return;
     }
     const solved = result.ok && result.run.status === "SOLVED" ? result.run : null;
@@ -107,7 +107,7 @@ export function useSudoku(onSessionExpired: () => void) {
       { difficulty, assisted, requestId: randomUUID() },
       (result) => {
         if (!result.ok) {
-          controller.setMessage(t(sudokuError[result.reason]));
+          controller.setMessage(t(SUDOKU_DENIAL_COPY[result.reason]));
           return;
         }
         setFinished(null);

@@ -1,11 +1,14 @@
-import type { ColorDenial } from "@domain/participation/color-types";
-import type { Game2048Denial } from "@domain/participation/game2048-types";
-import type { PanalDenial } from "@domain/participation/panal-types";
-import type { SudokuDenial } from "@domain/participation/sudoku-types";
-import type { WordleDenial } from "@domain/participation/wordle-types";
+import type { ClientCopyCode } from "@/shared/copy/client";
+import type { ColorDenial } from "./color-types";
+import type { Game2048Denial } from "./game2048-types";
+import type { PanalDenial } from "./panal-types";
+import type { SudokuDenial } from "./sudoku-types";
+import type { WordleDenial } from "./wordle-types";
 
-// Las negativas del dominio se muestran con el mismo catálogo que en Mi OE.
-export const wordleError: Record<WordleDenial, string> = {
+// El texto de cada negativa de los juegos diarios: el mismo en Mi OE y en la app móvil. El import de
+// arriba, además del tipo, es lo que mete estos códigos en el catálogo del navegador (copy:sync).
+
+export const WORDLE_DENIAL_COPY: Record<WordleDenial, ClientCopyCode> = {
   INVALID_INPUT: "T-1243",
   NOT_FOUND: "T-1255",
   NOT_ELIGIBLE: "T-1250",
@@ -20,7 +23,7 @@ export const wordleError: Record<WordleDenial, string> = {
   REQUEST_CONFLICT: "T-1255",
 };
 
-export const panalError: Record<PanalDenial, string> = {
+export const PANAL_DENIAL_COPY: Record<PanalDenial, ClientCopyCode> = {
   INVALID_INPUT: "T-2756",
   NOT_FOUND: "T-2755",
   NOT_ELIGIBLE: "T-1250",
@@ -34,7 +37,7 @@ export const panalError: Record<PanalDenial, string> = {
   UNKNOWN_WORD: "T-2749",
 };
 
-export const tilesError: Record<Game2048Denial, string> = {
+export const GAME2048_DENIAL_COPY: Record<Game2048Denial, ClientCopyCode> = {
   INVALID_INPUT: "T-2660",
   INVALID_MOVES: "T-2661",
   NOT_FOUND: "T-2660",
@@ -46,7 +49,7 @@ export const tilesError: Record<Game2048Denial, string> = {
   REQUEST_CONFLICT: "T-2660",
 };
 
-export const sudokuError: Record<SudokuDenial, string> = {
+export const SUDOKU_DENIAL_COPY: Record<SudokuDenial, ClientCopyCode> = {
   INVALID_INPUT: "T-2717",
   NOT_FOUND: "T-2717",
   NOT_ELIGIBLE: "T-2716",
@@ -59,7 +62,7 @@ export const sudokuError: Record<SudokuDenial, string> = {
   REQUEST_CONFLICT: "T-2717",
 };
 
-export const colorError: Record<ColorDenial, string> = {
+export const COLOR_DENIAL_COPY: Record<ColorDenial, ClientCopyCode> = {
   INVALID_INPUT: "T-3543",
   NOT_FOUND: "T-3543",
   NOT_ELIGIBLE: "T-3541",

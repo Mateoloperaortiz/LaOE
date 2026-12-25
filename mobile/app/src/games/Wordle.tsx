@@ -1,4 +1,11 @@
-import { WORDLE_MAX_ATTEMPTS, wordleReward } from "@domain/participation/wordle-rules";
+import { WORDLE_DENIAL_COPY } from "@domain/participation/denial-copy";
+import {
+  knownWordleLetters,
+  WORDLE_KEYBOARD,
+  WORDLE_LETTER_STATES,
+  WORDLE_MAX_ATTEMPTS,
+  wordleReward,
+} from "@domain/participation/wordle-rules";
 import type {
   TodayWordle,
   WordleGameView,
@@ -8,38 +15,23 @@ import { Pressable, Text, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
-import { wordleError } from "./errors";
 import { Button, type GameProps, GameWorkspace, Input, reward, Stage, styles } from "./game";
 import { useWordle, type WordleGame } from "./useWordle";
 
 const stateStyles = {
-  correct: { mark: "✓", bg: brand.blue, ink: brand.navy, rank: 3 },
-  present: { mark: "↔", bg: brand.yellow, ink: brand.navy, rank: 2 },
-  absent: { mark: "×", bg: brand.navy, ink: brand.paper, rank: 1 },
+  correct: { mark: "✓", bg: brand.blue, ink: brand.navy },
+  present: { mark: "↔", bg: brand.yellow, ink: brand.navy },
+  absent: { mark: "×", bg: brand.navy, ink: brand.paper },
 };
-const keys = ["QWERTYUIOP", "ASDFGHJKLÑ", "ZXCVBNM"];
 const rows = Array.from({ length: WORDLE_MAX_ATTEMPTS }, (_, i) => i);
 const columns = [0, 1, 2, 3, 4];
 
-const states = ["correct", "present", "absent"] as const;
-const stateName = (state: WordleLetterState) => tList("T-1240")[states.indexOf(state)] ?? "";
+const stateName = (state: WordleLetterState) =>
+  tList("T-1240")[WORDLE_LETTER_STATES.indexOf(state)] ?? "";
 
 function cellLabel(letter: string, state?: WordleLetterState) {
   if (!letter) return t("T-1263");
   return t("T-1242", { letra: letter, estado: state ? stateName(state) : t("T-1236") });
-}
-
-/** El mejor estado que ha mostrado cada letra. */
-function knownLetters(attempts: WordleGameView["attempts"]) {
-  const known = new Map<string, WordleLetterState>();
-  for (const attempt of attempts)
-    Array.from(attempt.guess).forEach((letter, i) => {
-      const state = attempt.feedback[i];
-      const before = known.get(letter);
-      if (state && (!before || stateStyles[state].rank > stateStyles[before].rank))
-        known.set(letter, state);
-    });
-  return known;
 }
 
 function Tile({ letter, state }: { letter: string | undefined; state?: WordleLetterState }) {
@@ -130,7 +122,7 @@ function Key({
 
 function Guess({ game }: { game: WordleGame }) {
   const { attempts, locked, guess } = game;
-  const known = knownLetters(attempts);
+  const known = knownWordleLetters(attempts);
   return (
     <>
       <Label>{t("T-1264", { premio: reward(wordleReward(attempts.length + 1)) })}</Label>
@@ -141,7 +133,7 @@ function Guess({ game }: { game: WordleGame }) {
         submit={guess}
         disabled={locked}
       />
-      {keys.map((line) => (
+      {WORDLE_KEYBOARD.map((line) => (
         <View
           key={line}
           style={{
@@ -181,7 +173,7 @@ function Outcome({ game: { status, attempts, points, answer } }: { game: WordleG
 function Legend() {
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-      {states.map((state) => (
+      {WORDLE_LETTER_STATES.map((state) => (
         <View key={state} style={{ flexDirection: "row", gap: 5, alignItems: "center" }}>
           <Text
             style={{
@@ -206,7 +198,7 @@ function Today({ game, today }: { game: WordleGame; today: TodayWordle }) {
   return (
     <GameWorkspace keyboard board={<Attempts game={game} />}>
       {today.availability !== "AVAILABLE" ? (
-        <Label>{t(wordleError[today.availability])}</Label>
+        <Label>{t(WORDLE_DENIAL_COPY[today.availability])}</Label>
       ) : (
         !today.game && <Button label={t("T-1232")} disabled={game.locked} onPress={game.start} />
       )}
