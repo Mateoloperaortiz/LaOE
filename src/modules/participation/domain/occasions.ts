@@ -9,7 +9,7 @@ import { lockOpenTermPoints } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { occasion, sportMatchBoard, sportScoreMode } from "../schema";
+import { occasion, occasionKind, sportMatchBoard, sportScoreMode } from "../schema";
 import { lockParticipationBatch } from "./batch-lock";
 import {
   canOpenOccasion,
@@ -38,7 +38,7 @@ const localDateTime = z
 export const occasionInputSchema = z
   .object({
     title: z.string().trim().min(2).max(120),
-    kind: z.enum(["ACTIVITY", "ASSEMBLY", "EDITION_SESSION"]).default("ACTIVITY"),
+    kind: z.enum(occasionKind.enumValues).default("ACTIVITY"),
     assemblyKind: z.enum(["ORDINARY", "BOARD_ELECTION", "RUNOFF"]).optional(),
     category: z
       .enum([
@@ -102,28 +102,32 @@ export interface OccasionContext {
   window: WindowConfig;
 }
 
-/**
- * El error de «esa acción no aplica» (T-578), con el estado de la ocasión como lo nombra la interfaz
- * (T-568) y en minúscula: «la ocasión está cancelada». Lo responden abrir, cerrar y cancelar, y
- * registrar o decidir una asistencia (check-ins.ts): es el único sitio que arma ese texto.
- */
+/** El error de «esa acción no aplica» (T-578) con el estado de la ocasión, en minúscula. */
 export function occasionStateError(status: OccasionStatus): DomainError {
   const label = tLabels("T-568", OCCASION_STATUSES)[status] ?? status;
   return new DomainError(t("T-578", { estado: label.toLowerCase() }));
 }
 
+function sportValues(input: OccasionInput) {
+  if (input.kind !== "ACTIVITY" || input.category !== "ATHLETIC_MATCH") {
+    return { sport: null, opponent: null, scoreMode: "points" as const };
+  }
+  return {
+    sport: input.sport || null,
+    opponent: input.opponent || null,
+    scoreMode: input.scoreMode ?? "points",
+  };
+}
+
 function toValues(input: OccasionInput, context: OccasionContext) {
   const window = defaultWindow(input.startsAt, context.window);
-  const isSportMatch = input.kind === "ACTIVITY" && input.category === "ATHLETIC_MATCH";
   return {
     termId: context.termId,
     title: input.title,
     kind: input.kind,
     assemblyKind: input.kind === "ASSEMBLY" ? (input.assemblyKind ?? null) : null,
     category: input.category,
-    sport: isSportMatch ? input.sport || null : null,
-    opponent: isSportMatch ? input.opponent || null : null,
-    scoreMode: isSportMatch ? (input.scoreMode ?? "points") : "points",
+    ...sportValues(input),
     newMembersOnly: input.newMembersOnly,
     description: input.description,
     location: input.location,
@@ -161,10 +165,47 @@ const FROZEN_FIELDS = [
 ] as const;
 
 function sameValue(a: unknown, b: unknown): boolean {
-  if (a instanceof Date || b instanceof Date) {
-    return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
+  return a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b;
+}
+
+/** Lo que la edición escribe: todo en borrador; después, solo lo que no se congeló al abrir. */
+function editedValues(before: OccasionRow, values: Values): Partial<OccasionRow> {
+  if (before.status === "DRAFT") {
+    return values.requireRotatingCode && !before.rotatingSecret
+      ? { ...values, rotatingSecret: newRotatingSecret() }
+      : values;
   }
-  return a === b;
+  const frozen = FROZEN_FIELDS.find((field) => !sameValue(before[field], values[field]));
+  if (frozen) {
+    throw new DomainError(t("T-577"), frozen);
+  }
+  const { title, description, location, sport, opponent, scoreMode } = values;
+  return { title, description, location, sport, opponent, scoreMode };
+}
+
+const isPublishedMatch = (row: OccasionRow) =>
+  row.kind === "ACTIVITY" && row.category === "ATHLETIC_MATCH" && row.status !== "DRAFT";
+
+/** Editar un partido publicado avisa a su marcador, que en juego ya no cambia de modalidad. */
+async function syncEditedMatch(
+  ctx: CommandContext,
+  before: OccasionRow,
+  values: Values,
+): Promise<void> {
+  if (!isPublishedMatch(before) || before.status === "CANCELLED") {
+    return;
+  }
+  if (before.scoreMode !== values.scoreMode) {
+    const [board] = await ctx.tx
+      .select({ status: sportMatchBoard.status })
+      .from(sportMatchBoard)
+      .where(eq(sportMatchBoard.matchId, before.id));
+    if (board && board.status !== "scheduled") throw new DomainError(t("T-5253"), "scoreMode");
+  }
+  const shown = ["title", "sport", "opponent", "scoreMode", "location"] as const;
+  if (shown.some((field) => before[field] !== values[field])) {
+    await touchSportMatch(ctx, before.id);
+  }
 }
 
 function boardElectionError(error: unknown): DomainError | null {
@@ -240,32 +281,11 @@ export async function updateOccasion(
     context,
   );
   if (before.status === "DRAFT" && before.termId !== values.termId) {
-    for (const termId of [...new Set([before.termId, values.termId])].sort()) {
+    for (const termId of [before.termId, values.termId].sort()) {
       await lockOpenTermPoints(ctx.tx, termId);
     }
   }
-  if (before.status !== "DRAFT") {
-    const changed = FROZEN_FIELDS.filter(
-      (field) => !sameValue(before[field], (values as Record<string, unknown>)[field]),
-    );
-    if (changed.length > 0) {
-      throw new DomainError(t("T-577"), changed[0]);
-    }
-  }
-  const set: Partial<Values> & { rotatingSecret?: string | null } =
-    before.status === "DRAFT"
-      ? values
-      : {
-          title: values.title,
-          description: values.description,
-          location: values.location,
-          sport: values.sport,
-          opponent: values.opponent,
-          scoreMode: values.scoreMode,
-        };
-  if (before.status === "DRAFT" && values.requireRotatingCode && !before.rotatingSecret) {
-    set.rotatingSecret = newRotatingSecret();
-  }
+  const set = editedValues(before, values);
   try {
     const changed = await ctx.tx
       .update(occasion)
@@ -293,34 +313,14 @@ export async function updateOccasion(
     before,
     after: set,
   });
-  if (
-    before.kind === "ACTIVITY" &&
-    before.category === "ATHLETIC_MATCH" &&
-    before.status !== "DRAFT" &&
-    before.status !== "CANCELLED"
-  ) {
-    if (before.scoreMode !== values.scoreMode) {
-      const [board] = await ctx.tx
-        .select({ status: sportMatchBoard.status })
-        .from(sportMatchBoard)
-        .where(eq(sportMatchBoard.matchId, id));
-      if (board && board.status !== "scheduled") throw new DomainError(t("T-5253"), "scoreMode");
-    }
-    if (
-      before.title !== values.title ||
-      before.sport !== values.sport ||
-      before.opponent !== values.opponent ||
-      before.scoreMode !== values.scoreMode ||
-      before.location !== values.location
-    )
-      await touchSportMatch(ctx, id);
-  }
+  await syncEditedMatch(ctx, before, values);
   // Cambiar la hora vuelve a mirar sus cruces pendientes (ADR-206).
   if (
     before.status === "DRAFT" &&
-    (+before.startsAt !== +values.startsAt || +(before.endsAt ?? 0) !== +(values.endsAt ?? 0))
-  )
+    !(sameValue(before.startsAt, values.startsAt) && sameValue(before.endsAt, values.endsAt))
+  ) {
     await settleScheduleConflicts(ctx, `o:${id}`);
+  }
 }
 
 async function transition(
@@ -360,8 +360,8 @@ export interface OccasionOpener {
 
 /**
  * Un líder abre por sí mismo solo la ocasión sin puntos (T-653). Lo decide el comando, con la fila
- * ya tomada, y no la pantalla con la ocasión que leyó antes (ADR-122): unos puntos que cambian
- * entre esa lectura y el comando ya no pasan. Falla cerrado: quien no llega como ADMIN es líder.
+ * ya tomada, y no la pantalla con la ocasión que leyó antes (ADR-122). Falla cerrado: quien no
+ * llega como ADMIN es líder.
  */
 export async function openOccasion(
   ctx: CommandContext,
@@ -442,12 +442,9 @@ export async function cancelOccasion(
       category: before.category,
     }),
   );
-  if (
-    before.kind === "ACTIVITY" &&
-    before.category === "ATHLETIC_MATCH" &&
-    before.status !== "DRAFT"
-  )
+  if (isPublishedMatch(before)) {
     await touchSportMatch(ctx, id);
+  }
   await settleScheduleConflicts(ctx, `o:${id}`, now);
   return before;
 }
@@ -520,27 +517,15 @@ const approvedCount = sql<number>`(
 )`;
 
 function listConditions(params: OccasionListParams) {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(ilike(occasion.title, `%${params.q}%`));
-  }
-  if (params.termId) {
-    conditions.push(eq(occasion.termId, params.termId));
-  }
-  if (
-    params.kind === "ACTIVITY" ||
-    params.kind === "ASSEMBLY" ||
-    params.kind === "EDITION_SESSION"
-  ) {
-    conditions.push(eq(occasion.kind, params.kind));
-  }
-  if (OCCASION_STATUSES.includes(params.status as OccasionStatus)) {
-    conditions.push(eq(occasion.status, params.status as OccasionStatus));
-  }
-  if (params.committeeId) {
-    conditions.push(eq(occasion.committeeId, params.committeeId));
-  }
-  return conditions.length > 0 ? and(...conditions) : undefined;
+  const kind = occasionKind.enumValues.find((value) => value === params.kind);
+  const status = OCCASION_STATUSES.find((value) => value === params.status);
+  return and(
+    params.q ? ilike(occasion.title, `%${params.q}%`) : undefined,
+    params.termId ? eq(occasion.termId, params.termId) : undefined,
+    kind ? eq(occasion.kind, kind) : undefined,
+    status ? eq(occasion.status, status) : undefined,
+    params.committeeId ? eq(occasion.committeeId, params.committeeId) : undefined,
+  );
 }
 
 export async function listOccasions(
