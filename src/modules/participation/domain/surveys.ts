@@ -16,10 +16,11 @@ import { requireConfig } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { splitTitleBody } from "@/shared/copy/render";
 import { isGeneratedId } from "@/shared/lib/record-id";
+import { roundToHundredths } from "@/shared/lib/round";
 import { sha256Hex } from "@/shared/lib/sha256";
 import { checkIn, occasion, occasionSurveyInvite, occasionSurveyResponse } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
-import { roundTo2, type SurveySummary, summarizeAnswers } from "./surveys-pure";
+import { type SurveySummary, summarizeAnswers } from "./surveys-pure";
 
 // Encuesta anónima tras la ocasión (ADR-038): al cerrar, una invitación con token por asistente
 // aprobado; la respuesta se guarda sin persona y la invitación queda marcada como respondida. Los
@@ -366,7 +367,9 @@ export async function surveySummaryForCommittee(
     rows,
     answered: responses.length,
     average:
-      rated.length > 0 ? roundTo2(weighted / sumOf(rated.map((item) => item.answers))) : null,
+      rated.length > 0
+        ? roundToHundredths(weighted / sumOf(rated.map((item) => item.answers)))
+        : null,
   };
 }
 

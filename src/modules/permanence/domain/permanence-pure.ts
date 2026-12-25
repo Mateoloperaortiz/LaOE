@@ -1,5 +1,6 @@
 import { addDays, dayKeyFor, daysBetween, midpointDay } from "@/shared/lib/dates-pure";
-import { criterionResult, round2, sum } from "./criteria-pure";
+import { roundToHundredths } from "@/shared/lib/round";
+import { criterionResult, sum } from "./criteria-pure";
 import { mandatoryFor } from "./mandatory-pure";
 import type { AppliesTo, Rule } from "./params";
 import type {
@@ -142,7 +143,7 @@ export function stateFor(
   if (closed) {
     return finalStateFor(total, threshold, probationMargin);
   }
-  const margin = round2(total + remaining - threshold);
+  const margin = roundToHundredths(total + remaining - threshold);
   if (total >= threshold || margin >= RISK_BAND) {
     return "EN_CAMINO";
   }
@@ -171,7 +172,7 @@ export function closedResults(open: SnapshotResults): SnapshotResults {
     results: open.results.map((result) => ({
       ...result,
       remaining: 0,
-      margin: round2(result.total - result.threshold),
+      margin: roundToHundredths(result.total - result.threshold),
       state: result.finalState,
       criteria: result.criteria.map(settle),
     })),
@@ -220,8 +221,8 @@ export function computePerson(facts: TermFacts, person: PersonFacts, now: Date):
     );
     const criteria = rules.map((rule) => criterionResult(rule, scoring));
     const committeeTotals = tableTotals(rules, criteria, term.committeeNominal, closed);
-    const total = round2(generalTotals.total + committeeTotals.total);
-    const remaining = round2(generalTotals.remaining + committeeTotals.remaining);
+    const total = roundToHundredths(generalTotals.total + committeeTotals.total);
+    const remaining = roundToHundredths(generalTotals.remaining + committeeTotals.remaining);
     const standing = {
       isNew: person.isNew && !membership.reportAsVeteran,
       probation: person.probation || membership.probation,
@@ -239,7 +240,7 @@ export function computePerson(facts: TermFacts, person: PersonFacts, now: Date):
       committeeMax: committeeTotals.max,
       total,
       remaining,
-      margin: round2(total + remaining - threshold),
+      margin: roundToHundredths(total + remaining - threshold),
       state: stateFor(total, remaining, threshold, probationMargin, closed),
       finalState: finalStateFor(total, threshold, probationMargin),
       criteria,
@@ -407,7 +408,8 @@ export function distribution(
     atRisk: rows.filter((row) => row.state === "EN_RIESGO" || row.state === "PRUEBA").length,
     outOfReach: rows.filter((row) => row.state === "NO_ALCANZA" || row.state === "NO_CUMPLE")
       .length,
-    average: people === 0 ? 0 : round2(rows.reduce((acc, row) => acc + row.total, 0) / people),
+    average:
+      people === 0 ? 0 : roundToHundredths(rows.reduce((acc, row) => acc + row.total, 0) / people),
   };
 }
 

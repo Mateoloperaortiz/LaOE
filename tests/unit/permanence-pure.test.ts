@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { round2, tierFor } from "@/modules/permanence/domain/criteria-pure";
+import { tierFor } from "@/modules/permanence/domain/criteria-pure";
 import {
   parseParams,
   type Rule,
@@ -41,6 +41,7 @@ import {
   referenceGeneralRules,
 } from "@/modules/permanence/domain/templates";
 import { tList } from "@/shared/copy";
+import { roundToHundredths } from "@/shared/lib/round";
 
 // Cálculo de permanencia: las tablas de referencia de 2026-2 reproducen las hojas de GH criterio por
 // criterio, con el ejemplo de Pixel 75 % y Cigma 95 %.
@@ -1463,7 +1464,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
     const pixel = result.results[0];
     expect(pixel).toMatchObject({ committeeMax: 60, committeeTotal: 0, state: "EN_CAMINO" });
     const generalRemaining = result.general.reduce((acc, item) => acc + item.remaining, 0);
-    expect(pixel?.remaining).toBe(round2(60 + generalRemaining));
+    expect(pixel?.remaining).toBe(roundToHundredths(60 + generalRemaining));
     const noTables = computePerson(facts({ rules: [] }), person(), NOW);
     expect(noTables.generalMax).toBe(50);
     expect(noTables.results[0]).toMatchObject({ remaining: 110, state: "EN_CAMINO" });

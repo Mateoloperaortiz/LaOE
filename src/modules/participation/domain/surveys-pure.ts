@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { FormField } from "@/modules/forms";
+import { roundToHundredths } from "@/shared/lib/round";
 
 // Agregados de la encuesta tras la ocasión sin I/O (ADR-038): distribución y promedio de las
 // calificaciones, conteos de las selecciones y casillas, y los textos libres solo con 3 o más
@@ -28,8 +29,6 @@ function textOrder(text: string): string {
   return createHash("sha1").update(text).digest("hex");
 }
 
-export const roundTo2 = (value: number) => Math.round(value * 100) / 100;
-
 function ratingSummary(
   values: readonly unknown[],
 ): Pick<QuestionSummary, "average" | "distribution"> {
@@ -38,7 +37,7 @@ function ratingSummary(
     .filter((value) => Number.isInteger(value) && value >= 1 && value <= 5);
   const sum = ratings.reduce((total, value) => total + value, 0);
   return {
-    average: ratings.length > 0 ? roundTo2(sum / ratings.length) : null,
+    average: ratings.length > 0 ? roundToHundredths(sum / ratings.length) : null,
     distribution: [1, 2, 3, 4, 5].map((value) => ({
       value: String(value),
       count: ratings.filter((rating) => rating === value).length,
