@@ -15,6 +15,8 @@ import {
   type SourceEntry,
 } from "../../scripts/lib/gallery-import-model";
 import {
+  acquireLock,
+  forEachConcurrently,
   isInRepository,
   prepareGallery,
   readPreparedGalleryPhoto,
@@ -265,6 +267,29 @@ describe("inventario de Fotos", () => {
   it("reconoce las rutas del repositorio, donde no van las copias privadas", () => {
     expect(isInRepository(join(process.cwd(), "src", "app"))).toBe(true);
     expect(isInRepository(directory)).toBe(false);
+  });
+
+  it("un bloqueo ajeno se respeta, el de un proceso muerto se toma y uno ilegible se avisa", async () => {
+    const path = join(directory, "prepare.lock");
+    await acquireLock(path, "ocupado");
+    await expect(acquireLock(path, "ocupado")).rejects.toThrow("ocupado");
+    // Por encima del PID máximo de macOS y de Linux: no puede haber un proceso vivo.
+    await writeFile(path, "99999999");
+    await acquireLock(path, "ocupado");
+    expect(await readFile(path, "utf8")).toBe(String(process.pid));
+    await writeFile(path, "");
+    await expect(acquireLock(path, "ocupado")).rejects.toThrow("El bloqueo no es válido");
+  });
+
+  it("tras el primer fallo no toma más elementos y espera los que ya empezaron", async () => {
+    const finished: number[] = [];
+    const run = forEachConcurrently([1, 2, 3, 4], 2, async (item) => {
+      if (item === 1) throw new Error("synthetic failure");
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      finished.push(item);
+    });
+    await expect(run).rejects.toThrow("synthetic failure");
+    expect(finished).toEqual([2]);
   });
 
   it("detecta bytes alterados y enlaces externos antes de escribir", async () => {

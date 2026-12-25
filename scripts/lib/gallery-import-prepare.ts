@@ -59,7 +59,7 @@ export async function readGalleryJson<T>(path: string, schema: z.ZodType<T>): Pr
   return parsed.data;
 }
 
-export function failedWith(error: unknown, code: string): boolean {
+function failedWith(error: unknown, code: string): boolean {
   return error instanceof Error && "code" in error && error.code === code;
 }
 
@@ -79,21 +79,30 @@ export async function optionalGalleryJson<T>(
   }
 }
 
-async function forEachConcurrently<T>(
+/** Deja de tomar elementos tras el primer fallo y espera las escrituras que ya empezaron. */
+export async function forEachConcurrently<T>(
   items: readonly T[],
   concurrency: number,
   action: (item: T) => Promise<void>,
 ): Promise<void> {
   let cursor = 0;
+  let failure: unknown;
+  let failed = false;
   await Promise.all(
     Array.from({ length: concurrency }, async () => {
-      for (;;) {
+      while (!failed) {
         const item = items[cursor++];
         if (item === undefined) return;
-        await action(item);
+        try {
+          await action(item);
+        } catch (error) {
+          failed = true;
+          failure ??= error;
+        }
       }
     }),
   );
+  if (failed) throw failure;
 }
 
 async function scanPaths(root: string, directory = root): Promise<string[]> {
@@ -336,12 +345,21 @@ async function openPrivateOutput(path: string, sourceRoot: string): Promise<stri
   return output;
 }
 
-export async function writeLock(path: string): Promise<void> {
+async function writeLock(path: string): Promise<void> {
   await writeFile(path, String(process.pid), { flag: "wx", mode: 0o600 });
 }
 
-/** Toma el bloqueo que dejó un proceso muerto; si sigue vivo, falla con `busy`. */
-export async function replaceDeadLock(path: string, pid: number, busy: string): Promise<void> {
+/** Toma el bloqueo, también el que dejó un proceso muerto; si el dueño sigue vivo, falla con `busy`. */
+export async function acquireLock(path: string, busy: string): Promise<void> {
+  try {
+    await writeLock(path);
+    return;
+  } catch (error) {
+    if (!failedWith(error, "EEXIST")) throw error;
+  }
+  const pid = Number(await readFile(path, "utf8"));
+  if (!Number.isSafeInteger(pid) || pid < 1)
+    throw new GalleryImportError("El bloqueo no es válido");
   try {
     process.kill(pid, 0);
   } catch (error) {
@@ -351,15 +369,6 @@ export async function replaceDeadLock(path: string, pid: number, busy: string): 
     return;
   }
   throw new GalleryImportError(busy);
-}
-
-async function lockPreparation(path: string): Promise<void> {
-  try {
-    await writeLock(path);
-  } catch {
-    const pid = Number(await readFile(path, "utf8"));
-    await replaceDeadLock(path, pid, "Hay otra preparación activa en esta carpeta");
-  }
 }
 
 async function planPreparation(
@@ -458,7 +467,7 @@ export async function prepareGallery(options: PrepareGalleryOptions): Promise<vo
   const sourceRoot = await realpath(resolve(options.source));
   const output = await openPrivateOutput(options.output, sourceRoot);
   const lockPath = join(output, "prepare.lock");
-  await lockPreparation(lockPath);
+  await acquireLock(lockPath, "Hay otra preparación activa en esta carpeta");
   try {
     const entries = await scanSources(sourceRoot, output);
     const groups = groupGallerySources(entries);

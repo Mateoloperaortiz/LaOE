@@ -34,15 +34,14 @@ import {
   sourceIndexSchema,
 } from "./gallery-import-model";
 import {
-  failedWith,
+  acquireLock,
+  forEachConcurrently,
   IMAGE_OPTIONS,
   isInRepository,
   optionalGalleryJson,
   readGalleryJson,
   readPreparedGalleryPhoto,
-  replaceDeadLock,
   writeGalleryJson,
-  writeLock,
 } from "./gallery-import-prepare";
 import { sha256 } from "./sha256";
 
@@ -255,44 +254,6 @@ export async function validatePreparedGalleryPhoto(
   return photo;
 }
 
-async function lockImport(path: string): Promise<void> {
-  try {
-    await writeLock(path);
-  } catch (error) {
-    if (!failedWith(error, "EEXIST")) throw error;
-    const pid = Number(await readFile(path, "utf8"));
-    if (!Number.isSafeInteger(pid) || pid < 1)
-      throw new GalleryImportError("El bloqueo de importación no es válido");
-    await replaceDeadLock(path, pid, "Hay otra carga activa para este destino");
-  }
-}
-
-/** Detiene nuevas fotos tras el primer fallo y espera las escrituras que ya empezaron. */
-async function importBatch<T>(
-  items: readonly T[],
-  concurrency: number,
-  action: (item: T) => Promise<void>,
-): Promise<void> {
-  let cursor = 0;
-  let failure: unknown;
-  let failed = false;
-  await Promise.all(
-    Array.from({ length: concurrency }, async () => {
-      while (!failed) {
-        const item = items[cursor++];
-        if (item === undefined) return;
-        try {
-          await action(item);
-        } catch (error) {
-          failed = true;
-          failure ??= error;
-        }
-      }
-    }),
-  );
-  if (failed) throw failure;
-}
-
 /** Recorre las fotos en lotes de 25: el ADMIN y su membresía se reconsultan al abrir cada uno. */
 async function eachPhoto(
   options: ImportGalleryOptions,
@@ -302,7 +263,7 @@ async function eachPhoto(
 ): Promise<void> {
   for (let offset = 0; offset < photos.length; offset += 25) {
     const actor = await requireImportActor(options.actorId);
-    await importBatch(photos.slice(offset, offset + 25), options.concurrency, (photo) =>
+    await forEachConcurrently(photos.slice(offset, offset + 25), options.concurrency, (photo) =>
       action(photo, actor),
     );
     process.stdout.write(
@@ -655,7 +616,7 @@ export async function importGallery(options: ImportGalleryOptions): Promise<void
   }
   const targetHash = galleryTargetHash(options.targetOrigin, getEnv());
   const lockPath = join(output, `import-${targetHash}.lock`);
-  await lockImport(lockPath);
+  await acquireLock(lockPath, "Hay otra carga activa para este destino");
   try {
     const { plan, entries } = await readPreparation(output);
     const checkpoint = await openCheckpoint(
