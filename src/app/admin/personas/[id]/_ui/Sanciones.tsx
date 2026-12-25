@@ -2,14 +2,11 @@ import type { SanctionView } from "@/modules/people";
 import { Bloque } from "@/shared/admin-kit/AdminFields";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { formatDate } from "@/shared/lib/dates";
+import { civilDate } from "../../_ui/civil-date";
 
 /**
- * Faltas y sanciones de la pestaña Membresía (ADR-060): cada sanción con su estado. Desde ADR-196
- * la ficha solo las muestra: las registra, las avala y las anula quien decide por la VP de Gestión
- * Humana, desde «Faltas» y «Avales». La suspensión se dice con el texto de la ficha (T-3218), que
- * no afirma que siga: el estado lo dice la insignia, y el texto de Mi OE (T-2237) le habla a la
- * persona suspendida (ADR-116).
+ * La ficha solo muestra las sanciones: se registran, avalan y anulan desde «Faltas» y «Avales»
+ * (ADR-196). La suspensión usa T-3218, que no afirma que siga; T-2237 le habla a la persona (ADR-116).
  */
 export function Sanciones({ sanctions }: { sanctions: SanctionView[] }) {
   const [sancionesTitulo, sinSanciones] = tList("T-2239");
@@ -26,9 +23,7 @@ export function Sanciones({ sanctions }: { sanctions: SanctionView[] }) {
                 {item.stateLabel}
               </Insignia>
               <span className="font-semibold">{item.kindLabel}</span>
-              <span className="text-tinta-suave">
-                {formatDate(new Date(`${item.occurredOn}T12:00:00Z`))}
-              </span>
+              <span className="text-tinta-suave">{civilDate(item.occurredOn)}</span>
               <span>· {item.cause}</span>
               {item.reference ? <span className="text-tinta-suave">· {item.reference}</span> : null}
               {item.committeeName ? (
@@ -38,7 +33,7 @@ export function Sanciones({ sanctions }: { sanctions: SanctionView[] }) {
                 <span className="text-tinta-suave">
                   ·{" "}
                   {t("T-3218", {
-                    fecha: formatDate(new Date(`${item.suspendedUntil}T12:00:00Z`)),
+                    fecha: civilDate(item.suspendedUntil),
                   })}
                 </span>
               ) : null}

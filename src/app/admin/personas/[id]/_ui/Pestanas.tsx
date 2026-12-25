@@ -1,6 +1,7 @@
 import { SectionNav } from "@/shared/admin-kit/SectionNav";
 import { t } from "@/shared/copy";
 import { TABS, type Tab, tabLabels } from "./etiquetas";
+import { personHref } from "./person";
 
 export function Pestanas({ personId, active }: { personId: string; active: Tab }) {
   const labels = tabLabels();
@@ -12,7 +13,7 @@ export function Pestanas({ personId, active }: { personId: string; active: Tab }
       options={TABS.map((tab) => ({
         value: tab,
         label: labels[tab],
-        href: `/admin/personas/${personId}?pestana=${tab}`,
+        href: personHref(personId, tab),
       }))}
     />
   );

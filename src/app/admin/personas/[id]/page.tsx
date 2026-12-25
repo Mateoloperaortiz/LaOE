@@ -1,22 +1,16 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import type { ReactNode } from "react";
 import { type SearchParams, single } from "@/app/_lib/search";
-import { getPreferences, listMessagesFor, subscriptionSummaryFor } from "@/modules/comms";
 import {
   countOpenTasksFor,
   type InteractionKind,
   latestContact,
-  listCardsByPerson,
-  listExcuseStates,
   listInteractions,
-  listRecognitionsFor,
-  listRequestsByPerson,
-  listTasks,
 } from "@/modules/crm";
-import { assigneeOptions } from "@/modules/crm/admin";
-import { listRegistrationsByPerson, listSubmissionsByPerson } from "@/modules/forms";
 import {
-  getCarnetMetadata,
+  type Actor,
+  type ActorPermission,
   hasRecentStepUp,
   listPermissionsFor,
   requireAdminActor,
@@ -25,47 +19,36 @@ import {
   assemblyStatusFor,
   attendedRequired,
   balanceFor,
-  getOccasionsByIds,
-  listAchievementsForPerson,
-  listBoostersFor,
-  listCheckInsForPerson,
-  listEntriesForPerson,
   requiredTotal,
 } from "@/modules/participation";
 import {
   getMyMembership,
   getPerson360,
-  honoraryEligibility,
-  honoraryFacts,
   listAllCommittees,
-  listAllTags,
-  listCommitteeRoles,
-  listCommitteesForSelection,
   listPersonTags,
+  type MyMembershipView,
+  type Person360,
 } from "@/modules/people";
-import { listTeamParticipations, listWorkCommitteeTermIds } from "@/modules/permanence";
+import { listTeamParticipations } from "@/modules/permanence";
 import { TeamParticipations } from "@/modules/permanence/components/TeamParticipations";
-import { getConfig, getPrivacyPolicyState } from "@/modules/system";
-import { listAllTerms } from "@/modules/terms";
-import { listPassesFor } from "@/modules/wallet";
+import { getPrivacyPolicyState } from "@/modules/system";
+import { listAllTerms, type TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { Cabecera } from "./_ui/Cabecera";
 import { isTab, isTimelineFilter, type Tab, tabLabels } from "./_ui/etiquetas";
 import { Paneles } from "./_ui/Paneles";
 import { Pestanas } from "./_ui/Pestanas";
+import { fullName, personHref } from "./_ui/person";
+import { TabComunicaciones } from "./_ui/TabComunicaciones";
+import { TabDatos } from "./_ui/TabDatos";
 import { TabFormularios } from "./_ui/TabFormularios";
+import { TabMembresia } from "./_ui/TabMembresia";
 import { TabParticipacion } from "./_ui/TabParticipacion";
 import { TabPermanencia } from "./_ui/TabPermanencia";
 import { TabSolicitudes } from "./_ui/TabSolicitudes";
-import {
-  TabComunicaciones,
-  TabDatos,
-  TabLinea,
-  TabMembresia,
-  TabResumen,
-  TabTareas,
-} from "./_ui/Tabs";
+import { RecentActivity, TabLinea, TabResumen } from "./_ui/Tabs";
+import { TabTareas } from "./_ui/TabTareas";
 
 // Persona 360 (02-crm.md, ADR-034): UI a medida con pestañas por URL y acciones en panel lateral.
 
@@ -92,7 +75,7 @@ export async function generateMetadata({
 }: PageProps<"/admin/personas/[id]">): Promise<Metadata> {
   const { id } = await params;
   const data = await getPerson360(id);
-  return { title: data?.person.fullName?.trim() || "" };
+  return { title: data ? fullName(data.person) : "" };
 }
 
 export default async function PersonaPage({
@@ -100,7 +83,7 @@ export default async function PersonaPage({
   searchParams,
 }: PageProps<"/admin/personas/[id]">) {
   const { id } = await params;
-  const search: SearchParams = await searchParams;
+  const search = await searchParams;
   const actor = await requireAdminActor(`/admin/personas/${id}`);
   const data = await getPerson360(id);
   if (!data) {
@@ -110,256 +93,28 @@ export default async function PersonaPage({
   const tab: Tab = isTab(requested) ? requested : "resumen";
   const accion = single(search.accion);
   if (accion === "anonimizar" && !hasRecentStepUp(actor)) {
-    redirect(
-      `/ingresar/paso?next=${encodeURIComponent(`/admin/personas/${id}?pestana=${tab}&accion=anonimizar`)}`,
-    );
+    redirect(`/ingresar/paso?next=${encodeURIComponent(personHref(id, tab, { accion }))}`);
   }
-  const saved = single(search.guardado) === "1";
-  const carnetSaved = single(search.guardado) === "carnet";
-  const error = single(search.error);
-  const requestedFilter = single(search.tipo);
-  const filter = isTimelineFilter(requestedFilter) ? requestedFilter : "ALL";
-  const [
-    my,
-    permissions,
-    committees,
-    roles,
-    terms,
-    messages,
-    preferences,
-    devices,
-    deletionDays,
-    personTags,
-    allTags,
-    openTasks,
-    lastContact,
-    policy,
-    passes,
-    carnet,
-  ] = await Promise.all([
+  const [my, permissions, committees, terms, tags, policy] = await Promise.all([
     getMyMembership(id),
     listPermissionsFor(id),
     listAllCommittees(),
-    listCommitteeRoles(),
     listAllTerms(),
-    tab === "comunicaciones" ? listMessagesFor(id) : Promise.resolve([]),
-    tab === "comunicaciones" ? getPreferences(id) : Promise.resolve(null),
-    tab === "comunicaciones"
-      ? subscriptionSummaryFor(id)
-      : Promise.resolve({ devices: 0, lastSeenAt: null }),
-    getConfig("privacy.deletionDays"),
     listPersonTags(id),
-    listAllTags(),
-    countOpenTasksFor(id),
-    latestContact(id),
     getPrivacyPolicyState(),
-    tab === "comunicaciones" ? listPassesFor(id) : Promise.resolve([]),
-    tab === "comunicaciones" ? getCarnetMetadata(id) : Promise.resolve(null),
   ]);
-  // La ficha (ADR-169) abre con la actividad reciente: las últimas entradas de la línea.
-  const interactions =
-    tab === "linea"
-      ? await listInteractions(id, filter === "OTHER" ? { except: MAIN_KINDS } : filter)
-      : tab === "resumen"
-        ? (await listInteractions(id, "ALL")).slice(0, RECENT_ACTIVITY)
-        : [];
-  const tasks =
-    tab === "tareas" ? (await listTasks({ q: "", personId: id, page: 1, pageSize: 100 })).rows : [];
-  const assignees = accion === "tarea" ? await assigneeOptions() : [];
-  const [checkIns, entries, balance, assemblies, achievements, boosters, excuses] =
-    await Promise.all([
-      tab === "participacion" ? listCheckInsForPerson(id) : Promise.resolve([]),
-      tab === "participacion" ? listEntriesForPerson(id) : Promise.resolve([]),
-      my.term ? balanceFor(id, my.term.id) : Promise.resolve(null),
-      my.term && tab === "resumen" ? assemblyStatusFor(id, my.term) : Promise.resolve(null),
-      tab === "participacion" ? listAchievementsForPerson(id) : Promise.resolve([]),
-      tab === "participacion" ? listBoostersFor(id) : Promise.resolve([]),
-      tab === "participacion" ? listExcuseStates({ personId: id }) : Promise.resolve([]),
-    ]);
-  const occasions = await getOccasionsByIds(checkIns.map((item) => item.occasionId));
-  const requests = tab === "solicitudes" ? await listRequestsByPerson(id) : [];
-  const [submissions, registrations, cards] = await Promise.all([
-    tab === "formularios" ? listSubmissionsByPerson(id) : Promise.resolve([]),
-    tab === "formularios" ? listRegistrationsByPerson(id) : Promise.resolve([]),
-    tab === "formularios" ? listCardsByPerson(id) : Promise.resolve([]),
-  ]);
-  const termCodes = new Map(terms.map((item) => [item.id, item.code]));
-  const note =
-    accion === "nota" && single(search.nota)
-      ? ((await listInteractions(id, "NOTE")).find((item) => item.id === single(search.nota)) ??
-        null)
-      : null;
+  const error = single(search.error);
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
-  // Para elegir, solo los vivos más los que la persona ya tiene (ADR-073).
-  const committeeOptions = accion
-    ? await listCommitteesForSelection(my.committees.map((item) => item.committeeId))
-    : committees;
-  const closeHref = `/admin/personas/${id}?pestana=${tab}`;
-
-  const teams =
-    my.term && tab === "resumen" ? await listTeamParticipations([id], my.term.id) : new Map();
-  let content: React.ReactNode;
-  switch (tab) {
-    case "resumen": {
-      const [actividad, propiedades] = tList("T-4917");
-      content = (
-        <div className="persona-ficha">
-          <div className="flex min-w-0 flex-col gap-6">
-            {my.term ? (
-              <TeamParticipations items={teams.get(id) ?? []} term={my.term.code} />
-            ) : null}
-            <section aria-labelledby="ficha-actividad" className="flex flex-col gap-3">
-              <h2 id="ficha-actividad" className="text-titulo-md">
-                {actividad}
-              </h2>
-              <TabLinea
-                personId={id}
-                interactions={interactions}
-                filter="ALL"
-                actorId={actor.personId}
-                compact
-              />
-            </section>
-          </div>
-          <aside aria-label={propiedades} className="persona-ficha-propiedades">
-            <TabResumen
-              vertical
-              data={data}
-              permissions={permissions}
-              committeeNames={committeeNames}
-              lastContact={lastContact}
-              openTasks={openTasks}
-              balance={balance}
-              assemblies={
-                assemblies
-                  ? t("T-670", {
-                      n: attendedRequired(assemblies.requirement, assemblies.compliance),
-                      total: requiredTotal(assemblies.requirement),
-                    })
-                  : null
-              }
-            />
-          </aside>
-        </div>
-      );
-      break;
-    }
-    case "participacion":
-      content = (
-        <TabParticipacion
-          personId={id}
-          checkIns={checkIns}
-          occasions={occasions}
-          entries={entries}
-          termCodes={termCodes}
-          achievements={achievements}
-          boosters={boosters}
-          excuses={excuses}
-        />
-      );
-      break;
-    case "permanencia":
-      content = (
-        <TabPermanencia
-          personId={id}
-          termId={
-            terms.find((item) => item.id === single(search.semestre))?.id ?? my.term?.id ?? null
-          }
-          terms={terms.map((item) => ({ id: item.id, code: item.code }))}
-          accion={accion}
-          error={error}
-          closeHref={closeHref}
-        />
-      );
-      break;
-    case "formularios":
-      content = (
-        <TabFormularios
-          submissions={submissions}
-          registrations={registrations}
-          cards={cards.map((item) => ({
-            id: item.id,
-            pipelineId: item.pipelineId,
-            pipelineName: item.pipelineName,
-            stageName: item.stageName,
-            closedAt: item.closedAt,
-            enteredStageAt: item.enteredStageAt,
-          }))}
-        />
-      );
-      break;
-    case "solicitudes":
-      content = <TabSolicitudes requests={requests} />;
-      break;
-    case "linea":
-      content = (
-        <TabLinea
-          personId={id}
-          interactions={interactions}
-          filter={filter}
-          actorId={actor.personId}
-        />
-      );
-      break;
-    case "membresia": {
-      const [facts, workCommitteeTermIds, recognitions] = await Promise.all([
-        honoraryFacts(id),
-        listWorkCommitteeTermIds(id),
-        listRecognitionsFor(id),
-      ]);
-      content = (
-        <TabMembresia
-          data={data}
-          my={my}
-          honorary={honoraryEligibility({ ...facts, workCommitteeTermIds })}
-          recognitions={recognitions}
-        />
-      );
-      break;
-    }
-    case "comunicaciones":
-      content = (
-        <TabComunicaciones
-          personId={id}
-          passes={passes}
-          canRevokeCarnet={
-            carnet !== null &&
-            (data.membership?.status === "ACTIVE" || data.membership?.status === "HONORARY")
-          }
-          // Emiten ADMIN y BOARD, y nunca para sí mismos (ADR-051).
-          canIssueGrant={
-            (actor.isAdmin || actor.permissions.some((item) => item.code === "BOARD")) &&
-            actor.personId !== id
-          }
-          messages={messages}
-          preferences={
-            preferences ?? {
-              personId: id,
-              emailCampaigns: true,
-              pushAnnouncements: true,
-              pushPoints: true,
-              pushReminders: true,
-              pushWordle: true,
-              pushGamerStreak: false,
-              unsubscribeToken: null,
-              updatedAt: null,
-            }
-          }
-          devices={devices}
-        />
-      );
-      break;
-    case "tareas":
-      content = <TabTareas personId={id} tasks={tasks} />;
-      break;
-    case "datos":
-      content = (
-        <TabDatos data={data} deletionDays={deletionDays ?? 15} policyReady={policy.ready} />
-      );
-      break;
-    default:
-      content = <p className="text-tinta-suave">{t("T-240")}</p>;
-  }
+  const content = await tabContent(tab, {
+    search,
+    actor,
+    data,
+    my,
+    permissions,
+    committeeNames,
+    terms,
+    policyReady: policy.ready,
+  });
 
   return (
     <div className="flex flex-col gap-8">
@@ -368,32 +123,146 @@ export default async function PersonaPage({
         my={my}
         permissions={permissions}
         committeeNames={committeeNames}
-        tags={personTags}
+        tags={tags}
       />
-      <DoneNotice look="box">
-        {saved || carnetSaved ? t(carnetSaved ? "T-1213" : "T-259") : null}
-      </DoneNotice>
-      <ErrorNotice look="box">{error && !accion ? error : null}</ErrorNotice>
+      <DoneNotice look="box">{doneText(single(search.guardado))}</DoneNotice>
+      <ErrorNotice look="box">{accion ? null : error}</ErrorNotice>
       <Pestanas personId={id} active={tab} />
       <section aria-label={tabLabels()[tab]}>{content}</section>
       {accion ? (
         <Paneles
           accion={accion}
+          frame={{ personId: id, closeHref: personHref(id, tab), error }}
           data={data}
           my={my}
-          committees={committeeOptions}
-          roles={roles}
           terms={terms}
-          tags={allTags}
-          personTagIds={personTags.map((item) => item.id)}
-          assignees={assignees}
-          note={note}
-          semestreId={terms.find((item) => item.id === single(search.semestre))?.id ?? null}
-          closeHref={closeHref}
-          error={error}
+          term={requestedTerm(terms, search)}
+          tags={tags}
+          noteId={single(search.nota)}
           policyReady={policy.ready}
         />
       ) : null}
+    </div>
+  );
+}
+
+function doneText(guardado: string): string | null {
+  if (guardado === "carnet") return t("T-1213");
+  return guardado === "1" ? t("T-259") : null;
+}
+
+/** El término de `?semestre=`, si existe. */
+function requestedTerm(terms: TermRow[], search: SearchParams): TermRow | undefined {
+  return terms.find((item) => item.id === single(search.semestre));
+}
+
+type PersonView = {
+  search: SearchParams;
+  actor: Actor;
+  data: Person360;
+  my: MyMembershipView;
+  permissions: ActorPermission[];
+  committeeNames: Map<string, string>;
+  terms: TermRow[];
+  policyReady: boolean;
+};
+
+async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
+  const { search, actor, data, my, terms } = view;
+  const personId = data.person.id;
+  switch (tab) {
+    case "resumen":
+      return summary(view);
+    case "participacion":
+      return (
+        <TabParticipacion
+          personId={personId}
+          termCodes={new Map(terms.map((item) => [item.id, item.code]))}
+        />
+      );
+    case "permanencia":
+      return (
+        <TabPermanencia
+          personId={personId}
+          termId={(requestedTerm(terms, search) ?? my.term)?.id ?? null}
+          terms={terms}
+          accion={single(search.accion)}
+          error={single(search.error)}
+        />
+      );
+    case "formularios":
+      return <TabFormularios personId={personId} />;
+    case "solicitudes":
+      return <TabSolicitudes personId={personId} />;
+    case "linea": {
+      const requested = single(search.tipo);
+      const filter = isTimelineFilter(requested) ? requested : "ALL";
+      return (
+        <TabLinea
+          personId={personId}
+          interactions={
+            await listInteractions(personId, filter === "OTHER" ? { except: MAIN_KINDS } : filter)
+          }
+          filter={filter}
+          actorId={actor.personId}
+        />
+      );
+    }
+    case "membresia":
+      return <TabMembresia data={data} my={my} />;
+    case "comunicaciones":
+      return <TabComunicaciones data={data} actor={actor} />;
+    case "tareas":
+      return <TabTareas personId={personId} />;
+    case "datos":
+      return <TabDatos data={data} policyReady={view.policyReady} />;
+  }
+}
+
+/** La ficha abre con la actividad reciente y, al lado, las propiedades (ADR-169). */
+async function summary({ actor, data, my: { term }, permissions, committeeNames }: PersonView) {
+  const personId = data.person.id;
+  const [interactions, openTasks, lastContact, balance, assemblies, teams] = await Promise.all([
+    listInteractions(personId, "ALL"),
+    countOpenTasksFor(personId),
+    latestContact(personId),
+    term && balanceFor(personId, term.id),
+    term && assemblyStatusFor(personId, term),
+    term && listTeamParticipations([personId], term.id),
+  ]);
+  const [actividad, propiedades] = tList("T-4917");
+  return (
+    <div className="persona-ficha">
+      <div className="flex min-w-0 flex-col gap-6">
+        {term ? <TeamParticipations items={teams?.get(personId) ?? []} term={term.code} /> : null}
+        <section aria-labelledby="ficha-actividad" className="flex flex-col gap-3">
+          <h2 id="ficha-actividad" className="text-titulo-md">
+            {actividad}
+          </h2>
+          <RecentActivity
+            personId={personId}
+            interactions={interactions.slice(0, RECENT_ACTIVITY)}
+            actorId={actor.personId}
+          />
+        </section>
+      </div>
+      <aside aria-label={propiedades} className="persona-ficha-propiedades">
+        <TabResumen
+          data={data}
+          permissions={permissions}
+          committeeNames={committeeNames}
+          lastContact={lastContact}
+          openTasks={openTasks}
+          balance={balance}
+          assemblies={
+            assemblies &&
+            t("T-670", {
+              n: attendedRequired(assemblies.requirement, assemblies.compliance),
+              total: requiredTotal(assemblies.requirement),
+            })
+          }
+        />
+      </aside>
     </div>
   );
 }

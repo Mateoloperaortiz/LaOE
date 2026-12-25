@@ -8,8 +8,9 @@ import {
   resultEvaluatorIds,
 } from "@/modules/permanence";
 import { Desglose } from "@/modules/permanence/components/Desglose";
+import type { TermRow } from "@/modules/terms";
 import { ResourcePanel } from "@/shared/admin-kit";
-import { Bloque, Campo, inputClass } from "@/shared/admin-kit/AdminFields";
+import { Bloque } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -17,27 +18,25 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { type Option, SelectField, TextAreaField, TextField } from "../../_ui/fields";
 import { grantCreditAction } from "../actions";
+import { personHref } from "./person";
 
-// Pestaña Permanencia de la Persona 360 (ADR-036): el mismo desglose que ve la persona, en vivo
-// mientras el término está abierto; créditos manuales de GH y las decisiones confirmadas del cierre.
+const DECISIONS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as const;
 
 type Props = {
   personId: string;
   termId: string | null;
-  terms: Array<{ id: string; code: string }>;
+  terms: ReadonlyArray<Pick<TermRow, "id" | "code">>;
   accion: string;
   error: string;
-  closeHref: string;
 };
 
-export async function TabPermanencia({ personId, termId, terms, accion, error, closeHref }: Props) {
-  const [resultado, , decisiones, creditos] = tList("T-829");
-  const DECISIONS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as const;
-  const decisionLabels: Readonly<Record<string, string>> = tLabels("T-802", DECISIONS);
-  const reasonLabels = tList("T-801");
-  const [creditoTitulo, reconocer] = tList("T-785");
-  const [campoCriterio, campoValor, campoMotivo] = tList("T-786");
+/**
+ * El mismo desglose que ve la persona (ADR-036), en vivo mientras el término está abierto, con los
+ * créditos manuales de GH y las decisiones confirmadas del cierre.
+ */
+export async function TabPermanencia({ personId, termId, terms, accion, error }: Props) {
   if (!termId) {
     return <p className="text-tinta-suave">{t("T-548")}</p>;
   }
@@ -60,6 +59,9 @@ export async function TabPermanencia({ personId, termId, terms, accion, error, c
   );
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
   const closed = view.term.permanenceClosedAt !== null;
+  const [resultado, , decisiones, creditos] = tList("T-829");
+  const decisionLabels: Readonly<Record<string, string>> = tLabels("T-802", DECISIONS);
+  const reasonLabels = tList("T-801");
   return (
     <div className="flex flex-col gap-6">
       <TermFilter
@@ -120,59 +122,67 @@ export async function TabPermanencia({ personId, termId, terms, accion, error, c
           </ul>
         )}
         {!closed && manualRules.length > 0 ? (
-          <Link href={`${closeHref}&accion=credito`} className="boton-secundario self-start">
-            {reconocer}
+          <Link
+            href={personHref(personId, "permanencia", { accion: "credito" })}
+            className="boton-secundario self-start"
+          >
+            {tList("T-785")[1]}
           </Link>
         ) : null}
       </Bloque>
       {accion === "credito" && !closed ? (
-        <ResourcePanel title={creditoTitulo} closeHref={closeHref} closeLabel={t("T-291")}>
-          <ErrorNotice>{error}</ErrorNotice>
-          <ActionForm action={grantCreditAction} className="flex flex-col gap-4">
-            <AdminFormBody>
-              <input type="hidden" name="personId" value={personId} />
-              <Campo id="campo-ruleId" label={campoCriterio}>
-                <select id="campo-ruleId" name="ruleId" required className={inputClass}>
-                  {manualRules.map((rule) => (
-                    <option key={rule.id} value={rule.id}>
-                      {rule.committeeId ? `${committeeNames.get(rule.committeeId) ?? ""} · ` : ""}
-                      {rule.label} · {rule.weight}
-                    </option>
-                  ))}
-                </select>
-              </Campo>
-              <Campo id="campo-value" label={campoValor}>
-                <input
-                  id="campo-value"
-                  name="value"
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  required
-                  className={inputClass}
-                />
-              </Campo>
-              <Campo id="campo-reason" label={campoMotivo}>
-                <textarea
-                  id="campo-reason"
-                  name="reason"
-                  rows={3}
-                  required
-                  className={inputClass}
-                />
-              </Campo>
-              <div className="flex items-center gap-3">
-                <AdminSubmitButton type="submit" className="boton-calido">
-                  {reconocer}
-                </AdminSubmitButton>
-                <Link href={closeHref} className="boton-secundario">
-                  {t("T-254")}
-                </Link>
-              </div>
-            </AdminFormBody>
-          </ActionForm>
-        </ResourcePanel>
+        <CreditPanel
+          personId={personId}
+          error={error}
+          rules={manualRules.map((rule) => ({
+            value: rule.id,
+            label: `${rule.committeeId ? `${committeeNames.get(rule.committeeId) ?? ""} · ` : ""}${rule.label} · ${rule.weight}`,
+          }))}
+        />
       ) : null}
     </div>
+  );
+}
+
+function CreditPanel({
+  personId,
+  error,
+  rules,
+}: {
+  personId: string;
+  error: string;
+  rules: Option[];
+}) {
+  const [titulo, reconocer] = tList("T-785");
+  const [criterio, valor, motivo] = tList("T-786");
+  const closeHref = personHref(personId, "permanencia");
+  return (
+    <ResourcePanel title={titulo} closeHref={closeHref} closeLabel={t("T-291")}>
+      <ErrorNotice>{error}</ErrorNotice>
+      <ActionForm action={grantCreditAction} className="flex flex-col gap-4">
+        <AdminFormBody>
+          <input type="hidden" name="personId" value={personId} />
+          <SelectField id="campo-ruleId" label={criterio} name="ruleId" required options={rules} />
+          <TextField
+            id="campo-value"
+            label={valor}
+            name="value"
+            type="number"
+            step="0.5"
+            min="0"
+            required
+          />
+          <TextAreaField id="campo-reason" label={motivo} name="reason" rows={3} required />
+          <div className="flex items-center gap-3">
+            <AdminSubmitButton type="submit" className="boton-calido">
+              {reconocer}
+            </AdminSubmitButton>
+            <Link href={closeHref} className="boton-secundario">
+              {t("T-254")}
+            </Link>
+          </div>
+        </AdminFormBody>
+      </ActionForm>
+    </ResourcePanel>
   );
 }

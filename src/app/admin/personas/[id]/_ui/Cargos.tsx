@@ -10,14 +10,15 @@ import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { AppLink as Link } from "@/shared/ui/AppLink";
 import { removeAppointmentAction } from "../actions";
+import { PanelLink } from "./PanelLink";
+import { liveMembership, personHref } from "./person";
 
 export function Cargos({ data, my }: { data: Person360; my: MyMembershipView }) {
   const { current, past, upcoming } = partitionRoleHistory(
     data.roleHistory,
     my.term,
-    Boolean(data.membership && data.membership.status !== "INACTIVE"),
+    liveMembership(data) !== null,
   );
   const [add, remove] = tList("T-447");
   const actions = (entry: RoleHistoryEntry) =>
@@ -39,12 +40,9 @@ export function Cargos({ data, my }: { data: Person360; my: MyMembershipView }) 
   return (
     <>
       <Bloque titulo={t("T-374")}>
-        <Link
-          href={`/admin/personas/${data.person.id}?pestana=membresia&accion=cargo`}
-          className="boton-secundario min-h-9 self-start px-4 py-1 text-sm"
-        >
+        <PanelLink href={personHref(data.person.id, "membresia", { accion: "cargo" })}>
           {add}
-        </Link>
+        </PanelLink>
         {current.length ? (
           <RoleHistoryList entries={current} actions={actions} />
         ) : (

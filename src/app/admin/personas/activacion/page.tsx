@@ -149,15 +149,6 @@ export default async function ActivacionPage({
                 key={elegida.personId}
                 personId={elegida.personId}
                 returnTo={`${base}&persona=${elegida.personId}`}
-                labels={{
-                  submit: t("T-2119"),
-                  activation: t("T-2120"),
-                  recovery: t("T-2121"),
-                  once: t("T-2122"),
-                  handover: t("T-2123"),
-                  copy: t("T-2124"),
-                  copied: t("T-2125"),
-                }}
               />
               <Link href={base} className="text-enlace text-sm underline underline-offset-4">
                 {t("T-2130")}
