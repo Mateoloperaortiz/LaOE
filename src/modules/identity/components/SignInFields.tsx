@@ -39,15 +39,13 @@ function SignInField({
   );
 }
 
-type EmailFieldProps = {
-  label: string;
-  error: string | null;
+type EmailFieldProps = Pick<FieldProps, "label" | "error"> & {
   defaultValue: string;
   /** `username` cuando va con la contraseña, para que el gestor la reconozca. */
   autoComplete: "email" | "username";
 };
 
-export function EmailField({ autoComplete, ...props }: EmailFieldProps) {
+export function EmailField(props: EmailFieldProps) {
   return (
     <SignInField
       id="email"
@@ -55,7 +53,6 @@ export function EmailField({ autoComplete, ...props }: EmailFieldProps) {
       name="email"
       type="email"
       inputMode="email"
-      autoComplete={autoComplete}
       {...props}
     />
   );
