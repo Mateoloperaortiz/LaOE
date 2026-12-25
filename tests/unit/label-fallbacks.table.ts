@@ -124,7 +124,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/app/permanencia/_ui/PermanenceRoute.tsx": [0, 0, 0, 1],
   "src/app/app/semestre/page.tsx": [0, 0, 0, 1],
   "src/modules/comms/admin.ts": [7, 0, 0, 0],
-  "src/modules/competition/domain/labels.ts": [2, 0, 0, 0],
+  "src/modules/competition/domain/labels.ts": [2, 0, 0, 1],
   "src/modules/competition/domain/staff-import.ts": [1, 0, 0, 0],
   "src/modules/content/components/DocumentReader.tsx": [1, 0, 0, 0],
   "src/modules/content/components/DocumentUploader.tsx": [1, 0, 0, 0],

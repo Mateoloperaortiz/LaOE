@@ -49,6 +49,7 @@ export {
 export { matchupStage, rivalOf, rivalStartsAt, teamOn } from "./domain/judge-pure";
 export { type JuryTeamResult, PODIUM_POINTS, podiumTie } from "./domain/jury-pure";
 export {
+  crewByRole,
   dayName,
   OUTCOME_BUTTON_ORDER,
   outcomeLabel,

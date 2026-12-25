@@ -2,6 +2,7 @@ import { z } from "zod";
 import { sessionActorContext } from "@/app/_lib/actor";
 import {
   competitionRoles,
+  crewByRole,
   declarePowerAs,
   getCompetition,
   type JudgeMatchupPowers,
@@ -224,7 +225,6 @@ export async function judgeScreen(actor: Actor, id: string): Promise<MobileScree
   if (!access) return null;
   const view = await judgeView(id, actor.personId);
   const now = new Date().toISOString();
-  const [, grader, overseer, VAR] = tList("T-3155");
   const sections: MobileSection[] = [];
   for (const base of view.bases) {
     const crew = view.crew.get(base.id);
@@ -232,15 +232,7 @@ export async function judgeScreen(actor: Actor, id: string): Promise<MobileScree
       sections.push({
         id: base.id,
         title: t("T-3161", { base: base.name }),
-        rows: (
-          [
-            [grader, crew.GRADER],
-            [overseer, crew.OVERSEER],
-            [VAR, crew.VAR],
-          ] as const
-        ).flatMap(([label, names]) =>
-          names.length ? [textRow(label, label, names.join(", "))] : [],
-        ),
+        rows: crewByRole(crew).map(({ label, names }) => textRow(label, label, names)),
       });
   }
   if (view.debts.length)

@@ -1,8 +1,10 @@
 import { t, tLabels, tList } from "@/shared/copy";
+import type { BaseCrew } from "./crew-reads";
 import { POWER_TYPES, type Power } from "./powers-pure";
 import { SCHEDULE_ISSUE_KINDS, type ScheduleIssue } from "./schedule-pure";
 import type { MatchupView } from "./schedule-reads";
 import type { Outcome } from "./scoring-pure";
+import { STAFF_SHEET_ROLES } from "./staff-import-pure";
 
 export function powerName(power: Power): string {
   return tLabels("T-3040", POWER_TYPES)[power] ?? power;
@@ -19,6 +21,14 @@ export function outcomeLabel(matchup: MatchupView, outcome: Outcome): string {
   if (outcome === "DRAW") return t("T-2847");
   const winner = outcome === "A_WIN" ? matchup.teamA : matchup.teamB;
   return t("T-2846", { equipo: winner.name });
+}
+
+/** Quién acompaña al líder en una base (ADR-101), con el rótulo de cada función que tiene a alguien. */
+export function crewByRole(crew: BaseCrew): { label: string; names: string }[] {
+  const labels = tLabels("T-3155", STAFF_SHEET_ROLES);
+  return (["GRADER", "OVERSEER", "VAR"] as const).flatMap((role) =>
+    crew[role].length > 0 ? [{ label: labels[role], names: crew[role].join(", ") }] : [],
+  );
 }
 
 /** El día en minúscula, como lo usan los textos («el jueves»). */
