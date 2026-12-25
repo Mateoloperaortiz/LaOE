@@ -19,6 +19,7 @@ import {
 } from "./gallery-pure";
 
 // La ruta o página compone sesión y consentimiento. Estas lecturas solo proyectan lo publicado.
+
 function publishedRelation(collectionId: string) {
   return sql<boolean>`exists (
     select 1 from ${galleryAlbumPhoto}

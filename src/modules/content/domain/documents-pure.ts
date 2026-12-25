@@ -24,14 +24,7 @@ export function documentKey(id: string): string {
 
 /** Los primeros bytes de todo PDF: `%PDF-`. */
 export function isPdfHeader(bytes: Uint8Array): boolean {
-  return (
-    bytes.length >= 5 &&
-    bytes[0] === 0x25 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x44 &&
-    bytes[3] === 0x46 &&
-    bytes[4] === 0x2d
-  );
+  return [..."%PDF-"].every((char, index) => bytes[index] === char.charCodeAt(0));
 }
 
 const keySchema = z
@@ -167,42 +160,28 @@ const articlesJsonSchema = z
     const closedChapters = new Set<string>();
     let previousChapter = "";
     units.forEach((article, index) => {
+      const report = (path: [string, ...number[]], message: string) =>
+        ctx.addIssue({ code: "custom", path: [field, index, ...path], message });
       if (seen.has(article.key)) {
-        ctx.addIssue({
-          code: "custom",
-          path: [field, index, "key"],
-          message: `clave repetida: ${article.key}`,
-        });
+        report(["key"], `clave repetida: ${article.key}`);
       }
       seen.add(article.key);
       if (value.format !== ARTICLES_FORMAT) return;
       const oldTitle = chapters.get(article.chapterKey);
       if (oldTitle !== undefined && oldTitle !== article.chapterTitle) {
-        ctx.addIssue({
-          code: "custom",
-          path: [field, index, "chapterTitle"],
-          message: "títulos distintos para el mismo capítulo",
-        });
+        report(["chapterTitle"], "títulos distintos para el mismo capítulo");
       }
       chapters.set(article.chapterKey, article.chapterTitle);
       if (article.chapterKey !== previousChapter) {
         if (closedChapters.has(article.chapterKey)) {
-          ctx.addIssue({
-            code: "custom",
-            path: [field, index, "chapterKey"],
-            message: "capítulo interrumpido por otro capítulo",
-          });
+          report(["chapterKey"], "capítulo interrumpido por otro capítulo");
         }
         closedChapters.add(previousChapter);
         previousChapter = article.chapterKey;
       }
       article.pages.forEach((page, pageIndex) => {
         if (page > value.pages || (pageIndex > 0 && page <= (article.pages[pageIndex - 1] ?? 0))) {
-          ctx.addIssue({
-            code: "custom",
-            path: [field, index, "pages", pageIndex],
-            message: "páginas fuera del PDF, repetidas o desordenadas",
-          });
+          report(["pages", pageIndex], "páginas fuera del PDF, repetidas o desordenadas");
         }
       });
     });
@@ -249,11 +228,9 @@ export function parseArticlesJson(raw: string): ParsedArticles {
   const parsed = articlesJsonSchema.safeParse(value);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    const path = issue?.path.map(String).join(".") ?? "";
-    return {
-      ok: false,
-      detail: path ? `${path}: ${issue?.message ?? ""}` : (issue?.message ?? ""),
-    };
+    const path = issue?.path.map(String).join(".");
+    const message = issue?.message ?? "";
+    return { ok: false, detail: path ? `${path}: ${message}` : message };
   }
   return { ok: true, data: parsed.data };
 }

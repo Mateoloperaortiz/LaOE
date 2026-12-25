@@ -61,9 +61,25 @@ interface PreparedUpload {
   expiresAt: string;
 }
 
+const maxBytesFor = (photo: boolean) => (photo ? PHOTO_MAX_BYTES : MEDIA_MAX_BYTES);
+
+function uploadRejection(
+  contentType: string,
+  byteSize: number,
+  photo: boolean,
+): DomainError | null {
+  if (!isAllowedType(contentType)) {
+    return new DomainError(t(photo ? "T-419" : "T-361"), "file");
+  }
+  if (!isAllowedSize(byteSize, maxBytesFor(photo))) {
+    return new DomainError(t(photo ? "T-419" : "T-362"), "file");
+  }
+  return null;
+}
+
 /**
  * Un POST prefirmado de 10 minutos con tipo y tamaño acotados: ADMIN para medios; cualquier
- * persona con sesión para su propia foto (privada, hasta 5 MB, bajo `photos/<personId>/`).
+ * persona con sesión para su propia foto.
  */
 export async function prepareUpload(
   input: PrepareUploadInput,
@@ -73,12 +89,9 @@ export async function prepareUpload(
   if (photo && !owner) {
     throw new DomainError(t("T-363"), "file");
   }
-  if (!isAllowedType(input.contentType)) {
-    throw new DomainError(t(photo ? "T-419" : "T-361"), "file");
-  }
-  const maxBytes = photo ? PHOTO_MAX_BYTES : MEDIA_MAX_BYTES;
-  if (!isAllowedSize(input.byteSize, maxBytes)) {
-    throw new DomainError(t(photo ? "T-419" : "T-362"), "file");
+  const rejected = uploadRejection(input.contentType, input.byteSize, photo);
+  if (rejected) {
+    throw rejected;
   }
   const key =
     photo && owner
@@ -88,7 +101,7 @@ export async function prepareUpload(
     key,
     contentType: input.contentType,
     minBytes: MEDIA_MIN_BYTES,
-    maxBytes,
+    maxBytes: maxBytesFor(photo),
     expiresInSeconds: UPLOAD_EXPIRY_SECONDS,
   });
   return { key, url: upload.url, fields: upload.fields, expiresAt: upload.expiresAt.toISOString() };
@@ -101,24 +114,20 @@ export const confirmUploadSchema = z.object({
   purpose: purposeSchema,
 });
 
-// El esquema de la ruta deja "media" cuando el propósito no llega (el subidor del admin no lo manda):
-// es el que pide ADMIN. El comando lo exige siempre.
 type ConfirmUploadInput = z.infer<typeof confirmUploadSchema>;
 
 /**
- * Lo que la capa de la app compone con `people`, que `content` no importa (`MODULE_DEPS`): toma a la
- * persona hasta el fin de la transacción y dice si ya fue anonimizada, o `null` si no existe. En la
- * app es `lockPersonAnonymization`.
+ * Lo compone la app con `people`, que `content` no importa (`MODULE_DEPS`): toma a la persona hasta el
+ * fin de la transacción y dice si ya fue anonimizada, o `null` si no existe.
  */
 interface UploadOwnerCheck {
   lockOwner: (tx: Tx, personId: string) => Promise<{ anonymized: boolean } | null>;
 }
 
 /**
- * La foto propia de una persona anonimizada no se confirma (ADR-116): `deletePhotosFor` ya pasó o
- * está por pasar, y una fila que nazca después quedaría viva y entregable. La persona queda tomada
- * hasta el fin de la transacción, así que una anonimización que llegue ahora espera y después se
- * lleva esta foto. El objeto se borra: es de esa persona y nadie más lo puede confirmar.
+ * La foto propia de una persona anonimizada no se confirma (ADR-116): una fila que nazca después de
+ * `deletePhotosFor` quedaría viva y entregable. La persona queda tomada hasta el fin de la transacción,
+ * así que una anonimización que llegue ahora espera y después se lleva esta foto.
  */
 async function requireLivingOwner(
   ctx: CommandContext,
@@ -126,24 +135,19 @@ async function requireLivingOwner(
   owner: UploadOwnerCheck,
 ): Promise<void> {
   const personId = ctx.actor.personId;
-  const who: unknown = personId ? await owner.lockOwner(ctx.tx, personId) : null;
-  if (
-    who !== null &&
-    typeof (who as { anonymized?: unknown } | undefined)?.anonymized !== "boolean"
-  ) {
+  const who = personId ? await owner.lockOwner(ctx.tx, personId) : null;
+  if (who !== null && typeof who?.anonymized !== "boolean") {
     throw new Error("La comprobación del dueño de la foto respondió algo que no se reconoce");
   }
-  if (who === null || (who as { anonymized: boolean }).anonymized) {
+  if (who === null || who.anonymized) {
     await deleteObject(key);
     throw new DomainError(t("T-363"), "file");
   }
 }
 
 /**
- * Comprueba el objeto con HEAD, registra el medio en PENDING y encola media.process. Antes decide
- * si esa clave se puede confirmar con el alcance declarado (ADR-113): si no, responde como a una
- * subida que no existe, sin tocar el objeto. Una foto propia exige además que su dueño siga sin
- * anonimizar, leído con la persona tomada; sin esa comprobación no se confirma nada.
+ * Decide primero si esa clave se puede confirmar con el alcance declarado (ADR-113): si no, responde
+ * como a una subida que no existe, sin tocar el objeto.
  */
 export async function confirmUpload(
   ctx: CommandContext,
@@ -151,7 +155,7 @@ export async function confirmUpload(
   scope: UploadScope,
   owner: UploadOwnerCheck,
 ): Promise<{ id: string }> {
-  if (typeof (owner as { lockOwner?: unknown } | null | undefined)?.lockOwner !== "function") {
+  if (typeof owner?.lockOwner !== "function") {
     throw new Error("Confirmar una subida exige la comprobación del dueño de la foto");
   }
   const purpose = confirmablePurpose({
@@ -170,61 +174,47 @@ export async function confirmUpload(
     throw new DomainError(t("T-363"), "file");
   }
   const contentType = info.contentType ?? "";
-  if (!isAllowedType(contentType)) {
+  const rejected = uploadRejection(contentType, info.byteSize, photo);
+  if (rejected) {
     await deleteObject(input.key);
-    throw new DomainError(t(photo ? "T-419" : "T-361"), "file");
-  }
-  if (!isAllowedSize(info.byteSize, photo ? PHOTO_MAX_BYTES : MEDIA_MAX_BYTES)) {
-    await deleteObject(input.key);
-    throw new DomainError(t(photo ? "T-419" : "T-362"), "file");
+    throw rejected;
   }
   if (photo) {
     await requireLivingOwner(ctx, input.key, owner);
   }
-  try {
-    const [row] = await ctx.tx
-      .insert(mediaAsset)
-      .values({
-        visibility,
-        objectKey: input.key,
-        originalFilename: input.filename,
-        contentType,
-        byteSize: info.byteSize,
-        uploadedById: ctx.actor.personId,
-        status: "PENDING",
-      })
-      .returning({ id: mediaAsset.id });
-    if (!row) {
-      throw new Error("No se pudo registrar el medio");
-    }
-    await ctx.audit({
-      action: "media.uploaded",
-      entityType: "media_asset",
-      entityId: row.id,
-      after: {
-        objectKey: input.key,
-        contentType,
-        byteSize: info.byteSize,
-        visibility,
-      },
+  const [row] = await ctx.tx
+    .insert(mediaAsset)
+    .values({
+      visibility,
+      objectKey: input.key,
+      originalFilename: input.filename,
+      contentType,
+      byteSize: info.byteSize,
+      uploadedById: ctx.actor.personId,
+      status: "PENDING",
+    })
+    .returning({ id: mediaAsset.id })
+    .catch((error: unknown) => {
+      if (isUniqueViolation(error, "media_asset_object_key_unique")) {
+        throw new DomainError(t("T-363"), "file");
+      }
+      throw error;
     });
-    await ctx.emit(
-      eventOf(mediaProcess, { assetId: row.id }, { dedupeKey: mediaProcessDedupeKey(row.id) }),
-    );
-    return row;
-  } catch (error) {
-    if (isUniqueViolation(error, "media_asset_object_key_unique")) {
-      throw new DomainError(t("T-363"), "file");
-    }
-    throw error;
+  if (!row) {
+    throw new Error("No se pudo registrar el medio");
   }
+  await ctx.audit({
+    action: "media.uploaded",
+    entityType: "media_asset",
+    entityId: row.id,
+    after: { objectKey: input.key, contentType, byteSize: info.byteSize, visibility },
+  });
+  await ctx.emit(
+    eventOf(mediaProcess, { assetId: row.id }, { dedupeKey: mediaProcessDedupeKey(row.id) }),
+  );
+  return row;
 }
 
-/**
- * Para la ruta de confirmación (src/app no abre transacciones). El alcance es obligatorio: lo arma
- * quien autorizó con la sesión, y sin él no se confirma nada. La comprobación del dueño también: la
- * compone quien llama con `people`.
- */
 export function confirmUploadAs(
   actor: Actor,
   input: ConfirmUploadInput,
@@ -251,7 +241,7 @@ export async function listMedia(
   if (params.status === "PENDING" || params.status === "READY" || params.status === "FAILED") {
     conditions.push(eq(mediaAsset.status, params.status));
   }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(...conditions);
   const db = getDb();
   const [rows, [total]] = await Promise.all([
     db
@@ -325,12 +315,9 @@ export async function listReadyPublicMedia(): Promise<Array<{ id: string; label:
 }
 
 /**
- * Retiro de datos personales (ADR-030): borra del bucket y de la base las fotos propias de una
- * persona, la vigente y las que había reemplazado. Se reconocen por su clave `photos/<personId>/`,
- * que es lo que hace de un medio una foto propia: un medio que esa persona subió como ADMIN no es
- * suyo y se queda. Primero los objetos y al final las filas, en una transacción que las retiene: si
- * el bucket falla nada se confirma, cada fila sigue diciendo qué claves tiene y el reintento
- * empieza de nuevo. Borrar una clave que ya no está no es un error. Devuelve cuántas fotos borró.
+ * Borra las fotos propias de una persona (ADR-030): las que están bajo `photos/<personId>/`. Un medio
+ * que subió como ADMIN no es suyo y se queda. Primero los objetos y al final las filas, retenidas: si el
+ * bucket falla nada se confirma y el reintento empieza de nuevo.
  */
 export async function deletePhotosFor(personId: string): Promise<number> {
   return getDb().transaction(async (db) => {
@@ -362,10 +349,7 @@ export async function deletePhotosFor(personId: string): Promise<number> {
   });
 }
 
-/**
- * Quiénes tienen todavía alguna foto propia registrada: el `<personId>` de cada clave
- * `photos/<personId>/…`. `content` no sabe quién fue anonimizado; lo cruza quien sí lo sabe.
- */
+/** Quiénes tienen todavía alguna foto propia registrada: el `<personId>` de `photos/<personId>/…`. */
 export async function listPhotoOwners(): Promise<string[]> {
   const rows = await getDb()
     .selectDistinct({ personId: sql<string>`split_part(${mediaAsset.objectKey}, '/', 2)` })
@@ -380,10 +364,8 @@ type MediaRedirect =
   | { status: 302; url: string; cacheControl: string };
 
 /**
- * Decide el 302 de GET /api/media/[id]: variante por ancho, visibilidad y estado. Lo que se firma
- * es siempre una variante recodificada (ADR-114). El original solo se firma para un medio que
- * todavía no tiene la completa: los procesados antes de esa regla, hasta que el relleno los
- * alcanza.
+ * Lo que se firma es siempre una variante recodificada (ADR-114). El original solo se firma para un
+ * medio que todavía no tiene la completa, hasta que el relleno lo alcance.
  */
 export async function resolveMediaRedirect(
   id: string,

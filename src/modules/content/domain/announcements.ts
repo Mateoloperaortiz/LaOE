@@ -12,8 +12,7 @@ import { announcement } from "../schema";
 import { excerpt } from "./markdown-pure";
 
 // Cartelera (ADR-015, ADR-033, ADR-038): un anuncio es público cuando su audiencia es PUBLIC y ya pasó
-// su fecha de publicación; los fijados van primero. El push se pide una vez desde el admin y lo
-// entrega comms, que resuelve la audiencia y estampa el envío.
+// su fecha de publicación.
 
 export type AnnouncementRow = typeof announcement.$inferSelect;
 
@@ -55,7 +54,7 @@ export async function listAnnouncements(
   } else if (params.publication === "PUBLISHED") {
     conditions.push(isNotNull(announcement.publishedAt));
   }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(...conditions);
   const db = getDb();
   const [rows, [total]] = await Promise.all([
     db
@@ -68,6 +67,14 @@ export async function listAnnouncements(
     db.select({ n: count() }).from(announcement).where(where),
   ]);
   return { rows, total: total?.n ?? 0 };
+}
+
+async function readForChange(ctx: CommandContext, id: string): Promise<AnnouncementRow> {
+  const [row] = await ctx.tx.select().from(announcement).where(eq(announcement.id, id));
+  if (!row) {
+    throw new DomainError(t("T-032"));
+  }
+  return row;
 }
 
 export async function getAnnouncement(id: string): Promise<AnnouncementRow | null> {
@@ -118,10 +125,7 @@ export async function updateAnnouncement(
   id: string,
   input: AnnouncementInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(announcement).where(eq(announcement.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await readForChange(ctx, id);
   const values = toValues(input);
   if (before.creativeApprovalId) {
     if (
@@ -152,10 +156,7 @@ export async function publishAnnouncement(
   id: string,
   now = new Date(),
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(announcement).where(eq(announcement.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await readForChange(ctx, id);
   if (before.publishedAt !== null) {
     return;
   }
@@ -185,19 +186,13 @@ function pushPayloadFor(row: AnnouncementRow) {
   };
 }
 
-/**
- * Pide el push de un anuncio ya publicado: una sola vez por anuncio. `comms` lo entrega por outbox
- * y marca el envío con `markAnnouncementPushSent`.
- */
+/** Una sola vez por anuncio; `comms` lo entrega y marca el envío con `markAnnouncementPushSent`. */
 export async function requestAnnouncementPush(
   ctx: CommandContext,
   id: string,
   now = new Date(),
 ): Promise<void> {
-  const [row] = await ctx.tx.select().from(announcement).where(eq(announcement.id, id));
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await readForChange(ctx, id);
   if (row.publishedAt === null || row.pushRequestedAt !== null) {
     return;
   }
@@ -236,10 +231,6 @@ export const committeeAnnouncementSchema = z.object({
 
 type CommitteeAnnouncementInput = z.infer<typeof committeeAnnouncementSchema>;
 
-/**
- * Crea y publica de una vez un anuncio de la cartelera interna del comité (solo miembros); con `push`
- * pide el aviso a comms como hace ADMIN desde /admin/cartelera.
- */
 export function createCommitteeAnnouncementAs(
   actor: Actor,
   committeeId: string,
@@ -253,11 +244,8 @@ export function createCommitteeAnnouncementAs(
       pinned: false,
       committeeId,
     });
-    if (input.push) {
-      await publishAndPushAnnouncement(ctx, created.id);
-    } else {
-      await publishAnnouncement(ctx, created.id);
-    }
+    const publish = input.push ? publishAndPushAnnouncement : publishAnnouncement;
+    await publish(ctx, created.id);
     return created;
   });
 }
@@ -275,10 +263,7 @@ export async function markAnnouncementPushSent(
 }
 
 export async function unpublishAnnouncement(ctx: CommandContext, id: string): Promise<void> {
-  const [before] = await ctx.tx.select().from(announcement).where(eq(announcement.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await readForChange(ctx, id);
   if (before.publishedAt === null) {
     return;
   }
@@ -308,13 +293,8 @@ const publicColumns = {
   publishedAt: announcement.publishedAt,
 };
 
-function asPublic(row: {
-  id: string;
-  title: string;
-  body: string;
-  pinned: boolean;
-  publishedAt: Date | null;
-}): PublicAnnouncement {
+/** Las lecturas de acá solo traen anuncios con fecha: el respaldo es para el tipo. */
+function withDate<Row extends { publishedAt: Date | null }>(row: Row): Row & { publishedAt: Date } {
   return { ...row, publishedAt: row.publishedAt ?? new Date(0) };
 }
 
@@ -326,7 +306,7 @@ export const listPublicAnnouncements = cache(async (limit = 20): Promise<PublicA
     .where(and(eq(announcement.audience, "PUBLIC"), lte(announcement.publishedAt, new Date())))
     .orderBy(desc(announcement.pinned), desc(announcement.publishedAt))
     .limit(limit);
-  return rows.map(asPublic);
+  return rows.map(withDate);
 });
 
 export const getPublicAnnouncement = cache(
@@ -342,7 +322,7 @@ export const getPublicAnnouncement = cache(
         ),
       )
       .limit(1);
-    return row ? asPublic(row) : null;
+    return row ? withDate(row) : null;
   },
 );
 
@@ -367,10 +347,7 @@ export const listMemberAnnouncements = cache(
       .orderBy(desc(announcement.pinned), desc(announcement.publishedAt), desc(announcement.id))
       .limit(limit)
       .offset(offset);
-    return rows.map((row) => ({
-      ...asPublic(row),
-      audience: row.audience === "MEMBERS" ? "MEMBERS" : "PUBLIC",
-    }));
+    return rows.map(withDate);
   },
 );
 
@@ -391,15 +368,7 @@ export const getMemberAnnouncement = cache(
       .from(announcement)
       .where(and(eq(announcement.id, id), lte(announcement.publishedAt, new Date())))
       .limit(1);
-    if (!row) {
-      return null;
-    }
-    return {
-      ...asPublic(row),
-      audience: row.audience === "MEMBERS" ? "MEMBERS" : "PUBLIC",
-      committeeId: row.committeeId,
-      creativeApprovalId: row.creativeApprovalId,
-    };
+    return row ? withDate(row) : null;
   },
 );
 
@@ -438,9 +407,6 @@ export const listCommitteeAnnouncements = cache(
       )
       .orderBy(desc(announcement.pinned), desc(announcement.publishedAt))
       .limit(limit);
-    return rows.map((row) => ({
-      ...asPublic(row),
-      audience: row.audience === "MEMBERS" ? "MEMBERS" : "PUBLIC",
-    }));
+    return rows.map(withDate);
   },
 );

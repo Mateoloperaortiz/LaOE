@@ -45,7 +45,7 @@ export async function listPages(
   if (params.audience === "PUBLIC" || params.audience === "MEMBERS") {
     conditions.push(eq(page.audience, params.audience));
   }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(...conditions);
   const db = getDb();
   const [rows, [total]] = await Promise.all([
     db
@@ -65,35 +65,27 @@ export async function getPage(id: string): Promise<PageRow | null> {
   return row ?? null;
 }
 
-function toValues(input: PageInput) {
-  return {
-    slug: input.slug,
-    title: input.title,
-    body: input.body,
-    status: input.status,
-    audience: input.audience,
-  };
-}
-
 export async function createPage(ctx: CommandContext, input: PageInput): Promise<{ id: string }> {
-  try {
-    const [row] = await ctx.tx.insert(page).values(toValues(input)).returning({ id: page.id });
-    if (!row) {
-      throw new Error("No se pudo crear la página");
-    }
-    await ctx.audit({
-      action: "page.created",
-      entityType: "page",
-      entityId: row.id,
-      after: toValues(input),
+  const [row] = await ctx.tx
+    .insert(page)
+    .values(input)
+    .returning({ id: page.id })
+    .catch((error: unknown) => {
+      if (isUniqueViolation(error, "page_slug_unique")) {
+        throw new DomainError(t("T-367"), "slug");
+      }
+      throw error;
     });
-    return row;
-  } catch (error) {
-    if (isUniqueViolation(error, "page_slug_unique")) {
-      throw new DomainError(t("T-367"), "slug");
-    }
-    throw error;
+  if (!row) {
+    throw new Error("No se pudo crear la página");
   }
+  await ctx.audit({
+    action: "page.created",
+    entityType: "page",
+    entityId: row.id,
+    after: input,
+  });
+  return row;
 }
 
 export async function updatePage(ctx: CommandContext, id: string, input: PageInput): Promise<void> {
@@ -101,7 +93,7 @@ export async function updatePage(ctx: CommandContext, id: string, input: PageInp
   if (!before) {
     throw new DomainError(t("T-032"));
   }
-  const values = { ...toValues(input), slug: before.slug }; // el identificador es la URL: no cambia
+  const values = { ...input, slug: before.slug }; // el identificador es la URL: no cambia
   await ctx.tx.update(page).set(values).where(eq(page.id, id));
   await ctx.audit({
     action: "page.updated",

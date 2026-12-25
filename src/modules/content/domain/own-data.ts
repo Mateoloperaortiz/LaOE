@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { OWN_DATA_QUERY_LIMIT, ownDataCollections } from "@/shared/lib/own-data";
 import { mediaAsset } from "../schema";
+import { photoPrefix } from "./media-pure";
 
 /** Las fotos que subió el titular, sin objetos del bucket ni archivos institucionales que operó. */
 export async function collectOwnMediaData(personId: string) {
@@ -21,7 +22,7 @@ export async function collectOwnMediaData(personId: string) {
       and(
         eq(mediaAsset.uploadedById, personId),
         eq(mediaAsset.visibility, "PRIVATE"),
-        sql`starts_with(${mediaAsset.objectKey}, ${`photos/${personId}/`})`,
+        sql`starts_with(${mediaAsset.objectKey}, ${photoPrefix(personId)})`,
       ),
     )
     .orderBy(desc(mediaAsset.createdAt), desc(mediaAsset.id))

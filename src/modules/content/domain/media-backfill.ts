@@ -7,10 +7,8 @@ import { FULL_VARIANT } from "../media-variants";
 import { mediaAsset } from "../schema";
 import { mediaProcessDedupeKey } from "./media-pure";
 
-// Relleno de la variante completa (ADR-114). Los medios que quedaron READY antes de esa regla no la
-// tienen y se siguen sirviendo desde su original. Cada hora el scheduler arranca una pasada:
-// recorre por id los medios READY que no la tienen, de a pocos, y a cada uno le encola su
-// `media.process`, que es quien la escribe. Es transitorio: se quita con el respaldo al original.
+// Relleno de la variante completa para los medios que quedaron READY antes de ADR-114. Es transitorio: se
+// quita con el respaldo al original.
 
 /** Medios por lote. El poller corre los trabajos de a uno: un lote chico no tapa el resto del outbox. */
 export const BACKFILL_BATCH = 5;
@@ -19,9 +17,7 @@ export const BACKFILL_PAUSE_MS = 60_000;
 
 /**
  * Encola un lote del relleno y, si salió lleno, el siguiente. Avanza con cursor: un medio que no se
- * puede recodificar queda atrás y no frena a los demás, y la pasada termina siempre. Repetir un lote no
- * duplica trabajo: un `media.process` pendiente del mismo medio no se encola dos veces y uno que ya tiene
- * su variante no entra en la consulta.
+ * puede recodificar queda atrás y no frena a los demás.
  */
 export async function queueFullVariantBackfill(
   input: { cursor: string | undefined; eventId: string },
