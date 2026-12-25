@@ -2,8 +2,8 @@
 
 import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
-import { SheetErrors, SheetField, SheetSubmit } from "./SheetFields";
+import { submittedText } from "@/shared/ui/use-guarded-action-state";
+import { SheetErrors, SheetField, SheetHelp, SheetSubmit, useSheetAction } from "./SheetFields";
 
 // Cargar las notas de un jurado de The Challenge pegando su tabla (ADR-103). Con problemas, lo pegado y
 // el nombre se conservan.
@@ -34,25 +34,15 @@ type Props = {
 };
 
 export function ImportarJurado({ competitionId, extraId, action, labels }: Props) {
-  const [state, submit, pending] = useGuardedActionState(
-    action,
-    IMPORT_JURY_IDLE,
-    ({ previous, payload, message }) => ({
-      ...previous,
-      attempt: previous.attempt + 1,
-      errors: [message],
-      judge: submittedText(payload, "judge"),
-      text: submittedText(payload, "text"),
-    }),
-  );
+  const [state, submit, pending] = useSheetAction(action, IMPORT_JURY_IDLE, (payload) => ({
+    judge: submittedText(payload, "judge"),
+  }));
   const id = `jurado-${extraId}`;
   return (
     <ActionForm key={state.attempt} action={submit} className="flex flex-col gap-3">
       <input type="hidden" name="competitionId" value={competitionId} />
       <input type="hidden" name="extraId" value={extraId} />
-      <p id={`${id}-ayuda`} className="max-w-prose text-sm text-tinta-suave">
-        {labels.help}
-      </p>
+      <SheetHelp id={id}>{labels.help}</SheetHelp>
       <label htmlFor={`${id}-nombre`} className="flex max-w-sm flex-col gap-1">
         <span className="font-semibold">{labels.judge}</span>
         <input

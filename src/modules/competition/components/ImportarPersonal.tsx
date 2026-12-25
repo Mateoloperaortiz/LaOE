@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
-import { SheetErrors, SheetField } from "./SheetFields";
+import { submittedText } from "@/shared/ui/use-guarded-action-state";
+import { SheetErrors, SheetField, SheetHelp, useSheetAction } from "./SheetFields";
 
 // Cargar el personal de una jornada desde la hoja del GAP (ADR-101): se pega, se revisa y se guarda.
 // «Guardar» manda la huella de esa revisión.
@@ -137,9 +137,7 @@ function StaffForm({
     <ActionForm action={submit} className="mt-3 flex flex-col gap-3">
       <input type="hidden" name="competitionId" value={competitionId} />
       <input type="hidden" name="fingerprint" value={dirty ? "" : (state.fingerprint ?? "")} />
-      <p id="personal-ayuda" className="max-w-prose text-sm text-tinta-suave">
-        {labels.help}
-      </p>
+      <SheetHelp id="personal">{labels.help}</SheetHelp>
       <label htmlFor="personal-jornada" className="flex max-w-xs flex-col gap-1">
         <span className="font-semibold">{labels.day}</span>
         <select
@@ -198,16 +196,12 @@ function StaffForm({
 }
 
 export function ImportarPersonal({ competitionId, action, labels }: Props) {
-  const [state, submit, pending] = useGuardedActionState(
+  const [state, submit, pending] = useSheetAction(
     action,
     IMPORT_STAFF_IDLE,
     // Sin respuesta no hay vista previa que valga: se vuelve a pedir con la hoja que quedó escrita.
-    ({ previous, payload, message }) => ({
-      ...previous,
-      attempt: previous.attempt + 1,
+    (payload) => ({
       day: submittedText(payload, "day") === "2" ? ("2" as const) : ("1" as const),
-      text: submittedText(payload, "text"),
-      errors: [message],
       notice: null,
       fingerprint: null,
       preview: null,

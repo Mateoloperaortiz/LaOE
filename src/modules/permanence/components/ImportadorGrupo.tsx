@@ -1,5 +1,6 @@
 "use client";
 
+import { fillCopy } from "@/shared/copy/format";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
@@ -42,12 +43,6 @@ const EMPTY_IMPORT: ImportState = {
   applied: null,
 };
 
-function fill(template: string, values: Record<string, number>): string {
-  return template.replace(/\{([a-z])\}/g, (match, key: string) =>
-    values[key] === undefined ? match : String(values[key]),
-  );
-}
-
 export function ImportadorGrupo({ groupId, action, labels }: Props) {
   const [state, formAction, pending] = useGuardedActionState(
     action,
@@ -59,7 +54,7 @@ export function ImportadorGrupo({ groupId, action, labels }: Props) {
       <p className="text-sm text-tinta-suave">{labels.help}</p>
       <ErrorNotice>{state.error}</ErrorNotice>
       <DoneNotice look="box">
-        {state.applied !== null ? fill(labels.applied, { n: state.applied }) : null}
+        {state.applied !== null ? fillCopy(labels.applied, { n: state.applied }) : null}
       </DoneNotice>
       <ActionForm action={formAction} className="flex flex-col gap-3">
         <input type="hidden" name="groupId" value={groupId} />
@@ -84,7 +79,7 @@ export function ImportadorGrupo({ groupId, action, labels }: Props) {
           <input type="hidden" name="step" value="apply" />
           <input type="hidden" name="csv" value={state.csv} />
           <p className="font-semibold">
-            {fill(labels.summary, {
+            {fillCopy(labels.summary, {
               n: state.summary.add,
               m: state.summary.already,
               k: state.summary.inactive,

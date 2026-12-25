@@ -1,9 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
+import { t, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import type { SubmitDenial } from "../gamification-types";
 import {
   type SubmissionProps,
   SubmissionStatus,
@@ -11,18 +10,6 @@ import {
 } from "./challenge-submission";
 
 // Trivia de un reto en Mi OE (ADR-067): un solo envío y radios accesibles por pregunta.
-
-const ERROR_COPY: Record<SubmitDenial, ClientCopyCode> = {
-  DISABLED: "T-2442",
-  NOT_FOUND: "T-2441",
-  NOT_OPEN: "T-2438",
-  NOT_ELIGIBLE: "T-2440",
-  ALREADY: "T-2439",
-  TERM_CLOSED: "T-2443",
-  INVALID_INPUT: "T-2426",
-  REQUEST_CONFLICT: "T-2444",
-  INCOMPLETE: "T-2426",
-};
 
 interface TriviaQuestion {
   ordinal: number;
@@ -35,10 +22,10 @@ type Props = SubmissionProps & { questions: TriviaQuestion[]; passPercent: numbe
 export function Trivia({ questions, passPercent, ...submission }: Props) {
   const groupId = useId();
   const [answers, setAnswers] = useState<(number | null)[]>(() => questions.map(() => null));
-  const { ready, pending, message, setMessage, reply, send } = useChallengeSubmission(
-    submission,
-    ERROR_COPY,
-  );
+  const { ready, pending, message, setMessage, reply, send } = useChallengeSubmission(submission, {
+    INVALID_INPUT: "T-2426",
+    INCOMPLETE: "T-2426",
+  });
 
   function submit() {
     if (!ready) return;

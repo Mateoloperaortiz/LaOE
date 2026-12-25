@@ -761,13 +761,19 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-2410",
     order: "MEMBER_CHALLENGE_STATES",
     positions: { AVAILABLE: 0, SENT: 1, PENDING: 2, COMPLETED: 3, REJECTED: 4, EXPIRED: 5 },
-    copies: ["src/app/admin/gamificacion/_ui/delivery-labels.ts"],
+    copies: [
+      "src/app/admin/gamificacion/_ui/delivery-labels.ts",
+      "src/modules/participation/components/ChallengeCard.tsx",
+    ],
   },
   {
     code: "T-2411",
     order: "AUDIENCES",
     positions: { ALL: 0, NEW: 1, VETERAN: 2, COMMITTEES: 3 },
-    copies: ["src/modules/participation/components/ChallengeEditor.tsx"],
+    copies: [
+      "src/modules/participation/components/ChallengeEditor.tsx",
+      "src/modules/participation/components/ChallengeCard.tsx",
+    ],
   },
   {
     code: "T-2451",
@@ -791,7 +797,10 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-2511",
     order: "CHALLENGE_STATES",
     positions: { DRAFT: 0, SCHEDULED: 1, OPEN: 2, CLOSED: 3, CANCELLED: 4 },
-    copies: ["src/app/admin/gamificacion/retos/page.tsx"],
+    copies: [
+      "src/app/admin/gamificacion/retos/page.tsx",
+      "src/modules/participation/components/ChallengeCard.tsx",
+    ],
   },
   {
     code: "T-2559",
@@ -1530,6 +1539,7 @@ export const ZIP_PAIRS: readonly { key: string; order: string; code: ListCode; o
 ];
 
 const DESGLOSE = "src/modules/permanence/components/Desglose.tsx";
+const CHALLENGE_CARD = "src/modules/participation/components/ChallengeCard.tsx";
 
 /** Los cinco sitios que escribían el orden en el subíndice de la lectura (`lista[["A", "B"].indexOf(`)
  * y que el ticket #318 pasó a leer por valor con una constante con nombre. Con el orden en el
@@ -1706,6 +1716,11 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       code: "T-2511",
       own: true,
     },
+    { file: CHALLENGE_CARD, order: "CHALLENGE_KINDS", code: "T-2409", own: false },
+    { file: CHALLENGE_CARD, order: "AUDIENCES", code: "T-2411", own: true },
+    { file: CHALLENGE_CARD, order: "STATES", code: "T-2511", own: true },
+    { file: CHALLENGE_CARD, order: "MEMBER_STATES", code: "T-2410", own: true },
+    { file: CHALLENGE_CARD, order: "BOOSTER_KINDS", code: "T-2451", own: false },
   ];
 
 export type IndexPair = {
@@ -1727,63 +1742,12 @@ export type IndexPair = {
   literal: boolean;
 };
 
-const CHALLENGE_CARD = "src/modules/participation/components/ChallengeCard.tsx";
-
 /**
  * Las constantes que guardan la posición de cada valor (`lista[KIND_INDEX[valor]] ?? valor`). No
  * llevan `indexOf`, así que no las ve ninguna expresión de la spec #242 ni las cuenta entre sus
  * sitios: ningún ticket de la migración las toca.
  */
 export const INDEX_PAIRS: readonly IndexPair[] = [
-  {
-    code: "T-2409",
-    order: "KIND_INDEX",
-    file: CHALLENGE_CARD,
-    positions: { PRESENTIAL: 0, TRIVIA: 1, EVIDENCE: 2 },
-    pieces: 3,
-    list: 'const kinds = tList("T-2409");',
-    reads: ["kinds[KIND_INDEX[card.kind]] ?? card.kind"],
-    literal: false,
-  },
-  {
-    code: "T-2411",
-    order: "AUDIENCE_INDEX",
-    file: CHALLENGE_CARD,
-    positions: { ALL: 0, NEW: 1, VETERAN: 2, COMMITTEES: 3 },
-    pieces: 4,
-    list: 'const audiences = tList("T-2411");',
-    reads: ["audiences[AUDIENCE_INDEX[card.audience]] ?? card.audience"],
-    literal: false,
-  },
-  {
-    code: "T-2511",
-    order: "STATE_INDEX",
-    file: CHALLENGE_CARD,
-    positions: { DRAFT: 0, SCHEDULED: 1, OPEN: 2, CLOSED: 3, CANCELLED: 4 },
-    pieces: 5,
-    list: 'const states = tList("T-2511");',
-    reads: ["states[STATE_INDEX[card.state]] ?? card.state"],
-    literal: false,
-  },
-  {
-    code: "T-2410",
-    order: "STATUS_INDEX",
-    file: CHALLENGE_CARD,
-    positions: { AVAILABLE: 0, SENT: 1, PENDING: 2, COMPLETED: 3, REJECTED: 4, EXPIRED: 5 },
-    pieces: 6,
-    list: 'const memberStates = tList("T-2410");',
-    reads: ["memberStates[STATUS_INDEX[card.status]] ?? card.status"],
-    literal: false,
-  },
-  {
-    code: "T-2451",
-    order: "BOOSTER_INDEX",
-    file: CHALLENGE_CARD,
-    positions: { PLUS_50: 0, PLUS_100: 1 },
-    pieces: 2,
-    reads: ['tList("T-2451")[BOOSTER_INDEX[card.boosterKind]] ?? card.boosterKind'],
-    literal: false,
-  },
   // Cuatro familias para cinco piezas: la quinta, las ediciones especiales, la lee `SpecialBadges`.
   {
     code: "T-2473",

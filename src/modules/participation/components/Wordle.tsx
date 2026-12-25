@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type Dispatch, type SetStateAction, useEffect, useId, useRef, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useId, useRef } from "react";
 import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
 import { APP_TIME_ZONE, atHourIn } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -19,7 +19,7 @@ import type {
 } from "../wordle-types";
 import { RewardTable } from "./GameParts";
 import { dayLabel, prizeLabel } from "./game-copy";
-import { useGameRequest, useNewDay } from "./use-game";
+import { useDailyGame } from "./use-game";
 
 const KEYS = ["QWERTYUIOP", "ASDFGHJKLÑ", "ZXCVBNM"];
 const ROWS = Array.from({ length: WORDLE_MAX_ATTEMPTS }, (_, index) => index);
@@ -305,28 +305,21 @@ type Props = {
   onGuess: (input: SubmitWordleInput) => Promise<WordleResult>;
 };
 
-export function Wordle({ initial, onStart, onGuess }: Props) {
-  const router = useRouter();
-  const { busy, message, setMessage, retry, setRetry, pending, ask } =
-    useGameRequest<SubmitWordleInput>("T-1254");
-  const newDay = useNewDay(initial.nextAvailableAt, busy);
-  const [game, setGame] = useState(initial.game);
-  const [draft, setDraft] = useState("");
-  const [blocked, setBlocked] = useState(false);
-  const attempts = game?.attempts ?? [];
-  const available = initial.availability === "AVAILABLE";
-  const canPlay = available && !newDay && !blocked;
+/** La partida del día y lo que se puede hacer con ella. */
+function useWordleGame({ initial, onStart, onGuess }: Props) {
+  const today = useDailyGame<SubmitWordleInput, WordleGameView>(initial, "T-1254");
+  const { busy, ask, setMessage, retry, setRetry, game, draft, setDraft, canPlay } = today;
   const active = canPlay && game?.status === "IN_PROGRESS";
 
   function act(request?: SubmitWordleInput) {
     ask(async () => {
       const result = request ? await onGuess(request) : await onStart();
       setRetry(null);
-      if (result.game) setGame(result.game);
+      if (result.game) today.setGame(result.game);
       if (result.ok || result.reason === "STALE_ATTEMPT") setDraft("");
       if (!result.ok) {
         setMessage(t(ERROR_COPY[result.reason]));
-        if (BLOCKING.has(result.reason)) setBlocked(true);
+        if (BLOCKING.has(result.reason)) today.setBlocked(true);
       }
     }, request);
   }
@@ -339,9 +332,20 @@ export function Wordle({ initial, onStart, onGuess }: Props) {
       gameId: game.id,
       guess: draft,
       requestId: crypto.randomUUID(),
-      expectedAttempt: attempts.length + 1,
+      expectedAttempt: game.attempts.length + 1,
     });
   }
+
+  return { ...today, active, act, submit };
+}
+
+export function Wordle(props: Props) {
+  const { initial } = props;
+  const router = useRouter();
+  const play = useWordleGame(props);
+  const { message, retry, pending, newDay, game, active, act } = play;
+  const attempts = game?.attempts ?? [];
+  const available = initial.availability === "AVAILABLE";
 
   return (
     <section
@@ -366,7 +370,7 @@ export function Wordle({ initial, onStart, onGuess }: Props) {
       </header>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,0.65fr)] lg:gap-10">
         <div className="mx-auto flex w-full max-w-md flex-col gap-4">
-          <Board attempts={attempts} draft={active ? draft : ""} />
+          <Board attempts={attempts} draft={active ? play.draft : ""} />
 
           <output className="min-h-6 text-sm font-semibold" aria-live="polite" aria-atomic="true">
             {pending ? t("T-1239") : message || statusText(initial, game, active)}
@@ -378,14 +382,14 @@ export function Wordle({ initial, onStart, onGuess }: Props) {
           {active ? (
             <GuessForm
               attempts={attempts}
-              draft={draft}
-              onDraft={setDraft}
+              draft={play.draft}
+              onDraft={play.setDraft}
               pending={pending}
               retrying={retry !== null}
-              onSubmit={submit}
+              onSubmit={play.submit}
             />
           ) : null}
-          {!game && canPlay ? (
+          {!game && play.canPlay ? (
             <button
               type="button"
               className="boton-primario self-center disabled:opacity-60"
@@ -420,7 +424,7 @@ export function Wordle({ initial, onStart, onGuess }: Props) {
             </button>
           ) : null}
         </div>
-        <Guide nextAvailableAt={available && !blocked ? initial.nextAvailableAt : null} />
+        <Guide nextAvailableAt={available && !play.blocked ? initial.nextAvailableAt : null} />
       </div>
     </section>
   );

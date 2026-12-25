@@ -2,10 +2,38 @@
 
 import type { ComponentProps } from "react";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
+import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
 // Las piezas de los formularios que reciben una hoja pegada (ADR-094, 095, 098, 101 y 103).
 
-/** El campo donde se pega la hoja; su ayuda lleva el id `<id>-ayuda`. */
+/**
+ * El estado de un formulario de hoja pegada. Si la acción no responde, `kept` devuelve sus otros campos
+ * escritos y suma un intento: `attempt` es la `key` que remonta el formulario con lo que quedó.
+ */
+export function useSheetAction<State extends { attempt: number; errors: string[]; text: string }>(
+  action: (state: State, form: FormData) => Promise<State>,
+  idle: State,
+  kept?: (payload: FormData) => Partial<State>,
+) {
+  return useGuardedActionState(action, idle, ({ previous, payload, message }) => ({
+    ...previous,
+    ...kept?.(payload),
+    attempt: previous.attempt + 1,
+    errors: [message],
+    text: submittedText(payload, "text"),
+  }));
+}
+
+/** La ayuda del campo `id`, que `SheetField` nombra en su `aria-describedby`. */
+export function SheetHelp({ id, children }: { id: string; children: string }) {
+  return (
+    <p id={`${id}-ayuda`} className="max-w-prose text-sm text-tinta-suave">
+      {children}
+    </p>
+  );
+}
+
+/** El campo donde se pega la hoja; su ayuda es un `SheetHelp` con el mismo `id`. */
 export function SheetField({
   id,
   label,

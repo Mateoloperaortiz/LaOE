@@ -82,36 +82,6 @@ const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex">
     reason: `${UNEVEN} \`FAMILY_INDEX\` trae las cuatro familias con niveles de las cinco de T-2473 (DT-366).`,
   },
   {
-    path: "src/modules/participation/components/ChallengeCard.tsx",
-    form: "positionConstant",
-    read: "kinds[KIND_INDEX[card.kind]]",
-    reason: `${BY_HAND} el tipo de un reto, T-2409.`,
-  },
-  {
-    path: "src/modules/participation/components/ChallengeCard.tsx",
-    form: "positionConstant",
-    read: "audiences[AUDIENCE_INDEX[card.audience]]",
-    reason: `${BY_HAND} la audiencia de un reto, T-2411.`,
-  },
-  {
-    path: "src/modules/participation/components/ChallengeCard.tsx",
-    form: "positionConstant",
-    read: "states[STATE_INDEX[card.state]]",
-    reason: `${BY_HAND} el estado de un reto, T-2511.`,
-  },
-  {
-    path: "src/modules/participation/components/ChallengeCard.tsx",
-    form: "positionConstant",
-    read: "memberStates[STATUS_INDEX[card.status]]",
-    reason: `${BY_HAND} el estado de la entrega de un miembro, T-2410.`,
-  },
-  {
-    path: "src/modules/participation/components/ChallengeCard.tsx",
-    form: "positionConstant",
-    read: 'tList("T-2451")[BOOSTER_INDEX[card.boosterKind]]',
-    reason: `${BY_HAND} el nombre de un booster, T-2451.`,
-  },
-  {
     path: "src/app/app/gh-points/retos/[id]/page.tsx",
     form: "positionConstant",
     read: 'tList("T-2409")[KIND_INDEX[challenge.kind]]',

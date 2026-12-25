@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { fillCopy } from "@/shared/copy/format";
+import { useLiveData } from "@/shared/ui/use-live-data";
 import styles from "./consultas.module.css";
 
 // Las consultas de una asamblea, en vivo por SSE (ADR-179, ADR-180). La misma pieza sirve a la consola
@@ -32,10 +33,6 @@ type Props = {
   big?: boolean;
 };
 
-function votesText(template: string, n: number): string {
-  return template.replace("{n}", String(n));
-}
-
 type ResultsProps = { results: NonNullable<LivePoll["results"]>; votes: string };
 
 function Results({ results, votes }: ResultsProps) {
@@ -48,7 +45,7 @@ function Results({ results, votes }: ResultsProps) {
           <li key={item.option} className={styles.opcion}>
             <span className="flex justify-between gap-3">
               <span>{item.option}</span>
-              <span className="tabular-nums">{votesText(votes, item.votes)}</span>
+              <span className="tabular-nums">{fillCopy(votes, { n: item.votes })}</span>
             </span>
             <span className={styles.barra} aria-hidden="true">
               <span style={{ width: `${share}%` }} />
@@ -113,22 +110,10 @@ export function ConsultasEnVivo({
   member,
   big = false,
 }: Props) {
-  const [polls, setPolls] = useState(initial);
-  useEffect(() => {
-    if (typeof EventSource === "undefined") return;
-    const source = new EventSource(url);
-    source.onmessage = (event) => {
-      try {
-        setPolls(JSON.parse(event.data) as LivePoll[]);
-      } catch {
-        // Un evento mal formado no borra lo que se ve.
-      }
-    };
-    return () => source.close();
-  }, [url]);
-
+  const { statuses, votes, secret, empty } = labels;
+  const polls = useLiveData(url, initial);
   if (polls.length === 0) {
-    return <p className="text-tinta-secundaria">{labels.empty}</p>;
+    return <p className="text-tinta-secundaria">{empty}</p>;
   }
   return (
     <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-live="polite">
@@ -142,13 +127,13 @@ export function ConsultasEnVivo({
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className={styles.pregunta}>{poll.question}</p>
             <span className="etiqueta-corta text-tinta-secundaria">
-              {labels.statuses[poll.status] ?? poll.status} · {votesText(labels.votes, poll.voters)}
+              {statuses[poll.status] ?? poll.status} · {fillCopy(votes, { n: poll.voters })}
             </span>
           </div>
           {poll.results ? (
-            <Results results={poll.results} votes={labels.votes} />
+            <Results results={poll.results} votes={votes} />
           ) : poll.secret ? (
-            <p className="text-secundario text-tinta-secundaria">{labels.secret}</p>
+            <p className="text-secundario text-tinta-secundaria">{secret}</p>
           ) : null}
           {operator && poll.status !== "CLOSED" ? (
             <OperatorForm operator={operator} occasionId={occasionId} poll={poll} />

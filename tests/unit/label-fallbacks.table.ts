@@ -140,6 +140,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/modules/finance/domain/budgets.ts": [2, 0, 0, 0],
   "src/modules/participation/admin.ts": [3, 2, 0, 3],
   "src/modules/participation/components/BadgeUnlock.tsx": [1, 0, 0, 0],
+  "src/modules/participation/components/ChallengeCard.tsx": [5, 0, 0, 0],
   "src/modules/participation/components/ChallengeEditor.tsx": [2, 0, 0, 0],
   "src/modules/participation/components/ConsolaEnVivo.tsx": [3, 0, 0, 2],
   "src/modules/participation/components/Game2048.tsx": [1, 0, 0, 0],

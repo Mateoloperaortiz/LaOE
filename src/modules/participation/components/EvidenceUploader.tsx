@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
+import { t, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
 import { inputClass } from "@/shared/ui/field-class";
 import { XIcon } from "@/shared/ui/icons/XIcon";
-import type { SubmitDenial } from "../gamification-types";
 import {
   type SubmissionProps,
   SubmissionStatus,
@@ -16,20 +15,6 @@ import {
 // Evidencia de una misión (ADR-067): texto acotado y hasta tres imágenes que suben directo al
 // bucket con presign y sin confirmación (`uploadToBucket`, ADR-121). La imagen que se quita de la
 // lista se borra del bucket (ADR-122).
-
-const ERROR_COPY: Record<SubmitDenial, ClientCopyCode> = {
-  DISABLED: "T-2442",
-  NOT_FOUND: "T-2441",
-  NOT_OPEN: "T-2438",
-  NOT_ELIGIBLE: "T-2440",
-  ALREADY: "T-2439",
-  TERM_CLOSED: "T-2443",
-  // El formulario no tiene preguntas: ninguno de sus rechazos pinta el texto de la trivia.
-  // `INCOMPLETE` es de la trivia y acá no llega; el tipo pide todas las razones.
-  INVALID_INPUT: "T-3262",
-  REQUEST_CONFLICT: "T-2444",
-  INCOMPLETE: "T-3262",
-};
 
 interface UploadedFile {
   key: string;
@@ -124,24 +109,14 @@ type Props = SubmissionProps &
     onDiscard: (input: unknown) => Promise<void>;
   };
 
-export function EvidenceUploader({
-  challengeId,
-  onSubmit,
-  textMin,
-  textMax,
-  onDiscard,
-  ...limits
-}: Props) {
-  const inputId = useId();
-  const [text, setText] = useState("");
+/** Las imágenes ya subidas al bucket; `tell` avisa por qué una no entró. */
+function useEvidenceFiles(
+  limits: Limits,
+  onDiscard: Props["onDiscard"],
+  tell: (message: string) => void,
+) {
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [uploading, setUploading] = useState(false);
-  const { ready, pending, message, setMessage, reply, send } = useChallengeSubmission(
-    { challengeId, onSubmit },
-    ERROR_COPY,
-  );
-  const cleanText = text.trim();
-  const textValid = cleanText.length >= textMin && cleanText.length <= textMax;
 
   useEffect(() => {
     return () => {
@@ -150,10 +125,10 @@ export function EvidenceUploader({
   }, [files]);
 
   async function addFile(file: File) {
-    setMessage("");
+    tell("");
     const rejection = rejectionOf(file, files.length, limits);
     if (rejection !== null) {
-      setMessage(rejection);
+      tell(rejection);
       return;
     }
     setUploading(true);
@@ -170,7 +145,7 @@ export function EvidenceUploader({
       ]);
     } catch {
       // Cualquier fallo lleva el texto de la evidencia: lo que diga la casa no se repite acá.
-      setMessage(tList("T-2430")[3]);
+      tell(tList("T-2430")[3]);
     } finally {
       setUploading(false);
     }
@@ -182,6 +157,29 @@ export function EvidenceUploader({
     setFiles((current) => current.filter((file) => file.key !== key));
     void onDiscard({ key }).catch(() => undefined);
   }
+
+  return { files, uploading, addFile, removeFile };
+}
+
+export function EvidenceUploader({
+  challengeId,
+  onSubmit,
+  textMin,
+  textMax,
+  onDiscard,
+  ...limits
+}: Props) {
+  const inputId = useId();
+  const [text, setText] = useState("");
+  const { ready, pending, message, setMessage, reply, send } = useChallengeSubmission(
+    { challengeId, onSubmit },
+    // El formulario no tiene preguntas: ninguno de sus rechazos pinta el texto de la trivia.
+    // `INCOMPLETE` es de la trivia y acá no llega; el tipo pide las dos razones.
+    { INVALID_INPUT: "T-3262", INCOMPLETE: "T-3262" },
+  );
+  const { files, uploading, addFile, removeFile } = useEvidenceFiles(limits, onDiscard, setMessage);
+  const cleanText = text.trim();
+  const textValid = cleanText.length >= textMin && cleanText.length <= textMax;
 
   function submit() {
     if (!ready || uploading) return;

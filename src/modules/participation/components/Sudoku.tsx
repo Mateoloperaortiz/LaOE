@@ -23,7 +23,7 @@ import { GameHeader, GameQuestion, GameRules } from "./GameParts";
 import { prizeLabel } from "./game-copy";
 import { SudokuBoard } from "./SudokuBoard";
 import { clearStoredRun, readStoredRun, writeStoredRun } from "./stored-run";
-import { useGameRequest, useLiveRun } from "./use-game";
+import { useBoardGame } from "./use-game";
 
 // Sudoku de la biblioteca de juegos (ADR-078). El navegador solo conoce las dadas —y la solución si
 // la partida es con ayudas—: sabe cuándo enviar porque una cuadrícula completa, sin repetidos y con
@@ -214,17 +214,12 @@ type Props = {
   onAbandon: (input: AbandonSudokuInput) => Promise<SudokuResult>;
 };
 
-export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
+/** La partida en curso y lo que se puede hacer con ella. */
+function useSudokuGame({ initial, onStart, onFinish, onAbandon }: Props) {
   const router = useRouter();
-  const { message, setMessage, retry, setRetry, sending, pending, ask } =
-    useGameRequest<FinishSudokuInput>("T-2662");
-  const { live, setLive, resuming, setResuming, startRun } = useLiveRun(initial.open, openRun);
+  const board = useBoardGame<FinishSudokuInput, Live, SudokuRunView>(initial, openRun);
+  const { ask, setMessage, live, setLive, setResuming, setDone, setAnnounce } = board;
   const [confirming, setConfirming] = useState(false);
-  const [done, setDone] = useState<SudokuRunView | null>(null);
-  const [choice, setChoice] = useState<Choice>({ difficulty: "EASY", assisted: false });
-  const [announce, setAnnounce] = useState("");
-  const [creditedToday, setCreditedToday] = useState(initial.credited !== null);
-  const onBoard = live !== null && !resuming && !done;
 
   function leave() {
     setLive(null);
@@ -245,22 +240,21 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
   function send(request: FinishSudokuInput) {
     ask(async () => {
       const result = await onFinish(request);
-      setRetry(null);
+      board.setRetry(null);
       if (!result.ok) return fail(result.reason);
       leave();
-      setDone(result.run);
-      if (result.run.points > 0) setCreditedToday(true);
+      board.finishRun(result.run);
       router.refresh();
     }, request);
   }
 
-  function begin() {
+  function begin(choice: Choice) {
     setAnnounce("");
     setDone(null);
     ask(async () => {
       const result = await onStart({ requestId: crypto.randomUUID(), ...choice });
       if (!result.ok) return fail(result.reason);
-      startRun(result.run);
+      board.startRun(result.run);
     });
   }
 
@@ -290,6 +284,16 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
     }
   }
 
+  return { ...board, confirming, setConfirming, send, begin, abandon, store, move };
+}
+
+export function Sudoku(props: Props) {
+  const { initial } = props;
+  const game = useSudokuGame(props);
+  const { live, resuming, done, confirming, pending, retry } = game;
+  const [choice, setChoice] = useState<Choice>({ difficulty: "EASY", assisted: false });
+  const onBoard = live !== null && !resuming && !done;
+
   return (
     <section
       id="sudoku"
@@ -307,9 +311,9 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
           play={live.play}
           paused={confirming}
           locked={pending || retry !== null}
-          onMove={move}
-          onUndo={(play) => store(play, "")}
-          onAnnounce={setAnnounce}
+          onMove={game.move}
+          onUndo={(play) => game.store(play, "")}
+          onAnnounce={game.setAnnounce}
         />
       ) : null}
 
@@ -317,20 +321,20 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
         <Setup
           choice={choice}
           onChoice={setChoice}
-          creditedToday={creditedToday}
+          creditedToday={game.creditedToday}
           submitLabel={pending ? t("T-2688") : done ? t("T-2711") : t("T-2687")}
           pending={pending}
-          onSubmit={begin}
+          onSubmit={() => game.begin(choice)}
         />
       ) : null}
 
       <output aria-live="polite" className="block min-h-6 text-sm font-semibold">
-        {sending ? t("T-2707") : message || announce}
+        {game.sending ? t("T-2707") : game.message || game.announce}
       </output>
 
       <div className="flex flex-wrap gap-2">
         {retry ? (
-          <button type="button" onClick={() => send(retry)} className="boton-primario">
+          <button type="button" onClick={() => game.send(retry)} className="boton-primario">
             {t("T-2663")}
           </button>
         ) : null}
@@ -340,16 +344,16 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
               dificultad: difficultyName(live.run.difficulty),
               modo: modeName(live.run.assisted),
             })}
-            primary={{ label: t("T-2692"), onClick: () => setResuming(false) }}
-            secondary={{ label: t("T-2693"), onClick: abandon, disabled: pending }}
+            primary={{ label: t("T-2692"), onClick: () => game.setResuming(false) }}
+            secondary={{ label: t("T-2693"), onClick: game.abandon, disabled: pending }}
           />
         ) : null}
         {onBoard && (confirming || !retry) ? (
           <Abandon
             confirming={confirming}
-            onConfirming={setConfirming}
+            onConfirming={game.setConfirming}
             pending={pending}
-            onAbandon={abandon}
+            onAbandon={game.abandon}
           />
         ) : null}
       </div>

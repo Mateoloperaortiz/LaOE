@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { isStandalone } from "@/shared/ui/is-standalone";
 import { DoneNotice } from "@/shared/ui/Notice";
 import {
   activateSubscription,
@@ -9,7 +10,6 @@ import {
   forgetSubscription,
   isIos,
   isPushSupported,
-  isStandalone,
   registerServiceWorker,
   vapidKeyToBytes,
 } from "./push-client";

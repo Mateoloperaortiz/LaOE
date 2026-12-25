@@ -81,35 +81,31 @@ function StateTitle({
   return <Tag className={Tag === "h1" ? "titulo-pantalla" : "titulo-tarjeta"}>{children}</Tag>;
 }
 
-const TILE = {
-  neutral: "bg-relleno text-tinta-secundaria",
-  exito: "bg-exito-fondo text-exito",
-} as const;
-
-/** Vacío: qué no hay, por qué está bien o qué hacer, y a lo sumo una acción. */
-export function EmptyState({
-  icon,
-  tone = "neutral",
-  title,
-  titleAs,
-  description,
-  action,
-  className = "",
-}: {
-  icon?: ReactNode;
-  tone?: keyof typeof TILE;
+type StateProps = {
   title: ReactNode;
   titleAs?: TitleTag;
   description?: ReactNode;
   action?: ReactNode;
   className?: string;
-}) {
+};
+
+/** El cuerpo de un estado; `tile` pinta el círculo del icono. */
+function StateBlock({
+  role,
+  icon,
+  tile,
+  title,
+  titleAs,
+  description,
+  action,
+  className = "",
+}: StateProps & { role?: "alert"; icon: ReactNode; tile: string }) {
   return (
-    <div className={`flex flex-col items-start gap-2 py-6 ${className}`.trim()}>
+    <div role={role} className={`flex flex-col items-start gap-2 py-6 ${className}`.trim()}>
       {icon ? (
         <span
           aria-hidden="true"
-          className={`mb-1 flex size-10 items-center justify-center rounded-full ${TILE[tone]}`}
+          className={`mb-1 flex size-10 items-center justify-center rounded-full ${tile}`}
         >
           {icon}
         </span>
@@ -123,36 +119,31 @@ export function EmptyState({
   );
 }
 
+const TILE = {
+  neutral: "bg-relleno text-tinta-secundaria",
+  exito: "bg-exito-fondo text-exito",
+} as const;
+
+/** Vacío: qué no hay, por qué está bien o qué hacer, y a lo sumo una acción. */
+export function EmptyState({
+  icon,
+  tone = "neutral",
+  ...state
+}: StateProps & { icon?: ReactNode; tone?: keyof typeof TILE }) {
+  return <StateBlock icon={icon} tile={TILE[tone]} {...state} />;
+}
+
 /**
  * Error al cargar: qué pasó y qué hacer, con su icono además del color, y la acción de reintentar que
  * pasa quien lo usa. Se anuncia como alerta, porque aparece después de un intento.
  */
-export function ErrorState({
-  title,
-  titleAs,
-  description,
-  action,
-  className = "",
-}: {
-  title: ReactNode;
-  titleAs?: TitleTag;
-  description?: ReactNode;
-  action?: ReactNode;
-  className?: string;
-}) {
+export function ErrorState(state: StateProps) {
   return (
-    <div role="alert" className={`flex flex-col items-start gap-2 py-6 ${className}`.trim()}>
-      <span
-        aria-hidden="true"
-        className="mb-1 flex size-10 items-center justify-center rounded-full bg-error-fondo text-error"
-      >
-        <AlertCircleIcon size={20} />
-      </span>
-      <StateTitle as={titleAs}>{title}</StateTitle>
-      {description ? (
-        <p className="max-w-prose text-secundario text-tinta-secundaria">{description}</p>
-      ) : null}
-      {action ? <div className="mt-2">{action}</div> : null}
-    </div>
+    <StateBlock
+      role="alert"
+      icon={<AlertCircleIcon size={20} />}
+      tile="bg-error-fondo text-error"
+      {...state}
+    />
   );
 }

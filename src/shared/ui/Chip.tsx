@@ -5,6 +5,12 @@ import type { ButtonHTMLAttributes } from "react";
 
 type Area = "mi-oe" | "operacion";
 
+type ChipStyle = {
+  selected?: boolean;
+  area?: Area | undefined;
+  className?: string | undefined;
+};
+
 const BASE =
   "inline-flex items-center justify-center gap-1.5 rounded-full font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -23,11 +29,7 @@ export function chipClass({
   selected = false,
   area = "mi-oe",
   className = "",
-}: {
-  selected?: boolean;
-  area?: Area;
-  className?: string;
-} = {}): string {
+}: ChipStyle = {}): string {
   return `${BASE} ${SIZE[area]} ${selected ? SELECTED : IDLE} ${className}`.trim();
 }
 
@@ -37,19 +39,12 @@ export function Chip({
   className,
   type = "button",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
-  selected?: boolean;
-  area?: Area;
-}) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & ChipStyle) {
   return (
     <button
       type={type}
       aria-pressed={selected}
-      className={chipClass({
-        selected,
-        ...(area ? { area } : {}),
-        ...(className ? { className } : {}),
-      })}
+      className={chipClass({ selected, area, className })}
       {...props}
     />
   );

@@ -176,13 +176,14 @@ function Outcome({ state }: { state: ScanState }) {
   }
 }
 
-export function LectorCarnet({ labels, onScan, offlineKey }: Props) {
+/** La cámara, la foto y el envío de lo leído. */
+function useCardReader({ labels, onScan, offlineKey }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [camera] = useState(() => createCamera<MediaStream>());
   const [startOnce] = useState(createStartGate);
   const queue = useScanSubmission({ onScan, offlineKey, messages: labels });
-  const { state, setState } = queue;
+  const { setState } = queue;
 
   // Salir de la pantalla detiene el lector, como «Detener» (ADR-127).
   useEffect(() => camera.stop, [camera]);
@@ -246,6 +247,23 @@ export function LectorCarnet({ labels, onScan, offlineKey }: Props) {
     else setState(photo);
   }
 
+  return {
+    queue,
+    video,
+    canvas,
+    fromFile,
+    start: () => void startOnce(start, camera.stop),
+    stop() {
+      camera.stop();
+      setState({ kind: "idle" });
+    },
+  };
+}
+
+export function LectorCarnet(props: Props) {
+  const { labels } = props;
+  const { queue, video, canvas, fromFile, start, stop } = useCardReader(props);
+  const { state } = queue;
   return (
     <div className="flex flex-col gap-4">
       <QueueBanner
@@ -261,21 +279,14 @@ export function LectorCarnet({ labels, onScan, offlineKey }: Props) {
       />
       <div className="flex flex-wrap gap-3">
         {state.kind === "scanning" ? (
-          <button
-            type="button"
-            className="boton-secundario"
-            onClick={() => {
-              camera.stop();
-              setState({ kind: "idle" });
-            }}
-          >
+          <button type="button" className="boton-secundario" onClick={stop}>
             {labels.stop}
           </button>
         ) : (
           <button
             type="button"
             className="boton-calido"
-            onClick={() => void startOnce(start, camera.stop)}
+            onClick={start}
             disabled={state.kind === "busy"}
           >
             {labels.scan}
