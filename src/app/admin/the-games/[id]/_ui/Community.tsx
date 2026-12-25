@@ -7,6 +7,7 @@ import {
   type TeamRow,
 } from "@/modules/competition";
 import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
+import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import {
@@ -53,7 +54,7 @@ export function Anuncios({
           label=""
           name="level"
           aria-label={levels.INFO}
-          options={ANNOUNCEMENT_LEVELS.map((level) => ({ value: level, label: levels[level] }))}
+          options={optionsOf(ANNOUNCEMENT_LEVELS, levels)}
         />
         <Submit variant="primario">{t("T-2861")}</Submit>
       </OperationForm>

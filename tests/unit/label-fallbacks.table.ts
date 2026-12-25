@@ -75,7 +75,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/admin/presupuestos/[id]/_ui/Decisions.tsx": [1, 0, 0, 0],
   "src/app/admin/sistema/importaciones/page.tsx": [1, 0, 0, 0],
   "src/app/admin/solicitudes/page.tsx": [0, 0, 0, 2],
-  "src/app/admin/the-games/[id]/_ui/Community.tsx": [2, 0, 0, 1],
+  "src/app/admin/the-games/[id]/_ui/Community.tsx": [2, 0, 0, 0],
   "src/app/admin/the-games/[id]/_ui/Extras.tsx": [0, 2, 0, 0],
   "src/app/admin/the-games/[id]/_ui/Judge.tsx": [1, 0, 0, 0],
   "src/app/admin/the-games/[id]/_ui/Powers.tsx": [1, 0, 0, 1],

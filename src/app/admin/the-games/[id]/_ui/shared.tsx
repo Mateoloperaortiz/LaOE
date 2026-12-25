@@ -22,7 +22,7 @@ export function OperationForm({
   operation,
   children,
   className,
-  hidden = {},
+  hidden,
 }: {
   context: PanelContext;
   operation: OperationName;
@@ -33,9 +33,13 @@ export function OperationForm({
   return (
     <ActionForm action={competitionAction} className={className}>
       <HiddenFields
-        values={{ competitionId: context.competitionId, area: context.area, operation }}
+        values={{
+          competitionId: context.competitionId,
+          area: context.area,
+          operation,
+          ...hidden,
+        }}
       />
-      <HiddenFields values={hidden} />
       {children}
     </ActionForm>
   );

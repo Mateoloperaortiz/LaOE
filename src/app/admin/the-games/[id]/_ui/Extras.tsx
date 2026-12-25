@@ -17,6 +17,7 @@ import { HeadCells } from "../../../_kit/table";
 import { importJuryAction } from "../actions";
 import {
   activeTeams,
+  formatPoints,
   OperationForm,
   type PanelContext,
   RemoveSubmit,
@@ -146,7 +147,7 @@ function JuryRankingRow({
         {team ? `${team.number} ${team.name}` : ""}
         {podium !== undefined ? (
           <span className="ml-1 block text-xs font-semibold">
-            {t("T-3177", { puntos: podium.toLocaleString("es-CO") })}
+            {t("T-3177", { puntos: formatPoints(podium) })}
           </span>
         ) : null}
       </th>

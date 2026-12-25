@@ -1,4 +1,4 @@
-import { SelectField } from "@/app/admin/_kit/fields";
+import { namedOptions, SelectField } from "@/app/admin/_kit/fields";
 import {
   type BaseRow,
   type MatchupView,
@@ -208,6 +208,22 @@ function DayRotations({
 
 type ScheduleProblem = ScheduleReport["errors"][number];
 
+function ProblemList({
+  problems,
+  describe,
+}: {
+  problems: ScheduleProblem[];
+  describe: (problem: ScheduleProblem) => string;
+}) {
+  return (
+    <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+      {problems.map((problem) => (
+        <li key={JSON.stringify(problem)}>{describe(problem)}</li>
+      ))}
+    </ul>
+  );
+}
+
 /** Los errores y las advertencias del calendario, con los nombres de los equipos y las bases. */
 function ScheduleProblems({
   report,
@@ -236,23 +252,20 @@ function ScheduleProblems({
     ].filter(Boolean);
     return `${label}: ${parts.join(" · ")}`;
   };
-  const list = (issues: ScheduleProblem[]) => (
-    <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
-      {issues.map((issue) => (
-        <li key={JSON.stringify(issue)}>{describe(issue)}</li>
-      ))}
-    </ul>
-  );
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-titulo-md">{errores}</h3>
-      {report.errors.length === 0 ? <p>{t("T-2843")}</p> : list(report.errors)}
+      {report.errors.length === 0 ? (
+        <p>{t("T-2843")}</p>
+      ) : (
+        <ProblemList problems={report.errors} describe={describe} />
+      )}
       {report.warnings.length > 0 ? (
         <details>
           <summary className="cursor-pointer font-semibold">
             {advertencias} ({report.warnings.length})
           </summary>
-          {list(report.warnings.slice(0, 200))}
+          <ProblemList problems={report.warnings.slice(0, 200)} describe={describe} />
         </details>
       ) : null}
     </div>
@@ -399,7 +412,7 @@ function MatchupEditor({
           label={base}
           name="baseId"
           blank="—"
-          options={dayBases.map((item) => ({ value: item.id, label: item.name }))}
+          options={namedOptions(dayBases)}
         />
         {(["teamAId", "teamBId"] as const).map((name, index) => (
           <SelectField
