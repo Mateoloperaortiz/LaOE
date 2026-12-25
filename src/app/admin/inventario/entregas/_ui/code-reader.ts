@@ -27,11 +27,14 @@ async function nativeDetector(): Promise<NativeDetector | null> {
   }
 }
 
-/** Prepara la lectura del video, que devuelve cómo detenerla. */
-async function loadDecoder(): Promise<(video: HTMLVideoElement, onRead: OnRead) => () => void> {
+/** Prepara el lector, que arranca el video, empieza a leer y devuelve cómo detener la lectura. */
+async function loadDecoder(): Promise<
+  (video: HTMLVideoElement, onRead: OnRead) => Promise<() => void>
+> {
   const detector = await nativeDetector();
   if (detector) {
-    return (video, onRead) => {
+    return async (video, onRead) => {
+      await video.play();
       const timer = window.setInterval(async () => {
         if (video.readyState < 2) return;
         try {
@@ -48,15 +51,19 @@ async function loadDecoder(): Promise<(video: HTMLVideoElement, onRead: OnRead) 
     delayBetweenScanAttempts: 250,
     delayBetweenScanSuccess: 1200,
   });
-  return (video, onRead) =>
-    reader.scan(video, (result) => {
+  return async (video, onRead) => {
+    // ZXing arranca el video por su cuenta: si el primer intento falla, espera a que cargue y repite.
+    const controls = await reader.decodeFromVideoElement(video, (result) => {
       if (result) onRead(result.getText());
-    }).stop;
+    });
+    return controls.stop;
+  };
 }
 
 /**
  * Abre la cámara trasera en `video` y llama a `onRead` con cada código. `signal` la apaga, también si
- * todavía espera el permiso (como ADR-127 regla 5 en el lector del carnet).
+ * todavía espera el permiso (como ADR-127 regla 5 en el lector del carnet); si esto falla, quien
+ * llama la aborta.
  */
 export async function openReader(
   video: HTMLVideoElement,
@@ -74,12 +81,11 @@ export async function openReader(
   signal.addEventListener("abort", turnOff);
   video.srcObject = stream;
   try {
-    await video.play();
+    const stopReading = await decode(video, onRead);
+    if (signal.aborted) stopReading();
+    else signal.addEventListener("abort", stopReading);
   } catch (error) {
-    // Apagarla mientras el video arranca también rechaza `play`, y eso no es un fallo.
-    if (signal.aborted) return;
-    turnOff();
-    throw error;
+    // Apagarla mientras el video arranca también lo hace fallar, y eso no es un error.
+    if (!signal.aborted) throw error;
   }
-  if (!signal.aborted) signal.addEventListener("abort", decode(video, onRead));
 }
