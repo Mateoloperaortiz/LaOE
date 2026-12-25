@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { requireStepUp } from "@/app/_lib/actor";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { type Actor, requireAdminActor } from "@/modules/identity";
 import {
   committeeRolesLabel,
@@ -18,11 +19,9 @@ import { RosterUploader } from "@/modules/people/components/RosterUploader";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia, Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { TableHead } from "../../_kit/table";
 import { applyAction, discardAction, remapAction } from "./actions";
@@ -46,38 +45,38 @@ function columnLabel(column: RosterColumn): string {
 
 function Mapeo({ preview }: { preview: RosterPreview }) {
   return (
-    <ActionForm action={remapAction} className="flex flex-col gap-4">
-      <AdminFormBody>
-        <input type="hidden" name="jobId" value={preview.jobId} />
-        <input type="hidden" name="columns" value={preview.headers.length} />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {preview.headers.map((header, index) => {
-            const id = `col_${index}`;
-            return (
-              <div key={id} className="flex flex-col gap-1">
-                <label htmlFor={id} className="eyebrow text-xs">
-                  {t("T-480", { cabecera: header })}
-                </label>
-                <select
-                  id={id}
-                  name={id}
-                  defaultValue={preview.mapping[index] ?? ""}
-                  className={inputClass}
-                >
-                  <option value="">{t("T-481")}</option>
-                  {ROSTER_COLUMNS.map((column) => (
-                    <option key={column} value={column}>
-                      {columnLabel(column)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            );
-          })}
-        </div>
-        <AdminSubmitButton className="boton-primario self-start">{t("T-1475")}</AdminSubmitButton>
-      </AdminFormBody>
-    </ActionForm>
+    <RecordForm
+      action={remapAction}
+      hidden={{ jobId: preview.jobId, columns: String(preview.headers.length) }}
+      className="flex flex-col gap-4"
+    >
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {preview.headers.map((header, index) => {
+          const id = `col_${index}`;
+          return (
+            <div key={id} className="flex flex-col gap-1">
+              <label htmlFor={id} className="eyebrow text-xs">
+                {t("T-480", { cabecera: header })}
+              </label>
+              <select
+                id={id}
+                name={id}
+                defaultValue={preview.mapping[index] ?? ""}
+                className={inputClass}
+              >
+                <option value="">{t("T-481")}</option>
+                {ROSTER_COLUMNS.map((column) => (
+                  <option key={column} value={column}>
+                    {columnLabel(column)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          );
+        })}
+      </div>
+      <AdminSubmitButton className="boton-primario self-start">{t("T-1475")}</AdminSubmitButton>
+    </RecordForm>
   );
 }
 
@@ -224,12 +223,9 @@ function Revision({ preview }: { preview: RosterPreview }) {
         <Link href={jobHref(preview.jobId, "columnas")} className="boton-secundario">
           {t("T-1477")}
         </Link>
-        <ActionForm action={discardAction}>
-          <AdminFormBody>
-            <input type="hidden" name="jobId" value={preview.jobId} />
-            <AdminSubmitButton className="boton-secundario">{tList("T-479")[3]}</AdminSubmitButton>
-          </AdminFormBody>
-        </ActionForm>
+        <RecordForm action={discardAction} hidden={{ jobId: preview.jobId }}>
+          <AdminSubmitButton className="boton-secundario">{tList("T-479")[3]}</AdminSubmitButton>
+        </RecordForm>
       </div>
     </div>
   );
@@ -250,53 +246,52 @@ function Confirmacion({
     <div className="flex flex-col gap-5">
       <Resumen preview={preview} />
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-1479")}</p>
-      <ActionForm action={applyAction} className="flex flex-col gap-4">
-        <AdminFormBody>
-          <input
-            type="hidden"
-            name="proposalVersion"
-            value={proposalSelectionVersion(preview.proposals)}
-          />
-          <input type="hidden" name="jobId" value={preview.jobId} />
-          {preview.proposals.length > 0 ? (
-            <fieldset className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde p-4">
-              <legend className="eyebrow px-1 text-xs">{t("T-484")}</legend>
-              {preview.proposals.map((proposal, index) => {
-                const id = `proposal-${proposal.email}-${proposal.committeeId}`;
-                return (
-                  <label key={id} htmlFor={id} className="flex items-center gap-3 text-sm">
-                    <input
-                      id={id}
-                      type="checkbox"
-                      name="proposal"
-                      value={String(index)}
-                      defaultChecked={selectedIndexes.includes(index)}
-                      className="size-5 accent-oe-navy"
-                    />
-                    <span>
-                      {proposal.personName} ·{" "}
-                      {t("T-370", {
-                        cargo: proposal.coDirector ? t("T-2144", { cargo: "General" }) : "General",
-                        comité: proposal.committeeName,
-                      })}
-                    </span>
-                  </label>
-                );
-              })}
-            </fieldset>
-          ) : null}
-          <div className="flex flex-wrap gap-3">
-            {canApply ? (
-              <AdminSubmitButton className="boton-primario" disabled={!policyReady}>
-                {aplicar}
-              </AdminSubmitButton>
-            ) : null}
-            <AdminSubmitButton formAction={discardAction} className="boton-secundario">
-              {descartar}
+      <RecordForm
+        action={applyAction}
+        hidden={{
+          proposalVersion: proposalSelectionVersion(preview.proposals),
+          jobId: preview.jobId,
+        }}
+        className="flex flex-col gap-4"
+      >
+        {preview.proposals.length > 0 ? (
+          <fieldset className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde p-4">
+            <legend className="eyebrow px-1 text-xs">{t("T-484")}</legend>
+            {preview.proposals.map((proposal, index) => {
+              const id = `proposal-${proposal.email}-${proposal.committeeId}`;
+              return (
+                <label key={id} htmlFor={id} className="flex items-center gap-3 text-sm">
+                  <input
+                    id={id}
+                    type="checkbox"
+                    name="proposal"
+                    value={String(index)}
+                    defaultChecked={selectedIndexes.includes(index)}
+                    className="size-5 accent-oe-navy"
+                  />
+                  <span>
+                    {proposal.personName} ·{" "}
+                    {t("T-370", {
+                      cargo: proposal.coDirector ? t("T-2144", { cargo: "General" }) : "General",
+                      comité: proposal.committeeName,
+                    })}
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+        ) : null}
+        <div className="flex flex-wrap gap-3">
+          {canApply ? (
+            <AdminSubmitButton className="boton-primario" disabled={!policyReady}>
+              {aplicar}
             </AdminSubmitButton>
-          </div>
-        </AdminFormBody>
-      </ActionForm>
+          ) : null}
+          <AdminSubmitButton formAction={discardAction} className="boton-secundario">
+            {descartar}
+          </AdminSubmitButton>
+        </div>
+      </RecordForm>
       <Link href={jobHref(preview.jobId, "revision")} className="self-start text-sm underline">
         {t("T-1478")}
       </Link>

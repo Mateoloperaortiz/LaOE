@@ -1,3 +1,4 @@
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import {
   type MyMembershipView,
   type Person360,
@@ -6,10 +7,8 @@ import {
 } from "@/modules/people";
 import { RoleHistoryList } from "@/modules/people/components/RoleHistoryList";
 import { Bloque } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { removeAppointmentAction } from "../actions";
 import { PanelLink } from "./PanelLink";
 import { liveMembership, personHref } from "./person";
@@ -23,19 +22,18 @@ export function Cargos({ data, my }: { data: Person360; my: MyMembershipView }) 
   const [add, remove] = tList("T-447");
   const actions = (entry: RoleHistoryEntry) =>
     entry.appointmentId ? (
-      <ActionForm action={removeAppointmentAction}>
-        <AdminFormBody>
-          <input type="hidden" name="personId" value={data.person.id} />
-          <input type="hidden" name="appointmentId" value={entry.appointmentId} />
-          <AdminSubmitButton
-            type="submit"
-            className="boton-secundario min-h-9 px-3 py-1 text-xs"
-            aria-label={`${remove}: ${entry.label} · ${entry.scope} · ${entry.termCode}`}
-          >
-            {remove}
-          </AdminSubmitButton>
-        </AdminFormBody>
-      </ActionForm>
+      <RecordForm
+        action={removeAppointmentAction}
+        hidden={{ personId: data.person.id, appointmentId: entry.appointmentId }}
+      >
+        <AdminSubmitButton
+          type="submit"
+          className="boton-secundario min-h-9 px-3 py-1 text-xs"
+          aria-label={`${remove}: ${entry.label} · ${entry.scope} · ${entry.termCode}`}
+        >
+          {remove}
+        </AdminSubmitButton>
+      </RecordForm>
     ) : null;
   return (
     <>

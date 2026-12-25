@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { listEditionsByCommittee } from "@/modules/events";
 import {
   approvalStatusLabel,
@@ -9,12 +10,10 @@ import {
 } from "@/modules/finance";
 import type { InternalCommittee } from "@/modules/people";
 import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { RiesgoBadge } from "../../../_kit/aval";
 import { SelectField, TextAreaField, TextField } from "../../../_kit/fields";
@@ -50,28 +49,28 @@ export async function EventApprovals({
           ))}
         </ul>
       )}
-      <ActionForm action={requestApprovalAction} className="flex max-w-xl flex-col gap-3">
-        <AdminFormBody>
-          <input type="hidden" name="slug" value={committee.slug} />
-          <input type="hidden" name="budgetId" value={budgetId} />
-          <EventFields prefix="aval">
-            <SelectField
-              id="aval-editionId"
-              label={edicion}
-              name="editionId"
-              defaultValue=""
-              blank="—"
-              options={editions.map((item) => ({
-                value: item.id,
-                label: `${item.eventName} · ${item.name}`,
-              }))}
-            />
-          </EventFields>
-          <AdminSubmitButton type="submit" className="boton-secundario self-start">
-            {pedir}
-          </AdminSubmitButton>
-        </AdminFormBody>
-      </ActionForm>
+      <RecordForm
+        action={requestApprovalAction}
+        hidden={{ slug: committee.slug, budgetId }}
+        className="flex max-w-xl flex-col gap-3"
+      >
+        <EventFields prefix="aval">
+          <SelectField
+            id="aval-editionId"
+            label={edicion}
+            name="editionId"
+            defaultValue=""
+            blank="—"
+            options={editions.map((item) => ({
+              value: item.id,
+              label: `${item.eventName} · ${item.name}`,
+            }))}
+          />
+        </EventFields>
+        <AdminSubmitButton type="submit" className="boton-secundario self-start">
+          {pedir}
+        </AdminSubmitButton>
+      </RecordForm>
     </section>
   );
 }
@@ -109,16 +108,16 @@ async function Correction({ slug, item }: { slug: string; item: EventApprovalLis
       {note ? <p className="m-0 whitespace-pre-line">{note}</p> : null}
       <details>
         <summary className="cursor-pointer font-semibold">{corregir}</summary>
-        <ActionForm action={resubmitApprovalAction} className="mt-3 flex max-w-xl flex-col gap-3">
-          <AdminFormBody>
-            <input type="hidden" name="slug" value={slug} />
-            <input type="hidden" name="approvalId" value={item.id} />
-            <EventFields prefix={`version-${item.id}`} item={item} />
-            <AdminSubmitButton type="submit" className="boton-secundario self-start">
-              {enviar}
-            </AdminSubmitButton>
-          </AdminFormBody>
-        </ActionForm>
+        <RecordForm
+          action={resubmitApprovalAction}
+          hidden={{ slug, approvalId: item.id }}
+          className="mt-3 flex max-w-xl flex-col gap-3"
+        >
+          <EventFields prefix={`version-${item.id}`} item={item} />
+          <AdminSubmitButton type="submit" className="boton-secundario self-start">
+            {enviar}
+          </AdminSubmitButton>
+        </RecordForm>
       </details>
     </div>
   );

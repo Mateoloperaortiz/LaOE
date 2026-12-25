@@ -1,20 +1,15 @@
 import type { RequestView } from "@/modules/crm";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
-import { HiddenFields } from "@/shared/ui/HiddenFields";
-import { RecordButton } from "../../../../_kit/RecordForm";
+import { RecordButton, RecordForm } from "../../../../_kit/RecordForm";
+import { Section } from "../../../../_kit/Section";
 import { decideExcuseAction } from "../actions";
 
 /** Las excusas por decidir de las ocasiones del comité. */
 export function Excuses({ slug, excuses }: { slug: string; excuses: RequestView[] }) {
   return (
-    <section aria-labelledby="excusas" className="flex flex-col gap-3">
-      <h2 id="excusas" className="text-display-md">
-        {t("T-2225")}
-      </h2>
+    <Section id="excusas" title={t("T-2225")}>
       {excuses.length === 0 ? (
         <p className="text-sm text-tinta-suave">{t("T-2226")}</p>
       ) : (
@@ -24,7 +19,7 @@ export function Excuses({ slug, excuses }: { slug: string; excuses: RequestView[
           ))}
         </ul>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -53,18 +48,19 @@ function Excuse({ slug, excuse }: { slug: string; excuse: RequestView }) {
         >
           {approve}
         </RecordButton>
-        <ActionForm action={decideExcuseAction} className="flex flex-wrap items-end gap-2">
-          <AdminFormBody>
-            <HiddenFields values={{ ...fields, decision: "REJECTED" }} />
-            <label className="flex flex-col gap-1 text-sm" htmlFor={reasonId}>
-              {t("T-1002")}
-              <input id={reasonId} name="reason" type="text" className={inputClass} />
-            </label>
-            <AdminSubmitButton type="submit" className="boton-secundario">
-              {reject}
-            </AdminSubmitButton>
-          </AdminFormBody>
-        </ActionForm>
+        <RecordForm
+          action={decideExcuseAction}
+          hidden={{ ...fields, decision: "REJECTED" }}
+          className="flex flex-wrap items-end gap-2"
+        >
+          <label className="flex flex-col gap-1 text-sm" htmlFor={reasonId}>
+            {t("T-1002")}
+            <input id={reasonId} name="reason" type="text" className={inputClass} />
+          </label>
+          <AdminSubmitButton type="submit" className="boton-secundario">
+            {reject}
+          </AdminSubmitButton>
+        </RecordForm>
       </div>
     </li>
   );

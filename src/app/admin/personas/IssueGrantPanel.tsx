@@ -4,6 +4,7 @@ import { useState } from "react";
 import { t } from "@/shared/copy/client";
 import { APP_TIME_ZONE } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { issueGrantAction } from "./acceso-actions";
 import { type IssueGrantState, initialIssueGrantState, issueGrantRejected } from "./acceso-state";
@@ -60,8 +61,7 @@ export function IssueGrantPanel({ personId, returnTo }: { personId: string; retu
   return (
     <div className="flex flex-col gap-4">
       <ActionForm action={action} className="flex flex-wrap items-end gap-3">
-        <input type="hidden" name="personId" value={personId} />
-        <input type="hidden" name="returnTo" value={returnTo} />
+        <HiddenFields values={{ personId, returnTo }} />
         <div className="flex flex-col gap-2">
           <label htmlFor={`kind-${personId}`} className="eyebrow">
             {t("T-2119")}

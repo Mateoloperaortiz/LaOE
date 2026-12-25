@@ -13,6 +13,7 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { LabeledField } from "../../../_kit/fields";
 import { addMemberAction, requestRemovalAction, setRolesAction } from "../actions";
@@ -102,8 +103,7 @@ export async function AddPanel({
           action={`/admin/comites/${slug}`}
           className="flex flex-col gap-3"
         >
-          <input type="hidden" name="area" value={area} />
-          <input type="hidden" name="accion" value="agregar" />
+          <HiddenFields values={{ area, accion: "agregar" }} />
           <LabeledField label={t("T-2148")}>
             <input
               name="q"
@@ -159,9 +159,7 @@ function AddForm({
 }) {
   return (
     <ActionForm action={addMemberAction} className="flex flex-col gap-3">
-      <input type="hidden" name="slug" value={slug} />
-      <input type="hidden" name="personId" value={candidate.id} />
-      <input type="hidden" name="q" value={q} />
+      <HiddenFields values={{ slug, personId: candidate.id, q }} />
       {roles ? (
         <RoleBoxes prefix={`agregar-${candidate.id}`} roles={roles} current={[]} canDirect />
       ) : null}

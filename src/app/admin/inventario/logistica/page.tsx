@@ -7,6 +7,7 @@ import { APP_TIME_ZONE, dateKeyIn, todayKey } from "@/shared/lib/dates";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Field, Select } from "@/shared/ui/Field";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { EmptyState } from "@/shared/ui/States";
 import { Surface } from "@/shared/ui/Surface";
 import { WorkTable } from "@/shared/ui/WorkTable";
@@ -85,9 +86,9 @@ function GrantForm({ source, personName }: { source: Source; personName: string 
   const label = t(source.granted ? "T-4345" : "T-4344");
   return (
     <form action={grantAction}>
-      <input type="hidden" name="sourceKind" value={source.kind} />
-      <input type="hidden" name="sourceId" value={source.id} />
-      <input type="hidden" name="enabled" value={String(!source.granted)} />
+      <HiddenFields
+        values={{ sourceKind: source.kind, sourceId: source.id, enabled: String(!source.granted) }}
+      />
       <Button
         type="submit"
         variant={source.granted ? "secundaria" : "principal"}

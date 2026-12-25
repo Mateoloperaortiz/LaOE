@@ -6,6 +6,7 @@ import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { DetailPanel } from "@/shared/ui/DetailPanel";
 import { Field, TextInput } from "@/shared/ui/Field";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { reservationTone, statusLabel } from "../../_ui/estado";
 import { ReasonField, UnitCheckboxes } from "../../_ui/fields";
 import { INVENTORY_PATHS } from "../../_ui/tabs";
@@ -73,10 +74,9 @@ function WriteOffForm({
 }) {
   return (
     <form action={writeOffAction} className="flex flex-col gap-3">
-      <input type="hidden" name="reservationId" value={reservationId} />
-      <input type="hidden" name="requestId" value={randomUUID()} />
-      <input type="hidden" name="lineId" value={line.id} />
-      <input type="hidden" name="mode" value={line.mode} />
+      <HiddenFields
+        values={{ reservationId, requestId: randomUUID(), lineId: line.id, mode: line.mode }}
+      />
       <fieldset className="flex flex-col gap-1">
         <legend className="mb-1 font-semibold">
           {t("T-4401")} · {line.itemName}

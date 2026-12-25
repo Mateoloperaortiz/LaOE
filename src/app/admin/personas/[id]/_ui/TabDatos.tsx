@@ -1,13 +1,12 @@
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { formatBirthDate, type Person360 } from "@/modules/people";
 import { getConfig } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { Bloque, Dato } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { addBusinessDays, formatDate } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { consentAction } from "../actions";
 import { PanelLink } from "./PanelLink";
@@ -103,20 +102,18 @@ function Consent({
           <Insignia fondo="paper">{t("T-412")}</Insignia>
         )}
         {person.anonymizedAt ? null : (
-          <ActionForm action={consentAction}>
-            <AdminFormBody>
-              <input type="hidden" name="personId" value={person.id} />
-              <input type="hidden" name="purpose" value={purpose} />
-              <input type="hidden" name="intent" value={live ? "revoke" : "grant"} />
-              <AdminSubmitButton
-                type="submit"
-                className="boton-secundario min-h-8 px-3 py-1 text-xs"
-                disabled={!live && !policyReady}
-              >
-                {live ? retirar : registrar}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
+          <RecordForm
+            action={consentAction}
+            hidden={{ personId: person.id, purpose, intent: live ? "revoke" : "grant" }}
+          >
+            <AdminSubmitButton
+              type="submit"
+              className="boton-secundario min-h-8 px-3 py-1 text-xs"
+              disabled={!live && !policyReady}
+            >
+              {live ? retirar : registrar}
+            </AdminSubmitButton>
+          </RecordForm>
         )}
       </div>
     </li>

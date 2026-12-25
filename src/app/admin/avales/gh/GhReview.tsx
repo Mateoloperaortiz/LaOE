@@ -5,6 +5,7 @@ import type { GhReviewRubric } from "@/modules/people";
 import { t } from "@/shared/copy/client";
 import { Button } from "@/shared/ui/Button";
 import { Field, Select, TextArea } from "@/shared/ui/Field";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { saveGhRubricAction } from "./actions";
 import { type GhReviewFields, readReviewReply, reviewPacket } from "./packet";
 
@@ -56,8 +57,7 @@ export function GhReview({ rubric, fields }: Props) {
         )}
         {editing ? (
           <form method="post" className="flex flex-col gap-3" onSubmit={save}>
-            <input type="hidden" name="kind" value={rubric.kind} />
-            <input type="hidden" name="revision" value={rubric.revision} />
+            <HiddenFields values={{ kind: rubric.kind, revision: String(rubric.revision) }} />
             <Field id="gh-rubrica" label={name} help={t("T-5766")} error={error}>
               <TextArea
                 id="gh-rubrica"

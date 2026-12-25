@@ -12,6 +12,7 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { LabeledField } from "../../../_kit/fields";
 import {
@@ -103,8 +104,7 @@ function Pieces({ slug, areaPath, pieces }: { slug: string; areaPath: string; pi
               <CreativeDetails piece={piece} />
               {piece.status === "APPROVED" && !piece.publishedAt && (
                 <ActionForm action={publishCreativeAction}>
-                  <input type="hidden" name="slug" value={slug} />
-                  <input type="hidden" name="pieceId" value={piece.id} />
+                  <HiddenFields values={{ slug, pieceId: piece.id }} />
                   <AdminSubmitButton type="submit" className="boton-secundario">
                     {piece.channel === null ? publish : record}
                   </AdminSubmitButton>

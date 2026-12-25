@@ -1,3 +1,4 @@
+import { PanelForm } from "@/app/admin/_kit/PanelForm";
 import { TermFilter } from "@/app/admin/_kit/terms";
 import { getPeopleByIds, listCommitteesByIds } from "@/modules/people";
 import {
@@ -9,14 +10,10 @@ import {
 } from "@/modules/permanence";
 import { Desglose } from "@/modules/permanence/components/Desglose";
 import type { TermRow } from "@/modules/terms";
-import { ResourcePanel } from "@/shared/admin-kit";
 import { Bloque } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { SelectField, TextAreaField, TextField } from "../../../_kit/fields";
@@ -170,34 +167,27 @@ function CreditPanel({
 }) {
   const [titulo, reconocer] = tList("T-785");
   const [criterio, valor, motivo] = tList("T-786");
-  const closeHref = personHref(personId, "permanencia");
   return (
-    <ResourcePanel title={titulo} closeHref={closeHref} closeLabel={t("T-291")}>
-      <ErrorNotice>{error}</ErrorNotice>
-      <ActionForm action={grantCreditAction} className="flex flex-col gap-4">
-        <AdminFormBody>
-          <input type="hidden" name="personId" value={personId} />
-          <SelectField id="campo-ruleId" label={criterio} name="ruleId" required options={rules} />
-          <TextField
-            id="campo-value"
-            label={valor}
-            name="value"
-            type="number"
-            step="0.5"
-            min="0"
-            required
-          />
-          <TextAreaField id="campo-reason" label={motivo} name="reason" rows={3} required />
-          <div className="flex items-center gap-3">
-            <AdminSubmitButton type="submit" className="boton-calido">
-              {reconocer}
-            </AdminSubmitButton>
-            <Link href={closeHref} className="boton-secundario">
-              {t("T-254")}
-            </Link>
-          </div>
-        </AdminFormBody>
-      </ActionForm>
-    </ResourcePanel>
+    <PanelForm
+      title={titulo}
+      closeHref={personHref(personId, "permanencia")}
+      action={grantCreditAction}
+      hidden={{ personId }}
+      submit={reconocer}
+      warm
+      intro={<ErrorNotice>{error}</ErrorNotice>}
+    >
+      <SelectField id="campo-ruleId" label={criterio} name="ruleId" required options={rules} />
+      <TextField
+        id="campo-value"
+        label={valor}
+        name="value"
+        type="number"
+        step="0.5"
+        min="0"
+        required
+      />
+      <TextAreaField id="campo-reason" label={motivo} name="reason" rows={3} required />
+    </PanelForm>
   );
 }

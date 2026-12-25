@@ -1,3 +1,4 @@
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import {
   getPreferences,
   listMessagesFor,
@@ -9,12 +10,10 @@ import { channelLabel, kindLabel, statusLabel } from "@/modules/comms/admin";
 import { type Actor, getCarnetMetadata } from "@/modules/identity";
 import type { Person360 } from "@/modules/people";
 import { listPassesFor, type WalletPassRecord } from "@/modules/wallet";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { TableHead } from "../../../_kit/table";
 import { IssueGrantPanel } from "../../IssueGrantPanel";
 import { revokeCarnetAction } from "../actions";
@@ -142,16 +141,16 @@ function Wallet({
           <summary className="cursor-pointer text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-titulo">
             {t("T-1212")}
           </summary>
-          <ActionForm action={revokeCarnetAction} className="mt-4 flex flex-col items-start gap-4">
-            <AdminFormBody>
-              <input type="hidden" name="personId" value={personId} />
-              <input type="hidden" name="confirm" value="1" />
-              <p className="max-w-prose text-sm">{t("T-1220")}</p>
-              <AdminSubmitButton type="submit" className="boton-secundario text-sm">
-                {t("T-1212")}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
+          <RecordForm
+            action={revokeCarnetAction}
+            hidden={{ personId, confirm: "1" }}
+            className="mt-4 flex flex-col items-start gap-4"
+          >
+            <p className="max-w-prose text-sm">{t("T-1220")}</p>
+            <AdminSubmitButton type="submit" className="boton-secundario text-sm">
+              {t("T-1212")}
+            </AdminSubmitButton>
+          </RecordForm>
         </details>
       ) : null}
     </section>
