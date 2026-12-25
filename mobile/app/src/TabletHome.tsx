@@ -471,7 +471,7 @@ function Block({ section, actions }: ActionsProp & { section: Section }) {
           <Pressable
             accessibilityRole="link"
             hitSlop={8}
-            onPress={() => header.href && actions.activate(header.href)}
+            onPress={() => header.href && actions.open(header.href)}
           >
             <Label kind="secondary" color={c.ink} style={{ textDecorationLine: "underline" }}>
               {header.title}
@@ -501,7 +501,7 @@ export function TabletHome({
   return (
     <View style={{ gap: 32 }}>
       {screen.home && (
-        <MemberHomeHeader tablet screen={screen} home={screen.home} open={actions.activate} />
+        <MemberHomeHeader tablet screen={screen} home={screen.home} open={actions.open} />
       )}
       {paired && (
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 28 }}>

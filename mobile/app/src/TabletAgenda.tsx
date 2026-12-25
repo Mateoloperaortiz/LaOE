@@ -31,7 +31,7 @@ function TabletAgendaHeader({
   actions: ScreenActions;
 }) {
   const c = useColors();
-  const open = actions.activate;
+  const open = actions.open;
   const links = rowsOf(screen, "availability");
   const calendar = links.find((row) => row.href === "/app/ajustes/calendario");
   return (
@@ -131,7 +131,7 @@ function AgendaDetail({
 }
 
 function AgendaEntry({ entry, actions }: { entry: Row; actions: ScreenActions }) {
-  if (entry.markdown) return <Markdown source={entry.markdown} open={actions.activate} />;
+  if (entry.markdown) return <Markdown source={entry.markdown} open={actions.open} />;
   if (entry.href || entry.action)
     return (
       <View style={{ alignSelf: "flex-start", maxWidth: "100%" }}>

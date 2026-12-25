@@ -69,11 +69,11 @@ function Heading({
   actions: ScreenActions;
 }) {
   const { tabletMain, innerWidth } = layout;
-  const { open, activate } = actions;
-  if (layout.gallery) return <TabletGallery screen={screen} width={innerWidth} open={activate} />;
-  if (layout.album) return <TabletAlbumHeading screen={screen} open={activate} />;
+  const { open } = actions;
+  if (layout.gallery) return <TabletGallery screen={screen} width={innerWidth} open={open} />;
+  if (layout.album) return <TabletAlbumHeading screen={screen} open={open} />;
   if (layout.home) return <TabletHome screen={screen} width={innerWidth} actions={actions} />;
-  if (tabletMain && layout.games) return <TabletGamesHeader screen={screen} open={activate} />;
+  if (tabletMain && layout.games) return <TabletGamesHeader screen={screen} open={open} />;
   // En estas pantallas el título lo pone `TabletPageHeading`.
   if (layout.workspace) return null;
   return (
@@ -86,7 +86,7 @@ function Heading({
               secondary
               key={link.id}
               label={link.title}
-              onPress={() => void activate(link.href)}
+              onPress={() => void open(link.href)}
             />
           ))}
         </View>

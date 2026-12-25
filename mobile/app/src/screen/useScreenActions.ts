@@ -43,7 +43,7 @@ type Options = {
 
 /** Lo que hace cada toque de la pantalla. Un solo trabajo a la vez: `busy` es el que corre. */
 export function useScreenActions(options: Options) {
-  const { path, open, refresh, scroll } = options;
+  const { path, open: navigate, refresh, scroll } = options;
   const [form, setForm] = useState<Command | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -63,13 +63,13 @@ export function useScreenActions(options: Options) {
       setBusy(null);
     }
   }
-  async function activate(href: string) {
+  async function open(href: string) {
     setError(null);
     scroll.reset();
     if (/^\/api\/fotos\/[a-z0-9]{10,40}$/.test(href)) return setPhoto(href);
     if (href.startsWith("#")) return scroll.toSection(href.slice(1));
     try {
-      await follow(href, open);
+      await follow(href, navigate);
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -86,7 +86,7 @@ export function useScreenActions(options: Options) {
       options.onActionCommitted?.();
       setForm(null);
       if (href === path) refresh();
-      else await activate(href);
+      else await open(href);
     });
   }
   function pressRow({ action, browser, href }: Row) {
@@ -96,7 +96,7 @@ export function useScreenActions(options: Options) {
       setError(null);
       setForm(action);
     } else if (action) void execute(action, {});
-    else if (href) void activate(href);
+    else if (href) void open(href);
   }
   return {
     form,
@@ -104,7 +104,6 @@ export function useScreenActions(options: Options) {
     busy,
     error,
     open,
-    activate,
     execute,
     pressRow,
     setPhoto,

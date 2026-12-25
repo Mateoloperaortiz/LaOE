@@ -28,7 +28,7 @@ export function ScreenLine({
   actions: ScreenActions;
 }) {
   const { page, innerWidth } = layout;
-  const { open, activate, pressRow } = actions;
+  const { open, pressRow } = actions;
   const { section } = line;
   const busy = !!actions.busy;
   const memberCard = { path: page, sections: screen.sections, open, focused };
@@ -64,12 +64,12 @@ export function ScreenLine({
         <TabletCatalogueSection
           kind={line.catalogue}
           section={section}
-          open={activate}
+          open={open}
           width={innerWidth}
         />
       );
     case "photo-strip":
-      return <TabletPhotoRow group={line.group} open={activate} />;
+      return <TabletPhotoRow group={line.group} open={open} />;
     case "tablet-links":
       return <TabletLinks rows={line.rows} pressRow={pressRow} busy={busy} />;
     case "section":
