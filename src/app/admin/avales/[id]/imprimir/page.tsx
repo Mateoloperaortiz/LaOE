@@ -3,13 +3,13 @@ import { notFound, redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { findPublishedCrisisProtocol } from "@/modules/content";
 import { approvalStatusLabel, getEventApprovalDetail } from "@/modules/finance";
-import { getPeopleByIds } from "@/modules/people";
 import { tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PrintButton } from "@/shared/ui/PrintButton";
 import { AvalHistoria, RiesgoBadge, RiesgoRojo } from "../../../_kit/aval";
 import { Fact, formatDay } from "../../../_kit/facts";
+import { personNames } from "../../../_kit/person-names";
 import { decidesAs } from "../../../_kit/seats";
 
 // El aval de evento en una hoja para imprimir o guardar en PDF (ADR-197), con la versión vigente,
@@ -33,19 +33,14 @@ export default async function Page({ params }: PageProps<"/admin/avales/[id]/imp
   );
   if (!roles.isAdmin && !presidency && !finance) redirect("/admin");
 
-  const [protocol, people] = await Promise.all([
+  const [protocol, names] = await Promise.all([
     aval.riskLevel === "RED" ? findPublishedCrisisProtocol() : null,
-    getPeopleByIds([
-      ...new Set(
-        [
-          aval.requestedById,
-          aval.decidedById,
-          ...aval.entries.map((entry) => entry.authorId),
-        ].filter((item): item is string => Boolean(item)),
-      ),
+    personNames([
+      aval.requestedById,
+      aval.decidedById,
+      ...aval.entries.map((entry) => entry.authorId),
     ]),
   ]);
-  const names = new Map([...people].map(([personId, item]) => [personId, item.fullName]));
   const name = (personId: string | null) => (personId ? (names.get(personId) ?? "—") : "—");
   const [comite, evento, fechaEvento, loPidio, estado, pedidoEl, motivo] = tList("T-5085");
   const [riesgo, porQue] = tList("T-5103");
