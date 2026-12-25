@@ -2,7 +2,6 @@
 
 import { usePathname } from "next/navigation";
 import { type ComponentType, useId, useState } from "react";
-import type { AdminNavGroup, AdminSpaceIcon } from "@/shared/admin-kit/navigation";
 import { t, tList } from "@/shared/copy/client";
 import { activeHref } from "@/shared/lib/active-href";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -22,6 +21,7 @@ import { UserPlusIcon } from "@/shared/ui/icons/UserPlusIcon";
 import { UsersGroupIcon } from "@/shared/ui/icons/UsersGroupIcon";
 import { UsersIcon } from "@/shared/ui/icons/UsersIcon";
 import { WalletIcon } from "@/shared/ui/icons/WalletIcon";
+import type { AdminNavGroup, AdminSpaceIcon } from "../_kit/nav";
 import { PinnedLists } from "./PinnedPages";
 
 const SPACE_ICONS: Record<AdminSpaceIcon, ComponentType<IconProps>> = {
@@ -86,7 +86,7 @@ function NavGroup({
   onToggle: () => void;
   onNavigate: (() => void) | undefined;
 }) {
-  const Icon = group.icon ? SPACE_ICONS[group.icon] : null;
+  const Icon = SPACE_ICONS[group.icon];
   return (
     <div className="admin-nav-group">
       <button
@@ -99,11 +99,9 @@ function NavGroup({
         title={rail ? group.label : undefined}
         onClick={onToggle}
       >
-        {Icon ? (
-          <span className="admin-nav-icon">
-            <Icon size={18} />
-          </span>
-        ) : null}
+        <span className="admin-nav-icon">
+          <Icon size={18} />
+        </span>
         <span className="admin-nav-label">{group.label}</span>
         <span className="admin-nav-chevron">
           <ChevronRightIcon size={14} />

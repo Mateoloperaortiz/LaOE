@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AdminFormDrafts } from "@/shared/admin-kit/AdminFormDrafts";
-import type { AdminNavGroup } from "@/shared/admin-kit/navigation";
 import { useDismissibleMenu } from "@/shared/admin-kit/use-dismissible-menu";
 import { t, tList } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -16,6 +15,7 @@ import { Menu2Icon } from "@/shared/ui/icons/Menu2Icon";
 import { UserCircleIcon } from "@/shared/ui/icons/UserCircleIcon";
 import { useMediaQuery } from "@/shared/ui/use-media-query";
 import type { CreateItem } from "../_kit/create-items";
+import type { AdminNavGroup } from "../_kit/nav";
 import { CreateMenu } from "./CreateMenu";
 import { Navigation } from "./Navigation";
 import { OperationShortcuts, type ShortcutSpace } from "./OperationShortcuts";
@@ -76,9 +76,7 @@ function shortcutSpaces(groups: AdminNavGroup[], showHome: boolean): ShortcutSpa
     { key: SPACE_KEYS.calendar, href: "/admin/calendario", label: tList("T-4918")[0] },
     ...groups.flatMap((group) => {
       const first = group.items[0];
-      return group.icon && first
-        ? [{ key: SPACE_KEYS[group.icon], href: first.href, label: group.label }]
-        : [];
+      return first ? [{ key: SPACE_KEYS[group.icon], href: first.href, label: group.label }] : [];
     }),
   ];
 }

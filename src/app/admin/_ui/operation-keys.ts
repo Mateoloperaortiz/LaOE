@@ -1,4 +1,4 @@
-import type { AdminSpaceIcon } from "@/shared/admin-kit/navigation";
+import type { AdminSpaceIcon } from "../_kit/nav";
 
 // Los atajos de la Operación (ADR-167, plan maestro anexo A): qué hace cada tecla, sin el DOM, para
 // que se puedan probar solas. El componente `OperationShortcuts` las escucha y las ejecuta.

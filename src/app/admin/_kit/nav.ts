@@ -1,21 +1,29 @@
-import type { AdminSpaceIcon } from "@/shared/admin-kit/navigation";
 import { t, tList } from "@/shared/copy";
 
 // Navegación de la Operación, por espacios (ADR-159). Cada destino aparece una vez; ADMIN los ve todos y
 // los demás roles, los suyos en su espacio.
 
-interface AdminNavItem {
-  href: string;
-  label: string;
-}
+/** El icono de cada espacio (ADR-159); el cliente lo traduce a su glifo. */
+export type AdminSpaceIcon =
+  | "people"
+  | "committees"
+  | "admission"
+  | "communication"
+  | "participation"
+  | "permanence"
+  | "finance"
+  | "macroevents"
+  | "board"
+  | "system";
 
-interface AdminNavGroup {
+export interface AdminNavGroup {
+  id: string;
   label: string;
   icon: AdminSpaceIcon;
-  items: AdminNavItem[];
+  items: { href: string; label: string }[];
 }
 
-export function adminNavGroups(): AdminNavGroup[] {
+export function adminNavGroups(): Omit<AdminNavGroup, "id">[] {
   const [committees] = tList("T-261");
   const [terms] = tList("T-262");
   const [permissions] = tList("T-263");
