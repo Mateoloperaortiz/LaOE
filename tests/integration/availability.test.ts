@@ -3,8 +3,8 @@ import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   closeMeetingPollAs,
+  collectOwnAvailabilityData,
   createMeetingPollAs,
-  exportOwnAvailabilityData,
   getAvailabilityAs,
   getMeetingPollAs,
   saveAvailabilityAs,
@@ -208,15 +208,15 @@ describe("disponibilidad privada", () => {
     const actor = { personId, ip: null };
     await saveAvailabilityAs(actor, { termId, slots: [0, 335], revision: 0 });
     const stranger = await seedMember("exporte-ajeno@example.test");
-    expect((await exportOwnAvailabilityData(stranger)).data.weeklyAvailability).toEqual([]);
-    expect((await exportOwnAvailabilityData(personId)).data.weeklyAvailability).toEqual([
+    expect((await collectOwnAvailabilityData(stranger)).data.weeklyAvailability).toEqual([]);
+    expect((await collectOwnAvailabilityData(personId)).data.weeklyAvailability).toEqual([
       expect.objectContaining({ slots: [0, 335] }),
     ]);
     await requestDeletionAs(actor);
     await anonymizePersonAs(actor, personId);
     await expect(getAvailabilityAs(actor)).rejects.toThrow();
     await drainOutbox();
-    expect((await exportOwnAvailabilityData(personId)).data.weeklyAvailability).toEqual([]);
+    expect((await collectOwnAvailabilityData(personId)).data.weeklyAvailability).toEqual([]);
   });
 
   it("la revocación de autorización quita a la persona de la comparación inmediatamente", async () => {

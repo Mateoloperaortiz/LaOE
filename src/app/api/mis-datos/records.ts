@@ -1,6 +1,6 @@
 import "server-only";
 
-import { exportOwnAvailabilityData } from "@/modules/availability";
+import { collectOwnAvailabilityData } from "@/modules/availability";
 import { collectOwnCommsData, getPreferences, listSubscriptionsFor } from "@/modules/comms";
 import { listStaffFor } from "@/modules/competition";
 import { collectOwnMediaData } from "@/modules/content";
@@ -12,7 +12,7 @@ import {
   listPermissionsFor,
   listSessionsFor,
 } from "@/modules/identity";
-import { exportOwnInventoryData } from "@/modules/inventory";
+import { collectOwnInventoryData } from "@/modules/inventory";
 import {
   collectOwnParticipationData,
   listAchievementsForPerson,
@@ -50,8 +50,8 @@ function readModules(personId: string) {
     permanence: collectOwnPermanenceData(personId),
     identity: collectOwnIdentityData(personId),
     media: collectOwnMediaData(personId),
-    availability: exportOwnAvailabilityData(personId),
-    inventory: exportOwnInventoryData(personId),
+    availability: collectOwnAvailabilityData(personId),
+    inventory: collectOwnInventoryData(personId),
     sessions: listSessionsFor(personId),
     permissions: listPermissionsFor(personId),
     preferences: getPreferences(personId),

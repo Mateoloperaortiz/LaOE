@@ -15,8 +15,8 @@ export {
   requestLoanApprovalAs,
 } from "./domain/loan-approvals";
 export { checkoutAs, returnAs, writeOffAs } from "./domain/movements";
+export { collectOwnInventoryData } from "./domain/own-data";
 export {
-  exportOwnInventoryData,
   getIncidentForReview,
   listIncidents,
   listMyLiveReservations,
