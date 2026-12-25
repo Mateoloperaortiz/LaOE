@@ -11,10 +11,10 @@ import { appConfig } from "@/modules/system/schema";
 import { logger } from "@/shared/log";
 import { activeMembers, DAY, HOUR, requireSeedAdmin, seedAttendance } from "./seed-common";
 
-// Datos sintéticos de la fase 6 (ADR-038): dos plantillas, una campaña enviada (mensajes por consola,
-// una baja) y una programada, preferencias variadas, unos push registrados, el formulario de encuesta
-// con calificación como encuesta por defecto y una ocasión cerrada de un comité con seis respuestas
-// anónimas. Idempotente por slug, nombre o publicId; nunca corre en producción (lo verifica seed.ts).
+// Datos sintéticos de comunicaciones y encuestas (ADR-038): dos plantillas, una campaña enviada
+// (mensajes por consola, una baja) y una programada, preferencias variadas, unos push registrados, el
+// formulario de encuesta con calificación como encuesta por defecto y una ocasión cerrada de un comité
+// con seis respuestas anónimas. Idempotente por slug, nombre o publicId; nunca corre en producción (lo verifica seed.ts).
 
 type Member = Awaited<ReturnType<typeof activeMembers>>[number];
 
@@ -318,11 +318,11 @@ async function seedSurveyAnswers(occasionId: string): Promise<void> {
   }
 }
 
-export async function seedPhase6(db: Db, termId: string): Promise<void> {
+export async function seedComms(db: Db, termId: string): Promise<void> {
   const admin = await requireSeedAdmin(db);
   const members = await activeMembers(db);
   await seedPreferencesAndPushes(db, members);
   await seedCampaigns(db, admin, members);
   await seedSurveyAnswers(await seedSurveyedOccasion(db, admin, termId, members));
-  logger.info({ members: members.length }, "seed de la fase 6 aplicado");
+  logger.info({ members: members.length }, "seed de comunicaciones aplicado");
 }
