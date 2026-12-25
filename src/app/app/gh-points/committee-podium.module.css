@@ -84,7 +84,7 @@
   cursor: pointer;
   text-align: center;
 }
-.winner:focus-visible {
+.stage .winner:focus-visible {
   outline-color: var(--color-oe-yellow);
 }
 .winnerName {
