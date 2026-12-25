@@ -134,12 +134,6 @@ const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex">
     reason: `${BY_HAND} el motivo por el que una imagen no se abre, T-3207; sus posiciones son literales y la tupla de \`tList\` sí cuida el largo.`,
   },
   {
-    path: "src/app/app/ajustes/page.tsx",
-    form: "storedIndex",
-    read: "CONSENT_TEXTS[index]",
-    reason: `${NOT_LABELS} \`CONSENT_TEXTS\` es una lista de códigos de texto, uno por finalidad (ADR-126 regla 1).`,
-  },
-  {
     path: "src/app/admin/gamificacion/campanas/page.tsx",
     form: "traversal",
     read: "percents[index]",
