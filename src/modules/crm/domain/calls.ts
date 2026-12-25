@@ -289,19 +289,16 @@ export async function setCallStatus(
   }
 }
 
-/**
- * Por qué el grupo de la convocatoria no admite a una persona, o `null` si la admite (solo activos,
- * el tope de comités de trabajo). Lo sabe permanence y crm no lo importa, así que la capa de la app
- * pasa su `groupJoinBlocker`, igual que compone `inGroup` (ADR-116).
- */
-type JoinBlocker = (groupId: string, personId: string) => Promise<string | null>;
-
-interface DecideEntryContext {
-  /** Se le pregunta al grupo antes de aceptar. */
-  joinBlocker: JoinBlocker;
+interface GroupCheck {
+  /**
+   * Por qué el grupo de la convocatoria no admite a una persona, o `null` si la admite (solo activos,
+   * el tope de comités de trabajo). Lo sabe permanence y crm no lo importa, así que la capa de la app
+   * pasa su `groupJoinBlocker`, igual que compone `inGroup` (ADR-116).
+   */
+  joinBlocker: (groupId: string, personId: string) => Promise<string | null>;
 }
 
-interface ApplyContext extends DecideEntryContext {
+interface ApplyContext extends GroupCheck {
   /** La persona ya está viva en el grupo (lo sabe permanence; lo compone la capa de la app). */
   inGroup: boolean;
 }
@@ -311,7 +308,7 @@ interface ApplyContext extends DecideEntryContext {
  * es un motivo ni `null` tampoco deja pasar.
  */
 async function askGroup(
-  context: DecideEntryContext,
+  context: GroupCheck,
   groupId: string,
   personId: string,
 ): Promise<string | null> {
@@ -356,11 +353,8 @@ function emitEntryChanged(
 }
 
 /** Las respuestas ya validadas, o `null` si la convocatoria no tiene formulario. */
-async function answerCallForm(
-  formId: string | null,
-  raw: Record<string, unknown>,
-): Promise<(Pick<Parameters<typeof createSubmission>[1], "answers"> & { form: FormView }) | null> {
-  const form = formId ? await getFormView(formId) : null;
+async function answerCallForm(formId: string | null, raw: Record<string, unknown>) {
+  const form: FormView | null = formId ? await getFormView(formId) : null;
   if (!form) {
     return null;
   }
@@ -477,7 +471,7 @@ export async function decideEntryAs(
   entryId: string,
   status: "ACCEPTED" | "REJECTED",
   note: string | undefined,
-  context: DecideEntryContext,
+  context: GroupCheck,
 ): Promise<void> {
   // Se pregunta antes de abrir la transacción; el trabajo de permanence que escribe la pertenencia
   // vuelve a comprobar. Sin inscripción en esta convocatoria no hay a quién preguntar: falla adentro.

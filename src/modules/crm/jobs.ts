@@ -112,6 +112,11 @@ async function timeline(rule: TimelineRule, payload: unknown, ctx: { id: string 
   return recordAutomaticInteraction(entry, { refType: "outbox", refId: ctx.id });
 }
 
+async function fullNameOf(personId: string): Promise<string> {
+  const people = await getPeopleByIds([personId]);
+  return people.get(personId)?.fullName.trim() ?? "";
+}
+
 // Una regla por tipo de evento, cada una con su contrato: `onEvent` valida el payload antes de contarlo.
 for (const rule of TIMELINE_RULES) {
   onEvent(rule.definition, async (payload, ctx) => {
@@ -149,11 +154,6 @@ onEvent(personAnonymized, async ({ personId }, ctx) => {
 
 // Las tareas que abre el sistema pasan por `openTaskForReason` (ADR-115): una sola abierta por
 // motivo y sujeto, auditada a nombre del sistema.
-
-async function fullNameOf(personId: string): Promise<string> {
-  const people = await getPeopleByIds([personId]);
-  return people.get(personId)?.fullName.trim() ?? "";
-}
 
 onEvent(inventoryIncidentReferred, async ({ incidentId, personId, actorId }, ctx) => {
   const opened = await openTaskForReasonAs(SYSTEM_ACTOR, {
@@ -225,8 +225,8 @@ onEvent(groupAdmissionFailed, async (event, ctx) => {
   );
 });
 
-// La primera integración marca sola el paso del onboarding (ADR-031). Las dos evidencias de este
-// archivo las marca un trabajo del poller, que no tiene request: van sin IP (ADR-123).
+// Las dos evidencias de este archivo las marca un trabajo del poller, que no tiene request: van sin IP
+// (ADR-123).
 
 // Una evaluación buena del grupo de decoración marca su paso del onboarding.
 onEvent(evaluationRecorded, async ({ personId, termId, groupId, kind, evaluation }, ctx) => {
@@ -241,6 +241,7 @@ onEvent(evaluationRecorded, async ({ personId, termId, groupId, kind, evaluation
   ctx.log.debug({ personId, changed }, "evidencia de decoración de oficina");
 });
 
+// La primera integración marca sola el paso del onboarding (ADR-031).
 onEvent(checkinApproved, async ({ personId, category }, ctx) => {
   if (category !== "INTEGRATION") {
     return;
