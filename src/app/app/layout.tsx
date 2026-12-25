@@ -106,7 +106,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
   const [welcomeTitle, welcomeText, welcomeButton] = tList("T-5058");
   return (
     <>
-      <PwaRegistrar endpointsKey={devices.map((item) => item.endpoint).join("\n")} />
+      <PwaRegistrar serverEndpointsKey={devices.map((item) => item.endpoint).join("\n")} />
       <MemberShell
         canAccessAdmin={actor.access === "MEMBER" && roles.any}
         tabs={actor.access === "ALUMNI" ? alumniTabs() : memberTabs()}
