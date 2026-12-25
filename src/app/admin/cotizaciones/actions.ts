@@ -18,7 +18,7 @@ import {
   sendQuoteAs,
 } from "@/modules/finance";
 import { t } from "@/shared/copy";
-import { financeAccess, QUOTES_PATH } from "./access";
+import { QUOTES_PATH, quotesAccess } from "./access";
 
 async function run(
   form: FormData,
@@ -34,7 +34,7 @@ async function run(
 }
 
 export async function sendQuoteAction(requestId: string, form: FormData) {
-  const { actor, grants } = await financeAccess();
+  const { actor, grants } = await quotesAccess();
   const committeeId = formText(form, "committeeId");
   await run(form, withQuery(QUOTES_PATH, { comite: committeeId }), "quote", t("T-5698"), async () =>
     sendQuoteAs(
@@ -56,7 +56,7 @@ export async function sendQuoteAction(requestId: string, form: FormData) {
 }
 
 export async function reviewQuoteAction(form: FormData) {
-  const { actor } = await financeAccess();
+  const { actor } = await quotesAccess();
   await run(
     form,
     safeBack(formText(form, "back"), QUOTES_PATH, QUOTES_PATH),
@@ -73,7 +73,7 @@ export async function reviewQuoteAction(form: FormData) {
 }
 
 export async function assignCompanionAction(form: FormData) {
-  const { actor } = await financeAccess();
+  const { actor } = await quotesAccess();
   await run(form, withQuery(QUOTES_PATH, { vista: "caf" }), "companion", t("T-5696"), async () =>
     assignFinanceCompanionAs(
       await actorContext(actor),
@@ -84,7 +84,7 @@ export async function assignCompanionAction(form: FormData) {
 }
 
 export async function supplierNoteAction(requestId: string, form: FormData) {
-  const { actor } = await financeAccess();
+  const { actor } = await quotesAccess();
   await run(
     form,
     withQuery(QUOTES_PATH, { vista: "proveedores" }),

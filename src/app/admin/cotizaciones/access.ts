@@ -3,7 +3,7 @@ import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 
 export const QUOTES_PATH = "/admin/cotizaciones";
 
-export async function financeAccess() {
+export async function quotesAccess() {
   const roles = await requireAdminAreaRoles(QUOTES_PATH);
   return {
     actor: roles.actor,

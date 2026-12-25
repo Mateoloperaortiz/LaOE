@@ -14,8 +14,8 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
 import { QUOTES_PATH } from "./access";
+import { QuoteCard } from "./QuoteCard";
 import { QuoteEditor } from "./QuoteEditor";
-import { Review } from "./Review";
 
 type Quote = QuoteBoardData["quotes"][number];
 type Filters = { comite: string; evento: string; rubro: string; estado: string };
@@ -125,7 +125,7 @@ function QuoteGroup({
       </div>
       <div className="divide-y divide-borde">
         {items.map((row) => (
-          <Review
+          <QuoteCard
             item={row}
             key={row.id}
             committee={committee}

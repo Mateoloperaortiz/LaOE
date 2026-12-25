@@ -93,7 +93,7 @@ function Version({
   );
 }
 
-export function Review({
+export function QuoteCard({
   item,
   committee,
   actorId,

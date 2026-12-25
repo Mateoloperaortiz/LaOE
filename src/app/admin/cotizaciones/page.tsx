@@ -11,9 +11,10 @@ import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
-import { financeAccess, QUOTES_PATH } from "./access";
+import { QUOTES_PATH, quotesAccess } from "./access";
 import { QuoteBoard } from "./Board";
-import { Companions, Suppliers } from "./Directory";
+import { Companions } from "./Companions";
+import { Suppliers } from "./Suppliers";
 
 export const metadata: Metadata = { title: t("T-5660") };
 
@@ -25,7 +26,7 @@ const VIEW_DESCRIPTION = {
 
 export default async function Page({ searchParams }: PageProps<"/admin/cotizaciones">) {
   const query = await searchParams;
-  const { actor, grants } = await financeAccess();
+  const { actor, grants } = await quotesAccess();
   const access = await getQuoteAccess(actor.personId, grants);
   if (!access) redirect("/admin");
   const requested = single(query.vista);
