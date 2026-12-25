@@ -6,14 +6,11 @@ import {
   seedAppointment,
   seedCommittee,
   seedCommitteeMembership,
-  seedConsent,
-  seedCredential,
-  seedMember,
   seedMembershipTerm,
 } from "../factories";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
-import { signInAs } from "./sessions";
+import { seedAccount, signInAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 test("el miembro pide el aval en Comités y la VP de Gestión Humana lo decide desde la Mesa", async ({
@@ -22,15 +19,14 @@ test("el miembro pide el aval en Comités y la VP de Gestión Humana lo decide d
 }) => {
   const term = await currentTerm();
   const key = randomBytes(4).toString("hex");
-  const password = randomBytes(18).toString("base64url");
   const name = `Comité de postulación ${key}`;
   const committee = await seedCommittee(`candidatura-${key}`, name);
-  const vpEmail = `vp.gh.a3.${key}@ensayo.example`;
-  const vpFullName = `VP GH ${key}`;
-  const vpId = await seedMember(vpEmail, { firstName: "VP", lastName: `GH ${key}`, source: "E2E" });
-  await seedCredential(vpId, password);
-  await seedConsent(vpId);
-  await seedAppointment(vpId, term.id, "VP_GH");
+  const vp = await seedAccount(`vp.gh.a3.${key}@ensayo.example`, {
+    firstName: "VP",
+    lastName: `GH ${key}`,
+    source: "E2E",
+  });
+  await seedAppointment(vp.personId, term.id, "VP_GH");
   await page.goto("/app/comites");
   const area = page.locator("#postulaciones");
   const [, , committeeLabel, roleLabel, submit] = tList("T-5154");
@@ -38,7 +34,7 @@ test("el miembro pide el aval en Comités y la VP de Gestión Humana lo decide d
   await area.getByLabel(roleLabel, { exact: true }).selectOption("LOGISTICA");
   await area.getByRole("button", { name: submit }).click();
   await expect(area.getByRole("listitem").filter({ hasText: name })).toContainText("Pendiente");
-  const board = await signInAs(browser, { email: vpEmail, password }, "/admin/mesa");
+  const board = await signInAs(browser, vp, "/admin/mesa");
   await board.getByRole("link").filter({ hasText: name }).click();
   const [approve] = tList("T-5086");
   await board.getByRole("button", { name: approve, exact: true }).click();
@@ -48,7 +44,7 @@ test("el miembro pide el aval en Comités y la VP de Gestión Humana lo decide d
   await expect(decided).toContainText("Aprobado");
   // El expediente enseña quién decidió y en nombre de qué cargo (ADR-195).
   await expect(decided).toContainText(
-    `${vpFullName} · ${tLabels("T-444", APPOINTMENT_KINDS).VP_GH}`,
+    `VP GH ${key} · ${tLabels("T-444", APPOINTMENT_KINDS).VP_GH}`,
   );
 });
 
@@ -61,27 +57,25 @@ test.describe("«reportar como activo» ya no exime del aval de postulación (AD
   }) => {
     const term = await currentTerm();
     const key = randomBytes(4).toString("hex");
-    const password = randomBytes(18).toString("base64url");
     const slug = `reportada-${key}`;
     const name = `Comité reportado ${key}`;
     const committeeId = await seedCommittee(slug, name);
-    const founder = await seedMember(`fundadora.${key}@ensayo.example`, {
+    const founder = await seedAccount(`fundadora.${key}@ensayo.example`, {
       firstName: "Fundadora",
       lastName: `Reportada ${key}`,
       source: "E2E",
     });
-    await seedCredential(founder, password);
-    await seedConsent(founder);
-    await seedCommitteeMembership(founder, committeeId, term.id);
-    await seedMembershipTerm(founder, term.id, false, { reportAsVeteran: true });
-    const vpEmail = `vp.gh.${key}@ensayo.example`;
-    const vp = await seedMember(vpEmail, { firstName: "VP", lastName: `GH ${key}`, source: "E2E" });
-    await seedCredential(vp, password);
-    await seedConsent(vp);
-    await seedAppointment(vp, term.id, "VP_GH");
+    await seedCommitteeMembership(founder.personId, committeeId, term.id);
+    await seedMembershipTerm(founder.personId, term.id, false, { reportAsVeteran: true });
+    const vp = await seedAccount(`vp.gh.${key}@ensayo.example`, {
+      firstName: "VP",
+      lastName: `GH ${key}`,
+      source: "E2E",
+    });
+    await seedAppointment(vp.personId, term.id, "VP_GH");
 
     // Persona 360 avisa que reportarla como activa no la exime del aval.
-    await page.goto(`/admin/personas/${founder}?pestana=membresia&accion=condicion`);
+    await page.goto(`/admin/personas/${founder.personId}?pestana=membresia&accion=condicion`);
     await expect(page.getByText(t("T-5219"))).toBeVisible();
 
     // ADMIN no la nombra en la mesa: es nueva para un cargo de mesa aunque la reporten como activa.
@@ -98,11 +92,7 @@ test.describe("«reportar como activo» ya no exime del aval de postulación (AD
     await expect(refused.getByRole("alert")).toContainText(tList("T-2281")[2]);
 
     // Ella pide el aval desde Comités en Mi OE.
-    const mine = await signInAs(
-      browser,
-      { email: `fundadora.${key}@ensayo.example`, password },
-      "/app/comites",
-    );
+    const mine = await signInAs(browser, founder, "/app/comites");
     const area = mine.locator("#postulaciones");
     const [, , committeeLabel, roleLabel, submit] = tList("T-5154");
     await area.getByLabel(committeeLabel, { exact: true }).selectOption(committeeId);
@@ -123,7 +113,7 @@ test.describe("«reportar como activo» ya no exime del aval de postulación (AD
     await expect(page.getByRole("button", { name: approve, exact: true })).toHaveCount(0);
 
     // La VP de Gestión Humana, que no es ADMIN, la avala desde su Mesa.
-    const board = await signInAs(browser, { email: vpEmail, password }, "/admin/mesa");
+    const board = await signInAs(browser, vp, "/admin/mesa");
     await board
       .getByRole("link")
       .filter({ hasText: `Reportada ${key}` })

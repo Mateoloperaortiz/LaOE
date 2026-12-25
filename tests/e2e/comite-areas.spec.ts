@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { task } from "@/modules/crm/schema";
 import { membership } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
-import { seedMembership, seedPerson } from "../factories";
+import { seedMember } from "../factories";
 import { sinViolaciones } from "./axe";
 import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
@@ -23,14 +23,13 @@ let slug = "";
 
 /** Da al miembro de pruebas un cargo en su comité base y siembra una persona activa sin comités. */
 async function direct(roleCode: string, coDirector = false): Promise<void> {
-  const { home, termId } = await seedHomeRole(roleCode, coDirector);
+  const { home } = await seedHomeRole(roleCode, coDirector);
   slug = home.slug;
-  const nuevo = await seedPerson(NEW_EMAIL, {
+  await seedMember(NEW_EMAIL, {
     firstName: "Director",
     lastName: "Nuevo",
     source: "E2E",
   });
-  await seedMembership(nuevo, termId);
 }
 
 test("Gestión Humana ve solo Personas, agrega un miembro y pide un retiro a GH", async ({

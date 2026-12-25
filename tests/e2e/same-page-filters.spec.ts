@@ -1,12 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
-import {
-  seedMembership,
-  seedOccasion,
-  seedPerson,
-  seedWorkGroup,
-  seedWorkGroupMembership,
-} from "../factories";
+import { seedMember, seedOccasion, seedWorkGroup, seedWorkGroupMembership } from "../factories";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
 import { expectNoPageJump, trackScroll } from "./scroll-observer";
@@ -35,22 +29,20 @@ async function seedLongGroup(): Promise<{ groupId: string; candidate: string; qu
   const current = await currentTerm();
   const groupId = await seedWorkGroup(current.id, "e2e-Grupo de filtros", { kind: "GAP" });
   for (let index = 0; index < 24; index += 1) {
-    const personId = await seedPerson(`e2e-filtros-grupo-${index}@example.invalid`, {
+    const personId = await seedMember(`e2e-filtros-grupo-${index}@example.invalid`, {
       firstName: "Integrante sintético",
       lastName: String(index).padStart(2, "0"),
       source: "E2E",
     });
-    await seedMembership(personId, current.id);
     await seedWorkGroupMembership(groupId, personId);
   }
   const query = "e2eBusqueda";
   const candidate = `Candidata sintética ${query}`;
-  const candidateId = await seedPerson("e2e-filtros-candidata@example.invalid", {
+  await seedMember("e2e-filtros-candidata@example.invalid", {
     firstName: "Candidata sintética",
     lastName: query,
     source: "E2E",
   });
-  await seedMembership(candidateId, current.id);
   return { groupId, candidate, query };
 }
 

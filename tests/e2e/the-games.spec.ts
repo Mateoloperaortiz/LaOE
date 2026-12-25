@@ -25,11 +25,11 @@ import { HUB_TERMS_VERSION } from "@/modules/competition/domain/hub-pure";
 import { dayOneRounds } from "@/modules/competition/domain/schedule-pure";
 import { event } from "@/modules/events/schema";
 import { t, tList } from "@/shared/copy";
-import { seedEdition, seedMembership, seedPerson } from "../factories";
+import { seedEdition, seedMember } from "../factories";
 import { sinViolaciones } from "./axe";
 import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
-import { adminPerson, currentTerm, memberPerson } from "./identities";
+import { adminPerson, memberPerson } from "./identities";
 
 // The Games (ADR-089, ADR-090): el operador genera la jornada, avanza y registra un resultado; el juez
 // registra desde el celular en su base; la vitrina sale con CORS y sin datos personales. Con poderes
@@ -496,12 +496,9 @@ test.describe("hub de capitanes", () => {
   });
 });
 
-/** Un miembro activo sintético para la hoja del GAP; el escenario restaura la base al terminar. */
-async function seedHelper(email: string, firstName: string, lastName: string): Promise<void> {
-  const current = await currentTerm();
-  const personId = await seedPerson(email, { firstName, lastName, source: "E2E" });
-  await seedMembership(personId, current.id);
-}
+/** Un miembro activo sintético para la hoja del GAP. */
+const seedHelper = (email: string, firstName: string, lastName: string) =>
+  seedMember(email, { firstName, lastName, source: "E2E" });
 
 test.describe("personal desde la hoja del GAP", () => {
   test.describe("operación", () => {

@@ -5,6 +5,7 @@ import {
   seedCommittee,
   seedCommitteeMembership,
   seedConsent,
+  seedMember,
   seedMembership,
   seedPerson,
 } from "../factories";
@@ -30,13 +31,12 @@ let committeeId: string;
 test.beforeEach(async () => {
   const current = await currentTerm();
   committeeId = await seedCommittee(prefix, `${prefix} comité`, { publicationStatus: "DRAFT" });
-  personId = await seedPerson(`${prefix}@eafit.edu.co`, {
+  personId = await seedMember(`${prefix}@eafit.edu.co`, {
     firstName: "Acceso",
     lastName: "Sintético",
     source: "E2E",
   });
 
-  await seedMembership(personId, current.id);
   // ADR-048: sin autorización viva no se llega a Mi OE, y esta suite prueba el acceso.
   await seedConsent(personId);
   await seedCommitteeMembership(personId, committeeId, current.id, "MIEMBRO", { joinedAt: null });
@@ -44,7 +44,7 @@ test.beforeEach(async () => {
   // Dos pertenencias del término que la lista del comité no muestra: quien se cambió de comité y
   // quien salió de la OE con la pertenencia abierta. Tampoco pueden contar en su chip.
   const cambio = {
-    id: await seedPerson(`${prefix}-cambio@eafit.edu.co`, {
+    id: await seedMember(`${prefix}-cambio@eafit.edu.co`, {
       firstName: "Cambio",
       lastName: "Sintético",
       source: "E2E",
@@ -58,7 +58,6 @@ test.beforeEach(async () => {
       source: "E2E",
     }),
   };
-  await seedMembership(cambio.id, current.id);
   await seedMembership(baja.id, current.id, "INACTIVE", { endReason: "RESIGNATION" });
   await seedCommitteeMembership(cambio.id, committeeId, current.id, "MIEMBRO", {
     joinedAt: null,

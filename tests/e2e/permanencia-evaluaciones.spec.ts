@@ -3,9 +3,8 @@ import { evaluateAs, grantManualCreditAs } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";
 import {
   seedCommitteeMembership,
-  seedMembership,
+  seedMember,
   seedPermission,
-  seedPerson,
   seedRule,
   seedWorkGroup,
   seedWorkGroupMembership,
@@ -143,11 +142,10 @@ test.describe("líder", () => {
 
   test("pone un puntaje con observación y nombra al destacado del mes", async ({ page }) => {
     const { current, home } = await ids();
-    const director = await seedPerson("e2e-puntajes-direccion@example.test", {
+    const director = await seedMember("e2e-puntajes-direccion@example.test", {
       firstName: "Óscar",
       lastName: "E2E",
     });
-    await seedMembership(director, current.id);
     await seedCommitteeMembership(director, home.id, current.id, "GESTION_HUMANA");
 
     await page.goto(`/admin/comites/${slug}/permanencia`);

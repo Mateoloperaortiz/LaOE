@@ -4,13 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { inventoryItem } from "@/modules/inventory/schema";
 import { t } from "@/shared/copy";
-import {
-  seedAppointment,
-  seedCommittee,
-  seedCommitteeMembership,
-  seedMembership,
-  seedPerson,
-} from "../factories";
+import { seedAppointment, seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
@@ -75,12 +69,11 @@ test("la VP habilita y quita el permiso de reservar de una dirección logística
   page,
 }) => {
   const current = await currentTerm();
-  const director = await seedPerson(`e2e-logistica-${marca}@eafit.edu.co`, {
+  const director = await seedMember(`e2e-logistica-${marca}@eafit.edu.co`, {
     firstName: "Logística",
     lastName: `Sintética ${marca}`,
     source: "E2E",
   });
-  await seedMembership(director, current.id);
   const comite = await seedCommittee(`e2e-inventario-${marca}`, `Comité del inventario ${marca}`);
   await seedCommitteeMembership(director, comite, current.id, "LOGISTICA");
 

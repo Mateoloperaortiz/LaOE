@@ -11,9 +11,8 @@ import {
   seedCommittee,
   seedCommitteeMembership,
   seedConsent,
-  seedMembership,
+  seedMember,
   seedOccasion,
-  seedPerson,
 } from "../factories";
 import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
@@ -40,12 +39,11 @@ async function expireSession(context: BrowserContext, missingCookie: boolean): P
 
 test.beforeEach(async ({ browser }) => {
   const current = await currentTerm();
-  personId = await seedPerson(`${prefix}@eafit.edu.co`, {
+  personId = await seedMember(`${prefix}@eafit.edu.co`, {
     firstName: "Solicitud",
     lastName: "UX",
     source: "E2E",
   });
-  await seedMembership(personId, current.id);
   // ADR-048: sin autorización viva no se entra a Mi OE; esta suite prueba solicitudes, no la pantalla.
   await seedConsent(personId);
   const active: string[] = [];

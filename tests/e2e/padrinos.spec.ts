@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
-import { seedConsent, seedMembership, seedPerson } from "../factories";
+import { seedConsent, seedMember, seedMembership, seedPerson } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
@@ -19,12 +19,11 @@ let egresadoId: string;
 
 test.beforeEach(async () => {
   const current = await currentTerm();
-  const nueva = await seedPerson(`e2e-ahijada-${marca}@eafit.edu.co`, {
+  await seedMember(`e2e-ahijada-${marca}@eafit.edu.co`, {
     firstName: "Ahijada",
     lastName: `Sintética ${marca}`,
     source: "E2E",
   });
-  await seedMembership(nueva, current.id);
   egresadoId = await seedPerson(`e2e-padrino-${marca}@eafit.edu.co`, {
     firstName: "Padrino",
     lastName: `Egresado ${marca}`,

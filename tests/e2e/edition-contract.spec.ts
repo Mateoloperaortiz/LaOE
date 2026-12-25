@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
@@ -9,17 +8,14 @@ import { deleteObject } from "@/shared/adapters/storage";
 import { t, tLabels, tList } from "@/shared/copy";
 import {
   seedAppointment,
-  seedConsent,
-  seedCredential,
   seedEdition,
   seedEvent,
   seedMacroeventDirector,
-  seedMember,
   seedTerm,
 } from "../factories";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
-import { signInAs } from "./sessions";
+import { seedAccount, signInAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/member.json", viewport: { width: 390, height: 844 } });
 
@@ -40,12 +36,8 @@ test("Finanzas de una edición presenta tres PDF y Presidencia registra su firma
   );
   const term = await seedTerm();
   const seat = await seedMacroeventDirector(owner.id, term, editionId, "FINANZAS");
-  const email = "presidencia-contratos@ensayo.example";
-  const password = randomBytes(18).toString("base64url");
-  const president = await seedMember(email);
-  await seedCredential(president, password);
-  await seedConsent(president);
-  await seedAppointment(president, term, "PRESIDENT");
+  const president = await seedAccount("presidencia-contratos@ensayo.example");
+  await seedAppointment(president.personId, term, "PRESIDENT");
   const title = "Alquiler de sonido de la edición";
   const fields = tList("T-5171");
   const labels = tLabels("T-5172", CONTRACT_FILE_SLOTS);
@@ -69,7 +61,7 @@ test("Finanzas de una edición presenta tres PDF y Presidencia registra su firma
     if (!row) throw new Error("Falta el expediente");
     for (const slot of CONTRACT_FILE_SLOTS)
       cleanup.push(`contracts/files/${row.id}/${slot}/${row.files[slot].digest}`);
-    const board = await signInAs(browser, { email, password }, "/admin/avales");
+    const board = await signInAs(browser, president, "/admin/avales");
     await board.getByRole("link", { name: title }).click();
     for (const slot of CONTRACT_FILE_SLOTS) {
       const link = board.getByRole("link", { name: `${labels[slot]} · ${slot}.pdf`, exact: true });

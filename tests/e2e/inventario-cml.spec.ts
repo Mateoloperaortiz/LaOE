@@ -16,8 +16,7 @@ import {
   seedAppointment,
   seedCommittee,
   seedCommitteeMembership,
-  seedMembership,
-  seedPerson,
+  seedMember,
   seedWorkGroupMembership,
 } from "../factories";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
@@ -39,19 +38,17 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
 }) => {
   const member = await memberPerson();
   const current = await currentTerm();
-  const vp = await seedPerson(`e2e-vp-cml-${marca}@eafit.edu.co`, {
+  const vp = await seedMember(`e2e-vp-cml-${marca}@eafit.edu.co`, {
     firstName: "Vicepresidencia",
     lastName: `CML ${marca}`,
     source: "E2E",
   });
-  await seedMembership(vp, current.id);
   await seedAppointment(vp, current.id, "VP_ADMIN");
-  const director = await seedPerson(`e2e-director-cml-${marca}@eafit.edu.co`, {
+  const director = await seedMember(`e2e-director-cml-${marca}@eafit.edu.co`, {
     firstName: "Dirección",
     lastName: `Logística ${marca}`,
     source: "E2E",
   });
-  await seedMembership(director, current.id);
   await getDb()
     .update(person)
     .set({ cardUid: `CC ${marca.slice(0, 2).toUpperCase()} 0D 0E` })

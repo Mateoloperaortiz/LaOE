@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { t } from "@/shared/copy";
-import { seedCommittee, seedCommitteeMembership, seedMembership, seedPerson } from "../factories";
+import { seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
 import { deferred } from "../helpers/locks";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
@@ -144,12 +144,11 @@ test.describe("directorio de miembros", () => {
       ["ZafiroEstado", true],
       ["CuarzoEstado", false],
     ] as const) {
-      const personId = await seedPerson(`e2e-estado-${lastName.toLowerCase()}@example.invalid`, {
+      const personId = await seedMember(`e2e-estado-${lastName.toLowerCase()}@example.invalid`, {
         firstName: "Aaaa sintética",
         lastName,
         source: "E2E",
       });
-      await seedMembership(personId, current.id);
       if (ownCommittee) await seedCommitteeMembership(personId, committeeId, current.id);
     }
     await page.goto("/app/personas");

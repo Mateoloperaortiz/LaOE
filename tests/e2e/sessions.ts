@@ -1,7 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { type Browser, expect, type Page } from "@playwright/test";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { issueAccessGrantAs } from "@/modules/identity/domain/access-grant";
 import { t } from "@/shared/copy";
+import { seedConsent, seedCredential, seedMember } from "../factories";
 import { pasarStepUp } from "./stepup";
 
 const SESSIONS = {
@@ -14,6 +16,15 @@ const SESSIONS = {
 export async function openAs(browser: Browser, who: keyof typeof SESSIONS): Promise<Page> {
   const context = await browser.newContext({ storageState: SESSIONS[who] });
   return context.newPage();
+}
+
+/** Un miembro activo con contraseña propia y autorización, listo para `signInAs`. */
+export async function seedAccount(email: string, overrides?: Parameters<typeof seedMember>[1]) {
+  const password = randomBytes(18).toString("base64url");
+  const personId = await seedMember(email, overrides);
+  await seedCredential(personId, password);
+  await seedConsent(personId);
+  return { personId, email, password };
 }
 
 /** Entra con su contraseña quien no tiene sesión guardada, en un contexto aparte. */
