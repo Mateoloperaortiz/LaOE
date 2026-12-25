@@ -146,7 +146,7 @@ export function BoosterTable({
                       maxLength={300}
                       placeholder={revokeReason}
                       aria-label={revokeReason}
-                      className="px-3 py-1"
+                      className="px-3 py-1 text-sm"
                     />
                     <SubmitButton className="boton-secundario">{revoke}</SubmitButton>
                   </ActionForm>

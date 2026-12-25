@@ -24,7 +24,7 @@ export function CalendarLink({ url, labels }: Props) {
         readOnly
         value={url}
         onFocus={(event) => event.currentTarget.select()}
-        className="w-full max-w-xl px-3 py-2 font-mono text-tinta"
+        className="w-full max-w-xl px-3 py-2 font-mono text-sm"
       />
       <div className="flex flex-wrap items-center gap-3">
         <button
