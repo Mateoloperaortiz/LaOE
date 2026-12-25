@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   getActor: vi.fn(),
@@ -80,10 +80,13 @@ async function readFirstEvent(response: Response): Promise<unknown> {
   }
 }
 
+// Cancelar el lector no detiene el flujo: solo el aborto del request deja de releer cada 2 s, y una
+// relectura tardía contaría como llamada de la prueba siguiente.
+let request = new AbortController();
+
 function call(query = ""): Promise<Response> {
-  const controller = new AbortController();
   const url = `https://oe.example/api/asambleas/${OCCASION.id}/vivo${query}`;
-  return GET(new Request(url, { signal: controller.signal }), {
+  return GET(new Request(url, { signal: request.signal }), {
     params: Promise.resolve({ id: OCCASION.id }),
   });
 }
@@ -91,6 +94,7 @@ function call(query = ""): Promise<Response> {
 describe("flujo SSE de asambleas (/api/asambleas/[id]/vivo)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    request = new AbortController();
     mocks.getOccasion.mockResolvedValue(OCCASION);
     mocks.listPolls.mockImplementation(
       async (_id: string, options?: { includeDrafts?: boolean }) =>
@@ -101,6 +105,7 @@ describe("flujo SSE de asambleas (/api/asambleas/[id]/vivo)", () => {
       polls: [{ ...OPEN_POLL, voted: true }],
     });
   });
+  afterEach(() => request.abort());
 
   it("en la vista de miembro, quien opera también conserva su estado de «ya votó» y no recibe borradores", async () => {
     mocks.getActor.mockResolvedValue(OPERATOR);
