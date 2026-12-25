@@ -1,6 +1,7 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { GhImportError, type GhManifest } from "./ghpoints-plan";
+import { isInsideFolder } from "./inside-folder";
 import { sha256 } from "./sha256";
 
 function contentTypeOf(file: string) {
@@ -19,8 +20,7 @@ export async function loadGhEvidence(manifest: Pick<GhManifest, "sources">, sour
     if (path.isAbsolute(source.path))
       throw new GhImportError("La evidencia debe usar rutas relativas al paquete");
     const actual = await realpath(path.resolve(root, source.path));
-    const relative = path.relative(root, actual);
-    if (relative.startsWith(`..${path.sep}`) || relative === ".." || path.isAbsolute(relative))
+    if (!isInsideFolder(root, actual))
       throw new GhImportError("La evidencia sale del directorio del paquete");
     const info = await stat(actual);
     total += info.size;

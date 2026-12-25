@@ -78,7 +78,7 @@ export async function prepareTheGamesRehearsal(input: {
     actor,
     slug: input.slug,
     name: "Ensayo de The Games",
-    rotationsPerDay: input.rotationsPerDay ?? 15,
+    rotationsPerDay: input.rotationsPerDay,
     judgeIds: [admin.id],
   });
   return { competitionId: id, editionCreated: !existingEdition, created: true, codes };

@@ -262,18 +262,25 @@ type GhOccasion = GhSnapshot["occasions"][number];
 type GhCheckIn = GhSnapshot["checkIns"][number];
 type GhEntry = GhSnapshot["entries"][number];
 
+function planRule(
+  rule: GhManifest["permanenceRules"][number],
+  existing: GhSnapshot["rules"][number] | undefined,
+) {
+  if (!existing) return "CREATE";
+  const same =
+    existing.computation === rule.computation &&
+    Number(existing.weight) === rule.weight &&
+    existing.applies_to === rule.appliesTo &&
+    stableJson(parseParams(rule.computation, existing.params).params) ===
+      stableJson(parseParams(rule.computation, rule.params).params);
+  return same ? "EXISTS" : "BLOCKED";
+}
+
 function planRules(manifest: GhManifest, snapshot: GhSnapshot, term: GhTerm) {
   const closed = term.permanence_closed_at || snapshot.generalTableLocked;
   return manifest.permanenceRules.map((rule) => {
     const existing = snapshot.rules.find((x) => x.key === rule.key);
-    const same =
-      existing &&
-      existing.computation === rule.computation &&
-      Number(existing.weight) === rule.weight &&
-      existing.applies_to === rule.appliesTo &&
-      stableJson(parseParams(rule.computation, existing.params).params) ===
-        stableJson(parseParams(rule.computation, rule.params).params);
-    const action = existing ? (same ? "EXISTS" : "BLOCKED") : "CREATE";
+    const action = planRule(rule, existing);
     return { key: rule.key, action: closed ? "BLOCKED" : action, ruleId: existing?.id ?? null };
   });
 }

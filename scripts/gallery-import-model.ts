@@ -6,6 +6,7 @@ import {
   galleryKey,
   galleryWidths,
 } from "@/modules/content/domain/gallery-pure";
+import { stripAccents } from "@/shared/lib/accents";
 
 export const GALLERY_PREPARATION_VERSION = 1;
 const sha256 = z.string().regex(GALLERY_HASH);
@@ -96,9 +97,7 @@ const albumDefinitions = [
   ["la-oe-en-dias", "La OE en DÍAS"],
 ] as const;
 
-function normalized(value: string): string {
-  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-}
+const normalized = (value: string) => stripAccents(value).toLowerCase();
 
 export function isExcludedGalleryDirectory(name: string): boolean {
   return normalized(name).includes("jugador");
