@@ -52,7 +52,7 @@ const statusOptions = [
   { value: "CLOSED", label: cerrado },
 ];
 
-function statusCell(status: FormListRow["status"]) {
+export function formStatusCell(status: FormListRow["status"]) {
   if (status === "OPEN") {
     return { text: abierto, badge: "amarillo" as const };
   }
@@ -119,7 +119,7 @@ export const formsResource: ResourceDefinition<FormListRow, FormInput> = {
       label: audiencia,
       render: (row) => (row.audience === "PUBLIC" ? publico : miembros),
     },
-    { key: "status", label: estado, render: (row) => statusCell(row.status) },
+    { key: "status", label: estado, render: (row) => formStatusCell(row.status) },
     {
       key: "closesAt",
       label: cierra,
