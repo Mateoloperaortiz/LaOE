@@ -2,12 +2,9 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDirectorAction } from "@/app/admin/eventos/[id]/ediciones/[edicionId]/mesa/actions";
 import { macroeventAction } from "@/app/admin/macroeventos/[slug]/actions";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import { createEdition } from "@/modules/events/domain/editions";
-import { createEvent } from "@/modules/events/domain/events";
 import { appointment } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
-import { seedTerm, seedVeteran } from "../factories";
+import { seedEdition, seedEvent, seedTerm, seedVeteran } from "../factories";
 import { formData, settle } from "../helpers/next";
 import { truncateAll } from "./db";
 
@@ -29,31 +26,12 @@ vi.mock("@/modules/identity", async (importOriginal) => ({
 // Una edición del primer semestre de 2031: ningún término la contiene hasta que alguien lo cree.
 const STARTS_AT = new Date("2031-03-10T14:00:00Z");
 
-async function seedEdition(): Promise<{ eventId: string; editionId: string }> {
-  const evento = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEvent(ctx, {
-      slug: "inventiva",
-      name: "Inventiva",
-      summary: "",
-      description: "",
-      audience: "PUBLIC",
-      publicationStatus: "PUBLISHED",
-      sortOrder: 1,
-    }),
-  );
-  const edicion = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEdition(ctx, {
-      eventId: evento.id,
-      slug: "2031",
-      name: "2031",
-      description: "",
-      startsAt: STARTS_AT,
-      location: "",
-      publicationStatus: "DRAFT",
-      committeeIds: [],
-    }),
-  );
-  return { eventId: evento.id, editionId: edicion.id };
+async function edition2031(): Promise<{ eventId: string; editionId: string }> {
+  const eventId = await seedEvent("inventiva", "Inventiva", { publicationStatus: "PUBLISHED" });
+  return {
+    eventId,
+    editionId: await seedEdition(eventId, "2031", "2031", { startsAt: STARTS_AT }),
+  };
 }
 
 function boardForm(ids: { eventId: string; editionId: string }, personId: string): FormData {
@@ -66,7 +44,7 @@ describe("mesa directiva desde la edición", () => {
 
   it("no nombra la mesa de una edición cuyo semestre todavía no existe ni la deja en el vigente", async () => {
     await seedTerm();
-    const ids = await seedEdition();
+    const ids = await edition2031();
     const personId = await seedVeteran("general.mesa@example.com");
 
     const destino = await settle(addDirectorAction(boardForm(ids, personId)));
@@ -80,7 +58,7 @@ describe("mesa directiva desde la edición", () => {
   it("con el semestre de la edición creado, el cargo queda en ese semestre y no en el vigente", async () => {
     await seedTerm();
     const deLaEdicion = await seedTerm("2031-1");
-    const ids = await seedEdition();
+    const ids = await edition2031();
     const personId = await seedVeteran("general.mesa@example.com");
 
     const destino = await settle(addDirectorAction(boardForm(ids, personId)));
@@ -100,7 +78,7 @@ describe("mesa directiva desde el macroevento", () => {
 
   it("responde que el semestre de la edición no existe, no el texto del cierre, y no nombra a nadie", async () => {
     const vigente = await seedTerm();
-    const ids = await seedEdition();
+    const ids = await edition2031();
     const personId = await seedVeteran("general.mesa@example.com");
     const form = boardForm(ids, personId);
     form.set("slug", "inventiva");

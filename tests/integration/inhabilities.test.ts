@@ -1,8 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import { createEdition } from "@/modules/events/domain/editions";
-import { createEvent } from "@/modules/events/domain/events";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   addAppointmentAs,
   addMacroeventDirectorAs,
@@ -18,6 +16,8 @@ import { DomainError } from "@/shared/lib/errors";
 import {
   seedCommittee,
   seedCommitteeMembership,
+  seedEdition,
+  seedEvent,
   seedMember,
   seedMembership,
   seedMembershipTerm,
@@ -44,31 +44,9 @@ async function veteran(email: string): Promise<string> {
   return personId;
 }
 
-async function seedEdition(slug: string): Promise<string> {
-  const evento = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEvent(ctx, {
-      slug,
-      name: slug,
-      summary: "",
-      description: "",
-      audience: "PUBLIC",
-      publicationStatus: "PUBLISHED",
-      sortOrder: 1,
-    }),
-  );
-  const edicion = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEdition(ctx, {
-      eventId: evento.id,
-      slug: "2026",
-      name: "2026",
-      description: "",
-      startsAt: new Date("2026-10-20T14:00:00Z"),
-      location: "",
-      publicationStatus: "DRAFT",
-      committeeIds: [],
-    }),
-  );
-  return edicion.id;
+async function editionOf(slug: string): Promise<string> {
+  const eventId = await seedEvent(slug, slug, { publicationStatus: "PUBLISHED" });
+  return seedEdition(eventId, "2026", "2026", { startsAt: new Date("2026-10-20T14:00:00Z") });
 }
 
 describe("inhabilidades y topes de cargos", () => {
@@ -186,8 +164,8 @@ describe("inhabilidades y topes de cargos", () => {
   it("cuenta los cargos de macroevento: dos cargos exigen codirección y nadie dirige dos macroeventos", async () => {
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3", "A3");
-    const inventiva = await seedEdition("inventiva");
-    const dias = await seedEdition("dias-eafit");
+    const inventiva = await editionOf("inventiva");
+    const dias = await editionOf("dias-eafit");
     const gala = await veteran("gala@eafit.edu.co");
     await seedCommitteeMembership(gala, a3, termId, "GENERAL");
 

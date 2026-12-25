@@ -2,8 +2,6 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { grantRecognitionAs, listRecognitionsFor } from "@/modules/crm/domain/recognitions";
-import { createEdition } from "@/modules/events/domain/editions";
-import { createEvent } from "@/modules/events/domain/events";
 import { addMacroeventDirector } from "@/modules/people/domain/appointments";
 import { setMemberRoles } from "@/modules/people/domain/committee-direction";
 import { honoraryFacts } from "@/modules/people/domain/honorary";
@@ -17,6 +15,8 @@ import {
   seedAppointment,
   seedCommittee,
   seedCommitteeMembership,
+  seedEdition,
+  seedEvent,
   seedTerm,
   seedVeteran,
 } from "../factories";
@@ -60,33 +60,14 @@ describe("menores de la normativa 2026", () => {
     const personId = await seedVeteran("honoraria@eafit.edu.co");
     await seedCommitteeMembership(personId, a3, termId, "GENERAL");
     await seedAppointment(personId, termId, "PRESIDENT");
-    const evento = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createEvent(ctx, {
-        slug: "inventiva",
-        name: "Inventiva",
-        summary: "",
-        description: "",
-        audience: "PUBLIC",
-        publicationStatus: "PUBLISHED",
-        sortOrder: 1,
-      }),
-    );
-    const edicion = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createEdition(ctx, {
-        eventId: evento.id,
-        slug: "2025",
-        name: "2025",
-        description: "",
-        startsAt: new Date("2025-10-20T14:00:00Z"),
-        location: "",
-        publicationStatus: "DRAFT",
-        committeeIds: [],
-      }),
-    );
+    const eventId = await seedEvent("inventiva", "Inventiva", { publicationStatus: "PUBLISHED" });
+    const editionId = await seedEdition(eventId, "2025", "2025", {
+      startsAt: new Date("2025-10-20T14:00:00Z"),
+    });
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       addMacroeventDirector(
         ctx,
-        { editionId: edicion.id, termId, personId, roleCode: "LOGISTICA", coDirector: true },
+        { editionId, termId, personId, roleCode: "LOGISTICA", coDirector: true },
         { reason: "prueba" },
       ),
     );
