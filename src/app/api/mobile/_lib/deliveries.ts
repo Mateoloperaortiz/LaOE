@@ -15,7 +15,6 @@ import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import type { DeliveryItem } from "@/shared/lib/mobile-delivery";
 import { denied } from "./commands";
-import { judgeActions, judgeScreen } from "./field-judge";
 import {
   actionRow,
   dots,
@@ -53,7 +52,7 @@ async function deliveryItems({ lines, status }: InventoryReservationView): Promi
   });
 }
 
-async function deliveriesScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
+export async function deliveriesScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
   if (!(await mayDeliver(actor))) return null;
   const reservations = await listReservations(actor.personId);
   const id = url.searchParams.get("reserva");
@@ -112,16 +111,7 @@ async function deliveriesScreen(actor: Actor, url: URL): Promise<MobileScreen | 
     });
   return screen;
 }
-export async function resolveFieldOperationScreen(
-  actor: Actor,
-  url: URL,
-): Promise<MobileScreen | null> {
-  if (url.pathname === deliveryPath) return deliveriesScreen(actor, url);
-  const id = /^\/admin\/the-games\/([a-z0-9]{10,40})\/juez$/.exec(url.pathname)?.[1];
-  return id ? judgeScreen(actor, id) : null;
-}
-export const fieldOperationActions: Record<string, MobileCommand> = {
-  ...judgeActions,
+export const deliveryCommands: Record<string, MobileCommand> = {
   "delivery.incident": {
     path: deliveryPath,
     async run(actor, v) {

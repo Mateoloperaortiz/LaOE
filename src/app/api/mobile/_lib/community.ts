@@ -1,4 +1,5 @@
 import { readAnnouncement } from "@/app/_authz/creative";
+import { actorContext } from "@/app/_lib/actor";
 import { loadPublishedPolicy } from "@/app/_reads/privacy-policy";
 import { listOpenOpportunitiesFor, OPPORTUNITY_KINDS } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
@@ -8,9 +9,11 @@ import {
   listAlumniByYear,
   type MentorshipPerson,
   mentorshipsFor,
+  recordConsentAs,
 } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDay } from "@/shared/lib/dates";
+import { DomainError } from "@/shared/lib/errors";
 import {
   actionRow,
   avatar,
@@ -19,6 +22,7 @@ import {
   filledSection,
   lines,
   link,
+  type MobileCommand,
   type MobileScreen,
   type MobileSection,
   rowsOr,
@@ -155,3 +159,15 @@ export async function consentScreen(): Promise<MobileScreen> {
     ],
   };
 }
+
+export const communityCommands: Record<string, MobileCommand> = {
+  consent: {
+    path: "/autorizacion",
+    async run(actor, values) {
+      const { version, page } = await loadPublishedPolicy();
+      if (!page || !version || values.version !== version) throw new DomainError(t("T-2088"));
+      await recordConsentAs(await actorContext(actor), actor.personId, "MEMBERSHIP", "SELF");
+      return actor.access === "ALUMNI" ? "/app/egresados" : "/app";
+    },
+  },
+};

@@ -3,20 +3,14 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { parseDayKey } from "@/app/_lib/calendar-grid";
-import { inventoryRange } from "@/app/_lib/inventory-range";
-import {
-  bookingActions,
-  loadConflicts,
-  loadSpaces,
-  requestedWeek,
-} from "@/app/_reads/coordination";
-import { creativeMentoringFor, leaveCreativeFeedbackAs } from "@/modules/comms";
+import { sourceParam } from "@/app/_lib/source-param";
+import { spaceRequest } from "@/app/_lib/space-request";
+import { loadConflicts, loadSpaces, requestedWeek } from "@/app/_reads/coordination";
 import type { Actor } from "@/modules/identity";
 import {
   addSpaceAs,
   cancelSpaceAs,
   decideSpaceAs,
-  INVENTORY_SOURCE_KINDS,
   requestSpaceAs,
   revokeSpaceAs,
   SPACE_BOOKING_RELEASES,
@@ -36,18 +30,14 @@ import {
   boardSeatLabel,
 } from "@/modules/people";
 import { namedOptions } from "@/shared/admin-kit/options";
-import { t, tLabels, tList } from "@/shared/copy";
+import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
-import { commandAt } from "./commands";
 import {
   actionRow,
   dots,
-  emptySection,
   field,
   filledSection,
   lines,
-  link,
   type MobileCommand,
   type MobileField,
   type MobileRow,
@@ -59,7 +49,6 @@ import {
 } from "./model";
 
 const path = "/app/coordinacion";
-const marketingPath = "/app/mercadeo";
 function action(
   id: string,
   label: string,
@@ -72,45 +61,6 @@ function action(
     values,
     ...(fields ? { fields } : {}),
   });
-}
-export async function marketingScreen(actor: Actor): Promise<MobileScreen> {
-  const { pieces, canComment } = await creativeMentoringFor(actor.personId);
-  const [title, , , notes, submit, empty] = tList("T-5186");
-  const [position, prompt] = tList("T-5188");
-  return {
-    title,
-    sections: pieces.length
-      ? pieces.map((piece) => ({
-          id: piece.id,
-          title: piece.title,
-          rows: [
-            {
-              ...link(`/api/piezas/${piece.id}`, piece.fileName, piece.directorName),
-              meta: dots(
-                position.replace("{n}", String(piece.position)),
-                piece.publishedAt && formatDateTime(piece.publishedAt),
-              ),
-            },
-            ...piece.notes.map((note) => ({
-              id: note.id,
-              title: note.author ?? notes,
-              detail: note.body,
-              meta: formatDateTime(note.createdAt),
-            })),
-            ...(canComment
-              ? [
-                  actionRow("feedback", notes, {
-                    id: "marketing.feedback",
-                    label: submit,
-                    values: { id: createId(), piece: piece.id },
-                    fields: [field("body", prompt, "multiline")],
-                  }),
-                ]
-              : []),
-          ],
-        }))
-      : [emptySection(empty)],
-  };
 }
 type Spaces = Awaited<ReturnType<typeof loadSpaces>>;
 
@@ -150,7 +100,7 @@ function requestSection(day: string, { offered, sources }: Spaces): MobileSectio
           selectField(
             "source",
             logistics,
-            sources.map((s) => ({ value: `${s.kind}:${s.id}`, label: s.label })),
+            sources.map((s) => ({ value: sourceParam(s), label: s.label })),
           ),
           field("startsAt", starts, "datetime"),
           field("endsAt", ends, "datetime"),
@@ -190,13 +140,8 @@ function bookingRow(booking: SpaceBookingView): MobileRow {
   };
 }
 
-function bookingActionRows(
-  booking: SpaceBookingView,
-  day: string,
-  actor: Actor,
-  manager: boolean,
-): MobileRow[] {
-  const can = bookingActions(booking, actor.personId, manager);
+function bookingActionRows(booking: SpaceBookingView, day: string): MobileRow[] {
+  const { can } = booking;
   const [withdraw, cancel, revoke, revokeNote] = tList("T-5207");
   const [, , , , , , , , , note, approve, reject] = tList("T-5197");
   const values = { id: booking.id, fecha: day };
@@ -216,7 +161,7 @@ function bookingActionRows(
   ];
 }
 
-function spaceSections(actor: Actor, day: string, loaded: Spaces): MobileSection[] {
+function spaceSections(day: string, loaded: Spaces): MobileSection[] {
   const { spaces, booked, bookings, manager, empty } = loaded;
   if (empty) return [];
   const [, , , , , , , title, none] = tList("T-5197");
@@ -235,10 +180,7 @@ function spaceSections(actor: Actor, day: string, loaded: Spaces): MobileSection
       id: "bookings",
       title,
       rows: rowsOr(
-        bookings.flatMap((booking) => [
-          bookingRow(booking),
-          ...bookingActionRows(booking, day, actor, manager),
-        ]),
+        bookings.flatMap((booking) => [bookingRow(booking), ...bookingActionRows(booking, day)]),
         none,
       ),
     },
@@ -316,7 +258,7 @@ export async function coordinationScreen(actor: Actor, url: URL): Promise<Mobile
           noReports,
         ),
       },
-      ...spaceSections(actor, day, spaces),
+      ...spaceSections(day, spaces),
     ],
   };
 }
@@ -333,15 +275,7 @@ function command(
     },
   };
 }
-export const coordinationActions: Record<string, MobileCommand> = {
-  "marketing.feedback": commandAt(marketingPath, async (who, v) => {
-    await leaveCreativeFeedbackAs(who, {
-      id: v.id ?? "",
-      pieceId: v.piece ?? "",
-      body: v.body ?? "",
-    });
-    revalidatePath(marketingPath);
-  }),
+export const coordinationCommands: Record<string, MobileCommand> = {
   "coordination.week": {
     path,
     async run(_, v) {
@@ -361,20 +295,12 @@ export const coordinationActions: Record<string, MobileCommand> = {
   "coordination.space.active": command((a, v) =>
     setSpaceActiveAs(a, v.id ?? "", z.enum(["0", "1"]).parse(v.active) === "1"),
   ),
-  "coordination.space.request": command((a, v) => {
-    const range = inventoryRange(v.startsAt ?? "", v.endsAt ?? "");
-    if (!range) throw new DomainError(t("T-4201"));
-    const [kind, id] = (v.source ?? "").split(":");
-    return requestSpaceAs(a, {
-      id: v.id ?? "",
-      spaceId: v.space ?? "",
-      sourceKind: z.enum(INVENTORY_SOURCE_KINDS).parse(kind),
-      sourceId: id ?? "",
-      startsAt: range.start,
-      endsAt: range.end,
-      purpose: v.purpose ?? "",
-    });
-  }),
+  "coordination.space.request": command((a, v) =>
+    requestSpaceAs(
+      a,
+      spaceRequest((name) => v[name] ?? ""),
+    ),
+  ),
   "coordination.space.decide": command((a, v) =>
     decideSpaceAs(a, v.id ?? "", {
       decision: z.enum(BOARD_DECISIONS).parse(v.decision),

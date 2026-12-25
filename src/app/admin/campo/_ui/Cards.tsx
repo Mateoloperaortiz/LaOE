@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { AdminAreaRoles } from "@/app/_authz/admin-area";
-import { type FieldDay, isLate } from "@/app/_reads/field-day";
+import type { FieldDay } from "@/app/_reads/field-day";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import type { InventoryReservationView } from "@/modules/inventory";
 import { occasionStatusCell } from "@/modules/participation/admin";
@@ -65,7 +65,7 @@ export function OccasionCard({
   );
 }
 
-/** Aprobar es un toque; rechazar, o aprobar una tardía, pide motivo y se hace en la bandeja. */
+/** Aprobar es un toque; rechazar, o aprobar una tardía, pide motivo (ADR-060) y se hace en la bandeja. */
 export function ExcuseCard({ excuse }: { excuse: FieldDay["excuses"]["rows"][number] }) {
   const [, approve, view] = tList("T-4912");
   return (
@@ -73,7 +73,7 @@ export function ExcuseCard({ excuse }: { excuse: FieldDay["excuses"]["rows"][num
       <p className="font-semibold">{excuse.personName}</p>
       <p className="text-sm text-tinta-secundaria">{excuse.detail}</p>
       <div className="admin-campo-acciones">
-        {isLate(excuse.payload) ? null : (
+        {excuse.markedLate ? null : (
           <RecordButton
             action={decideRequestAction}
             hidden={{ requestId: excuse.id, returnTo: "/admin/campo", decision: "APPROVED" }}

@@ -2,6 +2,7 @@ import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { GAMER_GAMES, type GamerProfile, type GamerStanding } from "../gamer-types";
 import { GamerPodium } from "./GamerPodium";
+import { gamerSeasonFigures } from "./gamer-season-figures";
 
 function dayStatusCopy({ todayGames, launched }: GamerProfile) {
   if (todayGames.length === GAMER_GAMES.length) return "T-3468";
@@ -31,24 +32,8 @@ export function GamerSeason({
       ) : (
         <>
           <dl className="grid grid-cols-2 gap-5 sm:grid-cols-4">
-            {[
-              profile.rankingMetric === "POINTS"
-                ? [t("T-3477"), profile.points ?? "—"]
-                : [t("T-3403"), profile.participations],
-              profile.launched
-                ? [
-                    t("T-3411"),
-                    t(profile.currentStreak === 1 ? "T-3457" : "T-3413", {
-                      n: profile.currentStreak,
-                    }),
-                  ]
-                : [t("T-3404"), profile.activeDays],
-              [t("T-3405"), profile.rank === null ? t("T-3406") : t("T-3407", { n: profile.rank })],
-              closed && profile.launched
-                ? [t("T-3404"), profile.activeDays]
-                : [t("T-3408"), t("T-3409", { n: profile.todayGames.length })],
-            ].map(([label, value]) => (
-              <div key={label} className="flex flex-col gap-1">
+            {gamerSeasonFigures(profile, closed).map(({ id, label, value }) => (
+              <div key={id} className="flex flex-col gap-1">
                 <dt className="text-sm text-tinta-suave">{label}</dt>
                 <dd className="text-lg font-semibold tabular-nums">{value}</dd>
               </div>

@@ -330,11 +330,11 @@ describe("el tope por partido", () => {
     await bet(f, ana.actor, 20, [result, 0]);
     await cancelMarketAs(f.leader, result.id);
     expect(await balanceFor(ana.id, f.termId)).toBe(50);
-    expect((await myPredictions(ana.id)).matches[0]?.spent).toBe(0);
+    expect((await myPredictions(ana.id)).matches[0]?.remaining).toBe(20);
 
     await bet(f, ana.actor, 20, [goals, 0]);
     expect(await balanceFor(ana.id, f.termId)).toBe(30);
-    expect((await myPredictions(ana.id)).matches[0]?.spent).toBe(20);
+    expect((await myPredictions(ana.id)).matches[0]?.remaining).toBe(0);
     await expect(bet(f, ana.actor, 1, [goals, 1])).rejects.toThrow(t("T-5153", { n: 0 }));
   });
 });

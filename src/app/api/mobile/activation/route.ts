@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { consumeAccessGrant, resolveAccessGrant, writeSessionCookie } from "@/modules/identity";
+import {
+  consumeAccessGrant,
+  passwordProblemText,
+  resolveAccessGrant,
+  writeSessionCookie,
+} from "@/modules/identity";
 import { t } from "@/shared/copy";
 import { ipFromHeaders } from "@/shared/lib/request";
 import { mobileJson, mobileWriteAllowed } from "../_lib/access";
@@ -34,7 +39,7 @@ export async function POST(request: Request) {
   });
   if (!result.ok) {
     if (result.reason === "INVALID") return mobileJson({ error: t("T-2107") }, 410);
-    return mobileJson({ error: t(result.problem === "SHORT" ? "T-2108" : "T-2110") }, 422);
+    return mobileJson({ error: passwordProblemText(result.problem) }, 422);
   }
   await writeSessionCookie({ token: result.token, expiresAt: result.expiresAt, remember: true });
   return mobileJson({ ok: true });

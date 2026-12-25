@@ -1,9 +1,9 @@
 import { createId } from "@paralleldrive/cuid2";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
 import { inventoryRange } from "@/app/_lib/inventory-range";
 import { refreshReservations } from "@/app/_lib/inventory-refresh";
+import { parseSource } from "@/app/_lib/source-param";
 import {
   getMemberInventory,
   type MemberInventory,
@@ -15,7 +15,6 @@ import type { Actor } from "@/modules/identity";
 import {
   cancelReservationAs,
   getInventoryContext,
-  INVENTORY_SOURCE_KINDS,
   type InventoryReservationView,
   LOAN_PURPOSES,
   loanEnd,
@@ -27,7 +26,7 @@ import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { commandAt, invalid } from "./commands";
-import { deliveryPath } from "./field-operations";
+import { deliveryPath } from "./deliveries";
 import {
   dots,
   filledSection,
@@ -161,7 +160,6 @@ function reservationForm(inventory: MemberInventory, canReserve: boolean) {
 }
 
 export async function inventoryScreen(actor: Actor, url: URL) {
-  if (url.pathname !== path) return null;
   const context = await getInventoryContext(actor.personId);
   const inventory = await getMemberInventory(
     actor.personId,
@@ -220,13 +218,7 @@ export async function inventoryScreen(actor: Actor, url: URL) {
 }
 
 function parseMaterial(values: Record<string, string>) {
-  const [kind, id, extra] = (values.source ?? "").split(":");
-  const source = z
-    .object({
-      sourceKind: z.enum(INVENTORY_SOURCE_KINDS),
-      sourceId: z.string().min(1).max(80),
-    })
-    .safeParse({ sourceKind: kind, sourceId: id });
+  const source = parseSource(values.source ?? "");
   const range = inventoryRange(values.startsAt ?? "", values.endsAt ?? "");
   let raw: unknown;
   try {
@@ -239,9 +231,9 @@ function parseMaterial(values: Record<string, string>) {
     .min(1)
     .max(100)
     .safeParse(raw);
-  if (extra || !source.success || !range || !lines.success) throw invalid();
+  if (!source || !range || !lines.success) throw invalid();
   return {
-    ...source.data,
+    ...source,
     startsAt: range.start.toISOString(),
     endsAt: range.end.toISOString(),
     lines: lines.data,
@@ -249,10 +241,6 @@ function parseMaterial(values: Record<string, string>) {
 }
 function rangePath(v: Record<string, string>) {
   return `${path}?${new URLSearchParams({ desde: v.startsAt ?? "", hasta: v.endsAt ?? "" })}`;
-}
-function refreshWithDesk() {
-  refreshReservations();
-  revalidatePath("/admin/mesa");
 }
 /** Un comando sobre el material elegido: vuelve a las mismas fechas. */
 function materialCommand(
@@ -266,18 +254,18 @@ function materialCommand(
     path,
     async run(actor, values) {
       await run(actor, parseMaterial(values), values);
-      refreshWithDesk();
+      refreshReservations();
       return rangePath(values);
     },
   };
 }
-export const inventoryActions: Record<string, MobileCommand> = {
+export const inventoryCommands: Record<string, MobileCommand> = {
   "inventory.cancel": commandAt(path, async (who, v) => {
     await cancelReservationAs(who, {
       reservationId: v.reservationId ?? "",
       reason: v.reason ?? "",
     });
-    refreshWithDesk();
+    refreshReservations();
   }),
   "inventory.reserve": materialCommand(async (actor, material, v) =>
     reserveAs(await actorContext(actor), {

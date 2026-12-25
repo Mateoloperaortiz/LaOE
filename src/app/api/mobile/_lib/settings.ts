@@ -24,7 +24,6 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { mediaUrl } from "@/shared/lib/media";
 import { preferenceNames } from "./account-commands";
-import { handoverScreen, trajectoryScreen } from "./account-history";
 import {
   actionRow,
   field,
@@ -49,7 +48,7 @@ function yesNoField(name: string, label: string): MobileField {
 }
 const passwordField = (name: string, label: string) => field(name, label, "password");
 
-async function settingsScreen(actor: Actor): Promise<MobileScreen> {
+export async function settingsScreen(actor: Actor): Promise<MobileScreen> {
   const names = labels();
   return {
     title: t("T-418"),
@@ -65,7 +64,7 @@ async function settingsScreen(actor: Actor): Promise<MobileScreen> {
   };
 }
 
-async function dataScreen(actor: Actor): Promise<MobileScreen> {
+export async function ownDataScreen(actor: Actor): Promise<MobileScreen> {
   const person = await getPersonRecord(actor.personId);
   const save = t("T-253");
   const upload = actionRow(
@@ -128,7 +127,7 @@ async function dataScreen(actor: Actor): Promise<MobileScreen> {
   };
 }
 
-async function notificationScreen(actor: Actor): Promise<MobileScreen> {
+export async function notificationScreen(actor: Actor): Promise<MobileScreen> {
   const [devices, prefs, social] = await Promise.all([
     listSubscriptionsFor(actor.personId),
     getPreferences(actor.personId),
@@ -208,7 +207,7 @@ async function notificationScreen(actor: Actor): Promise<MobileScreen> {
   };
 }
 
-async function sessionsScreen(actor: Actor): Promise<MobileScreen> {
+export async function sessionsScreen(actor: Actor): Promise<MobileScreen> {
   const [sessions, hasCurrentPassword] = await Promise.all([
     listSessionsFor(actor.personId),
     hasPassword(actor.personId),
@@ -247,7 +246,7 @@ async function sessionsScreen(actor: Actor): Promise<MobileScreen> {
   };
 }
 
-function stepScreen(url: URL): MobileScreen {
+export function stepScreen(url: URL): MobileScreen {
   const returnKey = stepReturnKey(url.searchParams.get("volver"));
   const code = url.searchParams.get("codigo") === "1";
   return {
@@ -284,7 +283,7 @@ function stepScreen(url: URL): MobileScreen {
   };
 }
 
-async function privacyScreen(actor: Actor, url: URL): Promise<MobileScreen> {
+export async function privacyScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const [person, days] = await Promise.all([
     getPersonRecord(actor.personId),
     requireConfig("privacy.deletionDays"),
@@ -319,7 +318,7 @@ async function privacyScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   };
 }
 
-async function consentScreen(actor: Actor): Promise<MobileScreen> {
+export async function consentSettingsScreen(actor: Actor): Promise<MobileScreen> {
   const [states, policy] = await Promise.all([
     listConsents(actor.personId),
     getPrivacyPolicyState(),
@@ -354,7 +353,7 @@ async function consentScreen(actor: Actor): Promise<MobileScreen> {
   return { title: labels().consentimientos, sections: [{ id: "consents", rows }] };
 }
 
-async function calendarScreen(actor: Actor): Promise<MobileScreen | null> {
+export async function calendarScreen(actor: Actor): Promise<MobileScreen | null> {
   if (!canParticipate(actor.membershipStatus)) return null;
   const token = await getOrCreateCalendarToken(actor.personId);
   const path = `/api/ics/mi-agenda.ics?t=${encodeURIComponent(token)}`;
@@ -378,31 +377,4 @@ async function calendarScreen(actor: Actor): Promise<MobileScreen | null> {
       },
     ],
   };
-}
-
-export async function resolveAccountScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
-  switch (url.pathname) {
-    case base:
-      return settingsScreen(actor);
-    case "/app/ajustes/mis-datos":
-      return dataScreen(actor);
-    case "/app/ajustes/notificaciones":
-      return notificationScreen(actor);
-    case "/app/ajustes/calendario":
-      return calendarScreen(actor);
-    case "/app/ajustes/sesiones":
-      return sessionsScreen(actor);
-    case "/app/ajustes/consentimientos":
-      return consentScreen(actor);
-    case "/app/ajustes/privacidad":
-      return privacyScreen(actor, url);
-    case "/app/ajustes/verificar":
-      return stepScreen(url);
-    case "/app/yo/trayectoria":
-      return trajectoryScreen(actor);
-    case "/app/yo/empalme":
-      return handoverScreen(actor);
-    default:
-      return null;
-  }
 }

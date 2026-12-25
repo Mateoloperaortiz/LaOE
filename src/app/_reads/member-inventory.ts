@@ -1,5 +1,6 @@
 import "server-only";
 import { inventoryRange } from "@/app/_lib/inventory-range";
+import { sourceParam } from "@/app/_lib/source-param";
 import { listEventApprovals } from "@/modules/finance";
 import {
   getAvailability,
@@ -35,7 +36,7 @@ async function loanSources(personId: string, available: InventoryContext["source
         ? await listEventApprovals({ committeeId: source.committeeId, status: "APPROVED" })
         : [];
       return {
-        value: `${source.kind}:${source.id}`,
+        value: sourceParam(source),
         label: source.label,
         delegates,
         macro: !!source.editionId,
@@ -87,7 +88,8 @@ export function withPendingLines({ ownApprovals, sources }: MemberInventory) {
   const now = new Date();
   return Promise.all(
     ownApprovals.map(async (row) => {
-      const source = sources.find((entry) => entry.value === `${row.sourceKind}:${row.sourceId}`);
+      const value = sourceParam({ kind: row.sourceKind, id: row.sourceId });
+      const source = sources.find((entry) => entry.value === value);
       const pending =
         row.status === "APPROVED" && source && row.endsAt > now
           ? (await remainingLoanLines(row)).filter((line) => line.remaining > 0)

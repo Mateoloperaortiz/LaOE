@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { actorContext } from "@/app/_lib/actor";
-import { approvalEffect } from "@/app/_lib/approval-effect";
+import { approvalEffect } from "@/app/_lib/request-decision";
 import {
   decideRequestAs,
   findRequest,
@@ -77,7 +77,6 @@ function selectedSection(
   filters: Record<string, string>,
 ): MobileSection {
   const [who, , detail, requestedAt, status, decided] = tList("T-998");
-  const { reason, evidence } = request.payload;
   const rows = [
     link(`/admin/personas/${request.personId}`, who, request.personName),
     textRow("detail", detail, request.detail),
@@ -93,9 +92,8 @@ function selectedSection(
       ),
     );
   if (request.reason) rows.push(textRow("why", t("T-1002"), request.reason));
-  if (typeof reason === "string") rows.push(textRow("reason", t("T-880"), reason));
-  if (typeof evidence === "string" && evidence)
-    rows.push(textRow("evidence", tList("T-2218")[2], evidence));
+  if (request.statedReason !== null) rows.push(textRow("reason", t("T-880"), request.statedReason));
+  if (request.evidence) rows.push(textRow("evidence", tList("T-2218")[2], request.evidence));
   if (request.status === "PENDING") rows.push(...decisionRows(request, nextTerm, filters));
   else rows.push(textRow("finished", t("T-1007")));
   return {
@@ -129,7 +127,7 @@ function filterSections(filters: Record<string, string>): MobileSection[] {
   ];
 }
 
-export async function adminRequests(actor: Actor, url: URL): Promise<MobileScreen | null> {
+export async function adminRequestsScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
   if (!operatesAsAdmin(actor)) return null;
   const params = url.searchParams;
   const status = params.get("estado") || "PENDING";
@@ -180,7 +178,7 @@ export async function adminRequests(actor: Actor, url: URL): Promise<MobileScree
     ...(selected ? { links: [{ id: "close", href: href(filters), title: t("T-291") }] } : {}),
   };
 }
-export const adminRequestActions: Record<string, MobileCommand> = {
+export const adminRequestCommands: Record<string, MobileCommand> = {
   "admin.request.decide": {
     path,
     async run(actor, v) {

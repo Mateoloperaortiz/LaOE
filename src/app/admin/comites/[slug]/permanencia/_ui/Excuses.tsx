@@ -25,7 +25,6 @@ export function Excuses({ slug, excuses }: { slug: string; excuses: RequestView[
 
 function Excuse({ slug, excuse }: { slug: string; excuse: RequestView }) {
   const [approve, reject] = tList("T-1001");
-  const { reason, evidence } = excuse.payload;
   const reasonId = `excusa-motivo-${excuse.id}`;
   const fields = { slug, requestId: excuse.id };
   return (
@@ -34,11 +33,11 @@ function Excuse({ slug, excuse }: { slug: string; excuse: RequestView }) {
         <span className="font-semibold">{excuse.personName}</span>
         <span className="text-sm text-tinta-suave">{excuse.detail}</span>
       </div>
-      {typeof reason === "string" ? (
-        <p className="whitespace-pre-wrap break-words text-sm">{reason}</p>
+      {excuse.statedReason !== null ? (
+        <p className="whitespace-pre-wrap break-words text-sm">{excuse.statedReason}</p>
       ) : null}
-      {typeof evidence === "string" && evidence ? (
-        <p className="break-words text-sm text-tinta-suave">{evidence}</p>
+      {excuse.evidence ? (
+        <p className="break-words text-sm text-tinta-suave">{excuse.evidence}</p>
       ) : null}
       <div className="flex flex-wrap items-end gap-3">
         <RecordButton

@@ -1,13 +1,14 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { HREFS } from "@/app/_lib/point-routes";
-import { resolveRewardsScreen } from "@/app/api/mobile/_lib/rewards";
 import { closeDb } from "@/db/client";
 import { adjustPointsAs, collectionFor, unseenBadgesFor } from "@/modules/participation";
 import type { achievement } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
+import type { MobileScreen } from "@/shared/mobile-screen";
 import {
   seedBooster,
   seedChallenge,
+  seedConsent,
   seedMember,
   seedOccasion,
   seedSpecialBadge,
@@ -26,7 +27,16 @@ import { truncateAll } from "./db";
 // y el diálogo de las insignias sin ver. Lo que la vista muestra se fija primero, y después cuánto
 // lee para armarlo.
 
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
+
 const { default: GhPointsPage } = await import("@/app/app/gh-points/page");
+const { GET } = await import("@/app/api/mobile/screen/route");
+
+/** Lo que la app recibe al pedir una ruta con la sesión puesta. */
+async function mobileScreen(path: string): Promise<MobileScreen> {
+  const response = await GET(new Request(`https://example.org/api/mobile/screen?path=${path}`));
+  return response.json();
+}
 
 async function render(personId: string, search: Record<string, string> = {}) {
   session.actor = memberActor(personId);
@@ -180,7 +190,8 @@ describe("GH Points: lo que la vista muestra", () => {
     const termId = await seedTerm();
     const personId = await seedMember("recompensas-movil@example.org");
     const otherId = await seedMember("recompensas-otra@example.org");
-    const actor = memberActor(personId);
+    await seedConsent(personId);
+    session.actor = memberActor(personId);
     const challenge = await seedChallenge(termId, { title: "Reto publicado" });
     const draft = await seedChallenge(termId, { title: "Reto en borrador", status: "DRAFT" });
     const ownBooster = await seedBooster(personId, termId);
@@ -188,11 +199,7 @@ describe("GH Points: lo que la vista muestra", () => {
     const { id: occasionId } = await seedOccasion(termId);
     const own = await seedAchievement(personId, termId, occasionId);
     const other = await seedAchievement(otherId, termId, occasionId);
-    const [challenges, boosters, badges] = await Promise.all(
-      HREFS.slice(1).map((path) =>
-        resolveRewardsScreen(actor, new URL(path, "https://example.org")),
-      ),
-    );
+    const [challenges, boosters, badges] = await Promise.all(HREFS.slice(1).map(mobileScreen));
     const challengePaths = challenges?.sections.flatMap((section) =>
       section.rows.map((row) => row.href),
     );

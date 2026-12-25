@@ -1,32 +1,34 @@
 import { z } from "zod";
 import { actorContext, sessionActorContext } from "@/app/_lib/actor";
 import { cuidSchema } from "@/app/_lib/form";
+import { changeOwnPassword } from "@/app/_lib/own-password";
 import { removeSubscriptionAs, updatePreferencesAs } from "@/modules/comms";
 import {
   closeOtherSessions,
+  codeDenialText,
   hasPassword,
   hasRecentStepUp,
   requestOtp,
   rotateCalendarTokenAs,
   rotateCarnetTokenAs,
-  setOwnPassword,
   verifyStepUp,
   verifyStepUpPassword,
 } from "@/modules/identity";
 import {
   canParticipate,
-  getPersonRecord,
   OPTIONAL_PURPOSES,
+  ownContactSchema,
   recordConsentAs,
   requestDeletionAs,
   revokeConsentAs,
   setOwnPhotoAs,
   setSocialVisibleAs,
+  updateOwnContactAs,
 } from "@/modules/people";
-import { getPrivacyPolicyState, PrivacyPolicyPendingError } from "@/modules/system";
+import { getPrivacyPolicyState } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { historyActions } from "./account-history";
+import { historyCommands } from "./account-history";
 import { commandAt, denied, invalid } from "./commands";
 import type { MobileCommand } from "./model";
 import { stepDestination, stepReturnKey } from "./step-return";
@@ -53,8 +55,8 @@ function checked(value: string | undefined) {
   return value === "true";
 }
 
-export const accountActions: Record<string, MobileCommand> = {
-  ...historyActions,
+export const accountCommands: Record<string, MobileCommand> = {
+  ...historyCommands,
   "wallet.rotate": {
     path: "/app/carnet",
     async run(actor, v) {
@@ -77,22 +79,11 @@ export const accountActions: Record<string, MobileCommand> = {
       if (!exists && !hasRecentStepUp(actor)) return `${verifyPath}?volver=sesiones`;
       if (!v.password) throw invalid();
       if (v.password !== v.confirmation) throw new DomainError(t("T-2109"));
-      const person = await getPersonRecord(actor.personId);
-      const { ip } = await actorContext(actor);
-      const result = await setOwnPassword({
-        personId: actor.personId,
-        email: actor.email,
-        names: [person?.firstName ?? "", person?.lastName ?? ""],
+      const denial = await changeOwnPassword(actor, {
         current: v.current ?? "",
         password: v.password,
-        keepSessionId: actor.sessionId,
-        ip,
       });
-      if (!result.ok) {
-        if (result.reason === "LOCKED") throw new DomainError(t("T-2097"));
-        if (result.reason === "CURRENT") throw new DomainError(t("T-2115"));
-        throw new DomainError(t(result.problem === "SHORT" ? "T-2108" : "T-2110"));
-      }
+      if (denial) throw new DomainError(denial);
       return sessionsPath;
     },
   },
@@ -128,15 +119,15 @@ export const accountActions: Record<string, MobileCommand> = {
         code: v.code,
         sessionId: actor.sessionId,
       });
-      if (!result.ok)
-        throw new DomainError(
-          result.reason === "INVALID"
-            ? t("T-049", { n: result.attemptsLeft })
-            : t(result.reason === "LOCKED" ? "T-050" : "T-048"),
-        );
+      if (!result.ok) throw new DomainError(codeDenialText(result));
       return stepDestination(v.volver);
     },
   },
+  contact: commandAt(base, async (who, values) => {
+    const contact = ownContactSchema.safeParse(values);
+    if (!contact.success) throw new DomainError(t("T-1632"));
+    await updateOwnContactAs(who, contact.data);
+  }),
   "settings.photo": commandAt(ownDataPath, async (who, v) => {
     const assetId = cuidSchema.safeParse(v.assetId).data;
     if (!assetId) throw invalid();
@@ -171,12 +162,7 @@ export const accountActions: Record<string, MobileCommand> = {
     if (v.intent === "grant") {
       const policy = await getPrivacyPolicyState();
       if (!policy.ready || policy.version !== v.version) throw new DomainError(t("T-1178"));
-      try {
-        await recordConsentAs(who, actor.personId, parsed.data, "SELF");
-      } catch (e) {
-        if (e instanceof PrivacyPolicyPendingError) throw new DomainError(t("T-1178"));
-        throw e;
-      }
+      await recordConsentAs(who, actor.personId, parsed.data, "SELF");
     } else await revokeConsentAs(who, actor.personId, parsed.data);
   }),
   "settings.deletion": commandAt(privacyPath, async (who, v) => {

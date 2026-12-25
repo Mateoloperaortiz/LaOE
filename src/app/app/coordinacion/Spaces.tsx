@@ -43,7 +43,7 @@ export async function Spaces({ personId, day }: { personId: string; day: string 
       <h3>{bookingsTitle}</h3>
       {!bookings.length && <p>{emptyBookings}</p>}
       {bookings.map((booking) => (
-        <SpaceBooking key={booking.id} booking={booking} personId={personId} manager={manager} />
+        <SpaceBooking key={booking.id} booking={booking} />
       ))}
     </section>
   );

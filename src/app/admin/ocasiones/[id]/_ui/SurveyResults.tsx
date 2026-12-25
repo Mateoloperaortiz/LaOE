@@ -1,19 +1,9 @@
+import { surveyAnswerLabel } from "@/app/_lib/survey-answer";
 import { type OccasionSurveySummary, SURVEY_TEXT_MIN } from "@/modules/participation";
 import { Insignia } from "@/shared/brand";
-import { t, tList } from "@/shared/copy";
+import { t } from "@/shared/copy";
 
 type Question = OccasionSurveySummary["questions"][number];
-
-/** Lo que se muestra de una respuesta contada: una calificación nombra sus dos extremos. */
-function answerLabel(type: Question["type"], value: string): string {
-  if (type === "RATING") {
-    const [low, high] = tList("T-1102");
-    const edges: Record<string, string> = { "1": low, "5": high };
-    return `${edges[value] ?? ""} ${value}`;
-  }
-  if (type === "CHECKBOX") return tList("T-1058")[value === "true" ? 0 : 1];
-  return value;
-}
 
 function Distribution({ question }: { question: Question }) {
   return (
@@ -21,7 +11,7 @@ function Distribution({ question }: { question: Question }) {
       {question.distribution.map((item) => (
         <li key={item.value}>
           <Insignia background="sky">
-            {answerLabel(question.type, item.value)}: {item.count}
+            {surveyAnswerLabel(question.type, item.value)}: {item.count}
           </Insignia>
         </li>
       ))}

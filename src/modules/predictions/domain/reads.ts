@@ -149,11 +149,13 @@ interface MyTicket {
   picks: Array<{ marketTitle: string; optionLabel: string }>;
 }
 
+/** Un partido con lo que le queda a la persona por apostar en él y solo los pronósticos abiertos. */
+export type OpenMatch = MatchView & { remaining: number };
+
 interface MyPredictions {
   balance: number;
-  cap: number | null;
-  /** Los partidos con asistencia registrada que todavía no empiezan, con lo que ya apostó en cada uno. */
-  matches: Array<MatchView & { spent: number }>;
+  /** Los partidos con asistencia registrada y algo por pronosticar que todavía no empiezan. */
+  matches: OpenMatch[];
   tickets: MyTicket[];
 }
 
@@ -171,15 +173,15 @@ export async function myPredictions(personId: string, now = new Date()): Promise
       .orderBy(desc(predictionTicket.createdAt))
       .limit(50),
   ]);
-  const upcoming: Array<MatchView & { spent: number }> = [];
+  const upcoming: OpenMatch[] = [];
   for (const match of allMatches) {
-    if (match.startsAt <= now || !match.markets.some((market) => market.status === "OPEN"))
-      continue;
+    const markets = match.markets.filter((market) => market.status === "OPEN");
+    if (match.startsAt <= now || markets.length === 0) continue;
     if (!(await isRegistered(match.id, personId))) continue;
     const spent = totalStake(
       tickets.filter((ticket) => ticket.occasionId === match.id && ticket.status !== "REFUNDED"),
     );
-    upcoming.push({ ...match, spent });
+    upcoming.push({ ...match, markets, remaining: Math.max((cap ?? 0) - spent, 0) });
   }
   const picks =
     tickets.length === 0
@@ -201,7 +203,6 @@ export async function myPredictions(personId: string, now = new Date()): Promise
           );
   return {
     balance,
-    cap,
     matches: upcoming,
     tickets: tickets.map((ticket) => ({
       id: ticket.id,

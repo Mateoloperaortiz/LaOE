@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { GameStatus } from "@/app/_reads/games";
 import type { Day } from "@/modules/competition/domain/schedule-pure";
 import { representationLadder } from "@/modules/participation/domain/committee-assembly";
 import { levelCutoffsForTerm, levelFor } from "@/modules/participation/domain/ledger-pure";
@@ -40,8 +41,8 @@ const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, index) => from + index);
 const distinct = (numbers: readonly number[]) => [...new Set(numbers)].sort((a, b) => a - b);
 
-// Las jornadas de The Games y los motivos del cierre son tipos: un valor nuevo no compila hasta
-// sumarlo acá, y entonces su fila pide una pieza más.
+// Las jornadas de The Games, los motivos del cierre y el estado de un juego son tipos: un valor nuevo
+// no compila hasta sumarlo acá, y entonces su fila pide una pieza más.
 const DAYS = Object.keys({ 1: true, 2: true } satisfies Record<Day, true>).map(Number);
 const PROPOSAL_REASONS = Object.keys({
   0: true,
@@ -51,6 +52,10 @@ const PROPOSAL_REASONS = Object.keys({
   4: true,
   5: true,
 } satisfies Record<ProposalReason, true>).map(Number);
+const GAME_STATES = Object.keys({ 0: true, 1: true, 2: true } satisfies Record<
+  GameStatus,
+  true
+>).map(Number);
 
 // El escalón y el rango del Panal los da una función, y acá se la llama: de tres faltas en adelante
 // el escalón es el último, y con un máximo de 100 cada porcentaje de corte es un puntaje.
@@ -92,10 +97,6 @@ const LEVEL_POSITIONS = distinct(
     }),
   ),
 );
-
-const GAME_STATES = writtenIn("src/app/app/juegos/page.tsx", /type Status = ([\d |]+);/)
-  .split("|")
-  .map(Number);
 
 const IMPORT_PAGE = "src/app/admin/personas/importar/page.tsx";
 const IMPORT_STEPS = distinct(numbersIn(IMPORT_PAGE, /\bstep: (\d+)/g));
@@ -192,8 +193,8 @@ const LISTS: ListRow[] = [
   {
     code: "T-2623",
     number: "el estado de un juego de la biblioteca",
-    source: "el tipo `Status`, que es de `src/app/app/juegos/page.tsx` y no se puede importar",
-    seen: "text",
+    source: "el tipo `GameStatus` de `src/app/_reads/games.ts`",
+    seen: "type",
     pieces: GAME_STATES.length,
     positions: GAME_STATES,
   },

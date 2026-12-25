@@ -2,7 +2,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { approvePendingAs } from "@/app/_lib/approve-pending";
-import { attendanceChoiceSchema, manualAttendance } from "@/app/_lib/manual-check-in";
+import { attendanceChoiceSchema, registerByHandAs } from "@/app/_lib/manual-check-in";
 import { type Actor, hasRecentStepUp } from "@/modules/identity";
 import {
   CHECK_IN_DECISIONS,
@@ -13,7 +13,6 @@ import {
   closeOccasionAs,
   createPollAs,
   decideCheckInAs,
-  hostCheckInAs,
   type OccasionListRow,
   openOccasionAs,
   pollOccasionId,
@@ -80,11 +79,11 @@ const operations: Record<string, Operation> = {
     const person = (await getPeopleByIds([personId])).get(personId);
     const choice = attendanceChoiceSchema.safeParse(v.attendanceChoice || "FULL");
     if (!person || !choice.success) throw invalid();
-    await hostCheckInAs(who, {
+    await registerByHandAs(who, actor, {
       occasionId: id,
       personId,
       personName: person.fullName.trim(),
-      ...manualAttendance(actor, choice.data),
+      choice: choice.data,
     });
   },
   pollCreate: (who, { id }, v) =>
@@ -125,6 +124,6 @@ async function operateOccasion(actor: Actor, v: Record<string, string>) {
   revalidatePath("/admin/campo");
   return path;
 }
-export const consoleActions: Record<string, MobileCommand> = {
+export const consoleCommands: Record<string, MobileCommand> = {
   "occasion.operate": { path: "/admin/campo", run: operateOccasion },
 };

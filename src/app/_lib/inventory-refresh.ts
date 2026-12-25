@@ -6,6 +6,7 @@ export function refreshReservations() {
   revalidatePath("/app", "layout");
   revalidatePath("/admin/inventario", "layout");
   revalidatePath("/admin/calendario");
+  revalidatePath("/admin/mesa");
 }
 
 /** Las que cambian al entregar, recibir o registrar una novedad. */

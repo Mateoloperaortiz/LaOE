@@ -2,6 +2,7 @@ import { z } from "zod";
 import { adminAreaRoles } from "@/app/_authz/admin-area";
 import {
   closeCurrentSession,
+  codeDenialText,
   getActor,
   requestOtp,
   signInWithPassword,
@@ -77,9 +78,7 @@ export async function POST(request: Request): Promise<Response> {
     const result = await verifyOtp({ ...device, code: data.code });
     if (!result.ok) {
       if (result.reason === "LOCKED") return mobileJson({ error: t("T-050") }, 429);
-      const error =
-        result.reason === "EXPIRED" ? t("T-048") : t("T-049", { n: result.attemptsLeft });
-      return mobileJson({ error }, 401);
+      return mobileJson({ error: codeDenialText(result) }, 401);
     }
     await writeSessionCookie({ token: result.token, expiresAt: result.expiresAt, remember });
   }

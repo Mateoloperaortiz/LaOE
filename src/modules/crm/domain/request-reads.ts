@@ -28,6 +28,11 @@ export interface RequestView extends RequestRecord {
   statusLabel: string;
   /** Resumen legible del payload (T-1010 a T-1012). */
   detail: string;
+  /** El motivo de quien pide; `reason` es el de quien decide. */
+  statedReason: string | null;
+  evidence: string | null;
+  /** La persona marcó su excusa como tardía; si pasó el plazo lo comprueba el comando al decidir. */
+  markedLate: boolean;
   decidedByName: string | null;
 }
 
@@ -88,6 +93,15 @@ async function describe(row: RequestRecord): Promise<string> {
   }
 }
 
+/** Campo por campo: una solicitud vieja que ya no cumple el esquema conserva lo que escribió la persona. */
+function statedIn({ reason, evidence, lateSubmission }: RequestRecord["payload"]) {
+  return {
+    statedReason: typeof reason === "string" ? reason : null,
+    evidence: typeof evidence === "string" && evidence ? evidence : null,
+    markedLate: lateSubmission === true,
+  };
+}
+
 async function toViews(rows: RequestRecord[]): Promise<RequestView[]> {
   const people = await getPeopleByIds(rows.flatMap((row) => [row.personId, row.decidedById]));
   return Promise.all(
@@ -98,6 +112,7 @@ async function toViews(rows: RequestRecord[]): Promise<RequestView[]> {
       kindLabel: requestKindLabel(row.kind),
       statusLabel: requestStatusLabel(row.status),
       detail: await describe(row),
+      ...statedIn(row.payload),
       decidedByName: row.decidedById ? (people.get(row.decidedById)?.fullName ?? null) : null,
     })),
   );

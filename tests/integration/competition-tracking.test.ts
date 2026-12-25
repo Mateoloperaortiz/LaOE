@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { judgeActions, judgeScreen } from "@/app/api/mobile/_lib/field-judge";
+import { judgeCommands, judgeScreen } from "@/app/api/mobile/_lib/field-judge";
 import { closeDb } from "@/db/client";
 import {
   advanceRotationAs,
@@ -82,7 +82,7 @@ describe("seguimiento del registro", () => {
     expect(resultAction?.fields).toEqual([
       expect.objectContaining({ type: "checkbox", required: true }),
     ]);
-    const command = judgeActions["judge.result"];
+    const command = judgeCommands["judge.result"];
     if (!command || !resultAction) throw new Error("Falta el resultado de la base asignada");
     await expect(command.run(judge, resultAction.values ?? {})).rejects.toThrow();
     await expect(

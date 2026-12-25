@@ -41,16 +41,10 @@ import {
   termsSection,
   textRow,
 } from "./model";
-import {
-  boosterScreen,
-  challengeActions,
-  challengeDetail,
-  challengeList,
-  challengeRow,
-} from "./rewards-challenges";
-import { permanenceScreen, semesterScreen } from "./rewards-semester";
+import { challengeCommands, challengeRow } from "./rewards-challenges";
 
-const [base, challengesPath, boostersPath, collection] = HREFS;
+const base = "/app/gh-points";
+const collection = "/app/gh-points/coleccion";
 
 type Loaded<Read extends (...args: never[]) => unknown> = Awaited<ReturnType<Read>>;
 type Points = NonNullable<Loaded<typeof loadPoints>>;
@@ -231,7 +225,7 @@ function balanceSection({ term, balance, position, level }: Points): MobileSecti
   };
 }
 
-async function pointsScreen(actor: Actor, url: URL): Promise<MobileScreen> {
+export async function pointsScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const board = url.searchParams.get("tablero");
   const loaded = await loadPoints(actor.personId, url.searchParams.get("semestre"), board);
   if (!loaded)
@@ -310,7 +304,7 @@ function levelDetail(
   return t("T-2485", { fecha: formatDate(achievement.unlockedAt), origen: origin });
 }
 
-async function badgesScreen(actor: Actor, url: URL): Promise<MobileScreen> {
+export async function badgesScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const selected = url.searchParams.get("semestre");
   const [data, terms] = await Promise.all([
     collectionFor(actor.personId, { termId: selected }),
@@ -375,8 +369,21 @@ async function badgesScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   return { title: t("T-2471"), subtitle: `${t("T-2472")} ${t("T-2494")}`, sections };
 }
 
-export const rewardsActions: Record<string, MobileCommand> = {
-  ...challengeActions,
+/** Le pone a una pantalla de GH Points sus pestañas. Con la gamificación apagada, todas son la de puntos. */
+export function withPointTabs(read: (actor: Actor, url: URL) => Promise<MobileScreen | null>) {
+  return async (actor: Actor, url: URL): Promise<MobileScreen | null> => {
+    const { enabled } = await loadGamificationSettings();
+    if (!enabled) return pointsScreen(actor, url);
+    const screen = await read(actor, url);
+    if (!screen) return null;
+    const names = tLabels("T-2402", HREFS);
+    const links = HREFS.map((path) => ({ id: path, title: names[path], href: path }));
+    return { ...screen, links };
+  };
+}
+
+export const rewardsCommands: Record<string, MobileCommand> = {
+  ...challengeCommands,
   "rewards.claim": commandAt(base, async (who, v) => {
     if (!v.rewardId || v.rewardId.length > 64) throw new DomainError(t("T-032"));
     await claimRewardAs(who, v.rewardId);
@@ -402,21 +409,3 @@ export const rewardsActions: Record<string, MobileCommand> = {
     revalidatePath(base);
   }),
 };
-export async function resolveRewardsScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
-  if (url.pathname === "/app/permanencia") return permanenceScreen(actor, url);
-  if (url.pathname === "/app/semestre") return semesterScreen(actor, url);
-  const detail = /^\/app\/gh-points\/retos\/([a-z0-9]{10,40})$/.exec(url.pathname)?.[1];
-  if (!HREFS.some((path) => path === url.pathname) && !detail) return null;
-  const { enabled } = await loadGamificationSettings();
-  let screen: MobileScreen | null = null;
-  if (url.pathname === base || !enabled) screen = await pointsScreen(actor, url);
-  else if (url.pathname === challengesPath) screen = await challengeList(actor, url);
-  else if (url.pathname === boostersPath) screen = await boosterScreen(actor);
-  else if (url.pathname === collection) screen = await badgesScreen(actor, url);
-  else if (detail) screen = await challengeDetail(actor, detail);
-  if (screen && enabled) {
-    const names = tLabels("T-2402", HREFS);
-    screen.links = HREFS.map((path) => ({ id: path, title: names[path], href: path }));
-  }
-  return screen;
-}

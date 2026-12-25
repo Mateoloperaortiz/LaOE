@@ -27,6 +27,9 @@ const excuse: RequestView = {
   kindLabel: "Excusa",
   statusLabel: "Pendiente",
   detail: "Asamblea sintética",
+  statedReason: "Explicación sintética",
+  evidence: null,
+  markedLate: true,
   decidedByName: null,
 };
 
