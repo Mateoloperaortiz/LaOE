@@ -1,4 +1,3 @@
-import { isValidElement, type ReactNode } from "react";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import {
@@ -12,7 +11,7 @@ import { adminActor } from "../factories/actor";
 import { closingWorld } from "../helpers/closing-world";
 import { copyPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
-import { elements } from "../helpers/react-tree";
+import { elements, textOf } from "../helpers/react-tree";
 import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
@@ -35,16 +34,6 @@ const decisionLabels = tLabels("T-802", DECISIONS);
 const [met, inBand, belowBand, noCommitteeLeft, lostAssembly, sanctions] = tList("T-801");
 const [, , decisionsTitle] = tList("T-829");
 
-function text(node: ReactNode): string {
-  if (typeof node === "string" || typeof node === "number") {
-    return String(node);
-  }
-  if (Array.isArray(node)) {
-    return node.map(text).join("");
-  }
-  return isValidElement<{ children?: ReactNode }>(node) ? text(node.props.children) : "";
-}
-
 /** Las líneas del bloque «Decisiones» de la pestaña, como las lee GH: primero el comité, al final la persona. */
 async function decisionsShown(personId: string, termId: string): Promise<string[]> {
   const page = await PersonaPage({
@@ -60,7 +49,7 @@ async function decisionsShown(personId: string, termId: string): Promise<string[
   return block
     ? elements(block)
         .filter((element) => element.type === "li")
-        .map(text)
+        .map(textOf)
     : [];
 }
 

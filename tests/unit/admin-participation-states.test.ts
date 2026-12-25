@@ -1,11 +1,10 @@
-import { isValidElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import RetoPage from "@/app/admin/gamificacion/retos/[id]/page";
 import RevisionPage from "@/app/admin/gamificacion/revision/page";
 import { challengeParticipationStatus } from "@/modules/participation/schema";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { type AnyElement, elements } from "../helpers/react-tree";
+import { type AnyElement, elements, textOf } from "../helpers/react-tree";
 
 // Qué le muestran hoy las dos tablas del admin que listan entregas de retos, la bandeja de revisión
 // y el detalle de un reto, a cada uno de los cuatro estados de una entrega. Las dos leen el estado
@@ -119,17 +118,6 @@ const SHOWN = {
   REJECTED: member.REJECTED,
   ANNULLED: "ANNULLED",
 } satisfies Record<DeliveryStatus, string>;
-
-/** El texto de lo pintado, con el de los elementos que lleva adentro. */
-function textOf(node: ReactNode): string {
-  if (typeof node === "string" || typeof node === "number") {
-    return String(node);
-  }
-  if (Array.isArray(node)) {
-    return node.map(textOf).join("");
-  }
-  return isValidElement<{ children?: ReactNode }>(node) ? textOf(node.props.children) : "";
-}
 
 /** El elemento con esa llave: la fila de la entrega en ese estado. */
 function rowOf(tree: AnyElement[], status: DeliveryStatus, type: string): AnyElement {
