@@ -289,7 +289,7 @@ export async function closeTermPoints(
   id: string,
   at = new Date(),
 ): Promise<TermRow> {
-  const before = await lockOpenTermForClosing(ctx.tx, id);
+  const before = await lockOpenTermPoints(ctx.tx, id, "exclusive");
   await ctx.tx.update(term).set({ pointsClosedAt: at }).where(eq(term.id, id));
   await ctx.audit({
     action: "term.points-closed",
