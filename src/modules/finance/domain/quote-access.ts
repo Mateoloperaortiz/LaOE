@@ -6,7 +6,7 @@ import {
   listAllCommittees,
   listMyCommitteeCapabilities,
 } from "@/modules/people";
-import { isCafMember } from "@/modules/permanence";
+import { hasWorkCommitteeMembership } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -20,7 +20,7 @@ export async function reviewerAccess(personId: string | null, exec: Executor) {
   if (!personId) throw new DomainError(t("T-032"));
   const term = await getCurrentTerm(new Date(), exec);
   const vp = !!term && !!(await currentSeatAuthority(personId, "VP_FINANCE", exec));
-  const caf = !!term && (await isCafMember(personId, term.id, exec));
+  const caf = !!term && (await hasWorkCommitteeMembership(personId, term.id, "CAF", exec));
   return { personId, term, vp, caf };
 }
 

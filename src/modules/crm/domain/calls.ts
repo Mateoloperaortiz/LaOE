@@ -22,6 +22,7 @@ import {
   validateAnswers,
 } from "@/modules/forms";
 import { getMembershipRef, getPeopleByIds, getPersonRecord } from "@/modules/people";
+import { groupJoinBlocker, listGroupIdsOf } from "@/modules/permanence";
 import { t } from "@/shared/copy";
 import { bogotaDateTime } from "@/shared/lib/date-input";
 import { DomainError } from "@/shared/lib/errors";
@@ -276,42 +277,6 @@ export async function setCallStatus(
   }
 }
 
-interface GroupCheck {
-  /**
-   * Por qué el grupo de la convocatoria no admite a una persona, o `null` si la admite (solo activos,
-   * el tope de comités de trabajo). Lo sabe permanence y crm no lo importa, así que la capa de la app
-   * pasa su `groupJoinBlocker`, igual que compone `inGroup` (ADR-116).
-   */
-  joinBlocker: (groupId: string, personId: string) => Promise<string | null>;
-}
-
-interface ApplyContext extends GroupCheck {
-  /** La persona ya está viva en el grupo (lo sabe permanence; lo compone la capa de la app). */
-  inGroup: boolean;
-}
-
-/**
- * Pregunta al grupo y falla cerrado: sin la comprobación no se acepta a nadie, y una respuesta que no
- * es un motivo ni `null` tampoco deja pasar.
- */
-async function askGroup(
-  context: GroupCheck,
-  groupId: string,
-  personId: string,
-): Promise<string | null> {
-  if (typeof context?.joinBlocker !== "function") {
-    throw new Error("Aceptar una inscripción exige la comprobación del grupo (joinBlocker)");
-  }
-  const blocker = await context.joinBlocker(groupId, personId);
-  if (blocker === null) {
-    return null;
-  }
-  if (typeof blocker !== "string" || blocker.trim() === "") {
-    throw new Error("La comprobación del grupo respondió algo que no es un motivo");
-  }
-  return blocker;
-}
-
 /** Las aceptadas de una convocatoria; quien llama ya la tiene bloqueada. */
 async function countAccepted(ctx: CommandContext, callId: string): Promise<number> {
   return ctx.tx.$count(
@@ -363,7 +328,6 @@ export async function applyToCallAs(
   actor: Actor & { personId: string },
   callId: string,
   rawAnswers: Record<string, unknown>,
-  context: ApplyContext,
   now = new Date(),
 ): Promise<ApplyResult> {
   const call = requireFound(await getCall(callId));
@@ -374,14 +338,14 @@ export async function applyToCallAs(
   if (!membership || membership.status !== "ACTIVE") {
     throw new DomainError(t("T-907"));
   }
-  if (context.inGroup) {
+  if ((await listGroupIdsOf(actor.personId)).includes(call.groupId)) {
     throw new DomainError(t("T-900", { grupo: call.title }));
   }
   const answered = await answerCallForm(call.formId, rawAnswers);
   const person = requireFound(await getPersonRecord(actor.personId));
   // Solo frena a quien quedaría aceptado de una vez: la lista de espera y la selección manual se
   // comprueban al aceptar.
-  const blocker = await askGroup(context, call.groupId, actor.personId);
+  const blocker = await groupJoinBlocker(call.groupId, actor.personId);
   return runCommand(actor, async (ctx) => {
     const [locked] = await ctx.tx
       .select()
@@ -444,8 +408,7 @@ export async function decideEntryAs(
   callId: string,
   entryId: string,
   status: "ACCEPTED" | "REJECTED",
-  note: string | undefined,
-  context: GroupCheck,
+  note?: string,
 ): Promise<void> {
   // Se pregunta antes de abrir la transacción; el trabajo de permanence que escribe la pertenencia
   // vuelve a comprobar. Sin inscripción en esta convocatoria no hay a quién preguntar: falla adentro.
@@ -456,7 +419,7 @@ export async function decideEntryAs(
     .where(and(eq(internalCallEntry.id, entryId), eq(internalCallEntry.callId, callId)));
   const blocker =
     status === "ACCEPTED" && target
-      ? await askGroup(context, target.groupId, target.personId)
+      ? await groupJoinBlocker(target.groupId, target.personId)
       : null;
   return runCommand(actor, async (ctx) => {
     const entry = await requireRow(

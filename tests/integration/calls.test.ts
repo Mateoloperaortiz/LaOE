@@ -12,7 +12,7 @@ import {
 } from "@/modules/crm";
 import { interaction } from "@/modules/crm/schema";
 import { formSubmission } from "@/modules/forms/schema";
-import { groupJoinBlocker, listGroupIdsOf } from "@/modules/permanence";
+import { addMembersAs, listGroupIdsOf } from "@/modules/permanence";
 import { workGroupMembership } from "@/modules/permanence/schema";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
@@ -34,10 +34,6 @@ import { truncateAll } from "./db";
 // estén en el grupo, orden de llegada con cupo bajo concurrencia y lista de espera, selección
 // manual, respuesta con formulario y la pertenencia al grupo al drenar.
 
-/** Lo que compone la capa de la app: crm pregunta y permanence responde (ADR-116). */
-const admission = { joinBlocker: groupJoinBlocker };
-const notInGroup = { inGroup: false, ...admission };
-
 async function member(email: string) {
   const personId = await seedMember(email);
   return { personId, actor: { personId, ip: null } };
@@ -58,18 +54,18 @@ describe("convocatorias internas", () => {
     const open = await seedCall(termId, groupId, { title: "GT abierta", capacity: 2 });
     expect((await listOpenCalls(termId)).map((call) => call.id)).toEqual([open]);
     const { personId, actor } = await member("gt@eafit.edu.co");
-    await expect(applyToCallAs(actor, closed, {}, notInGroup)).rejects.toThrow(t("T-904"));
-    await expect(applyToCallAs(actor, future, {}, notInGroup)).rejects.toThrow(t("T-904"));
+    await expect(applyToCallAs(actor, closed, {})).rejects.toThrow(t("T-904"));
+    await expect(applyToCallAs(actor, future, {})).rejects.toThrow(t("T-904"));
     const prospect = await seedPerson("prospecto@eafit.edu.co");
-    await expect(
-      applyToCallAs({ personId: prospect, ip: null }, open, {}, notInGroup),
-    ).rejects.toThrow(t("T-907"));
-    await expect(applyToCallAs(actor, open, {}, { inGroup: true, ...admission })).rejects.toThrow(
-      copyPattern("T-900"),
+    await expect(applyToCallAs({ personId: prospect, ip: null }, open, {})).rejects.toThrow(
+      t("T-907"),
     );
-    const first = await applyToCallAs(actor, open, {}, notInGroup);
+    const insider = await member("adentro@eafit.edu.co");
+    await addMembersAs(SYSTEM_ACTOR, groupId, [insider.personId]);
+    await expect(applyToCallAs(insider.actor, open, {})).rejects.toThrow(copyPattern("T-900"));
+    const first = await applyToCallAs(actor, open, {});
     expect(first.status).toBe("ACCEPTED");
-    await expect(applyToCallAs(actor, open, {}, notInGroup)).rejects.toThrow(t("T-903"));
+    await expect(applyToCallAs(actor, open, {})).rejects.toThrow(t("T-903"));
     expect((await listMyEntries(personId)).map((entry) => [entry.callTitle, entry.status])).toEqual(
       [["GT abierta", "ACCEPTED"]],
     );
@@ -83,9 +79,7 @@ describe("convocatorias internas", () => {
       Array.from({ length: 8 }, (_, index) => member(`gap${index}@eafit.edu.co`)),
     );
     await warmPool(8);
-    const results = await Promise.all(
-      people.map((p) => applyToCallAs(p.actor, callId, {}, notInGroup)),
-    );
+    const results = await Promise.all(people.map((p) => applyToCallAs(p.actor, callId, {})));
     expect(results.filter((row) => row.status === "ACCEPTED")).toHaveLength(3);
     expect(results.filter((row) => row.status === "WAITLISTED")).toHaveLength(5);
     expect(await getCall(callId)).toMatchObject({ entries: 8, accepted: 3 });
@@ -94,18 +88,11 @@ describe("convocatorias internas", () => {
     const waiting = entries.find((entry) => entry.status === "WAITLISTED");
     const accepted = entries.find((entry) => entry.status === "ACCEPTED");
     if (!waiting || !accepted) throw new Error("entries");
-    await expect(
-      decideEntryAs(SYSTEM_ACTOR, callId, waiting.id, "ACCEPTED", undefined, admission),
-    ).rejects.toThrow(t("T-1024"));
-    await decideEntryAs(
-      SYSTEM_ACTOR,
-      callId,
-      accepted.id,
-      "REJECTED",
-      "No cumple el horario",
-      admission,
+    await expect(decideEntryAs(SYSTEM_ACTOR, callId, waiting.id, "ACCEPTED")).rejects.toThrow(
+      t("T-1024"),
     );
-    await decideEntryAs(SYSTEM_ACTOR, callId, waiting.id, "ACCEPTED", undefined, admission);
+    await decideEntryAs(SYSTEM_ACTOR, callId, accepted.id, "REJECTED", "No cumple el horario");
+    await decideEntryAs(SYSTEM_ACTOR, callId, waiting.id, "ACCEPTED");
     expect((await getCall(callId))?.accepted).toBe(3);
     expect((await listCallEntries(callId)).find((entry) => entry.id === accepted.id)?.note).toBe(
       "No cumple el horario",
@@ -122,10 +109,8 @@ describe("convocatorias internas", () => {
     });
     const callId = await seedCall(termId, groupId, { selection: "MANUAL", formId });
     const { personId, actor } = await member("barra@eafit.edu.co");
-    await expect(applyToCallAs(actor, callId, { motivo: "" }, notInGroup)).rejects.toThrow(
-      t("T-853"),
-    );
-    const applied = await applyToCallAs(actor, callId, { motivo: "Aliento puro" }, notInGroup);
+    await expect(applyToCallAs(actor, callId, { motivo: "" })).rejects.toThrow(t("T-853"));
+    const applied = await applyToCallAs(actor, callId, { motivo: "Aliento puro" });
     expect(applied.status).toBe("APPLIED");
     const [entry] = await listCallEntries(callId);
     expect(entry?.answers).toEqual({ motivo: "Aliento puro" });
@@ -134,7 +119,7 @@ describe("convocatorias internas", () => {
     ).toHaveLength(1);
     await drainOutbox();
     expect(await listGroupIdsOf(personId)).toEqual([]);
-    await decideEntryAs(SYSTEM_ACTOR, callId, entry?.id ?? "", "ACCEPTED", undefined, admission);
+    await decideEntryAs(SYSTEM_ACTOR, callId, entry?.id ?? "", "ACCEPTED");
     await drainOutbox();
     expect(await listGroupIdsOf(personId)).toEqual([groupId]);
     const [membershipRow] = await getDb()
@@ -168,13 +153,13 @@ describe("convocatorias internas", () => {
     const { personId } = await member("ajena@eafit.edu.co");
     const entryB = await seedCallEntry(callB, personId, "APPLIED");
     // Operar la convocatoria A no alcanza para decidir una inscripción de B (ADR-072).
-    await expect(
-      decideEntryAs(SYSTEM_ACTOR, callA, entryB, "ACCEPTED", undefined, admission),
-    ).rejects.toThrow(t("T-032"));
+    await expect(decideEntryAs(SYSTEM_ACTOR, callA, entryB, "ACCEPTED")).rejects.toThrow(
+      t("T-032"),
+    );
     await drainOutbox();
     expect((await listCallEntries(callB)).map((entry) => entry.status)).toEqual(["APPLIED"]);
     expect(await listGroupIdsOf(personId)).toEqual([]);
-    await decideEntryAs(SYSTEM_ACTOR, callB, entryB, "ACCEPTED", undefined, admission);
+    await decideEntryAs(SYSTEM_ACTOR, callB, entryB, "ACCEPTED");
     await drainOutbox();
     expect(await listGroupIdsOf(personId)).toEqual([groupB]);
   });

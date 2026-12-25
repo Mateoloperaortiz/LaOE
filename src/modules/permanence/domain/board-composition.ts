@@ -9,8 +9,8 @@ import {
 } from "@/modules/people";
 import { workGroup, workGroupMembership } from "../schema";
 import { liveMembersOf } from "./group-reads";
-import { WORK_COMMITTEES } from "./groups";
 import { loadPersonNames } from "./names";
+import { WORK_COMMITTEES } from "./work-committees";
 
 // La junta del semestre y sus comités de trabajo (ADR-194): los seis cargos de los Estatutos (art. 21),
 // en ese orden, con quién los tiene y el comité de trabajo que dirige cada uno (art. 43 par. 1). Es una
@@ -95,9 +95,7 @@ export async function boardComposition(termId: string): Promise<BoardComposition
   const appointments = (await listAppointmentsForTerm(termId)).filter((row) =>
     isBoardSeat(row.kind),
   );
-  const catalog = WORK_COMMITTEES.filter(
-    (item) => item.leaderKind !== null && isBoardSeat(item.leaderKind),
-  );
+  const catalog = WORK_COMMITTEES.filter((item) => item.leaderKind !== null);
   const groups = await loadCommitteeGroups(
     termId,
     catalog.map((item) => item.code),

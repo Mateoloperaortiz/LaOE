@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
-import { SelectField, TextField } from "@/app/admin/_kit/fields";
-import { memberOptions, selectableMembers } from "@/app/admin/_kit/members";
+import { DirectorFields } from "@/app/admin/_kit/DirectorFields";
+import { selectableMembers } from "@/app/admin/_kit/members";
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import { TableHead } from "@/app/admin/_kit/table";
 import { editionLabel } from "@/modules/events";
@@ -12,10 +12,8 @@ import {
   listMacroeventBoard,
   listMacroeventRoles,
 } from "@/modules/people";
-import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
-import { codedOptions } from "@/shared/admin-kit/options";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -95,40 +93,16 @@ function AddDirectorForm({
   roles: Awaited<ReturnType<typeof listMacroeventRoles>>;
   members: ActiveMemberRef[];
 }) {
-  const [roleLabel, personLabel, add] = tList("T-2270");
-  const [exception, exceptionHelp] = tList("T-2283");
   return (
     <RecordForm
       action={addDirectorAction}
       className="flex max-w-xl flex-col gap-4"
       hidden={{ eventId, editionId }}
     >
-      <SelectField
-        id="mesa-roleCode"
-        label={roleLabel}
-        name="roleCode"
-        required
-        blank="—"
-        options={codedOptions(roles)}
-        defaultValue=""
-      />
-      <SelectField
-        id="mesa-personId"
-        label={personLabel}
-        name="personId"
-        required
-        blank="—"
-        options={memberOptions(members)}
-        defaultValue=""
-      />
-      <AdminCheckbox id="mesa-coDirector" name="coDirector" label={t("T-2153")} />
-      <TextField
-        id="mesa-overrideReason"
-        label={exception}
-        help={exceptionHelp}
-        name="overrideReason"
-      />
-      <AdminSubmitButton className="boton-primario self-start">{add}</AdminSubmitButton>
+      <DirectorFields idPrefix="mesa-" roles={roles} members={members} />
+      <AdminSubmitButton className="boton-primario self-start">
+        {tList("T-2270")[2]}
+      </AdminSubmitButton>
     </RecordForm>
   );
 }

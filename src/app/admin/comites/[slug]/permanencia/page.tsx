@@ -56,7 +56,6 @@ export default async function CommitteePermanencePage({
   if (!term) return <NoTerms title={t("T-818", { comité: committee.name })} />;
   const view = await getTableView({
     termId: term.id,
-    scope: "COMMITTEE",
     committeeId: committee.id,
   });
   const [scores, snapshots, recognitions, excuses] = await Promise.all([

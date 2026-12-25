@@ -3,7 +3,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { listResources } from "@/app/admin/_kit/registry";
 import { GET as exportOwnData } from "@/app/api/mis-datos/route";
 import { closeDb, getDb } from "@/db/client";
-import { callsResource } from "@/modules/crm/admin";
 import { occasionKindLabel } from "@/modules/participation/admin";
 import { person } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
@@ -486,7 +485,6 @@ const REVIEWED_PATHS: Record<string, readonly string[]> = {
     "closesAt",
     "closesAt.toISOString",
     "entries",
-    "groupId",
     "groupName",
     "opensAt",
     "opensAt.toISOString",
@@ -592,7 +590,6 @@ const REVIEWED_PATHS: Record<string, readonly string[]> = {
  * su texto: `occasionKindLabel` lee `assemblyKind` solo si la ocasión es una asamblea.
  */
 const ROW_HANDED_TO: RowHandedTo = {
-  convocatorias: [callsResource.exportRow],
   ocasiones: [occasionKindLabel],
 };
 
@@ -674,7 +671,7 @@ describe("marca de datos personales en el registro del admin", () => {
 
   it("cada recurso del registro declara si lleva datos personales, con sí o con no", () => {
     // El compilador ya lo exige; esto mira el registro armado, que borra el tipo de cada fila con un
-    // cast y compone recursos con `...` (cartelera, ediciones, convocatorias).
+    // cast y compone recursos con `...` (cartelera, ediciones).
     const undecided = [...listResources(), undeclared]
       .filter((resource) => typeof resource.personalData !== "boolean")
       .map((resource) => resource.key);

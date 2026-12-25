@@ -1,5 +1,6 @@
 // API pública del módulo terms (el término como reloj universal, ADR-004; módulo propio sin dependencias, ADR-035).
 export {
+  assertPermanenceClosable,
   closeTermPermanence,
   closeTermPoints,
   conventionalTermDates,
@@ -13,6 +14,7 @@ export {
   lockOpenTermPoints,
   lockTermPoints,
   nextTermCode,
+  previousTermCode,
   semesterFromCode,
   TERM_CODE,
   type TermRow,

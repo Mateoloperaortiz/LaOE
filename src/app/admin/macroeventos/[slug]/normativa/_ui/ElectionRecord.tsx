@@ -1,5 +1,9 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
-import { type getMacroeventGovernance, MACROEVENT_ORIGINS } from "@/modules/people";
+import {
+  electionChecksFor,
+  type getMacroeventGovernance,
+  MACROEVENT_ORIGINS,
+} from "@/modules/people";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels } from "@/shared/copy";
@@ -19,6 +23,7 @@ export function ElectionRecord({
   roles: Roles;
 }) {
   const origins = tLabels("T-4811", MACROEVENT_ORIGINS);
+  const checks = electionChecksFor(target.slug, row.roleCode);
   return (
     <details className="rounded-xl border border-borde p-4">
       <summary className="cursor-pointer font-semibold">
@@ -79,15 +84,14 @@ export function ElectionRecord({
             { value: "NOT_APPLICABLE", label: t("T-4824") },
           ]}
         />
-        {target.slug === "inventiva" && row.roleCode === "GENERAL" ? (
+        {checks.generalFaculty ? (
           <AdminCheckbox
             id={`faculty-${row.id}`}
             name="generalFacultyChecked"
             label={t("T-4825")}
           />
         ) : null}
-        {target.slug === "enfemenino" &&
-        ["GENERAL", "MERCADEO", "AGENDA_ACADEMICA"].includes(row.roleCode) ? (
+        {checks.composition ? (
           <>
             <AdminCheckbox
               id={`composition-${row.id}`}

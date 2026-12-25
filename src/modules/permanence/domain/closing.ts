@@ -6,7 +6,12 @@ import { type Actor, type CommandContext, type Executor, runCommand, type Tx } f
 import { eventOf } from "@/domain-events/define";
 import { permanenceClosed, permanenceDecided } from "@/domain-events/permanence";
 import { endMembershipAs, leaveCommitteeAs, setProbationAs } from "@/modules/people";
-import { closeTermPermanence, ensureNextTerm, getTerm } from "@/modules/terms";
+import {
+  assertPermanenceClosable,
+  closeTermPermanence,
+  ensureNextTerm,
+  getTerm,
+} from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
@@ -38,7 +43,6 @@ import {
   lockTermSnapshots,
   recomputeSnapshots,
   type SnapshotView,
-  snapshotToResult,
 } from "./snapshots";
 
 // Cierre de permanencia (ADR-027, ADR-028, ADR-036): las propuestas se derivan del snapshot y solo
@@ -198,11 +202,10 @@ function closingRow(
   personName: NameOf,
   committeeName: NameOf,
 ): ClosingPersonRow {
-  const result = snapshotToResult(snapshot);
-  const { person } = proposeDecisions(result);
+  const { person } = proposeDecisions(snapshot);
   const decisionFor = (committeeId: string | null) =>
     decisions.find((item) => item.committeeId === committeeId) ?? null;
-  const committees: ClosingCommitteeRow[] = result.results.map((item) => {
+  const committees: ClosingCommitteeRow[] = snapshot.results.map((item) => {
     const proposal = proposeForCommittee(item);
     const decision = decisionFor(item.committeeId);
     return {
@@ -226,8 +229,8 @@ function closingRow(
     name: personName(snapshot.personId),
     isNew: snapshot.isNew,
     probation: snapshot.probation,
-    mandatoryMet: result.mandatory.met,
-    pendingEvaluations: pendingOf(result),
+    mandatoryMet: snapshot.mandatory.met,
+    pendingEvaluations: pendingOf(snapshot),
     committees,
     personProposed: person.proposed,
     personReason: person.reason,
@@ -265,7 +268,7 @@ export async function listClosingRows(
 ): Promise<ClosingView> {
   const snapshots = await listSnapshots(termId, exec);
   const decisions = await listDecisions(termId, exec);
-  const evaluated = snapshots.filter((item) => item.status === "ACTIVE" && item.results.length > 0);
+  const evaluated = snapshots.filter((item) => item.evaluated);
   const personName = await loadPersonNames([
     ...evaluated.map((item) => item.personId),
     ...decisions.map((item) => item.decidedById),
@@ -300,14 +303,7 @@ type DecisionInput = z.infer<typeof decisionInputSchema>;
 /** Confirmar y aplicar exigen los puntos cerrados y la permanencia abierta. */
 async function requireClosable(termId: string) {
   const term = requireFound(await getTerm(termId));
-  if (!term.pointsClosedAt) {
-    throw new DomainError(t("T-799", { término: term.code }));
-  }
-  if (term.permanenceClosedAt) {
-    throw new DomainError(
-      t("T-808", { término: term.code, fecha: term.permanenceClosedAt.toISOString() }),
-    );
-  }
+  assertPermanenceClosable(term);
   return term;
 }
 

@@ -22,7 +22,7 @@ import {
 import { getPersonRecord } from "@/modules/people/domain/persons";
 import { appointment, committeeRoleAssignment, membership, person } from "@/modules/people/schema";
 import { removeMemberAs } from "@/modules/permanence";
-import { hasCmlMembershipInTerm } from "@/modules/permanence/domain/work-committees";
+import { hasWorkCommitteeMembership } from "@/modules/permanence/domain/work-committees";
 import { workGroupMembership } from "@/modules/permanence/schema";
 import { auditLog } from "@/modules/system/schema";
 import { DomainError } from "@/shared/lib/errors";
@@ -192,23 +192,23 @@ describe("dirección logística con alcance limitado", () => {
       code: "CML",
     });
     const rowId = await seedWorkGroupMembership(groupId, world.candidate);
-    expect(await hasCmlMembershipInTerm(world.candidate, world.termId)).toBe(true);
+    expect(await hasWorkCommitteeMembership(world.candidate, world.termId, "CML")).toBe(true);
     await getDb()
       .update(workGroupMembership)
       .set({ leftAt: new Date() })
       .where(eq(workGroupMembership.id, rowId));
-    expect(await hasCmlMembershipInTerm(world.candidate, world.termId)).toBe(false);
+    expect(await hasWorkCommitteeMembership(world.candidate, world.termId, "CML")).toBe(false);
     await getDb()
       .update(workGroupMembership)
       .set({ leftAt: null })
       .where(eq(workGroupMembership.id, rowId));
     const past = await seedTerm("2026-1");
-    expect(await hasCmlMembershipInTerm(world.candidate, past)).toBe(false);
+    expect(await hasWorkCommitteeMembership(world.candidate, past, "CML")).toBe(false);
     await getDb()
       .update(membership)
       .set({ status: "ON_LEAVE" })
       .where(eq(membership.personId, world.candidate));
-    expect(await hasCmlMembershipInTerm(world.candidate, world.termId)).toBe(false);
+    expect(await hasWorkCommitteeMembership(world.candidate, world.termId, "CML")).toBe(false);
   });
 });
 
@@ -387,7 +387,7 @@ describe("barreras de retiro de cargos y pertenencias logísticas", () => {
       removeMemberAs({ personId: world.vp, ip: null }, groupId, operator),
     );
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
-    expect(await hasCmlMembershipInTerm(operator, world.termId)).toBe(false);
+    expect(await hasWorkCommitteeMembership(operator, world.termId, "CML")).toBe(false);
     const [updated] = await getDb()
       .select()
       .from(inventoryReservation)

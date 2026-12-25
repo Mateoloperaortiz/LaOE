@@ -39,7 +39,6 @@ function refFrom(formData: FormData): { ref: TableRef; back: string } {
   return {
     ref: {
       termId,
-      scope: committeeId ? "COMMITTEE" : "GENERAL",
       committeeId: committeeId ? idSchema.parse(committeeId) : null,
     },
     back: base(termId, slug),
@@ -68,7 +67,7 @@ export async function saveRuleAction(formData: FormData): Promise<void> {
   const id = formText(formData, "id");
   const panel = `${back}${id ? `&accion=editar&regla=${id}` : "&accion=nueva"}`;
   const actor = await requireAdminContext(back);
-  const input = validRule(panel, formData, ref.scope);
+  const input = validRule(panel, formData, { committeeScoped: ref.committeeId !== null });
   await attempt<unknown>(panel, () =>
     id
       ? updateRuleAs(actor, ref, idSchema.parse(id), input, { bypassLock: true })

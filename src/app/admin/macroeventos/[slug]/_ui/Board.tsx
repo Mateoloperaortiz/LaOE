@@ -1,11 +1,9 @@
-import { SelectField, TextField } from "@/app/admin/_kit/fields";
+import { DirectorFields } from "@/app/admin/_kit/DirectorFields";
 import { ElectionGuidance } from "@/modules/people/components/ElectionGuidance";
-import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { codedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { type MacroContext, MacroForm, MemberSelect } from "./Fields";
+import { type MacroContext, MacroForm } from "./Fields";
 
 type Role = { code: string; label: string };
 type Member = { personId: string; fullName: string };
@@ -61,8 +59,6 @@ function AppointForm({
   roles: Role[];
   members: Member[];
 }) {
-  const [roleFieldLabel, personLabel] = tList("T-2270");
-  const [exceptionLabel, exceptionHelp] = tList("T-2283");
   return (
     <section aria-labelledby="nombrar" className="flex flex-col gap-4">
       <h2 id="nombrar" className="text-display-md">
@@ -74,23 +70,7 @@ function AppointForm({
         operation="add-director"
         className="flex max-w-xl flex-col gap-4"
       >
-        <SelectField
-          id="roleCode"
-          label={roleFieldLabel}
-          name="roleCode"
-          required
-          defaultValue=""
-          blank="—"
-          options={codedOptions(roles)}
-        />
-        <MemberSelect members={members} name="personId" label={personLabel} />
-        <AdminCheckbox id="coDirector" name="coDirector" label={t("T-2153")} />
-        <TextField
-          id="overrideReason"
-          label={exceptionLabel}
-          help={exceptionHelp}
-          name="overrideReason"
-        />
+        <DirectorFields roles={roles} members={members} />
         <AdminSubmitButton className="boton-primario self-start">{t("T-2374")}</AdminSubmitButton>
       </MacroForm>
     </section>

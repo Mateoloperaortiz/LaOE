@@ -44,7 +44,6 @@ async function tableEditor(slug: string, returnTo: string) {
   }
   const ref: TableRef = {
     termId: term.id,
-    scope: "COMMITTEE",
     committeeId: access.roster.committee.id,
   };
   return {
@@ -76,7 +75,7 @@ export async function saveCommitteeRuleAction(formData: FormData): Promise<void>
   const panel = id ? { accion: "editar", regla: id } : { accion: "nueva" };
   const returnTo = back(slug, panel);
   const { actor, editor, ref } = await tableEditor(slug, returnTo);
-  const input = validRule(returnTo, formData, ref.scope);
+  const input = validRule(returnTo, formData, { committeeScoped: true });
   await attempt<unknown>(returnTo, () =>
     id
       ? updateRuleAs(actor, ref, idSchema.parse(id), input, editor)

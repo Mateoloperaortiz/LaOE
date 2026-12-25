@@ -1,5 +1,6 @@
 import { runCommand } from "@/db/tx";
 import { listFormOptions } from "@/modules/forms";
+import { listGroupOptions, listGroupRefs } from "@/modules/permanence";
 import { listAllTerms } from "@/modules/terms";
 import { labeledOptions, optionsOf, termOptions } from "@/shared/admin-kit/options";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
@@ -17,8 +18,7 @@ import {
 } from "../domain/calls";
 import { CALL_SELECTIONS, CALL_STATUSES } from "../domain/calls-pure";
 
-// Convocatorias internas: el kit lista, crea, edita, abre y cierra; el selector de grupos lo
-// compone el registro de la app (crm no importa permanence); el detalle es a medida.
+// Convocatorias internas: el kit lista, crea, edita, abre y cierra; el detalle es a medida.
 
 const [callSingular, callPlural] = tList("T-1016");
 const [
@@ -43,8 +43,16 @@ export function callStatusCell(status: CallListRow["status"]) {
   return { text: callStatusLabels[status] ?? status, badge: CALL_STATUS_BADGES[status] };
 }
 
+/** El nombre del grupo solo viene en el listado. */
+type CallRow = CallListRow & { groupName?: string };
+
 async function callFields(): Promise<FieldDefinition[]> {
-  const [terms, forms] = await Promise.all([listAllTerms(), listFormOptions()]);
+  const [terms, forms, groups] = await Promise.all([
+    listAllTerms(),
+    listFormOptions(),
+    listGroupOptions(),
+  ]);
+  const termCode = new Map(terms.map((term) => [term.id, term.code]));
   return [
     {
       name: "termId",
@@ -53,7 +61,17 @@ async function callFields(): Promise<FieldDefinition[]> {
       required: true,
       options: termOptions(terms),
     },
-    // El grupo lo agrega el registro de la app con las opciones de permanence.
+    {
+      name: "groupId",
+      label: callGroupField,
+      type: "select",
+      required: true,
+      // Con el código del semestre, para distinguir grupos homónimos.
+      options: groups.map((group) => ({
+        value: group.id,
+        label: `${termCode.get(group.termId) ?? ""} · ${group.name}`,
+      })),
+    },
     { name: "title", label: callTitleField, type: "text", required: true },
     {
       name: "formId",
@@ -90,7 +108,7 @@ async function callFields(): Promise<FieldDefinition[]> {
   ];
 }
 
-export const callsResource: ResourceDefinition<CallListRow, CallInput> = {
+export const callsResource: ResourceDefinition<CallRow, CallInput> = {
   key: "convocatorias",
   names: { singular: callSingular, plural: callPlural },
   basePath: "/admin/convocatorias",
@@ -100,7 +118,14 @@ export const callsResource: ResourceDefinition<CallListRow, CallInput> = {
       label: callTitleField,
       render: (row) => ({ text: row.title, href: `/admin/convocatorias/${row.id}` }),
     },
-    // La columna del grupo la agrega el registro de la app.
+    {
+      key: "group",
+      label: callGroupField,
+      render: (row) => ({
+        text: row.groupName ?? "",
+        href: `/admin/permanencia/grupos/${row.groupId}`,
+      }),
+    },
     { key: "form", label: callFormField, render: (row) => row.formTitle },
     { key: "opensAt", label: callOpensField, render: (row) => formatDateTime(row.opensAt) },
     { key: "closesAt", label: callClosesField, render: (row) => formatDateTime(row.closesAt) },
@@ -132,8 +157,18 @@ export const callsResource: ResourceDefinition<CallListRow, CallInput> = {
   ],
   schema: callInputSchema,
   fields: callFields,
-  list: ({ filters, ...params }) =>
-    listCalls({ ...params, status: filters.status, groupId: filters.groupId }),
+  list: async ({ filters, ...params }) => {
+    const { rows, total } = await listCalls({
+      ...params,
+      status: filters.status,
+      groupId: filters.groupId,
+    });
+    const groups = await listGroupRefs(rows.map((row) => row.groupId));
+    return {
+      rows: rows.map((row) => ({ ...row, groupName: groups.get(row.groupId)?.name ?? "" })),
+      total,
+    };
+  },
   get: getCall,
   toFormValues: (row) => ({
     termId: row.termId,
@@ -163,7 +198,7 @@ export const callsResource: ResourceDefinition<CallListRow, CallInput> = {
   personalData: false,
   exportRow: (row) => ({
     titulo: row.title,
-    grupo: row.groupId,
+    grupo: row.groupName ?? "",
     abre: row.opensAt.toISOString(),
     cierra: row.closesAt.toISOString(),
     cupo: row.capacity,

@@ -43,7 +43,7 @@ describe("reglas de permanencia", () => {
 
   it("crea, edita y borra criterios con clave única y encola un solo recompute", async () => {
     const termId = await seedTerm();
-    const ref = { termId, scope: "GENERAL" as const, committeeId: null };
+    const ref = { termId, committeeId: null };
     const { id } = await createRuleAs(SYSTEM_ACTOR, ref, manual("integraciones"), {
       bypassLock: true,
     });
@@ -64,8 +64,8 @@ describe("reglas de permanencia", () => {
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3");
     const pixel = await seedCommittee("pixel");
-    const ref = { termId, scope: "COMMITTEE" as const, committeeId: a3 };
-    const generalRef = { termId, scope: "GENERAL" as const, committeeId: null };
+    const ref = { termId, committeeId: a3 };
+    const generalRef = { termId, committeeId: null };
     const own = await seedRule(termId, "reuniones", { committeeId: a3, weight: 12 });
     const foreign = await seedRule(termId, "reuniones", { committeeId: pixel, weight: 20 });
     const general = await seedRule(termId, "integraciones", { weight: 10 });
@@ -87,13 +87,9 @@ describe("reglas de permanencia", () => {
     expect(await pendingEvents("permanence.recompute", `permanence:${termId}:*`)).toHaveLength(0);
     const weights = async (tableRef: Parameters<typeof getTableView>[0]) =>
       (await getTableView(tableRef)).rules.map((rule) => [rule.key, rule.weight]);
-    expect(await weights({ termId, scope: "COMMITTEE", committeeId: pixel })).toEqual([
-      ["reuniones", 20],
-    ]);
+    expect(await weights({ termId, committeeId: pixel })).toEqual([["reuniones", 20]]);
     expect(await weights(generalRef)).toEqual([["integraciones", 10]]);
-    expect(await weights({ termId: previous, scope: "COMMITTEE", committeeId: a3 })).toEqual([
-      ["reuniones", 30],
-    ]);
+    expect(await weights({ termId: previous, committeeId: a3 })).toEqual([["reuniones", 30]]);
     // El propio sí: se edita, se borra y la auditoría del borrado guarda su tabla.
     await updateRuleAs(SYSTEM_ACTOR, ref, own, manual("reuniones", 14), { bypassLock: false });
     expect(await weights(ref)).toEqual([["reuniones", 14]]);
@@ -112,7 +108,7 @@ describe("reglas de permanencia", () => {
   it("el líder no escribe una tabla bloqueada y ADMIN sí; un criterio con puntajes no se borra", async () => {
     const termId = await seedTerm();
     const committeeId = await seedCommittee("a3");
-    const ref = { termId, scope: "COMMITTEE" as const, committeeId };
+    const ref = { termId, committeeId };
     await setTableLockAs(SYSTEM_ACTOR, ref, { locked: true });
     await commentTableAs(SYSTEM_ACTOR, ref, "Falta el evento 2");
     const locked = await getTableView(ref);
@@ -141,7 +137,7 @@ describe("reglas de permanencia", () => {
   it("copia del semestre anterior solo sobre una tabla vacía y carga la referencia una vez", async () => {
     const previous = await seedTerm("2026-1");
     const termId = await seedTerm("2026-2");
-    const ref = { termId, scope: "GENERAL" as const, committeeId: null };
+    const ref = { termId, committeeId: null };
     await expect(copyFromPreviousTermAs(SYSTEM_ACTOR, ref, { bypassLock: true })).rejects.toThrow(
       t("T-734"),
     );
@@ -156,14 +152,13 @@ describe("reglas de permanencia", () => {
       t("T-733"),
     );
     const committeeId = await seedCommittee("a3");
-    const committeeRef = { termId, scope: "COMMITTEE" as const, committeeId };
+    const committeeRef = { termId, committeeId };
     expect(await applyTemplateAs(SYSTEM_ACTOR, committeeRef, { bypassLock: true })).toBe(3);
     await expect(applyTemplateAs(SYSTEM_ACTOR, committeeRef, { bypassLock: true })).rejects.toThrow(
       t("T-733"),
     );
     const generalRef = {
       termId: await seedTerm("2024-2"),
-      scope: "GENERAL" as const,
       committeeId: null,
     };
     expect(await applyTemplateAs(SYSTEM_ACTOR, generalRef, { bypassLock: true })).toBe(9);

@@ -203,6 +203,7 @@ export {
   reviewMacroeventAs,
 } from "./domain/macroevent-governance";
 export {
+  electionChecksFor,
   electionRecordSchema,
   GOVERNANCE_YEARS,
   governanceYearSchema,

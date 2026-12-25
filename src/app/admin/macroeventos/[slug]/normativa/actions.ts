@@ -6,7 +6,7 @@ import { z } from "zod";
 import { attempt } from "@/app/_lib/action";
 import { type CommandActor, requireAdminContext } from "@/app/_lib/actor";
 import { formChecked, formText } from "@/app/_lib/form";
-import { listMacroevents } from "@/modules/events";
+import { getMacroevent } from "@/modules/events";
 import {
   decideMacroeventReactivationAs,
   electionRecordSchema,
@@ -84,7 +84,7 @@ async function govern(
 export async function governanceAction(form: FormData) {
   const actor = await requireAdminContext("/admin/macroeventos");
   const slug = formText(form, "slug");
-  const event = (await listMacroevents()).find((row) => row.slug === slug);
+  const event = await getMacroevent(slug);
   if (!event) redirect("/admin/macroeventos");
   const base = `/admin/macroeventos/${event.slug}/normativa`;
   const year = Number(formText(form, "year"));

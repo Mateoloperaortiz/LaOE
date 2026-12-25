@@ -7,19 +7,15 @@ import { requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { workGroupMembershipChanged } from "@/domain-events/permanence";
-import {
-  listAppointmentsForTerm,
-  listMembershipStatuses,
-  lockMembershipCycles,
-} from "@/modules/people";
+import { getEventRef, getMacroeventEdition } from "@/modules/events";
+import { listMembershipStatuses, lockMembershipCycles } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { recordIdSchema } from "@/shared/lib/record-id";
 import { workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
-import { resolveGroupEvent } from "./group-links";
 import { getGroup, type WorkGroupRow } from "./group-reads";
-import { GROUP_CODE, WORK_GROUP_KINDS } from "./params";
+import { GROUP_CODE, isMacroeventGroup, WORK_GROUP_KINDS } from "./params";
 import { requestRecompute } from "./recompute";
 
 const blankToUndefined = (value: unknown) =>
@@ -61,6 +57,21 @@ function groupConflict(error: unknown): unknown {
     return new DomainError(t("T-2352"));
   }
   return duplicateError(error, "work_group_code_unique", t("T-758"), "code");
+}
+
+/** Resuelve la identidad del macroevento incluso si el formulario solo recibió su edición. */
+async function resolveGroupEvent(
+  ctx: CommandContext,
+  input: { kind: string; eventId?: string | undefined; editionId?: string | undefined },
+): Promise<string | undefined> {
+  if (!isMacroeventGroup(input.kind)) return input.eventId;
+  const edition = input.editionId ? await getMacroeventEdition(input.editionId, ctx.tx) : null;
+  if (input.editionId && !edition) throw new DomainError(t("T-2353"));
+  if (edition && input.eventId && input.eventId !== edition.eventId)
+    throw new DomainError(t("T-2353"));
+  const eventId = edition?.eventId ?? input.eventId;
+  if (eventId && !(await getEventRef(eventId, ctx.tx))) throw new DomainError(t("T-2353"));
+  return eventId;
 }
 
 export async function createGroup(ctx: CommandContext, input: GroupInput): Promise<{ id: string }> {
@@ -345,47 +356,6 @@ export async function removeMember(
   return true;
 }
 
-/**
- * Los siete comités de trabajo por código (12-permanencia), con el líder que da su cargo de junta.
- * El CCM lo dirige la Vicepresidencia de Comunicaciones y Mercadeo (Est. art. 27.8; ADR-194).
- */
-export const WORK_COMMITTEES: ReadonlyArray<{
-  code: string;
-  name: string;
-  leaderKind: string | null;
-}> = [
-  { code: "CAP", name: "Comité de Acompañamiento Presidencial", leaderKind: "PRESIDENT" },
-  { code: "CGH", name: "Comité de Gestión Humana", leaderKind: "VP_GH" },
-  { code: "CCM", name: "Comité de Creatividad y Mercadeo", leaderKind: "VP_COMMUNICATIONS" },
-  { code: "CAE", name: "Comité de Alianzas Estratégicas", leaderKind: "VP_PUBLIC_RELATIONS" },
-  { code: "CML", name: "Comité de Mejoramiento Logístico", leaderKind: "VP_ADMIN" },
-  { code: "CAF", name: "Comité de Acompañamiento Financiero", leaderKind: "VP_FINANCE" },
-  { code: "ATHLETIC", name: "Equipo deportivo Athletic OE", leaderKind: null },
-];
-
-/** Siembra los comités de trabajo que falten en el término; devuelve cuántos creó. */
-export async function seedWorkCommittees(
-  ctx: CommandContext,
-  termId: string,
-  appointments: ReadonlyArray<{ personId: string; kind: string }>,
-): Promise<number> {
-  const existing = await ctx.tx
-    .select({ code: workGroup.code })
-    .from(workGroup)
-    .where(and(eq(workGroup.termId, termId), eq(workGroup.kind, "WORK_COMMITTEE")));
-  const missing = WORK_COMMITTEES.filter(({ code }) => !existing.some((row) => row.code === code));
-  for (const { code, name, leaderKind } of missing) {
-    await createGroup(ctx, {
-      termId,
-      kind: "WORK_COMMITTEE",
-      name,
-      code,
-      leaderPersonId: appointments.find((item) => item.kind === leaderKind)?.personId,
-    });
-  }
-  return missing.length;
-}
-
 export function createGroupAs(actor: Actor, input: GroupInput) {
   return runCommand(actor, (ctx) => createGroup(ctx, input));
 }
@@ -414,9 +384,4 @@ export async function addMembersAs(actor: Actor, groupId: string, personIds: str
 
 export function removeMemberAs(actor: Actor, groupId: string, personId: string) {
   return runCommand(actor, (ctx) => removeMember(ctx, groupId, personId));
-}
-
-export async function seedWorkCommitteesAs(actor: Actor, termId: string): Promise<number> {
-  const appointments = await listAppointmentsForTerm(termId);
-  return runCommand(actor, (ctx) => seedWorkCommittees(ctx, termId, appointments));
 }

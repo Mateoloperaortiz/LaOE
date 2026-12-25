@@ -30,6 +30,7 @@ import {
 } from "@/modules/people/schema";
 import { PrivacyPolicyPendingError } from "@/modules/system";
 import { appConfig, auditLog, importJob, outbox } from "@/modules/system/schema";
+import { previousTermCode } from "@/modules/terms";
 import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
@@ -53,7 +54,6 @@ import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { auditRows } from "../helpers/records";
 import { ROSTER_HEADER, rosterCsv } from "../helpers/roster";
 import { previewRoster } from "../helpers/roster-preview";
-import { previousTermCode } from "../helpers/terms";
 import { db, truncateAll } from "./db";
 
 describe("importación del roster", () => {

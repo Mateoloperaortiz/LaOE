@@ -8,7 +8,6 @@ import { attempt } from "@/app/_lib/action";
 import { formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { decideEntryAs, getCall, setCallStatusAs } from "@/modules/crm";
-import { groupJoinBlocker } from "@/modules/permanence";
 
 // Decidir lleva la convocatoria autorizada: el dominio rechaza una inscripción de otra (ADR-072).
 
@@ -29,11 +28,8 @@ export async function decideEntryAction(formData: FormData): Promise<void> {
   const entryId = idSchema.parse(formData.get("entryId"));
   const status = formText(formData, "status") === "ACCEPTED" ? "ACCEPTED" : "REJECTED";
   const actor = await operatorOf(callId);
-  // crm pregunta y permanence responde si el grupo admite a la persona (ADR-116).
   await attempt(back(callId), () =>
-    decideEntryAs(actor, callId, entryId, status, formText(formData, "note") || undefined, {
-      joinBlocker: groupJoinBlocker,
-    }),
+    decideEntryAs(actor, callId, entryId, status, formText(formData, "note") || undefined),
   );
   revalidatePath(`/admin/convocatorias/${callId}`);
   redirect(back(callId, { decidida: status }));

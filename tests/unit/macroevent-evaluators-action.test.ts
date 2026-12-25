@@ -10,7 +10,7 @@ vi.mock("@/modules/identity", () => ({
 }));
 vi.mock("@/modules/events", () => ({
   MACROEVENT_SLUGS: ["inventiva"],
-  listMacroevents: async () => [{ id: "event-sintetico", slug: "inventiva" }],
+  getMacroevent: async () => ({ id: "event-sintetico", slug: "inventiva" }),
   getMacroeventEdition: vi.fn(),
 }));
 vi.mock("@/modules/terms", () => ({

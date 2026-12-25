@@ -21,6 +21,7 @@ import {
 import { listLogisticsSources } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { workGroup } from "@/modules/permanence/schema";
+import { previousTermCode } from "@/modules/terms";
 import { APP_TIME_ZONE, addDays, atHourIn, dateKeyIn } from "@/shared/lib/dates-pure";
 import {
   currentTermCode,
@@ -41,7 +42,6 @@ import {
 import { actor } from "../factories/actor";
 import { seedMemberWithConsent } from "../factories/consented-member";
 import { TEST_POLICY_VERSION } from "../factories/policy-version";
-import { previousTermCode } from "../helpers/terms";
 
 const roles = {
   president: "Presidencia",

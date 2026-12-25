@@ -79,7 +79,6 @@ export {
   evaluatorIdsSchema,
   groupJoinBlocker,
   removeMemberAs,
-  seedWorkCommitteesAs,
   setEvaluatorsAs,
 } from "./domain/groups";
 export {
@@ -155,6 +154,7 @@ export {
   setTableLockAs,
   type TableRef,
   type TableView,
+  tableViewOf,
   updateRuleAs,
 } from "./domain/rules";
 export { parseResults } from "./domain/snapshot-pure";
@@ -173,11 +173,10 @@ export {
 } from "./domain/team-members";
 export { referenceCommitteeRules, referenceGeneralRules } from "./domain/templates";
 export {
-  hasCmlMembershipInTerm,
   hasWorkCommitteeMembership,
-  isCafMember,
-  isCapMember,
   leadsWorkCommittee,
   listWorkCommitteeMemberIds,
   listWorkCommitteeTermIds,
+  seedWorkCommitteesAs,
+  type WorkCommitteeCode,
 } from "./domain/work-committees";

@@ -7,7 +7,7 @@ import {
   deviatesFromNominal,
   listTableViews,
   previewImpact,
-  type TableView,
+  tableViewOf,
 } from "@/modules/permanence";
 import { RulesTable } from "@/modules/permanence/components/RulesTable";
 import { t, tList } from "@/shared/copy";
@@ -23,20 +23,6 @@ import { deleteRuleAction, saveRuleAction } from "./actions";
 
 export const metadata: Metadata = { title: t("T-710") };
 
-function emptyView(termId: string, committeeId: string | null): TableView {
-  return {
-    termId,
-    scope: committeeId ? "COMMITTEE" : "GENERAL",
-    committeeId,
-    rules: [],
-    sums: { veterans: 0, newcomers: 0 },
-    lockedAt: null,
-    lockedById: null,
-    comment: null,
-    commentedAt: null,
-  };
-}
-
 export default async function PermanenceRulesPage({
   searchParams,
 }: PageProps<"/admin/permanencia/reglas">) {
@@ -48,8 +34,7 @@ export default async function PermanenceRulesPage({
   ]);
   if (!term) return <NoTerms title={t("T-710")} />;
   const views = await listTableViews(term.id);
-  const viewOf = (id: string | null) =>
-    views.find((item) => item.committeeId === id) ?? emptyView(term.id, id);
+  const viewOf = (id: string | null) => tableViewOf(views, { termId: term.id, committeeId: id });
 
   const slug = single(search.comite);
   const committee = committees.find((item) => item.slug === slug) ?? null;

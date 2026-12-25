@@ -8,7 +8,6 @@ import { requireMemberContext } from "@/app/_lib/actor";
 import { idSchema } from "@/app/_lib/form";
 import { applyToCallAs, getCall } from "@/modules/crm";
 import { answersFromFormData, getFormView } from "@/modules/forms";
-import { groupJoinBlocker, listGroupIdsOf } from "@/modules/permanence";
 
 // "Me apunto" (ADR-037): entra por orden de llegada o queda pendiente del líder.
 
@@ -22,13 +21,7 @@ export async function applyAction(formData: FormData): Promise<void> {
   }
   const form = call.formId ? await getFormView(call.formId) : null;
   const answers = form ? answersFromFormData(formData, form.parsedFields) : {};
-  const groups = await listGroupIdsOf(actor.personId);
-  const { status } = await attempt(back, () =>
-    applyToCallAs(actor, callId, answers, {
-      inGroup: groups.includes(call.groupId),
-      joinBlocker: groupJoinBlocker,
-    }),
-  );
+  const { status } = await attempt(back, () => applyToCallAs(actor, callId, answers));
   revalidatePath("/app/convocatorias");
   redirect(`/app/convocatorias?inscrita=${status}&convocatoria=${callId}`);
 }

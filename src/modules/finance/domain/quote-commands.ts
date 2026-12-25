@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { listAllCommittees } from "@/modules/people";
-import { isCafMember } from "@/modules/permanence";
+import { hasWorkCommitteeMembership } from "@/modules/permanence";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -230,7 +230,8 @@ export function assignFinanceCompanionAs(
     if (!committees.some((c) => c.id === committeeId && c.status !== "INACTIVE"))
       throw new DomainError(t("T-032"));
     if (companionId !== null) {
-      if (!(await isCafMember(companionId, term.id, ctx.tx))) throw new DomainError(t("T-5696"));
+      if (!(await hasWorkCommitteeMembership(companionId, term.id, "CAF", ctx.tx)))
+        throw new DomainError(t("T-5696"));
       await ctx.tx
         .insert(financeCompanion)
         .values({ termId: term.id, committeeId, personId: companionId })

@@ -191,6 +191,12 @@ export function nextTermCode(code: string): string {
   return semesterFromCode(code) === 1 ? `${year}-2` : `${year + 1}-1`;
 }
 
+/** El código del término anterior: 2026-2 → 2026-1, 2026-1 → 2025-2. */
+export function previousTermCode(code: string): string {
+  const year = Number.parseInt(code.slice(0, 4), 10);
+  return semesterFromCode(code) === 2 ? `${year}-1` : `${year - 1}-2`;
+}
+
 /**
  * Devuelve el término siguiente al dado y lo crea con fechas convencionales si falta (cierre de
  * permanencia, ADR-036; transferencias aprobadas, ADR-037). Hereda asambleas y nominales del actual.
@@ -270,9 +276,21 @@ export async function closeTermPoints(
   return { ...before, pointsClosedAt: at };
 }
 
+/** La permanencia se cierra una sola vez y con los puntos ya cerrados. */
+export function assertPermanenceClosable(row: TermRow): void {
+  if (!row.pointsClosedAt) {
+    throw new DomainError(t("T-799", { término: row.code }));
+  }
+  if (row.permanenceClosedAt) {
+    throw new DomainError(
+      t("T-808", { término: row.code, fecha: row.permanenceClosedAt.toISOString() }),
+    );
+  }
+}
+
 /**
- * Estampa el cierre de permanencia: exige los puntos cerrados y no se reabre. Toma la fila del
- * término antes de leerla: un segundo cierre espera y recibe T-808.
+ * Estampa el cierre de permanencia, que no se reabre. Toma la fila del término antes de leerla: un
+ * segundo cierre espera y recibe T-808.
  */
 export async function closeTermPermanence(
   ctx: CommandContext,
@@ -280,14 +298,7 @@ export async function closeTermPermanence(
   at = new Date(),
 ): Promise<TermRow> {
   const before = await lockTermPoints(ctx.tx, id, "exclusive");
-  if (!before.pointsClosedAt) {
-    throw new DomainError(t("T-799", { término: before.code }));
-  }
-  if (before.permanenceClosedAt) {
-    throw new DomainError(
-      t("T-808", { término: before.code, fecha: before.permanenceClosedAt.toISOString() }),
-    );
-  }
+  assertPermanenceClosable(before);
   await ctx.tx.update(term).set({ permanenceClosedAt: at }).where(eq(term.id, id));
   await ctx.audit({
     action: "term.permanence-closed",

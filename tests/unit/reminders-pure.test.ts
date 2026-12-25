@@ -108,16 +108,17 @@ describe("noticePush", () => {
       url: "/app/permanencia",
       dedupeKey: "notice:t1:p1:MID_TERM:c1",
     });
-    expect(
-      noticePush(
-        {
-          kind: "NO_ALCANZA",
-          committeeId: "c1",
-          values: { n: 10, umbral: 60, m: 5, comité: "c1" },
-        },
-        context,
-      )?.text,
-    ).toBe(t("T-186", { comité: "Pixel" }));
+    for (const [kind, code] of [
+      ["CLOSING_WARNING", "T-185"],
+      ["NO_ALCANZA", "T-186"],
+    ] as const) {
+      const values = { n: 10, umbral: 60, m: 5, comité: "c1" };
+      expect(noticePush({ kind, committeeId: "c1", values }, context)).toEqual({
+        text: t(code, { ...values, comité: "Pixel" }),
+        url: "/app/permanencia",
+        dedupeKey: `notice:t1:p1:${kind}:c1`,
+      });
+    }
     expect(noticePush({ kind: "TERM_CLOSED", values: { término: "2026-2" } }, context)).toEqual({
       text: t("T-187", { término: "2026-2" }),
       url: "/app/permanencia",

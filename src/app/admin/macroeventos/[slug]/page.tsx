@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { selectableMembers } from "@/app/admin/_kit/members";
 import { resolveTerm } from "@/app/admin/_kit/terms";
-import { listEditions, listMacroevents } from "@/modules/events";
+import { getMacroevent, listEditions } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import { listActiveMemberRefs, listMacroeventBoard, listMacroeventRoles } from "@/modules/people";
 import { findMacroeventGroup, getGroupDetail } from "@/modules/permanence";
@@ -23,7 +23,7 @@ type Edition = Awaited<ReturnType<typeof listEditions>>["rows"][number];
 
 export async function generateMetadata({ params }: PageProps<"/admin/macroeventos/[slug]">) {
   const { slug } = await params;
-  const event = (await listMacroevents()).find((row) => row.slug === slug);
+  const event = await getMacroevent(slug);
   return { title: event ? `${event.name} · ${t("T-2344")}` : t("T-2344") };
 }
 
@@ -126,7 +126,7 @@ export default async function MacroeventPage({
   await requireAdminActor("/admin/macroeventos");
   const { slug } = await params;
   const search = await searchParams;
-  const event = (await listMacroevents()).find((row) => row.slug === slug);
+  const event = await getMacroevent(slug);
   if (!event) notFound();
   const [{ terms, term }, editionsResult, roles, activeMembers] = await Promise.all([
     resolveTerm(search.termId),

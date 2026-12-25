@@ -28,19 +28,24 @@ export const electionRecordSchema = z.object({
 });
 export type ElectionRecord = z.infer<typeof electionRecordSchema>;
 
+/** Las constancias que además pide ese cargo. */
+export function electionChecksFor(slug: string, roleCode: string) {
+  return {
+    generalFaculty: slug === "inventiva" && roleCode === "GENERAL",
+    composition:
+      slug === "enfemenino" && ["GENERAL", "MERCADEO", "AGENDA_ACADEMICA"].includes(roleCode),
+  };
+}
+
 /** La constancia corresponde al cargo completo: titular y codirección, no a género inferido. */
 export function electionRecordValid(slug: string, roleCode: string, record: ElectionRecord) {
   if (record.origin === "BOARD_SUBSTITUTE") return true;
   if (record.lateCandidacy && !record.qualifiedPermission) return false;
   if (record.experience === "NOT_APPLICABLE") return false;
   if (record.extraordinary && !record.workPlan) return false;
-  if (slug === "inventiva" && roleCode === "GENERAL" && !record.generalFacultyChecked) return false;
-  if (
-    slug === "enfemenino" &&
-    ["GENERAL", "MERCADEO", "AGENDA_ACADEMICA"].includes(roleCode) &&
-    !record.compositionChecked
-  )
-    return false;
+  const checks = electionChecksFor(slug, roleCode);
+  if (checks.generalFaculty && !record.generalFacultyChecked) return false;
+  if (checks.composition && !record.compositionChecked) return false;
   return true;
 }
 

@@ -11,9 +11,11 @@ import {
 import { leadershipContext } from "@/modules/people/domain/inhabilities";
 import { applyRosterImportAs } from "@/modules/people/domain/roster-apply";
 import { committeeRoleAssignment, membership, person } from "@/modules/people/schema";
+import { previousTermCode } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import {
+  currentTermCode,
   seedCommittee,
   seedCommitteeMembership,
   seedMember,
@@ -25,7 +27,6 @@ import { ghActor } from "../helpers/gh";
 import { personFacts } from "../helpers/person-facts";
 import { rosterCsv } from "../helpers/roster";
 import { previewRoster } from "../helpers/roster-preview";
-import { previousTermCode } from "../helpers/terms";
 import { truncateAll } from "./db";
 
 // «Reportar como activo» no exime del aval de postulación (ADR-209): para un cargo de mesa es nuevo
@@ -102,7 +103,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
 
   it("quien vuelve de licencia con la condición guardada de nuevo reportado como activo queda en error en el roster hasta su aval", async () => {
     const termId = await seedTerm();
-    const previous = previousTermCode();
+    const previous = previousTermCode(currentTermCode());
     await seedCommittee("a3");
     const adminId = await seedMember("gh.vuelve@eafit.edu.co");
     const returning = await seedMember("vuelve.activo@eafit.edu.co", { entryTermCode: previous });
@@ -131,7 +132,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
 
   it("la vista previa del roster avisa sin bloquear cuando nombra en un cargo de mesa a alguien que la casa no conocía, con ENTRADA de un semestre anterior", async () => {
     const termId = await seedTerm();
-    const previous = previousTermCode();
+    const previous = previousTermCode(currentTermCode());
     await seedCommittee("a3");
     const adminId = await seedMember("gh.roster@eafit.edu.co");
     const draft = await previewRoster(

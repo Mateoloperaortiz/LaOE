@@ -338,3 +338,7 @@ La regla 17 conserva la clave estable del aviso de enlace de acceso por fila del
 ## Enmienda (2026-11-13, ADR-196)
 
 Regla 11. El único alcance que revoca una sanción es el de quien decide por la VP de Gestión Humana, desde «Faltas»; el de ADMIN desde la Persona 360 dejó de existir ([ADR-196](ADR-196-las-faltas-pasan-por-la-vp-de-gestion-humana.md)).
+
+## Enmienda (2026-12-25)
+
+Regla 7. Desde [ADR-162](ADR-162-grupo-de-decoracion-en-mi-oe.md) `crm` importa `permanence`, así que `decideEntryAs` y `applyToCallAs` llaman directo a `groupJoinBlocker` y a `listGroupIdsOf`: `joinBlocker` e `inGroup` dejan de ser parámetros y ninguna pantalla puede omitir la comprobación. Qué se pregunta, cuándo y con qué error no cambia.

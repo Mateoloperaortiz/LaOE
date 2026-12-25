@@ -9,7 +9,6 @@ import {
   evaluateAs,
   getGroupDetail,
   getSnapshot,
-  groupJoinBlocker,
   listEvaluationTray,
   listGroupIdsOf,
   listGroups,
@@ -239,9 +238,7 @@ describe("volver a un grupo de trabajo", () => {
     const callId = await seedCall(termId, id, { selection: "MANUAL" });
     const entryId = await seedCallEntry(callId, person, "APPLIED");
 
-    await decideEntryAs(SYSTEM_ACTOR, callId, entryId, "ACCEPTED", undefined, {
-      joinBlocker: groupJoinBlocker,
-    });
+    await decideEntryAs(SYSTEM_ACTOR, callId, entryId, "ACCEPTED");
     await drainOutbox();
 
     expect(await memberOf(id, person)).toMatchObject({ leftAt: null });
