@@ -12,6 +12,7 @@ import { formatDate } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { HiddenFields } from "../_ui/forms";
 import { EvaluationBadge, evaluatedBy, GroupKindBadge } from "../_ui/groups";
 import { evaluateAction } from "./actions";
 
@@ -130,9 +131,7 @@ function EvaluationForm({
   return (
     <ActionForm action={evaluateAction} className="flex flex-wrap items-end gap-2">
       <AdminFormBody>
-        <input type="hidden" name="groupId" value={groupId} />
-        <input type="hidden" name="termId" value={termId} />
-        <input type="hidden" name="personId" value={member.personId} />
+        <HiddenFields fields={{ groupId, termId, personId: member.personId }} />
         <div className="flex min-w-0 basis-full flex-col gap-1 sm:flex-1 sm:basis-auto">
           <label htmlFor={noteId} className="eyebrow text-xs">
             {t("T-769")}

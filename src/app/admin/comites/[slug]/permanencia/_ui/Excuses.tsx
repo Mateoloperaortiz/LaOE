@@ -1,4 +1,4 @@
-import { ActionButton } from "@/app/admin/permanencia/_ui/forms";
+import { ActionButton, HiddenFields } from "@/app/admin/permanencia/_ui/forms";
 import type { RequestView } from "@/modules/crm";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -31,6 +31,7 @@ function Excuse({ slug, excuse }: { slug: string; excuse: RequestView }) {
   const [approve, reject] = tList("T-1001");
   const { reason, evidence } = excuse.payload;
   const reasonId = `excusa-motivo-${excuse.id}`;
+  const fields = { slug, requestId: excuse.id };
   return (
     <li className="flex flex-col gap-3 rounded-xl border border-borde bg-fondo p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -46,16 +47,14 @@ function Excuse({ slug, excuse }: { slug: string; excuse: RequestView }) {
       <div className="flex flex-wrap items-end gap-3">
         <ActionButton
           action={decideExcuseAction}
-          fields={{ slug, requestId: excuse.id, decision: "APPROVED" }}
+          fields={{ ...fields, decision: "APPROVED" }}
           className="boton-calido"
         >
           {approve}
         </ActionButton>
         <ActionForm action={decideExcuseAction} className="flex flex-wrap items-end gap-2">
           <AdminFormBody>
-            <input type="hidden" name="slug" value={slug} />
-            <input type="hidden" name="requestId" value={excuse.id} />
-            <input type="hidden" name="decision" value="REJECTED" />
+            <HiddenFields fields={{ ...fields, decision: "REJECTED" }} />
             <label className="flex flex-col gap-1 text-sm" htmlFor={reasonId}>
               {t("T-1002")}
               <input id={reasonId} name="reason" type="text" className={inputClass} />

@@ -9,7 +9,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 type Action = (formData: FormData) => Promise<void>;
 type Fields = Record<string, string>;
 
-function HiddenFields({ fields }: { fields: Fields }) {
+export function HiddenFields({ fields }: { fields: Fields }) {
   return Object.entries(fields).map(([name, value]) => (
     <input key={name} type="hidden" name={name} value={value} />
   ));
