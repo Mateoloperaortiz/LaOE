@@ -7,13 +7,8 @@ import { session } from "@/modules/identity/schema";
 import { person } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
-import {
-  seedCommittee,
-  seedCommitteeMembership,
-  seedConsent,
-  seedMember,
-  seedOccasion,
-} from "../factories";
+import { seedCommittee, seedCommitteeMembership, seedOccasion } from "../factories";
+import { seedMemberWithConsent } from "../factories/consented-member";
 import { expectNoViolations } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
@@ -39,13 +34,12 @@ async function expireSession(context: BrowserContext, missingCookie: boolean): P
 
 test.beforeEach(async ({ browser }) => {
   const current = await currentTerm();
-  personId = await seedMember(`${prefix}@eafit.edu.co`, {
+  // ADR-048: sin autorización viva no se entra a Mi OE; esta suite prueba solicitudes, no la pantalla.
+  personId = await seedMemberWithConsent(`${prefix}@eafit.edu.co`, {
     firstName: "Solicitud",
     lastName: "UX",
     source: "E2E",
   });
-  // ADR-048: sin autorización viva no se entra a Mi OE; esta suite prueba solicitudes, no la pantalla.
-  await seedConsent(personId);
   const active: string[] = [];
   for (let index = 0; index < 13; index += 1) {
     const name = `${prefix} comité ${String(index).padStart(2, "0")}`;

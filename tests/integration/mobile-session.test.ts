@@ -15,6 +15,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { seedMemberWithConsent } from "../factories/consented-member";
 import { truncateAll } from "./db";
 
 // Se sustituye solo la tienda HTTP de Next. El dominio comprueba la contraseña, abre la sesión en
@@ -122,9 +123,8 @@ describe("sesión del cliente nativo", () => {
   });
 
   it("mantiene el paso de seguridad, las preferencias y la revocación de otras sesiones", async () => {
-    const person = await seedMember(email);
+    const person = await seedMemberWithConsent(email);
     await seedCredential(person, password);
-    await seedConsent(person);
     const login = { method: "password", email, password, remember: true };
     await post(login);
     const earlier = jar.get("oe_sesion");

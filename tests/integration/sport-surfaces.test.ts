@@ -9,7 +9,8 @@ import { session } from "@/modules/identity/schema";
 import { changeSportMatchAs } from "@/modules/participation";
 import { person } from "@/modules/people/schema";
 import { sendSportPush } from "@/shared/adapters/native-push";
-import { seedConsent, seedMember, seedOccasion, seedTerm } from "../factories";
+import { seedOccasion, seedTerm } from "../factories";
+import { seedMemberWithConsent } from "../factories/consented-member";
 import { truncateAll } from "./db";
 
 vi.mock("@/shared/adapters/native-push", async (load) => ({
@@ -20,8 +21,7 @@ const transport = vi.mocked(sendSportPush);
 const board = { home: 2, away: 1, period: "Segundo tiempo", homeSets: null, awaySets: null };
 
 async function fixture() {
-  const personId = await seedMember("seguidor@example.org");
-  await seedConsent(personId);
+  const personId = await seedMemberWithConsent("seguidor@example.org");
   const issued = await createSession(getDb(), {
     personId,
     remember: true,
