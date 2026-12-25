@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { and, asc, count, desc, eq, getTableColumns, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -121,11 +122,13 @@ export async function listBudgets(
   if (params.committeeId) {
     conditions.push(eq(committeeBudget.committeeId, params.committeeId));
   }
-  if (params.status && (BUDGET_STATUSES as readonly string[]).includes(params.status)) {
-    conditions.push(eq(committeeBudget.status, params.status as BudgetRow["status"]));
+  const status = BUDGET_STATUSES.find((value) => value === params.status);
+  if (status) {
+    conditions.push(eq(committeeBudget.status, status));
   }
-  if (params.kind && (BUDGET_KINDS as readonly string[]).includes(params.kind)) {
-    conditions.push(eq(committeeBudget.kind, params.kind as BudgetRow["kind"]));
+  const kind = BUDGET_KINDS.find((value) => value === params.kind);
+  if (kind) {
+    conditions.push(eq(committeeBudget.kind, kind));
   }
   const where = and(...conditions);
   const db = getDb();
@@ -147,12 +150,13 @@ export async function listBudgets(
 }
 
 export async function getBudget(id: string): Promise<BudgetListRow | null> {
-  const [row] = await getDb()
+  const rows = await getDb()
     .select(listColumns)
     .from(committeeBudget)
     .where(eq(committeeBudget.id, id))
     .limit(1);
-  return row ? ((await withCommittees([row]))[0] ?? null) : null;
+  const [budget] = await withCommittees(rows);
+  return budget ?? null;
 }
 
 /** Los presupuestos de un comité en un año: el ordinario y los extraordinarios. */
@@ -179,8 +183,6 @@ function toValues(input: z.output<typeof budgetInputSchema>) {
     submittedOn: input.submittedOn || null,
   };
 }
-
-const BUDGET_FIELDS = ["committeeId", "year", "kind", "title", "notes", "submittedOn"] as const;
 
 /** Un comité tiene un solo ordinario por año. */
 function duplicateRejection(error: unknown, year: number): unknown {
@@ -224,10 +226,17 @@ export async function updateBudget(
   const current = await lockBudget(ctx, id);
   const input = budgetInputSchema.parse(raw);
   const values = toValues(input);
+  const previous: typeof values = {
+    committeeId: current.committeeId,
+    year: current.year,
+    kind: current.kind,
+    title: current.title,
+    notes: current.notes,
+    submittedOn: current.submittedOn,
+  };
   // Un borrador que cambia lo que se le presentó a la VP pide el aval de nuevo; mientras ella decide
   // no cambia (ADR-199).
-  const revisesDraft =
-    current.status === "DRAFT" && BUDGET_FIELDS.some((field) => current[field] !== values[field]);
+  const revisesDraft = current.status === "DRAFT" && !isDeepStrictEqual(previous, values);
   if (revisesDraft) await assertNoPendingBudgetApproval(ctx, id);
   const losesApproval = revisesDraft && current.vpFinanceApprovedOn !== null;
   const patch =
@@ -253,12 +262,7 @@ export async function updateBudget(
     before: {
       status: current.status,
       ...(losesApproval ? { vpFinanceApprovedOn: current.vpFinanceApprovedOn } : {}),
-      committeeId: current.committeeId,
-      year: current.year,
-      kind: current.kind,
-      title: current.title,
-      notes: current.notes,
-      submittedOn: current.submittedOn,
+      ...previous,
     },
     after: patch,
   });
@@ -274,7 +278,7 @@ function linesChanged(current: readonly BudgetLineRow[], lines: LinesInput): boo
     new Set(lines.map((line) => line.id)).size !== current.length ||
     lines.some((line) => {
       const previous = line.id ? byId.get(line.id) : undefined;
-      return previous?.name !== line.name || previous.assigned !== line.assigned;
+      return !previous || previous.name !== line.name || previous.assigned !== line.assigned;
     })
   );
 }
@@ -445,45 +449,33 @@ export async function sanctionBudget(
   });
 }
 
-interface PrerequestView {
-  id: string;
-  month: string;
-  submittedOn: string;
-  notes: string;
-}
+type PrerequestView = Pick<
+  typeof budgetPrerequest.$inferSelect,
+  "id" | "month" | "submittedOn" | "notes"
+>;
 
-interface ApprovalView {
-  id: string;
-  title: string;
-  description: string;
-  eventOn: string;
-  status: (typeof eventApproval.$inferSelect)["status"];
-  decisionNote: string;
-  requestedAt: Date;
-  decidedAt: Date | null;
-  editionId: string | null;
-}
+type ApprovalView = Pick<
+  typeof eventApproval.$inferSelect,
+  | "id"
+  | "title"
+  | "description"
+  | "eventOn"
+  | "status"
+  | "decisionNote"
+  | "requestedAt"
+  | "decidedAt"
+  | "editionId"
+>;
 
-interface ExpenseView {
-  id: string;
-  lineId: string;
-  lineName: string;
-  spentOn: string;
-  amount: number;
-  description: string;
-  supplier: string;
-  approvalTitle: string | null;
-}
+type ExpenseView = Pick<
+  typeof budgetExpense.$inferSelect,
+  "id" | "lineId" | "spentOn" | "amount" | "description" | "supplier"
+> & { lineName: string; approvalTitle: string | null };
 
-interface TransferView {
-  id: string;
-  fromLineName: string;
-  toLineName: string;
-  amount: number;
-  reason: string;
-  approvalTitle: string | null;
-  createdAt: Date;
-}
+type TransferView = Pick<
+  typeof budgetTransfer.$inferSelect,
+  "id" | "amount" | "reason" | "createdAt"
+> & { fromLineName: string; toLineName: string; approvalTitle: string | null };
 
 export interface BudgetSummary {
   budget: BudgetListRow;
