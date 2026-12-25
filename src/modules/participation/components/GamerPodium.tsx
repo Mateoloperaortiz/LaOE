@@ -1,6 +1,7 @@
 import { t } from "@/shared/copy";
 import type { GamerRankingMetric, GamerStanding } from "../gamer-types";
 import styles from "./GamerPodium.module.css";
+import { prizeLabel } from "./game-copy";
 
 export function GamerPodium({
   leaderboard,
@@ -52,7 +53,7 @@ export function GamerPodium({
                     ) : row.points === null ? (
                       <>{t("T-3477")}: —</>
                     ) : (
-                      t(row.points === 1 ? "T-3478" : "T-3479", { n: row.points })
+                      prizeLabel(row.points)
                     )}
                   </p>
                   {row.personId === personId ? (
