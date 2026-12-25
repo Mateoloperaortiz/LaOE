@@ -3,8 +3,9 @@ import { namedOptions } from "@/shared/admin-kit/options";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { formatExactMoney } from "@/shared/lib/money";
-import { BUDGET_KINDS, BUDGET_STATUSES } from "./domain/budget-pure";
 import {
+  BUDGET_KINDS,
+  BUDGET_STATUSES,
   type BudgetListRow,
   budgetKindLabel,
   budgetStatusLabel,

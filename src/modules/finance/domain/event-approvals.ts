@@ -15,8 +15,13 @@ import {
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDay, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { committeeBudget, eventApproval, eventApprovalEntry } from "../schema";
-import { APPROVAL_STATUSES, RISK_LEVELS, type RiskLevel } from "./budget-pure";
+import {
+  committeeBudget,
+  eventApproval,
+  eventApprovalEntry,
+  eventApprovalStatus,
+  eventRiskLevel,
+} from "../schema";
 import { committeeFinanceUrl, withCommittees } from "./committees";
 
 // Aval de evento (Regl. art. 36 par. 1; Est. art. 23.11 y 36.3; ADR-060, ADR-195, ADR-197): el comité
@@ -24,6 +29,24 @@ import { committeeFinanceUrl, withCommittees } from "./committees";
 
 type EventApprovalRow = typeof eventApproval.$inferSelect;
 type EventApprovalEntryRow = typeof eventApprovalEntry.$inferSelect;
+
+export const EVENT_APPROVAL_STATUSES = eventApprovalStatus.enumValues;
+
+/** Semáforo de riesgo reputacional del aval (ADR-197), de menos a más riesgo. */
+export const RISK_LEVELS = eventRiskLevel.enumValues;
+export type RiskLevel = (typeof RISK_LEVELS)[number];
+
+/**
+ * El orden de la lista de avales: primero el rojo, después el amarillo, el verde y los pedidos
+ * antes del semáforo; dentro de cada nivel, el evento más cercano.
+ */
+export function byRisk<T extends { riskLevel: RiskLevel | null; eventOn: string }>(
+  a: T,
+  b: T,
+): number {
+  const rank = (level: RiskLevel | null) => (level ? RISK_LEVELS.indexOf(level) : -1);
+  return rank(b.riskLevel) - rank(a.riskLevel) || a.eventOn.localeCompare(b.eventOn);
+}
 
 const versionFields = {
   title: z.string().trim().min(2).max(160),
@@ -409,7 +432,7 @@ export async function listEventApprovals(params: {
   committeeId?: string | undefined;
   status?: string | undefined;
 }): Promise<EventApprovalListRow[]> {
-  const status = APPROVAL_STATUSES.find((value) => value === params.status);
+  const status = EVENT_APPROVAL_STATUSES.find((value) => value === params.status);
   const rows = await getDb()
     .select()
     .from(eventApproval)
@@ -438,7 +461,7 @@ export async function getEventApprovalDetail(id: string): Promise<EventApprovalD
 }
 
 export function eventApprovalStatusLabel(status: EventApprovalRow["status"]): string {
-  return tLabels("T-2300", APPROVAL_STATUSES)[status] ?? status;
+  return tLabels("T-2300", EVENT_APPROVAL_STATUSES)[status] ?? status;
 }
 
 /** Referencia mínima para el préstamo de materiales del mismo evento. */

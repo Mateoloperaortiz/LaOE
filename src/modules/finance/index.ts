@@ -11,10 +11,7 @@ export {
 } from "./domain/budget-approvals";
 export {
   APPROVERS,
-  byRisk,
   LATE_BUDGET_SANCTION_PERCENT,
-  RISK_LEVELS,
-  type RiskLevel,
 } from "./domain/budget-pure";
 export {
   type BudgetSummary,
@@ -66,6 +63,7 @@ export {
 } from "./domain/edition-budgets";
 export {
   approvedEventForCommittee,
+  byRisk,
   type EventApprovalDetail,
   type EventApprovalListRow,
   eventApprovalRequestSchema,
@@ -73,6 +71,8 @@ export {
   eventApprovalVersionSchema,
   getEventApprovalDetail,
   listEventApprovals,
+  RISK_LEVELS,
+  type RiskLevel,
   riskLevelLabel,
 } from "./domain/event-approvals";
 export {

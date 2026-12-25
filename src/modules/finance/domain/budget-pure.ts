@@ -4,28 +4,6 @@ import type { budgetApproval } from "../schema";
 // presentación tardía y la clave del mes de un gasto. Lo comprometido por las compras aprobadas sin
 // pago descuenta el disponible (ADR-207).
 
-export const BUDGET_KINDS = ["ORDINARY", "EXTRAORDINARY"] as const;
-
-export const BUDGET_STATUSES = ["DRAFT", "OPEN", "CLOSED"] as const;
-
-export const APPROVAL_STATUSES = ["PENDING", "APPROVED", "REJECTED", "RETURNED"] as const;
-
-/** Semáforo de riesgo reputacional del aval (ADR-197), de menos a más riesgo. */
-export const RISK_LEVELS = ["GREEN", "YELLOW", "RED"] as const;
-export type RiskLevel = (typeof RISK_LEVELS)[number];
-
-/**
- * El orden de la lista de avales: primero el rojo, después el amarillo, el verde y los pedidos
- * antes del semáforo; dentro de cada nivel, el evento más cercano.
- */
-export function byRisk<T extends { riskLevel: RiskLevel | null; eventOn: string }>(
-  a: T,
-  b: T,
-): number {
-  const rank = (level: RiskLevel | null) => (level ? RISK_LEVELS.indexOf(level) : -1);
-  return rank(b.riskLevel) - rank(a.riskLevel) || a.eventOn.localeCompare(b.eventOn);
-}
-
 export const APPROVERS = ["STUDENT_DEVELOPMENT", "VP_FINANCE"] as const;
 
 /** No presentar el presupuesto a tiempo sin aplazamiento descuenta el 10 % (Regl. art. 67). */

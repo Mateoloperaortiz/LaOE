@@ -5,16 +5,16 @@ import { type Page, type PageRequest, readPage } from "@/db/rows";
 import { tLabels } from "@/shared/copy";
 import {
   budgetExpense,
+  budgetKind,
   budgetLine,
   budgetPrerequest,
+  budgetStatus,
   budgetTransfer,
   committeeBudget,
   eventApproval,
 } from "../schema";
 import { budgetApprovalHistory, type FinancialApprovalRecord } from "./budget-approvals";
 import {
-  BUDGET_KINDS,
-  BUDGET_STATUSES,
   type BudgetTotals,
   committedOf,
   type LineSummary,
@@ -25,6 +25,9 @@ import { withCommittees } from "./committees";
 
 // Presupuestos (ADR-059, ADR-060): los lleva ADMIN, salvo la aprobación de la VP Financiera, que se
 // pide como aval y la decide el cargo (ADR-208). Cada comando audita `budget.*`; no emite eventos.
+
+export const BUDGET_KINDS = budgetKind.enumValues;
+export const BUDGET_STATUSES = budgetStatus.enumValues;
 
 type BudgetRow = typeof committeeBudget.$inferSelect;
 export type BudgetLineRow = typeof budgetLine.$inferSelect;

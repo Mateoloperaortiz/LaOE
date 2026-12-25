@@ -67,15 +67,19 @@ import {
   REQUEST_STATUSES_AND_ALL,
 } from "@/modules/crm/domain/requests-pure";
 import { BRAND_STATUSES, BRAND_UPDATES } from "@/modules/crm/schema";
+import { APPROVERS } from "@/modules/finance/domain/budget-pure";
 import {
-  APPROVAL_STATUSES,
-  APPROVERS,
   BUDGET_KINDS,
   BUDGET_STATUSES,
+  budgetKindLabel,
+  budgetStatusLabel,
+} from "@/modules/finance/domain/budget-reads";
+import {
+  EVENT_APPROVAL_STATUSES,
+  eventApprovalStatusLabel,
   RISK_LEVELS,
-} from "@/modules/finance/domain/budget-pure";
-import { budgetKindLabel, budgetStatusLabel } from "@/modules/finance/domain/budget-reads";
-import { eventApprovalStatusLabel, riskLevelLabel } from "@/modules/finance/domain/event-approvals";
+  riskLevelLabel,
+} from "@/modules/finance/domain/event-approvals";
 import {
   QUOTE_FEEDBACK,
   QUOTE_REVIEWERS,
@@ -649,7 +653,7 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-2202",
-    order: "BUDGET_STATUSES",
+    order: "budgetStatus.enumValues",
     positions: { DRAFT: 0, OPEN: 1, CLOSED: 2 },
     canonical: BUDGET_STATUSES,
     label: LABELS.budgetStatus,
@@ -722,16 +726,16 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-2286",
-    order: "BUDGET_KINDS",
+    order: "budgetKind.enumValues",
     positions: { ORDINARY: 0, EXTRAORDINARY: 1 },
     canonical: BUDGET_KINDS,
     label: LABELS.budgetKind,
   },
   {
     code: "T-2300",
-    order: "APPROVAL_STATUSES",
+    order: "eventApprovalStatus.enumValues",
     positions: { PENDING: 0, APPROVED: 1, REJECTED: 2, RETURNED: 3 },
-    canonical: APPROVAL_STATUSES,
+    canonical: EVENT_APPROVAL_STATUSES,
     label: LABELS.approvalStatus,
   },
   {
@@ -1127,7 +1131,7 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-5102",
-    order: "RISK_LEVELS",
+    order: "eventRiskLevel.enumValues",
     positions: { GREEN: 0, YELLOW: 1, RED: 2 },
     canonical: RISK_LEVELS,
     label: LABELS.riskLevel,
