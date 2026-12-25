@@ -7,7 +7,7 @@ import { z } from "zod";
 import { requireOperator } from "@/app/_authz/occasion";
 import { actorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
-import { hasRecentStepUp, readCarnet } from "@/modules/identity";
+import { hasRecentStepUp } from "@/modules/identity";
 import {
   CHECK_IN_STATUSES,
   cancelOccasionAs,
@@ -27,6 +27,7 @@ import {
 import { getPeopleByIds } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { recordHostScan } from "./scan";
 
 // Acciones de la consola y del modo anfitrión (ADR-035): viven en src/app porque componen identity
 // (actor, permisos, step-up, carnet) y participation. Aprobar, rechazar, anular y cancelar son de
@@ -210,35 +211,9 @@ export async function scanAction(
 ): Promise<{ ok: boolean; message: string }> {
   const id = idSchema.parse(occasionId);
   const { actor } = await operator(id, "anfitrion");
-  const carnet = await readCarnet(token);
-  if (!carnet.ok) {
-    return {
-      ok: false,
-      message:
-        carnet.reason === "REVOKED"
-          ? t("T-1207")
-          : carnet.reason === "EXPIRED"
-            ? t("T-619")
-            : t("T-618"),
-    };
-  }
-  const people = await getPeopleByIds([carnet.personId]);
-  const personName = people.get(carnet.personId)?.fullName?.trim() ?? "";
-  try {
-    await hostCheckInAs(await actorContext(actor), {
-      occasionId: id,
-      personId: carnet.personId,
-      personName,
-      source: actor.isAdmin ? "ADMIN" : "HOST",
-    });
-  } catch (error) {
-    if (error instanceof DomainError) {
-      return { ok: false, message: error.message };
-    }
-    throw error;
-  }
-  revalidatePath(pageUrl(id, "anfitrion"));
-  return { ok: true, message: t("T-602", { nombre: personName }) };
+  const result = await recordHostScan(actor, id, token);
+  if (result.ok) revalidatePath(pageUrl(id, "anfitrion"));
+  return result;
 }
 
 // El modo asamblea (ADR-180): quien opera la asamblea crea, abre y cierra sus consultas.

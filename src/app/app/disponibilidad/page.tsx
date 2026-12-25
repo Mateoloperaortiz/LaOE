@@ -50,7 +50,12 @@ export default async function AvailabilityPage({
   return (
     <div className={styles.page}>
       <header className={styles.intro}>
-        <h1>{t("T-4600")}</h1>
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h1>{t("T-4600")}</h1>
+          {data.term ? (
+            <span className={styles.meta}>{t("T-4641", { semestre: data.term.code })}</span>
+          ) : null}
+        </div>
         <p>{t("T-4603")}</p>
         <p className={styles.privacy}>
           <LockIcon size={18} />
@@ -61,7 +66,6 @@ export default async function AvailabilityPage({
         <p>{t("T-4610")}</p>
       ) : (
         <>
-          <p className={styles.meta}>{t("T-4641", { semestre: data.term.code })}</p>
           <AvailabilityEditor
             key={data.term.id}
             title={t("T-4601")}

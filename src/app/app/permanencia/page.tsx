@@ -10,8 +10,9 @@ import {
 } from "@/modules/people";
 import { getPersonPermanence } from "@/modules/permanence";
 import { Desglose } from "@/modules/permanence/components/Desglose";
+import { hasProjection, visibleNotices } from "@/modules/permanence/components/projection";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
-import { Cartel, Insignia } from "@/shared/brand";
+import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -42,7 +43,7 @@ export default async function PermanenciaPage({ searchParams }: PageProps<"/app/
     );
   }
   const view = await getPersonPermanence(actor.personId, term);
-  const notices = actor.membershipStatus === "ON_LEAVE" ? [] : (view?.notices ?? []);
+  const notices = actor.membershipStatus === "ON_LEAVE" || !view ? [] : visibleNotices(view);
   const result = view?.result;
   const committeeIds = result?.results.map((item) => item.committeeId) ?? [];
   const evaluatorIds = new Set<string>();
@@ -75,35 +76,33 @@ export default async function PermanenciaPage({ searchParams }: PageProps<"/app/
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
   const personNames = new Map([...people.values()].map((item) => [item.id, item.fullName]));
   const closed = term.permanenceClosedAt !== null;
-  const threshold = Math.max(60, ...(result?.results.map((item) => item.threshold) ?? []));
+  const projected = result?.results.filter((item) => hasProjection(result, item, closed)) ?? [];
   const generalMissing = (result?.general.length ?? 0) === 0 && (result?.evaluated ?? false);
   const pendingSteps = onboarding?.filter((step) => !step.doneAt) ?? [];
 
   return (
-    <div className="flex flex-col gap-10">
-      <Cartel
-        variante="amarillo"
-        nivel="h1"
-        tamano="hero"
-        eyebrow={closed ? t("T-698", { término: term.code }) : term.code}
-        titulo={t("T-110")}
-        subtitulo={closed ? undefined : t("T-111", { umbral: threshold })}
-        elemento={null}
-      >
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <h1 className="titulo-pantalla">{t("T-110")}</h1>
+          <p className="max-w-prose text-tinta-secundaria">
+            {closed ? t("T-698", { término: term.code }) : t("T-5310")}
+          </p>
+        </div>
         <ActionForm
           key={term.id}
           action="/app/permanencia"
           method="get"
-          className="mt-6 flex items-center gap-2 text-sm"
+          className="flex flex-wrap items-center gap-2 text-sm"
         >
-          <label htmlFor="semestre" className="eyebrow text-xs">
+          <label htmlFor="semestre" className="font-semibold">
             {t("T-550")}
           </label>
           <select
             id="semestre"
             name="semestre"
             defaultValue={term.id}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-1 text-tinta"
+            className="min-h-11 rounded-xl border border-borde bg-fondo px-3 py-1 text-tinta"
           >
             {terms.map((item) => (
               <option key={item.id} value={item.id}>
@@ -111,11 +110,11 @@ export default async function PermanenciaPage({ searchParams }: PageProps<"/app/
               </option>
             ))}
           </select>
-          <button type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
+          <button type="submit" className="boton-secundario min-h-11 px-3 py-1 text-sm">
             {t("T-250")}
           </button>
         </ActionForm>
-      </Cartel>
+      </header>
 
       {notices.some((notice) => notice.kind !== "TERM_CLOSED") ? (
         <ul className="flex list-none flex-col gap-2 p-0" aria-label={t("T-110")}>
@@ -192,7 +191,7 @@ export default async function PermanenciaPage({ searchParams }: PageProps<"/app/
         </section>
       ) : null}
 
-      {result ? <Ruta results={result.results} committeeNames={committeeNames} /> : null}
+      {projected.length > 0 ? <Ruta results={projected} committeeNames={committeeNames} /> : null}
       {result ? (
         <Desglose
           result={result}

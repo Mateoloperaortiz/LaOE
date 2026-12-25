@@ -31,6 +31,7 @@ import {
   requestPurchaseAction,
   requestTransferAction,
   resubmitApprovalAction,
+  submitContractAction,
   submitPrerequestAction,
   withdrawPurchaseAction,
 } from "../actions";
@@ -145,6 +146,12 @@ export function Finanzas({
   return (
     <section aria-label={tList("T-2174")[4] ?? ""} className="flex flex-col gap-8">
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2205")}</p>
+      <Link
+        className="boton-secundario self-start"
+        href={`/admin/cotizaciones?comite=${encodeURIComponent(slug)}`}
+      >
+        {t("T-5700")}
+      </Link>
       {guardado && confirmaciones[guardado] ? (
         <output className="block rounded-xl border-2 border-borde px-4 py-2 text-sm">
           {confirmaciones[guardado]}
@@ -415,7 +422,9 @@ export function Finanzas({
           key={slug}
           id={contractFormId}
           maxBytes={CONTRACT_FILE_MAX_BYTES}
-          slug={slug}
+          uploadPath={`/api/contratos/subidas/${slug}`}
+          successPath={`/admin/comites/${slug}?area=finanzas&guardado=contrato`}
+          submitAction={submitContractAction.bind(null, slug)}
           slots={CONTRACT_FILE_SLOTS.map((slot) => ({
             slot,
             label: tLabels("T-5172", CONTRACT_FILE_SLOTS)[slot],

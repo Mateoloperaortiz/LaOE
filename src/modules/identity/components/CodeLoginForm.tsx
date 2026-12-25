@@ -6,6 +6,8 @@ import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-ac
 import { type CodeLoginState, codeLoginAction } from "../actions";
 
 export interface CodeLoginLabels {
+  emailIntro: string;
+  deliveryNotice: string;
   emailLabel: string;
   requestButton: string;
   codeTitle: string;
@@ -38,6 +40,8 @@ export function CodeLoginForm({ initialState, labels }: Props) {
   if (state.step === "email") {
     return (
       <ActionForm action={action} className="flex flex-col gap-5" noValidate>
+        <p>{labels.emailIntro}</p>
+        <p className="sign-in-notice">{labels.deliveryNotice}</p>
         <input type="hidden" name="intent" value="request" />
         <input type="hidden" name="next" value={state.next} />
         <div className="flex flex-col gap-2">

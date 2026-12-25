@@ -1,4 +1,5 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { agendaScreen } from "@/app/api/mobile/_lib/member";
 import { closeDb, getDb } from "@/db/client";
 import {
   ForbiddenError,
@@ -16,7 +17,10 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
+import { mobileActorFixture } from "../factories/mobile-actor";
 import { truncateAll } from "./db";
+
+vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
 
 // Calendario personal (ADR-038 regla 12): el token se crea al primer uso, resuelve a la persona,
 // regenerarlo invalida el anterior; la agenda trae lo general, las asambleas y sus comités.
@@ -62,6 +66,39 @@ describe("token del calendario", () => {
 describe("agenda de una persona", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
+
+  it("agrupa la agenda móvil por el día colombiano y conserva el enlace a la asistencia", async ({
+    onTestFinished,
+  }) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(new Date("2026-11-22T02:00:00Z"));
+    const termId = await seedTerm();
+    const actor = mobileActorFixture(await seedMember("agenda-movil@example.org"));
+    const activity = await seedOccasion(termId, {
+      startsAt: new Date(),
+      endsAt: new Date("2026-11-22T03:00:00Z"),
+      location: "Cancha",
+    });
+    const url = new URL("https://example.org/app/agenda");
+    const screen = await agendaScreen(actor, url);
+    const row = screen.sections.find((section) => section.id === "agenda")?.rows[0];
+    expect(row).toMatchObject({
+      agenda: {
+        day: "sábado, 21 de noviembre de 2026",
+        time: expect.stringMatching(/^9:00\s+p\.\s*m\.$/),
+        range: expect.stringMatching(/21 de noviembre de 2026.*9:00.*10:00/),
+        location: "Cancha",
+      },
+      href: `/app/agenda?actividad=ocasion-${activity.id}`,
+    });
+    const detail = await agendaScreen(actor, new URL(row?.href ?? "", url));
+    expect(detail.sections.flatMap((section) => section.rows)).toContainEqual(
+      expect.objectContaining({ primary: true, href: `/a/${activity.publicId}` }),
+    );
+  });
 
   it("trae lo general, las asambleas y las ocasiones de sus comités; las de solo nuevos según sea nueva", async () => {
     const termId = await seedTerm();

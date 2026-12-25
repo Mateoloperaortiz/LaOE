@@ -57,7 +57,7 @@ export function PortadaTitular({ momento, admision, proximo, portadaProximo }: P
         titulo={
           <TituloAcentuado texto={t("T-025")} acento={2} claseAcento="portal-afiche-acento" />
         }
-        bajada={t("T-003")}
+        bajada={t("T-5556")}
         visual={<PanelGrafico elemento="asterisco">{selloDesde()}</PanelGrafico>}
       >
         <div className="portal-afiche-acciones">
@@ -129,15 +129,15 @@ export function PortadaTitular({ momento, admision, proximo, portadaProximo }: P
       tamano="portada"
       eyebrow={t("T-036")}
       titulo={<TituloAcentuado texto={t("T-002")} acento={2} claseAcento="portal-afiche-acento" />}
-      bajada={t("T-003")}
+      bajada={t("T-5556")}
       visual={<PanelGrafico elemento="bucle-doble">{selloDesde()}</PanelGrafico>}
     >
       <div className="portal-afiche-acciones">
-        <Link href="/unirse" className="boton-calido">
-          {t("T-1543")}
-        </Link>
-        <Link href="/comites" className="boton-secundario">
+        <Link href="/comites" className="boton-calido">
           {t("T-005")}
+        </Link>
+        <Link href="/unirse" className="boton-secundario">
+          {t("T-1543")}
         </Link>
       </div>
     </Afiche>

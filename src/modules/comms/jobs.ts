@@ -1,5 +1,10 @@
 import { getDb } from "@/db/client";
-import { campaignStart, creativeUploadExpires, notificationRequested } from "@/domain-events/comms";
+import {
+  campaignStart,
+  creativeUploadExpires,
+  notificationRequested,
+  sportSurfaceRegistered,
+} from "@/domain-events/comms";
 import { announcementPushRequested } from "@/domain-events/content";
 import { callOpened, recognitionGranted, requestDecided } from "@/domain-events/crm";
 import { accessGrantIssued } from "@/domain-events/identity";
@@ -9,6 +14,7 @@ import {
   challengePublished,
   challengeRejected,
   checkinApproved,
+  sportsMatchUpdated,
 } from "@/domain-events/participation";
 import { membershipChanged, personAdmitted, personAnonymized } from "@/domain-events/people";
 import { permanenceDecided } from "@/domain-events/permanence";
@@ -37,6 +43,7 @@ import { deleteMessagesFor } from "./domain/messages";
 import { type DeliveryStats, deliverNotification } from "./domain/notify";
 import { deletePreferencesFor } from "./domain/preferences";
 import { sendTransactionalEmail } from "./domain/send";
+import { deliverSportSurfaces } from "./domain/sport-surfaces";
 import { deleteSubscriptionsFor } from "./domain/subscriptions";
 import { unlessAnonymized } from "./domain/unless-anonymized";
 
@@ -295,3 +302,8 @@ onEvent(requestDecided, async (payload, ctx) => {
 onEvent(creativeUploadExpires, async ({ key }) => {
   await deleteObject(key);
 });
+
+onEvent(sportsMatchUpdated, ({ matchId }, ctx) => deliverSportSurfaces(matchId, ctx.now));
+onEvent(sportSurfaceRegistered, ({ matchId, deviceId }, ctx) =>
+  deliverSportSurfaces(matchId, ctx.now, deviceId),
+);

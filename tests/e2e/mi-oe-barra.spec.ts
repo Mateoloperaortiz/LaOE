@@ -77,3 +77,24 @@ test("«Yo» reúne GH Points, la comunidad y la cuenta, y queda activa en sus d
     "page",
   );
 });
+
+for (const viewport of [
+  { width: 320, height: 640 },
+  { width: 375, height: 667 },
+  { width: 640, height: 360 },
+]) {
+  test(`el QR queda completo por encima de la barra en ${viewport.width} × ${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/app/carnet");
+    const qr = page.getByRole("img", { name: t("T-400") });
+    await expect(qr).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const bottom = await qr.evaluate((node) => node.getBoundingClientRect().bottom);
+    const top = await page
+      .locator(".member-primary-nav [data-central] .member-tab-icon")
+      .evaluate((node) => node.getBoundingClientRect().top);
+    expect(bottom).toBeLessThan(top);
+  });
+}

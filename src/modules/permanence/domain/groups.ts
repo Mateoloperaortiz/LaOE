@@ -873,10 +873,15 @@ export async function hasCmlMembershipInTerm(
   return hasWorkCommitteeMembership(personId, termId, "CML", exec);
 }
 
+/** Acompañamiento Financiero vigente en el semestre, con membresía operativa (ADR-220). */
+export function isCafMember(personId: string, termId: string, exec: Executor = getDb()) {
+  return hasWorkCommitteeMembership(personId, termId, "CAF", exec);
+}
+
 export async function hasWorkCommitteeMembership(
   personId: string,
   termId: string,
-  code: "CCM" | "CML",
+  code: "CCM" | "CML" | "CAF",
   exec: Executor = getDb(),
 ): Promise<boolean> {
   const member = await getMembershipRef(personId, exec);
@@ -905,7 +910,7 @@ export async function hasWorkCommitteeMembership(
  */
 export async function listWorkCommitteeMemberIds(
   termId: string,
-  code: "CCM" | "CML",
+  code: "CCM" | "CML" | "CAF",
   exec: Executor = getDb(),
 ): Promise<string[]> {
   const rows = await exec

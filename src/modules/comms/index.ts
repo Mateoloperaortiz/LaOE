@@ -1,4 +1,5 @@
 // API pública del módulo comms (ADR-015, ADR-023, ADR-038).
+
 export {
   cancelCampaignAs,
   createCampaignAs,
@@ -36,7 +37,18 @@ export {
   markInboxRead,
   openInboxItem,
 } from "./domain/inbox";
+export {
+  communicationsTrainingFor,
+  recordMarketingCheckinAs,
+  recordTrainingAs,
+} from "./domain/marketing-training";
 export { listMessagesFor, type MessageView } from "./domain/messages";
+export {
+  hasNativeDevice,
+  nativeDeviceSchema,
+  registerNativeDeviceAs,
+  removeNativeDeviceAs,
+} from "./domain/native-subscriptions";
 export { deliverNotification, setPushSenderForTests } from "./domain/notify";
 export { collectOwnCommsData } from "./domain/own-data";
 export {
@@ -56,6 +68,11 @@ export {
   setTransactionalReserveAs,
 } from "./domain/quota";
 export { sendTransactionalEmail, setMailTransportsForTests } from "./domain/send";
+export {
+  registerSportSurface,
+  removeSportSurface,
+  sportDeviceInput,
+} from "./domain/sport-surfaces";
 export {
   countSubscriptionsFor,
   listSubscriptionsFor,

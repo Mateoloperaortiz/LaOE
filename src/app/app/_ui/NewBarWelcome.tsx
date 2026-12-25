@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 
-// La bienvenida a la barra nueva (ADR-160 regla 6): una tarjeta arriba de «Hoy», la primera vez que la
+// La bienvenida a la barra nueva (ADR-160 regla 6): un recordatorio al final de «Hoy», la primera vez que la
 // persona ve la barra en este navegador, que dice dónde quedó cada cosa. No es modal: no tapa la barra
 // que explica. Recordarla es una comodidad, no un dato: vive en `localStorage` y, sin almacenamiento,
 // no se muestra (mejor nada que cada vez).
@@ -45,7 +45,7 @@ export function NewBarWelcome({
   return (
     <section
       aria-labelledby={titleId}
-      className="mb-6 flex flex-col items-start gap-3 rounded-tarjeta border border-superficie-borde bg-superficie p-5 sombra-flota sm:flex-row sm:items-center"
+      className="mt-6 flex items-center gap-3 border-t border-borde pt-4"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h2 id={titleId} className="titulo-seccion">
@@ -55,7 +55,7 @@ export function NewBarWelcome({
       </div>
       <button
         type="button"
-        className="boton-primario shrink-0"
+        className="boton-secundario shrink-0"
         onClick={() => {
           markSeen();
           setVisible(false);

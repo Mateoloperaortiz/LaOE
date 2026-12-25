@@ -14,8 +14,10 @@ import {
 } from "drizzle-orm/pg-core";
 import { createdAt, id, timestampTz, updatedAt } from "@/db/columns";
 import { publicationStatus } from "@/db/enums";
+import { creativeApproval } from "@/modules/comms/schema";
 import { announcement, mediaAsset } from "@/modules/content/schema";
 import { eventEdition } from "@/modules/events/schema";
+import { financeContract } from "@/modules/finance/schema";
 import { form, formSubmission } from "@/modules/forms/schema";
 import { occasion } from "@/modules/participation/schema";
 import { committee, person, tag } from "@/modules/people/schema";
@@ -502,6 +504,96 @@ export const institutionalDirectoryEntry = pgTable(
     check(
       "institutional_directory_entry_photo_authorized",
       sql`${t.photoAssetId} is null or ${t.photoAuthorizedAt} is not null`,
+    ),
+  ],
+);
+
+// El compromiso posterior a la firma (ADR-219) conserva su propia historia. Los expedientes
+// de contratos y piezas siguen siendo de Finanzas y Comunicaciones.
+export const BRAND_STATUSES = ["PENDING", "IN_PROGRESS", "DELIVERED", "CONFIRMED"] as const;
+export const BRAND_UPDATES = ["NOTE", "START", "DELIVER", "CONFIRM", "REQUEST_CHANGES"] as const;
+
+export const brandCommitment = pgTable(
+  "brand_commitment",
+  {
+    id: id(),
+    termId: text()
+      .notNull()
+      .references(() => term.id),
+    committeeId: text()
+      .notNull()
+      .references(() => committee.id),
+    brand: text().notNull(),
+    contractId: text().references(() => financeContract.id),
+    agreementRef: text(),
+    signedOn: date({ mode: "string" }).notNull(),
+    title: text().notNull(),
+    channel: text().notNull(),
+    freeRein: boolean().notNull(),
+    requirements: text(),
+    marketingId: text()
+      .notNull()
+      .references(() => person.id),
+    liaisonId: text()
+      .notNull()
+      .references(() => person.id),
+    dueOn: date({ mode: "string" }).notNull(),
+    status: text().$type<(typeof BRAND_STATUSES)[number]>().notNull().default("PENDING"),
+    revision: integer().notNull().default(0),
+    createdById: text()
+      .notNull()
+      .references(() => person.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("brand_commitment_committee_due_idx").on(t.termId, t.committeeId, t.dueOn),
+    check(
+      "brand_commitment_agreement",
+      sql`num_nonnulls(${t.contractId}, nullif(trim(${t.agreementRef}), '')) = 1`,
+    ),
+    check(
+      "brand_commitment_brief",
+      sql`${t.freeRein} = (nullif(trim(${t.requirements}), '') is null)`,
+    ),
+    check("brand_commitment_dates", sql`${t.signedOn} <= ${t.dueOn}`),
+    check(
+      "brand_commitment_status",
+      sql`${t.status} in ('PENDING', 'IN_PROGRESS', 'DELIVERED', 'CONFIRMED')`,
+    ),
+  ],
+);
+
+export const brandCommitmentUpdate = pgTable(
+  "brand_commitment_update",
+  {
+    id: id(),
+    commitmentId: text()
+      .notNull()
+      .references(() => brandCommitment.id),
+    revision: integer().notNull(),
+    kind: text().$type<(typeof BRAND_UPDATES)[number]>().notNull(),
+    body: text().notNull().default(""),
+    evidenceUrl: text(),
+    creativeId: text().references(() => creativeApproval.id),
+    authorId: text()
+      .notNull()
+      .references(() => person.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("brand_commitment_update_history_idx").on(t.commitmentId, t.revision),
+    check(
+      "brand_commitment_update_kind",
+      sql`${t.kind} in ('NOTE', 'START', 'DELIVER', 'CONFIRM', 'REQUEST_CHANGES')`,
+    ),
+    check(
+      "brand_commitment_update_body",
+      sql`${t.kind} not in ('NOTE','REQUEST_CHANGES') or length(trim(${t.body})) > 0`,
+    ),
+    check(
+      "brand_commitment_update_evidence",
+      sql`(${t.kind} = 'DELIVER') = (${t.evidenceUrl} is not null or ${t.creativeId} is not null)`,
     ),
   ],
 );

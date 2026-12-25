@@ -1,0 +1,6 @@
+{
+  "name": "oe-wallet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Presenta el carnet de la OE con PassKit."
+}

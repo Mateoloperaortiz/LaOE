@@ -1,11 +1,12 @@
 import { isDeepStrictEqual } from "node:util";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { boardApprovalStatus } from "@/db/enums";
 import { type Actor, type Executor, enqueueEvent, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { contractUploadExpires } from "@/domain-events/finance";
+import { listEditionRefs } from "@/modules/events";
 import {
   type BoardDecision,
   currentSeatAuthority,
@@ -13,6 +14,7 @@ import {
   listCommitteesByIds,
   notifyApproval,
   readBoardDecision,
+  requireEditionOfficer,
   seatDeciders,
 } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
@@ -45,14 +47,27 @@ export const contractRequestSchema = z.object({
     coordinator: submittedReviewFile,
   }),
 });
-type Scope = { committeeId: string };
+// No se aceptan campos de ámbito dentro del contrato. La ruta resuelve uno y solo uno.
+type Scope =
+  | { committeeId: string; editionId?: never }
+  | { editionId: string; committeeId?: never };
+
+function checkScope(scope: Scope) {
+  if (
+    !scope ||
+    (!scope.committeeId && !scope.editionId) ||
+    (scope.committeeId !== undefined && scope.editionId !== undefined)
+  )
+    throw new DomainError(t("T-032"));
+}
 const sourcePrefix = (
   owner: string,
   scope: Scope,
   id: string,
   slot: ContractFileSlot,
   hash: string,
-) => `contracts/incoming/${scope.committeeId}/${owner}/${id}/${slot}/${hash}`;
+) =>
+  `contracts/incoming/${scope.editionId ? `editions/${scope.editionId}` : scope.committeeId}/${owner}/${id}/${slot}/${hash}`;
 const filedKey = (id: string, slot: ContractFileSlot, hash: string) =>
   `contracts/files/${id}/${slot}/${hash}`;
 
@@ -61,6 +76,8 @@ export async function prepareContractUpload(
   scope: Scope,
   raw: z.input<typeof contractUploadSchema>,
 ) {
+  checkScope(scope);
+  if (scope.editionId) await requireEditionOfficer(owner, scope.editionId, "FINANZAS");
   const { id, slot, digest: hash, byteSize } = contractUploadSchema.parse(raw);
   const signed = await signReviewUpload(sourcePrefix(owner, scope, id, slot, hash), byteSize);
   const key = signed.key;
@@ -79,24 +96,29 @@ export async function requestContractAs(
   now = new Date(),
 ) {
   const owner = actor.personId;
-  if (!owner || !scope?.committeeId) throw new DomainError(t("T-032"));
+  checkScope(scope);
+  if (!owner) throw new DomainError(t("T-032"));
   const input = contractRequestSchema.parse(raw);
   const files = storedFiles.parse(input.files);
   for (const slot of CONTRACT_FILE_SLOTS) {
     const attachment = input.files[slot];
+    if (scope.editionId && !/\.pdf$/i.test(attachment.name)) throw new DomainError(t("T-5973"));
     const prefix = sourcePrefix(owner, scope, input.id, slot, attachment.digest);
     if (!ownsReviewUpload(prefix, attachment.key)) throw new DomainError(t("T-5174"));
   }
   const archived: string[] = [];
   const result = await runCommand(actor, async (ctx) => {
     await lockContract(ctx.tx, input.id);
+    if (scope.editionId)
+      await requireEditionOfficer(owner, scope.editionId, "FINANZAS", ctx.tx, now);
     const [existing] = await ctx.tx
       .select()
       .from(financeContract)
       .where(eq(financeContract.id, input.id));
     if (existing) {
       if (
-        existing.committeeId !== scope.committeeId ||
+        existing.committeeId !== (scope.committeeId ?? null) ||
+        existing.editionId !== (scope.editionId ?? null) ||
         existing.requestedById !== owner ||
         existing.title !== input.title ||
         existing.supplier !== input.supplier ||
@@ -110,9 +132,22 @@ export async function requestContractAs(
       const source = input.files[slot].key;
       const stored = filedKey(input.id, slot, input.files[slot].digest);
       archived.push(stored);
-      await archiveReviewFile(source, stored, input.files[slot].digest, t("T-5174"));
+      await archiveReviewFile(
+        source,
+        stored,
+        input.files[slot].digest,
+        scope.editionId ? t("T-5973") : t("T-5174"),
+        scope.editionId ? "pdf" : undefined,
+      );
     }
-    const values = { ...input, ...scope, files, requestedById: owner, requestedAt: now };
+    const values = {
+      ...input,
+      committeeId: scope.committeeId ?? null,
+      editionId: scope.editionId ?? null,
+      files,
+      requestedById: owner,
+      requestedAt: now,
+    };
     await ctx.tx.insert(financeContract).values(values);
     await ctx.audit({
       action: "contract.requested",
@@ -164,20 +199,30 @@ async function discardArchived(id: string, keys: readonly string[]) {
   });
 }
 
-export async function listContracts(filter: { committeeId: string } | { pendingOnly: boolean }) {
+export async function listContracts(
+  filter:
+    | { committeeId: string }
+    | { pendingOnly: boolean }
+    | { editionId: string; personId: string },
+) {
+  if ("editionId" in filter)
+    await requireEditionOfficer(filter.personId, filter.editionId, "FINANZAS");
   const rows = await getDb()
     .select()
     .from(financeContract)
     .where(
-      "committeeId" in filter
-        ? eq(financeContract.committeeId, filter.committeeId)
-        : filter.pendingOnly
-          ? eq(financeContract.status, "PENDING")
-          : undefined,
+      "editionId" in filter
+        ? eq(financeContract.editionId, filter.editionId)
+        : "committeeId" in filter
+          ? eq(financeContract.committeeId, filter.committeeId)
+          : filter.pendingOnly
+            ? eq(financeContract.status, "PENDING")
+            : undefined,
     )
     .orderBy(desc(financeContract.requestedAt), desc(financeContract.id));
-  const [committees, people] = await Promise.all([
-    listCommitteesByIds([...new Set(rows.map((r) => r.committeeId))]),
+  const [committees, editions, people] = await Promise.all([
+    listCommitteesByIds([...new Set(rows.flatMap((r) => (r.committeeId ? [r.committeeId] : [])))]),
+    listEditionRefs([...new Set(rows.flatMap((r) => (r.editionId ? [r.editionId] : [])))]),
     getPeopleByIds([
       ...new Set(
         rows.flatMap((r) =>
@@ -187,12 +232,17 @@ export async function listContracts(filter: { committeeId: string } | { pendingO
     ]),
   ]);
   const names = new Map(committees.map((c) => [c.id, c.name]));
-  return rows.map((row) => ({
-    ...row,
-    committeeName: names.get(row.committeeId) ?? "",
-    requestedByName: people.get(row.requestedById ?? "")?.fullName,
-    decidedByName: people.get(row.decidedById ?? "")?.fullName,
-  }));
+  return rows.map((row) => {
+    const edition = row.editionId ? editions.get(row.editionId) : null;
+    return {
+      ...row,
+      scopeName: edition
+        ? [edition.eventName, edition.name].join(" · ")
+        : (names.get(row.committeeId ?? "") ?? ""),
+      requestedByName: people.get(row.requestedById ?? "")?.fullName,
+      decidedByName: people.get(row.decidedById ?? "")?.fullName,
+    };
+  });
 }
 
 export function decideContractAs(actor: Actor, id: string, raw: BoardDecision, now = new Date()) {
@@ -227,13 +277,17 @@ export function decideContractAs(actor: Actor, id: string, raw: BoardDecision, n
       after: decision,
     });
     if (row.requestedById) {
-      const [committee] = await listCommitteesByIds([row.committeeId]);
+      const [committee] = row.committeeId ? await listCommitteesByIds([row.committeeId]) : [];
       await notifyApproval(ctx, [row.requestedById], {
         title: tList("T-5175")[1],
         body: [row.title, contractStatusLabel(input.decision), input.note]
           .filter(Boolean)
           .join(" · "),
-        url: committee ? `/admin/comites/${committee.slug}?area=finanzas` : "/admin",
+        url: row.editionId
+          ? `/app/macroeventos/${row.editionId}/contratos`
+          : committee
+            ? `/admin/comites/${committee.slug}?area=finanzas`
+            : "/admin",
         dedupeKey: `contrato-decidido:${id}`,
       });
     }
@@ -247,18 +301,28 @@ export function contractStatusLabel(status: typeof financeContract.$inferSelect.
 export async function contractFileUrl(
   id: string,
   slot: ContractFileSlot,
-  access: { all: boolean; committees: string[] },
+  access: { all: boolean; committees: string[]; personId?: string },
 ) {
   const [row] = await getDb()
-    .select({ files: financeContract.files })
+    .select({
+      files: financeContract.files,
+      committeeId: financeContract.committeeId,
+      editionId: financeContract.editionId,
+    })
     .from(financeContract)
-    .where(
-      and(
-        eq(financeContract.id, id),
-        access.all ? undefined : inArray(financeContract.committeeId, access.committees),
-      ),
-    );
+    .where(eq(financeContract.id, id));
   if (!row) return null;
+  if (!access.all) {
+    if (row.editionId) {
+      if (!access.personId) return null;
+      try {
+        await requireEditionOfficer(access.personId, row.editionId, "FINANZAS");
+      } catch (error) {
+        if (error instanceof DomainError) return null;
+        throw error;
+      }
+    } else if (!row.committeeId || !access.committees.includes(row.committeeId)) return null;
+  }
   const attachment = row.files[slot];
   return presignRead(filedKey(id, slot, attachment.digest), 300, attachment.name);
 }

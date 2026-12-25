@@ -35,6 +35,9 @@ import { Vacio } from "../_ui/Vacio";
 import { claimRewardAction } from "./actions";
 import { CommitteePodium, type CommitteePodiumEntry } from "./CommitteePodium";
 import { markSeenAction } from "./coleccion/actions";
+import { committeeEntries } from "./committee-entries";
+import { pointLevelLabel } from "./point-labels";
+import { BOARDS } from "./point-routes";
 
 // GH Points en Mi OE (06-mapa-del-sitio.md, ADR-035 reglas 9 y 10): saldo, nivel, movimientos y los
 // tableros del semestre (top 10 con nombres más el puesto propio). Las asambleas llegan en F3-T6.
@@ -43,7 +46,6 @@ export const metadata: Metadata = { title: t("T-080") };
 
 type Search = Record<string, string | string[] | undefined>;
 
-const BOARDS = ["nuevos", "veteranos", "comites"] as const;
 type BoardKey = (typeof BOARDS)[number];
 
 export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-points">) {
@@ -62,8 +64,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
   ]);
   const termParam = single(search.semestre);
   const term = terms.find((item) => item.id === termParam) ?? current;
-  const [tabNuevos, tabVeteranos, tabComites] = tList("T-083");
-  const levelLabels = tList("T-082");
+  const boardNames = tLabels("T-083", BOARDS);
   const kindLabels = tLabels("T-085", POINT_ENTRY_KINDS);
   const [colFecha, colMovimiento, colPuntos] = tList("T-552");
 
@@ -96,7 +97,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
   const attendedRequiredCount = attendedRequired(assemblies.requirement, assemblies.compliance);
   const cutoffs = levelCutoffsForTerm(term, configuredCutoffs);
   const level = levelFor(total, cutoffs);
-  const nextLabel = level.next === null ? null : (levelLabels[level.index + 1] ?? "");
+  const nextLabel = level.next === null ? null : pointLevelLabel(level.index + 1);
   // «Tu próximo reto» es de quien tiene membresía, con la gamificación encendida.
   const showNextChallenge = gamification.enabled && membership !== null;
   const nextChallenge = showNextChallenge
@@ -109,56 +110,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
     const ranked = await rankCommittees(term.id);
     const committees = await listCommitteesByIds(ranked.map((item) => item.row.committeeId));
     const names = new Map(committees.map((item) => [item.id, item.name]));
-    const percentage = new Intl.NumberFormat("es-CO", {
-      style: "percent",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-    const difference = new Intl.NumberFormat("es-CO", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-      signDisplay: "exceptZero",
-    });
-    const decimal = new Intl.NumberFormat("es-CO", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-    committeeBoard = ranked.slice(0, 10).map((item) => {
-      // La precisión visible coincide con la usada por el dominio para asignar los puestos.
-      const raw = Math.round(item.row.rawScore * 10_000);
-      const attendance = Math.round(item.row.attendanceScore * 10_000);
-      const combined = item.row.rankingMetric === "COMBINED";
-      return {
-        id: item.row.committeeId,
-        rank: item.rank,
-        name: item.row.name ?? names.get(item.row.committeeId) ?? "",
-        rankingMetric: item.row.rankingMetric,
-        score: combined ? decimal.format(item.total / 100) : percentage.format(item.total / 10_000),
-        rawScore: percentage.format(raw / 10_000),
-        attendanceScore: percentage.format(attendance / 10_000),
-        adjustment: t("T-2609", { n: difference.format((attendance - raw) / 100) }),
-        occasions: item.row.occasions,
-        ghAverage: item.row.ghAverage === null ? null : decimal.format(item.row.ghAverage),
-        ghTotal: item.row.ghTotal === null ? null : decimal.format(item.row.ghTotal),
-        activeMembers: item.row.activeMembers,
-        ghNormalized:
-          item.row.ghNormalized === null ? null : decimal.format(item.row.ghNormalized * 100),
-        attendanceNormalized:
-          item.row.attendanceNormalized === null
-            ? null
-            : decimal.format(item.row.attendanceNormalized * 100),
-        ghContribution:
-          item.row.ghNormalized === null || item.row.policy === null
-            ? null
-            : decimal.format(item.row.ghNormalized * item.row.policy.ghWeight * 100),
-        attendanceContribution:
-          item.row.attendanceNormalized === null || item.row.policy === null
-            ? null
-            : decimal.format(
-                item.row.attendanceNormalized * item.row.policy.attendanceWeight * 100,
-              ),
-      };
-    });
+    committeeBoard = committeeEntries(ranked, names);
   } else {
     const ranked = await boards.rank(tablero === "nuevos" ? "NEW" : "VETERAN");
     board = ranked
@@ -172,9 +124,9 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
       }));
   }
   const tabs: Array<[BoardKey, string]> = [
-    ["nuevos", tabNuevos ?? ""],
-    ["veteranos", tabVeteranos ?? ""],
-    ["comites", tabComites ?? ""],
+    ["nuevos", boardNames.nuevos],
+    ["veteranos", boardNames.veteranos],
+    ["comites", boardNames.comites],
   ];
   const base = `/app/gh-points?semestre=${term.id}`;
 
@@ -232,7 +184,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
         subtitulo={
           term.pointsClosedAt
             ? t("T-549", { fecha: formatDate(term.pointsClosedAt) })
-            : `${t("T-535", { nivel: levelLabels[level.index] ?? "" })}${
+            : `${t("T-535", { nivel: pointLevelLabel(level.index) })}${
                 nextLabel !== null && level.remaining !== null
                   ? ` · ${t("T-536", { n: level.remaining, nivel: nextLabel })}`
                   : ""
@@ -314,7 +266,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
         <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
           {cutoffs.map((cutoff, index) => (
             <div key={cutoff}>
-              <dt className="font-semibold">{levelLabels[index]}</dt>
+              <dt className="font-semibold">{pointLevelLabel(index)}</dt>
               <dd className="text-tinta-suave">{t("T-3436", { n: cutoff })}</dd>
             </div>
           ))}

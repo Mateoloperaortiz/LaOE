@@ -105,3 +105,25 @@ async function inspectLayouts(page: Page, surface: string) {
     }
   }
 }
+
+test("el rango y la cuadrícula comparten día en celular, sin guardar al marcar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/app/disponibilidad");
+  const editor = page.getByRole("region", { name: t("T-4601"), exact: true });
+  const range = editor.getByText(t("T-4655"), { exact: true });
+  await expect(range).toBeInViewport({ ratio: 1 });
+  await range.click();
+  const picker = editor.locator("details select").first();
+  await picker.selectOption("2");
+  await editor.getByRole("combobox", { name: t("T-4632"), exact: true }).selectOption("900");
+  await editor.getByRole("combobox", { name: t("T-4633"), exact: true }).selectOption("960");
+  await editor.getByRole("button", { name: t("T-4657"), exact: true }).click();
+  await expect(editor.getByText(t("T-4624"))).toBeVisible();
+  const gridDay = editor.getByRole("combobox", { name: t("T-4656"), exact: true }).last();
+  await expect(gridDay).toHaveValue("2");
+  await expect(editor.locator('button[data-slot="126"]')).toHaveAttribute("aria-pressed", "true");
+  await gridDay.selectOption("3");
+  await expect(picker).toHaveValue("3");
+});

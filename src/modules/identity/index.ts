@@ -14,6 +14,7 @@ export {
   resolveAccessGrant,
 } from "./domain/access-grant";
 export type { Actor, ActorPermission } from "./domain/actor";
+export { alumniMayOpen } from "./domain/alumni-routes";
 export {
   getOrCreateCalendarToken,
   resolveCalendarToken,
@@ -36,7 +37,7 @@ export {
   hasPermission,
   hasRecentStepUp,
 } from "./domain/guards";
-export { requestOtp, verifyOtp } from "./domain/otp";
+export { requestOtp, verifyOtp, verifyStepUp } from "./domain/otp";
 export { collectOwnIdentityData } from "./domain/own-data";
 export {
   findPasswordHash,
@@ -44,6 +45,7 @@ export {
   listPeopleWithPassword,
   setOwnPassword,
   signInWithPassword,
+  verifyStepUpPassword,
 } from "./domain/password";
 export {
   grantPermission,
@@ -52,5 +54,13 @@ export {
   revokePermission,
 } from "./domain/permissions";
 export { describeUserAgent, safeNextPath } from "./domain/pure";
-export { listPermissionsFor, listSessionsFor, resolveActor, signOut } from "./domain/session";
-export { writeSessionCookie } from "./session-cookie";
+export {
+  closeOtherSessions,
+  listPermissionsFor,
+  listSessionsFor,
+  resolveActor,
+  resolveSportWidgetMember,
+  signOut,
+  sportWidgetToken,
+} from "./domain/session";
+export { closeCurrentSession, writeSessionCookie } from "./session-cookie";

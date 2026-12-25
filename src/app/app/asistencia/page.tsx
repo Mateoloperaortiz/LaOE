@@ -4,6 +4,8 @@ import { LectorAsistencia } from "@/modules/participation/components/LectorAsist
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { buttonClass } from "@/shared/ui/Button";
+import { IdIcon } from "@/shared/ui/icons/IdIcon";
+import { QrcodeIcon } from "@/shared/ui/icons/QrcodeIcon";
 
 // «Asistencia», el botón central de Mi OE (ADR-160 reglas 1 y 4): leer el QR de la ocasión, que abre
 // la pantalla de registro de siempre (`/a/<id público>`, con su código rotativo si lo pide), o mostrar
@@ -19,16 +21,17 @@ export default async function AttendancePage() {
   const [carnetTitle, carnetText, carnetLink] = tList("T-5056");
   const [scan, stop, upload] = tList("T-5059");
   return (
-    <div className="flex max-w-2xl flex-col gap-8">
-      <header className="flex flex-col gap-1">
+    <div className="member-attendance mx-auto grid max-w-5xl items-start gap-5 md:grid-cols-2 md:gap-7">
+      <header className="flex flex-col gap-1 md:col-span-2">
         <h1 className="titulo-pantalla">{asistencia}</h1>
         <p className="text-tinta-secundaria">{t("T-5053")}</p>
       </header>
       <section
         aria-labelledby="asistencia-qr"
-        className="flex flex-col gap-3 rounded-tarjeta border border-superficie-borde bg-superficie p-5 sombra-flota"
+        className="flex h-full flex-col gap-3 rounded-tarjeta bg-superficie p-4 sombra-flota sm:p-7"
       >
-        <h2 id="asistencia-qr" className="titulo-seccion">
+        <h2 id="asistencia-qr" className="titulo-seccion flex items-center gap-3">
+          <QrcodeIcon size={28} className="shrink-0" />
           {qrTitle}
         </h2>
         <p className="text-secundario text-tinta-secundaria">{qrText}</p>
@@ -46,9 +49,10 @@ export default async function AttendancePage() {
       </section>
       <section
         aria-labelledby="asistencia-carnet"
-        className="flex flex-col items-start gap-3 rounded-tarjeta border border-superficie-borde bg-superficie p-5 sombra-flota"
+        className="flex h-full flex-col items-start gap-3 rounded-tarjeta bg-superficie p-4 sombra-flota sm:p-7"
       >
-        <h2 id="asistencia-carnet" className="titulo-seccion">
+        <h2 id="asistencia-carnet" className="titulo-seccion flex items-center gap-3">
+          <IdIcon size={28} className="shrink-0" />
           {carnetTitle}
         </h2>
         <p className="text-secundario text-tinta-secundaria">{carnetText}</p>

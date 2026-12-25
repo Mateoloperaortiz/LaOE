@@ -367,7 +367,7 @@ export function AdminShell({
               onClick={() => openDrawer(null)}
             >
               <Menu2Icon size={18} />
-              {t("T-1402")}
+              <span className="max-md:sr-only">{t("T-1402")}</span>
             </button>
             <span className="admin-topbar-label">{t("T-236")}</span>
             <div className="admin-utilities">

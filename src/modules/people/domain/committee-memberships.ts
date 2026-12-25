@@ -116,7 +116,7 @@ export async function listCommitteeMembershipsByTerm(personId: string): Promise<
 
 export interface MyMembership {
   term: TermRow | null;
-  committees: CommitteeMembershipView[];
+  committees: (CommitteeMembershipView & { logoKey: string | null })[];
   /** Entró en el término actual: el inicio le muestra el onboarding. */
   isNew: boolean;
 }
@@ -136,7 +136,7 @@ export async function getMyMembership(
     .from(membership)
     .where(eq(membership.personId, personId));
   const rows = await exec
-    .select(viewColumns)
+    .select({ ...viewColumns, logoKey: committee.logoKey })
     .from(committeeMembership)
     .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
     .innerJoin(committeeRole, eq(committeeRole.code, committeeMembership.roleCode))

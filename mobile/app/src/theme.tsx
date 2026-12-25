@@ -1,0 +1,185 @@
+import { LinearGradient } from "expo-linear-gradient";
+import { createContext, useContext } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  type TextProps,
+  View,
+  type ViewProps,
+} from "react-native";
+
+export const ThemeOverride = createContext<"light" | "dark" | null>(null);
+const light = {
+  dark: false,
+  background: "#f6f6f6",
+  surface: "#ffffff",
+  subtle: "#f1f3f6",
+  panel: "#fafbfc",
+  ink: "#001f3e",
+  body: "#212121",
+  muted: "#5a6473",
+  action: "#001f3e",
+  onAction: "#f6f6f6",
+  selected: "#e6edf8",
+  orange: "#ff881b",
+  line: "#e4e8ee",
+  error: "#b42318",
+  errorBg: "#fdecea",
+  gradient: ["#dce6f4", "#edf1f6", "#f6f6f6", "#f5f2ea"] as const,
+};
+const dark = {
+  dark: true,
+  background: "#001f3e",
+  surface: "#0a2a4c",
+  subtle: "#16365a",
+  panel: "#07264a",
+  ink: "#f6f6f6",
+  body: "#f6f6f6",
+  muted: "#b4c1d2",
+  action: "#94b6f0",
+  onAction: "#001f3e",
+  selected: "#16365a",
+  orange: "#ff881b",
+  line: "#24456a",
+  error: "#ffb4ab",
+  errorBg: "#4a1a1f",
+  gradient: ["#0b3158", "#062747", "#001f3e", "#0a233a"] as const,
+};
+export function useColors() {
+  return useContext(ThemeOverride) === "dark" ? dark : light;
+}
+export function Background({
+  children,
+  enabled = true,
+  style,
+  ...props
+}: ViewProps & { enabled?: boolean }) {
+  const colors = useColors();
+  return (
+    <View {...props} style={[{ flex: 1 }, style]}>
+      {enabled && (
+        <LinearGradient
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+          locations={[0, 0.3, 0.62, 1]}
+          colors={colors.gradient}
+        />
+      )}
+      {children}
+    </View>
+  );
+}
+type Kind = "title" | "section" | "body" | "label" | "secondary" | "card";
+const sizes = {
+  title: [28, 34],
+  section: [20, 26],
+  body: [16, 24],
+  secondary: [14, 20],
+  card: [16, 22],
+  label: [12, 16],
+};
+export function Label({
+  kind = "body",
+  color,
+  ...props
+}: TextProps & { kind?: Kind; color?: string }) {
+  const c = useColors();
+  const bold = kind === "title" || kind === "section" || kind === "card" || kind === "label";
+  const [fontSize, lineHeight] = sizes[kind];
+  return (
+    <Text
+      {...props}
+      accessibilityRole={
+        props.accessibilityRole ?? (kind === "title" || kind === "section" ? "header" : undefined)
+      }
+      style={[
+        {
+          color: color ?? (kind === "secondary" ? c.muted : c.ink),
+          fontSize,
+          lineHeight,
+          fontFamily: bold ? "Jakarta600" : "Jakarta",
+        },
+        props.style,
+      ]}
+    />
+  );
+}
+export function Card({ style, ...props }: ViewProps) {
+  const c = useColors();
+  return (
+    <View
+      {...props}
+      style={[
+        {
+          backgroundColor: c.surface,
+          borderWidth: c.dark ? 1 : 0,
+          borderColor: c.line,
+          borderRadius: 20,
+          padding: 20,
+          gap: 12,
+          boxShadow: c.dark ? undefined : "0 5px 14px rgba(0,31,62,.06)",
+        },
+        style,
+      ]}
+    />
+  );
+}
+export function Button({
+  label,
+  onPress,
+  secondary = false,
+  disabled = false,
+  busy = false,
+  accessibilityLabel,
+}: {
+  label: string;
+  onPress: () => void;
+  secondary?: boolean;
+  disabled?: boolean;
+  busy?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled: disabled || busy, busy }}
+      disabled={disabled || busy}
+      style={({ pressed }) => ({
+        minHeight: 48,
+        borderRadius: 14,
+        alignItems: "center",
+        justifyContent: "center",
+        paddingVertical: 10,
+        paddingHorizontal: 16,
+        gap: 8,
+        flexDirection: "row",
+        backgroundColor: secondary ? c.selected : c.action,
+        opacity: disabled ? 0.55 : pressed ? 0.75 : 1,
+      })}
+    >
+      {busy && <ActivityIndicator color={secondary ? c.action : c.onAction} />}
+      <Label
+        kind="card"
+        color={secondary ? c.action : c.onAction}
+        style={{ textAlign: "center", flexShrink: 1 }}
+      >
+        {label}
+      </Label>
+    </Pressable>
+  );
+}
+export function ErrorText({ text }: { text: string | null }) {
+  const c = useColors();
+  return text ? (
+    <View style={{ padding: 12, borderRadius: 12, backgroundColor: c.errorBg }}>
+      <Label accessibilityRole="alert" accessibilityLiveRegion="polite" color={c.error}>
+        {text}
+      </Label>
+    </View>
+  ) : null;
+}

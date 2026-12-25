@@ -282,7 +282,7 @@ export default async function AjustesPage({ searchParams }: PageProps<"/app/ajus
           <h3 className="text-display-md">{t("T-1079")}</h3>
           <PreferencesForm items={preferencias} />
 
-          <div id="comunidad" className="flex flex-col gap-4">
+          <div id="comunidad" tabIndex={-1} className="flex flex-col gap-4">
             <h3 className="text-display-md">{tList("T-4965")[0]}</h3>
             <p className="max-w-prose text-sm text-tinta-suave">{tList("T-4965")[2]}</p>
             <ActionForm action={socialVisibilityAction} className="flex flex-col items-start gap-3">

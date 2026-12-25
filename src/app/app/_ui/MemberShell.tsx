@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { type ReactNode, ViewTransition } from "react";
+import { type FocusEvent, type ReactNode, ViewTransition } from "react";
 import { LogoOE } from "@/shared/brand";
 import { t } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -28,6 +28,23 @@ function isUnder(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+// El navegador puede dejar un campo enfocado parcialmente detrás de la barra fija.
+// Al tabular se respeta el espacio reservado por scroll-padding y el control real de un archivo.
+function keepFocusVisible({ target }: FocusEvent<HTMLElement>) {
+  if (!target.matches(":focus-visible")) return;
+  const control = target.closest<HTMLElement>("label:has(input[type=file].sr-only)") ?? target;
+  requestAnimationFrame(() => {
+    if (document.activeElement !== target || target.id === "member-content") return;
+    const rect = control.getBoundingClientRect();
+    const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(document.documentElement);
+    const top = parseFloat(scrollPaddingTop);
+    const bottom = window.innerHeight - parseFloat(scrollPaddingBottom);
+    if (rect.height <= bottom - top && (rect.top < top || rect.bottom > bottom)) {
+      control.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
+  });
+}
+
 export function MemberShell({
   children,
   tabs,
@@ -44,7 +61,7 @@ export function MemberShell({
   const pathname = usePathname();
   const active = (tab: Tab) =>
     tab.href === "/app"
-      ? pathname === "/app"
+      ? pathname === "/app" || tab.also?.some((href) => isUnder(pathname, href))
       : [tab.href, ...(tab.also ?? [])].some((href) => isUnder(pathname, href));
   // Cada pestaña es un lugar: al cambiar de pestaña el contenido se funde (plan maestro §4.5). La
   // clave es la pestaña y no la ruta, así que entrar más hondo en la misma pestaña, refrescar tras una
@@ -58,7 +75,7 @@ export function MemberShell({
       <header className="member-topbar">
         <div className="member-topbar-inner">
           <Link href="/app" className="member-brand" aria-label={t("T-1660")}>
-            <LogoOE height={40} />
+            <LogoOE height={46} />
             <span>{t("T-1660")}</span>
           </Link>
           <nav className="member-primary-nav" aria-label={t("T-1663")}>
@@ -80,8 +97,12 @@ export function MemberShell({
           </div>
         </div>
       </header>
-      <main id="member-content" tabIndex={-1} className="member-content">
-        {pathname === "/app" ? <NewBarWelcome {...welcome} /> : null}
+      <main
+        onFocusCapture={keepFocusVisible}
+        id="member-content"
+        tabIndex={-1}
+        className="member-content"
+      >
         <ViewTransition
           key={section}
           name="mi-oe-contenido"
@@ -92,6 +113,7 @@ export function MemberShell({
         >
           <div>{children}</div>
         </ViewTransition>
+        {pathname === "/app" ? <NewBarWelcome {...welcome} /> : null}
       </main>
     </div>
   );

@@ -4,6 +4,7 @@ import { Cartel, type CartelVariante } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
 
 type Props = {
   evento: PublicEvent;
@@ -43,10 +44,15 @@ export function EventoTarjeta({ evento, proxima, cover, variante, nivel = "h3" }
   }
   return (
     <Cartel
-      className="portal-poster"
+      className={proxima ? "portal-poster" : "portal-poster portal-poster-compacto"}
       variante={variante}
       nivel={nivel}
-      eyebrow={eyebrow}
+      eyebrow={
+        <span className="flex items-start justify-between gap-2">
+          {eyebrow}
+          <ArrowRightIcon size={18} />
+        </span>
+      }
       titulo={enlace}
       {...(evento.summary ? { subtitulo: evento.summary } : {})}
     />

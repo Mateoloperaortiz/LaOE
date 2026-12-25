@@ -3,17 +3,11 @@
 import { usePathname } from "next/navigation";
 import { t, tLabels } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { HREFS } from "../point-routes";
 
 // Pestañas de GH Points (T-2402): Resumen, Retos, Boosters, Colección. Las dos últimas llegan en
 // G-T4/G-T5: el enlace queda y responde 404 hasta entonces. Con la bandera apagada no hay
 // pestañas que mostrar.
-
-const HREFS = [
-  "/app/gh-points",
-  "/app/gh-points/retos",
-  "/app/gh-points/boosters",
-  "/app/gh-points/coleccion",
-] as const;
 
 export function PointsNav({ enabled }: { enabled: boolean }) {
   const pathname = usePathname();

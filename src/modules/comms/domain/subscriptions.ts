@@ -1,10 +1,10 @@
-import { and, asc, count, desc, eq, inArray, max, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gt, inArray, isNull, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { pushSubscription } from "../schema";
+import { nativePushValidity, pushSubscription } from "../schema";
 import { isKnownPushEndpoint, MAX_DEVICES_PER_PERSON } from "./push-endpoint-pure";
 
 // Suscripciones push (ADR-038 regla 5, ADR-113 regla 6): un dispositivo por endpoint, solo de un
@@ -30,12 +30,11 @@ export interface SubscriptionView {
   lastSeenAt: Date;
 }
 
-export interface SubscriptionRecord {
-  id: string;
-  personId: string;
-  endpoint: string;
-  p256dh: string;
-  auth: string;
+export type SubscriptionRecord = typeof pushSubscription.$inferSelect;
+type SubscriptionRef = Pick<SubscriptionRecord, "id" | "personId" | "endpoint" | "nativePlatform">;
+
+export function canAddressDevice(device: SubscriptionRef): boolean {
+  return device.nativePlatform !== null || isKnownPushEndpoint(device.endpoint);
 }
 
 /** El endpoint ya es de otra persona y no se reasigna (ADR-113 regla 6); la ruta responde 409. */
@@ -213,11 +212,29 @@ export async function subscriptionSummaryFor(
   return { devices: row?.n ?? 0, lastSeenAt: row?.last ?? null };
 }
 
+/** El vencimiento se cumple aunque aún no haya corrido la limpieza de sesiones. */
+export function activeDeviceSession(exec: Executor, now: Date) {
+  return or(
+    isNull(pushSubscription.nativeSessionId),
+    exists(
+      exec
+        .select({ id: nativePushValidity.subscriptionId })
+        .from(nativePushValidity)
+        .where(
+          and(
+            eq(nativePushValidity.subscriptionId, pushSubscription.id),
+            gt(nativePushValidity.expiresAt, now),
+          ),
+        ),
+    ),
+  );
+}
 /** Suscripciones de varias personas, para el bus. */
 export async function listSubscriptionsForPeople(
   personIds: string[],
-): Promise<Map<string, SubscriptionRecord[]>> {
-  const result = new Map<string, SubscriptionRecord[]>();
+  now: Date,
+): Promise<Map<string, SubscriptionRef[]>> {
+  const result = new Map<string, SubscriptionRef[]>();
   if (personIds.length === 0) {
     return result;
   }
@@ -226,11 +243,10 @@ export async function listSubscriptionsForPeople(
       id: pushSubscription.id,
       personId: pushSubscription.personId,
       endpoint: pushSubscription.endpoint,
-      p256dh: pushSubscription.p256dh,
-      auth: pushSubscription.auth,
+      nativePlatform: pushSubscription.nativePlatform,
     })
     .from(pushSubscription)
-    .where(inArray(pushSubscription.personId, personIds));
+    .where(and(inArray(pushSubscription.personId, personIds), activeDeviceSession(getDb(), now)));
   for (const row of rows) {
     const list = result.get(row.personId) ?? [];
     list.push(row);

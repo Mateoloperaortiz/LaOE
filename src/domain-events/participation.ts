@@ -240,3 +240,8 @@ export const gamerStreakReminder = defineEvent(
   "participation.gamer-streak-reminder",
   z.object({ at: z.string().optional() }),
 );
+
+export const sportsMatchUpdated = defineEvent(
+  "sports.match-updated",
+  z.object({ matchId: id, version: z.number().int().nonnegative() }),
+);

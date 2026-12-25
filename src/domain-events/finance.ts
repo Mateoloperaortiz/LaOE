@@ -8,7 +8,7 @@ export const contractUploadExpires = defineEvent(
     key: z
       .string()
       .regex(
-        /^contracts\/incoming\/[a-z0-9]+\/[a-z0-9]+\/[a-z0-9]{24}\/(contract|legal|coordinator)\/[a-f0-9]{64}\/[a-z0-9]{24}$/,
+        /^contracts\/incoming\/(?:editions\/)?[a-z0-9]+\/[a-z0-9]+\/[a-z0-9]{24}\/(contract|legal|coordinator)\/[a-f0-9]{64}\/[a-z0-9]{24}$/,
       ),
   }),
 );

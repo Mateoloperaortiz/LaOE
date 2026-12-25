@@ -652,6 +652,41 @@
       "when": 1795226900480,
       "tag": "0092_aval_del_presupuesto_ordinario",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1795282126652,
+      "tag": "0093_push_nativo_por_sesion",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1795284518847,
+      "tag": "0094_vigencia_de_push_nativo",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1795296099059,
+      "tag": "0095_partidos_y_marcadores_oe",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1797438202977,
+      "tag": "0096_junta_2027",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1797438702092,
+      "tag": "0097_avales_macroeventos",
+      "breakpoints": true
     }
   ]
 }

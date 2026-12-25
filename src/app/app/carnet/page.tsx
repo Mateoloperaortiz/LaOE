@@ -6,7 +6,7 @@ import { getCarnetMetadata, issueCarnet, requireActor } from "@/modules/identity
 import { canParticipate, getMyMembership, getPersonRecord } from "@/modules/people";
 import { isStalePass, listPassesFor, walletAvailability } from "@/modules/wallet";
 import { AppleWalletLink } from "@/modules/wallet/components/AppleWalletLink";
-import { Cartel } from "@/shared/brand";
+import { Elemento } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -55,43 +55,40 @@ export default async function CarnetPage({ searchParams }: PageProps<"/app/carne
   const carnet = await issueCarnet(actor.personId);
   const svg = await QRCode.toString(carnet.token, {
     type: "svg",
-    margin: 1,
+    margin: 4,
     errorCorrectionLevel: "M",
   });
   const [organizacion] = tList("T-220");
   const comites = mine.committees.map((item) => cargoEnComite(item, item.committeeName));
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3">
-        <h1 className="text-display-lg">{t("T-131")}</h1>
-        <p className="max-w-prose text-lg">{t("T-132")}</p>
+    <div className="member-carnet mx-auto flex max-w-2xl flex-col gap-4">
+      <header className="flex flex-col gap-1">
+        <h1 className="titulo-pantalla">{t("T-131")}</h1>
+        <p className="text-secundario text-tinta-secundaria">{t("T-132")}</p>
       </header>
-      <Cartel
-        variante="navy"
-        nivel="h2"
-        tamano="hero"
-        eyebrow={organizacion}
-        titulo={who?.fullName?.trim() || actor.name}
-        subtitulo={comites.length > 0 ? comites.join(" · ") : t("T-402")}
-        className="max-w-2xl"
-      >
-        <figure
-          data-token={carnet.token}
-          className="mt-8 flex flex-col items-start gap-2 self-start rounded-2xl bg-white p-3 text-oe-navy"
-        >
+      <section className="member-ticket" data-capa="marca" aria-labelledby="member-name">
+        <figure data-token={carnet.token}>
           <div
             role="img"
             aria-label={t("T-400")}
-            className="size-56 [&_svg]:size-full"
+            className="member-ticket-qr [&_svg]:size-full"
             // biome-ignore lint/security/noDangerouslySetInnerHtml: SVG generado en servidor por `qrcode`, sin datos externos
             dangerouslySetInnerHTML={{ __html: svg }}
           />
           <figcaption className="text-sm font-semibold">
-            {mine.term ? `${mine.term.code} · ` : ""}
             {t("T-401", { fecha: formatDateTime(carnet.expiresAt) })}
           </figcaption>
         </figure>
-      </Cartel>
+        <div className="member-ticket-info">
+          <Elemento tipo="destello" className="size-9 text-oe-yellow" />
+          <h2 id="member-name">{who?.fullName?.trim() || actor.name}</h2>
+          <p>{comites.length > 0 ? comites.join(" · ") : t("T-402")}</p>
+          <p className="text-sm">
+            {organizacion}
+            {mine.term ? ` · ${mine.term.code}` : null}
+          </p>
+        </div>
+      </section>
       {showWallet ? (
         <section
           id="billeteras"

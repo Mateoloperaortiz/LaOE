@@ -3,8 +3,10 @@ import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { listCreativeApprovals } from "@/modules/comms";
 import { listPendingExcusesForCommittee, listRequests, listTasks } from "@/modules/crm";
 import {
+  byRisk,
   listContracts,
   listEventApprovals,
+  pendingEditionReviews,
   pendingFinancialApprovals,
   proposalTitle,
 } from "@/modules/finance";
@@ -81,6 +83,7 @@ export const loadDesk = cache(async (): Promise<Desk> => {
     pendingFaltas,
     candidacies,
     finance,
+    editionReviews,
     contracts,
     creatives,
     materialApprovals,
@@ -122,6 +125,9 @@ export const loadDesk = cache(async (): Promise<Desk> => {
     roles.boardSeats.some((item) => item.seat === "VP_GH") ? listPendingSanctions() : [],
     roles.boardSeats.some((item) => item.seat === "VP_GH") ? pendingCandidacies(now) : [],
     roles.boardSeats.some((item) => item.seat === "VP_FINANCE") ? pendingFinancialApprovals() : [],
+    roles.boardSeats.some((item) => item.seat === "VP_FINANCE")
+      ? pendingEditionReviews(personId, now)
+      : [],
     roles.boardSeats.some((item) => item.seat === "VP_FINANCE" || item.seat === "PRESIDENT")
       ? listContracts({ pendingOnly: true })
       : [],
@@ -177,7 +183,7 @@ export const loadDesk = cache(async (): Promise<Desk> => {
       return {
         id: `seguimiento-${row.id}`,
         title: (porCerrar ?? "").replace("{edición}", row.label),
-        detail: (faltan ?? "").replace("{n}", String(row.total - row.delivered)),
+        detail: formatCount(row.total - row.delivered, { one: t("T-5503"), other: faltan }),
         href: `/admin/cap/ediciones/${row.id}`,
         date: null,
       };
@@ -217,6 +223,7 @@ export const loadDesk = cache(async (): Promise<Desk> => {
       eventAvales.length +
         pendingFaltas.length +
         candidacies.length +
+        editionReviews.length +
         finance.length +
         contracts.length +
         creatives.length +
@@ -224,13 +231,15 @@ export const loadDesk = cache(async (): Promise<Desk> => {
         spaceRequests.length +
         scheduleConflicts.length,
       [
-        ...eventAvales.map((row) => ({
+        ...eventAvales.toSorted(byRisk).map((row) => ({
+          risk: row.riskLevel,
           id: row.id,
           title: row.title,
           detail: row.committeeName,
           href: `/admin/avales?aval=${row.id}`,
           date: { kind: "arrived" as const, at: row.requestedAt },
         })),
+        ...editionReviews,
         ...finance.map((row) => ({
           id: row.id,
           title: proposalTitle(row.proposal),
@@ -241,7 +250,7 @@ export const loadDesk = cache(async (): Promise<Desk> => {
         ...contracts.map((row) => ({
           id: row.id,
           title: row.title,
-          detail: row.committeeName,
+          detail: row.scopeName,
           href: `/admin/avales?contrato=${row.id}`,
           date: { kind: "arrived" as const, at: row.requestedAt },
         })),

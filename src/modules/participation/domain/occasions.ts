@@ -9,7 +9,7 @@ import { lockOpenTermPoints } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { occasion } from "../schema";
+import { occasion, sportMatchBoard, sportScoreMode } from "../schema";
 import { lockParticipationBatch } from "./batch-lock";
 import {
   canOpenOccasion,
@@ -22,6 +22,7 @@ import {
 import { newPublicId } from "./public-id-pure";
 import { newRotatingSecret } from "./rotating-code-pure";
 import { settleScheduleConflicts } from "./schedule-conflicts";
+import { touchSportMatch } from "./sport-events";
 
 // Ocasiones (ADR-006, ADR-035): ciclo DRAFT → OPEN → CLOSED, CANCELLED con motivo; fuera de borrador
 // solo cambian título, descripción y lugar. Las lecturas cruzadas (término, comités, ediciones) se
@@ -51,6 +52,9 @@ export const occasionInputSchema = z
       ])
       .default("OTHER"),
     newMembersOnly: z.boolean().default(false),
+    sport: z.string().trim().max(80).optional(),
+    opponent: z.string().trim().max(120).optional(),
+    scoreMode: z.enum(sportScoreMode.enumValues).optional(),
     description: z.string().max(20_000).default(""),
     location: z.string().trim().max(200).default(""),
     startsAt: localDateTime.transform(bogotaInputToUtc),
@@ -110,12 +114,16 @@ export function occasionStateError(status: OccasionStatus): DomainError {
 
 function toValues(input: OccasionInput, context: OccasionContext) {
   const window = defaultWindow(input.startsAt, context.window);
+  const isSportMatch = input.kind === "ACTIVITY" && input.category === "ATHLETIC_MATCH";
   return {
     termId: context.termId,
     title: input.title,
     kind: input.kind,
     assemblyKind: input.kind === "ASSEMBLY" ? (input.assemblyKind ?? null) : null,
     category: input.category,
+    sport: isSportMatch ? input.sport || null : null,
+    opponent: isSportMatch ? input.opponent || null : null,
+    scoreMode: isSportMatch ? (input.scoreMode ?? "points") : "points",
     newMembersOnly: input.newMembersOnly,
     description: input.description,
     location: input.location,
@@ -222,7 +230,15 @@ export async function updateOccasion(
   if (!before) {
     throw new DomainError(t("T-032"));
   }
-  const values = toValues(input, context);
+  const values = toValues(
+    {
+      ...input,
+      sport: input.sport ?? before.sport ?? undefined,
+      opponent: input.opponent ?? before.opponent ?? undefined,
+      scoreMode: input.scoreMode ?? before.scoreMode,
+    },
+    context,
+  );
   if (before.status === "DRAFT" && before.termId !== values.termId) {
     for (const termId of [...new Set([before.termId, values.termId])].sort()) {
       await lockOpenTermPoints(ctx.tx, termId);
@@ -239,7 +255,14 @@ export async function updateOccasion(
   const set: Partial<Values> & { rotatingSecret?: string | null } =
     before.status === "DRAFT"
       ? values
-      : { title: values.title, description: values.description, location: values.location };
+      : {
+          title: values.title,
+          description: values.description,
+          location: values.location,
+          sport: values.sport,
+          opponent: values.opponent,
+          scoreMode: values.scoreMode,
+        };
   if (before.status === "DRAFT" && values.requireRotatingCode && !before.rotatingSecret) {
     set.rotatingSecret = newRotatingSecret();
   }
@@ -252,6 +275,8 @@ export async function updateOccasion(
           eq(occasion.id, id),
           eq(occasion.termId, before.termId),
           eq(occasion.status, before.status),
+          // La revisión leída decide si hay que validar el cambio de modalidad contra el marcador vivo.
+          eq(occasion.scoreMode, before.scoreMode),
         ),
       )
       .returning({ id: occasion.id });
@@ -268,6 +293,28 @@ export async function updateOccasion(
     before,
     after: set,
   });
+  if (
+    before.kind === "ACTIVITY" &&
+    before.category === "ATHLETIC_MATCH" &&
+    before.status !== "DRAFT" &&
+    before.status !== "CANCELLED"
+  ) {
+    if (before.scoreMode !== values.scoreMode) {
+      const [board] = await ctx.tx
+        .select({ status: sportMatchBoard.status })
+        .from(sportMatchBoard)
+        .where(eq(sportMatchBoard.matchId, id));
+      if (board && board.status !== "scheduled") throw new DomainError(t("T-5253"), "scoreMode");
+    }
+    if (
+      before.title !== values.title ||
+      before.sport !== values.sport ||
+      before.opponent !== values.opponent ||
+      before.scoreMode !== values.scoreMode ||
+      before.location !== values.location
+    )
+      await touchSportMatch(ctx, id);
+  }
   // Cambiar la hora vuelve a mirar sus cruces pendientes (ADR-206 regla 3).
   if (
     before.status === "DRAFT" &&
@@ -395,6 +442,12 @@ export async function cancelOccasion(
       category: before.category,
     }),
   );
+  if (
+    before.kind === "ACTIVITY" &&
+    before.category === "ATHLETIC_MATCH" &&
+    before.status !== "DRAFT"
+  )
+    await touchSportMatch(ctx, id);
   await settleScheduleConflicts(ctx, `o:${id}`, now);
   return before;
 }

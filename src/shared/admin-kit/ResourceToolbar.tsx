@@ -56,6 +56,7 @@ export function ResourceToolbar({
 }: Props) {
   const id = useId();
   const disclosure = useRef<HTMLDetailsElement>(null);
+  const tools = useRef<HTMLDivElement>(null);
   const visibleFilters = filters.filter((filter) => filter.options.length > 0);
   const activeFilters = visibleFilters.filter((filter) => Boolean(filterValues[filter.key])).length;
   const hasQuery = Boolean(q || activeFilters);
@@ -80,6 +81,27 @@ export function ResourceToolbar({
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, [activeFilters]);
+  useEffect(() => {
+    function closeOutside(event: Event) {
+      const open = tools.current?.querySelector<HTMLDetailsElement>("details[open]");
+      if (open && event.target instanceof Node && !open.contains(event.target)) open.open = false;
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const open = tools.current?.querySelector<HTMLDetailsElement>("details[open]");
+      if (!open) return;
+      open.open = false;
+      open.querySelector("summary")?.focus();
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
   const chips = [
     ...(q
       ? [
@@ -107,54 +129,37 @@ export function ResourceToolbar({
     }),
   ];
   return (
-    <div className="admin-resource-toolbar flex min-w-0 flex-col gap-4">
+    <div className="admin-resource-toolbar">
       <ActionForm
         key={`${q}:${JSON.stringify(filterValues)}`}
         action={basePath}
         method="get"
-        className="flex min-w-0 flex-col gap-3"
+        className="contents"
       >
         {columnsParam ? <input type="hidden" name={COLUMNS_PARAM} value={columnsParam} /> : null}
-        <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
-          <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2">
-            <div className="flex min-w-0 flex-1 basis-56 flex-col gap-2">
-              <label htmlFor={`${id}-q`} className="text-sm font-semibold">
-                {labels.search}
-              </label>
-              <input
-                id={`${id}-q`}
-                name="q"
-                type="search"
-                defaultValue={q}
-                className="admin-input w-full min-w-0 rounded-xl border border-borde bg-fondo px-3 py-2.5 text-tinta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-titulo"
-              />
-            </div>
-            <button type="submit" className="boton-secundario min-h-11 px-4 py-2 text-sm">
-              {labels.search}
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <a href={exportHref} className="boton-secundario min-h-11 px-4 py-2 text-sm">
-              {labels.exportCsv}
-            </a>
-            {canCreate ? (
-              <Link href={createHref} className="boton-calido min-h-11 px-4 py-2 text-sm">
-                {labels.create}
-              </Link>
-            ) : null}
-          </div>
+        <div className="admin-resource-search flex min-w-0 items-center gap-2">
+          <label htmlFor={`${id}-q`} className="sr-only">
+            {labels.search}
+          </label>
+          <input
+            id={`${id}-q`}
+            name="q"
+            type="search"
+            defaultValue={q}
+            placeholder={labels.search}
+            className="admin-input min-w-0 flex-1 rounded-control border border-linea bg-superficie px-3 py-2 text-tinta placeholder:text-tinta-secundaria"
+          />
+          <button type="submit" className="boton-secundario">
+            {labels.search}
+          </button>
         </div>
         {visibleFilters.length > 0 ? (
-          <details
-            ref={disclosure}
-            open={activeFilters > 0}
-            className="admin-filter-disclosure rounded-xl border border-borde"
-          >
-            <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold">
+          <details ref={disclosure} open={activeFilters > 0} className="admin-filter-disclosure">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-titulo">
               {t("T-1420")}
               {activeFilters ? ` (${activeFilters})` : ""}
             </summary>
-            <div className="admin-filter-fields flex min-w-0 flex-wrap items-end gap-3 px-4 pb-4">
+            <div className="admin-filter-fields flex min-w-0 flex-wrap items-end gap-3 pb-3">
               {visibleFilters.map((filter) => (
                 <div key={filter.key} className="flex min-w-0 flex-1 basis-40 flex-col gap-2">
                   <label htmlFor={`${id}-${filter.key}`} className="text-sm font-medium">
@@ -182,136 +187,139 @@ export function ResourceToolbar({
           </details>
         ) : null}
       </ActionForm>
-      {chips.length > 0 || columns.length > 1 || views ? (
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-          <ul className="admin-chips">
-            {chips.map((chip) => (
-              <li key={chip.key}>
-                <Link
-                  href={chip.href}
-                  className="admin-chip"
-                  aria-label={t("T-4906", { filtro: chip.text })}
-                >
-                  <span>{chip.text}</span>
-                  <XIcon size={14} />
-                </Link>
-              </li>
-            ))}
-            {hasQuery ? (
-              <li>
-                <Link
-                  href={buildHref(basePath, keep)}
-                  className="inline-flex min-h-8 items-center text-sm font-semibold underline underline-offset-4"
-                >
-                  {t("T-1422")}
-                </Link>
-              </li>
-            ) : null}
-          </ul>
-          <div className="flex flex-wrap items-center gap-2">
-            {views ? (
-              <details className="admin-views">
-                <summary className="boton-secundario inline-flex min-h-11 cursor-pointer items-center gap-2 px-4 py-2 text-sm">
-                  {vistasLabel}
-                  {views.items.length ? ` (${views.items.length})` : ""}
-                </summary>
-                <div className="admin-columns-panel">
-                  {views.items.length > 0 ? (
-                    <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                      {views.items.map((view) => (
-                        <li key={view.id} className="flex items-center justify-between gap-2">
-                          <Link
-                            href={view.href}
-                            aria-current={view.current ? "page" : undefined}
-                            className="admin-view-link"
-                          >
-                            {view.name}
-                            {view.shared ? (
-                              <span className="text-xs text-tinta-secundaria"> · {compartida}</span>
-                            ) : null}
-                          </Link>
-                          {view.mine ? (
-                            <form action={views.remove}>
-                              <input type="hidden" name="__id" value={view.id} />
-                              <input type="hidden" name="__returnTo" value={views.returnTo} />
-                              <button
-                                type="submit"
-                                className="admin-inline-trigger opacity-100"
-                                aria-label={`${borrarLabel}: ${view.name}`}
-                                title={`${borrarLabel}: ${view.name}`}
-                              >
-                                <XIcon size={14} />
-                              </button>
-                            </form>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  <form
-                    action={views.save}
-                    className="flex flex-col gap-2 border-t border-borde pt-2"
-                  >
-                    <input type="hidden" name="__basePath" value={basePath} />
-                    <input type="hidden" name="__query" value={views.query} />
-                    <p className="text-sm font-semibold">{guardarVista}</p>
-                    <label htmlFor={`${id}-vista`} className="sr-only">
-                      {nombreVista}
-                    </label>
-                    <input
-                      id={`${id}-vista`}
-                      name="name"
-                      required
-                      minLength={2}
-                      maxLength={60}
-                      placeholder={nombreVista}
-                      className="admin-input min-h-11 rounded-xl border border-borde bg-fondo px-3 py-2 text-sm"
-                    />
-                    <label className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" name="shared" />
-                      {compartirVista}
-                    </label>
-                    <button type="submit" className="boton-primario min-h-11 px-4 py-2 text-sm">
-                      {guardarLabel}
-                    </button>
-                  </form>
-                </div>
-              </details>
-            ) : null}
-            {columns.length > 1 ? (
-              <details className="admin-columns">
-                <summary className="boton-secundario inline-flex min-h-11 cursor-pointer items-center gap-2 px-4 py-2 text-sm">
-                  <LayoutColumnsIcon size={16} />
-                  {columnasLabel}
-                </summary>
-                <form action={basePath} method="get" className="admin-columns-panel">
-                  {q ? <input type="hidden" name="q" value={q} /> : null}
-                  {Object.entries(filterValues).map(([key, value]) =>
-                    value ? <input key={key} type="hidden" name={key} value={value} /> : null,
-                  )}
-                  <fieldset className="flex flex-col gap-2">
-                    <legend className="sr-only">{columnasLabel}</legend>
-                    {columns.map((column) => (
-                      <label key={column.key} className="flex items-center gap-2 text-sm">
-                        <input
-                          type="checkbox"
-                          name={COLUMNS_PARAM}
-                          value={column.key}
-                          defaultChecked={!visibleColumns || visibleColumns.includes(column.key)}
-                        />
-                        {column.label}
-                      </label>
-                    ))}
-                  </fieldset>
-                  <button type="submit" className="boton-primario min-h-11 px-4 py-2 text-sm">
-                    {aplicarLabel}
-                  </button>
-                </form>
-              </details>
-            ) : null}
-          </div>
-        </div>
+      {chips.length > 0 ? (
+        <ul className="admin-chips">
+          {chips.map((chip) => (
+            <li key={chip.key}>
+              <Link
+                href={chip.href}
+                className="admin-chip"
+                aria-label={t("T-4906", { filtro: chip.text })}
+              >
+                <span>{chip.text}</span>
+                <XIcon size={14} />
+              </Link>
+            </li>
+          ))}
+          {hasQuery ? (
+            <li>
+              <Link
+                href={buildHref(basePath, keep)}
+                className="inline-flex min-h-8 items-center text-sm font-semibold underline underline-offset-4"
+              >
+                {t("T-1422")}
+              </Link>
+            </li>
+          ) : null}
+        </ul>
       ) : null}
+      <div className="admin-resource-tools" ref={tools}>
+        {views ? (
+          <details name={id} className="admin-views">
+            <summary className="boton-secundario inline-flex min-h-11 cursor-pointer items-center gap-2 px-4 py-2 text-sm">
+              {vistasLabel}
+              {views.items.length ? ` (${views.items.length})` : ""}
+            </summary>
+            <div className="admin-columns-panel">
+              {views.items.length > 0 ? (
+                <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                  {views.items.map((view) => (
+                    <li key={view.id} className="flex items-center justify-between gap-2">
+                      <Link
+                        href={view.href}
+                        aria-current={view.current ? "page" : undefined}
+                        className="admin-view-link"
+                      >
+                        {view.name}
+                        {view.shared ? (
+                          <span className="text-xs text-tinta-secundaria"> · {compartida}</span>
+                        ) : null}
+                      </Link>
+                      {view.mine ? (
+                        <form action={views.remove}>
+                          <input type="hidden" name="__id" value={view.id} />
+                          <input type="hidden" name="__returnTo" value={views.returnTo} />
+                          <button
+                            type="submit"
+                            className="admin-inline-trigger opacity-100"
+                            aria-label={`${borrarLabel}: ${view.name}`}
+                            title={`${borrarLabel}: ${view.name}`}
+                          >
+                            <XIcon size={14} />
+                          </button>
+                        </form>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <form action={views.save} className="flex flex-col gap-2 border-t border-borde pt-2">
+                <input type="hidden" name="__basePath" value={basePath} />
+                <input type="hidden" name="__query" value={views.query} />
+                <p className="text-sm font-semibold">{guardarVista}</p>
+                <label htmlFor={`${id}-vista`} className="sr-only">
+                  {nombreVista}
+                </label>
+                <input
+                  id={`${id}-vista`}
+                  name="name"
+                  required
+                  minLength={2}
+                  maxLength={60}
+                  placeholder={nombreVista}
+                  className="admin-input min-h-11 rounded-xl border border-borde bg-fondo px-3 py-2 text-sm"
+                />
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="shared" />
+                  {compartirVista}
+                </label>
+                <button type="submit" className="boton-primario min-h-11 px-4 py-2 text-sm">
+                  {guardarLabel}
+                </button>
+              </form>
+            </div>
+          </details>
+        ) : null}
+        {columns.length > 1 ? (
+          <details name={id} className="admin-columns">
+            <summary className="boton-secundario inline-flex min-h-11 cursor-pointer items-center gap-2 px-4 py-2 text-sm">
+              <LayoutColumnsIcon size={16} />
+              {columnasLabel}
+            </summary>
+            <form action={basePath} method="get" className="admin-columns-panel">
+              {q ? <input type="hidden" name="q" value={q} /> : null}
+              {Object.entries(filterValues).map(([key, value]) =>
+                value ? <input key={key} type="hidden" name={key} value={value} /> : null,
+              )}
+              <fieldset className="flex flex-col gap-2">
+                <legend className="sr-only">{columnasLabel}</legend>
+                {columns.map((column) => (
+                  <label key={column.key} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      name={COLUMNS_PARAM}
+                      value={column.key}
+                      defaultChecked={!visibleColumns || visibleColumns.includes(column.key)}
+                    />
+                    {column.label}
+                  </label>
+                ))}
+              </fieldset>
+              <button type="submit" className="boton-primario min-h-11 px-4 py-2 text-sm">
+                {aplicarLabel}
+              </button>
+            </form>
+          </details>
+        ) : null}
+        <a href={exportHref} className="boton-secundario min-h-11 px-4 py-2 text-sm">
+          {labels.exportCsv}
+        </a>
+        {canCreate ? (
+          <Link href={createHref} className="boton-calido min-h-11 px-4 py-2 text-sm">
+            {labels.create}
+          </Link>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -39,10 +39,10 @@ vi.mock("@/modules/wallet", async () => {
 });
 vi.mock("@/app/app/carnet/actions", () => ({ revokeCarnetAction: async () => {} }));
 vi.mock("@/env", () => ({ getEnv: () => ({ APP_TIMEZONE: "America/Bogota" }) }));
-// Se conserva el Cartel real; se evita cargar next/font desde el barrel de marca.
+// Se conserva el elemento de marca real; se evita cargar next/font desde el barrel de marca.
 vi.mock("@/shared/brand", async () => {
-  const { Cartel } = await import("@/shared/brand/Cartel");
-  return { Cartel };
+  const { Elemento } = await import("@/shared/brand/Elemento");
+  return { Elemento };
 });
 vi.mock("next/image", async () => {
   const { createElement } = await import("react");

@@ -3,8 +3,7 @@ import type { Tx } from "@/db/tx";
 import type { PushOutcome } from "@/shared/adapters/pusher";
 import { message, pushDelivery, pushSubscription } from "../schema";
 import { type MessageInsert, recordMessage } from "./messages";
-import { isKnownPushEndpoint } from "./push-endpoint-pure";
-import type { SubscriptionRecord } from "./subscriptions";
+import { activeDeviceSession, canAddressDevice, type SubscriptionRecord } from "./subscriptions";
 
 // Checkpoint del bus (ADR-144). Cada reserva y dispositivo usan la conexión de unlessAnonymized:
 // nunca se pide otra del pool mientras se retiene a la persona. Cada dispositivo confirma aparte.
@@ -103,10 +102,14 @@ export async function sendPushDelivery(
     .select()
     .from(pushSubscription)
     .where(
-      and(eq(pushSubscription.id, receipt.subscriptionId), eq(pushSubscription.personId, personId)),
+      and(
+        eq(pushSubscription.id, receipt.subscriptionId),
+        eq(pushSubscription.personId, personId),
+        activeDeviceSession(tx, now),
+      ),
     )
     .for("update");
-  if (!device || !isKnownPushEndpoint(device.endpoint)) return null;
+  if (!device || !canAddressDevice(device)) return null;
   let outcome: PushOutcome;
   try {
     outcome = await send(device);

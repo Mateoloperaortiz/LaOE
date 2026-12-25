@@ -90,6 +90,13 @@ export async function createRequestAction(
     await createRequestAs(actor, kind as RequestKind, payload);
   } catch (error) {
     if (error instanceof DomainError) {
+      if (kind === "EXCUSE" && error.field === "occasionId" && error.message === t("T-2219")) {
+        return {
+          error: error.message,
+          fieldErrors: { lateSubmission: error.message },
+          lateOccasionId: formText(formData, "occasionId"),
+        };
+      }
       return {
         error: error.message,
         ...(error.field ? { fieldErrors: { [error.field]: error.message } } : {}),

@@ -2,15 +2,22 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
+  foreignKey,
   index,
   integer,
   pgEnum,
   pgTable,
+  pgView,
   text,
+  timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { createdAt, id, timestampTz, updatedAt } from "@/db/columns";
 import { boardApprovalStatus } from "@/db/enums";
+import { eventEdition } from "@/modules/events/schema";
+import { session } from "@/modules/identity/schema";
+import { occasion, sportMatchFollower } from "@/modules/participation/schema";
 import { committee, committeeRoleAssignment, person, segment } from "@/modules/people/schema";
 
 import { term } from "@/modules/terms/schema";
@@ -23,9 +30,9 @@ export const creativeApproval = pgTable(
   "creative_approval",
   {
     id: id(),
-    committeeId: text()
-      .notNull()
-      .references(() => committee.id),
+    // ADR-223. Cada archivo pertenece a un solo comité o a una edición de macroevento.
+    committeeId: text().references(() => committee.id),
+    editionId: text().references(() => eventEdition.id),
     title: text().notNull(),
     /** Nulo para la cartelera del comité. Los demás canales propios se identifican por su nombre. */
     channel: text(),
@@ -55,6 +62,17 @@ export const creativeApproval = pgTable(
       t.marketingAssignmentId,
       t.publishedAt,
       t.id,
+    ),
+    index("creative_approval_edition_idx").on(t.editionId, t.requestedAt),
+    check("creative_approval_owner", sql`num_nonnulls(${t.committeeId},${t.editionId}) = 1`),
+    check(
+      "creative_approval_edition_channel",
+      sql`
+      ${t.editionId} is null or (
+        ${t.channel} is not null and length(trim(${t.channel})) >= 2
+        and ${t.marketingAssignmentId} is null and ${t.marketingDirectorId} is null and ${t.marketingTermId} is null
+      )
+    `,
     ),
     index("creative_approval_committee_idx").on(t.committeeId, t.requestedAt),
     index("creative_approval_queue_idx").on(t.status, t.requestedAt),
@@ -225,8 +243,13 @@ export const pushSubscription = pgTable(
       .notNull()
       .references(() => person.id, { onDelete: "cascade" }),
     endpoint: text().notNull(),
-    p256dh: text().notNull(),
-    auth: text().notNull(),
+    p256dh: text(),
+    auth: text(),
+    nativePlatform: text("native_platform", { enum: ["ios", "android"] }),
+    nativeToken: text("native_token"),
+    nativeSessionId: text("native_session_id").references(() => session.id, {
+      onDelete: "cascade",
+    }),
     userAgent: text(),
     createdAt: createdAt(),
     lastSeenAt: timestampTz().notNull().defaultNow(),
@@ -234,7 +257,65 @@ export const pushSubscription = pgTable(
   (t) => [
     uniqueIndex("push_subscription_endpoint_unique").on(t.endpoint),
     index("push_subscription_person_idx").on(t.personId),
+    uniqueIndex("push_subscription_native_session_unique").on(t.nativeSessionId),
+    check(
+      "push_subscription_transport",
+      sql`(
+      ${t.nativePlatform} is null and ${t.nativeToken} is null and ${t.nativeSessionId} is null and
+      ${t.p256dh} is not null and ${t.auth} is not null
+    ) or (
+      ${t.nativePlatform} is not null and ${t.nativePlatform} in ('ios','android') and
+      ${t.nativeToken} is not null and ${t.nativeSessionId} is not null and ${t.p256dh} is null and ${t.auth} is null
+    )`,
+    ),
   ],
+);
+
+/** Estado que necesita el repartidor de push de la sesión referenciada por el dispositivo. */
+export const nativePushValidity = pgView("native_push_validity", {
+  subscriptionId: text("id").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+}).as(
+  // El SQL de la vista se construye al importar. La FK de sesión y los esquemas se inicializan por separado.
+  sql`select "push_subscription"."id", "session"."expires_at" from "push_subscription" inner join "session" on ("session"."id" = "push_subscription"."native_session_id" and "session"."person_id" = "push_subscription"."person_id")`,
+);
+
+// Una persona habilita el marcador para este partido en este teléfono (ADR-213).
+export const sportSurfaceDevice = pgTable(
+  "sport_surface_device",
+  {
+    id: id(),
+    matchId: text()
+      .notNull()
+      .references(() => occasion.id, { onDelete: "cascade" }),
+    sessionId: text()
+      .notNull()
+      .references(() => session.id, { onDelete: "cascade" }),
+    personId: text()
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    kind: text().$type<"ios-start" | "ios-update" | "android">().notNull(),
+    token: text().notNull(),
+    registrationKey: text(),
+    deliveredVersion: integer().notNull().default(-1),
+    pushedAt: timestampTz(),
+  },
+  (t) => [
+    uniqueIndex("sport_surface_session_match_unique").on(t.sessionId, t.matchId),
+    uniqueIndex("sport_surface_token_match_unique").on(t.token, t.matchId),
+    index("sport_surface_match_idx").on(t.matchId),
+    foreignKey({
+      columns: [t.matchId, t.personId],
+      foreignColumns: [sportMatchFollower.matchId, sportMatchFollower.personId],
+    }).onDelete("cascade"),
+  ],
+);
+
+export const sportSurfaceValidity = pgView("sport_surface_validity", {
+  deviceId: text("id").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+}).as(
+  sql`select "sport_surface_device"."id", "session"."expires_at" from "sport_surface_device" inner join "session" on ("session"."id" = "sport_surface_device"."session_id" and "session"."person_id" = "sport_surface_device"."person_id") inner join "person" on "person"."id" = "session"."person_id" where ("person"."sessions_revoked_at" is null or "session"."created_at" > "person"."sessions_revoked_at")`,
 );
 
 // Resultado por dispositivo de un aviso (ADR-144). FAILED + retryable también reserva el dispositivo
@@ -326,4 +407,42 @@ export const creativeFeedback = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("creative_feedback_piece_idx").on(t.pieceId, t.createdAt)],
+);
+
+// ADR-222. La formación se conserva a lo largo del año aunque cambie el semestre.
+export const marketingWorkshop = pgTable(
+  "marketing_workshop",
+  {
+    id: id(),
+    personId: text()
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    year: integer().notNull(),
+    workshop: integer().notNull(),
+    attendedOn: date().notNull(),
+    recordedBy: text().references(() => person.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("marketing_workshop_attendance_unique").on(t.personId, t.year, t.workshop),
+    check("marketing_workshop_number", sql`${t.workshop} between 1 and 5`),
+    check("marketing_workshop_year", sql`extract(year from ${t.attendedOn}) = ${t.year}`),
+  ],
+);
+export const marketingCheckin = pgTable(
+  "marketing_checkin",
+  {
+    id: id(),
+    personId: text()
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    termId: text()
+      .notNull()
+      .references(() => term.id),
+    metOn: date().notNull(),
+    agreement: text().notNull(),
+    recordedBy: text().references(() => person.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("marketing_checkin_day_unique").on(t.termId, t.personId, t.metOn)],
 );

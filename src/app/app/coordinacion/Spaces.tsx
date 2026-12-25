@@ -1,7 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { SPACE_BOOKING_RELEASES, spaceBookingsFor, spaceCatalogFor } from "@/modules/inventory";
 import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
-import { tLabels, tList } from "@/shared/copy";
+import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
 import {
@@ -23,7 +23,6 @@ export async function Spaces({ personId, day }: { personId: string; day: string 
     ),
     spaceBookingsFor(personId),
   ]);
-  if (!catalog.manager && !catalog.sources.length && !bookings.length) return null;
   const [
     catalogTitle,
     spaceName,
@@ -34,6 +33,14 @@ export async function Spaces({ personId, day }: { personId: string; day: string 
     retired,
     emptyCatalog,
   ] = tList("T-5196");
+  if (!catalog.manager && !catalog.sources.length && !bookings.length) {
+    return (
+      <section className="grid gap-3" aria-labelledby="espacios">
+        <h2 id="espacios">{catalogTitle}</h2>
+        <p className="max-w-prose text-tinta-secundaria">{t("T-5309")}</p>
+      </section>
+    );
+  }
   const [
     requestTitle,
     spaceLabel,
@@ -117,7 +124,7 @@ export async function Spaces({ personId, day }: { personId: string; day: string 
             {logisticsLabel}
             <select className="campo w-full" required name="source">
               {catalog.sources.map((s) => (
-                <option key={s.id} value={s.kind + ":" + s.id}>
+                <option key={s.id} value={`${s.kind}:${s.id}`}>
                   {s.label}
                 </option>
               ))}

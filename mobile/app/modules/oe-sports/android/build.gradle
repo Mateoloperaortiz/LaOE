@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.oeeafit.sports'
+version = '1.0.0'
+
+android { namespace "com.oeeafit.sports" }
+
+dependencies {
+  def notifications = findProject(':expo-notifications')
+  if (notifications != null) implementation notifications
+  else {
+    def manifest = new File(rootDir, '../node_modules/expo-notifications/package.json')
+    def versionName = new groovy.json.JsonSlurper().parse(manifest).version
+    implementation "host.exp.exponent:expo.modules.notifications:${versionName}"
+  }
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+  implementation 'androidx.core:core-ktx:1.17.0'
+}

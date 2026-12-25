@@ -33,11 +33,12 @@ test("«Hoy» pide el carnet, Ajustes lo guarda normalizado y el pendiente desap
   const enlace = pendientes.getByRole("link", { name: carnet, exact: true });
   await expect(enlace).toBeVisible();
   await enlace.click();
-  await expect(page).toHaveURL(/\/app\/ajustes#mis-datos$/);
+  await expect(page).toHaveURL(/\/app\/ajustes#cardUid$/);
 
   const contacto = page.getByRole("group", { name: t("T-1630") });
   const guardar = contacto.getByRole("button", { name: t("T-253"), exact: true });
   const campo = contacto.getByRole("textbox", { name: t("T-4100"), exact: true });
+  await expect(campo).toBeFocused();
   await campo.fill("zz");
   await guardar.click();
   await expect(page.getByText(t("T-4102")).first()).toBeVisible();

@@ -9,6 +9,7 @@ import { areaLabel } from "@/app/admin/comites/[slug]/_ui/Areas";
 import { INVENTORY_TABS } from "@/app/admin/inventario/_ui/tabs";
 import { END_REASONS, TABS, TIMELINE_FILTERS } from "@/app/admin/personas/[id]/_ui/etiquetas";
 import { TODO_KINDS } from "@/app/app/_ui/today-items";
+import { BOARDS, HREFS } from "@/app/app/gh-points/point-routes";
 import { STOP_STATES } from "@/app/app/permanencia/_ui/route-stops";
 import { SEMESTER_CARDS } from "@/app/app/semestre/semester-cards";
 import { boardApprovalStatus } from "@/db/enums";
@@ -48,6 +49,7 @@ import {
   requestStatusLabel,
 } from "@/modules/crm/domain/requests";
 import { EXCUSE_CAUSES, REQUEST_KINDS, REQUEST_STATUSES } from "@/modules/crm/domain/requests-pure";
+import { BRAND_STATUSES, BRAND_UPDATES } from "@/modules/crm/schema";
 import { approvalStatusLabel, riskLevelLabel } from "@/modules/finance/domain/approvals";
 import {
   APPROVAL_STATUSES,
@@ -57,6 +59,13 @@ import {
   RISK_LEVELS,
 } from "@/modules/finance/domain/budget-pure";
 import { budgetKindLabel, budgetStatusLabel } from "@/modules/finance/domain/budgets";
+import {
+  QUOTE_FEEDBACK,
+  QUOTE_REVIEWERS,
+  QUOTE_STATES,
+  SUPPLIER_ASPECTS,
+  SUPPLIER_EXPERIENCES,
+} from "@/modules/finance/domain/quote-rules";
 import { budgetApprovalCancellation, CONTRACT_FILE_SLOTS } from "@/modules/finance/schema";
 import { FIELD_TYPES } from "@/modules/forms/domain/pure";
 import { LOAN_PURPOSES } from "@/modules/inventory/domain/types";
@@ -91,6 +100,7 @@ import {
   occasionApproval,
   reconciliationStatus,
   rewardStatus,
+  sportScoreMode,
 } from "@/modules/participation/schema";
 import { SUDOKU_DIFFICULTIES } from "@/modules/participation/sudoku-engine";
 import { statusLabel as memberStatusLabel, stageLabel } from "@/modules/people/admin";
@@ -929,6 +939,18 @@ export const PAIRS: readonly LabelPair[] = [
     canonical: rewardStatus.enumValues,
   },
   {
+    code: "T-5563",
+    order: "BRAND_STATUSES",
+    positions: { PENDING: 0, IN_PROGRESS: 1, DELIVERED: 2, CONFIRMED: 3 },
+    canonical: BRAND_STATUSES,
+  },
+  {
+    code: "T-5564",
+    order: "BRAND_UPDATES",
+    positions: { NOTE: 0, START: 1, DELIVER: 2, CONFIRM: 3, REQUEST_CHANGES: 4 },
+    canonical: BRAND_UPDATES,
+  },
+  {
     code: "T-5046",
     order: "DESK_SECTIONS",
     positions: {
@@ -988,6 +1010,36 @@ export const PAIRS: readonly LabelPair[] = [
       ORDINARY: 8,
     },
     canonical: AVAL_KINDS,
+  },
+  {
+    code: "T-5663",
+    order: "QUOTE_STATES",
+    positions: { PENDING: 0, CHANGES: 1, REVIEWED: 2 },
+    canonical: QUOTE_STATES,
+  },
+  {
+    code: "T-5664",
+    order: "QUOTE_REVIEWERS",
+    positions: { CAF: 0, VP_FINANCE: 1 },
+    canonical: QUOTE_REVIEWERS,
+  },
+  {
+    code: "T-5665",
+    order: "QUOTE_FEEDBACK",
+    positions: { REVIEWED: 0, CHANGES: 1 },
+    canonical: QUOTE_FEEDBACK,
+  },
+  {
+    code: "T-5666",
+    order: "SUPPLIER_ASPECTS",
+    positions: { DELIVERY: 0, QUALITY: 1, SERVICE: 2, VALUE: 3 },
+    canonical: SUPPLIER_ASPECTS,
+  },
+  {
+    code: "T-5667",
+    order: "SUPPLIER_EXPERIENCES",
+    positions: { RECOMMEND: 0, CAUTION: 1, NEUTRAL: 2 },
+    canonical: SUPPLIER_EXPERIENCES,
   },
   {
     code: "T-5172",
@@ -1172,6 +1224,12 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     label: LABELS.area,
   },
   {
+    code: "T-5251",
+    order: "sportScoreMode.enumValues",
+    positions: { points: 0, sets: 1 },
+    canonical: sportScoreMode.enumValues,
+  },
+  {
     code: "T-567",
     order: "APPROVAL_MODES",
     positions: { AUTO: 0, MANUAL: 1 },
@@ -1256,6 +1314,12 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     copies: ["src/app/admin/macroeventos/[slug]/page.tsx"],
   },
   {
+    code: "T-083",
+    order: "BOARDS",
+    positions: { nuevos: 0, veteranos: 1, comites: 2 },
+    canonical: BOARDS,
+  },
+  {
     code: "T-2402",
     order: "HREFS",
     positions: {
@@ -1264,7 +1328,7 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
       "/app/gh-points/boosters": 2,
       "/app/gh-points/coleccion": 3,
     },
-    copies: ["src/app/app/gh-points/_ui/PointsNav.tsx"],
+    canonical: HREFS,
   },
   {
     code: "T-2448",
@@ -1590,7 +1654,15 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       file: "src/app/app/gh-points/_ui/PointsNav.tsx",
       order: "HREFS",
       code: "T-2402",
-      own: true,
+      own: false,
+    },
+    { file: "src/app/api/mobile/_lib/rewards.ts", order: "HREFS", code: "T-2402", own: false },
+    { file: "src/app/api/mobile/_lib/rewards.ts", order: "BOARDS", code: "T-083", own: false },
+    {
+      file: "src/app/app/gh-points/page.tsx",
+      order: "BOARDS",
+      code: "T-083",
+      own: false,
     },
     {
       file: "src/app/admin/macroeventos/[slug]/page.tsx",

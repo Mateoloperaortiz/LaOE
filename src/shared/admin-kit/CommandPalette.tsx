@@ -6,6 +6,7 @@ import { t } from "@/shared/copy/client";
 import { stripAccents } from "@/shared/lib/accents";
 import { preservePageScroll } from "@/shared/lib/navigation-scroll";
 import { AppLink } from "@/shared/ui/AppLink";
+import { SearchIcon } from "@/shared/ui/icons/SearchIcon";
 
 export interface PaletteResult {
   type: string;
@@ -140,8 +141,9 @@ export function CommandPalette({ endpoint, labels, destinations = [] }: Props) {
         aria-label={labels.open}
         aria-haspopup="dialog"
       >
-        {t("T-1405")}
-        <kbd className="hidden text-xs text-tinta-suave lg:inline">⌘K</kbd>
+        <SearchIcon size={18} className="md:hidden" />
+        <span className="max-md:sr-only">{t("T-1405")}</span>
+        <kbd className="hidden text-xs text-titulo lg:inline">⌘K</kbd>
       </button>
       <dialog
         ref={dialog}

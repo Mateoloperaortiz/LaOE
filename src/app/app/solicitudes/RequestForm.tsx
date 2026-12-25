@@ -173,6 +173,9 @@ export function RequestForm({
   );
   const blocked = pending || Boolean(state.success);
   const fieldErrors = state.fieldErrors ?? {};
+  const occasion = occasions.find((item) => item.id === values.occasionId);
+  // Si el plazo venció con el formulario abierto, el servidor permite volver a intentar.
+  const late = occasion && (occasion.late || state.lateOccasionId === occasion.id);
   const [gallery, contact] = tList("T-888");
 
   useEffect(() => {
@@ -193,7 +196,7 @@ export function RequestForm({
     <section
       id={kind.toLowerCase()}
       aria-labelledby="request-title"
-      className="member-request-form flex max-w-3xl flex-col gap-5 rounded-2xl border border-borde bg-fondo p-4 sm:p-6"
+      className="member-request-form flex min-w-0 flex-col gap-5 rounded-2xl border border-borde bg-fondo p-4 sm:p-6"
     >
       <header className="flex flex-col gap-3">
         <Link
@@ -253,7 +256,7 @@ export function RequestForm({
         <fieldset disabled={blocked || existingPending} className="flex min-w-0 flex-col gap-5">
           <input type="hidden" name="kind" value={kind} />
           {kind === "EXCUSE" ? (
-            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <div className="grid min-w-0 gap-4">
               <div className="flex min-w-0 flex-col gap-2">
                 <label htmlFor="excuse-occasion" className="text-sm font-semibold">
                   {ocasionLabel}
@@ -263,22 +266,54 @@ export function RequestForm({
                   name="occasionId"
                   required
                   value={values.occasionId}
-                  onChange={(event) => setValues({ ...values, occasionId: event.target.value })}
+                  onChange={(event) =>
+                    setValues({ ...values, occasionId: event.target.value, lateSubmission: false })
+                  }
                   aria-invalid={Boolean(fieldErrors.occasionId)}
-                  aria-describedby={fieldErrors.occasionId ? "excuse-occasion-error" : undefined}
+                  aria-describedby={
+                    fieldErrors.occasionId
+                      ? "excuse-occasion-error excuse-details"
+                      : "excuse-details"
+                  }
                   className={inputClass}
                 >
-                  <option value="">—</option>
+                  <option value="">{t("T-5311")}</option>
                   {occasions.map((option) => (
                     <option key={option.id} value={option.id}>
-                      {option.label}
+                      {option.optionLabel}
                     </option>
                   ))}
                 </select>
+                <div id="excuse-details" aria-live="polite" aria-atomic="true">
+                  {occasion ? (
+                    <div className="flex flex-col gap-1 rounded-control bg-relleno p-3 text-sm">
+                      <span className="font-semibold">{occasion.label}</span>
+                      <span>{t("T-5306", { fecha: occasion.deadline })}</span>
+                      {late ? <strong>{t("T-2338")}</strong> : null}
+                    </div>
+                  ) : null}
+                </div>
                 {occasions.length === 0 ? (
                   <p className="text-sm text-tinta-suave">{t("T-2224")}</p>
                 ) : null}
                 <FieldError id="excuse-occasion-error" message={fieldErrors.occasionId} />
+                {late ? (
+                  <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      name="lateSubmission"
+                      aria-invalid={
+                        state.lateOccasionId === values.occasionId && !values.lateSubmission
+                      }
+                      required
+                      checked={values.lateSubmission}
+                      onChange={(event) =>
+                        setValues({ ...values, lateSubmission: event.target.checked })
+                      }
+                    />
+                    <span>{t("T-2336")}</span>
+                  </label>
+                ) : null}
               </div>
               <div className="flex min-w-0 flex-col gap-2">
                 <label htmlFor="excuse-cause" className="text-sm font-semibold">
@@ -303,17 +338,6 @@ export function RequestForm({
                 </select>
                 <FieldError id="excuse-cause-error" message={fieldErrors.cause} />
               </div>
-              <label className="flex items-start gap-2 text-sm sm:col-span-2">
-                <input
-                  type="checkbox"
-                  name="lateSubmission"
-                  checked={values.lateSubmission}
-                  onChange={(event) =>
-                    setValues({ ...values, lateSubmission: event.target.checked })
-                  }
-                />
-                {t("T-2336")}
-              </label>
             </div>
           ) : null}
           {kind === "TRANSFER" ? (

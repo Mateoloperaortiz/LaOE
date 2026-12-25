@@ -63,8 +63,8 @@ export function AvailabilityEditor({
         <h2 id={`${id}-title`}>{title}</h2>
         <p className={styles.meta}>{t("T-4605")}</p>
       </div>
-      <p className={styles.meta}>{t("T-4623")}</p>
       <ActionForm
+        className={styles.editor}
         action={action}
         onSubmit={(event) => {
           const submitter = (event.nativeEvent as SubmitEvent).submitter;
@@ -80,15 +80,6 @@ export function AvailabilityEditor({
         {pollId ? <input type="hidden" name="pollId" value={pollId} /> : null}
         <input type="hidden" name="revision" value={state.revision} />
         <input type="hidden" name="slots" value={JSON.stringify(selected)} />
-        <SlotGrid
-          days={days}
-          startMinute={startMinute}
-          endMinute={endMinute}
-          label={title}
-          selected={selected}
-          onChange={setSelected}
-          disabled={pending || closed}
-        />
         {!closed ? (
           <details className={styles.range}>
             <summary>{t("T-4655")}</summary>
@@ -156,6 +147,17 @@ export function AvailabilityEditor({
         ) : (
           <p className={styles.meta}>{t("T-4637")}</p>
         )}
+        {!closed ? <p className={styles.meta}>{t("T-4623")}</p> : null}
+        <SlotGrid
+          days={days}
+          daySelection={{ day: rangeDay, setDay: setRangeDay }}
+          startMinute={startMinute}
+          endMinute={endMinute}
+          label={title}
+          selected={selected}
+          onChange={setSelected}
+          disabled={pending || closed}
+        />
         <div className={styles.toolbar}>
           {!closed ? (
             <button

@@ -1,3 +1,5 @@
+import type { RiskLevel } from "@/modules/finance";
+
 // Las piezas puras de la Mesa (ADR-159 regla 3, tramo O2): los grupos en su orden, a dónde lleva cada
 // elemento y cuántos pendientes suma. Lo que se lee de la base vive en `desk.ts`.
 
@@ -26,6 +28,7 @@ export interface DeskItem {
   detail: string | null;
   href: string;
   date: DeskDate | null;
+  risk?: RiskLevel | null;
 }
 
 export interface DeskSection {

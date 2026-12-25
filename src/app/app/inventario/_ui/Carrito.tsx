@@ -14,7 +14,8 @@ type Source = {
   events: { id: string; title: string; eventOn: string }[];
 };
 
-const fieldClass = "campo min-h-11 w-full";
+const fieldClass = "campo min-h-11 w-full min-w-0 max-w-full";
+const selectClass = `${fieldClass} truncate`;
 
 function Reservar({ count }: { count: number }) {
   const { pending } = useFormStatus();
@@ -67,8 +68,8 @@ export function Carrito({
       <input type="hidden" name="requestKey" value={requestKey} />
       <input type="hidden" name="startsAt" value={startsAt} />
       <input type="hidden" name="endsAt" value={endsAt} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="flex min-w-0 flex-col gap-1">
           <span className="font-semibold">{t("T-4315")}</span>
           <select
             name="source"
@@ -84,7 +85,7 @@ export function Carrito({
                   : "COMMITTEE_EVENT",
               );
             }}
-            className={fieldClass}
+            className={selectClass}
           >
             {sources.map((entry) => (
               <option key={entry.value} value={entry.value}>
@@ -93,11 +94,11 @@ export function Carrito({
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex min-w-0 flex-col gap-1">
           <span className="font-semibold">{labels[6]}</span>
           <select
             name="purpose"
-            className={fieldClass}
+            className={selectClass}
             value={purpose}
             onChange={(e) => {
               setPurpose(e.target.value);
@@ -118,7 +119,7 @@ export function Carrito({
         <label>
           {labels[7]}
           <select
-            className={fieldClass}
+            className={selectClass}
             name="eventApprovalId"
             required
             value={selectedEvent}
@@ -161,7 +162,7 @@ export function Carrito({
           </p>
         </>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-2" key={event?.id ?? purpose}>
+        <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2" key={event?.id ?? purpose}>
           <label>
             {labels[8]}
             <input

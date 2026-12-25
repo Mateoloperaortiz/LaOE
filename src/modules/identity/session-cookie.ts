@@ -1,6 +1,7 @@
 import "server-only";
 import { getEnv } from "@/env";
 import { SESSION_COOKIE } from "./cookie";
+import { signOut } from "./domain/session";
 
 // Único sitio que escribe y borra la cookie de sesión (ADR-127 regla 6). Este archivo no es
 // `"use server"` a propósito: ahí toda función exportada queda como server action, y escribir la
@@ -48,8 +49,15 @@ export async function writeSessionCookie(input: SessionCookieInput): Promise<voi
   });
 }
 
-/** Borra la cookie al cerrar sesión. No sale del módulo: su único llamador es la salida de `actions.ts`. */
-export async function deleteSessionCookie(): Promise<void> {
+/** Revoca la sesión que trae este dispositivo y borra su cookie, también cuando ya venció. */
+export async function closeCurrentSession(device: {
+  pushEndpoint: string | null;
+  ip: string | null;
+}): Promise<void> {
   const store = await cookieStore();
+  const token = store.get(SESSION_COOKIE)?.value;
+  if (token) {
+    await signOut(token, device);
+  }
   store.delete(SESSION_COOKIE);
 }

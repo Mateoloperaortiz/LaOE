@@ -1,32 +1,12 @@
-import { type Browser, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { listCreativeApprovals } from "@/modules/comms";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
 import { prepareBoardScenarios } from "../review/board-scenarios";
+import { signIn } from "./board-sign-in";
 import { test } from "./fixtures";
-
-type Scenarios = Awaited<ReturnType<typeof prepareBoardScenarios>>;
-
-async function signIn(
-  browser: Browser,
-  session: Scenarios,
-  role: Scenarios["accounts"][number]["key"],
-  destination: string,
-) {
-  const account = session.accounts.find((row) => row.key === role);
-  if (!account) throw new Error(`Falta la cuenta de ensayo ${role}`);
-  const page = await (
-    await browser.newContext({ storageState: { cookies: [], origins: [] } })
-  ).newPage();
-  await page.goto(`/ingresar?next=${encodeURIComponent(destination)}`);
-  await page.getByLabel(t("T-042")).fill(account.email);
-  await page.getByLabel(t("T-2094"), { exact: true }).fill(account.password);
-  await page.getByRole("button", { name: t("T-2095"), exact: true }).click();
-  await expect(page).toHaveURL((url) => url.pathname === new URL(destination, url).pathname);
-  return page;
-}
 
 test("Mercadeo, su VP y el CCM llevan una pieza del ensayo desde la solicitud hasta la observación", async ({
   browser,
@@ -145,6 +125,10 @@ test("el préstamo del ensayo pasa de la Mesa a Logística y el CML recibe una d
   await approval.getByRole("button", { name: tList("T-5086")[0], exact: true }).click();
   await expect(vp).toHaveURL(/guardado=1/);
   const logistics = await signIn(browser, session, "logistics", "/app/inventario");
+  await logistics.setViewportSize({ width: 375, height: 812 });
+  expect(await logistics.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+    true,
+  );
   await logistics.getByRole("button", { name: tList("T-5189")[16], exact: true }).click();
   await expect(logistics.getByRole("region", { name: t("T-4405") })).toContainText(
     "2 × Extensiones de ensayo",
@@ -232,4 +216,76 @@ test("dos solicitudes de ensayo para la misma sala conservan la ocupación y amb
   await expect(logistics.locator("article").filter({ hasText: first })).toContainText(
     tList("T-5157")[1],
   );
+});
+
+test("la VP registra un taller y un acuerdo para Mercadeo del macroevento, visibles solo para su titular", async ({
+  browser,
+}) => {
+  test.slow();
+  const session = await prepareBoardScenarios();
+  const vp = await signIn(browser, session, "communications", "/app/mercadeo");
+  const macro = vp.locator("#formacion details").filter({ hasText: "Mercadeo de INVENTIVA" });
+  await macro.locator("summary").click();
+  const workshop = macro.locator("form").filter({ has: vp.locator("select[name=workshop]") });
+  const today = await workshop.locator("[name=day]").getAttribute("max");
+  if (!today) throw new Error("Falta la fecha del ensayo");
+  await workshop.locator("[name=day]").fill(today);
+  await workshop.getByRole("button").click();
+  await expect(macro.locator("summary")).toContainText(t("T-5864", { n: 1 }));
+  const meeting = macro.locator("form").filter({ has: vp.locator("textarea") });
+  await meeting.locator("[name=day]").fill(today);
+  const agreement = "Revisaremos la diagramación del afiche";
+  await meeting.locator("textarea").fill(agreement);
+  await meeting.getByRole("button").click();
+  await expect(macro.getByText(agreement, { exact: true })).toBeVisible();
+  const director = await signIn(browser, session, "macroMarketing", "/app/mercadeo");
+  await director.setViewportSize({ width: 375, height: 812 });
+  await expect(director.getByText(agreement, { exact: true })).toBeVisible();
+  await expect(director.locator("#formacion form")).toHaveCount(0);
+  await expect(director.locator("#formacion details")).toHaveCount(1);
+  const other = await signIn(browser, session, "ccm", "/app/mercadeo");
+  await expect(other.locator("#formacion")).not.toContainText(agreement);
+});
+
+test("Mercadeo entrega lo pactado y RP confirma desde el celular, sin exponerlo a otro miembro", async ({
+  browser,
+}) => {
+  test.slow();
+  const session = await prepareBoardScenarios();
+  const marketing = await signIn(browser, session, "marketing", "/app/yo");
+  await marketing.getByRole("link", { name: t("T-5561"), exact: true }).click();
+  const [create, , save] = tList("T-5565");
+  const [, start, deliver, confirm] = tList("T-5569");
+  await marketing.getByRole("link", { name: create, exact: true }).click();
+  const signed = marketing.locator("[name=signedOn]");
+  const today = await signed.getAttribute("max");
+  if (!today) throw new Error("Falta la fecha de firma");
+  const title = "Historia del encuentro";
+  for (const [name, value] of Object.entries({
+    brand: "Aliado de ensayo",
+    agreementRef: "Acuerdo 12",
+    signedOn: today,
+    title,
+    channel: "Instagram",
+    dueOn: addDays(today, 3),
+    requirements: "Incluir el logo en el cierre.",
+  })) {
+    await marketing.locator(`[name="${name}"]`).fill(value);
+  }
+  await marketing.getByRole("button", { name: save, exact: true }).click();
+  await marketing.getByRole("button", { name: start, exact: true }).click();
+  await marketing.locator("[name=evidenceUrl]").fill("https://marca.example/cierre");
+  await marketing.getByRole("button", { name: deliver, exact: true }).click();
+  await expect(marketing.getByRole("link", { name: tList("T-5569")[11] })).toBeVisible();
+  const rp = await signIn(browser, session, "relations", "/app/marcas");
+  await rp.setViewportSize({ width: 375, height: 812 });
+  await rp.getByRole("link").filter({ hasText: title }).click();
+  await rp.getByRole("button", { name: confirm, exact: true }).click();
+  await expect(rp.getByText(tList("T-5563")[3], { exact: true }).first()).toBeVisible();
+  await marketing.reload();
+  await expect(marketing.getByText(tList("T-5563")[3], { exact: true }).first()).toBeVisible();
+  const outside = await signIn(browser, session, "member", "/app/yo");
+  await expect(outside.locator('a[href="/app/marcas"]')).toHaveCount(0);
+  await outside.goto(rp.url());
+  await expect(outside.locator("body")).not.toContainText(title);
 });

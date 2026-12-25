@@ -15,6 +15,7 @@ export async function GET(
     return new Response(null, { status: 404, headers });
   const roles = await adminAreaRoles(actor);
   const url = await contractFileUrl(id, field, {
+    personId: actor.personId,
     all:
       roles.isAdmin ||
       roles.boardSeats.some((s) => s.seat === "PRESIDENT" || s.seat === "VP_FINANCE"),

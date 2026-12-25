@@ -7,10 +7,12 @@ const { findModuleCycle } = require("./scripts/ci/module-cycle.mjs");
 // quedan fuera (regla schema-solo-importa-schema).
 const MODULE_DEPS = {
   availability: ["people", "permanence", "terms"],
-  comms: ["content", "participation", "people", "permanence", "system", "terms"],
+  comms: ["content", "events", "participation", "people", "permanence", "system", "terms"],
   competition: ["events", "forms", "people"],
   content: [],
   crm: [
+    "comms",
+    "finance",
     "content",
     "events",
     "forms",
@@ -22,7 +24,7 @@ const MODULE_DEPS = {
     "terms",
   ],
   events: ["content"],
-  finance: ["people", "terms"],
+  finance: ["events", "identity", "people", "permanence", "terms"],
   forms: ["events", "people", "system"],
   identity: ["comms", "people"],
   inventory: ["finance", "people", "permanence", "system", "terms"],

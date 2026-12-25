@@ -1,10 +1,11 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type Actor, type Executor, enqueueEvent, runCommand } from "@/db/tx";
 import { creativeUploadExpires } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import { createAnnouncement, isCreativeOnBoard, publishAnnouncement } from "@/modules/content";
+import { listEditionRefs } from "@/modules/events";
 import {
   type BoardDecision,
   boardApprovalLabel,
@@ -13,6 +14,7 @@ import {
   notifyApproval,
   readBoardDecision,
   requireApprovalAuthority,
+  requireEditionOfficer,
   seatDeciders,
 } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
@@ -43,17 +45,33 @@ export const creativeRequestSchema = z.object({
   file: submittedReviewFile,
 });
 
-const uploadPrefix = (committeeId: string, owner: string, id: string, digest: string) =>
-  `creatives/incoming/${committeeId}/${owner}/${id}/${digest}`;
+// ADR-223. El comité conserva sus claves históricas. El prefijo de una edición
+// es distinto incluso cuando el identificador coincide con el de un comité.
+type Origin = string | { editionId: string };
+
+function source(origin: Origin) {
+  if (typeof origin === "string") {
+    if (!origin) throw new DomainError(t("T-032"));
+    return { committeeId: origin, editionId: null, prefix: origin };
+  }
+  if (!origin.editionId) throw new DomainError(t("T-032"));
+  return { committeeId: null, editionId: origin.editionId, prefix: `edition${origin.editionId}` };
+}
+
+const uploadPrefix = (prefix: string, owner: string, id: string, digest: string) =>
+  `creatives/incoming/${prefix}/${owner}/${id}/${digest}`;
 const archiveKey = (id: string, digest: string) => `creatives/files/${id}/${digest}`;
 
 export async function prepareCreativeUpload(
   owner: string,
-  committeeId: string,
+  origin: Origin,
   raw: z.input<typeof reviewUpload>,
+  now = new Date(),
 ) {
+  const { editionId, prefix } = source(origin);
+  if (editionId) await requireEditionOfficer(owner, editionId, "MERCADEO", getDb(), now);
   const { id, digest, byteSize } = reviewUpload.parse(raw);
-  const signed = await signReviewUpload(uploadPrefix(committeeId, owner, id, digest), byteSize);
+  const signed = await signReviewUpload(uploadPrefix(prefix, owner, id, digest), byteSize);
   await enqueueEvent(
     getDb(),
     eventOf(creativeUploadExpires, { key: signed.key }),
@@ -64,12 +82,13 @@ export async function prepareCreativeUpload(
 
 export async function requestCreativeAs(
   actor: Actor,
-  committeeId: string,
+  origin: Origin,
   raw: z.input<typeof creativeRequestSchema>,
   now = new Date(),
 ) {
   const owner = actor.personId;
-  if (!owner || !committeeId) throw new DomainError(t("T-032"));
+  if (!owner) throw new DomainError(t("T-032"));
+  const { committeeId, editionId, prefix } = source(origin);
   const {
     id,
     title,
@@ -78,13 +97,23 @@ export async function requestCreativeAs(
     file,
     marketingAssignmentId,
   } = creativeRequestSchema.parse(raw);
+  if (
+    editionId &&
+    (marketingAssignmentId ||
+      !rawChannel ||
+      /[\p{Cc}]/u.test(rawChannel) ||
+      rawChannel.toLocaleLowerCase("es") === tList("T-5181")[0].toLocaleLowerCase("es"))
+  ) {
+    throw new DomainError(t("T-5905"));
+  }
   const channel = marketingAssignmentId ? tList("T-5186")[1] : rawChannel;
-  if (!ownsReviewUpload(uploadPrefix(committeeId, owner, id, file.digest), file.key))
+  if (!ownsReviewUpload(uploadPrefix(prefix, owner, id, file.digest), file.key))
     throw new DomainError(t("T-5180"));
   let archived: string | null = null;
   const result = await runCommand(actor, async (ctx) => {
     // Dos reintentos de la misma solicitud comparten la copia archivada y la notificación.
     await lockCreative(ctx.tx, id);
+    if (editionId) await requireEditionOfficer(owner, editionId, "MERCADEO", ctx.tx, now);
     const [existing] = await ctx.tx
       .select()
       .from(creativeApproval)
@@ -92,6 +121,7 @@ export async function requestCreativeAs(
     if (existing) {
       if (
         existing.committeeId !== committeeId ||
+        existing.editionId !== editionId ||
         existing.requestedById !== owner ||
         existing.title !== title ||
         existing.marketingAssignmentId !== (marketingAssignmentId ?? null) ||
@@ -104,9 +134,10 @@ export async function requestCreativeAs(
       return { id };
     }
     const key = archiveKey(id, file.digest);
-    const attribution = marketingAssignmentId
-      ? await marketingAttribution(committeeId, marketingAssignmentId, now, ctx.tx)
-      : {};
+    const attribution =
+      committeeId && marketingAssignmentId
+        ? await marketingAttribution(committeeId, marketingAssignmentId, now, ctx.tx)
+        : {};
     const values = {
       ...attribution,
       channelVerified: true,
@@ -115,6 +146,7 @@ export async function requestCreativeAs(
       caption,
       channel,
       committeeId,
+      editionId,
       fileName: file.name,
       digest: file.digest,
       requestedById: owner,
@@ -171,9 +203,28 @@ async function discardArchived(id: string, key: string) {
 export async function creativeFileUrl(
   id: string,
   access: { all: boolean; committees: string[]; readableCommittees: string[]; personId?: string },
+  now = new Date(),
 ) {
   const [row] = await getDb().select().from(creativeApproval).where(eq(creativeApproval.id, id));
   if (!row) return null;
+  if (row.editionId) {
+    if (!access.all) {
+      try {
+        await requireEditionOfficer(
+          access.personId ?? null,
+          row.editionId,
+          "MERCADEO",
+          getDb(),
+          now,
+        );
+      } catch (error) {
+        if (error instanceof DomainError) return null;
+        throw error;
+      }
+    }
+    return presignRead(archiveKey(id, row.digest), 300, row.fileName);
+  }
+  if (!row.committeeId) return null;
   const reviewer =
     access.all ||
     access.committees.includes(row.committeeId) ||
@@ -193,18 +244,22 @@ export async function creativeFileUrl(
   return presignRead(archiveKey(id, row.digest), 300, row.fileName);
 }
 
-export function publishCreativeAs(actor: Actor, committeeId: string, id: string, now = new Date()) {
+export function publishCreativeAs(actor: Actor, origin: Origin, id: string, now = new Date()) {
   return runCommand(actor, async (ctx) => {
     if (!actor.personId) throw new DomainError(t("T-032"));
+    const { committeeId, editionId } = source(origin);
+    if (editionId) await requireEditionOfficer(actor.personId, editionId, "MERCADEO", ctx.tx, now);
     const [row] = await ctx.tx
       .select()
       .from(creativeApproval)
-      .where(and(eq(creativeApproval.id, id), eq(creativeApproval.committeeId, committeeId)))
+      .where(eq(creativeApproval.id, id))
       .for("update");
-    if (!row) throw new DomainError(t("T-032"));
+    if (!row || row.committeeId !== committeeId || row.editionId !== editionId)
+      throw new DomainError(t("T-032"));
     if (row.status !== "APPROVED") throw new DomainError(t("T-5183"));
     if (row.publishedAt) return;
     if (row.channel === null) {
+      if (!committeeId) throw new DomainError(t("T-5905"));
       const post = await createAnnouncement(
         ctx,
         { title: row.title, body: row.caption, audience: "MEMBERS", committeeId, pinned: false },
@@ -218,28 +273,39 @@ export function publishCreativeAs(actor: Actor, committeeId: string, id: string,
       action: "creative.published",
       entityType: "creative_approval",
       entityId: id,
-      after: { ...publication, channel: row.channel },
+      after: { ...publication, channel: row.channel, committeeId, editionId },
     });
     if (row.marketingAssignmentId) await notifyPublishedForMentoring(ctx, id);
   });
 }
 
 export async function listCreativeApprovals(
-  filter: { committeeId: string } | { pendingOnly: boolean },
+  filter:
+    | { committeeId: string }
+    | { pendingOnly: boolean }
+    | { editionId: string; personId: string },
+  now = new Date(),
 ) {
+  if ("editionId" in filter)
+    await requireEditionOfficer(filter.personId, filter.editionId, "MERCADEO", getDb(), now);
   const where =
-    "committeeId" in filter
-      ? eq(creativeApproval.committeeId, filter.committeeId)
-      : filter.pendingOnly
-        ? eq(creativeApproval.status, "PENDING")
-        : undefined;
+    "editionId" in filter
+      ? eq(creativeApproval.editionId, filter.editionId)
+      : "committeeId" in filter
+        ? eq(creativeApproval.committeeId, filter.committeeId)
+        : filter.pendingOnly
+          ? eq(creativeApproval.status, "PENDING")
+          : undefined;
   const rows = await getDb()
     .select()
     .from(creativeApproval)
     .where(where)
     .orderBy(desc(creativeApproval.requestedAt), desc(creativeApproval.id));
-  const [committees, people] = await Promise.all([
-    listCommitteesByIds([...new Set(rows.map((row) => row.committeeId))]),
+  const [committees, editions, people] = await Promise.all([
+    listCommitteesByIds([
+      ...new Set(rows.flatMap((row) => (row.committeeId ? [row.committeeId] : []))),
+    ]),
+    listEditionRefs([...new Set(rows.flatMap((row) => (row.editionId ? [row.editionId] : [])))]),
     getPeopleByIds([
       ...new Set(
         rows
@@ -249,9 +315,15 @@ export async function listCreativeApprovals(
     ]),
   ]);
   const names = new Map(committees.map((c) => [c.id, c.name]));
+  // La Mesa y la columna común de Avales muestran el origen del expediente.
+  const originNames = new Map(
+    [...editions].map(([id, edition]) => [id, `${edition.eventName} · ${edition.name}`]),
+  );
   return rows.map((row) => ({
     ...row,
-    committeeName: names.get(row.committeeId) ?? "",
+    committeeName: row.committeeId
+      ? (names.get(row.committeeId) ?? "")
+      : (originNames.get(row.editionId ?? "") ?? ""),
     requestedByName: people.get(row.requestedById ?? "")?.fullName,
     decidedByName: people.get(row.decidedById ?? "")?.fullName,
     publishedByName: people.get(row.publishedById ?? "")?.fullName,
@@ -285,13 +357,17 @@ export function decideCreativeAs(actor: Actor, id: string, raw: BoardDecision, n
       after: decision,
     });
     if (row.requestedById) {
-      const [committee] = await listCommitteesByIds([row.committeeId]);
+      const [committee] = row.committeeId ? await listCommitteesByIds([row.committeeId]) : [];
       await notifyApproval(ctx, [row.requestedById], {
         title: tList("T-5179")[1],
         body: [row.title, boardApprovalLabel(decision.status), input.note]
           .filter(Boolean)
           .join(" · "),
-        url: committee ? `/admin/comites/${committee.slug}?area=comunicacion` : "/admin",
+        url: row.editionId
+          ? `/app/macroeventos/${row.editionId}/piezas#${row.id}`
+          : committee
+            ? `/admin/comites/${committee.slug}?area=comunicacion`
+            : "/admin",
         dedupeKey: `pieza-decidida:${id}`,
       });
     }

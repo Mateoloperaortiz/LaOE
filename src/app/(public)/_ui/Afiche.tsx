@@ -8,7 +8,7 @@ type AficheProps = {
   tamano?: "portada" | "pagina";
   eyebrow?: ReactNode;
   bajada?: ReactNode;
-  /** El lado gráfico: una imagen ya publicada o un panel con un elemento de la marca. */
+  /** Al lado del titular: imagen publicada, elemento de la marca o herramienta del directorio. */
   visual?: ReactNode;
   className?: string;
   children?: ReactNode;
@@ -83,7 +83,10 @@ type PanelProps = {
 export function PanelGrafico({ elemento = "asterisco", children }: PanelProps) {
   return (
     <div className="portal-panel">
-      <Elemento tipo={elemento} className="portal-panel-elemento" />
+      <div className="portal-panel-arte">
+        <Elemento tipo={elemento} className="portal-panel-elemento" />
+        <Elemento tipo="destello" className="portal-panel-destello" />
+      </div>
       <span className="portal-panel-barras" aria-hidden="true">
         <span />
         <span />

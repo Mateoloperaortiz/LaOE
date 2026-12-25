@@ -196,7 +196,7 @@ export {
   POINT_ENTRY_KINDS,
   type PointEntryKind,
 } from "./domain/ledger-pure";
-export { buildLiveSnapshot, checkInLink } from "./domain/live";
+export { buildLiveData, buildLiveSnapshot, checkInLink } from "./domain/live";
 export { type GamificationSettings, loadGamificationSettings } from "./domain/member-context";
 export {
   ASSEMBLY_KINDS,
@@ -249,6 +249,15 @@ export {
 } from "./domain/schedule-conflicts";
 export { listCommitteeScores, listOccasionScores } from "./domain/scores";
 export { semesterSummaryFor } from "./domain/semester-summary";
+export {
+  changeSportMatchAs,
+  getSportMatch,
+  getSportMatchDelivery,
+  listSportMatches,
+  listSportWidgetFixtures,
+  SportMatchError,
+  sportMatchCommand,
+} from "./domain/sport-matches";
 export {
   abandonSudokuAs,
   finishSudokuAs,

@@ -83,7 +83,7 @@ import {
 } from "./domain/occasions";
 import { type Board, peopleBoards } from "./domain/rankings";
 import type { GamerRankingMetric } from "./gamer-types";
-import { occasionApproval } from "./schema";
+import { occasionApproval, sportScoreMode } from "./schema";
 
 // Recurso del admin para las ocasiones (ADR-017, ADR-035): listado con filtros y acciones Abrir y
 // Cerrar; la consola y el modo anfitrión son pantallas a medida.
@@ -225,6 +225,12 @@ async function filters(): Promise<FilterDefinition[]> {
   ];
 }
 
+const scoreModeLabels = tLabels("T-5251", sportScoreMode.enumValues);
+export const sportScoreModeOptions = sportScoreMode.enumValues.map((value) => ({
+  value,
+  label: scoreModeLabels[value],
+}));
+
 async function fields(): Promise<FieldDefinition[]> {
   const [committees, editions, surveys] = await Promise.all([
     listCommitteesForSelection(),
@@ -237,6 +243,14 @@ async function fields(): Promise<FieldDefinition[]> {
     { name: "kind", label: label(1), type: "select", required: true, options: kindOptions },
     { name: "assemblyKind", label: label(2), type: "select", options: assemblyOptions },
     { name: "category", label: label(3), type: "select", required: true, options: categoryOptions },
+    { name: "sport", label: tList("T-5250")[0], type: "text", help: t("T-5257") },
+    { name: "opponent", label: tList("T-5250")[1], type: "text" },
+    {
+      name: "scoreMode",
+      label: tList("T-5250")[2],
+      type: "select",
+      options: sportScoreModeOptions,
+    },
     { name: "newMembersOnly", label: label(4), type: "checkbox" },
     {
       name: "description",
@@ -341,6 +355,9 @@ export const occasionsResource: ResourceDefinition<OccasionListRow, OccasionInpu
     kind: row.kind,
     assemblyKind: row.assemblyKind ?? "",
     category: row.category,
+    sport: row.sport ?? "",
+    opponent: row.opponent ?? "",
+    scoreMode: row.scoreMode,
     newMembersOnly: row.newMembersOnly ? "on" : "",
     description: row.description,
     location: row.location,
@@ -356,7 +373,13 @@ export const occasionsResource: ResourceDefinition<OccasionListRow, OccasionInpu
     surveyFormId: row.surveyFormId ?? "",
   }),
   create: (actor, input) => createOccasionAs(actor, input),
-  update: (actor, id, input) => updateOccasionAs(actor, id, input),
+  update: (actor, id, input) =>
+    updateOccasionAs(actor, id, {
+      ...input,
+      sport: input.sport ?? "",
+      opponent: input.opponent ?? "",
+      scoreMode: input.scoreMode ?? "points",
+    }),
   rowActions: [
     { key: "open", label: abrir, applies: (row) => row.status === "DRAFT" },
     { key: "close", label: cerrar, applies: (row) => row.status === "OPEN" },

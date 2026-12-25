@@ -44,6 +44,7 @@ export async function archiveReviewFile(
   destination: string,
   expectedDigest: string,
   invalid: string,
+  format?: "pdf",
 ) {
   const info = await headObject(source);
   if (!info?.byteSize || info.byteSize > REVIEW_FILE_MAX_BYTES || info.contentType !== binary)
@@ -51,6 +52,7 @@ export async function archiveReviewFile(
   const bytes = await getObject(source);
   if (
     bytes.byteLength !== info.byteSize ||
+    (format === "pdf" && Buffer.from(bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") ||
     createHash("sha256").update(bytes).digest("hex") !== expectedDigest
   )
     throw new DomainError(invalid);

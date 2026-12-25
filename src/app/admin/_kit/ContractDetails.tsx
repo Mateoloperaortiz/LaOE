@@ -12,12 +12,12 @@ export function ContractDetails({
   const labels = tLabels("T-5172", CONTRACT_FILE_SLOTS);
   const [, , supplier, amount] = tList("T-5171");
   return (
-    <div className="grid gap-2 text-sm">
+    <div className="grid min-w-0 gap-2 text-sm wrap-anywhere">
       <p>
         {supplier} · {row.supplier} · {amount} · {formatExactMoney(row.amount)}
       </p>
       <p>
-        {row.committeeName} · {row.requestedByName ?? "—"} · {formatDateTime(row.requestedAt)}
+        {row.scopeName} · {row.requestedByName ?? "—"} · {formatDateTime(row.requestedAt)}
       </p>
       <ul className="grid gap-1">
         {CONTRACT_FILE_SLOTS.map((slot) => (

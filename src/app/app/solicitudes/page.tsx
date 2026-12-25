@@ -1,23 +1,15 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
-import { EXCUSE_CAUSES, excuseDeadline, listRequestsByPerson } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
-import {
-  canRequestExcuse,
-  listCheckInsForPerson,
-  listOccasionsForTerm,
-} from "@/modules/participation";
-import { getMembershipRef, getMyMembership, listCommitteesForSelection } from "@/modules/people";
-import { getPrivacyPolicyState } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
-import { getCurrentTerm } from "@/modules/terms";
 import { Insignia } from "@/shared/brand";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { ArrowUpRightIcon } from "@/shared/ui/icons/ArrowUpRightIcon";
+import { ChevronRightIcon } from "@/shared/ui/icons/ChevronRightIcon";
 import { Vacio } from "../_ui/Vacio";
 import { requestTypes } from "./form-state";
+import { requestOptions } from "./options";
 import { RequestForm, RequestResult, WithdrawRequest } from "./RequestForm";
 
 export const metadata: Metadata = { title: t("T-138") };
@@ -29,49 +21,8 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
   const search: Search = await searchParams;
   const selected = requestTypes[single(search.tipo)];
   const error = single(search.error);
-  const [requests, membership, mine, committees, policy, term] = await Promise.all([
-    listRequestsByPerson(actor.personId),
-    getMembershipRef(actor.personId),
-    getMyMembership(actor.personId),
-    listCommitteesForSelection(),
-    getPrivacyPolicyState(),
-    getCurrentTerm(),
-  ]);
-  // Ocasiones que todavía se pueden excusar (ADR-060 regla 5): del término, no canceladas, sin
-  // asistencia ni excusa registrada, dentro del plazo de tres días hábiles y hasta 45 días adelante.
-  const now = new Date();
-  const horizon = new Date(now.getTime() + 45 * 86_400_000);
-  const [termOccasions, myCheckIns] =
-    selected === "EXCUSE" && term
-      ? await Promise.all([
-          listOccasionsForTerm(term.id, ["OPEN", "CLOSED"]),
-          listCheckInsForPerson(actor.personId),
-        ])
-      : [[], []];
-  const covered = new Set(
-    myCheckIns.filter((row) => !canRequestExcuse(row)).map((row) => row.occasionId),
-  );
-  const submittedExcuses = new Set(
-    requests
-      .filter(
-        (row) => row.kind === "EXCUSE" && (row.status === "PENDING" || row.status === "APPROVED"),
-      )
-      .map((row) => row.occasionId),
-  );
-  const occasionOptions = termOccasions
-    .filter(
-      (row) => !covered.has(row.id) && !submittedExcuses.has(row.id) && row.startsAt <= horizon,
-    )
-    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
-    .map((row) => ({
-      id: row.id,
-      label: `${formatDateTime(row.startsAt)} · ${row.title}${excuseDeadline(row.startsAt) < now ? ` · ${t("T-2338")}` : ""}`,
-    }));
-  const causeLabels = tLabels("T-2215", EXCUSE_CAUSES);
-  const causeOptions = EXCUSE_CAUSES.map((code) => ({
-    code,
-    label: causeLabels[code] ?? code,
-  }));
+  const { requests, membership, mine, committees, policy, occasionOptions, causeOptions } =
+    await requestOptions(actor.personId, selected);
   const kinds = tList("T-139");
   const kindLabels = tList("T-894");
   const isActive = membership?.status === "ACTIVE";
@@ -91,6 +42,13 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
     return `/app/solicitudes${query.size ? `?${query}` : ""}${section ? `#${section}` : ""}`;
   }
   const options = [
+    {
+      type: "excusa",
+      kind: "EXCUSE",
+      title: kinds[3] ?? "",
+      label: kindLabels[3] ?? "",
+      explanation: t("T-2221"),
+    },
     {
       type: "licencia",
       kind: "LEAVE",
@@ -112,13 +70,6 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
       label: kindLabels[1] ?? "",
       explanation: t("T-143"),
     },
-    {
-      type: "excusa",
-      kind: "EXCUSE",
-      title: kinds[3] ?? "",
-      label: kindLabels[3] ?? "",
-      explanation: t("T-2221"),
-    },
   ] as const;
   const activeOption = options.find((option) => option.kind === selected);
   const initialOccasionId = occasionOptions.some((item) => item.id === single(search.ocasion))
@@ -126,10 +77,12 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
     : "";
 
   return (
-    <div className="flex min-w-0 flex-col gap-8">
-      <header className="flex flex-col gap-3">
+    <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-10">
+      <header className="flex flex-col gap-2 lg:col-span-2">
         <h1 className="text-display-lg">{t("T-138")}</h1>
-        <p className="max-w-prose text-base">{t("T-874")}</p>
+        {!activeOption && isActive ? (
+          <p className="max-w-prose text-tinta-secundaria">{t("T-874")}</p>
+        ) : null}
         {single(search.enviada) === "1" ? <RequestResult message={t("T-140")} /> : null}
         {single(search.retirada) === "1" ? <RequestResult message={t("T-879")} /> : null}
         {error ? (
@@ -173,24 +126,23 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
             <h2 id="new-request" className="text-2xl">
               {t("T-1580")}
             </h2>
-            <p className="text-sm text-tinta-suave">{t("T-1581")}</p>
           </div>
-          <ul className="grid list-none gap-3 p-0 md:grid-cols-2 xl:grid-cols-4">
+          <ul className="member-row-list list-none rounded-tarjeta bg-superficie p-1 sombra-flota">
             {options.map((option) => (
               <li key={option.type} className="min-w-0">
                 <Link
                   href={href({ tipo: option.type })}
-                  className="flex h-full min-h-28 flex-col justify-between gap-4 rounded-2xl border border-borde bg-fondo p-4 transition-colors hover:border-titulo focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-titulo"
+                  className="flex min-h-14 items-center justify-between gap-3 rounded-control px-4 py-3 text-titulo no-underline hover:bg-relleno"
                 >
-                  <span className="flex items-start justify-between gap-3 text-base font-semibold">
-                    <span>{option.title}</span>
-                    <ArrowUpRightIcon />
+                  <span className="flex flex-col gap-1">
+                    <span className="font-semibold">{option.title}</span>
+                    {option.kind !== "EXCUSE" && pending.has(option.kind) ? (
+                      <span className="text-sm text-tinta-suave">
+                        {t("T-891", { tipo: option.label })}
+                      </span>
+                    ) : null}
                   </span>
-                  {option.kind !== "EXCUSE" && pending.has(option.kind) ? (
-                    <span className="text-sm text-tinta-suave">
-                      {t("T-891", { tipo: option.label })}
-                    </span>
-                  ) : null}
+                  <ChevronRightIcon size={18} className="shrink-0 text-tinta-secundaria" />
                 </Link>
               </li>
             ))}
@@ -199,7 +151,7 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
       )}
 
       <section id="solicitudes" aria-labelledby="mis-solicitudes" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-borde pt-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="mis-solicitudes" className="text-2xl">
             {t("T-877")}
           </h2>

@@ -1,22 +1,33 @@
 import { createId } from "@paralleldrive/cuid2";
 import { single } from "@/app/_lib/search";
-import { creativeMentoringFor } from "@/modules/comms";
+import { communicationsTrainingFor, creativeMentoringFor } from "@/modules/comms";
 import { requireActor } from "@/modules/identity";
 import { tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { leaveFeedbackAction } from "./actions";
+import { Training } from "./Training";
 
 export default async function MarketingPage({ searchParams }: PageProps<"/app/mercadeo">) {
   const actor = await requireActor("/app/mercadeo");
-  const { pieces, canComment } = await creativeMentoringFor(actor.personId);
+  const [{ pieces, canComment }, training] = await Promise.all([
+    creativeMentoringFor(actor.personId),
+    communicationsTrainingFor(actor.personId),
+  ]);
   const query = await searchParams;
   const [title, , , observations, submit, empty] = tList("T-5186");
   const [position, prompt, saved] = tList("T-5188");
   return (
     <div className="grid gap-5">
-      <h1>{title}</h1>
+      <h1 className="titulo-pantalla">{title}</h1>
       {single(query.error) && <p role="alert">{single(query.error)}</p>}
       {single(query.guardado) && <output>{saved}</output>}
+      {training && (
+        <Training
+          data={training}
+          focus={single(query.persona)}
+          saved={single(query.formacion) === "1"}
+        />
+      )}
       {!pieces.length && <p>{empty}</p>}
       {pieces.map((piece) => (
         <article

@@ -1,6 +1,8 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gt, lte, ne } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Executor, runCommand } from "@/db/tx";
+import { getEnv } from "@/env";
 import { releaseSubscriptionOnSignOut } from "@/modules/comms";
 import { canParticipate, getMemberSummary } from "@/modules/people";
 import { permission, session } from "../schema";
@@ -152,8 +154,15 @@ export async function listSessionsFor(
     .orderBy(desc(session.lastSeenAt));
 }
 
-export async function listPermissionsFor(personId: string): Promise<ActorPermission[]> {
-  return getDb()
+export function closeOtherSessions(actor: Actor): Promise<number> {
+  return destroySessionsFor(getDb(), actor.personId, actor.sessionId);
+}
+
+export async function listPermissionsFor(
+  personId: string,
+  exec: Executor = getDb(),
+): Promise<ActorPermission[]> {
+  return exec
     .select({ code: permission.code, committeeId: permission.committeeId })
     .from(permission)
     .where(eq(permission.personId, personId));
@@ -165,17 +174,8 @@ export async function resolveActor(token: string, now = new Date()): Promise<Act
   if (!record) {
     return null;
   }
-  const member = await getMemberSummary(record.personId);
-  if (!member?.access) {
-    return null;
-  }
-  // Cambiar estado o correo estampa la marca en la misma transacción; las sesiones anteriores no valen (ADR-034).
-  if (
-    member.sessionsRevokedAt &&
-    record.createdAt.getTime() <= member.sessionsRevokedAt.getTime()
-  ) {
-    return null;
-  }
+  const member = await currentSessionMember(record);
+  if (!member?.access) return null;
   // Las concesiones se conservan; solo producen capacidades operativas mientras participa.
   const permissions = canParticipate(member.membershipStatus)
     ? await listPermissionsFor(record.personId)
@@ -194,4 +194,43 @@ export async function resolveActor(token: string, now = new Date()): Promise<Act
     sessionRemembered: record.remembered,
     isAdmin: permissions.some((item) => item.code === "ADMIN"),
   };
+}
+
+async function currentSessionMember(record: Pick<SessionRecord, "personId" | "createdAt">) {
+  const member = await getMemberSummary(record.personId);
+  if (!member?.access) {
+    return null;
+  }
+  // Cambiar estado o correo estampa la marca en la misma transacción; las sesiones anteriores no valen (ADR-034).
+  if (
+    member.sessionsRevokedAt &&
+    record.createdAt.getTime() <= member.sessionsRevokedAt.getTime()
+  ) {
+    return null;
+  }
+  return member;
+}
+
+/** Una credencial con alcance de calendario deportivo. El id no es la cookie de sesión. */
+export function sportWidgetToken(sessionId: string): string {
+  const mac = createHmac("sha256", getEnv().SESSION_SECRET)
+    .update(`mi-oe:sport-widget:fixtures:v1:${sessionId}`)
+    .digest("base64url");
+  return `${sessionId}.${mac}`;
+}
+
+export async function resolveSportWidgetMember(
+  token: string,
+  now = new Date(),
+): Promise<string | null> {
+  const parts = /^([a-z0-9]{24})\.([A-Za-z0-9_-]{43})$/.exec(token);
+  const sessionId = parts?.[1];
+  if (!sessionId || token.length !== 68) return null;
+  if (!timingSafeEqual(Buffer.from(token), Buffer.from(sportWidgetToken(sessionId)))) return null;
+  const [record] = await getDb()
+    .select({ personId: session.personId, createdAt: session.createdAt })
+    .from(session)
+    .where(and(eq(session.id, sessionId), gt(session.expiresAt, now)));
+  const member = record && (await currentSessionMember(record));
+  return member?.access === "MEMBER" ? member.personId : null;
 }

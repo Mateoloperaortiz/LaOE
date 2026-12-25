@@ -6,7 +6,11 @@ export {
   listAliases,
   resolveAlias,
 } from "./domain/aliases";
-export { listEntityAuditFacts, redactAuditEntries } from "./domain/audit";
+export {
+  getLatestVersionedAuditFact,
+  listEntityAuditFacts,
+  redactAuditEntries,
+} from "./domain/audit";
 export {
   type ConfigKey,
   type ConfigValue,

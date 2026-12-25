@@ -1,5 +1,10 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  fieldOperationActions,
+  resolveFieldOperationScreen,
+} from "@/app/api/mobile/_lib/field-operations";
+import { inventoryScreen } from "@/app/api/mobile/_lib/logistics-inventory";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { inventoryIncidentReferred } from "@/domain-events/inventory";
@@ -41,6 +46,7 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
+import { mobileActorFixture } from "../factories/mobile-actor";
 import { firstThenSecond, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -101,6 +107,39 @@ afterEach(() => vi.useRealTimers());
 afterAll(closeDb);
 
 describe("inventario y préstamos de la OE", () => {
+  it("en móvil, solo el operador vigente abre la entrega y recibe la ubicación de la reserva", async () => {
+    const f = await fixture();
+    const item = await createQuantity(f.vp);
+    const reservation = await reserveFromApprovedList(actor(f.director), {
+      ...f.ref,
+      ...interval,
+      lines: [{ itemId: item.id, quantity: 3 }],
+    });
+    const url = new URL("https://mi-oe.test/admin/inventario/entregas?reserva=" + reservation.id);
+    const director = mobileActorFixture(f.director, { isAdmin: true });
+    expect(await resolveFieldOperationScreen(director, url)).toBeNull();
+    expect(
+      await resolveFieldOperationScreen(
+        mobileActorFixture(f.cml, { membershipStatus: "ON_LEAVE" }),
+        url,
+      ),
+    ).toBeNull();
+    expect(
+      (await resolveFieldOperationScreen(mobileActorFixture(f.cml), url))?.delivery,
+    ).toMatchObject({
+      id: reservation.id,
+      scope: f.cml,
+      status: "CONFIRMED",
+      items: [{ name: "Cables sintéticos", place: "Bodega sintética · Caja A", quantity: 3 }],
+    });
+    await expect(
+      fieldOperationActions["delivery.incident"]?.run(director, {
+        reservationId: reservation.id,
+        note: "Incidente de prueba",
+      }),
+    ).rejects.toThrow(t("T-412"));
+  });
+
   it("la VP administra y CML opera, sin conceder esas facultades a otro director", async () => {
     const f = await fixture();
     expect(await getInventoryContext(f.vp)).toMatchObject({ canManage: true, canOperate: true });
@@ -322,6 +361,17 @@ describe("inventario y préstamos de la OE", () => {
       outstanding: 2,
       returned: 3,
     });
+    const ownUrl = new URL("https://mi-oe.test/app/inventario?devoluciones=1");
+    const returnedScreen = await inventoryScreen(mobileActorFixture(f.delegate), ownUrl);
+    expect(returnedScreen?.sections[0]?.rows).toEqual([
+      expect.objectContaining({
+        id: r.id,
+        loanReminder: { personId: f.delegate, endsAt: new Date(interval.endsAt).toISOString() },
+      }),
+    ]);
+    expect((await inventoryScreen(mobileActorFixture(f.cml), ownUrl))?.sections[0]?.rows).toEqual([
+      { id: "empty", title: t("T-5277") },
+    ]);
     const [during] = await getAvailability(interval);
     expect(during).toMatchObject({ available: 7, quarantined: 1, total: 10 });
     vi.setSystemTime(new Date("2026-10-31T12:00:00Z"));
@@ -356,6 +406,9 @@ describe("inventario y préstamos de la OE", () => {
       reason: "Pérdida revisada con el responsable",
     });
     expect(await reservationView(f.cml, r.id)).toMatchObject({ status: "RETURNED" });
+    expect(
+      (await inventoryScreen(mobileActorFixture(f.delegate), ownUrl))?.sections[0]?.rows,
+    ).toEqual([{ id: "empty", title: t("T-5277") }]);
     expect((await readCatalog())[0]).toMatchObject({ total: 8, quarantined: 1 });
     expect(await getDb().select().from(inventoryMovement)).toHaveLength(3);
     expect(await reservationView(f.cml, future.id)).toMatchObject({

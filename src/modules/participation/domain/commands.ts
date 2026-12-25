@@ -162,6 +162,11 @@ export async function hostCheckInAs(
     return await runCommand(actor, (ctx) => hostCheckIn(ctx, input, { membership, settings }));
   } catch (error) {
     if (error instanceof AlreadyCheckedIn) {
+      // Dos lectores pueden observar al mismo miembro antes del primer insert. Una vez
+      // resuelto el conflicto único, la nueva transacción encuentra el registro confirmado.
+      if (input.scan) {
+        return runCommand(actor, (ctx) => hostCheckIn(ctx, input, { membership, settings }));
+      }
       throw new DomainError(t("T-601", { nombre: input.personName }));
     }
     throw error;

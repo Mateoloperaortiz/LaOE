@@ -209,6 +209,8 @@ export async function finishGame2048As(
     return { ok: false, reason: "INVALID_INPUT" };
   }
   const { runId, moves } = parsed.data;
+  // Un tablero que se cierra sin mover no tiene evidencia de movimientos.
+  const recordedMoves = moves.length === 0 ? null : moves;
   const db = getDb();
   const [stored] = await db
     .select()
@@ -220,7 +222,7 @@ export async function finishGame2048As(
   }
   // Réplica antes de gastar CPU: el mismo envío devuelve lo guardado, otro contenido se rechaza.
   if (stored.finishRequestId === parsed.data.requestId) {
-    return stored.moves === moves
+    return stored.moves === recordedMoves
       ? { ok: true, run: runView(stored, new Date()) }
       : { ok: false, reason: "REQUEST_CONFLICT", run: runView(stored, new Date()) };
   }
@@ -251,7 +253,7 @@ export async function finishGame2048As(
       return { ok: false, reason: "NOT_FOUND" };
     }
     if (row.finishRequestId === parsed.data.requestId) {
-      return row.moves === moves
+      return row.moves === recordedMoves
         ? { ok: true, run: runView(row, now) }
         : { ok: false, reason: "REQUEST_CONFLICT", run: runView(row, now) };
     }
@@ -286,7 +288,7 @@ export async function finishGame2048As(
       .update(game2048Run)
       .set({
         status: "FINISHED",
-        moves,
+        moves: recordedMoves,
         moveCount: replay.moves,
         score: replay.score,
         maxTile: replay.maxTile,

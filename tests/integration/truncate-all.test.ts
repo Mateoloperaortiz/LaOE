@@ -48,7 +48,13 @@ const CAMPAIGNS_UNSEEDED = {
 const DIGITS = "123456789".repeat(9);
 const contractFile = { name: "ejemplo.pdf", digest: "0".repeat(64) };
 const CHECKED: Record<string, Record<string, string>> = {
+  edition_budget: { lines: `'[{"name":"Escenario","cents":100}]'` },
+  marketing_workshop: { year: "2026", attended_on: "'2026-10-10'", workshop: "1" },
+  brand_commitment: { agreement_ref: "'test'", free_rein: "true", status: "'PENDING'" },
+  brand_commitment_update: { kind: "'START'" },
+  gh_review_rubric: { kind: "'SANCTION'", revision: "1", criteria: `'["una regla"]'` },
   finance_contract: {
+    committee_id: "'x'",
     files: `'${JSON.stringify({ contract: contractFile, legal: contractFile, coordinator: contractFile })}'`,
   },
   appointment_election_record: { origin: "'ELECTED'" },
@@ -64,7 +70,7 @@ const CHECKED: Record<string, Record<string, string>> = {
     targets: `'[{"h":0,"s":50,"l":50},{"h":120,"s":50,"l":50},{"h":240,"s":50,"l":50}]'`,
   },
   committee_budget: { year: "2026" },
-  creative_approval: { digest: `'${"a".repeat(64)}'` },
+  creative_approval: { committee_id: "'x'", digest: `'${"a".repeat(64)}'` },
   competition_extra_jury_score: { scores: "'{5,5,5,5,5}'" },
   competition_point_entry: { result_id: "'x'" },
   competition_rotation: { planned_seconds: "60" },
@@ -83,6 +89,11 @@ const CHECKED: Record<string, Record<string, string>> = {
     end_minute: "30",
   },
   occasion: { public_id: "'0123456789'" },
+  push_subscription: {
+    endpoint: "'https://fcm.googleapis.com/fcm/send/relleno-sintetico'",
+    p256dh: "repeat('p', 32)",
+    auth: "repeat('a', 16)",
+  },
   presence_bonus: { streak_weeks: "2", points: "2" },
   panal_word: { word: "'PANAL'" },
   recognition: { committee_id: "'x'", month: "1" },

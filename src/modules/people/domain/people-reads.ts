@@ -27,11 +27,14 @@ export interface PersonRef {
   email: string;
 }
 
-export async function getPeopleByIds(ids: string[]): Promise<Map<string, PersonRef>> {
+export async function getPeopleByIds(
+  ids: string[],
+  exec: Executor = getDb(),
+): Promise<Map<string, PersonRef>> {
   if (ids.length === 0) {
     return new Map();
   }
-  const rows = await getDb()
+  const rows = await exec
     .select({ id: person.id, fullName: person.fullName, email: person.email })
     .from(person)
     .where(inArray(person.id, ids));
@@ -568,4 +571,33 @@ export async function listMailingRefs(personIds: string[]): Promise<Map<string, 
       },
     ]),
   );
+}
+
+/** Alcance de agenda de miembros con acceso vigente, también cuando no pertenecen a ningún comité. */
+export async function listMemberAgendaScopes(personIds: string[], exec: Executor = getDb()) {
+  if (!personIds.length) return [];
+  return exec
+    .select({
+      personId: membership.personId,
+      status: membership.status,
+      firstTermId: membership.firstTermId,
+      committeeId: committeeMembership.committeeId,
+      committeeTermId: committeeMembership.termId,
+    })
+    .from(membership)
+    .innerJoin(person, eq(person.id, membership.personId))
+    .leftJoin(
+      committeeMembership,
+      and(
+        eq(committeeMembership.personId, membership.personId),
+        isNull(committeeMembership.leftAt),
+      ),
+    )
+    .where(
+      and(
+        inArray(membership.personId, personIds),
+        inArray(membership.status, [...SIGN_IN_STATUSES]),
+        isNull(person.anonymizedAt),
+      ),
+    );
 }

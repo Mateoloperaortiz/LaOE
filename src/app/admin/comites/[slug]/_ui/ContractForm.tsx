@@ -7,12 +7,14 @@ import { Button } from "@/shared/ui/Button";
 import { uploadReviewFile } from "@/shared/ui/bucket-upload";
 import { Field, TextInput as Input } from "@/shared/ui/Field";
 import { UploadError, uploadErrorMessage } from "@/shared/ui/upload-error";
-import { submitContractAction } from "../actions";
 
 export function ContractForm({
   id: initialId,
   maxBytes,
-  slug,
+  uploadPath,
+  successPath,
+  submitAction,
+  pdfOnly = false,
   slots,
   fields,
   invalid,
@@ -20,7 +22,10 @@ export function ContractForm({
 }: {
   id: string;
   maxBytes: number;
-  slug: string;
+  uploadPath: string;
+  successPath: string;
+  submitAction: (raw: unknown) => Promise<{ error?: string }>;
+  pdfOnly?: boolean;
   slots: { slot: string; label: string }[];
   fields: readonly string[];
   invalid: string;
@@ -39,7 +44,13 @@ export function ContractForm({
     const data = new FormData(form);
     const selected = slots.map(({ slot }) => ({ slot, file: data.get(slot) }));
     if (
-      selected.some(({ file }) => !(file instanceof File) || !file.size || file.size > maxBytes)
+      selected.some(
+        ({ file }) =>
+          !(file instanceof File) ||
+          !file.size ||
+          file.size > maxBytes ||
+          (pdfOnly && !/\.pdf$/i.test(file.name)),
+      )
     ) {
       setError(invalid);
       return;
@@ -51,9 +62,9 @@ export function ContractForm({
       const files: Record<string, { name: string; digest: string; key: string }> = {};
       for (const { slot, file } of selected) {
         if (!(file instanceof File)) throw new UploadError(invalid);
-        files[slot] = await uploadReviewFile(file, `/api/contratos/subidas/${slug}`, { id, slot });
+        files[slot] = await uploadReviewFile(file, uploadPath, { id, slot });
       }
-      const response = await submitContractAction(slug, {
+      const response = await submitAction({
         id,
         title: data.get("title"),
         supplier: data.get("supplier"),
@@ -63,7 +74,7 @@ export function ContractForm({
       if (response.error) throw new UploadError(response.error);
       form.reset();
       setId(createId());
-      router.replace(`/admin/comites/${slug}?area=finanzas&guardado=contrato`, { scroll: false });
+      router.replace(successPath, { scroll: false });
       router.refresh();
     } catch (cause) {
       setError(uploadErrorMessage(cause, progress[1] ?? ""));
@@ -74,7 +85,7 @@ export function ContractForm({
   }
   return (
     <form method="post" onSubmit={submit}>
-      <fieldset disabled={loading} className="grid max-w-2xl gap-3">
+      <fieldset disabled={loading} className="grid min-w-0 max-w-2xl gap-3">
         <Field id={`objeto-${id}`} label={title}>
           <Input id={`objeto-${id}`} name="title" minLength={2} maxLength={200} required />
         </Field>
@@ -94,11 +105,22 @@ export function ContractForm({
         </Field>
         {slots.map(({ slot, label }) => (
           <Field key={slot} id={`${slot}-${id}`} label={label}>
-            <Input id={`${slot}-${id}`} type="file" name={slot} required />
+            <Input
+              id={`${slot}-${id}`}
+              type="file"
+              accept={pdfOnly ? ".pdf,application/pdf" : undefined}
+              name={slot}
+              required
+            />
           </Field>
         ))}
         {error && <p role="alert">{error}</p>}
-        <Button type="submit" disabled={loading} area="operacion" className="justify-self-start">
+        <Button
+          type="submit"
+          disabled={loading}
+          area={pdfOnly ? "mi-oe" : "operacion"}
+          className="justify-self-start"
+        >
           {loading ? progress[0] : send}
         </Button>
       </fieldset>

@@ -16,6 +16,7 @@ import { type CopyCode, t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { Vacio } from "../../_ui/Vacio";
+import { badgeCondition } from "../point-labels";
 import { markSeenAction, setFeaturedAction } from "./actions";
 
 // La colección del miembro (ADR-067 reglas 9 y 10): cada familia con sus tres niveles, el
@@ -38,13 +39,6 @@ const FAMILY_DESCRIPTION: Record<FactFamily, CopyCode> = {
   EXPLORADOR: "T-2476",
   RELAMPAGO: "T-2478",
   PALABRA_A_PALABRA: "T-2480",
-};
-
-const FAMILY_CONDITIONS: Record<FactFamily, CopyCode> = {
-  EN_PARCHE: "T-2475",
-  EXPLORADOR: "T-2477",
-  RELAMPAGO: "T-2479",
-  PALABRA_A_PALABRA: "T-2481",
 };
 
 /** El origen del logro con los textos de T-2576 según `sourceKind`. */
@@ -74,7 +68,6 @@ function LevelPiece({
   level: CollectionFamily["levels"][number];
   back: string;
 }) {
-  const conditions = tList(FAMILY_CONDITIONS[family.family]);
   const unlocked = level.achievement !== null && level.achievement.revokedAt === null;
   const revoked = level.achievement !== null && level.achievement.revokedAt !== null;
   const levelLabel = t("T-2482", { nivel: level.badge.level });
@@ -124,7 +117,7 @@ function LevelPiece({
         ) : (
           <p className="text-sm text-tinta-suave">
             {t("T-2484", {
-              condición: conditions[level.badge.level - 1] ?? "",
+              condición: badgeCondition(family.family, level.badge.level),
             })}
           </p>
         )}

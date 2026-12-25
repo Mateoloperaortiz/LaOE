@@ -10,6 +10,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
@@ -18,6 +19,7 @@ import { eventEdition } from "@/modules/events/schema";
 import { form } from "@/modules/forms/schema";
 import { committee, person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
+import type { SportScore } from "@/shared/sport-match";
 import type { HslColor } from "./color-types";
 import type { WordleLetterState } from "./wordle-types";
 
@@ -457,6 +459,9 @@ export const colorRun = pgTable(
 );
 
 // Momento con check-in: actividad, asamblea o sesión de una edición. `publicId` va en la URL y el QR.
+export const sportScoreMode = pgEnum("sport_score_mode", ["points", "sets"]);
+export const sportMatchStatus = pgEnum("sport_match_status", ["scheduled", "live", "final"]);
+
 export const occasion = pgTable(
   "occasion",
   {
@@ -468,6 +473,9 @@ export const occasion = pgTable(
     kind: occasionKind().notNull().default("ACTIVITY"),
     assemblyKind: assemblyKind(),
     category: occasionCategory().notNull().default("OTHER"),
+    sport: text(),
+    opponent: text(),
+    scoreMode: sportScoreMode().notNull().default("points"),
     newMembersOnly: boolean().notNull().default(false),
     title: text().notNull(),
     description: text().notNull().default(""), // Markdown
@@ -516,6 +524,36 @@ export const occasion = pgTable(
       sql`${t.kind} <> 'EDITION_SESSION' or ${t.editionId} is not null`,
     ),
   ],
+);
+
+// El registro de asistencia y la transmisión tienen ciclos independientes.
+export const sportMatchBoard = pgTable(
+  "sport_match_board",
+  {
+    matchId: text()
+      .primaryKey()
+      .references(() => occasion.id, { onDelete: "cascade" }),
+    reporterId: text().references(() => person.id, { onDelete: "set null" }),
+    status: sportMatchStatus().notNull().default("scheduled"),
+    score: jsonb().$type<SportScore>(),
+    version: integer().notNull().default(0),
+  },
+  (t) => [
+    check("sport_board_score_visible", sql`(${t.status} = 'scheduled') = (${t.score} is null)`),
+  ],
+);
+
+export const sportMatchFollower = pgTable(
+  "sport_match_follower",
+  {
+    matchId: text()
+      .notNull()
+      .references(() => occasion.id, { onDelete: "cascade" }),
+    personId: text()
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.matchId, t.personId] })],
 );
 
 // Registro de una persona en una ocasión; único por par. La IP queda en la auditoría (ADR-014).

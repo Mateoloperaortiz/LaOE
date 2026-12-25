@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { mentorshipsFor } from "@/modules/people";
@@ -18,7 +18,12 @@ import { truncateAll } from "./db";
 // Padrinos (ADR-185): a un nuevo del semestre, un veterano que participa o un egresado con acceso; uno
 // por nuevo, hasta tres por padrino, y cada uno ve al otro en Mi OE.
 
-beforeEach(truncateAll);
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-09-15T15:00:00Z"));
+  await truncateAll();
+});
+afterEach(() => vi.useRealTimers());
 afterAll(() => closeDb());
 
 const admin = { personId: null, ip: null };

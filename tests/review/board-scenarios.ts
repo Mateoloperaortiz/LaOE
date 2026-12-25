@@ -49,6 +49,11 @@ const roles = {
   communications: "VP de Comunicaciones",
   humanResources: "VP de Gestión Humana",
   finance: "VP Financiera",
+  publicRelations: "VP de Relaciones Públicas",
+  relations: "Dirección de Relaciones Públicas del comité",
+  macroFinance: "Finanzas de INVENTIVA",
+  macroMarketing: "Mercadeo de INVENTIVA",
+  caf: "Integrante del CAF",
   general: "Dirección General del comité",
   treasurer: "Dirección Financiera del comité",
   marketing: "Dirección de Mercadeo del comité",
@@ -79,7 +84,12 @@ async function reviewer(key: keyof typeof roles, previousTerm: string) {
   return { key, label, id, email, password };
 }
 
-async function workCommittee(termId: string, code: "CCM" | "CML", leader: string, member: string) {
+async function workCommittee(
+  termId: string,
+  code: "CCM" | "CML" | "CAF",
+  leader: string,
+  member: string,
+) {
   const [existing] = await getDb()
     .select({ id: workGroup.id })
     .from(workGroup)
@@ -122,6 +132,7 @@ export async function prepareBoardScenarios() {
     ["administrative", "VP_ADMIN"],
     ["communications", "VP_COMMUNICATIONS"],
     ["finance", "VP_FINANCE"],
+    ["publicRelations", "VP_PUBLIC_RELATIONS"],
     ["humanResources", "VP_GH"],
   ] as const) {
     await seedAppointment(who(key), termId, seat);
@@ -133,6 +144,7 @@ export async function prepareBoardScenarios() {
     ["general", "GENERAL"],
     ["treasurer", "FINANCIERO"],
     ["marketing", "MERCADEO"],
+    ["relations", "RELACIONES_PUBLICAS"],
     ["logistics", "LOGISTICA"],
     ["committeeHr", "GESTION_HUMANA"],
     ["member", "MIEMBRO"],
@@ -145,6 +157,7 @@ export async function prepareBoardScenarios() {
     .update(person)
     .set({ cardUid })
     .where(eq(person.id, who("logistics")));
+  await workCommittee(termId, "CAF", who("finance"), who("caf"));
   await workCommittee(termId, "CCM", who("communications"), who("ccm"));
   await workCommittee(termId, "CML", who("administrative"), who("cml"));
   const startDay = addDays(day, 1),
@@ -162,6 +175,10 @@ export async function prepareBoardScenarios() {
       `${name} de ensayo`,
       { startsAt: start, endsAt: end, publicationStatus: "PUBLISHED" },
     );
+    if (key === "inventiva")
+      await seedMacroeventDirector(who("macroFinance"), termId, edition, "FINANZAS");
+    if (key === "inventiva")
+      await seedMacroeventDirector(who("macroMarketing"), termId, edition, "MERCADEO");
     await seedMacroeventDirector(who(key), termId, edition, "GESTION_HUMANA");
     await seedOccasion(termId, {
       editionId: edition,

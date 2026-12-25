@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { excerpt, findPublicPage } from "@/modules/content";
-import { listAdmissionPipelineIds } from "@/modules/crm";
-import { findOpenProspectForm, findOpenPublicFormForPipelines } from "@/modules/forms";
+import { findOpenProspectForm } from "@/modules/forms";
 import { BarraTitulo, Elemento } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
+import { formatDate } from "@/shared/lib/dates";
 import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { Afiche } from "../_ui/Afiche";
 import { PaginaEditable } from "../_ui/PaginaEditable";
+import { findOpenAdmission } from "../_ui/PortalCierre";
 
 // Páginas fijas y editables del portal (La OE, Unirse, Privacidad y las que el admin cree después).
 // Las rutas estáticas (cartelera, eventos, comités) tienen prioridad sobre este segmento.
@@ -50,38 +52,44 @@ function ContactoOE() {
   );
 }
 
-// Unirse (ADR-037 regla 5): "Postulate" hacia el formulario público abierto ligado a un pipeline de
-// admisión; sin convocatoria, el texto solo invita a dejar el correo si hay formulario de prospecto.
-async function Unirse() {
-  const admision = await findOpenPublicFormForPipelines(await listAdmissionPipelineIds());
+// El estado y el siguiente paso se muestran juntos incluso sin cuerpo editorial (ADR-037).
+async function Unirse({ title }: { title: string }) {
+  const admision = await findOpenAdmission();
   const prospecto = admision ? null : await findOpenProspectForm();
+  const [abierta, cierre] = t("T-5034", {
+    fecha: admision?.closesAt ? formatDate(admision.closesAt) : "",
+  }).split(" · ");
+  const formulario = admision ?? prospecto;
   return (
-    <section aria-labelledby="postulate" className="flex flex-col gap-5">
-      <h2 id="postulate" className="sr-only">
-        {t("T-025")}
-      </h2>
-      {admision ? (
-        <Link href={`/f/${admision.slug}`} className="boton-calido self-start">
-          {t("T-027")}
+    <Afiche
+      variante="navy"
+      className="portal-join"
+      visual={<Elemento tipo="asterisco" className="portal-join-emblem" />}
+      titulo={title}
+      eyebrow={
+        <>
+          <span className="portal-afiche-etiqueta">{admision ? abierta : t("T-5550")}</span>
+          {admision?.closesAt ? <span>{cierre}</span> : null}
+        </>
+      }
+      bajada={admision ? null : t(prospecto ? "T-028" : "T-1548")}
+    >
+      <div className="portal-afiche-acciones">
+        {formulario ? (
+          <Link href={`/f/${formulario.slug}`} className="boton-calido">
+            {t(admision ? "T-027" : "T-868")}
+          </Link>
+        ) : null}
+        <Link href="/comites" className={formulario ? "boton-secundario" : "boton-calido"}>
+          {t("T-005")}
         </Link>
-      ) : (
-        <div className="flex max-w-2xl flex-col gap-4 rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito sm:flex-row sm:items-center sm:gap-6">
-          <Elemento tipo="destello" className="size-12 shrink-0 text-oe-orange" />
-          <div className="flex flex-col items-start gap-4">
-            <p className="text-lg">{t(prospecto ? "T-028" : "T-1548")}</p>
-            {prospecto ? (
-              <Link href={`/f/${prospecto.slug}`} className="boton-secundario shrink-0 self-start">
-                {t("T-868")}
-              </Link>
-            ) : (
-              <Link href="/eventos" className="boton-secundario">
-                {t("T-317")}
-              </Link>
-            )}
-          </div>
-        </div>
-      )}
-    </section>
+        {!formulario ? (
+          <Link href="/eventos" className="boton-secundario">
+            {t("T-317")}
+          </Link>
+        ) : null}
+      </div>
+    </Afiche>
   );
 }
 
@@ -91,10 +99,18 @@ export default async function PaginaPublica({ params }: PageProps<"/[slug]">) {
   if (!pagina) {
     notFound();
   }
-  return (
-    <PaginaEditable pagina={pagina}>
-      {slug === "la-oe" ? <ContactoOE /> : null}
-      {slug === "unirse" ? <Unirse /> : null}
-    </PaginaEditable>
-  );
+  if (slug === "unirse") {
+    return <PaginaEditable pagina={pagina} afiche={<Unirse title={pagina.title} />} />;
+  }
+  if (slug === "la-oe") {
+    return (
+      <PaginaEditable
+        pagina={pagina}
+        afiche={<Afiche variante="navy" titulo={pagina.title} bajada={t("T-5556")} />}
+      >
+        <ContactoOE />
+      </PaginaEditable>
+    );
+  }
+  return <PaginaEditable pagina={pagina} />;
 }

@@ -351,25 +351,28 @@ export interface MemberAnnouncement extends PublicAnnouncement {
 }
 
 /** La cartelera de Mi OE: anuncios publicados para el público o solo para miembros. */
-export const listMemberAnnouncements = cache(async (limit = 12): Promise<MemberAnnouncement[]> => {
-  const rows = await getDb()
-    .select({ ...publicColumns, audience: announcement.audience })
-    .from(announcement)
-    .where(
-      and(
-        inArray(announcement.audience, ["PUBLIC", "MEMBERS"]),
-        lte(announcement.publishedAt, new Date()),
-        // Los anuncios de un comité viven solo en su cartelera interna (ADR-036).
-        isNull(announcement.committeeId),
-      ),
-    )
-    .orderBy(desc(announcement.pinned), desc(announcement.publishedAt))
-    .limit(limit);
-  return rows.map((row) => ({
-    ...asPublic(row),
-    audience: row.audience === "MEMBERS" ? "MEMBERS" : "PUBLIC",
-  }));
-});
+export const listMemberAnnouncements = cache(
+  async (limit = 12, offset = 0): Promise<MemberAnnouncement[]> => {
+    const rows = await getDb()
+      .select({ ...publicColumns, audience: announcement.audience })
+      .from(announcement)
+      .where(
+        and(
+          inArray(announcement.audience, ["PUBLIC", "MEMBERS"]),
+          lte(announcement.publishedAt, new Date()),
+          // Los anuncios de un comité viven solo en su cartelera interna (ADR-036).
+          isNull(announcement.committeeId),
+        ),
+      )
+      .orderBy(desc(announcement.pinned), desc(announcement.publishedAt), desc(announcement.id))
+      .limit(limit)
+      .offset(offset);
+    return rows.map((row) => ({
+      ...asPublic(row),
+      audience: row.audience === "MEMBERS" ? "MEMBERS" : "PUBLIC",
+    }));
+  },
+);
 
 /** Un anuncio de miembros o de comité ya publicado, para su página en Mi OE (ADR-038 regla 6). */
 export const getMemberAnnouncement = cache(

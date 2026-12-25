@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
+  <application>
+    <receiver android:name=".SportsWidget" android:exported="false"
+      android:label="@string/sports_widget_name">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/sports_widget"/>
+    </receiver>
+    <!-- The subclass delegates non-match notifications and token refresh to Expo. -->
+    <service android:name=".SportsMessagingService" android:exported="false">
+      <intent-filter android:priority="1"><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter>
+    </service>
+  </application>
+</manifest>

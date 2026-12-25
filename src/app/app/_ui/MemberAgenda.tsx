@@ -62,7 +62,15 @@ export async function MemberAgenda({
   selected?: string;
   participationAllowed?: boolean;
 }) {
-  if (!items.length) return <Vacio texto={t("T-1681")} />;
+  if (!items.length)
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <Vacio texto={t("T-1681")} />
+        <Link className="boton-secundario" href="/app/cartelera">
+          {t("T-5307")}
+        </Link>
+      </div>
+    );
   const now = new Date();
   return (
     <ul className="member-agenda-list">

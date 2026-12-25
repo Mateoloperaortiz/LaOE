@@ -3,6 +3,7 @@ import type { RequestKind } from "@/modules/crm";
 export interface RequestActionState {
   error?: string;
   fieldErrors?: Record<string, string>;
+  lateOccasionId?: string;
   success?: boolean;
 }
 
@@ -12,6 +13,9 @@ export interface CommitteeOption {
 }
 
 export interface OccasionOption {
+  deadline: string;
+  optionLabel: string;
+  late: boolean;
   id: string;
   label: string;
 }

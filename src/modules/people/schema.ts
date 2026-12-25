@@ -486,6 +486,21 @@ export const sanctionKind = pgEnum("sanction_kind", [
  */
 export const sanctionStatus = pgEnum("sanction_status", ["PENDING", "APPROVED", "REJECTED"]);
 
+// ADR-221. Rúbrica compartida por tipo de aval. Los datos de la revisión de cada caso son efímeros.
+export const ghReviewRubric = pgTable(
+  "gh_review_rubric",
+  {
+    kind: text().$type<"SANCTION" | "CANDIDACY">().primaryKey(),
+    revision: integer().notNull(),
+    criteria: jsonb().$type<string[]>().notNull(),
+  },
+  (t) => [
+    check("gh_review_rubric_kind", sql`${t.kind} in ('SANCTION', 'CANDIDACY')`),
+    check("gh_review_rubric_revision", sql`${t.revision} > 0`),
+    check("gh_review_rubric_size", sql`jsonb_array_length(${t.criteria}) between 1 and 12`),
+  ],
+);
+
 export const sanction = pgTable(
   "sanction",
   {

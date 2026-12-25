@@ -1,0 +1,1 @@
+CREATE VIEW "public"."native_push_validity" AS (select "push_subscription"."id", "session"."expires_at" from "push_subscription" inner join "session" on ("session"."id" = "push_subscription"."native_session_id" and "session"."person_id" = "push_subscription"."person_id"));

@@ -74,3 +74,8 @@ export const campaignStart = defineEvent(
   "campaign.start",
   z.object({ campaignId: z.string().min(1), actorId: z.string().nullable() }),
 );
+
+export const sportSurfaceRegistered = defineEvent(
+  "comms.sport-surface-registered",
+  z.object({ matchId: z.string().min(1), deviceId: z.string().min(1) }),
+);

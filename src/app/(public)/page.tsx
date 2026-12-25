@@ -7,11 +7,12 @@ import {
   listPublishedEvents,
 } from "@/modules/events";
 import { listPublishedCommittees } from "@/modules/people";
-import { BarraTitulo, Cartel, Elemento, feedVariant, SelloOE } from "@/shared/brand";
+import { BarraTitulo, Cartel, Elemento, feedVariant } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateRange } from "@/shared/lib/dates";
 import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
 import { AnuncioCartel } from "./_ui/AnuncioCartel";
 import { EventoTarjeta } from "./_ui/EventoTarjeta";
 import { portadaMomento } from "./_ui/momento";
@@ -71,7 +72,12 @@ export default async function HomePage() {
           data-variante="amarillo"
         >
           <div className="portal-afiche-inner">
-            <p>{t("T-022")}</p>
+            <div className="portal-franja-titulo">
+              <p>{t("T-5552")}</p>
+              <Link href="/comites">
+                {t("T-5557")} <ArrowRightIcon />
+              </Link>
+            </div>
             <ul>
               {comites.map((comite) => (
                 <li key={comite.slug}>
@@ -160,7 +166,8 @@ export default async function HomePage() {
             <span id="macroeventos">{t("T-006")}</span>
           </BarraTitulo>
           <p className="max-w-prose text-lg">{t("T-014")}</p>
-          <ul className="grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-4">
+          {eventos.length === 0 ? <p>{t("T-5560")}</p> : null}
+          <ul className="portal-events grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-4">
             {eventos.map((evento, index) => (
               <li key={evento.id}>
                 <EventoTarjeta
@@ -182,12 +189,9 @@ export default async function HomePage() {
             <span id="cartelera">{t("T-007")}</span>
           </BarraTitulo>
           {anuncios.length === 0 ? (
-            <div className="flex flex-col items-start gap-6 rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-8 textura-granito sm:flex-row sm:items-center sm:gap-10">
-              <Elemento tipo="asterisco" className="size-24 shrink-0 text-oe-navy" />
-              <div className="flex flex-col gap-4">
-                <p className="text-lg">{t("T-009")}</p>
-                <SelloOE tamano="sm" />
-              </div>
+            <div className="portal-sin-anuncios">
+              <Elemento tipo="asterisco" className="size-12 shrink-0 text-titulo" />
+              <p>{t("T-302")}</p>
             </div>
           ) : (
             <>
@@ -205,7 +209,13 @@ export default async function HomePage() {
           )}
         </section>
       </div>
-      <PortalCierre admision={admision} lema={momento.tipo === "convocatoria"} />
+      <PortalCierre
+        admision={admision}
+        lema={momento.tipo === "convocatoria"}
+        {...(momento.tipo === "evento" && proximo
+          ? { evento: `/eventos/${proximo.event.slug}/${proximo.slug}` }
+          : {})}
+      />
     </>
   );
 }

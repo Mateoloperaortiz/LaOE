@@ -1,3 +1,4 @@
+import { sendNativePush } from "@/shared/adapters/native-push";
 import {
   buildPushPayload,
   isPushConfigured,
@@ -5,6 +6,7 @@ import {
   type PushPayload,
   sendPush,
 } from "@/shared/adapters/pusher";
+import { t, tList } from "@/shared/copy";
 import { logger } from "@/shared/log";
 import { recordInbox } from "./inbox";
 import { findRecordedMessage, listAlreadyNotified } from "./messages";
@@ -16,8 +18,11 @@ import {
   shouldDeliver,
 } from "./pure";
 import { lockPushNotification, reservePushDeliveries, sendPushDelivery } from "./push-deliveries";
-import { isKnownPushEndpoint } from "./push-endpoint-pure";
-import { listSubscriptionsForPeople, type SubscriptionRecord } from "./subscriptions";
+import {
+  canAddressDevice,
+  listSubscriptionsForPeople,
+  type SubscriptionRecord,
+} from "./subscriptions";
 import { unlessAnonymized } from "./unless-anonymized";
 
 // Entrega del bus de notificaciones (ADR-038 regla 2): descarta a quienes ya recibieron esa clave,
@@ -49,14 +54,17 @@ function resolveProvider(): PushProvider {
   if (isPushConfigured()) {
     return {
       name: "webpush",
-      send: (subscription, payload) =>
-        sendPush(
+      send: (subscription, payload) => {
+        if (!subscription.p256dh || !subscription.auth)
+          throw new Error("Suscripción web incompleta");
+        return sendPush(
           {
             endpoint: subscription.endpoint,
             keys: { p256dh: subscription.p256dh, auth: subscription.auth },
           },
           payload,
-        ),
+        );
+      },
     };
   }
   return {
@@ -131,7 +139,7 @@ export async function deliverNotification(raw: unknown, now = new Date()): Promi
   const [already, preferences, subscriptions] = await Promise.all([
     listAlreadyNotified(personIds, request.dedupeKey),
     listPreferencesFor(personIds),
-    listSubscriptionsForPeople(personIds),
+    listSubscriptionsForPeople(personIds, now),
   ]);
   const provider = resolveProvider();
   const payloadBase = buildPushPayload({
@@ -169,7 +177,7 @@ export async function deliverNotification(raw: unknown, now = new Date()): Promi
     // La casa solo le escribe a un servicio de push conocido, también al enviar: una fila guardada
     // antes de esa regla puede traer cualquier dirección. No se le envía ni cuenta como dispositivo;
     // se queda, porque no enviar se deshace sumando el servicio a la lista y borrar no.
-    const devices = stored.filter((device) => isKnownPushEndpoint(device.endpoint));
+    const devices = stored.filter(canAddressDevice);
     if (devices.length < stored.length) {
       const hosts = stored
         .filter((device) => !devices.includes(device))
@@ -198,7 +206,7 @@ export async function deliverNotification(raw: unknown, now = new Date()): Promi
           kind: request.kind,
           subject: payload.title,
           status: "FAILED",
-          provider: provider.name,
+          provider: devices.some((d) => d.nativePlatform !== null) ? "push" : provider.name,
           dedupeKey: request.dedupeKey,
         },
         devices.map((device) => device.id),
@@ -221,7 +229,19 @@ export async function deliverNotification(raw: unknown, now = new Date()): Promi
           personId,
           progress.messageId,
           receipt.id,
-          (device) => provider.send(device, payload),
+          (device) => {
+            if (!device.nativePlatform) return provider.send(device, payload);
+            // APNs y FCM reciben contenido legible. Los detalles y los enlaces personales
+            // permanecen en la casa; la pantalla los obtiene tras autenticar al titular.
+            const nativePayload = {
+              title: t("T-1173"),
+              body: tList("T-4884")[0] ?? "",
+              url: "/app/avisos",
+            };
+            if (senderOverride) return senderOverride(device, nativePayload);
+            if (!device.nativeToken) throw new Error("Dispositivo nativo incompleto");
+            return sendNativePush(device.nativePlatform, device.nativeToken, nativePayload);
+          },
           now,
         );
       });

@@ -56,10 +56,10 @@ type LiveOccasion = Pick<
  * El snapshot de la consola de una ocasión que su llamador ya leyó para decidir quién la opera: no la
  * vuelve a leer (ADR-123 regla 11). Si existe y quién la ve lo responde quien llama.
  */
-export async function buildLiveSnapshot(
+export async function buildLiveData(
   row: LiveOccasion,
   now = new Date(),
-): Promise<LiveSnapshot> {
+): Promise<Omit<LiveSnapshot, "qrSvg">> {
   // La consola lo pide cada pocos segundos mientras la gente se registra: se le pide a la base lo que
   // se muestra, cinco conteos y diez filas, no todas las asistencias de la ocasión. Son dos lecturas
   // seguidas: un registro que entre entre una y otra puede salir en la lista un sondeo antes que en
@@ -75,7 +75,6 @@ export async function buildLiveSnapshot(
         }
       : null;
   const link = checkInLink(row.publicId, code?.value ?? null);
-  const qrSvg = await QRCode.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
   return {
     status: row.status,
     counts,
@@ -90,7 +89,18 @@ export async function buildLiveSnapshot(
     })),
     code,
     link,
-    qrSvg,
     generatedAt: now.toISOString(),
+  };
+}
+
+/** El navegador recibe el SVG terminado; el cliente nativo dibuja el enlace con su propio lector. */
+export async function buildLiveSnapshot(
+  row: LiveOccasion,
+  now = new Date(),
+): Promise<LiveSnapshot> {
+  const data = await buildLiveData(row, now);
+  return {
+    ...data,
+    qrSvg: await QRCode.toString(data.link, { type: "svg", margin: 1, errorCorrectionLevel: "M" }),
   };
 }

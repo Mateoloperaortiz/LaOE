@@ -118,7 +118,7 @@ export async function loadTodo(
             id: "carnet",
             kind: "card" as const,
             subject: "",
-            href: "/app/ajustes#mis-datos",
+            href: "/app/ajustes#cardUid",
             due: null,
           },
         ]

@@ -147,12 +147,9 @@ const EXCEPTIONS: Exceptions = {
       CarnetMetadata
       getOrCreateCarnetToken
       grantPermission
-      requestOtp
       resolveActor
       revokePermission
-      signInWithPassword
       signOut
-      verifyOtp
     `,
   },
   participation: {

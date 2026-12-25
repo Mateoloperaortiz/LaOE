@@ -1,0 +1,41 @@
+import { View } from "react-native";
+import Svg, { Path } from "react-native-svg";
+import { emblemPaths } from "../../../src/shared/brand/emblem-paths";
+import type { Row } from "./api";
+import { Label, useColors } from "./theme";
+
+const colors = ["#94b6f0", "#ffd84b", "#ff881b"] as const;
+export function Emblem({ emblem }: { emblem: NonNullable<Row["emblem"]> }) {
+  const c = useColors();
+  const shape = emblemPaths[emblem.element];
+  const color = emblem.unlocked ? (colors[emblem.level - 1] ?? colors[0]) : c.muted;
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ width: 56, height: 54 }}
+    >
+      <Svg width={46} height={46} viewBox="0 0 100 100">
+        <Path
+          d={shape.d}
+          stroke={shape.strokeWidth ? color : "none"}
+          strokeWidth={shape.strokeWidth}
+          fill={shape.strokeWidth ? "none" : color}
+          strokeLinecap="round"
+        />
+      </Svg>
+      <Label
+        style={{
+          position: "absolute",
+          right: 0,
+          bottom: 0,
+          fontSize: 20,
+          lineHeight: 24,
+          fontFamily: "SofiaNumeral",
+        }}
+      >
+        {String(emblem.level).padStart(2, "0")}
+      </Label>
+    </View>
+  );
+}

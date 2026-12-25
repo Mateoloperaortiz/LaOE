@@ -13,6 +13,19 @@ Cada archivo es una decisión: qué se decidió, por qué y qué consecuencias a
 
 | ADR | Título | Estado |
 | --- | --- | --- |
+| [ADR-218](ADR-218-recorridos-web-de-la-oe.md) | Recorridos web del portal, Mi OE y Operación | Aceptada |
+| [ADR-219](ADR-219-compromisos-con-marcas.md) | Compromisos con marcas | Propuesta |
+| [ADR-220](ADR-220-cotizaciones-y-acompanamiento-financiero.md) | Cotizaciones y acompañamiento financiero | Propuesta |
+| [ADR-221](ADR-221-revision-asistida-de-avales-de-gh.md) | Revisión asistida de avales de GH | Propuesta |
+| [ADR-222](ADR-222-formacion-de-mercadeo.md) | Formación de Mercadeo | Propuesta |
+| [ADR-223](ADR-223-avales-por-edicion.md) | Avales por edición de macroevento | Propuesta |
+| [ADR-217](ADR-217-todas-las-pantallas-de-tableta.md) | Todas las pantallas de Mi OE en tabletas | Aceptada |
+| [ADR-216](ADR-216-diseno-exclusivo-de-tableta.md) | Diseño exclusivo de iPad y tabletas Android | Aceptada (enmendada por ADR-217) |
+| [ADR-215](ADR-215-agenda-y-operacion-en-tabletas.md) | Agenda y operación en tabletas | Aceptada |
+| [ADR-214](ADR-214-mi-oe-de-escritorio-en-tabletas.md) | Mi OE de escritorio en tabletas | Aceptada (enmendada por ADR-216) |
+| [ADR-213](ADR-213-partidos-y-devoluciones-en-el-telefono.md) | Partidos de la OE y devoluciones en el teléfono | Aceptada |
+| [ADR-212](ADR-212-notificaciones-nativas-por-sesion.md) | Notificaciones nativas por sesión con APNs y FCM | En implementación |
+| [ADR-211](ADR-211-mi-oe-en-telefonos-y-tabletas.md) | Mi OE en teléfonos y tabletas con Expo y React Native | Aceptada (enmendada por ADR-214) |
 | [ADR-210](ADR-210-reserva-al-aprobar-avisos-gfm-centavos-y-limpieza.md) | Reserva al aprobar la lista, avisos con sintaxis compartida, centavos solo cuando existen y limpieza de Mercadeo | Propuesta |
 | [ADR-209](ADR-209-reportar-como-activo-no-exime-del-aval.md) | «Reportar como activo» deja de eximir del aval de postulación | Propuesta |
 | [ADR-208](ADR-208-admin-prepara-el-presupuesto-ordinario.md) | ADMIN prepara el presupuesto ordinario y la VP Financiera decide | Propuesta |

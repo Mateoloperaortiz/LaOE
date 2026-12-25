@@ -133,6 +133,24 @@ describe("2048 con replay verificado", () => {
     expect(Object.keys(historial[0] ?? {})).not.toContain("moves");
   });
 
+  it("empezar de cero cierra sin movimientos ni puntos y repetir el envío devuelve el mismo cierre", async () => {
+    const personId = await seedMember("g2048.reinicio@eafit.edu.co");
+    const run = await openRun(personId);
+    const actor = { personId, ip: null };
+    const input = { runId: run.id, moves: "", requestId: randomUUID() };
+    const result = await finishGame2048As(actor, input);
+    expect(result).toMatchObject({
+      ok: true,
+      run: { status: "FINISHED", moveCount: 0, points: 0 },
+    });
+    expect(await finishGame2048As(actor, input)).toEqual(result);
+    expect(await finishGame2048As(actor, { ...input, moves: "U" })).toMatchObject({
+      ok: false,
+      reason: "REQUEST_CONFLICT",
+    });
+    expect((await openRun(personId)).id).not.toBe(run.id);
+  });
+
   it("ni la semilla ni la lista de movimientos entran a la auditoría", async () => {
     const personId = await seedMember("g2048.auditoria@eafit.edu.co");
     const { run, moves, result } = await playAndFinish(personId);

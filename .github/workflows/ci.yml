@@ -100,6 +100,13 @@ jobs:
           NODE_OPTIONS: ${{ env.CI_TYPESCRIPT_NODE_OPTIONS }}
       - run: npm run deps:check
       - run: npm run deadcode
+      - name: Comprobar el cliente nativo de Mi OE
+        working-directory: mobile/app
+        run: |
+          npm ci
+          npm run copy:sync -- --check
+          npm run typecheck
+          npm test
 
   unitarias:
     name: unit · extractor

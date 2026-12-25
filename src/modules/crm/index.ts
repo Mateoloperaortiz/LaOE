@@ -1,6 +1,14 @@
 // API pública del módulo crm.
 
 export {
+  brandFormFor,
+  canAccessBrandCommitments,
+  createBrandCommitmentAs,
+  getBrandCommitment,
+  listBrandCommitments,
+  updateBrandCommitmentAs,
+} from "./domain/brand-commitments";
+export {
   applyToCallAs,
   decideEntryAs,
   getCall,
@@ -136,3 +144,4 @@ export {
   taskInputSchema,
 } from "./domain/tasks";
 export type { InteractionKind } from "./schema";
+export { BRAND_STATUSES, BRAND_UPDATES } from "./schema";

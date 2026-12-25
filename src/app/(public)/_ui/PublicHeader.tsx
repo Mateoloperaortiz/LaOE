@@ -73,7 +73,7 @@ export function PublicHeader({ destinations }: { destinations: Destination[] }) 
     <header className="portal-header">
       <div className="portal-header-inner">
         <Link href="/" className="portal-logo text-titulo" aria-label={destinations[0]?.name}>
-          <LogoOE height={56} />
+          <LogoOE height={64} />
         </Link>
         {navigation(false)}
         <div className="portal-header-actions">

@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import { getActor, hasRecentStepUp, safeNextPath } from "@/modules/identity";
 import { initialStepUpState } from "@/modules/identity/actions";
 import { StepUpForm } from "@/modules/identity/components/StepUpForm";
-import { LogoOE } from "@/shared/brand";
-import { t } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
+
+import { SignIn } from "../_ui/SignIn";
 
 export const metadata: Metadata = { title: t("T-2141"), robots: { index: false } };
 
@@ -22,16 +23,13 @@ export default async function PasoPage({ searchParams }: PageProps<"/ingresar/pa
     redirect(next);
   }
   return (
-    <main className="mx-auto flex min-h-full w-full max-w-md flex-1 flex-col justify-center gap-8 px-4 py-12">
-      <span className="self-start text-titulo">
-        <LogoOE height={88} />
-      </span>
-      <h1 className="text-display-lg">{t("T-2141")}</h1>
+    <SignIn title={t("T-2141")}>
       <StepUpForm
         initialState={await initialStepUpState(next)}
         labels={{
           intro: t("T-2117"),
           passwordLabel: t("T-2094"),
+          visibility: tList("T-5555"),
           confirm: t("T-2095"),
           useCode: t("T-2099"),
           codeIntro: t("T-055"),
@@ -40,6 +38,6 @@ export default async function PasoPage({ searchParams }: PageProps<"/ingresar/pa
           usePassword: t("T-2133"),
         }}
       />
-    </main>
+    </SignIn>
   );
 }

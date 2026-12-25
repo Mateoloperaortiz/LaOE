@@ -20,6 +20,8 @@ export {
   listMacroeventRoles,
   listMyMacroeventSeats,
   MACROEVENT_ROLE_CODES,
+  myEditionOffices,
+  requireEditionOfficer,
   requireEditionTerm,
 } from "./domain/appointments";
 export { listAvailabilityCommittees, listAvailabilityPeople } from "./domain/availability";
@@ -146,6 +148,12 @@ export {
   type RosterMember,
 } from "./domain/directory";
 export {
+  type GhReviewRubric,
+  getGhReviewRubric,
+  ghRubricInput,
+  saveGhReviewRubricAs,
+} from "./domain/gh-review";
+export {
   listCommitteeHandover,
   listHandoverDocsFor,
   saveHandoverAs,
@@ -177,7 +185,7 @@ export {
   MACROEVENT_STATUSES,
   REACTIVATION_STATUSES,
 } from "./domain/macroevent-governance-pure";
-export { listMarketingDirectors } from "./domain/marketing-directors";
+export { listMarketingDirectors, marketingParticipants } from "./domain/marketing-directors";
 export {
   changeMembershipStatus,
   changeStatusSchema,
@@ -203,6 +211,7 @@ export {
   listAppointmentsForTerm,
   listCommitteeIdsForPersonInTerm,
   listMailingRefs,
+  listMemberAgendaScopes,
   listMemberRefsByStatus,
   listMembershipPersonIds,
   listMembershipStatuses,

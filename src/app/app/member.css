@@ -149,8 +149,55 @@
   max-width: 100%;
   overscroll-behavior-x: contain;
 }
-:is(.member-shell, .acceso-shell) [id] {
+.acceso-shell [id] {
   scroll-margin-top: 5.5rem;
+}
+/* Reservar también el saliente de Asistencia al navegar por teclado o por anclas. */
+html:has(.member-shell) {
+  scroll-padding-block: 5rem 1rem;
+}
+.member-shell input:is([type="checkbox"], [type="radio"]):not(.sr-only) {
+  flex-shrink: 0;
+  min-inline-size: 1.25rem;
+  min-block-size: 1.25rem;
+  accent-color: var(--accion);
+}
+.member-shell label:has(input[type="file"]:focus-visible) {
+  outline: 2px solid var(--titulo);
+  outline-offset: 3px;
+}
+.member-content {
+  overflow-wrap: anywhere;
+}
+.member-row-list li + li {
+  border-top: 1px solid var(--linea-tenue);
+}
+.member-row-list a:hover {
+  background: var(--relleno);
+}
+.member-row-list a:focus-visible {
+  outline-offset: -2px;
+}
+.member-profile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--linea-tenue);
+}
+.member-directory {
+  display: grid;
+  align-items: start;
+  gap: 1.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
+}
+.member-directory h2 {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  margin-bottom: 0.25rem;
 }
 /* Las piezas de siempre toman el aspecto sobrio (ADR-188, sobre ADR-163). Dentro del marco de Mi OE y
    del de acceso, los tokens del diseño anterior valen lo que vale la capa funcional: una pantalla que
@@ -277,15 +324,7 @@
   top: 0;
   z-index: 30;
   border-bottom: 1px solid var(--linea-tenue);
-  background: color-mix(in oklab, var(--superficie) 94%, transparent);
-}
-/* El desenfoque solo desde 1024 px: un `backdrop-filter` vuelve a la cabecera el bloque contenedor de
-   lo que va `fixed` dentro de ella, y en el celular la barra de abajo vive ahí. */
-@media (min-width: 1024px) {
-  .member-topbar {
-    background: color-mix(in oklab, var(--superficie) 82%, transparent);
-    backdrop-filter: blur(12px);
-  }
+  background: var(--superficie);
 }
 .member-topbar-inner {
   display: flex;
@@ -302,6 +341,7 @@
   display: flex;
   align-items: center;
   gap: 0.625rem;
+  font-size: 1.125rem;
   flex-shrink: 0;
   font-weight: 600;
   color: var(--titulo);
@@ -312,7 +352,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  margin-left: auto;
 }
 .member-utilities > * {
   flex-shrink: 0;
@@ -391,28 +430,75 @@
 .member-skip-link:focus {
   transform: none;
 }
-.member-home {
+.member-home,
+.member-home-column {
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  min-width: 0;
+  gap: 1.75rem;
+}
+.member-home-columns {
+  display: grid;
+  gap: 1.75rem;
+}
+.member-home-column:empty {
+  display: none;
+}
+@media (min-width: 960px) {
+  .member-home-columns:not(:has(> :empty)) {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    gap: clamp(2rem, 4vw, 3.5rem);
+  }
 }
 .member-home-header {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  color: white;
+  background: var(--color-oe-navy);
+  border-radius: var(--radius-tarjeta);
+}
+.member-home-header h1 {
+  color: inherit;
+  font-size: clamp(1.5rem, 3vw, 2.125rem);
+  letter-spacing: -0.03em;
 }
 .member-home-header p {
-  margin-top: 0.5rem;
-  color: var(--tinta-suave);
+  margin-top: 0.375rem;
+  font-size: 0.9375rem;
+  color: var(--color-oe-sky);
+}
+.member-home-header p::first-letter {
+  text-transform: uppercase;
+}
+.member-home-art {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 57%;
+  width: clamp(9rem, 23vw, 17rem);
+  transform: translate(-50%, -50%) rotate(-12deg);
+  color: var(--color-oe-blue);
+  opacity: 0.22;
+  pointer-events: none;
 }
 .member-home-utilities {
   display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 1rem;
 }
-/* La campana del centro de avisos (ADR-166 regla 5). */
+.member-home-header a {
+  color: white;
+  text-decoration: none;
+}
+.member-home-header a:focus-visible {
+  outline-color: var(--color-oe-yellow);
+}
 .member-bell {
   position: relative;
   display: flex;
@@ -422,8 +508,10 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-control);
-  background: var(--relleno);
-  color: var(--titulo);
+  background: color-mix(in oklab, white 15%, var(--color-oe-navy));
+}
+.member-bell:hover {
+  background: color-mix(in oklab, white 28%, var(--color-oe-navy));
 }
 .member-bell-count {
   position: absolute;
@@ -432,8 +520,8 @@
   min-width: 1.25rem;
   padding: 0 0.3rem;
   border-radius: 999px;
-  background: var(--accion);
-  color: var(--accion-tinta);
+  background: var(--color-oe-yellow);
+  color: var(--color-oe-navy);
   font-size: 0.6875rem;
   font-weight: 600;
   line-height: 1.25rem;
@@ -441,14 +529,107 @@
 }
 .member-home-saldo {
   display: flex;
+  min-height: 44px;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 0.25rem;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.125rem;
   font-size: 0.875rem;
+}
+.member-home-saldo span {
+  color: var(--color-oe-sky);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .member-home-saldo strong {
   font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.member-todo-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 12px;
+  background: var(--relleno);
+}
+.member-play-link {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
   color: var(--titulo);
+  background: color-mix(in oklab, var(--color-oe-blue) 30%, var(--superficie));
+  border-radius: var(--radius-tarjeta);
+  text-decoration: none;
+}
+.member-play-link:hover {
+  background: color-mix(in oklab, var(--color-oe-blue) 42%, var(--superficie));
+}
+.member-play-link .text-tinta-secundaria {
+  color: inherit;
+}
+.member-ticket {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.125rem;
+  background: var(--color-oe-navy);
+  color: white;
+  border-radius: var(--radius-tarjeta);
+  text-align: center;
+}
+.member-ticket figure {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+}
+.member-ticket-qr {
+  width: min(15rem, 100%, 47svh);
+  aspect-ratio: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  background: white;
+}
+.member-ticket-info {
+  display: grid;
+  gap: 0.375rem;
+  justify-items: center;
+  color: var(--color-oe-sky);
+}
+.member-ticket-info h2 {
+  color: white;
+}
+.member-attendance section > :last-child {
+  margin-top: auto;
+}
+.member-attendance [role="alert"],
+.member-attendance output.text-oe-orange {
+  color: var(--error);
+}
+@media (min-width: 640px) {
+  .member-ticket {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    gap: 2rem;
+    padding: 2rem;
+  }
+  .member-ticket-info {
+    justify-items: start;
+    gap: 0.625rem;
+    text-align: left;
+  }
+}
+@media (max-width: 639px) {
+  .member-ticket-info svg {
+    display: none;
+  }
+  .member-attendance :is(a, button, label.boton-secundario) {
+    justify-content: center;
+    width: 100%;
+  }
 }
 .member-section-heading {
   display: flex;
@@ -512,27 +693,6 @@
 .member-agenda-preview-action {
   padding: 0 1rem 1rem;
 }
-.member-notices {
-  padding: 1rem;
-  border: 1px solid var(--superficie-borde);
-  border-left: 4px solid var(--linea-fuerte);
-  border-radius: var(--radius-tarjeta);
-  background: var(--superficie);
-  box-shadow: var(--sombra-control);
-}
-.member-notices summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  font-weight: 600;
-}
-.member-notices ul {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-top: 0.75rem;
-}
 .member-filter {
   display: flex;
   flex-wrap: wrap;
@@ -563,6 +723,9 @@
   font-size: 0.75rem;
 }
 @media (max-width: 1023px) {
+  html:has(.member-shell) {
+    scroll-padding-block-end: calc(6.5rem + env(safe-area-inset-bottom));
+  }
   .member-topbar-inner {
     min-height: 64px;
     padding: 0.5rem 1rem;
@@ -625,7 +788,7 @@
     box-shadow: 0 0 0 2px var(--titulo);
   }
   .member-content {
-    padding: 1.5rem 1rem calc(6rem + env(safe-area-inset-bottom));
+    padding: 1.125rem 1rem calc(7rem + env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 639px) {
@@ -633,14 +796,73 @@
     padding: 1.25rem;
   }
   .member-home-header {
-    display: block;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.125rem;
+    gap: 0.875rem;
   }
-  .member-home-saldo {
-    align-items: flex-start;
-    margin-top: 0.75rem;
+  .member-home-utilities {
+    justify-content: space-between;
+    flex-direction: row-reverse;
+  }
+  .member-home-art {
+    left: 88%;
+    top: 24%;
+    opacity: 0.25;
+  }
+  .member-home-header p,
+  .member-home-saldo strong {
+    font-size: 0.875rem;
+  }
+  .member-home,
+  .member-home-column,
+  .member-home-columns {
+    gap: 1.375rem;
   }
   .member-shell .member-points-summary h2 {
     font-size: 2rem;
+  }
+}
+
+/* En horizontal corto, la credencial necesita toda la altura disponible. */
+@media (max-height: 510px) and (max-width: 1023px) and (orientation: landscape) {
+  .member-content:has(.member-carnet) {
+    padding-top: 0.5rem;
+  }
+  .member-carnet > header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .member-ticket {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 0.625rem;
+    gap: 0.5rem 1.25rem;
+    justify-items: start;
+    align-items: center;
+  }
+  .member-ticket figure {
+    display: contents;
+  }
+  .member-ticket-qr {
+    grid-area: 1 / 1 / 3 / 2;
+    align-self: start;
+    width: clamp(7rem, calc(100svh - 11.25rem), 14rem);
+  }
+  .member-ticket figcaption {
+    grid-area: 2 / 2;
+    text-align: left;
+    align-self: start;
+  }
+  .member-ticket-info {
+    grid-area: 1 / 2;
+    gap: 0.25rem;
+    text-align: left;
+    justify-items: start;
+  }
+  .member-ticket-info svg {
+    display: none;
   }
 }
 

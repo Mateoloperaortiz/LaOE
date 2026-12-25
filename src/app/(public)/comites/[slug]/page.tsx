@@ -5,6 +5,8 @@ import { getPublishedCommittee } from "@/modules/people";
 import { Elemento, LogoComite } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { paginaMetadata } from "@/shared/lib/seo";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ArrowLeftIcon } from "@/shared/ui/icons/ArrowLeftIcon";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "../../_ui/Afiche";
 
@@ -42,7 +44,11 @@ export default async function ComitePage({ params }: PageProps<"/comites/[slug]"
     <>
       <Afiche
         variante="navy"
-        eyebrow={t("T-309")}
+        eyebrow={
+          <Link href="/comites" className="portal-regreso">
+            <ArrowLeftIcon /> {t("T-309")}
+          </Link>
+        }
         titulo={comite.name}
         {...(comite.logoKey
           ? {

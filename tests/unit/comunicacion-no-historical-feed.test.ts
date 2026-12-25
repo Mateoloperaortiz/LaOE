@@ -42,6 +42,7 @@ describe("Comunicación del comité sin verificación histórica de piezas (ADR-
           {
             id: "pieza-1",
             committeeId: "com-1",
+            editionId: null,
             committeeName: "Teatro",
             title: "Afiche publicado",
             channel: "Instagram",

@@ -131,8 +131,8 @@ const inlineCopies = copies.filter(
 );
 
 describe("la tabla de los pares", () => {
-  it("trae los pares históricos de la spec, los de asistencia y excusa separadas y los dos del inventario", () => {
-    expect(PAIRS).toHaveLength(107);
+  it("trae los pares históricos de la spec, los de asistencia y excusa separadas y los de inventario, marcadores, mercadeo y seguimiento financiero", () => {
+    expect(PAIRS).toHaveLength(114);
     expect(UNEVEN_PAIRS.filter((pair) => pair.seen)).toHaveLength(0);
     // Los que completan los 93 son el par de largo distinto de T-791, que la migración deshizo, el
     // de T-427, que dejó el `zip` por posiciones escritas, y el de T-801, que dejó de ser un par: la
@@ -143,7 +143,8 @@ describe("la tabla de los pares", () => {
     // Dieciocho uno a uno y el de largo distinto de T-566, también deshecho; el de T-2174 entró
     // con DT-370.
     // Los tres nuevos fijan cobertura, lista acreditada y estado de excusa por separado.
-    expect(UNSEEN_PAIRS).toHaveLength(24);
+    // Los tableros de GH Points de web y del cliente nativo comparten T-083.
+    expect(UNSEEN_PAIRS).toHaveLength(26);
     expect(UNEVEN_PAIRS.filter((pair) => !pair.seen)).toHaveLength(0);
     expect(UNDONE_UNEVEN_PAIRS.filter((pair) => !pair.seen)).toHaveLength(1);
   });

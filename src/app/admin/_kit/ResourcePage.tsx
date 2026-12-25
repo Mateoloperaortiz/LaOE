@@ -270,38 +270,45 @@ export async function ResourcePage({
           {rowError}
         </p>
       ) : null}
-      <ResourceToolbar
-        basePath={basePath}
-        q={q}
-        filters={filterDefinitions.filter((filter) => !Object.hasOwn(fixedFilters, filter.key))}
-        filterValues={filters}
-        labels={{ search: t("T-250"), create: t("T-251"), exportCsv: t("T-255"), all: t("T-1434") }}
-        createHref={createHref}
-        columns={resource.columns.map((column) => ({ key: column.key, label: column.label }))}
-        visibleColumns={visible}
-        views={{
-          items: savedViews.map((view) => ({
-            id: view.id,
-            name: view.name,
-            href: view.query ? `${basePath}?${view.query}` : basePath,
-            shared: view.shared,
-            mine: view.ownerId === actor.personId,
-            current: view.query === viewQuery,
-          })),
-          query: viewQuery,
-          returnTo: listHref,
-          save: saveViewAction,
-          remove: deleteViewAction,
-        }}
-        exportHref={buildHref(`/api/export/${resource.key}`, {
-          q,
-          ...filters,
-          ...fixedFilters,
-          // El exporte vuelve a esta pantalla si pide sesión o paso de seguridad (ADR-113, regla 10).
-          [DOWNLOAD_SCREEN_PARAM]: listHref,
-        })}
-        canCreate={false}
-      />
+      {total > 0 || filtered || visible || savedViews.length > 0 ? (
+        <ResourceToolbar
+          basePath={basePath}
+          q={q}
+          filters={filterDefinitions.filter((filter) => !Object.hasOwn(fixedFilters, filter.key))}
+          filterValues={filters}
+          labels={{
+            search: t("T-250"),
+            create: t("T-251"),
+            exportCsv: t("T-255"),
+            all: t("T-1434"),
+          }}
+          createHref={createHref}
+          columns={resource.columns.map((column) => ({ key: column.key, label: column.label }))}
+          visibleColumns={visible}
+          views={{
+            items: savedViews.map((view) => ({
+              id: view.id,
+              name: view.name,
+              href: view.query ? `${basePath}?${view.query}` : basePath,
+              shared: view.shared,
+              mine: view.ownerId === actor.personId,
+              current: view.query === viewQuery,
+            })),
+            query: viewQuery,
+            returnTo: listHref,
+            save: saveViewAction,
+            remove: deleteViewAction,
+          }}
+          exportHref={buildHref(`/api/export/${resource.key}`, {
+            q,
+            ...filters,
+            ...fixedFilters,
+            // El exporte vuelve a esta pantalla si pide sesión o paso de seguridad (ADR-113, regla 10).
+            [DOWNLOAD_SCREEN_PARAM]: listHref,
+          })}
+          canCreate={false}
+        />
+      ) : null}
       <ListShortcuts>
         <ResourceTable
           columns={columns}

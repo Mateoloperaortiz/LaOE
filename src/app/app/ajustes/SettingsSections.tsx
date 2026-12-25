@@ -15,9 +15,12 @@ export function SettingsSections({
   children: ReactNode;
 }) {
   const [active, setActive] = useState(initialSection);
+  const [target, setTarget] = useState("");
   useEffect(() => {
     const sync = () => {
-      const id = window.location.hash.slice(1);
+      const hash = window.location.hash.slice(1);
+      const id = hash === "cardUid" ? "mis-datos" : hash === "comunidad" ? "notificaciones" : hash;
+      setTarget(hash === id ? "" : hash);
       setActive(sections.some((section) => section.id === id) ? id : initialSection);
     };
     sync();
@@ -28,6 +31,16 @@ export function SettingsSections({
       window.removeEventListener("popstate", sync);
     };
   }, [initialSection, sections]);
+  useEffect(() => {
+    if (!target) return;
+    const frame = requestAnimationFrame(() => {
+      const control = document.getElementById(target);
+      if (!control || control.closest("[hidden]")) return;
+      control.focus({ preventScroll: true });
+      control.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
   return (
     <div className="settings-layout">
       <nav aria-label={label} className="settings-navigation">

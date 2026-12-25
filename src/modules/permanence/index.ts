@@ -69,6 +69,7 @@ export {
   groupJoinBlocker,
   hasCmlMembershipInTerm,
   hasWorkCommitteeMembership,
+  isCafMember,
   isOfficeDecorationGroup,
   leadsWorkCommittee,
   listGroupIdsOf,

@@ -21,6 +21,7 @@ import {
 import {
   APPOINTMENT_KINDS,
   boardApprovalLabel,
+  getGhReviewRubric,
   getPeopleByIds,
   listPendingSanctions,
   pendingCandidacies,
@@ -48,6 +49,7 @@ import {
   returnAvalAction,
   revokePurchaseAction,
 } from "./actions";
+import { GhReview } from "./gh/GhReview";
 
 // Los avales de la junta (ADR-195): cada cargo ve lo que le toca decidir. El aval de evento lo decide la
 // Presidencia (A1) y las faltas por avalar, quien decide por la VP de Gestión Humana (A2, ADR-196).
@@ -95,6 +97,10 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
   ]);
   const selectedFalta = faltas.find((row) => row.id === single(query.falta)) ?? null;
   const selectedCandidacy = candidacies.find((row) => row.id === single(query.postulacion));
+  const rubric =
+    decidesFaltas && (selectedCandidacy || selectedFalta)
+      ? await getGhReviewRubric(roles.actor.personId, selectedCandidacy ? "CANDIDACY" : "SANCTION")
+      : null;
   const financial = [...finance, ...unpaid].find((row) => row.id === single(query.finanzas));
   const contract = contracts.find((row) => row.id === single(query.contrato));
   const creative = creatives.find((row) => row.id === single(query.pieza));
@@ -109,7 +115,6 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
   ]);
   const names = new Map([...people].map(([id, item]) => [id, item.fullName]));
 
-  const [heading, intro] = tList("T-5083");
   const [comite, , fechaEvento, loPidio, estado, pedidoEl, motivo] = tList("T-5085");
   const columnas = tList("T-5101");
   const [aprobar, rechazar, motivoCampo, loDecide, , vacio, decididos, volver] = tList("T-5086");
@@ -180,7 +185,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
     kind: "CONTRACT",
     id: row.id,
     title: row.title,
-    committee: row.committeeName,
+    committee: row.scopeName,
     date: todayKey(row.requestedAt),
     status: row.status,
     statusLabel: contractStatusLabel(row.status),
@@ -204,51 +209,59 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
   ];
 
   const table = (rows: Row[], caption: string) => (
-    <WorkTable
-      caption={caption}
-      columns={[
-        { key: "que", label: columnas[0] ?? "" },
-        { key: "tipo", label: columnas[1] ?? "" },
-        { key: "comite", label: columnas[2] ?? "" },
-        { key: "fecha", label: columnas[3] ?? "" },
-        { key: "estado", label: columnas[4] ?? "" },
-        { key: "riesgo", label: columnas[5] ?? "" },
-      ]}
-      rows={rows.map((row) => ({
-        id: `${row.kind}-${row.id}`,
-        current: isSelected(row),
-        cells: {
-          que: (
-            <Link
-              href={withQuery(close, { [avalParam(row.kind)]: row.id })}
-              scroll={false}
-              className="font-semibold text-tinta no-underline hover:underline"
-            >
-              {row.title}
-            </Link>
-          ),
-          tipo: kinds[row.kind],
-          comite: row.committee,
-          fecha: day(row.date),
-          estado: (
-            <Badge tone={TONE[row.status]} className="whitespace-nowrap">
-              {row.statusLabel}
-            </Badge>
-          ),
-          riesgo: row.risk === undefined ? "—" : <RiesgoBadge level={row.risk} />,
-        },
-      }))}
-      empty={<EmptyState title={vacio ?? ""} />}
-    />
+    <div className="flex min-w-0 flex-col gap-3">
+      <h2 className="admin-group-title">
+        {caption}
+        <span>{rows.length}</span>
+      </h2>
+      <WorkTable
+        className="admin-approval-list"
+        caption={caption}
+        columns={[
+          { key: "que", label: columnas[0] ?? "" },
+          { key: "tipo", label: columnas[1] ?? "" },
+          { key: "comite", label: t("T-6040") },
+          { key: "fecha", label: columnas[3] ?? "" },
+          { key: "estado", label: columnas[4] ?? "" },
+          { key: "riesgo", label: columnas[5] ?? "" },
+        ]}
+        rows={rows.map((row) => ({
+          id: `${row.kind}-${row.id}`,
+          current: isSelected(row),
+          cells: {
+            que: (
+              <Link
+                href={withQuery(close, { [avalParam(row.kind)]: row.id })}
+                scroll={false}
+                className="admin-approval-link font-semibold text-enlace underline-offset-4 hover:underline"
+              >
+                {row.title}
+              </Link>
+            ),
+            tipo: kinds[row.kind],
+            comite: row.committee,
+            fecha: day(row.date),
+            estado: (
+              <Badge tone={TONE[row.status]} className="whitespace-nowrap">
+                {row.statusLabel}
+              </Badge>
+            ),
+            riesgo: row.risk === undefined ? "—" : <RiesgoBadge level={row.risk} />,
+          },
+        }))}
+        empty={<EmptyState title={vacio ?? ""} />}
+      />
+    </div>
   );
 
   const decision = (kind: Kind, id: string, canDecide: boolean, cargo: string) =>
     canDecide ? (
-      <form action={decideAvalAction} className="flex flex-col gap-3">
+      <form action={decideAvalAction} className="admin-approval-form">
+        <h3>{t("T-5501")}</h3>
         <input name="avalId" type="hidden" value={id} />
         <input name="tipo" type="hidden" value={kind} />
-        <Field id="aval-motivo" label={motivoCampo ?? ""}>
-          <TextArea id="aval-motivo" name="note" maxLength={500} rows={3} />
+        <Field id="aval-motivo" label={motivoCampo ?? ""} help={t("T-5506")}>
+          <TextArea id="aval-motivo" name="note" maxLength={500} rows={2} />
         </Field>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" name="decision" value="APPROVED" area="operacion">
@@ -269,6 +282,12 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       <p className="text-sm text-tinta-secundaria">{(loDecide ?? "").replace("{cargo}", cargo)}</p>
     );
 
+  // Con la ficha abierta, el diálogo deja inerte la lista y los avisos que queden fuera.
+  const notice = error ? (
+    <Banner tone="error" title={error} />
+  ) : query.guardado === "1" ? (
+    <Banner tone="exito" title={t("T-4302")} />
+  ) : null;
   const detail = selectedEvent ? (
     <DetailPanel
       title={selectedEvent.title}
@@ -276,6 +295,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       closeHref={close}
       closeLabel={volver ?? ""}
     >
+      {notice}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-tinta-secundaria">{comite}</dt>
         <dd>{selectedEvent.committeeName}</dd>
@@ -324,10 +344,11 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
         <>
           {decision("EVENT", selectedEvent.id, decidesEvents, cargos.PRESIDENT)}
           {decidesEvents ? (
-            <form action={returnAvalAction} className="flex flex-col gap-3">
+            <form action={returnAvalAction} className="admin-approval-form">
+              <h3>{t("T-5502")}</h3>
               <input name="avalId" type="hidden" value={selectedEvent.id} />
               <Field id="aval-comentarios" label={comentarios ?? ""}>
-                <TextArea id="aval-comentarios" name="note" maxLength={1000} rows={3} />
+                <TextArea id="aval-comentarios" name="note" maxLength={1000} rows={2} required />
               </Field>
               <Button type="submit" variant="secundaria" area="operacion" className="self-start">
                 {devolver}
@@ -337,7 +358,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
         </>
       ) : null}
       {decidesEvents && selectedEvent.status !== "REJECTED" ? (
-        <form action={changeRiskAction} className="flex flex-col gap-3">
+        <form action={changeRiskAction} className="admin-approval-form">
           <h3 className="text-sm font-semibold">{cambiarTitulo}</h3>
           <input name="avalId" type="hidden" value={selectedEvent.id} />
           <Field id="aval-nivel" label={nivelCampo ?? ""}>
@@ -374,6 +395,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       closeHref={close}
       closeLabel={volver ?? ""}
     >
+      {notice}
       <CreativeDetails piece={creative} />
       {creative.status === "PENDING" &&
         decision("CREATIVE", creative.id, decidesCreatives, cargos.VP_COMMUNICATIONS)}
@@ -385,6 +407,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       closeHref={close}
       closeLabel={volver ?? ""}
     >
+      {notice}
       <ContractDetails row={contract} />
       {contract.status === "PENDING" &&
         (signsContracts ? decision("CONTRACT", contract.id, true, "") : <p>{t("T-5176")}</p>)}
@@ -396,6 +419,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       closeHref={close}
       closeLabel={volver ?? ""}
     >
+      {notice}
       <p>
         {financial.committeeName} · {financial.year}
       </p>
@@ -473,12 +497,25 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       closeHref={close}
       closeLabel={volver ?? ""}
     >
+      {notice}
       <p>
         {selectedCandidacy.committeeName} · {selectedCandidacy.roleLabel}
       </p>
       <p>
         {pedidoEl} · {formatDateTime(selectedCandidacy.requestedAt)}
       </p>
+      {rubric && (
+        <GhReview
+          key={selectedCandidacy.id}
+          rubric={rubric}
+          fields={{
+            kind: "CANDIDACY",
+            role: !!selectedCandidacy.roleCode,
+            term: !!selectedCandidacy.termId,
+            committee: !!selectedCandidacy.committeeId,
+          }}
+        />
+      )}
       {decision("CANDIDACY", selectedCandidacy.id, decidesFaltas, cargos.VP_GH)}
     </DetailPanel>
   ) : selectedFalta ? (
@@ -488,6 +525,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       closeHref={close}
       closeLabel={volver ?? ""}
     >
+      {notice}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-tinta-secundaria">{persona}</dt>
         <dd>{selectedFalta.personName}</dd>
@@ -510,19 +548,35 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
         <span className="text-tinta-secundaria">{causa}: </span>
         {selectedFalta.cause}
       </p>
+      {rubric && (
+        <GhReview
+          key={selectedFalta.id}
+          rubric={rubric}
+          fields={{
+            kind: "SANCTION",
+            cause: !!selectedFalta.cause.trim(),
+            reference: !!selectedFalta.reference?.trim(),
+            occurredOn: !!selectedFalta.occurredOn,
+            committee: !!selectedFalta.committeeId,
+          }}
+        />
+      )}
       {decision("SANCTION", selectedFalta.id, decidesFaltas, cargos.VP_GH)}
     </DetailPanel>
   ) : null;
 
   return (
     <div className="flex flex-col gap-6">
-      <ScreenHeader title={heading} description={intro} />
-      {error ? (
-        <Banner tone="error" title={error} />
-      ) : query.guardado === "1" ? (
-        <Banner tone="exito" title={t("T-4302")} />
-      ) : null}
+      <ScreenHeader title={titulo} description={openEvents.length > 0 ? t("T-5505") : undefined} />
+      {(decidesFinance || roles.isAdmin) && (
+        <Link href="/app/macroeventos?revision=1" className="text-enlace underline self-start">
+          {t("T-6042")}
+        </Link>
+      )}
+      {detail ? null : notice}
       <SplitView
+        narrow="list"
+        className="admin-approvals"
         list={
           <div className="flex flex-col gap-6">
             {table(
@@ -534,7 +588,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
                 ...creativeRows.filter((row) => row.status === "PENDING"),
                 ...openEvents.map(eventRow),
               ],
-              heading ?? "",
+              t("T-5500"),
             )}
             {recent.length > 0 ? table(recent, decididos ?? "") : null}
           </div>

@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/sports_card"
+  android:layout_width="match_parent" android:layout_height="match_parent"
+  android:orientation="vertical" android:gravity="center_vertical" android:background="@drawable/sports_panel" android:padding="14dp">
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:text="@string/sports_widget_name" android:textColor="#C1D6EA" android:textSize="13sp"/>
+  <TextView android:id="@+id/sports_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:text="@string/sports_empty" android:textStyle="bold" android:textSize="17sp" android:textColor="#FFFFFF"
+    android:maxLines="2" android:ellipsize="end"/>
+  <TextView android:id="@+id/sports_when" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:textSize="14sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end"/>
+  <TextView android:id="@+id/sports_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:textSize="13sp" android:textColor="#DDDDDD" android:maxLines="2" android:ellipsize="end"/>
+</LinearLayout>

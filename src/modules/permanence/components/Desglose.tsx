@@ -13,6 +13,31 @@ import { Insignia, Progreso } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 
+import { hasProjection } from "./projection";
+
+export function ProjectionPending({
+  generalMissing,
+  committeeMissing,
+  committee,
+}: {
+  generalMissing: boolean;
+  committeeMissing: boolean;
+  committee: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="font-semibold text-titulo">{t("T-5302")}</p>
+      <p className="text-sm text-tinta-suave">
+        {generalMissing
+          ? committeeMissing
+            ? t("T-5303")
+            : t("T-678")
+          : t("T-679", { comité: committee })}
+      </p>
+    </div>
+  );
+}
+
 // Desglose de permanencia compartido por /app/permanencia y la pestaña Permanencia de la Persona 360:
 // resultado por comité frente a su umbral, criterios generales y del comité, y obligatorias.
 // Recibe el resultado ya calculado y los nombres resueltos; no toca la base.
@@ -259,7 +284,7 @@ function Criterios({
   );
 }
 
-function Obligatorias({ mandatory }: { mandatory: MandatoryView }) {
+function Obligatorias({ mandatory, closed }: { mandatory: MandatoryView; closed: boolean }) {
   const kinds = tLabels("T-546", ASSEMBLY_KINDS);
   const { attended, total } = mandatoryCounts(mandatory);
   const kindLabel = (kind: "ORDINARY" | "BOARD_ELECTION" | "RUNOFF") => kinds[kind] ?? kind;
@@ -267,6 +292,23 @@ function Obligatorias({ mandatory }: { mandatory: MandatoryView }) {
   return (
     <div className="flex flex-col gap-1 rounded-xl border border-borde bg-fondo p-3">
       <p className="font-semibold">{t("T-124", { n: attended, total })}</p>
+      {mandatory.excused.map((kind) => (
+        <p key={`excused-${kind}`} className="text-sm">
+          {t("T-5304", { asamblea: kindLabel(kind) })}
+        </p>
+      ))}
+      {!closed &&
+        mandatory.missing
+          .filter(
+            (kind) =>
+              !mandatory.lost.includes(kind) &&
+              !mandatory.upcoming.some((item) => item.assemblyKind === kind),
+          )
+          .map((kind) => (
+            <p key={kind} className="text-sm text-tinta-suave">
+              {t("T-5305", { asamblea: kindLabel(kind) })}
+            </p>
+          ))}
       {mandatory.lost.map((kind) => (
         <p key={kind} className="text-sm">
           <Insignia fondo="naranja">{t("T-694", { asamblea: kindLabel(kind) })}</Insignia>
@@ -314,42 +356,64 @@ export function Desglose({
   }
   return (
     <div className="flex flex-col gap-8">
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className={result.results.length > 1 ? "grid gap-4 md:grid-cols-2" : "grid gap-4"}>
         {result.results.map((item) => {
           const committee = committeeNames.get(item.committeeId) ?? item.committeeId;
           return (
             <section
               key={item.committeeId}
               aria-label={committee}
-              className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo-alterno p-4 textura-granito"
+              className="flex flex-col gap-3 rounded-2xl border border-borde bg-fondo p-5"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <Insignia fondo={item.condition === "ACTIVE" ? "sky" : "amarillo"}>
                   {conditionLabel(item.condition)}
                 </Insignia>
-                <Insignia
-                  fondo={
-                    item.total >= item.threshold || item.state === "EN_CAMINO" ? "azul" : "naranja"
-                  }
-                >
-                  {stateLabel(item.state)}
-                </Insignia>
               </div>
-              <h3 className="text-display-md">
-                {t("T-113", { comité: committee, n: Math.round(item.total) })}
-              </h3>
-              <p className="text-sm">
-                {t("T-704", { umbral: item.threshold })} ·{" "}
-                {t("T-705", { g: result.generalTotal, comité: committee, c: item.committeeTotal })}
-              </p>
-              <Progreso
-                valor={item.total}
-                maximo={Math.max(item.threshold, result.generalMax + item.committeeMax, 1)}
-                umbral={item.threshold}
-                nombre={committee}
-                etiqueta={t("T-706", { n: Math.round(item.total), umbral: item.threshold })}
-              />
-              <p>{stateText(item, committee, closed)}</p>
+              {hasProjection(result, item, closed) ? (
+                <>
+                  <div>
+                    <Insignia
+                      fondo={
+                        item.total >= item.threshold || item.state === "EN_CAMINO"
+                          ? "azul"
+                          : "naranja"
+                      }
+                    >
+                      {stateLabel(item.state)}
+                    </Insignia>
+                  </div>
+                  <h3 className="text-display-md">
+                    {t("T-113", { comité: committee, n: Math.round(item.total) })}
+                  </h3>
+                  <p className="text-sm">
+                    {t("T-704", { umbral: item.threshold })} ·{" "}
+                    {t("T-705", {
+                      g: result.generalTotal,
+                      comité: committee,
+                      c: item.committeeTotal,
+                    })}
+                  </p>
+                  <Progreso
+                    valor={item.total}
+                    maximo={Math.max(item.threshold, result.generalMax + item.committeeMax, 1)}
+                    umbral={item.threshold}
+                    nombre={committee}
+                    etiqueta={t("T-706", { n: Math.round(item.total), umbral: item.threshold })}
+                  />
+                  <p>{stateText(item, committee, closed)}</p>
+                </>
+              ) : (
+                <>
+                  <h3 className="text-xl font-semibold text-titulo">{committee}</h3>
+                  <ProjectionPending
+                    generalMissing={!result.general.length}
+                    committeeMissing={!item.criteria.length}
+                    committee={committee}
+                  />
+                  <p className="text-sm">{t("T-704", { umbral: item.threshold })}</p>
+                </>
+              )}
             </section>
           );
         })}
@@ -360,30 +424,34 @@ export function Desglose({
           {t("T-120")}
         </h3>
         {generalMissing ? (
-          <p className="text-tinta-suave">{t("T-678")}</p>
+          closed || result.results.length === 0 ? (
+            <p className="text-tinta-suave">{t("T-678")}</p>
+          ) : null
         ) : (
           <Criterios criteria={result.general} personNames={personNames} closed={closed} />
         )}
-        <Obligatorias mandatory={result.mandatory} />
+        <Obligatorias mandatory={result.mandatory} closed={closed} />
       </section>
 
-      {result.results.map((item) => {
-        const committee = committeeNames.get(item.committeeId) ?? item.committeeId;
-        return (
-          <section
-            key={item.committeeId}
-            aria-label={t("T-121", { comité: committee })}
-            className="flex flex-col gap-3"
-          >
-            <h3 className="text-display-md">{t("T-121", { comité: committee })}</h3>
-            {item.criteria.length === 0 ? (
-              <p className="text-tinta-suave">{t("T-679", { comité: committee })}</p>
-            ) : (
-              <Criterios criteria={item.criteria} personNames={personNames} closed={closed} />
-            )}
-          </section>
-        );
-      })}
+      {result.results
+        .filter((item) => closed || item.criteria.length > 0)
+        .map((item) => {
+          const committee = committeeNames.get(item.committeeId) ?? item.committeeId;
+          return (
+            <section
+              key={item.committeeId}
+              aria-label={t("T-121", { comité: committee })}
+              className="flex flex-col gap-3"
+            >
+              <h3 className="text-display-md">{t("T-121", { comité: committee })}</h3>
+              {item.criteria.length === 0 ? (
+                <p className="text-tinta-suave">{t("T-679", { comité: committee })}</p>
+              ) : (
+                <Criterios criteria={item.criteria} personNames={personNames} closed={closed} />
+              )}
+            </section>
+          );
+        })}
     </div>
   );
 }

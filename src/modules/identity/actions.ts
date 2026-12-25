@@ -2,19 +2,16 @@
 
 import "server-only";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getDb } from "@/db/client";
 import { t } from "@/shared/copy";
 import { clientIp, userAgent } from "@/shared/lib/request";
-import { SESSION_COOKIE } from "./cookie";
 import { getActor } from "./current";
 import { requestOtp, verifyOtp, verifyStepUp } from "./domain/otp";
 import { signInWithPassword, verifyStepUpPassword } from "./domain/password";
 import { normalizeEmail, safeNextPath } from "./domain/pure";
-import { destroySessionsFor, signOut } from "./domain/session";
-import { deleteSessionCookie, writeSessionCookie } from "./session-cookie";
+import { closeOtherSessions } from "./domain/session";
+import { closeCurrentSession, writeSessionCookie } from "./session-cookie";
 
 export interface LoginState {
   email: string;
@@ -150,15 +147,11 @@ const signOutEndpointSchema = z.url().max(2000);
  * valor que no es una URL no retira nada y la salida sigue.
  */
 export async function signOutAction(pushEndpoint: string | null): Promise<void> {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (token) {
-    const endpoint = signOutEndpointSchema.safeParse(pushEndpoint);
-    await signOut(token, {
-      pushEndpoint: endpoint.success ? endpoint.data : null,
-      ip: await clientIp(),
-    });
-  }
-  await deleteSessionCookie();
+  const endpoint = signOutEndpointSchema.safeParse(pushEndpoint);
+  await closeCurrentSession({
+    pushEndpoint: endpoint.success ? endpoint.data : null,
+    ip: await clientIp(),
+  });
   redirect("/");
 }
 
@@ -172,7 +165,7 @@ export async function closeOtherSessionsAction(): Promise<CloseOthersState> {
   if (!actor) {
     redirect("/ingresar?next=%2Fapp%2Fajustes");
   }
-  const closed = await destroySessionsFor(getDb(), actor.personId, actor.sessionId);
+  const closed = await closeOtherSessions(actor);
   revalidatePath("/app/ajustes");
   return { done: true, closed };
 }

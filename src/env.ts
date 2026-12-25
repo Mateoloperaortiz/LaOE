@@ -99,6 +99,35 @@ const envSchema = z
     VAPID_PUBLIC_KEY: z.string().optional(),
     VAPID_PRIVATE_KEY: z.string().optional(),
     VAPID_SUBJECT: z.string().optional(),
+    MOBILE_IOS_APP_PREFIX: z
+      .string()
+      .regex(/^[A-Z0-9]{10}$/)
+      .optional(),
+    MOBILE_ANDROID_CERT_SHA256: z
+      .string()
+      .transform((value) => value.split(",").map((item) => item.trim().toUpperCase()))
+      .pipe(z.array(z.string().regex(/^(?:[A-F0-9]{2}:){31}[A-F0-9]{2}$/)).min(1))
+      .optional(),
+    APNS_TEAM_ID: z
+      .string()
+      .regex(/^[A-Z0-9]{10}$/)
+      .optional(),
+    APNS_KEY_ID: z
+      .string()
+      .regex(/^[A-Z0-9]{10}$/)
+      .optional(),
+    APNS_KEY_BASE64: base64Pem.optional(),
+    APNS_BUNDLE_ID: z
+      .string()
+      .regex(/^[A-Za-z0-9.-]+$/)
+      .optional(),
+    APNS_ENVIRONMENT: z.enum(["sandbox", "production"]).optional(),
+    FCM_PROJECT_ID: z
+      .string()
+      .regex(/^[a-z0-9-]+$/)
+      .optional(),
+    FCM_CLIENT_EMAIL: z.email().optional(),
+    FCM_KEY_BASE64: base64Pem.optional(),
 
     APPLE_PASS_TYPE_ID: z
       .string()
@@ -176,6 +205,11 @@ const envSchema = z
     ] as const;
     for (const [required, optional] of [
       [appleRequired, ["APPLE_PASS_KEY_PASSPHRASE"]],
+      [
+        ["APNS_TEAM_ID", "APNS_KEY_ID", "APNS_KEY_BASE64", "APNS_BUNDLE_ID", "APNS_ENVIRONMENT"],
+        [],
+      ],
+      [["FCM_PROJECT_ID", "FCM_CLIENT_EMAIL", "FCM_KEY_BASE64"], []],
       // El namespace del entorno puede declararse antes de cargar las credenciales.
       [googleRequired, []],
     ] as const) {
@@ -203,7 +237,24 @@ const envSchema = z
         });
       }
     }
-    for (const key of ["APPLE_PASS_KEY_BASE64", "GOOGLE_WALLET_SA_KEY_BASE64"] as const) {
+    if (env.APNS_KEY_BASE64) {
+      try {
+        const key = createPrivateKey(decodePem(env.APNS_KEY_BASE64));
+        if (key.asymmetricKeyType !== "ec" || key.asymmetricKeyDetails?.namedCurve !== "prime256v1")
+          throw new Error("Se requiere P-256");
+      } catch {
+        ctx.addIssue({
+          code: "custom",
+          path: ["APNS_KEY_BASE64"],
+          message: "Clave APNs P-256 inválida",
+        });
+      }
+    }
+    for (const key of [
+      "APPLE_PASS_KEY_BASE64",
+      "GOOGLE_WALLET_SA_KEY_BASE64",
+      "FCM_KEY_BASE64",
+    ] as const) {
       const value = env[key];
       if (!value) continue;
       try {

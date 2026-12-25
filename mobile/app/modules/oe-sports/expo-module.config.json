@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["OESportsModule"], "appDelegateSubscribers": ["SportsAppDelegate"] },
+  "android": { "modules": ["com.oeeafit.sports.OESportsModule"] }
+}

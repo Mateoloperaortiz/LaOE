@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { judgeActions, judgeScreen } from "@/app/api/mobile/_lib/field-judge";
 import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
@@ -18,6 +19,7 @@ import {
 import { createEdition } from "@/modules/events/domain/editions";
 import { createEvent } from "@/modules/events/domain/events";
 import { seedCompetitionSupport, seedMember, seedTerm } from "../factories";
+import { mobileActorFixture } from "../factories/mobile-actor";
 import { truncateAll } from "./db";
 
 // El seguimiento del registro (ADR-105): la lista de la rotación en curso con el líder y el
@@ -94,6 +96,27 @@ describe("seguimiento del registro", () => {
   });
   afterAll(async () => {
     await closeDb();
+  });
+
+  it("la consola móvil del juez muestra su base, exige confirmar y vuelve a consultar su asignación", async () => {
+    const { id, adminId, judgeA, baseA, baseB } = await seedField();
+    await advanceRotationAs(admin(adminId), id);
+    const judge = mobileActorFixture(judgeA),
+      outsider = mobileActorFixture(await seedMember("sin-base@example.org"));
+    expect(await judgeScreen(outsider, id)).toBeNull();
+    expect(await judgeScreen({ ...judge, membershipStatus: "ON_LEAVE" }, id)).toBeNull();
+    const screen = await judgeScreen(judge, id),
+      matchup = await currentMatchup(id, baseA),
+      other = await currentMatchup(id, baseB);
+    expect(screen?.sections.find((s) => s.id === other.id)).toBeUndefined();
+    const result = screen?.sections
+      .find((s) => s.id === matchup.id)
+      ?.rows.find((r) => r.action?.id === "judge.result")?.action;
+    expect(result?.fields).toEqual([expect.objectContaining({ type: "checkbox", required: true })]);
+    const cmd = judgeActions["judge.result"];
+    if (!cmd || !result) throw new Error("Falta el resultado de la base asignada");
+    await expect(cmd.run(judge, result.values ?? {})).rejects.toThrow();
+    await expect(cmd.run(outsider, { ...result.values, confirm: "on" })).rejects.toThrow();
   });
 
   it("la lista, el aviso, las deudas y quién se demora más", async () => {

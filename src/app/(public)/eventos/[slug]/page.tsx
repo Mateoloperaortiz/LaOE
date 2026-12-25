@@ -5,6 +5,8 @@ import { getPublishedEvent, listPublishedEditionsOf } from "@/modules/events";
 import { BarraTitulo, Elemento } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { paginaMetadata } from "@/shared/lib/seo";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ArrowLeftIcon } from "@/shared/ui/icons/ArrowLeftIcon";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche, PanelGrafico } from "../../_ui/Afiche";
 import { EdicionTarjeta } from "../../_ui/EdicionTarjeta";
@@ -47,7 +49,11 @@ export default async function EventoPage({ params }: PageProps<"/eventos/[slug]"
     <>
       <Afiche
         variante="navy"
-        eyebrow={t("T-304")}
+        eyebrow={
+          <Link href="/eventos" className="portal-regreso">
+            <ArrowLeftIcon /> {t("T-304")}
+          </Link>
+        }
         titulo={evento.name}
         {...(evento.summary ? { bajada: evento.summary } : {})}
         visual={

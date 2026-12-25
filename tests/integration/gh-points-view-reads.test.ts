@@ -1,4 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { resolveRewardsScreen } from "@/app/api/mobile/_lib/rewards";
+import { HREFS } from "@/app/app/gh-points/point-routes";
 import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { adjustPointsAs, collectionFor, unseenBadgesFor } from "@/modules/participation";
@@ -7,6 +9,7 @@ import { setConfig } from "@/modules/system";
 import { t } from "@/shared/copy";
 import {
   seedBooster,
+  seedChallenge,
   seedMember,
   seedOccasion,
   seedSpecialBadge,
@@ -14,6 +17,7 @@ import {
   seedAchievement as seedUnlocked,
   seedVeteran,
 } from "../factories";
+import { mobileActorFixture } from "../factories/mobile-actor";
 import { type CountedQuery, countQueries } from "../helpers/queries";
 import { type AnyElement, elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
@@ -207,6 +211,48 @@ const enableGamification = () =>
 describe("GH Points: lo que la vista muestra", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
+
+  it("la app móvil ofrece los retos publicados y solo los boosters e insignias de quien consulta", async () => {
+    await enableGamification();
+    const termId = await seedTerm();
+    const personId = await seedMember("recompensas-movil@example.org");
+    const otherId = await seedMember("recompensas-otra@example.org");
+    const actor = mobileActorFixture(personId);
+    const challenge = await seedChallenge(termId, { title: "Reto publicado" });
+    const draft = await seedChallenge(termId, { title: "Reto en borrador", status: "DRAFT" });
+    const ownBooster = await seedBooster(personId, termId);
+    const otherBooster = await seedBooster(otherId, termId);
+    const { id: occasionId } = await seedOccasion(termId);
+    const own = await seedAchievement(personId, termId, occasionId);
+    const other = await seedAchievement(otherId, termId, occasionId);
+    const [challenges, boosters, badges] = await Promise.all(
+      HREFS.slice(1).map((path) =>
+        resolveRewardsScreen(actor, new URL(path, "https://example.org")),
+      ),
+    );
+    const challengePaths = challenges?.sections.flatMap((section) =>
+      section.rows.map((row) => row.href),
+    );
+    expect(challenges?.links?.map((link) => link.href)).toEqual(HREFS);
+    expect(challengePaths).toContain(HREFS[1] + "/" + challenge);
+    expect(challengePaths).not.toContain(HREFS[1] + "/" + draft);
+    expect(boosters?.sections.find((section) => section.id === ownBooster)?.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: expect.objectContaining({ id: "rewards.booster" }) }),
+      ]),
+    );
+    expect(boosters?.sections.some((section) => section.id === otherBooster)).toBe(false);
+    const emblems = badges?.sections.find((section) => section.id === "special")?.rows;
+    expect(emblems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: own.badge.name,
+          emblem: expect.objectContaining({ unlocked: true }),
+        }),
+      ]),
+    );
+    expect(emblems?.some((row) => row.title === other.badge.name)).toBe(false);
+  });
 
   it("un nuevo ve su puesto y el top 10 de su tablero, con los empates y su fila marcada", async () => {
     const cast = await seedBoards();

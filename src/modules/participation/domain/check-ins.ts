@@ -251,6 +251,8 @@ export interface HostCheckInInput {
   personId: string;
   personName: string;
   source: "HOST" | "ADMIN";
+  /** El reintento del escáner confirma el mismo registro aunque la primera respuesta se pierda. */
+  scan?: "LIVE" | "QUEUED";
   attendanceExtent?: AttendanceExtent | undefined;
   attendanceList?: AttendanceList | null | undefined;
   now?: Date;
@@ -267,7 +269,11 @@ export async function hostCheckIn(
   if (!observed) {
     throw new DomainError(t("T-032"));
   }
-  assertOpenForOrganizer(observed, input.source);
+  if (input.scan && observed.status === "CLOSED") {
+    const previous = await readCheckIn(ctx, observed.id, input.personId);
+    if (previous?.status === "APPROVED") return { checkInId: previous.id, points: observed.points };
+  }
+  assertOpenForOrganizer(observed, input.scan === "QUEUED" ? "HOST" : input.source);
   if (!context.membership || !ELIGIBLE_STATUSES.includes(context.membership.status)) {
     throw new DomainError(t("T-673", { nombre: input.personName }));
   }
@@ -277,7 +283,7 @@ export async function hostCheckIn(
   await lockOpenTermPoints(ctx.tx, observed.termId);
   // ADR-119 regla 1: el estado que vale es el de la ocasión tomada.
   const row = await lockOccasion(ctx, observed);
-  assertOpenForOrganizer(row, input.source);
+  assertOpenForOrganizer(row, input.scan === "QUEUED" ? "HOST" : input.source);
   const extent = input.attendanceExtent ?? "FULL";
   const list = input.attendanceList ?? null;
   if (extent !== "FULL" && extent !== "PARTIAL") {
@@ -295,6 +301,9 @@ export async function hostCheckIn(
   }
   const [existing] = await lockCheckIns(ctx, ofPerson(row.id, input.personId));
   if (existing) {
+    if (input.scan && existing.status === "APPROVED") {
+      return { checkInId: existing.id, points: row.points };
+    }
     if (
       (input.attendanceExtent !== undefined && extent !== existing.attendanceExtent) ||
       (input.attendanceList !== undefined && list !== existing.attendanceList)

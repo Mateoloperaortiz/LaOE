@@ -30,9 +30,12 @@ export default async function ComitesPage({ searchParams }: PageProps<"/comites"
     .filter(({ comite }) => normalize(`${comite.name} ${comite.slug}`).includes(normalize(q)));
   return (
     <>
-      <Afiche variante="azul" titulo={t("T-309")} bajada={t("T-022")} />
-      <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6 sm:py-12">
-        <div className="flex flex-col gap-4">
+      <Afiche
+        variante="azul"
+        titulo={t("T-309")}
+        bajada={t("T-022")}
+        className="portal-directory"
+        visual={
           <search aria-label={t("T-1544")}>
             <ActionForm key={q} action="/comites" method="get" className="portal-committee-search">
               <label>
@@ -54,14 +57,19 @@ export default async function ComitesPage({ searchParams }: PageProps<"/comites"
                 </Link>
               ) : null}
             </ActionForm>
+
+            <p id="comites-search-help" className="mt-3 text-sm">
+              {t(q ? "T-1546" : "T-5558")}
+            </p>
           </search>
-          <p id="comites-search-help" className="text-sm text-tinta-suave">
-            {t("T-1546")}
-          </p>
-          <output className="text-sm font-semibold">
-            {t("T-1547", { n: matching.length, total: comites.length })}
-          </output>
-        </div>
+        }
+      />
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
+        <output className="text-sm font-semibold">
+          {q
+            ? t("T-1547", { n: matching.length, total: comites.length })
+            : t("T-5551", { n: comites.length })}
+        </output>
         {matching.length === 0 ? (
           <p className="rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito">
             {t(q ? "T-1550" : "T-1551")}
@@ -75,7 +83,10 @@ export default async function ComitesPage({ searchParams }: PageProps<"/comites"
             const resumen = excerpt(comite.presentation ?? "", 120);
             return (
               <li key={comite.id}>
-                <Link href={`/comites/${comite.slug}`} className="block no-underline">
+                <Link
+                  href={`/comites/${comite.slug}`}
+                  className="portal-committee-link block no-underline"
+                >
                   <Cartel
                     variante={feedVariant(index)}
                     nivel="h2"
@@ -93,7 +104,7 @@ export default async function ComitesPage({ searchParams }: PageProps<"/comites"
           })}
         </ul>
       </div>
-      <PortalCierre admision={admision} />
+      <PortalCierre admision={admision} directorio />
     </>
   );
 }

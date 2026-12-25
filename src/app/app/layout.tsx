@@ -38,6 +38,13 @@ const YO_ROUTES = [
   "/app/ajustes",
   "/app/semestre",
   "/app/encuestas",
+  "/app/macroeventos",
+  "/app/marcas",
+  "/app/mercadeo",
+  "/app/inventario",
+  "/app/coordinacion",
+  "/app/pronosticos",
+  "/app/directorio-institucional",
 ];
 
 // Lado de los iconos de la barra: no acompañan a una línea de texto, van sobre ella (ADR-076 regla 3).
@@ -102,6 +109,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
                 {
                   href: "/app",
                   label: hoy,
+                  also: ["/app/cartelera", "/app/avisos"],
                   icon: <HomeIcon size={TAB_ICON} />,
                   iconActive: <HomeFilledIcon size={TAB_ICON} />,
                 },

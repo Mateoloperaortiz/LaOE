@@ -14,6 +14,7 @@ import {
 import {
   type GroupRef,
   hasCmlMembershipInTerm,
+  isCafMember,
   isCapMember,
   leadsWorkCommittee,
   listMyGroupRoles,
@@ -47,6 +48,7 @@ export interface AdminAreaRoles {
   operatesInventory: boolean;
   /** La Presidencia y quien está en el CAP leen la bitácora del CAP (ADR-197 regla 4). */
   readsCapLog: boolean;
+  isCafMember?: boolean;
   /** Quien lidera el Athletic en el semestre maneja sus pronósticos (ADR-197 regla 7). */
   leadsAthletic: boolean;
   /** Semestre ya consultado para componer navegación sin repetir la lectura. */
@@ -101,6 +103,7 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
     term !== null &&
     (boardSeats.some((item) => item.seat === "PRESIDENT" && item.as === "HOLDER") ||
       (await isCapMember(actor.personId, term.id)));
+  const caf = !onLeave && term !== null && (await isCafMember(actor.personId, term.id));
   const leadsAthletic =
     !onLeave && term !== null && (await leadsWorkCommittee(actor.personId, term.id, "ATHLETIC"));
   const ledCommittees = isAdmin
@@ -147,6 +150,7 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
     boardSeats,
     operatesInventory,
     readsCapLog,
+    isCafMember: caf,
     leadsAthletic,
     currentTermId: term?.id ?? null,
     ledCommittees,
@@ -160,6 +164,7 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
       boardSeats.length > 0 ||
       operatesInventory ||
       readsCapLog ||
+      caf ||
       leadsAthletic ||
       committees.length > 0 ||
       groups.leads.length > 0 ||

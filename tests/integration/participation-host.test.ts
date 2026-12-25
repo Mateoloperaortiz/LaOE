@@ -52,6 +52,34 @@ describe("modo anfitrión y consola en vivo", () => {
     expect(snapshot.recent[0]?.source).toBe("HOST");
   });
 
+  it("confirma un escaneo repetido y la cola de ADMIN respeta el cierre", async () => {
+    const termId = await seedTerm(currentTermCode());
+    const personId = await seedMember("carnet.cola@eafit.edu.co");
+    const operator = await seedMember("anfitrion.cola@eafit.edu.co");
+    const occasion = await seedOccasion(termId);
+    const actor = { personId: operator, ip: null };
+    const input = {
+      occasionId: occasion.id,
+      personId,
+      personName: "Persona Sintética",
+      source: "ADMIN" as const,
+    };
+    const [first, repeated] = await Promise.all([
+      hostCheckInAs(actor, { ...input, scan: "LIVE" }),
+      hostCheckInAs(actor, { ...input, scan: "LIVE" }),
+    ]);
+    expect(repeated).toEqual(first);
+    expect(await hostCheckInAs(actor, { ...input, scan: "QUEUED" })).toEqual(first);
+    expect((await liveSnapshotOf(occasion.id)).counts.APPROVED).toBe(1);
+    const closed = await seedOccasion(termId, { status: "CLOSED" });
+    await expect(
+      hostCheckInAs(actor, { ...input, occasionId: closed.id, scan: "QUEUED" }),
+    ).rejects.toThrow();
+    expect((await liveSnapshotOf(closed.id)).counts.APPROVED).toBe(0);
+    await hostCheckInAs(actor, { ...input, occasionId: closed.id });
+    expect((await liveSnapshotOf(closed.id)).counts.APPROVED).toBe(1);
+  });
+
   it("la búsqueda por nombre del anfitrión nunca devuelve correos", async () => {
     await seedMember("ana.perez@eafit.edu.co", { firstName: "Ana", lastName: "Pérez" });
     const found = await searchMembersByName("Ana");

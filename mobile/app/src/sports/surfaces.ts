@@ -1,0 +1,145 @@
+import { requireOptionalNativeModule } from "expo";
+import { Platform } from "react-native";
+import type { SportMatch } from "../../../../src/shared/sport-match";
+import { sportSurfaceState, sportSurfaceTitle } from "../../../../src/shared/sport-surface";
+import { origin, request } from "../api";
+import { t } from "../copy";
+
+type Kind = "android" | "ios-start" | "ios-update";
+type ActivityToken = { matchId: string; token: string };
+const native = requireOptionalNativeModule<{
+  setWidgetAccess(endpoint: string, token: string): Promise<void>;
+  setFixtures(fixtures: string): Promise<void>;
+  reconcile(rows: string): Promise<ActivityToken[]>;
+  channel(): Promise<void>;
+  startToken(): Promise<string | null>;
+  addListener(event: string, listener: (value: ActivityToken) => void): { remove(): void };
+}>("OESports");
+const sent = new Map<string, string>();
+let follows = new Set<string>();
+let sessionEpoch = 0;
+let queue = Promise.resolve();
+let widgetCredential: Promise<void> | undefined;
+let subscriptions: { remove(): void }[] = [];
+
+async function register(matchId: string, kind: Kind, token: string) {
+  const key = `${matchId}/${kind}`;
+  const epoch = sessionEpoch;
+  if (!follows.has(matchId)) return false;
+  if (sent.get(key) === token) return true;
+  await request("/api/mobile/sports/device", { method: "POST", body: { matchId, kind, token } });
+  if (epoch !== sessionEpoch || !follows.has(matchId)) return false;
+  sent.set(key, token);
+  return true;
+}
+
+async function platformToken(ask: boolean) {
+  if (!native) return null;
+  if (Platform.OS === "ios") {
+    const token = await native.startToken();
+    return token ? { kind: "ios-start" as const, token } : null;
+  }
+  const push = await import("expo-notifications");
+  if (ask) await native.channel();
+  const permission = await (ask ? push.requestPermissionsAsync() : push.getPermissionsAsync());
+  if (!permission.granted) return null;
+  const token = (await push.getDevicePushTokenAsync()).data;
+  return typeof token === "string" ? { kind: "android" as const, token } : null;
+}
+
+/** Called only after the member has explicitly followed this match. */
+export async function prepareMatchFollow(matchId: string): Promise<boolean> {
+  follows.add(matchId);
+  try {
+    const target = await platformToken(true);
+    return target
+      ? await register(matchId, target.kind, target.token)
+      : sent.has(`${matchId}/ios-update`);
+  } catch {
+    return false;
+  }
+}
+
+export function syncSportsSurfaces(matches: SportMatch[]) {
+  const epoch = sessionEpoch;
+  const followed = matches.filter((m) => m.following);
+  follows = new Set(followed.map((m) => m.id));
+  for (const key of sent.keys()) if (!follows.has(key.split("/")[0])) sent.delete(key);
+  const fixtures = matches
+    .filter((m) => m.status === "scheduled" && Date.parse(m.startsAt) > Date.now())
+    .map((m) => ({
+      id: m.id,
+      title: sportSurfaceTitle(m, t),
+      detail: [m.sport, m.location].filter(Boolean).join(" · "),
+      startsAt: Date.parse(m.startsAt) / 1000,
+    }))
+    .sort((left, right) => left.startsAt - right.startsAt);
+  const rows = followed.map((m) => ({
+    id: m.id,
+    status: m.status,
+    state: sportSurfaceState(m, t),
+  }));
+  queue = queue
+    .catch(() => {})
+    .then(async () => {
+      if (!native || epoch !== sessionEpoch) return;
+      if (Platform.OS === "ios" && !subscriptions.length) {
+        subscriptions.push(
+          native.addListener("onActivityToken", ({ matchId, token }) => {
+            if (follows.has(matchId)) void register(matchId, "ios-update", token).catch(() => {});
+          }),
+          native.addListener("onStartToken", ({ token }) => {
+            void Promise.allSettled(Array.from(follows, (id) => register(id, "ios-start", token)));
+          }),
+        );
+      }
+      // Only a revocable fixtures credential reaches the widget extension.
+      if (!widgetCredential)
+        widgetCredential = request<{ token: string }>("/api/mobile/sports/widget", {
+          method: "POST",
+          body: {},
+        })
+          .then(async ({ token }) => {
+            if (epoch === sessionEpoch)
+              await native.setWidgetAccess(`${origin}/api/mobile/sports/widget`, token);
+          })
+          .catch(() => {
+            if (epoch === sessionEpoch) widgetCredential = undefined;
+          });
+      await native.setFixtures(JSON.stringify(fixtures));
+      const tokens = await native.reconcile(JSON.stringify(rows));
+      if (epoch !== sessionEpoch || !followed.length) return;
+      // Register rotation asynchronously so a slow network cannot delay dismissal/logout.
+      void (async () => {
+        const target = await platformToken(false).catch(() => null);
+        if (epoch !== sessionEpoch) return;
+        await Promise.allSettled([
+          ...tokens.map(({ matchId, token }) => register(matchId, "ios-update", token)),
+          ...(target
+            ? followed
+                .filter((m) => m.status !== "final")
+                .map((m) => register(m.id, target.kind, target.token))
+            : []),
+        ]);
+      })().catch(() => {});
+    });
+  return queue;
+}
+
+export function clearSportsSurfaces() {
+  ++sessionEpoch;
+  for (const subscription of subscriptions) subscription.remove();
+  subscriptions = [];
+  widgetCredential = undefined;
+  sent.clear();
+  follows.clear();
+  queue = queue
+    .catch(() => {})
+    .then(async () => {
+      if (!native) return;
+      await native.setWidgetAccess("", "");
+      await native.setFixtures("[]");
+      await native.reconcile("[]");
+    });
+  return queue;
+}

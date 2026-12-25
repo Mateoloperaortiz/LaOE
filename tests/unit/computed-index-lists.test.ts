@@ -64,7 +64,7 @@ const BADGE_LEVELS = writtenIn(
   .map(Number);
 const BADGE_POSITIONS = range(BADGE_LEVELS[0] ?? 0, BADGE_LEVELS[1] ?? 0).map((level) => level - 1);
 
-const COLLECTION_PAGE = "src/app/app/gh-points/coleccion/page.tsx";
+const COLLECTION_PAGE = "src/app/app/gh-points/point-labels.ts";
 const BADGE_CONDITION_LISTS = [
   ...writtenIn(COLLECTION_PAGE, /const FAMILY_CONDITIONS[^=]*=\s*\{([^}]*)\}/).matchAll(
     /"(T-\d+)"/g,
@@ -301,7 +301,9 @@ describe("cada lectura con un subíndice calculado nombra su lista, y cada lista
   });
 
   it("la lectura del nivel de una insignia nombra cada lista de condiciones que su página escribe", () => {
-    const read = COMPUTED_INDEX_READS.find((entry) => entry.path === COLLECTION_PAGE);
+    const read = COMPUTED_INDEX_READS.find(
+      (entry) => entry.path === COLLECTION_PAGE && entry.lists.includes("T-2475"),
+    );
     expect(read?.lists).toEqual(BADGE_CONDITION_LISTS);
   });
 

@@ -20,7 +20,7 @@ export default async function LigaPage() {
       <div className="flex max-w-2xl flex-col gap-4">
         <h1 className="titulo-pantalla">{titulo}</h1>
         <p>{comoEntrar}</p>
-        <Link href="/app/ajustes#notificaciones" className="boton-primario self-start">
+        <Link href="/app/ajustes#comunidad" className="boton-primario self-start">
           {tList("T-4965")[0]}
         </Link>
       </div>

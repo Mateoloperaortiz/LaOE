@@ -80,6 +80,11 @@ test("registrar dispositivo, publicar con push y leer el anuncio", async ({ brow
       const page = await context.newPage();
 
       await page.goto("/app");
+      const board = page.getByRole("region", { name: t("T-301"), exact: true });
+      await expect(board.getByRole("link", { name: TITULO })).toBeVisible();
+      await board.getByRole("link", { name: t("T-1041") }).click();
+      await expect(page).toHaveURL(/\/app\/cartelera$/);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-301"));
       await page.getByRole("link", { name: TITULO }).click();
       await expect(page).toHaveURL(/\/app\/cartelera\/[a-z0-9]+$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(TITULO);

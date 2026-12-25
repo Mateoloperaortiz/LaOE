@@ -85,6 +85,7 @@ export function WorkTable({
   return (
     <section
       aria-label={caption}
+      data-stackable={!selection && !columns.some((column) => column.sort) ? "" : undefined}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: el teclado puede desplazar una tabla ancha dentro de esta región.
       tabIndex={0}
       className={`max-h-[70vh] min-w-0 overflow-auto rounded-tarjeta border border-linea-tenue bg-superficie focus-visible:outline-2 focus-visible:outline-offset-2 ${className}`.trim()}
@@ -157,6 +158,8 @@ export function WorkTable({
               {columns.map((column) => (
                 <td
                   key={column.key}
+                  data-column={column.key}
+                  data-label={column.label}
                   className={column.numeric ? "text-right tabular-nums" : undefined}
                 >
                   {row.cells[column.key] ?? null}

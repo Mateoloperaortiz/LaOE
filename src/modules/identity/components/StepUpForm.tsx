@@ -4,12 +4,14 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type StepUpState, stepUpAction } from "../actions";
+import { CurrentPassword } from "./CurrentPassword";
 
 type Props = {
   initialState: StepUpState;
   labels: {
     intro: string;
     passwordLabel: string;
+    visibility: [string, string];
     confirm: string;
     useCode: string;
     codeIntro: string;
@@ -39,26 +41,13 @@ export function StepUpForm({ initialState, labels }: Props) {
           <input type="hidden" name="intent" value="verify-password" />
           <input type="hidden" name="next" value={state.next} />
           <p className="text-lg">{labels.intro}</p>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="stepup-password" className="eyebrow">
-              {labels.passwordLabel}
-            </label>
-            <input
-              id="stepup-password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              aria-invalid={state.error ? true : undefined}
-              aria-describedby={state.error ? "stepup-error" : undefined}
-              className={inputClass}
-            />
-            {state.error ? (
-              <p id="stepup-error" role="alert" className={errorClase}>
-                {state.error}
-              </p>
-            ) : null}
-          </div>
+          <CurrentPassword
+            id="stepup-password"
+            errorId="stepup-error"
+            error={state.error}
+            label={labels.passwordLabel}
+            visibility={labels.visibility}
+          />
           <button type="submit" disabled={pending} className="boton-calido disabled:opacity-60">
             {labels.confirm}
           </button>

@@ -4,10 +4,12 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 
 import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type LoginState, loginAction } from "../actions";
+import { CurrentPassword } from "./CurrentPassword";
 
 export interface LoginLabels {
   emailLabel: string;
   passwordLabel: string;
+  visibility: [string, string];
   rememberLabel: string;
   submitButton: string;
 }
@@ -59,26 +61,13 @@ export function LoginForm({ initialState, labels }: Props) {
           </p>
         ) : null}
       </div>
-      <div className="flex flex-col gap-2">
-        <label htmlFor="password" className="eyebrow">
-          {labels.passwordLabel}
-        </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          aria-invalid={state.error ? true : undefined}
-          aria-describedby={state.error ? "password-error" : undefined}
-          className={campo}
-        />
-        {state.error ? (
-          <p id="password-error" role="alert" className={errorClase}>
-            {state.error}
-          </p>
-        ) : null}
-      </div>
+      <CurrentPassword
+        id="password"
+        errorId="password-error"
+        error={state.error}
+        label={labels.passwordLabel}
+        visibility={labels.visibility}
+      />
       <label className="flex items-center gap-3">
         <input type="checkbox" name="remember" className="size-5 accent-oe-navy" />
         <span>{labels.rememberLabel}</span>

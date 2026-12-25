@@ -1,9 +1,9 @@
-import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { Badge } from "@/shared/ui/Badge";
 import { TableSelectAll } from "@/shared/ui/TableSelectAll";
 import { ResourceActionMenu } from "./ResourceActionMenu";
-import type { CellValue, Column, RowAction, RowLink } from "./types";
+import type { Badge as BadgeColor, CellValue, Column, RowAction, RowLink } from "./types";
 
 type Props<Row extends { id: string }> = {
   columns: Column<Row>[];
@@ -21,6 +21,19 @@ type Props<Row extends { id: string }> = {
   /** La celda editable de una columna (ADR-167 regla 5), o `null` para la de siempre. */
   inlineCell?: (row: Row, column: Column<Row>, display: React.ReactNode) => React.ReactNode | null;
 };
+
+// El recurso conserva su clasificación. En una tabla de trabajo usamos los tonos
+// de la capa funcional y hacemos legible el estado también en tema oscuro.
+const TONE = {
+  amarillo: "neutral",
+  naranja: "aviso",
+  azul: "info",
+  sky: "info",
+  navy: "neutral",
+  paper: "neutral",
+  cream: "neutral",
+  "yellow-soft": "aviso",
+} as const satisfies Record<BadgeColor, string>;
 
 function Cell({ value }: { value: CellValue }) {
   if (value === null) return <span className="text-tinta-suave">—</span>;
@@ -44,7 +57,11 @@ function Cell({ value }: { value: CellValue }) {
         link
       );
     }
-    return <Insignia fondo={value.badge}>{value.text}</Insignia>;
+    return (
+      <Badge className="admin-cell-badge" tone={TONE[value.badge]}>
+        {value.text}
+      </Badge>
+    );
   }
   return <>{value}</>;
 }

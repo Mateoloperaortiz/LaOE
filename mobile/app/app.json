@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "Mi OE",
+    "slug": "mi-oe",
+    "version": "1.0.0",
+    "scheme": "mioe",
+    "orientation": "default",
+    "platforms": ["ios", "android"],
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.oeeafit.mioe",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.oeeafit.mioe",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#001f3e"
+      },
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"],
+      "allowBackup": false
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Mi OE usa la cámara para leer los códigos de asistencia y del inventario.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Mi OE usa las fotos que eliges para leer un QR, actualizar tu perfil o adjuntar una evidencia.",
+          "cameraPermission": "Mi OE usa la cámara para leer los códigos de asistencia y del inventario.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ],
+      "@react-native-community/datetimepicker"
+    ]
+  }
+}

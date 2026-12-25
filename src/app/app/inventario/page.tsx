@@ -1,14 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { single } from "@/app/_lib/search";
-import { listEventApprovals } from "@/modules/finance";
-import {
-  getAvailability,
-  listLoanApprovals,
-  listReservations,
-  remainingLoanLines,
-} from "@/modules/inventory";
-import { getPersonRecord, listAllCommittees, listInternalRoster } from "@/modules/people";
+import { remainingLoanLines } from "@/modules/inventory";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -20,13 +13,11 @@ import { reservationTone, statusLabel } from "../../admin/inventario/_ui/estado"
 import { Carrito } from "./_ui/Carrito";
 import { LoanDetails } from "./_ui/LoanDetails";
 import { cancelReservationAction, requestLoanAction, reserveAction } from "./actions";
-import { inventoryRange } from "./range";
+import { getMemberInventory, type Reservation } from "./member-inventory";
 
 // El inventario en Mi OE (ADR-150 regla 4, ADR-191 regla 5), pensado para el celular: eliges las
 // fechas, ves lo disponible y quién tiene qué, y si tienes el permiso de la VP armas la reserva como un
 // carrito. Lo que reservaste queda abajo, con su estado.
-
-type Reservation = Awaited<ReturnType<typeof listReservations>>[number];
 
 function Reserva({ row, own }: { row: Reservation; own: boolean }) {
   return (
@@ -76,56 +67,9 @@ function Reserva({ row, own }: { row: Reservation; own: boolean }) {
 export default async function InventarioPage({ searchParams }: PageProps<"/app/inventario">) {
   const { session, context } = await requireInventoryAccess("/app/inventario");
   const query = await searchParams;
-  const day = utcToBogotaInput(new Date(Date.now() + 86_400_000)).slice(0, 10);
-  const startsAt = single(query.desde) || `${day}T08:00`;
-  const endsAt = single(query.hasta) || `${day}T18:00`;
-  const range = inventoryRange(startsAt, endsAt);
-  const [items, reservations, who] = await Promise.all([
-    range
-      ? getAvailability({ startsAt: range.start.toISOString(), endsAt: range.end.toISOString() })
-      : [],
-    listReservations(session.personId),
-    getPersonRecord(session.personId),
-  ]);
-  const grants = context.sources.filter(
-    (source) => source.granted && source.personId === session.personId,
-  );
-  const committees = grants.some((source) => source.committeeId) ? await listAllCommittees() : [];
-  // En un comité recoge quien reservó o alguien activo de su comité; en un macroevento, solo quien
-  // reservó (ADR-150 regla 6).
-  const sources = await Promise.all(
-    grants.map(async (source) => {
-      const committee = committees.find((entry) => entry.id === source.committeeId);
-      const roster = committee ? await listInternalRoster(committee.slug) : null;
-      const delegates = source.editionId
-        ? []
-        : (roster?.members ?? [])
-            .filter((member) => member.status === "ACTIVE" && member.personId !== session.personId)
-            .map((member) => ({ id: member.personId, name: member.fullName }));
-      const approved = source.committeeId
-        ? await listEventApprovals({ committeeId: source.committeeId, status: "APPROVED" })
-        : [];
-      return {
-        value: `${source.kind}:${source.id}`,
-        label: source.label,
-        delegates,
-        macro: !!source.editionId,
-        events: approved.map(({ id, title, eventOn }) => ({ id, title, eventOn })),
-      };
-    }),
-  );
-  const ownApprovals = await listLoanApprovals({ requesterId: session.personId });
+  const { startsAt, endsAt, range, items, hasCard, sources, ownApprovals, inRange, mine } =
+    await getMemberInventory(session.personId, context, single(query.desde), single(query.hasta));
   const labels = tList("T-5189");
-  const live = (row: Reservation) => row.status === "CONFIRMED" || row.status === "OUT";
-  const inRange = range
-    ? reservations.filter(
-        (row) => live(row) && row.startsAt < range.end && row.endsAt > range.start,
-      )
-    : [];
-  const mine = reservations.filter(
-    (row) =>
-      live(row) && (row.requesterId === session.personId || row.collectorId === session.personId),
-  );
   const error = single(query.error) || (range ? "" : t("T-4408"));
   return (
     <div className="flex flex-col gap-6">
@@ -158,9 +102,9 @@ export default async function InventarioPage({ searchParams }: PageProps<"/app/i
       ) : single(query.guardado) === "1" ? (
         <Banner tone="exito" title={t("T-4302")} />
       ) : null}
-      {!who?.cardUid ? (
+      {!hasCard ? (
         <Banner tone="aviso" title={t("T-4104")}>
-          <Link href="/app/ajustes#mis-datos" className="font-semibold">
+          <Link href="/app/ajustes#cardUid" className="font-semibold">
             {t("T-4105")}
           </Link>
         </Banner>
@@ -227,7 +171,7 @@ export default async function InventarioPage({ searchParams }: PageProps<"/app/i
         )}
       </section>
       {ownApprovals.length > 0 && (
-        <section className="grid gap-3">
+        <section className="grid min-w-0 grid-cols-1 gap-3">
           <h2>{labels[0]}</h2>
           {
             await Promise.all(
@@ -241,11 +185,11 @@ export default async function InventarioPage({ searchParams }: PageProps<"/app/i
                   <article
                     key={row.id}
                     id={row.id}
-                    className="grid gap-3 rounded-tarjeta bg-superficie p-4"
+                    className="grid min-w-0 grid-cols-1 gap-3 rounded-tarjeta bg-superficie p-4 wrap-anywhere"
                   >
                     <LoanDetails row={row} />
                     {source && remaining.some((line) => line.remaining > 0) && (
-                      <form action={reserveAction} className="grid gap-2">
+                      <form action={reserveAction} className="grid min-w-0 grid-cols-1 gap-3">
                         <input type="hidden" name="requestKey" value={createId()} />
                         <input type="hidden" name="approvalId" value={row.id} />
                         <input type="hidden" name="source" value={source.value} />
@@ -258,11 +202,11 @@ export default async function InventarioPage({ searchParams }: PageProps<"/app/i
                         {remaining
                           .filter((line) => line.remaining > 0)
                           .map((line) => (
-                            <label key={line.itemId}>
+                            <label key={line.itemId} className="grid min-w-0 gap-1">
                               {tList("T-5193")[6]} · {line.name}
                               <input type="hidden" name="itemId" value={line.itemId} />
                               <input
-                                className="campo"
+                                className="campo w-full min-w-0"
                                 name={`quantity-${line.itemId}`}
                                 type="number"
                                 min={0}
@@ -271,9 +215,9 @@ export default async function InventarioPage({ searchParams }: PageProps<"/app/i
                               />
                             </label>
                           ))}
-                        <label>
+                        <label className="grid min-w-0 gap-1">
                           {t("T-4316")}
-                          <select name="collectorId" className="campo">
+                          <select name="collectorId" className="campo w-full min-w-0 truncate">
                             <option value="">{t("T-4317")}</option>
                             {source.delegates.map((d) => (
                               <option key={d.id} value={d.id}>

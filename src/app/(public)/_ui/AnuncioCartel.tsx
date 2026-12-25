@@ -28,7 +28,7 @@ export function AnuncioCartel({ anuncio, variante, nivel = "h3" }: Props) {
       titulo={
         <Link
           href={`/cartelera/${anuncio.id}`}
-          className="text-current no-underline hover:underline"
+          className="text-current no-underline after:absolute after:inset-0 after:content-[''] hover:underline"
         >
           {anuncio.title}
         </Link>

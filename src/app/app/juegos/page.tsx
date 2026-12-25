@@ -87,10 +87,12 @@ export default async function JuegosPage({ searchParams }: PageProps<"/app/juego
     <div className={styles.page}>
       <header className={styles.header}>
         <div className={styles.headerCopy}>
-          <p className="etiqueta-corta text-tinta-secundaria">
-            {t("T-4894", { n: gameEditionFor(dayKeyFor(new Date())) })}
-          </p>
-          <h1 className="text-display-lg">{t("T-2621")}</h1>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 className="text-display-lg">{t("T-2621")}</h1>
+            <span className="text-sm text-tinta-secundaria">
+              {t("T-4894", { n: gameEditionFor(dayKeyFor(new Date())) })}
+            </span>
+          </div>
           <p className={styles.intro}>{t("T-3486")}</p>
         </div>
         <div className="flex flex-wrap gap-3">

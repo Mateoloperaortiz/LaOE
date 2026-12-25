@@ -10,6 +10,10 @@ const pauseReasonTexts = {
   INSUFFICIENT_HISTORY: "T-3474",
 } as const satisfies Record<PresencePauseReason, CopyCode>;
 
+export function presencePauseText(reason: PresencePauseReason) {
+  return t(pauseReasonTexts[reason]);
+}
+
 export function PresenceStreak({
   streak,
 }: {
@@ -66,9 +70,7 @@ export function PresenceStreak({
       {streak.weekStatus === "PAUSED" ? (
         <div className="flex max-w-prose flex-col gap-2 text-sm text-tinta-suave">
           {streak.weekPauseReasons?.length ? (
-            streak.weekPauseReasons.map((reason) => (
-              <p key={reason}>{t(pauseReasonTexts[reason])}</p>
-            ))
+            streak.weekPauseReasons.map((reason) => <p key={reason}>{presencePauseText(reason)}</p>)
           ) : (
             <p>{t("T-3475")}</p>
           )}

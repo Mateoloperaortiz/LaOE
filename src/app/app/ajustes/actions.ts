@@ -266,5 +266,5 @@ export async function socialVisibilityAction(formData: FormData): Promise<void> 
   const visible = formRaw(formData, "socialVisible") === "on";
   await setSocialVisibleAs(await actorContext(actor), visible);
   revalidatePath("/app/ajustes");
-  back("notificaciones", { guardado: visible ? "comunidad-on" : "comunidad-off" });
+  back("comunidad", { guardado: visible ? "comunidad-on" : "comunidad-off" });
 }

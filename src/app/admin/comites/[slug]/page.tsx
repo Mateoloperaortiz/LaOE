@@ -22,7 +22,11 @@ import {
   surveySummaryForCommittee,
   VIABILITY_ALERTS,
 } from "@/modules/participation";
-import { occasionKindLabel, occasionStatusCell } from "@/modules/participation/admin";
+import {
+  occasionKindLabel,
+  occasionStatusCell,
+  sportScoreModeOptions,
+} from "@/modules/participation/admin";
 import {
   areasFor,
   type CommitteeArea,
@@ -545,6 +549,31 @@ async function Actividades({
                   ))}
                 </select>
               </label>
+              <details>
+                <summary className="cursor-pointer font-semibold">
+                  {categoryLabels.ATHLETIC_MATCH}
+                </summary>
+                <div className="mt-2 grid gap-3">
+                  <label className="flex flex-col gap-1">
+                    {tList("T-5250")[0]}
+                    <input name="sport" maxLength={80} className={inputClass} />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    {tList("T-5250")[1]}
+                    <input name="opponent" maxLength={120} className={inputClass} />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    {tList("T-5250")[2]}
+                    <select name="scoreMode" defaultValue="points" className={inputClass}>
+                      {sportScoreModeOptions.map(({ value, label }) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </details>
               <label className="flex flex-col gap-1">
                 <span className="eyebrow text-xs">{fieldLabels[7]}</span>
                 <input name="startsAt" type="datetime-local" required className={inputClass} />

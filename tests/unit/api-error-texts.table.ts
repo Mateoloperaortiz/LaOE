@@ -81,6 +81,97 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
     { status: 400, via: "error", class: "catalog", code: "T-488", count: 2 },
     { status: 400, via: "error", class: "passed", expression: "error.message" },
   ],
+  "mobile/_lib/access.ts": [
+    { status: 401, via: "error", class: "catalog", code: "T-051" },
+    { status: 428, via: "error", class: "catalog", code: "T-2085" },
+    {
+      status: 428,
+      via: "path",
+      class: "unread",
+      text: "/autorizacion",
+      reader:
+        "El cliente nativo interpreta path como destino de navegación y presenta el mensaje del campo error.",
+    },
+    { status: 403, via: "error", class: "catalog", code: "T-412" },
+    {
+      status: 403,
+      via: "path",
+      class: "unread",
+      text: "/app/egresados",
+      reader:
+        "El cliente nativo interpreta path como destino de navegación y presenta el mensaje del campo error.",
+    },
+  ],
+  "mobile/action/route.ts": [
+    { status: 403, via: "error", class: "catalog", code: "T-412", count: 2 },
+    { status: 400, via: "error", class: "catalog", code: "T-4357", count: 2 },
+    { status: 422, via: "error", class: "passed", expression: "error.message" },
+    { status: 422, via: "error", class: "catalog", code: "T-260" },
+  ],
+  "mobile/activation/route.ts": [
+    { status: 403, via: "error", class: "catalog", code: "T-412" },
+    { status: 400, via: "error", class: "catalog", code: "T-2107" },
+    { status: 410, via: "error", class: "catalog", code: "T-2107", count: 2 },
+    { status: 422, via: "error", class: "catalog", code: "T-2109" },
+    {
+      status: 422,
+      via: "error",
+      class: "passed",
+      expression: 't(result.problem === "SHORT" ? "T-2108" : "T-2110")',
+    },
+  ],
+  "mobile/field/live/route.ts": [{ status: 403, via: "error", class: "catalog", code: "T-412" }],
+  "mobile/field/scan/route.ts": [
+    { status: 403, via: "error", class: "catalog", code: "T-412", count: 2 },
+    { status: 400, via: "error", class: "catalog", code: "T-618" },
+  ],
+  "mobile/games/[game]/route.ts": [
+    { status: 404, via: "error", class: "catalog", code: "T-2721", count: 2 },
+    { status: 403, via: "error", class: "catalog", code: "T-412" },
+    { status: 400, via: "error", class: "catalog", code: "T-4357", count: 2 },
+  ],
+  "mobile/inventory/movement/route.ts": [
+    { status: 403, via: "error", class: "catalog", code: "T-412", count: 2 },
+    { status: 422, via: "error", class: "catalog", code: "T-4357", count: 2 },
+    { status: 422, via: "error", class: "passed", expression: "e.message" },
+  ],
+  "mobile/sports/widget/route.ts": [
+    { status: 401, via: "error", class: "catalog", code: "T-051" },
+    { status: 403, via: "error", class: "catalog", code: "T-412", count: 2 },
+  ],
+  "mobile/sports/route.ts": [
+    { status: 400, via: "error", class: "catalog", code: "T-4357" },
+    { status: 403, via: "error", class: "catalog", code: "T-412" },
+    { status: 404, via: "error", class: "catalog", code: "T-032" },
+    { status: null, via: "error", class: "passed", expression: "error.message" },
+  ],
+  "mobile/sports/device/route.ts": [
+    { status: 403, via: "error", class: "catalog", code: "T-412", count: 2 },
+    { status: 400, via: "error", class: "catalog", code: "T-4357", count: 2 },
+    { status: 503, via: "error", class: "catalog", code: "T-1069" },
+    { status: 409, via: "error", class: "passed", expression: "e.message" },
+  ],
+  "mobile/push/route.ts": [
+    { status: 403, via: "error", class: "catalog", code: "T-412" },
+    { status: 400, via: "error", class: "catalog", code: "T-4357" },
+    { status: 503, via: "error", class: "catalog", code: "T-1069" },
+    { status: 409, via: "error", class: "passed", expression: "e.message" },
+    { status: 422, via: "error", class: "passed", expression: "e.message" },
+  ],
+  "mobile/screen/route.ts": [
+    { status: 403, via: "error", class: "catalog", code: "T-412" },
+    { status: 400, via: "error", class: "catalog", code: "T-2721" },
+    { status: 404, via: "error", class: "catalog", code: "T-2721" },
+  ],
+  "mobile/session/route.ts": [
+    { status: 401, via: "error", class: "catalog", code: "T-051" },
+    { status: 403, via: "error", class: "catalog", code: "T-412", count: 2 },
+    { status: 400, via: "error", class: "catalog", code: "T-4357" },
+    { status: 429, via: "error", class: "catalog", code: "T-2097" },
+    { status: 401, via: "error", class: "catalog", code: "T-2096" },
+    { status: 429, via: "error", class: "catalog", code: "T-050" },
+    { status: 401, via: "error", class: "passed", expression: "error" },
+  ],
   "baja/[token]/route.ts": [
     { status: 400, via: "body", class: "unread", text: "Token inválido", reader: ONE_CLICK },
     { status: 404, via: "body", class: "unread", text: "Token inválido", reader: ONE_CLICK },
@@ -219,6 +310,12 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
   ],
   "contratos/subidas/[slug]/route.ts": [
     { status: 400, via: "error", class: "catalog", code: "T-5174" },
+  ],
+  "contratos/ediciones/[editionId]/subidas/route.ts": [
+    { status: 400, via: "error", class: "catalog", code: "T-5973" },
+  ],
+  "piezas/subidas/edicion/[editionId]/route.ts": [
+    { status: 400, via: "error", class: "catalog", code: "T-5180" },
   ],
   "piezas/subidas/[slug]/route.ts": [
     { status: 400, via: "error", class: "catalog", code: "T-5180" },

@@ -1,17 +1,10 @@
-import { Elemento, type ElementoTipo, Numeral } from "@/shared/brand";
+import { Elemento, Numeral } from "@/shared/brand";
 import type { BadgeFamily } from "../gamification-types";
+import { FAMILY_ELEMENT } from "./badge-element";
 
 // Emblema de cada insignia (07-marca.md §5): un elemento del manual por familia y el nivel como
 // numeral de sección. Bloqueada va en tinta suave; los niveles suben azul → amarillo → naranja.
 // Es decoración: `aria-hidden` y el texto al lado lleva el significado.
-
-const FAMILY_ELEMENT: Record<BadgeFamily, ElementoTipo> = {
-  EN_PARCHE: "estrella",
-  EXPLORADOR: "bucle",
-  RELAMPAGO: "barras",
-  PALABRA_A_PALABRA: "espiral",
-  SPECIAL: "destello",
-};
 
 const LEVEL_COLORS = ["text-oe-blue", "text-oe-yellow", "text-oe-orange"] as const;
 

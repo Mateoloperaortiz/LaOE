@@ -15,6 +15,7 @@ import { createdAt, id, timestampTz, updatedAt } from "@/db/columns";
 import { boardApprovalStatus } from "@/db/enums";
 import { eventEdition } from "@/modules/events/schema";
 import { committee, person } from "@/modules/people/schema";
+import { term } from "@/modules/terms/schema";
 
 // Presupuesto del comité (ADR-059 con las enmiendas de ADR-060 regla 12): presupuesto ordinario anual
 // o extraordinario, aprobado por Desarrollo Estudiantil y la Vicepresidencia Financiera antes de
@@ -95,9 +96,8 @@ export const financeContract = pgTable(
   "finance_contract",
   {
     id: id(),
-    committeeId: text()
-      .notNull()
-      .references(() => committee.id),
+    committeeId: text().references(() => committee.id),
+    editionId: text().references(() => eventEdition.id),
     title: text().notNull(),
     supplier: text().notNull(),
     amount: money().notNull(),
@@ -112,6 +112,8 @@ export const financeContract = pgTable(
   },
   (t) => [
     index("finance_contract_committee_idx").on(t.committeeId, t.requestedAt),
+    index("finance_contract_edition_idx").on(t.editionId, t.requestedAt),
+    check("finance_contract_scope", sql`num_nonnulls(${t.committeeId}, ${t.editionId}) = 1`),
     index("finance_contract_queue_idx").on(t.status, t.requestedAt),
     check("finance_contract_amount", sql`${t.amount} > 0`),
     check(
@@ -392,6 +394,171 @@ export const budgetApproval = pgTable(
     check(
       "budget_approval_cancellation_authority",
       sql`(${t.cancellation} is not null and ${t.cancellation} = 'REVOKED') = (${t.cancelledAs} is not null) and (${t.cancelledAs} is null or ${t.cancelledAs} in ('HOLDER','PRESIDENCY'))`,
+    ),
+  ],
+);
+
+// Acompañamiento de compras (ADR-220). Las cotizaciones no son avales ni movimientos del presupuesto.
+export const quoteReviewer = pgEnum("quote_reviewer", ["CAF", "VP_FINANCE"]);
+export const quoteFeedback = pgEnum("quote_feedback", ["REVIEWED", "CHANGES"]);
+export const supplierAspect = pgEnum("supplier_aspect", [
+  "DELIVERY",
+  "QUALITY",
+  "SERVICE",
+  "VALUE",
+]);
+export const supplierExperience = pgEnum("supplier_experience", [
+  "RECOMMEND",
+  "CAUTION",
+  "NEUTRAL",
+]);
+
+export const financeCompanion = pgTable(
+  "finance_companion",
+  {
+    id: id(),
+    termId: text()
+      .notNull()
+      .references(() => term.id),
+    committeeId: text()
+      .notNull()
+      .references(() => committee.id),
+    personId: text()
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("finance_companion_committee_uq").on(t.termId, t.committeeId),
+    index("finance_companion_actor_idx").on(t.termId, t.personId),
+  ],
+);
+
+// Cada reenvío conserva una copia de la versión anterior y sus revisiones. Solo una versión vigente.
+export const financeQuote = pgTable(
+  "finance_quote",
+  {
+    id: id(),
+    committeeId: text()
+      .notNull()
+      .references(() => committee.id),
+    eventId: text()
+      .notNull()
+      .references(() => eventApproval.id),
+    eventTitle: text().notNull(),
+    eventOn: date({ mode: "string" }).notNull(),
+    lineId: text()
+      .notNull()
+      .references(() => budgetLine.id),
+    seriesId: text().notNull(),
+    version: integer().notNull().default(1),
+    supplier: text().notNull(),
+    concept: text().notNull(),
+    amount: money().notNull(),
+    supportUrl: text().notNull(),
+    submittedById: text().references(() => person.id, { onDelete: "set null" }),
+    submittedAt: createdAt(),
+    supersededAt: timestampTz(),
+  },
+  (t) => [
+    uniqueIndex("finance_quote_version_uq").on(t.seriesId, t.version),
+    uniqueIndex("finance_quote_current_uq").on(t.seriesId).where(sql`${t.supersededAt} is null`),
+    index("finance_quote_scope_idx").on(t.committeeId, t.eventId, t.lineId),
+    index("finance_quote_line_idx").on(t.lineId),
+    check("finance_quote_positive", sql`${t.amount} > 0 and ${t.version} > 0`),
+  ],
+);
+
+export const financeQuoteReview = pgTable(
+  "finance_quote_review",
+  {
+    id: id(),
+    quoteId: text()
+      .notNull()
+      .references(() => financeQuote.id),
+    role: quoteReviewer().notNull(),
+    feedback: quoteFeedback().notNull(),
+    note: text().notNull(),
+    authorId: text().references(() => person.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("finance_quote_review_role_uq").on(t.quoteId, t.role),
+    uniqueIndex("finance_quote_review_author_uq").on(t.quoteId, t.authorId),
+  ],
+);
+
+// Orientación común para el equipo financiero, sin compartir el expediente privado de un comité.
+export const financeSupplierNote = pgTable(
+  "finance_supplier_note",
+  {
+    id: id(),
+    supplier: text().notNull(),
+    supplierKey: text().notNull(),
+    service: text().notNull(),
+    occurredOn: date({ mode: "string" }).notNull(),
+    aspect: supplierAspect().notNull(),
+    experience: supplierExperience().notNull(),
+    note: text().notNull(),
+    role: quoteReviewer().notNull(),
+    authorId: text().references(() => person.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("finance_supplier_history_idx").on(t.supplierKey, t.occurredOn)],
+);
+
+// ADR-223. El presupuesto aprobado pertenece a una edición. Un nuevo envío conserva el rechazado.
+const editionReview = () => ({
+  id: id(),
+  editionId: text()
+    .notNull()
+    .references(() => eventEdition.id),
+  requestedById: text()
+    .notNull()
+    .references(() => person.id),
+  requestedAt: createdAt(),
+  status: boardApprovalStatus().notNull().default("PENDING"),
+  note: text(),
+  decidedAt: timestampTz(),
+  decidedById: text().references(() => person.id),
+  authority: text(),
+});
+export const editionBudget = pgTable(
+  "edition_budget",
+  {
+    ...editionReview(),
+    lines: jsonb().notNull().$type<Array<{ name: string; cents: number }>>(),
+    authorizedOn: date(),
+    recordedById: text().references(() => person.id),
+  },
+  (b) => [
+    uniqueIndex("edition_budget_current_uq").on(b.editionId).where(sql`${b.status} <> 'REJECTED'`),
+    check(
+      "edition_budget_lines",
+      sql`jsonb_typeof(${b.lines})='array' and jsonb_array_length(${b.lines}) between 1 and 50`,
+    ),
+  ],
+);
+export const editionPurchase = pgTable(
+  "edition_purchase",
+  {
+    ...editionReview(),
+    budgetId: text()
+      .notNull()
+      .references(() => editionBudget.id),
+    line: text().notNull(),
+    title: text().notNull(),
+    prerequest: text().notNull(),
+    amount: numeric({ precision: 14, scale: 2 }).notNull(),
+    paidOn: date(),
+    paidById: text().references(() => person.id),
+  },
+  (p) => [
+    index("edition_purchase_budget_idx").on(p.budgetId, p.requestedAt),
+    check("edition_purchase_positive", sql`${p.amount} > 0`),
+    check(
+      "edition_purchase_payment",
+      sql`(${p.paidOn} IS NULL) = (${p.paidById} IS NULL) and (${p.paidOn} IS NULL or ${p.status}='APPROVED')`,
     ),
   ],
 );

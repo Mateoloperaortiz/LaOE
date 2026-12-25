@@ -1,10 +1,10 @@
 .page {
   display: grid;
-  gap: 2.5rem;
+  gap: clamp(1.25rem, 3vw, 2.5rem);
 }
 .intro {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.5rem;
   max-width: 70ch;
 }
 .privacy {
@@ -52,12 +52,17 @@
   color: var(--tinta-suave);
   font-size: 0.875rem;
 }
+.editor {
+  display: grid;
+  gap: 0.875rem;
+  grid-template-columns: minmax(0, 1fr);
+}
 .gridRoot {
   min-width: 0;
 }
 .gridScroll {
   overflow: auto;
-  max-height: 29rem;
+  max-height: min(29rem, 50svh);
   border: 1px solid var(--superficie-borde);
   border-radius: var(--radius-tarjeta);
   background: var(--superficie);
@@ -155,9 +160,13 @@
   color: var(--tinta);
 }
 .range {
-  padding-block: 0.5rem;
+  padding: 0.25rem 1rem;
+  border-radius: var(--radius-control);
+  background: var(--relleno);
 }
 .range summary {
+  align-content: center;
+  color: var(--titulo);
   cursor: pointer;
   font-weight: 600;
 }

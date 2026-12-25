@@ -4,8 +4,13 @@ import { getDb } from "@/db/client";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { appointmentChanged } from "@/domain-events/people";
-import { getMacroeventEdition, listEditionRefs, macroeventRoleCodes } from "@/modules/events";
-import { findTermContaining, listAllTerms, type TermRow } from "@/modules/terms";
+import {
+  getMacroeventEdition,
+  isMacroeventSlug,
+  listEditionRefs,
+  macroeventRoleCodes,
+} from "@/modules/events";
+import { findTermContaining, getCurrentTerm, listAllTerms, type TermRow } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { APP_TIME_ZONE, dateKeyIn } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -514,4 +519,40 @@ export async function listMyMacroeventSeats(
       ),
     );
   return rows.flatMap((row) => (row.editionId ? [{ ...row, editionId: row.editionId }] : []));
+}
+
+// ADR-223. El cargo vigente habilita solo su área y su edición. Nunca se hereda de ADMIN.
+export async function myEditionOffices(
+  personId: string,
+  exec: Executor = getDb(),
+  now = new Date(),
+) {
+  const term = await getCurrentTerm(now, exec);
+  if (!term) return [];
+  const [member] = await exec
+    .select({ status: membership.status })
+    .from(membership)
+    .where(eq(membership.personId, personId));
+  if (!member || !["ACTIVE", "HONORARY"].includes(member.status)) return [];
+  return (await listMyMacroeventSeats(personId, term.id, exec)).filter(
+    (row) => row.roleCode === "FINANZAS" || row.roleCode === "MERCADEO",
+  );
+}
+export async function requireEditionOfficer(
+  personId: string | null,
+  editionId: string,
+  role: "FINANZAS" | "MERCADEO",
+  exec: Executor = getDb(),
+  now = new Date(),
+): Promise<void> {
+  if (
+    personId &&
+    (await myEditionOffices(personId, exec, now)).some(
+      (row) => row.editionId === editionId && row.roleCode === role,
+    )
+  ) {
+    const edition = await getMacroeventEdition(editionId, exec);
+    if (edition && isMacroeventSlug(edition.eventSlug)) return;
+  }
+  throw new DomainError(t("T-032"));
 }

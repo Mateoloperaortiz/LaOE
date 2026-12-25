@@ -81,7 +81,17 @@ for (const scenario of [
       await expect(form.locator('[name="occasionId"]')).toHaveValue(assembly.id);
       await form.locator('[name="cause"]').selectOption("ACADEMIC");
       await form.getByLabel(t("T-880"), { exact: true }).fill(reason);
-      if (scenario.daysAgo > 3) await form.locator('[name="lateSubmission"]').check();
+      await expect(form.locator("#excuse-details")).toContainText(title);
+      const review = form.locator('[name="lateSubmission"]');
+      if (scenario.daysAgo > 3) {
+        await expect(form.locator("#excuse-details")).toContainText(t("T-2338"));
+        expect(
+          await review.evaluate((node) => node.getBoundingClientRect().width),
+        ).toBeGreaterThanOrEqual(20);
+        await review.check();
+      } else {
+        await expect(review).toHaveCount(0);
+      }
       await form.getByRole("button", { name: t("T-893"), exact: true }).click();
       await expect(memberPage).toHaveURL(/enviada=1/);
       await expect(memberPage.getByRole("listitem").filter({ hasText: reason })).toContainText(

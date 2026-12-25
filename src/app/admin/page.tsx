@@ -96,6 +96,16 @@ export default async function AdminHome() {
   }
   if (!roles.isAdmin) {
     // Sin bloque en el Panorama, entra derecho a lo suyo (ADR-035 regla 15, ADR-036 regla 10).
+    if (
+      roles.isCafMember &&
+      roles.boardSeats.length === 0 &&
+      !roles.isBoard &&
+      !roles.ledGroups.length &&
+      !roles.evaluatedGroups.length &&
+      !roles.competitions.length &&
+      !roles.operatesInventory
+    )
+      redirect("/admin/cotizaciones");
     const committee = roles.committees[0]?.committee;
     const group = roles.ledGroups[0];
     const competition = roles.competitions[0];

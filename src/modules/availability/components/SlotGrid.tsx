@@ -17,6 +17,7 @@ export interface GridWindow {
 
 type Props = GridWindow & {
   label: string;
+  daySelection?: { day: number; setDay: (day: number) => void };
   selected: number[];
   disabled?: boolean;
   counts?: number[];
@@ -27,6 +28,7 @@ type Props = GridWindow & {
 
 export function SlotGrid({
   days,
+  daySelection,
   startMinute,
   endMinute,
   label,
@@ -39,7 +41,8 @@ export function SlotGrid({
 }: Props) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
-  const [day, setDay] = useState(0);
+  const [localDay, setLocalDay] = useState(0);
+  const { day, setDay } = daySelection ?? { day: localDay, setDay: setLocalDay };
   const [focused, setFocused] = useState(startMinute / 30);
   const drag = useRef<{ start: number; adding: boolean; base: number[] } | null>(null);
   const mouseClick = useRef(false);
@@ -154,8 +157,11 @@ export function SlotGrid({
                           fin: timeLabel((time + 1) * 30),
                           estado: state,
                         })}
-                        tabIndex={focused === slot ? 0 : -1}
-                        onFocus={() => setFocused(slot)}
+                        tabIndex={day * 48 + (focused % 48) === slot ? 0 : -1}
+                        onFocus={() => {
+                          setFocused(slot);
+                          setDay(index);
+                        }}
                         onKeyDown={(event) => navigate(event, slot)}
                         onPointerDown={(event) => {
                           mouseClick.current = false;
