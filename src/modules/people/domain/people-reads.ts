@@ -18,7 +18,7 @@ import {
   presenceCommitteeIntervals,
   presenceStatusChanges,
 } from "./presence-membership-history-pure";
-import { SIGN_IN_STATUSES } from "./reads";
+import { type MembershipStatus, SIGN_IN_STATUSES } from "./reads";
 
 // Lecturas de personas para otros módulos y para la paleta.
 
@@ -28,6 +28,13 @@ interface PersonRef {
   email: string;
 }
 
+const refColumns = { id: person.id, fullName: person.fullName, email: person.email };
+
+/** Sin nombre todavía, el nombre va vacío. */
+function named<Row extends { fullName: string | null }>(row: Row): Row & { fullName: string } {
+  return { ...row, fullName: row.fullName ?? "" };
+}
+
 export async function getPeopleByIds(
   ids: string[],
   exec: Executor = getDb(),
@@ -35,24 +42,19 @@ export async function getPeopleByIds(
   if (ids.length === 0) {
     return new Map();
   }
-  const rows = await exec
-    .select({ id: person.id, fullName: person.fullName, email: person.email })
-    .from(person)
-    .where(inArray(person.id, ids));
-  return new Map(
-    rows.map((row) => [row.id, { id: row.id, fullName: row.fullName ?? "", email: row.email }]),
-  );
+  const rows = await exec.select(refColumns).from(person).where(inArray(person.id, ids));
+  return new Map(rows.map((row) => [row.id, named(row)]));
 }
 
 /** Persona con membresía (cualquier estado) por correo; para otorgar permisos. */
 export async function findMemberByEmail(email: string): Promise<PersonRef | null> {
   const [row] = await getDb()
-    .select({ id: person.id, fullName: person.fullName, email: person.email })
+    .select(refColumns)
     .from(person)
     .innerJoin(membership, eq(membership.personId, person.id))
     .where(eq(person.email, email))
     .limit(1);
-  return row ? { id: row.id, fullName: row.fullName ?? "", email: row.email } : null;
+  return row ? named(row) : null;
 }
 
 /** Cualquier persona por correo normalizado (prospectos incluidos); para vincular respuestas de formularios. */
@@ -60,24 +62,18 @@ export async function findPersonByEmail(
   email: string,
 ): Promise<(PersonRef & { stage: string; kind: string }) | null> {
   const [row] = await getDb()
-    .select({
-      id: person.id,
-      fullName: person.fullName,
-      email: person.email,
-      stage: person.stage,
-      kind: person.kind,
-    })
+    .select({ ...refColumns, stage: person.stage, kind: person.kind })
     .from(person)
     .where(eq(person.email, email))
     .limit(1);
-  return row ? { ...row, fullName: row.fullName ?? "" } : null;
+  return row ? named(row) : null;
 }
 
 /** Búsqueda por similitud (pg_trgm) sobre nombre y correo, para la paleta ⌘K y los listados. */
 export async function searchPeople(q: string, limit = 8): Promise<PersonRef[]> {
   const pattern = `%${q}%`;
   const rows = await getDb()
-    .select({ id: person.id, fullName: person.fullName, email: person.email })
+    .select(refColumns)
     .from(person)
     .where(
       or(
@@ -90,13 +86,13 @@ export async function searchPeople(q: string, limit = 8): Promise<PersonRef[]> {
       sql`greatest(similarity(${person.fullName}, ${q}), similarity(${person.email}, ${q})) desc`,
     )
     .limit(limit);
-  return rows.map((row) => ({ id: row.id, fullName: row.fullName ?? "", email: row.email }));
+  return rows.map(named);
 }
 
 // Lecturas para participación (ADR-035): se resuelven fuera de la transacción del check-in.
 
 interface MembershipRef {
-  status: (typeof membership.$inferSelect)["status"];
+  status: MembershipStatus;
   firstTermId: string;
 }
 
@@ -180,7 +176,7 @@ export async function listCommitteeIdsForPersonInTerm(
 interface TermCommitteeMember {
   personId: string;
   committeeId: string;
-  status: (typeof membership.$inferSelect)["status"];
+  status: MembershipStatus;
   joinedAt: Date | null;
   leftAt: Date | null;
 }
@@ -221,7 +217,7 @@ interface MemberRef {
   id: string;
   fullName: string;
   preferredName: string | null;
-  status: (typeof membership.$inferSelect)["status"];
+  status: MembershipStatus;
 }
 
 /** Búsqueda por nombre sin correo, para el anfitrión y la alta manual (los líderes no ven correos). */
@@ -239,7 +235,7 @@ export async function searchMembersByName(q: string, limit = 8): Promise<MemberR
     .where(or(sql`similarity(${person.fullName}, ${q}) > 0.2`, ilike(person.fullName, pattern)))
     .orderBy(sql`similarity(${person.fullName}, ${q}) desc`)
     .limit(limit);
-  return rows.map((row) => ({ ...row, fullName: row.fullName ?? "" }));
+  return rows.map(named);
 }
 
 export interface ActiveMemberRef {
@@ -270,26 +266,22 @@ export async function listActiveMemberRefs(includeHonorary = false): Promise<Act
         ? inArray(membership.status, ["ACTIVE", "HONORARY"])
         : eq(membership.status, "ACTIVE"),
     );
-  return rows.map((row) => ({
-    personId: row.personId,
-    fullName: row.fullName ?? "",
-    preferredName: row.preferredName,
-    firstTermId: row.firstTermId,
-    anonymized: row.anonymizedAt !== null,
+  return rows.map(({ anonymizedAt, ...row }) => ({
+    ...named(row),
+    anonymized: anonymizedAt !== null,
   }));
 }
 
 interface MemberStatusRef {
   personId: string;
   fullName: string;
-  status: (typeof membership.$inferSelect)["status"];
+  status: MembershipStatus;
   anonymized: boolean;
 }
 
-/** Los miembros con alguno de estos estados, con su estado: la carga del personal de The Games
- *  busca también a quien está en licencia, que puede ser apoyo de una base (ADR-102). */
+/** Los miembros con alguno de estos estados, con su estado. */
 export async function listMemberRefsByStatus(
-  statuses: ReadonlyArray<(typeof membership.$inferSelect)["status"]>,
+  statuses: ReadonlyArray<MembershipStatus>,
 ): Promise<MemberStatusRef[]> {
   if (statuses.length === 0) {
     return [];
@@ -303,12 +295,10 @@ export async function listMemberRefsByStatus(
     })
     .from(membership)
     .innerJoin(person, eq(person.id, membership.personId))
-    .where(inArray(membership.status, [...statuses]));
-  return rows.map((row) => ({
-    personId: row.personId,
-    fullName: row.fullName ?? "",
-    status: row.status,
-    anonymized: row.anonymizedAt !== null,
+    .where(inArray(membership.status, statuses));
+  return rows.map(({ anonymizedAt, ...row }) => ({
+    ...named(row),
+    anonymized: anonymizedAt !== null,
   }));
 }
 
@@ -316,7 +306,7 @@ export async function listMemberRefsByStatus(
 
 export interface TermRosterRow {
   personId: string;
-  status: (typeof membership.$inferSelect)["status"];
+  status: MembershipStatus;
   firstTermId: string;
   /** Prueba en todos los comités (fila de `membership_term` sin comité). */
   probation: boolean;
@@ -325,10 +315,7 @@ export interface TermRosterRow {
   /** Se reporta como activo aunque sea su primer término (Est. art. 5 par. 1; ADR-060). */
   reportAsVeteran: boolean;
   resumedNew: boolean;
-  /**
-   * Nuevo en el término para la permanencia y los cargos (`isNewMemberInTerm`): ingresó en él o retoma
-   * como nuevo, y GH no lo reporta como activo. No es «ingresó en este término» (`firstTermId`).
-   */
+  /** Nuevo para la permanencia (`isNewMemberInTerm`), que no es «ingresó en este término» (`firstTermId`). */
   isNew: boolean;
   committeeReportAsVeteran: boolean;
   committeeId: string;
@@ -338,10 +325,11 @@ export interface TermRosterRow {
   leftAt: Date | null;
 }
 
-async function rosterRows(
+/** Una fila por pertenencia del término, con estado, primer término y condición de prueba; opcionalmente solo algunas personas. */
+export async function listTermRoster(
   termId: string,
-  personIds: string[] | undefined,
-  exec: Executor,
+  personIds?: string[],
+  exec: Executor = getDb(),
 ): Promise<TermRosterRow[]> {
   if (personIds && personIds.length === 0) {
     return [];
@@ -408,19 +396,10 @@ async function rosterRows(
   });
 }
 
-/** Una fila por pertenencia del término, con estado, primer término y condición de prueba; opcionalmente solo algunas personas. */
-export function listTermRoster(
-  termId: string,
-  personIds?: string[],
-  exec: Executor = getDb(),
-): Promise<TermRosterRow[]> {
-  return rosterRows(termId, personIds, exec);
-}
-
 interface MemberByEmail {
   id: string;
   fullName: string;
-  status: (typeof membership.$inferSelect)["status"];
+  status: MembershipStatus;
 }
 
 /** Miembros por correo institucional (en minúsculas), para importar grupos desde un CSV. */
@@ -487,24 +466,23 @@ export async function listMembershipPersonIds(
 
 interface MembershipStatusRef {
   fullName: string;
-  status: (typeof membership.$inferSelect)["status"];
+  status: MembershipStatus;
 }
 
-/** Nombre y estado de membresía de varias personas (para las altas en grupos de trabajo). */
 /**
- * Quiénes pueden entrar hoy: la lista de quien necesita contraseña (ADR-051). No sale del roster
- * del término porque un honorario o alguien en licencia puede no tener comité este semestre y
- * entra igual; contar solo pertenencias los dejaría invisibles en el avance de la activación.
+ * Quiénes pueden entrar hoy: la lista de quien necesita contraseña (ADR-051). No sale del roster del
+ * término: un honorario o alguien en licencia puede no tener comité este semestre y entra igual.
  */
 export async function listSignInMemberIds(): Promise<string[]> {
   const rows = await getDb()
     .select({ personId: person.id })
     .from(membership)
     .innerJoin(person, eq(person.id, membership.personId))
-    .where(and(inArray(membership.status, [...SIGN_IN_STATUSES]), isNull(person.anonymizedAt)));
+    .where(and(inArray(membership.status, SIGN_IN_STATUSES), isNull(person.anonymizedAt)));
   return rows.map((row) => row.personId);
 }
 
+/** Nombre y estado de membresía de varias personas (para las altas en grupos de trabajo). */
 export async function listMembershipStatuses(
   personIds: string[],
 ): Promise<Map<string, MembershipStatusRef>> {
@@ -531,7 +509,7 @@ interface MailingRef {
   personalEmail: string | null;
   stage: (typeof person.$inferSelect)["stage"];
   /** Nulo cuando la persona nunca tuvo membresía (prospectos, postulantes, contactos externos). */
-  membershipStatus: (typeof membership.$inferSelect)["status"] | null;
+  membershipStatus: MembershipStatus | null;
   anonymized: boolean;
 }
 
@@ -557,20 +535,7 @@ export async function listMailingRefs(personIds: string[]): Promise<Map<string, 
     .leftJoin(membership, eq(membership.personId, person.id))
     .where(inArray(person.id, ids));
   return new Map(
-    rows.map((row) => [
-      row.id,
-      {
-        id: row.id,
-        firstName: row.firstName,
-        lastName: row.lastName,
-        preferredName: row.preferredName,
-        email: row.email,
-        personalEmail: row.personalEmail,
-        stage: row.stage,
-        membershipStatus: row.membershipStatus ?? null,
-        anonymized: row.anonymizedAt !== null,
-      },
-    ]),
+    rows.map(({ anonymizedAt, ...row }) => [row.id, { ...row, anonymized: anonymizedAt !== null }]),
   );
 }
 
@@ -597,7 +562,7 @@ export async function listMemberAgendaScopes(personIds: string[], exec: Executor
     .where(
       and(
         inArray(membership.personId, personIds),
-        inArray(membership.status, [...SIGN_IN_STATUSES]),
+        inArray(membership.status, SIGN_IN_STATUSES),
         isNull(person.anonymizedAt),
       ),
     );
