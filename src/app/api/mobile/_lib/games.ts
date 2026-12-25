@@ -9,6 +9,7 @@ import {
   myLeague,
   type TodayGame,
 } from "@/modules/participation";
+import { gamerSeasonFigures } from "@/modules/participation/components/gamer-season-figures";
 import { t, tLabels, tList } from "@/shared/copy";
 import {
   dots,
@@ -26,27 +27,9 @@ function gameRow(href: string, title: string, detail: string, game: TodayGame): 
 
 function seasonRows(profile: GamerProfile, closed: boolean): MobileRow[] {
   if (!profile.rankingMetric) return [textRow("unavailable", t("T-3483"))];
-  const activeDays = String(profile.activeDays);
-  return [
-    profile.rankingMetric === "POINTS"
-      ? textRow("points", t("T-3477"), String(profile.points ?? "—"))
-      : textRow("participations", t("T-3403"), String(profile.participations)),
-    profile.launched
-      ? textRow(
-          "streak",
-          t("T-3411"),
-          t(profile.currentStreak === 1 ? "T-3457" : "T-3413", { n: profile.currentStreak }),
-        )
-      : textRow("days", t("T-3404"), activeDays),
-    textRow(
-      "rank",
-      t("T-3405"),
-      profile.rank === null ? t("T-3406") : t("T-3407", { n: profile.rank }),
-    ),
-    closed && profile.launched
-      ? textRow("played", t("T-3404"), activeDays)
-      : textRow("played", t("T-3408"), t("T-3409", { n: profile.todayGames.length })),
-  ];
+  return gamerSeasonFigures(profile, closed).map(({ id, label, value }) =>
+    textRow(id, label, value),
+  );
 }
 
 function rankingRows(
