@@ -2,6 +2,7 @@ import { and, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { filterBy } from "@/db/filters";
 import type { Executor } from "@/db/tx";
 import { type ActiveMemberRef, listActiveMemberRefs } from "@/modules/people";
 import { getTerm } from "@/modules/terms";
@@ -53,8 +54,8 @@ function creditRows(
     .leftJoin(colorRun, eq(colorRun.id, pointEntry.colorRunId))
     .where(
       and(
-        filter.termId ? eq(pointEntry.termId, filter.termId) : undefined,
-        filter.personId ? eq(pointEntry.personId, filter.personId) : undefined,
+        filterBy(pointEntry.termId, filter.termId),
+        filterBy(pointEntry.personId, filter.personId),
         gt(pointEntry.points, 0),
         or(
           inArray(pointEntry.kind, GAMER_GAMES),

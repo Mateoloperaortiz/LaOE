@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { publicationStatus } from "@/db/enums";
 import { duplicateError } from "@/db/errors";
-import { containsText, resembles } from "@/db/filters";
+import { containsText, filterBy, resembles } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -66,13 +66,10 @@ interface CommitteeListParams extends PageRequest {
 }
 
 export async function listCommittees(params: CommitteeListParams): Promise<Page<CommitteeRow>> {
-  // Un filtro que no es del catálogo no filtra.
-  const status = COMMITTEE_STATUSES.find((value) => value === params.status);
-  const publication = PUBLICATION_STATUSES.find((value) => value === params.publicationStatus);
   const where = and(
     containsText(params.q, committee.name, committee.slug),
-    status && eq(committee.status, status),
-    publication && eq(committee.publicationStatus, publication),
+    filterBy(committee.status, params.status),
+    filterBy(committee.publicationStatus, params.publicationStatus),
   );
   const db = getDb();
   return readPage(

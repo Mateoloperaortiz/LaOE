@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { filterBy } from "@/db/filters";
 import type { Page, PageRequest } from "@/db/rows";
 import type { Executor } from "@/db/tx";
 import { getPeopleByIds, personNameOf } from "@/modules/people";
@@ -44,12 +45,7 @@ export async function listChallengesAdmin(
     })
     .from(challenge)
     .leftJoin(challengeParticipation, eq(challengeParticipation.challengeId, challenge.id))
-    .where(
-      and(
-        params.termId ? eq(challenge.termId, params.termId) : undefined,
-        params.kind ? eq(challenge.kind, params.kind) : undefined,
-      ),
-    )
+    .where(and(filterBy(challenge.termId, params.termId), filterBy(challenge.kind, params.kind)))
     .groupBy(challenge.id)
     .orderBy(desc(challenge.opensAt));
   const filtered = rows
