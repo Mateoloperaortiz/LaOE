@@ -27,16 +27,6 @@ import type {
   TermLike,
 } from "./permanence-types";
 
-export { round2, tierFor } from "./criteria-pure";
-export type {
-  CommitteeFact,
-  GroupFact,
-  OccasionFact,
-  PermanenceConfig,
-  PersonFacts,
-  TermFacts,
-} from "./permanence-types";
-
 // Cálculo de permanencia sin I/O (ADR-025, ADR-028, ADR-036): recibe reglas y hechos y devuelve,
 // por persona, el desglose general, un resultado por comité y las asambleas obligatorias. Todo lo
 // que se muestra o se decide sale de aquí; el snapshot solo persiste el resultado.

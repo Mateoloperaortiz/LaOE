@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { round2, tierFor } from "@/modules/permanence/domain/criteria-pure";
 import {
   parseParams,
   type Rule,
@@ -7,7 +8,6 @@ import {
   toRule,
 } from "@/modules/permanence/domain/params";
 import {
-  type CommitteeFact,
   closedResults,
   computePerson,
   conditionFor,
@@ -16,24 +16,25 @@ import {
   evaluationWindow,
   exitEndReason,
   finalStateFor,
-  type GroupFact,
   marginFor,
   noticesFor,
-  type OccasionFact,
-  type PermanenceConfig,
-  type PersonFacts,
   PROPOSAL_REASON,
   personStanding,
   proposalReason,
   proposeDecisions,
-  round2,
   ruleApplies,
   stateFor,
-  type TermFacts,
   tableSums,
   thresholdFor,
-  tierFor,
 } from "@/modules/permanence/domain/permanence-pure";
+import type {
+  CommitteeFact,
+  GroupFact,
+  OccasionFact,
+  PermanenceConfig,
+  PersonFacts,
+  TermFacts,
+} from "@/modules/permanence/domain/permanence-types";
 import { parseGeneral, parseResults } from "@/modules/permanence/domain/snapshot-pure";
 import {
   referenceCommitteeRules,

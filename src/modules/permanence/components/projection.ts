@@ -20,6 +20,6 @@ export function visibleNotices(view: {
   return view.notices.filter((notice) => {
     if (!["MID_TERM", "CLOSING_WARNING", "NO_ALCANZA"].includes(notice.kind)) return true;
     const item = view.result.results.find((row) => row.committeeId === notice.committeeId);
-    return item && hasProjection(view.result, item, false);
+    return item && hasProjection(view.result, item, !view.live);
   });
 }

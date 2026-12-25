@@ -200,7 +200,7 @@ describe("evaluaciones", () => {
       SYSTEM_ACTOR,
       { termId, scope: "GENERAL", committeeId: null },
       integrationRuleId,
-      ruleInputSchema.parse(ruleInputFromForm(form, false)),
+      ruleInputSchema.parse(ruleInputFromForm(form, "GENERAL")),
       { bypassLock: true },
     );
 

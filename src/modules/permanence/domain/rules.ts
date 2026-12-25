@@ -341,7 +341,11 @@ async function upsertTable(
     });
 }
 
-async function setTableLock(ctx: CommandContext, ref: TableRef, locked: boolean): Promise<void> {
+async function setTableLock(
+  ctx: CommandContext,
+  ref: TableRef,
+  { locked }: { locked: boolean },
+): Promise<void> {
   await upsertTable(ctx, ref, {
     lockedAt: locked ? new Date() : null,
     lockedById: locked ? ctx.actor.personId : null,
@@ -376,7 +380,7 @@ async function lockAllCommitteeTables(
   committeeIds: string[],
 ): Promise<number> {
   for (const committeeId of committeeIds) {
-    await setTableLock(ctx, { termId, scope: "COMMITTEE", committeeId }, true);
+    await setTableLock(ctx, { termId, scope: "COMMITTEE", committeeId }, { locked: true });
   }
   return committeeIds.length;
 }
@@ -461,7 +465,7 @@ export async function applyTemplateAs(actor: Actor, ref: TableRef, editor: Edito
 }
 
 export function setTableLockAs(actor: Actor, ref: TableRef, locked: boolean) {
-  return runCommand(actor, (ctx) => setTableLock(ctx, ref, locked));
+  return runCommand(actor, (ctx) => setTableLock(ctx, ref, { locked }));
 }
 
 export function commentTableAs(actor: Actor, ref: TableRef, comment: string) {

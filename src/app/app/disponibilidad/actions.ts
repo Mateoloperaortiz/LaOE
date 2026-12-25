@@ -32,7 +32,7 @@ export async function saveAvailabilityAction(
     if (formText(data, "intent") === "withdraw") {
       await withdrawAvailabilityAs(actor, { termId, pollId, revision });
       revalidatePath("/app/disponibilidad", "layout");
-      return { status: "done", revision: 0, slots: [], withdrawn: true, message: t("T-4643") };
+      return { status: "done", revision: 0, slots: [], message: t("T-4643") };
     }
     const raw = formText(data, "slots");
     if (raw.length > 4000) throw new DomainError(t("T-4608"));
