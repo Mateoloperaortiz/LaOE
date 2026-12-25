@@ -17,7 +17,7 @@ import { formatDateRange, formatTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { isRecordId } from "@/shared/lib/record-id";
 import { commandAt, denied, invalid } from "./commands";
-import { deliveryPath } from "./field-operations";
+import { deliveryPath } from "./deliveries";
 import {
   actionRow,
   dots,

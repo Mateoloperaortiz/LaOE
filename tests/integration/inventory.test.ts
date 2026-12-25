@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deliveriesScreen, deliveryCommands } from "@/app/api/mobile/_lib/field-operations";
-import { inventoryScreen } from "@/app/api/mobile/_lib/logistics-inventory";
+import { deliveriesScreen, deliveryCommands } from "@/app/api/mobile/_lib/deliveries";
+import { inventoryScreen } from "@/app/api/mobile/_lib/inventory";
 import { closeDb, getDb } from "@/db/client";
 import { inventoryIncidentReferred } from "@/domain-events/inventory";
 import {

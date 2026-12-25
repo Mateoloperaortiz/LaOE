@@ -5,6 +5,7 @@ import { handoverScreen, trajectoryScreen } from "../_lib/account-history";
 import { adminRequests } from "../_lib/admin-requests";
 import { assemblyScreen } from "../_lib/assembly";
 import { attendanceScreen, cardScreen, checkInScreen } from "../_lib/attendance";
+import { meetingScreen, weekScreen } from "../_lib/availability";
 import { callScreen, callsScreen } from "../_lib/calls";
 import {
   alumniScreen,
@@ -14,6 +15,7 @@ import {
   opportunitiesScreen,
 } from "../_lib/community";
 import { coordinationScreen } from "../_lib/coordination";
+import { deliveriesScreen } from "../_lib/deliveries";
 import {
   committeeScreen,
   committeesScreen,
@@ -22,12 +24,10 @@ import {
 } from "../_lib/directory";
 import { fieldScreen, hostScreen } from "../_lib/field";
 import { judgeScreen } from "../_lib/field-judge";
-import { deliveriesScreen } from "../_lib/field-operations";
 import { publicFormScreen, surveyScreen } from "../_lib/forms";
 import { gamesScreen, leagueScreen } from "../_lib/games";
+import { inventoryScreen } from "../_lib/inventory";
 import { albumScreen, documentScreen, galleryScreen, libraryScreen } from "../_lib/library";
-import { meetingScreen, weekScreen } from "../_lib/logistics-availability";
-import { inventoryScreen } from "../_lib/logistics-inventory";
 import { marketingScreen } from "../_lib/marketing";
 import { agendaScreen, homeScreen, inboxScreen, profileScreen } from "../_lib/member";
 import type { MobileScreen } from "../_lib/model";
@@ -37,7 +37,7 @@ import { predictionsScreen } from "../_lib/predictions";
 import { requestsScreen } from "../_lib/requests";
 import { badgesScreen, pointsScreen, rewardsScreen } from "../_lib/rewards";
 import { boosterScreen, challengeDetail, challengeList } from "../_lib/rewards-challenges";
-import { permanenceScreen, semesterScreen } from "../_lib/rewards-semester";
+import { permanenceScreen, semesterScreen } from "../_lib/semester";
 import {
   calendarScreen,
   consentsScreen,

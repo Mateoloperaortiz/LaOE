@@ -27,7 +27,7 @@ import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { commandAt, invalid } from "./commands";
-import { deliveryPath } from "./field-operations";
+import { deliveryPath } from "./deliveries";
 import {
   dots,
   filledSection,
