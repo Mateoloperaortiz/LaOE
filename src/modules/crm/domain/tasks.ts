@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { containsText, filterBy } from "@/db/filters";
 import { advisoryLock } from "@/db/locks";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { type Actor, asCommand, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { getPeopleByIds } from "@/modules/people";
 import { requireConfigIn } from "@/modules/system";
 import { t } from "@/shared/copy";
@@ -145,9 +145,7 @@ export async function createTask(ctx: CommandContext, input: TaskInput): Promise
   return row;
 }
 
-export function createTaskAs(actor: Actor, input: TaskInput): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => createTask(ctx, input));
-}
+export const createTaskAs = asCommand(createTask);
 
 /**
  * Por qué abre el sistema una tarea, y sobre quién o qué: un conjunto cerrado. El motivo y su
@@ -396,12 +394,7 @@ export async function openTaskForReason(
 }
 
 /** La tarea de un motivo en su propia transacción: así la abren los handlers, a nombre del sistema. */
-export function openTaskForReasonAs(
-  actor: Actor,
-  input: ReasonTaskInput,
-): Promise<{ id: string; created: boolean }> {
-  return runCommand(actor, (ctx) => openTaskForReason(ctx, input));
-}
+export const openTaskForReasonAs = asCommand(openTaskForReason);
 
 export async function completeTask(ctx: CommandContext, id: string): Promise<void> {
   const row = await requireRow(ctx.tx.select().from(task).where(eq(task.id, id)));

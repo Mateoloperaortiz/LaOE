@@ -6,7 +6,7 @@ import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
 import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
+import { asCommand, type CommandContext, type Tx } from "@/db/tx";
 import { mediaProcess } from "@/domain-events/content";
 import { eventOf } from "@/domain-events/define";
 import {
@@ -234,14 +234,7 @@ export async function confirmUpload(
   return row;
 }
 
-export function confirmUploadAs(
-  actor: Actor,
-  input: ConfirmUploadInput,
-  scope: UploadScope,
-  owner: UploadOwnerCheck,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => confirmUpload(ctx, input, scope, owner));
-}
+export const confirmUploadAs = asCommand(confirmUpload);
 
 interface MediaListParams extends PageRequest {
   q: string;

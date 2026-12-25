@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireFound, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { asCommand, type CommandContext, type Executor } from "@/db/tx";
 import { isPresidency } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { tList } from "@/shared/copy";
@@ -317,18 +317,6 @@ export function listCommitteeLog(committeeId: string): Promise<FollowUpEntryRow[
 
 // Comandos (ADR-003).
 
-export function saveTemplateAs(actor: Actor, input: TemplateInput): Promise<void> {
-  return runCommand(actor, (ctx) => saveTemplate(ctx, input));
-}
-
-export function assignCompanionAs(
-  actor: Actor,
-  committeeId: string,
-  personId: string | null,
-): Promise<void> {
-  return runCommand(actor, (ctx) => assignCompanion(ctx, committeeId, personId));
-}
-
-export function saveCapEntryAs(actor: Actor, input: CapEntryInput): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => saveCapEntry(ctx, input));
-}
+export const saveTemplateAs = asCommand(saveTemplate);
+export const assignCompanionAs = asCommand(assignCompanion);
+export const saveCapEntryAs = asCommand(saveCapEntry);

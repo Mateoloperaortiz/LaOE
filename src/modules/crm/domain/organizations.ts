@@ -11,7 +11,7 @@ import {
   requireRow,
   writtenRow,
 } from "@/db/rows";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { type Actor, asCommand, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import {
   createPerson,
   getPeopleByIds,
@@ -254,12 +254,7 @@ export async function createOrganization(
   return row;
 }
 
-export function createOrganizationAs(
-  actor: Actor,
-  input: OrganizationInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => createOrganization(ctx, input));
-}
+export const createOrganizationAs = asCommand(createOrganization);
 
 export function updateOrganizationAs(
   actor: Actor,
@@ -372,13 +367,7 @@ export async function createExternalContact(
   return { id: contact.id, personId: created.id };
 }
 
-export function createExternalContactAs(
-  actor: Actor,
-  organizationId: string,
-  input: ExternalContactInput,
-): Promise<{ id: string; personId: string }> {
-  return runCommand(actor, (ctx) => createExternalContact(ctx, organizationId, input));
-}
+export const createExternalContactAs = asCommand(createExternalContact);
 
 export function removeContactAs(
   actor: Actor,

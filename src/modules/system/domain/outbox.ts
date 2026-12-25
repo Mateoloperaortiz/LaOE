@@ -1,7 +1,7 @@
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import { type Actor, type CommandContext, inQueue, runCommand, type Tx } from "@/db/tx";
+import { asCommand, type CommandContext, inQueue, type Tx } from "@/db/tx";
 import { OUTBOX_PENDING_KEY_INDEX, outbox } from "../schema";
 
 type OutboxState = "pending" | "dead" | "done";
@@ -96,6 +96,4 @@ async function pendingIdWithKey(tx: Tx, dedupeKey: string): Promise<string | nul
  * El reintento de la pantalla de jobs. Quién puede hacerlo lo resuelve la action (solo ADMIN): `system`
  * no importa `identity` (ADR-110).
  */
-export async function retryDeadLetterAs(actor: Actor, id: string): Promise<boolean> {
-  return runCommand(actor, (ctx) => retryDeadLetter(ctx, id));
-}
+export const retryDeadLetterAs = asCommand(retryDeadLetter);

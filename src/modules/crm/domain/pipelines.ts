@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { type Actor, asCommand, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { card, pipeline, pipelineStage } from "../schema";
@@ -277,14 +277,7 @@ export async function saveStage(
     : createStage(ctx, pipelineId, input);
 }
 
-export function saveStageAs(
-  actor: Actor,
-  pipelineId: string,
-  stageId: string | null,
-  input: StageInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => saveStage(ctx, pipelineId, stageId, input));
-}
+export const saveStageAs = asCommand(saveStage);
 
 /** Sube o baja una etapa intercambiando su orden con la vecina. */
 export function moveStageAs(
@@ -357,6 +350,4 @@ export async function deleteStage(
   });
 }
 
-export function deleteStageAs(actor: Actor, stageId: string, scope: PipelineScope): Promise<void> {
-  return runCommand(actor, (ctx) => deleteStage(ctx, stageId, scope));
-}
+export const deleteStageAs = asCommand(deleteStage);

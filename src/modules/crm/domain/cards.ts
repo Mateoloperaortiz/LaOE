@@ -1,7 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requireFound, requireRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, asCommand, type CommandContext, runCommand } from "@/db/tx";
 import { cardCreated, cardMoved } from "@/domain-events/crm";
 import { eventOf } from "@/domain-events/define";
 import { getEdition } from "@/modules/events";
@@ -213,13 +213,7 @@ export async function createCard(
   return { id: created.id };
 }
 
-export function createCardAs(
-  actor: Actor,
-  pipelineId: string,
-  input: CardInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => createCard(ctx, pipelineId, input));
-}
+export const createCardAs = asCommand(createCard);
 
 /**
  * Tarjeta desde una respuesta de formulario (handler de `submission.received`): idempotente por

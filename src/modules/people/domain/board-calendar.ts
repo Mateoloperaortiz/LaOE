@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { shortAdvisoryLock } from "@/db/locks";
 import { writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { asCommand, type CommandContext, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { boardCalendarChanged, boardCalendarPush } from "@/domain-events/people";
 import { getCurrentTerm } from "@/modules/terms";
@@ -470,18 +470,6 @@ async function saveSyncState(values: { lastPulledAt?: Date | null; lastError: st
     .onConflictDoUpdate({ target: boardCalendarSync.id, set: values });
 }
 
-export function createBoardEventAs(actor: Actor, input: BoardEventInput): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => createBoardEvent(ctx, input));
-}
-
-export function updateBoardEventAs(
-  actor: Actor,
-  id: string,
-  input: BoardEventInput,
-): Promise<void> {
-  return runCommand(actor, (ctx) => updateBoardEvent(ctx, id, input));
-}
-
-export function cancelBoardEventAs(actor: Actor, id: string): Promise<void> {
-  return runCommand(actor, (ctx) => cancelBoardEvent(ctx, id));
-}
+export const createBoardEventAs = asCommand(createBoardEvent);
+export const updateBoardEventAs = asCommand(updateBoardEvent);
+export const cancelBoardEventAs = asCommand(cancelBoardEvent);

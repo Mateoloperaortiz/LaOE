@@ -5,7 +5,7 @@ import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
 import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { asCommand, type CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { bogotaDateTime } from "@/shared/lib/date-input";
 import { DomainError } from "@/shared/lib/errors";
@@ -354,10 +354,5 @@ export async function getFormsByIds(
 
 // Wrappers con transacción para las acciones del constructor (src/app no abre transacciones).
 
-export function setFormFieldsAs(actor: Actor, id: string, raw: unknown): Promise<FormField[]> {
-  return runCommand(actor, (ctx) => setFormFields(ctx, id, raw));
-}
-
-export function setFormActionsAs(actor: Actor, id: string, raw: unknown): Promise<FormActions> {
-  return runCommand(actor, (ctx) => setFormActions(ctx, id, raw));
-}
+export const setFormFieldsAs = asCommand(setFormFields);
+export const setFormActionsAs = asCommand(setFormActions);

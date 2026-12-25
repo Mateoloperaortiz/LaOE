@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { duplicateError, isUniqueViolation } from "@/db/errors";
 import { advisoryLock } from "@/db/locks";
 import { requireRow, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { type Actor, asCommand, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { workGroupMembershipChanged } from "@/domain-events/permanence";
 import { getEditionRef, getEventRef } from "@/modules/events";
@@ -356,17 +356,9 @@ export async function removeMember(
   return true;
 }
 
-export function createGroupAs(actor: Actor, input: GroupInput) {
-  return runCommand(actor, (ctx) => createGroup(ctx, input));
-}
-
-export function updateGroupAs(actor: Actor, id: string, input: GroupInput) {
-  return runCommand(actor, (ctx) => updateGroup(ctx, id, input));
-}
-
-export function setEvaluatorsAs(actor: Actor, groupId: string, personIds: string[]) {
-  return runCommand(actor, (ctx) => setEvaluators(ctx, groupId, personIds));
-}
+export const createGroupAs = asCommand(createGroup);
+export const updateGroupAs = asCommand(updateGroup);
+export const setEvaluatorsAs = asCommand(setEvaluators);
 
 export async function loadAddMembersContext(personIds: string[]): Promise<AddMembersContext> {
   const refs = await listMembershipStatuses(personIds);
@@ -382,6 +374,4 @@ export async function addMembersAs(actor: Actor, groupId: string, personIds: str
   return runCommand(actor, (ctx) => addMembers(ctx, groupId, personIds, context));
 }
 
-export function removeMemberAs(actor: Actor, groupId: string, personId: string) {
-  return runCommand(actor, (ctx) => removeMember(ctx, groupId, personId));
-}
+export const removeMemberAs = asCommand(removeMember);

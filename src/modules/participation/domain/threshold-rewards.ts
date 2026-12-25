@@ -8,7 +8,7 @@ import {
   requireRow,
   writtenRow,
 } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { asCommand, type CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { thresholdReward, thresholdRewardClaim } from "../schema";
@@ -70,9 +70,7 @@ async function claimReward(ctx: CommandContext, rewardId: string): Promise<void>
 }
 
 /** Reclamar una recompensa alcanzada: deja la entrega pendiente, sin gastar puntos. */
-export function claimThresholdRewardAs(actor: Actor, rewardId: string): Promise<void> {
-  return runCommand(actor, (ctx) => claimReward(ctx, rewardId));
-}
+export const claimThresholdRewardAs = asCommand(claimReward);
 
 /** Marcar una entrega como hecha, desde la Operación. */
 export async function markThresholdRewardDelivered(

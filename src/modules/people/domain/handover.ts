@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { requireRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { asCommand, type CommandContext } from "@/db/tx";
 import { getCurrentTerm, listAllTerms, nextTermCode } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -166,13 +166,8 @@ async function verifyHandover(ctx: CommandContext, input: HandoverKey): Promise<
   });
 }
 
-export function saveHandoverAs(actor: Actor, input: HandoverKey & { body: string }): Promise<void> {
-  return runCommand(actor, (ctx) => saveHandover(ctx, input));
-}
-
-export function verifyHandoverAs(actor: Actor, input: HandoverKey): Promise<void> {
-  return runCommand(actor, (ctx) => verifyHandover(ctx, input));
-}
+export const saveHandoverAs = asCommand(saveHandover);
+export const verifyHandoverAs = asCommand(verifyHandover);
 
 interface CommitteeHandoverStatus {
   roleCode: string;

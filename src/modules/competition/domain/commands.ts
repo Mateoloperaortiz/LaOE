@@ -50,30 +50,30 @@ import { createTeam, issueTeamCodes, setTeamStatus } from "./teams";
 // puede llamarlos lo decide src/app, y el dominio lo relee dentro de la transacción (ADR-072).
 
 /** El comando en su transacción, con el actor por delante. */
-function asCommand<Args extends unknown[], Result>(
+function asCompetitionCommand<Args extends unknown[], Result>(
   command: (ctx: CommandContext, actor: CompetitionActor, ...args: Args) => Promise<Result>,
 ) {
   return (actor: CompetitionActor, ...args: Args): Promise<Result> =>
     runCommand(actor, (ctx) => command(ctx, actor, ...args));
 }
 
-export const createCompetitionAs = asCommand(createCompetition);
-export const updateCompetitionSettingsAs = asCommand(updateCompetitionSettings);
-export const setCompetitionStatusAs = asCommand(setCompetitionStatus);
+export const createCompetitionAs = asCompetitionCommand(createCompetition);
+export const updateCompetitionSettingsAs = asCompetitionCommand(updateCompetitionSettings);
+export const setCompetitionStatusAs = asCompetitionCommand(setCompetitionStatus);
 
-export const createTeamAs = asCommand(createTeam);
-export const setTeamStatusAs = asCommand(setTeamStatus);
-export const issueTeamCodesAs = asCommand(issueTeamCodes);
+export const createTeamAs = asCompetitionCommand(createTeam);
+export const setTeamStatusAs = asCompetitionCommand(setTeamStatus);
+export const issueTeamCodesAs = asCompetitionCommand(issueTeamCodes);
 
-export const importCaptainsAs = asCommand(importCaptains);
-export const setCaptainsVisibilityAs = asCommand(setCaptainsVisibility);
-export const clearCaptainsAs = asCommand(clearCaptains);
-export const setStandingsVisibilityAs = asCommand(setStandingsVisibility);
+export const importCaptainsAs = asCompetitionCommand(importCaptains);
+export const setCaptainsVisibilityAs = asCompetitionCommand(setCaptainsVisibility);
+export const clearCaptainsAs = asCompetitionCommand(clearCaptains);
+export const setStandingsVisibilityAs = asCompetitionCommand(setStandingsVisibility);
 
-export const saveBaseAs = asCommand(saveBase);
-export const assignStaffAs = asCommand(assignStaff);
-export const removeStaffAs = asCommand(removeStaff);
-export const removeSupportAs = asCommand(removeSupport);
+export const saveBaseAs = asCompetitionCommand(saveBase);
+export const assignStaffAs = asCompetitionCommand(assignStaff);
+export const removeStaffAs = asCompetitionCommand(removeStaff);
+export const removeSupportAs = asCompetitionCommand(removeSupport);
 
 /** Revisa o guarda el personal de una jornada desde la hoja del GAP (ADR-101). Los miembros que
  *  pueden quedar se leen antes de la transacción; dentro, el dominio relee la membresía de quien entra. */
@@ -95,35 +95,35 @@ export async function importStaffSheetAs(
   return runCommand(actor, (ctx) => importStaffSheet(ctx, actor, competitionId, input, directory));
 }
 
-export const createAnnouncementAs = asCommand(createAnnouncement);
-export const setAnnouncementActiveAs = asCommand(setAnnouncementActive);
+export const createAnnouncementAs = asCompetitionCommand(createAnnouncement);
+export const setAnnouncementActiveAs = asCompetitionCommand(setAnnouncementActive);
 
-export const createExtraAs = asCommand(createExtra);
-export const setExtraPointsAs = asCommand(setExtraPoints);
-export const importJuryScoresAs = asCommand(importJuryScores);
-export const removeJuryScoresAs = asCommand(removeJuryScores);
-export const setRubricScoresAs = asCommand(setRubricScores);
-export const addAdjustmentAs = asCommand(addAdjustment);
+export const createExtraAs = asCompetitionCommand(createExtra);
+export const setExtraPointsAs = asCompetitionCommand(setExtraPoints);
+export const importJuryScoresAs = asCompetitionCommand(importJuryScores);
+export const removeJuryScoresAs = asCompetitionCommand(removeJuryScores);
+export const setRubricScoresAs = asCompetitionCommand(setRubricScores);
+export const addAdjustmentAs = asCompetitionCommand(addAdjustment);
 
-export const generateDayScheduleAs = asCommand(generateDaySchedule);
-export const importDayScheduleAs = asCommand(importDaySchedule);
-export const deleteDayScheduleAs = asCommand(deleteDaySchedule);
-export const saveRotationMatchupsAs = asCommand(saveRotationMatchups);
-export const startRotationAs = asCommand(startRotation);
-export const adjustRotationTimerAs = asCommand(adjustRotationTimer);
-export const closeRotationAs = asCommand(closeRotation);
-export const advanceRotationAs = asCommand(advanceRotation);
+export const generateDayScheduleAs = asCompetitionCommand(generateDaySchedule);
+export const importDayScheduleAs = asCompetitionCommand(importDaySchedule);
+export const deleteDayScheduleAs = asCompetitionCommand(deleteDaySchedule);
+export const saveRotationMatchupsAs = asCompetitionCommand(saveRotationMatchups);
+export const startRotationAs = asCompetitionCommand(startRotation);
+export const adjustRotationTimerAs = asCompetitionCommand(adjustRotationTimer);
+export const closeRotationAs = asCompetitionCommand(closeRotation);
+export const advanceRotationAs = asCompetitionCommand(advanceRotation);
 
-export const recordResultAs = asCommand(recordResult);
-export const startMatchupAs = asCommand(startMatchup);
-export const voidResultAs = asCommand(voidResult);
+export const recordResultAs = asCompetitionCommand(recordResult);
+export const startMatchupAs = asCompetitionCommand(startMatchup);
+export const voidResultAs = asCompetitionCommand(voidResult);
 
-export const grantStartingCreditsAs = asCommand(grantStartingCredits);
-export const createMarketAs = asCommand(createMarket);
-export const setMarketOpenAs = asCommand(setMarketOpen);
-export const placeBetAs = asCommand(placeBet);
-export const resolveMarketAs = asCommand(resolveMarket);
-export const cancelMarketAs = asCommand(cancelMarket);
+export const grantStartingCreditsAs = asCompetitionCommand(grantStartingCredits);
+export const createMarketAs = asCompetitionCommand(createMarket);
+export const setMarketOpenAs = asCompetitionCommand(setMarketOpen);
+export const placeBetAs = asCompetitionCommand(placeBet);
+export const resolveMarketAs = asCompetitionCommand(resolveMarket);
+export const cancelMarketAs = asCompetitionCommand(cancelMarket);
 
 // Hub de capitanes (ADR-096): el actor no es una persona, solo lleva la IP para la auditoría.
 export const enterHubAs = (
@@ -134,9 +134,9 @@ export const enterHubAs = (
 export const placeHubBetAs = (actor: Actor, session: HubSession, input: HubBetInput) =>
   runCommand(actor, (ctx) => placeHubBet(ctx, session, input));
 
-export const importPowerGrantsAs = asCommand(importPowerGrants);
-export const addPowerGrantAs = asCommand(addPowerGrant);
-export const deliverPowerGrantsAs = asCommand(deliverPowerGrants);
-export const voidPowerGrantAs = asCommand(voidPowerGrant);
-export const declarePowerAs = asCommand(declarePower);
-export const revertPowerUseAs = asCommand(revertPowerUse);
+export const importPowerGrantsAs = asCompetitionCommand(importPowerGrants);
+export const addPowerGrantAs = asCompetitionCommand(addPowerGrant);
+export const deliverPowerGrantsAs = asCompetitionCommand(deliverPowerGrants);
+export const voidPowerGrantAs = asCompetitionCommand(voidPowerGrant);
+export const declarePowerAs = asCompetitionCommand(declarePower);
+export const revertPowerUseAs = asCompetitionCommand(revertPowerUse);

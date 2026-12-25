@@ -10,7 +10,7 @@ import {
   requireRow,
   writtenRow,
 } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
+import { asCommand, type CommandContext, type Tx } from "@/db/tx";
 import { campaignStart } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import {
@@ -241,21 +241,10 @@ async function cancelCampaign(ctx: CommandContext, id: string, now = new Date())
   });
 }
 
-export function createCampaignAs(actor: Actor, input: CampaignInput): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => createCampaign(ctx, input));
-}
-
-export function updateCampaignAs(actor: Actor, id: string, input: CampaignInput): Promise<void> {
-  return runCommand(actor, (ctx) => updateCampaign(ctx, id, input));
-}
-
-export function scheduleCampaignAs(actor: Actor, id: string, at: Date): Promise<void> {
-  return runCommand(actor, (ctx) => scheduleCampaign(ctx, id, at));
-}
-
-export function cancelCampaignAs(actor: Actor, id: string): Promise<void> {
-  return runCommand(actor, (ctx) => cancelCampaign(ctx, id));
-}
+export const createCampaignAs = asCommand(createCampaign);
+export const updateCampaignAs = asCommand(updateCampaign);
+export const scheduleCampaignAs = asCommand(scheduleCampaign);
+export const cancelCampaignAs = asCommand(cancelCampaign);
 
 interface AudienceEstimate {
   segment: number;
