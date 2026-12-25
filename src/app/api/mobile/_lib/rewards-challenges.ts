@@ -25,6 +25,7 @@ import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import {
   dots,
+  emptySection,
   link,
   type MobileCommand,
   type MobileField,
@@ -32,22 +33,30 @@ import {
   type MobileScreen,
   type MobileSection,
   rowsOr,
+  selectField,
   textRow,
 } from "./model";
 
-const challenges = "/app/gh-points/retos",
-  boosters = "/app/gh-points/boosters";
-const statuses = ["AVAILABLE", "SENT", "PENDING", "COMPLETED", "REJECTED", "EXPIRED"] as const;
+const challengesPath = "/app/gh-points/retos",
+  boostersPath = "/app/gh-points/boosters";
+export const CHALLENGE_STATUSES = [
+  "AVAILABLE",
+  "SENT",
+  "PENDING",
+  "COMPLETED",
+  "REJECTED",
+  "EXPIRED",
+] as const;
 
 /** Lo que se entregó o, si todavía no, lo que vale el reto. */
 export const prizeOf = (card: MemberChallengeCard) => card.rewardPoints ?? card.basePoints;
 
 export function challengeRow(card: MemberChallengeCard): MobileRow {
-  const status = tLabels("T-2410", statuses),
+  const status = tLabels("T-2410", CHALLENGE_STATUSES),
     kinds = tLabels("T-2409", CHALLENGE_KINDS);
   return {
     ...link(
-      `${challenges}/${card.id}`,
+      `${challengesPath}/${card.id}`,
       card.title,
       [t("T-2413", { n: prizeOf(card) }), formatDateTime(card.closesAt)].join(" · "),
     ),
@@ -71,7 +80,10 @@ export async function challengeList(actor: Actor, url: URL): Promise<MobileScree
     title: t("T-2406"),
     subtitle: t("T-2407"),
     sections: [
-      { id: "filters", rows: filterKeys.map((f) => link(`${challenges}?filtro=${f}`, labels[f])) },
+      {
+        id: "filters",
+        rows: filterKeys.map((f) => link(`${challengesPath}?filtro=${f}`, labels[f])),
+      },
       { id: "challenges", rows: rowsOr(items.map(challengeRow), t(term ? "T-2408" : "T-548")) },
     ],
   };
@@ -159,13 +171,13 @@ function takeSection(c: MemberChallengeDetail): MobileSection[] {
               id: "rewards.trivia",
               label: submitTrivia,
               values,
-              fields: c.questions.map((q, i) => ({
-                name: `q${i}`,
-                label: q.prompt,
-                type: "select",
-                required: true,
-                options: q.options.map((label, i) => ({ label, value: String(i) })),
-              })),
+              fields: c.questions.map((q, i) =>
+                selectField(
+                  `q${i}`,
+                  q.prompt,
+                  q.options.map((label, i) => ({ label, value: String(i) })),
+                ),
+              ),
             },
           },
         ],
@@ -194,47 +206,43 @@ function takeSection(c: MemberChallengeDetail): MobileSection[] {
   ];
 }
 
+/** Aplicar un booster o quitarlo de donde está. */
+function boosterRow(
+  id: "set" | "remove",
+  title: string,
+  values: Record<string, string>,
+  fields?: MobileField[],
+): MobileRow {
+  const [, , , , change, remove] = tList("T-2420");
+  const label = id === "set" ? change : remove;
+  return {
+    id,
+    title,
+    action: { id: "rewards.booster", label, values, ...(fields ? { fields } : {}) },
+  };
+}
+
 async function challengeBoosters(actor: Actor, challengeId: string): Promise<MobileSection[]> {
   const boosters = await listBoostersFor(actor.personId);
   const available = boosters.filter((b) => b.state === "AVAILABLE");
   if (!available.length) return [];
   const names = tLabels("T-2451", BOOSTER_KINDS),
     [, , , , change, remove] = tList("T-2420"),
-    back = `${challenges}/${challengeId}`;
+    back = `${challengesPath}/${challengeId}`;
   const here = available.find((b) => b.target?.kind === "CHALLENGE" && b.target.id === challengeId);
   const rows: MobileRow[] = [
-    {
-      id: "set",
-      title: change,
-      action: {
-        id: "rewards.booster",
-        label: change,
-        values: { target: `challenge:${challengeId}`, back },
-        fields: [
-          {
-            name: "boosterId",
-            label: t("T-2452"),
-            type: "select",
-            required: true,
-            options: available.map((b) => ({
-              label: `${names[b.kind]} · ${formatDate(b.expiresAt)}`,
-              value: b.id,
-            })),
-          },
-        ],
-      },
-    },
+    boosterRow("set", change, { target: `challenge:${challengeId}`, back }, [
+      selectField(
+        "boosterId",
+        t("T-2452"),
+        available.map((b) => ({
+          label: `${names[b.kind]} · ${formatDate(b.expiresAt)}`,
+          value: b.id,
+        })),
+      ),
+    ]),
   ];
-  if (here)
-    rows.push({
-      id: "remove",
-      title: remove,
-      action: {
-        id: "rewards.booster",
-        label: remove,
-        values: { boosterId: here.id, target: "", back },
-      },
-    });
+  if (here) rows.push(boosterRow("remove", remove, { boosterId: here.id, target: "", back }));
   return [{ id: "boosters", rows }];
 }
 
@@ -283,8 +291,7 @@ function originText({ origin }: Booster): string | undefined {
 }
 
 function boosterRows(b: Booster, options: NonNullable<MobileField["options"]>): MobileRow[] {
-  const [, , , , change, remove] = tList("T-2420"),
-    states = tLabels("T-2455", BOOSTER_STATES);
+  const states = tLabels("T-2455", BOOSTER_STATES);
   const rows: MobileRow[] = [
     {
       id: b.id,
@@ -296,26 +303,18 @@ function boosterRows(b: Booster, options: NonNullable<MobileField["options"]>): 
   if (b.target) rows.push(link(b.target.href, b.target.title));
   if (b.state !== "AVAILABLE") return rows;
   if (options.length)
-    rows.push({
-      id: "set",
-      title: t("T-2457"),
-      action: {
-        id: "rewards.booster",
-        label: change,
-        values: { boosterId: b.id },
-        fields: [{ name: "target", type: "select", label: t("T-2457"), required: true, options }],
-      },
-    });
+    rows.push(
+      boosterRow("set", t("T-2457"), { boosterId: b.id }, [
+        { name: "target", type: "select", label: t("T-2457"), required: true, options },
+      ]),
+    );
   if (b.target)
-    rows.push({
-      id: "remove",
-      title: t("T-2460", { objetivo: b.target.title }),
-      action: {
-        id: "rewards.booster",
-        label: remove,
-        values: { boosterId: b.id, target: "" },
-      },
-    });
+    rows.push(
+      boosterRow("remove", t("T-2460", { objetivo: b.target.title }), {
+        boosterId: b.id,
+        target: "",
+      }),
+    );
   return rows;
 }
 
@@ -324,7 +323,7 @@ export async function boosterScreen(actor: Actor): Promise<MobileScreen> {
   if (!term)
     return {
       title: t("T-2452"),
-      sections: [{ id: "empty", rows: [textRow("empty", t("T-548"))] }],
+      sections: [emptySection(t("T-548"))],
     };
   const [items, targets, campaigns] = await Promise.all([
     listBoostersFor(actor.personId),
@@ -347,7 +346,7 @@ export async function boosterScreen(actor: Actor): Promise<MobileScreen> {
     subtitle: t("T-2453"),
     sections: [
       ...items.map((b) => ({ id: b.id, title: names[b.kind], rows: boosterRows(b, options) })),
-      ...(items.length ? [] : [{ id: "empty", rows: [textRow("empty", t("T-2454"))] }]),
+      ...(items.length ? [] : [emptySection(t("T-2454"))]),
       {
         id: "campaigns",
         title: t("T-2463"),
@@ -388,11 +387,11 @@ function submitted(
   challengeId: string | undefined,
 ) {
   if (!result.ok) throw new DomainError(t(errors[result.reason]));
-  return `${challenges}/${challengeId}`;
+  return `${challengesPath}/${challengeId}`;
 }
 export const challengeActions: Record<string, MobileCommand> = {
   "rewards.trivia": {
-    path: challenges,
+    path: challengesPath,
     async run(_, v) {
       const result = await submitTriviaAction({
         challengeId: v.challengeId,
@@ -405,7 +404,7 @@ export const challengeActions: Record<string, MobileCommand> = {
     },
   },
   "rewards.evidence": {
-    path: challenges,
+    path: challengesPath,
     async run(_, v) {
       const result = await submitEvidenceAction({
         challengeId: v.challengeId,
@@ -417,15 +416,15 @@ export const challengeActions: Record<string, MobileCommand> = {
     },
   },
   "rewards.discard": {
-    path: challenges,
+    path: challengesPath,
     async run(actor, v) {
       if (!EVIDENCE_KEY_PATTERN.test(v.key ?? "")) throw new DomainError(t("T-2441"));
       await discardEvidenceUploadAs(await actorContext(actor), { key: v.key ?? "" });
-      return challenges;
+      return challengesPath;
     },
   },
   "rewards.booster": {
-    path: boosters,
+    path: boostersPath,
     async run(actor, v) {
       const raw = v.target ?? "";
       const match = /^(challenge|occasion):([a-z0-9]{10,40})$/.exec(raw);
@@ -440,7 +439,7 @@ export const challengeActions: Record<string, MobileCommand> = {
       });
       return v.back && /^\/app\/gh-points\/retos\/[a-z0-9]{10,40}$/.test(v.back)
         ? v.back
-        : boosters;
+        : boostersPath;
     },
   },
 };

@@ -36,7 +36,7 @@ import {
   rowsOr,
   textRow,
 } from "./model";
-import { challengeRow, prizeOf } from "./rewards-challenges";
+import { CHALLENGE_STATUSES, challengeRow, prizeOf } from "./rewards-challenges";
 import { goalDetail } from "./wall";
 
 type Agenda = ReturnType<typeof agendaItems>[number];
@@ -185,14 +185,7 @@ function homeChallengeRow(card: MemberChallengeCard): MobileRow {
         card.state
       ],
       status: {
-        label: tLabels("T-2410", [
-          "AVAILABLE",
-          "SENT",
-          "PENDING",
-          "COMPLETED",
-          "REJECTED",
-          "EXPIRED",
-        ] as const)[card.status],
+        label: tLabels("T-2410", CHALLENGE_STATUSES)[card.status],
         tone: tones[card.status],
       },
       closing: t("T-2412", { fecha: formatDateTime(card.closesAt) }),
@@ -272,17 +265,17 @@ function permanenceSection(personId: string, home: Home): MobileSection[] {
       href: toEvaluate.includes(notice.kind) ? "/admin/permanencia/evaluaciones" : undefined,
     })),
     ...result.results.map((item) => {
-      const comité = committeeNames.get(item.committeeId) ?? "",
-        umbral = item.threshold,
+      const committeeName = committeeNames.get(item.committeeId) ?? "",
+        { threshold } = item,
         n = Math.round(item.total);
       return {
-        ...textRow(item.committeeId, t("T-064", { comité, n, umbral })),
+        ...textRow(item.committeeId, t("T-064", { comité: committeeName, n, umbral: threshold })),
         progress: {
           value: item.total,
-          max: Math.max(umbral, result.generalMax + item.committeeMax, 1),
-          threshold: umbral,
-          label: comité,
-          valueLabel: t("T-706", { n, umbral }),
+          max: Math.max(threshold, result.generalMax + item.committeeMax, 1),
+          threshold,
+          label: committeeName,
+          valueLabel: t("T-706", { n, umbral: threshold }),
         },
       };
     }),
