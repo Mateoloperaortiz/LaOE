@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { loadGhEvidence } from "./lib/ghpoints-files";
 import {
   GhImportError,
@@ -12,7 +13,6 @@ import {
   planGhImport,
   stableJson,
 } from "./lib/ghpoints-plan";
-import { sha256 } from "./lib/sha256";
 
 // Vista previa por defecto. --apply es un paso explícito, con ADMIN, hash revisado y reconsulta.
 const { values } = parseArgs({
@@ -117,7 +117,7 @@ async function uploadEvidence(
     evidenceKeys[source.key] = key;
   }
   const manifestBody = stableJson(manifest);
-  const manifestKey = `${folder}/${sha256(manifestBody)}.json`;
+  const manifestKey = `${folder}/${sha256Hex(manifestBody)}.json`;
   await putObject(manifestKey, manifestBody, "application/json");
   return { evidenceKeys, manifestKey };
 }

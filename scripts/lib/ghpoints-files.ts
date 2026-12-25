@@ -1,8 +1,8 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { GhImportError, type GhManifest } from "./ghpoints-plan";
 import { isInsideFolder } from "./inside-folder";
-import { sha256 } from "./sha256";
 
 function contentTypeOf(file: string) {
   if (file.endsWith(".xlsx"))
@@ -27,7 +27,7 @@ export async function loadGhEvidence(manifest: Pick<GhManifest, "sources">, sour
     if (!info.isFile() || info.size > 30 * 1024 * 1024 || total > 200 * 1024 * 1024)
       throw new GhImportError("La evidencia supera los límites de tamaño");
     const bytes = await readFile(actual);
-    if (bytes.length !== info.size || sha256(bytes) !== source.sha256)
+    if (bytes.length !== info.size || sha256Hex(bytes) !== source.sha256)
       throw new GhImportError(`Cambió la evidencia ${source.key}`);
     files.set(source.key, { bytes, path: source.path, contentType: contentTypeOf(actual) });
   }

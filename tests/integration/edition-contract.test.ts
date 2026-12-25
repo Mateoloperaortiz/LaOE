@@ -13,7 +13,7 @@ import {
 import { appointment } from "@/modules/people/schema";
 import { deleteObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
-import { sha256 } from "../../scripts/lib/sha256";
+import { sha256Hex } from "@/shared/lib/sha256";
 import {
   seedCommittee,
   seedEdition,
@@ -45,7 +45,7 @@ it("solo Finanzas de la edición puede preparar, entregar y consultar sus tres P
   const id = createId();
   const scope = { editionId };
   const data = Buffer.from("%PDF-1.4\nDocumentación de prueba\n%%EOF");
-  const digest = sha256(data);
+  const digest = sha256Hex(data);
   const attachment = (name: string) => ({ digest, name: `${name}.pdf`, key: "" });
   const files = {
     contract: attachment("contrato"),

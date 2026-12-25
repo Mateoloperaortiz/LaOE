@@ -17,6 +17,7 @@ import {
 import { listPermissionsFor } from "@/modules/identity";
 import { getMembershipRef, getPersonRecord } from "@/modules/people";
 import { headObject, putObject } from "@/shared/adapters/storage";
+import { sha256Hex } from "@/shared/lib/sha256";
 import {
   GALLERY_PREPARATION_VERSION,
   GalleryImportError,
@@ -34,17 +35,15 @@ import {
   sourceIndexSchema,
 } from "./gallery-import-model";
 import {
-  failedWith,
+  acquireLock,
+  forEachConcurrently,
   IMAGE_OPTIONS,
   isInRepository,
   optionalGalleryJson,
   readGalleryJson,
   readPreparedGalleryPhoto,
-  replaceDeadLock,
   writeGalleryJson,
-  writeLock,
 } from "./gallery-import-prepare";
-import { sha256 } from "./lib/sha256";
 
 export interface ImportGalleryOptions {
   output: string;
@@ -99,7 +98,7 @@ export function galleryTargetHash(
   ) {
     throw new GalleryImportError("El origen elegido no coincide con APP_URL del entorno cargado");
   }
-  return sha256(
+  return sha256Hex(
     JSON.stringify([
       targetOrigin,
       environment.DATABASE_URL,
@@ -255,44 +254,6 @@ export async function validatePreparedGalleryPhoto(
   return photo;
 }
 
-async function lockImport(path: string): Promise<void> {
-  try {
-    await writeLock(path);
-  } catch (error) {
-    if (!failedWith(error, "EEXIST")) throw error;
-    const pid = Number(await readFile(path, "utf8"));
-    if (!Number.isSafeInteger(pid) || pid < 1)
-      throw new GalleryImportError("El bloqueo de importación no es válido");
-    await replaceDeadLock(path, pid, "Hay otra carga activa para este destino");
-  }
-}
-
-/** Detiene nuevas fotos tras el primer fallo y espera las escrituras que ya empezaron. */
-async function importBatch<T>(
-  items: readonly T[],
-  concurrency: number,
-  action: (item: T) => Promise<void>,
-): Promise<void> {
-  let cursor = 0;
-  let failure: unknown;
-  let failed = false;
-  await Promise.all(
-    Array.from({ length: concurrency }, async () => {
-      while (!failed) {
-        const item = items[cursor++];
-        if (item === undefined) return;
-        try {
-          await action(item);
-        } catch (error) {
-          failed = true;
-          failure ??= error;
-        }
-      }
-    }),
-  );
-  if (failed) throw failure;
-}
-
 /** Recorre las fotos en lotes de 25: el ADMIN y su membresía se reconsultan al abrir cada uno. */
 async function eachPhoto(
   options: ImportGalleryOptions,
@@ -302,7 +263,7 @@ async function eachPhoto(
 ): Promise<void> {
   for (let offset = 0; offset < photos.length; offset += 25) {
     const actor = await requireImportActor(options.actorId);
-    await importBatch(photos.slice(offset, offset + 25), options.concurrency, (photo) =>
+    await forEachConcurrently(photos.slice(offset, offset + 25), options.concurrency, (photo) =>
       action(photo, actor),
     );
     process.stdout.write(
@@ -385,7 +346,7 @@ async function uploadVariant(
   local: PreparedPhoto["variants"][number],
 ): Promise<void> {
   const bytes = await readFile(resolve(output, local.path));
-  if (bytes.length !== local.byteSize || sha256(bytes) !== local.sha256) {
+  if (bytes.length !== local.byteSize || sha256Hex(bytes) !== local.sha256) {
     throw new GalleryImportError("Una copia preparada cambió antes de subirla");
   }
   await putObject(key, bytes, "image/webp");
@@ -545,7 +506,7 @@ async function readPreparation(
 
 /** Abre el checkpoint del destino: cómo guardar un cambio o anotar una foto, uno detrás de otro. */
 async function openCheckpoint(path: string, targetHash: string, plan: Preparation) {
-  const planHash = sha256(JSON.stringify(plan));
+  const planHash = sha256Hex(JSON.stringify(plan));
   const previous = await optionalGalleryJson(path, progressSchema);
   if (previous && (previous.targetHash !== targetHash || previous.planHash !== planHash)) {
     throw new GalleryImportError("El checkpoint remoto pertenece a otro destino o plan");
@@ -655,7 +616,7 @@ export async function importGallery(options: ImportGalleryOptions): Promise<void
   }
   const targetHash = galleryTargetHash(options.targetOrigin, getEnv());
   const lockPath = join(output, `import-${targetHash}.lock`);
-  await lockImport(lockPath);
+  await acquireLock(lockPath, "Hay otra carga activa para este destino");
   try {
     const { plan, entries } = await readPreparation(output);
     const checkpoint = await openCheckpoint(

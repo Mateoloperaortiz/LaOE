@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import sharp, { type Metadata } from "sharp";
 import { z } from "zod";
+import { sha256Hex } from "@/shared/lib/sha256";
 import {
   GALLERY_PREPARATION_VERSION,
   GalleryImportError,
@@ -23,13 +24,12 @@ import {
   type SourceEntry,
   sourceIndexSchema,
 } from "./gallery-import-model";
-import { isInsideFolder } from "./lib/inside-folder";
-import { sha256 } from "./lib/sha256";
+import { isInsideFolder } from "./inside-folder";
 
 const execute = promisify(execFile);
 const MAX_SOURCE_BYTES = 128 * 1024 * 1024;
 export const IMAGE_OPTIONS = { failOn: "warning", limitInputPixels: 80_000_000 } as const;
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 interface PrepareGalleryOptions {
   source: string;
@@ -59,7 +59,7 @@ export async function readGalleryJson<T>(path: string, schema: z.ZodType<T>): Pr
   return parsed.data;
 }
 
-export function failedWith(error: unknown, code: string): boolean {
+function failedWith(error: unknown, code: string): boolean {
   return error instanceof Error && "code" in error && error.code === code;
 }
 
@@ -79,21 +79,30 @@ export async function optionalGalleryJson<T>(
   }
 }
 
-async function forEachConcurrently<T>(
+/** Deja de tomar elementos tras el primer fallo y espera las escrituras que ya empezaron. */
+export async function forEachConcurrently<T>(
   items: readonly T[],
   concurrency: number,
   action: (item: T) => Promise<void>,
 ): Promise<void> {
   let cursor = 0;
+  let failure: unknown;
+  let failed = false;
   await Promise.all(
     Array.from({ length: concurrency }, async () => {
-      for (;;) {
+      while (!failed) {
         const item = items[cursor++];
         if (item === undefined) return;
-        await action(item);
+        try {
+          await action(item);
+        } catch (error) {
+          failed = true;
+          failure ??= error;
+        }
       }
     }),
   );
+  if (failed) throw failure;
 }
 
 async function scanPaths(root: string, directory = root): Promise<string[]> {
@@ -193,7 +202,7 @@ export async function readPreparedGalleryPhoto(
       throw new GalleryImportError("Una variante sale de su carpeta privada");
     }
     const bytes = await readFile(path);
-    if (bytes.length !== variant.byteSize || sha256(bytes) !== variant.sha256) {
+    if (bytes.length !== variant.byteSize || sha256Hex(bytes) !== variant.sha256) {
       throw new GalleryImportError("Una variante local no coincide con su tamaño o SHA256");
     }
   }
@@ -273,7 +282,7 @@ async function writeVariant(
     width: info.width,
     height: info.height,
     byteSize: data.length,
-    sha256: sha256(data),
+    sha256: sha256Hex(data),
     contentType: "image/webp",
   };
 }
@@ -289,7 +298,7 @@ async function preparePhoto(
   const folder = join(output, "photos", hash);
   await mkdir(folder, { recursive: true, mode: 0o700 });
   const bytes = await readFile(join(sourceRoot, entry.relativePath));
-  if (bytes.length !== entry.byteSize || sha256(bytes) !== hash) {
+  if (bytes.length !== entry.byteSize || sha256Hex(bytes) !== hash) {
     throw new GalleryImportError("Un original ya no coincide con el SHA256 del escaneo");
   }
   const decodeFolder = join(folder, "decode");
@@ -336,12 +345,21 @@ async function openPrivateOutput(path: string, sourceRoot: string): Promise<stri
   return output;
 }
 
-export async function writeLock(path: string): Promise<void> {
+async function writeLock(path: string): Promise<void> {
   await writeFile(path, String(process.pid), { flag: "wx", mode: 0o600 });
 }
 
-/** Toma el bloqueo que dejó un proceso muerto; si sigue vivo, falla con `busy`. */
-export async function replaceDeadLock(path: string, pid: number, busy: string): Promise<void> {
+/** Toma el bloqueo, también el que dejó un proceso muerto; si el dueño sigue vivo, falla con `busy`. */
+export async function acquireLock(path: string, busy: string): Promise<void> {
+  try {
+    await writeLock(path);
+    return;
+  } catch (error) {
+    if (!failedWith(error, "EEXIST")) throw error;
+  }
+  const pid = Number(await readFile(path, "utf8"));
+  if (!Number.isSafeInteger(pid) || pid < 1)
+    throw new GalleryImportError("El bloqueo no es válido");
   try {
     process.kill(pid, 0);
   } catch (error) {
@@ -351,15 +369,6 @@ export async function replaceDeadLock(path: string, pid: number, busy: string): 
     return;
   }
   throw new GalleryImportError(busy);
-}
-
-async function lockPreparation(path: string): Promise<void> {
-  try {
-    await writeLock(path);
-  } catch {
-    const pid = Number(await readFile(path, "utf8"));
-    await replaceDeadLock(path, pid, "Hay otra preparación activa en esta carpeta");
-  }
 }
 
 async function planPreparation(
@@ -458,7 +467,7 @@ export async function prepareGallery(options: PrepareGalleryOptions): Promise<vo
   const sourceRoot = await realpath(resolve(options.source));
   const output = await openPrivateOutput(options.output, sourceRoot);
   const lockPath = join(output, "prepare.lock");
-  await lockPreparation(lockPath);
+  await acquireLock(lockPath, "Hay otra preparación activa en esta carpeta");
   try {
     const entries = await scanSources(sourceRoot, output);
     const groups = groupGallerySources(entries);

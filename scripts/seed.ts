@@ -42,9 +42,9 @@ import {
   personByEmail,
   seedAttendance,
 } from "./lib/seed-common";
+import { seedComms } from "./lib/seed-comms";
+import { seedCrm } from "./lib/seed-crm";
 import { seedGamification } from "./lib/seed-gamification";
-import { seedPhase5 } from "./lib/seed-phase5";
-import { seedPhase6 } from "./lib/seed-phase6";
 import { seedTheGames } from "./lib/seed-the-games";
 
 // Datos sintéticos para desarrollo y staging: nombres inventados, correos oe.demo.NN@eafit.edu.co,
@@ -922,8 +922,8 @@ try {
   await seedAnnouncements();
   await seedEditions(committees.slice(0, 2));
   await seedOccasions(currentTermId, committees);
-  await seedPhase5(db, currentTermId);
-  await seedPhase6(db, currentTermId);
+  await seedCrm(db, currentTermId);
+  await seedComms(db, currentTermId);
   await seedGamification(db, currentTermId);
   await seedTheGames(db);
   const [people] = await db.select({ n: count() }).from(person).where(eq(person.source, "SEED"));

@@ -18,7 +18,8 @@ import { coverOf, editionPath, withCovers } from "./_ui/event-covers";
 import { HomeHero } from "./_ui/HomeHero";
 import { homeMoment } from "./_ui/home-moment";
 import { NextEdition } from "./_ui/NextEdition";
-import { findOpenAdmission, PortalClosing } from "./_ui/PortalClosing";
+import { findOpenAdmission } from "./_ui/open-admission";
+import { PortalClosing } from "./_ui/PortalClosing";
 
 export const metadata: Metadata = {
   ...pageMetadata({ title: t("T-002"), description: t("T-003"), path: "/" }),
@@ -90,8 +91,8 @@ export default async function HomePage() {
       listPublishedCommittees(),
     ]);
   const moment = homeMoment({
-    admissionOpen: Boolean(admission),
-    nextStart: nextEdition?.startsAt ?? null,
+    admission,
+    nextEdition,
     now: new Date(),
     timeZone: getEnv().APP_TIMEZONE,
   });
@@ -101,12 +102,7 @@ export default async function HomePage() {
   ]);
   return (
     <>
-      <HomeHero
-        moment={moment}
-        admission={admission}
-        nextEdition={nextEdition}
-        nextCover={nextEditionCover}
-      />
+      <HomeHero moment={moment} nextCover={nextEditionCover} />
       {committees.length > 0 ? <CommitteeStrip committees={committees} /> : null}
       <div className="portal-home mx-auto flex max-w-6xl flex-col px-4 sm:px-6">
         <KeyFigures />
@@ -135,9 +131,7 @@ export default async function HomePage() {
       <PortalClosing
         admission={admission}
         showMotto={moment.kind === "convocatoria"}
-        {...(moment.kind === "evento" && nextEdition
-          ? { eventPath: editionPath(nextEdition) }
-          : {})}
+        eventPath={moment.kind === "evento" ? editionPath(moment.edition) : undefined}
       />
     </>
   );

@@ -26,7 +26,7 @@ import {
   requireSeedAdmin,
 } from "./seed-common";
 
-// Datos sintéticos de la fase 5 (ADR-037): formularios, pipeline de admisión con tarjetas, organizaciones
+// Datos sintéticos del CRM (ADR-037): formularios, pipeline de admisión con tarjetas, organizaciones
 // con contactos externos y un pipeline de patrocinio por edición, solicitudes y convocatorias. Todo
 // "de prueba": correos oe.demo.*@eafit.edu.co para estudiantes y oe.demo.*@example.com para contactos
 // externos. Idempotente por slug, nombre o título; nunca corre en producción (lo verifica seed.ts).
@@ -657,8 +657,8 @@ async function seedCalls(db: Db, admin: string, termId: string, gapFormId: strin
   }
 }
 
-/** Siembra todo lo de la fase 5; espera personas, comités, grupos, ediciones y el admin ya sembrados. */
-export async function seedPhase5(db: Db, termId: string): Promise<void> {
+/** Siembra el CRM y sus formularios; espera personas, comités, grupos, ediciones y el admin ya sembrados. */
+export async function seedCrm(db: Db, termId: string): Promise<void> {
   const admin = await requireSeedAdmin(db);
   const editionId = await demoEditionId(db);
 

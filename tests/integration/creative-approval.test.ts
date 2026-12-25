@@ -24,7 +24,7 @@ import { announcement } from "@/modules/content/schema";
 import { auditLog } from "@/modules/system/schema";
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
-import { sha256 } from "../../scripts/lib/sha256";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { seedCommittee, seedMember, seedTerm } from "../factories";
 import { actor } from "../factories/actor";
 import { seedAppointee } from "../factories/appointee";
@@ -41,7 +41,7 @@ const now = new Date("2026-09-13T15:00:00Z");
 async function stagePiece(personId: string, committeeId: string, channel: string | null) {
   const id = createId();
   const bytes = Buffer.from("Afiche sintético final");
-  const digest = sha256(bytes);
+  const digest = sha256Hex(bytes);
   const signed = await prepareCreativeUpload(personId, committeeId, {
     id,
     digest,

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sha256Hex } from "@/shared/lib/sha256";
 import {
   albumForSource,
   galleryObjectKey,
@@ -13,19 +14,21 @@ import {
   type Preparation,
   planGalleryAlbums,
   type SourceEntry,
-} from "../../scripts/gallery-import-model";
+} from "../../scripts/lib/gallery-import-model";
 import {
+  acquireLock,
+  forEachConcurrently,
+  isInRepository,
   prepareGallery,
   readPreparedGalleryPhoto,
   writeGalleryJson,
-} from "../../scripts/gallery-import-prepare";
+} from "../../scripts/lib/gallery-import-prepare";
 import {
   galleryTargetHash,
   importGallery,
   validateGalleryImportPlan,
   validatePreparedGalleryPhoto,
-} from "../../scripts/gallery-import-remote";
-import { sha256 } from "../../scripts/lib/sha256";
+} from "../../scripts/lib/gallery-import-remote";
 import { first } from "../helpers/first";
 
 const mocks = vi.hoisted(() => ({
@@ -140,7 +143,7 @@ async function fixture(count = 1): Promise<{ plan: Preparation; entries: SourceE
     })
       .png()
       .toBuffer();
-    const hash = sha256(source);
+    const hash = sha256Hex(source);
     const webp = await sharp(source).webp().toBuffer();
     const folder = join(directory, "photos", hash);
     await mkdir(folder, { recursive: true });
@@ -158,7 +161,7 @@ async function fixture(count = 1): Promise<{ plan: Preparation; entries: SourceE
           width: 24,
           height: 16,
           byteSize: webp.length,
-          sha256: sha256(webp),
+          sha256: sha256Hex(webp),
           contentType: "image/webp",
         },
       ],
@@ -261,6 +264,34 @@ describe("inventario de Fotos", () => {
     );
   });
 
+  it("reconoce las rutas del repositorio, donde no van las copias privadas", () => {
+    expect(isInRepository(join(process.cwd(), "src", "app"))).toBe(true);
+    expect(isInRepository(directory)).toBe(false);
+  });
+
+  it("un bloqueo ajeno se respeta, el de un proceso muerto se toma y uno ilegible se avisa", async () => {
+    const path = join(directory, "prepare.lock");
+    await acquireLock(path, "ocupado");
+    await expect(acquireLock(path, "ocupado")).rejects.toThrow("ocupado");
+    // Por encima del PID máximo de macOS y de Linux: no puede haber un proceso vivo.
+    await writeFile(path, "99999999");
+    await acquireLock(path, "ocupado");
+    expect(await readFile(path, "utf8")).toBe(String(process.pid));
+    await writeFile(path, "");
+    await expect(acquireLock(path, "ocupado")).rejects.toThrow("El bloqueo no es válido");
+  });
+
+  it("tras el primer fallo no toma más elementos y espera los que ya empezaron", async () => {
+    const finished: number[] = [];
+    const run = forEachConcurrently([1, 2, 3, 4], 2, async (item) => {
+      if (item === 1) throw new Error("synthetic failure");
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      finished.push(item);
+    });
+    await expect(run).rejects.toThrow("synthetic failure");
+    expect(finished).toEqual([2]);
+  });
+
   it("detecta bytes alterados y enlaces externos antes de escribir", async () => {
     const { entries } = await fixture();
     const entry = first(entries);
@@ -291,7 +322,7 @@ describe("inventario de Fotos", () => {
       .toBuffer();
     await writeFile(file, bytes);
     const prepared = JSON.parse(await readFile(join(folder, "prepared.json"), "utf8"));
-    prepared.variants[0].sha256 = sha256(bytes);
+    prepared.variants[0].sha256 = sha256Hex(bytes);
     prepared.variants[0].byteSize = bytes.length;
     await writeGalleryJson(join(folder, "prepared.json"), prepared);
     await expect(validatePreparedGalleryPhoto(directory, entry, "synthetic")).rejects.toThrow(
@@ -323,7 +354,7 @@ describe("inventario de Fotos", () => {
       expectedUniqueCount: 1,
       concurrency: 1,
     });
-    const photo = await readPreparedGalleryPhoto(output, sha256(image));
+    const photo = await readPreparedGalleryPhoto(output, sha256Hex(image));
     expect([photo.width, photo.height]).toEqual([20, 40]);
     const variant = first(photo.variants);
     const metadata = await sharp(await readFile(join(output, variant.path))).metadata();

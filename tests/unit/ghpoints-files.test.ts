@@ -2,8 +2,8 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { loadGhEvidence } from "../../scripts/lib/ghpoints-files";
-import { sha256 } from "../../scripts/lib/sha256";
 
 let directory: string;
 let root: string;
@@ -17,7 +17,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
-const manifest = (file = "source.txt", hash = sha256("synthetic")) => ({
+const manifest = (file = "source.txt", hash = sha256Hex("synthetic")) => ({
   sources: [{ key: "SOURCE", path: file, sha256: hash }],
 });
 describe("evidencias de importación", () => {

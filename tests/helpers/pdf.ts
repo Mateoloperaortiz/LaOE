@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sha256Hex } from "@/shared/lib/sha256";
 
 // Un PDF mínimo escrito a mano (sin dependencias) con texto en Helvetica: sirve para las pruebas de
 // normativa y para ensayar el extractor. Solo ASCII: la codificación de fuentes queda fuera de alcance.
@@ -150,7 +150,7 @@ export function sampleDocumentV2Json(assetId: string): string {
     format: "oe-normativa/2",
     kind: "ESTATUTOS",
     source: "estatutos-v2-prueba.pdf",
-    sha256: createHash("sha256").update(sampleDocumentV2Pdf()).digest("hex"),
+    sha256: sha256Hex(sampleDocumentV2Pdf()),
     pages: 2,
     units: [
       {

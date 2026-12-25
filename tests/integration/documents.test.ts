@@ -21,7 +21,7 @@ import { documentArticle, mediaAsset } from "@/modules/content/schema";
 import { deleteObject, headObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { sha256 } from "../../scripts/lib/sha256";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { seedMediaAsset, seedMember } from "../factories";
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { uploadAsBrowser } from "../helpers/media";
@@ -68,7 +68,7 @@ function completeArticles(text = "La asamblea convoca una reunión.") {
     kind: "ESTATUTOS",
     source: "estatutos-prueba.pdf",
     pages: 3,
-    sha256: sha256(sampleDocumentPdf()),
+    sha256: sha256Hex(sampleDocumentPdf()),
     units: [
       {
         key: "art-1",

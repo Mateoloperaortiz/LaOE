@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { sha256 } from "./sha256";
+import { sha256Hex } from "@/shared/lib/sha256";
 
 /** Errores operativos imprimibles; nunca contienen cuerpos, credenciales ni consultas SQL. */
 export class DocumentImportError extends Error {}
@@ -76,7 +76,7 @@ export function articlesChecksum(
       return { type: block.type, sha256: imageHash, alt: block.alt };
     }),
   }));
-  return sha256(JSON.stringify(canonical));
+  return sha256Hex(JSON.stringify(canonical));
 }
 
 interface ImportIdentity {

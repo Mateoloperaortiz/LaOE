@@ -28,6 +28,7 @@ import {
 import { listPermissionsFor } from "@/modules/identity";
 import { canParticipate, getMemberSummary, lockPersonAnonymization } from "@/modules/people";
 import { getObject, putObject } from "@/shared/adapters/storage";
+import { sha256Hex } from "@/shared/lib/sha256";
 import {
   articlesChecksum,
   DocumentImportError,
@@ -36,7 +37,6 @@ import {
   type ManifestDocument,
   matchExistingDocument,
 } from "./lib/normativa-import";
-import { sha256 } from "./lib/sha256";
 
 // El manifiesto, los PDF y los JSON revisados permanecen fuera del repositorio (ADR-034).
 // No carga `.env` automáticamente: el operador elige el entorno y sus variables explícitamente.
@@ -116,7 +116,7 @@ async function readArticles(
 
 async function readAsset(path: string, expectedSha256: string): Promise<LocalAsset> {
   const bytes = await readBounded(path, MEDIA_LIMITS.maxBytes);
-  if (sha256(bytes) !== expectedSha256 || bytes.length < MEDIA_LIMITS.minBytes) {
+  if (sha256Hex(bytes) !== expectedSha256 || bytes.length < MEDIA_LIMITS.minBytes) {
     throw new DocumentImportError("Una imagen no coincide con su SHA256 o tamaño permitido");
   }
   const { format, width, height } = await sharp(bytes).metadata();
@@ -169,7 +169,7 @@ async function readLocalDocuments(inputPath: string): Promise<LocalDocument[]> {
   for (const manifest of parsedManifest.data.documents) {
     const pdfPath = resolve(manifestDir, manifest.pdf);
     const bytes = await readPdf(pdfPath);
-    const pdfSha256 = sha256(bytes);
+    const pdfSha256 = sha256Hex(bytes);
     const { json, kind } = await readArticles(resolve(manifestDir, manifest.json), pdfSha256);
     const identity = `${kind}:${manifest.version}`;
     if (identities.has(identity)) {
@@ -219,7 +219,7 @@ async function reusableAsset(asset: LocalAsset): Promise<MediaRow | undefined> {
       (a, b) =>
         Number(b.status === "READY") - Number(a.status === "READY") || a.id.localeCompare(b.id),
     )[0];
-  if (existing && sha256(await getObject(existing.objectKey)) !== asset.sha256) {
+  if (existing && sha256Hex(await getObject(existing.objectKey)) !== asset.sha256) {
     throw new DocumentImportError("La imagen existente en el bucket no coincide con su SHA256");
   }
   return existing;
@@ -239,7 +239,7 @@ async function persistedChecksum(id: string): Promise<string> {
           "El documento existente referencia una imagen privada no disponible",
         );
       }
-      images.set(block.assetId, sha256(await getObject(asset.objectKey)));
+      images.set(block.assetId, sha256Hex(await getObject(asset.objectKey)));
     }
   }
   return articlesChecksum(detail.articles, images);
@@ -256,7 +256,7 @@ async function planDocuments(
       { ...local.manifest, kind: local.kind, sha256: local.sha256 },
       rows,
     );
-    if (existing && sha256(await getObject(existing.fileKey)) !== local.sha256) {
+    if (existing && sha256Hex(await getObject(existing.fileKey)) !== local.sha256) {
       throw new DocumentImportError("El PDF del bucket no coincide con el original revisado");
     }
     const identical = existing

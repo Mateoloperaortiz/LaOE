@@ -1,4 +1,3 @@
-import { and, asc, eq, like } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import {
   assignStaffAs,
@@ -26,9 +25,8 @@ import {
   setMarketOpenAs,
   updateCompetitionSettingsAs,
 } from "@/modules/competition";
-import { membership, person } from "@/modules/people/schema";
 import { logger } from "@/shared/log";
-import { ADMIN_EMAIL, demoEditionId, personByEmail } from "./seed-common";
+import { ADMIN_EMAIL, activeMembers, demoEditionId, personByEmail } from "./seed-common";
 
 // Ensayo sintético de The Games (ADR-089) para desarrollo y staging, sobre la edición «prueba» que
 // siembra el seed; el de producción usa el mismo armado, sin capitanes. Se crea con los comandos del
@@ -38,17 +36,6 @@ export const THE_GAMES_REHEARSAL_SLUG = "ensayo-the-games";
 const COLORS = ["#a53420", "#40658a", "#e3a419", "#8cbcd0", "#82261a", "#b89343"];
 const MACRO_ORDERS = new Set([4, 9]);
 const TEAMS = Array.from({ length: 30 }, (_, index) => index + 1);
-
-async function demoStaff(db: Db, count: number): Promise<string[]> {
-  const rows = await db
-    .select({ id: person.id })
-    .from(person)
-    .innerJoin(membership, eq(membership.personId, person.id))
-    .where(and(like(person.email, "oe.demo.__@eafit.edu.co"), eq(membership.status, "ACTIVE")))
-    .orderBy(asc(person.email))
-    .limit(count);
-  return rows.map((row) => row.id);
-}
 
 interface RehearsalInput {
   editionId: string;
@@ -201,7 +188,8 @@ export async function seedTheGames(
     );
     return null;
   }
-  const [operatorId, judgeOne, judgeTwo] = await demoStaff(db, 3);
+  const staff = await activeMembers(db).limit(3);
+  const [operatorId, judgeOne, judgeTwo] = staff.map(({ id }) => id);
   const { id, codes } = await buildTheGamesRehearsal({
     editionId,
     // Un script no tiene request: el ADMIN de la semilla va sin IP.

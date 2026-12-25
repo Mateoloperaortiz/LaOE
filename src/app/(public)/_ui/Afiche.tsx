@@ -45,6 +45,25 @@ export function Afiche({
   );
 }
 
+const ACCENTED_WORDS = 2;
+
+/** Título con las últimas palabras en otro color de la paleta, como en los carteles del manual. */
+export function AccentedTitle({ text }: { text: string }) {
+  const words = text.trim().split(/\s+/);
+  const plainText = words.slice(0, -ACCENTED_WORDS).join(" ");
+  return (
+    <>
+      {plainText ? (
+        <>
+          <span>{plainText}</span>
+          <br />
+        </>
+      ) : null}
+      <span className="portal-afiche-acento">{words.slice(-ACCENTED_WORDS).join(" ")}</span>
+    </>
+  );
+}
+
 type RoundSealProps = {
   top: string;
   main: string;
@@ -75,12 +94,12 @@ export function RoundSeal({
 }
 
 type PanelProps = {
-  element?: ElementoKind;
+  element: ElementoKind;
   children?: ReactNode;
 };
 
 /** El lado gráfico del afiche: un elemento de la marca, o la imagen que llegue como hijo. */
-export function GraphicPanel({ element = "asterisco", children }: PanelProps) {
+export function GraphicPanel({ element, children }: PanelProps) {
   return (
     <div className="portal-panel">
       <div className="portal-panel-arte">

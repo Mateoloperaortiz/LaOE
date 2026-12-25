@@ -9,14 +9,10 @@ const config: KnipConfig = {
     "scripts/sudoku-bench.ts",
     // Medición de base de la escala (ADR-183): se corre a mano, contra local y contra staging.
     "scripts/measure-scale.ts",
-    // De los `index.ts` de los módulos solo es entrada el de `competition`, que está quieto hasta la
-    // decisión abierta 8: knip no analiza los exports de una entrada, y los de los demás módulos sí
-    // (ADR-125 reglas 3 y 5). `tests/unit/module-public-interface.test.ts` importa
-    // este archivo y no deja que vuelva ninguno por un patrón de `entry`: lee cada patrón como knip
-    // (sin el `!` del final, la ruta absoluta como relativa) y lo expande. Tampoco por otra opción:
-    // este archivo trae solo las de la lista `KNIP_OPTIONS` de esa prueba, y una nueva (`ignore`,
-    // `exclude`, `rules`, un plugin) la pone en rojo hasta que entre ahí con su razón. Y `project`,
-    // más abajo, es el de su lista `KNIP_PROJECT`, entero: cambia acá y allá en el mismo diff.
+    // Es el único `index.ts` de módulo que es entrada, hasta la decisión abierta 8: knip no analiza
+    // los exports de una entrada (ADR-125). `tests/unit/module-public-interface.test.ts` vigila este
+    // archivo: una opción nueva o un cambio en `project` se anota también en sus listas
+    // `KNIP_OPTIONS` y `KNIP_PROJECT`.
     "src/modules/competition/index.ts",
     "tests/e2e/auth.setup.ts",
     ".railway/**/*.ts",

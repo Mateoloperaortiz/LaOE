@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
-import { GalleryImportError } from "./gallery-import-model";
-import { prepareGallery } from "./gallery-import-prepare";
+import { GalleryImportError } from "./lib/gallery-import-model";
+import { prepareGallery } from "./lib/gallery-import-prepare";
 
 const HELP = `Uso: npm run fotos:importar -- preparar --source <carpeta> --output <carpeta privada> --collection <slug> --title <título> --description <texto> --banner <ruta relativa> [--highlights <manifiesto de selección>] [--expected-source <cantidad>] [--expected-unique <cantidad>] [--concurrency 3]
 Preparar verifica SHA256, excluye carpetas de jugadores y videos, y genera WebP sin metadatos. No requiere credenciales ni consulta la base.
@@ -82,7 +82,7 @@ async function importOrVerify(
   if (!actorId || !targetOrigin || values.source || values["max-photos"] || (verifyOnly && publish))
     throw new GalleryImportError(HELP);
   // Preparar no requiere credenciales: lo que consulta la base se carga solo acá.
-  const { importGallery } = await import("./gallery-import-remote");
+  const { importGallery } = await import("./lib/gallery-import-remote");
   await importGallery({
     output,
     actorId,

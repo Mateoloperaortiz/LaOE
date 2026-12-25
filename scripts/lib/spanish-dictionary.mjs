@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import nspell from "nspell";
 import { normalizeGameWord } from "../../src/modules/participation/game-word.ts";
-import { sha256 } from "./sha256.ts";
+import { sha256Hex } from "../../src/shared/lib/sha256.ts";
 
 // Lo que comparten los generadores del Wordle y del Panal: las fuentes con su SHA-256 fijado, el
 // diccionario RLA-ES expandido y cómo se escribe o se verifica cada archivo. No usa la red.
@@ -21,7 +21,7 @@ export const sources = JSON.parse(sourcesText);
 export const sourceFiles = new Map();
 for (const source of sources.files) {
   const bytes = await readFile(new URL(source.file, wordleData));
-  if (sha256(bytes) !== source.sha256) {
+  if (sha256Hex(bytes) !== source.sha256) {
     throw new Error(`La fuente ${source.file} no coincide con su SHA-256 fijado.`);
   }
   sourceFiles.set(source.file, bytes.toString("utf8"));

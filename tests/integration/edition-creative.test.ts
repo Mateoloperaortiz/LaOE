@@ -16,7 +16,7 @@ import { appointment } from "@/modules/people/schema";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { deleteObject, putObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
-import { sha256 } from "../../scripts/lib/sha256";
+import { sha256Hex } from "@/shared/lib/sha256";
 import {
   seedCommittee,
   seedEdition,
@@ -54,7 +54,7 @@ it("la edición solicita un aval de canal externo y registra la publicación sol
   const committeeId = await seedCommittee("piezas-aisladas", "Comité de prueba");
   const id = createId();
   const bytes = Buffer.from("Pieza sintética");
-  const digest = sha256(bytes);
+  const digest = sha256Hex(bytes);
   const upload = { id, digest, byteSize: bytes.length };
   const target = { editionId };
   for (const stranger of [finance, outside, vp]) {

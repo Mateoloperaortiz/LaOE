@@ -1,3 +1,4 @@
+import { matchesCommittee } from "@/app/_lib/committee-search";
 import { roleInCommittee } from "@/app/_lib/person-labels";
 import { loadCardDetails } from "@/app/_reads/card-details";
 import { loadCommittee } from "@/app/_reads/committee";
@@ -17,7 +18,6 @@ import {
 } from "@/modules/people";
 import { codedOptions, namedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
-import { stripAccents } from "@/shared/lib/accents";
 import { formatDate } from "@/shared/lib/dates";
 import { pageCount } from "@/shared/lib/pages";
 import { commandAt } from "./commands";
@@ -204,10 +204,7 @@ export async function committeesScreen(actor: Actor, url: URL): Promise<MobileSc
   const byId = new Map(committees.map((c) => [c.id, c]));
   const own = new Set(mine.committees.map((c) => c.committeeId));
   const q = url.searchParams.get("q") ?? "";
-  const normalize = (s: string) => stripAccents(s).toLocaleLowerCase("es");
-  const shown = committees.filter(
-    (c) => !own.has(c.id) && normalize(`${c.name} ${c.slug}`).includes(normalize(q)),
-  );
+  const shown = committees.filter((c) => !own.has(c.id) && matchesCommittee(c, q));
   const sections: MobileSection[] = [
     {
       id: "mine",

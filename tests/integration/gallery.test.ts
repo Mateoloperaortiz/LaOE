@@ -21,7 +21,7 @@ import { galleryAlbum, galleryCollection, galleryPhoto } from "@/modules/content
 import { auditLog } from "@/modules/system/schema";
 import { deleteObject, putObject } from "@/shared/adapters/storage";
 import { DomainError } from "@/shared/lib/errors";
-import { sha256 } from "../../scripts/lib/sha256";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { seedMember, seedPermission } from "../factories";
 import { seedSyntheticGallery } from "../factories/gallery";
 import { auditRows } from "../helpers/records";
@@ -36,7 +36,7 @@ async function adminActor() {
 }
 
 async function preparedPhoto(slug: string) {
-  const sourceHash = sha256(randomUUID());
+  const sourceHash = sha256Hex(randomUUID());
   const data = await sharp({
     create: { width: 300, height: 200, channels: 3, background: "#001f3e" },
   })
@@ -340,7 +340,7 @@ describe("colección privada de fotos", () => {
     ).rejects.toBeInstanceOf(DomainError);
 
     // Un hash nuevo no exige subirlo para saber que ya no puede entrar a una colección publicada.
-    const newHash = sha256(randomUUID());
+    const newHash = sha256Hex(randomUUID());
     await expect(
       registerGalleryPhotoAs(actor, {
         ...photoInput,

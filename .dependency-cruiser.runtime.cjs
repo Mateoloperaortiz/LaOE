@@ -3,8 +3,8 @@ const base = require("./.dependency-cruiser.cjs");
 // Reglas sobre el grafo de ejecución: aquí los `import type` no cuentan (tsPreCompilationDeps: false),
 // porque lo que se vigila es qué código carga de verdad un archivo, no qué tipos nombra (ADR-083).
 
-// Importan un ayudante puro de otro módulo por su index.ts, que carga el módulo entero. Se resuelve con
-// una entrada pública pura por módulo, en el rediseño de índices del tramo R5. No sumar archivos aquí.
+// Importan un ayudante puro de `people` por su index.ts, que carga el módulo entero: son excepciones de
+// ADR-083 (regla 3) y no se suman archivos.
 const PURE_EXCEPTIONS = [
   "^src/modules/crm/domain/timeline-pure\\.ts$",
   "^src/modules/forms/domain/pure\\.ts$",

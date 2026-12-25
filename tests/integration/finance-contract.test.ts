@@ -10,7 +10,7 @@ import {
 } from "@/modules/finance";
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
-import { sha256 } from "../../scripts/lib/sha256";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { seedCommittee, seedMember, seedTerm } from "../factories";
 import { actor } from "../factories/actor";
 import { seedAppointee } from "../factories/appointee";
@@ -33,7 +33,7 @@ it("la Presidencia puede registrar la firma con la VP titular presente, solo des
   const vp = actor(await seedAppointee("vp-contrato@eafit.edu.co", termId, "VP_FINANCE"));
   const file = (name: string) => ({
     name,
-    digest: sha256(name),
+    digest: sha256Hex(name),
     key: "",
   });
   const files = {
@@ -109,7 +109,7 @@ it("si el cierre de la transacción falla, el expediente no deja archivos sin fi
   const requester = actor(await seedMember("fin-cierre@eafit.edu.co"));
   await seedAppointee("vp-cierre@eafit.edu.co", await seedTerm("2026-2"), "VP_FINANCE");
   const files = Object.fromEntries(
-    SLOTS.map((slot) => [slot, { name: `${slot}.pdf`, digest: sha256(slot), key: "" }]),
+    SLOTS.map((slot) => [slot, { name: `${slot}.pdf`, digest: sha256Hex(slot), key: "" }]),
   ) as Record<(typeof SLOTS)[number], { name: string; digest: string; key: string }>;
   const archived = SLOTS.map((slot) => `contracts/files/${id}/${slot}/${files[slot].digest}`);
   const cleanup = [...archived];
