@@ -9,12 +9,13 @@ import {
   resubmitEventApprovalAs,
   returnEventApprovalAs,
 } from "@/modules/finance";
-import { eventApproval, eventApprovalEntry } from "@/modules/finance/schema";
+import { eventApprovalEntry } from "@/modules/finance/schema";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { auditLog } from "@/modules/system/schema";
 import { t, tLabels, tList } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
 import { actor } from "../factories/actor";
+import { approvalOf } from "../helpers/event-approvals";
 import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -23,7 +24,7 @@ import { truncateAll } from "./db";
 // cambia el semáforo, con su motivo. Todo queda en la historia del aval y en la auditoría.
 
 const presidency = tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT;
-const rejection = (index: number) => tList("T-5113")[index] ?? "";
+const rejections = tList("T-5113");
 const GREEN = {
   riskLevel: "GREEN" as const,
   riskJustification: "Actividad de rutina, sin publicaciones sensibles",
@@ -55,11 +56,6 @@ async function setup() {
     editorId,
     presidentId,
   };
-}
-
-async function approvalOf(id: string) {
-  const [row] = await getDb().select().from(eventApproval).where(eq(eventApproval.id, id));
-  return row;
 }
 
 async function entriesOf(id: string) {
@@ -111,7 +107,7 @@ describe("el semáforo al pedir el aval", () => {
         riskLevel: "RED",
         riskJustification: " ",
       }),
-    ).rejects.toThrow(rejection(6));
+    ).rejects.toThrow(rejections[6]);
   });
 });
 
@@ -126,7 +122,7 @@ describe("devolver con comentarios", () => {
       returnEventApprovalAs(f.requester, f.approvalId, { note: "Ajusten el plan" }),
     ).rejects.toThrow(t("T-5088", { cargo: presidency }));
     await expect(returnEventApprovalAs(f.president, f.approvalId, { note: " " })).rejects.toThrow(
-      rejection(2),
+      rejections[2],
     );
 
     await returnEventApprovalAs(f.president, f.approvalId, {
@@ -154,10 +150,10 @@ describe("devolver con comentarios", () => {
 
     await expect(
       decideEventApprovalAs(f.president, f.approvalId, { decision: "APPROVED" }),
-    ).rejects.toThrow(rejection(0));
+    ).rejects.toThrow(rejections[0]);
     await expect(
       returnEventApprovalAs(f.president, f.approvalId, { note: "Otra vez" }),
-    ).rejects.toThrow(rejection(0));
+    ).rejects.toThrow(rejections[0]);
   });
 
   it("avisa a quien lo pidió con los comentarios", async () => {
@@ -233,7 +229,7 @@ describe("la versión nueva", () => {
 
     await expect(
       resubmitEventApprovalAs(f.editor, f.approvalId, version, { committeeId: f.pixel }),
-    ).rejects.toThrow(rejection(1));
+    ).rejects.toThrow(rejections[1]);
 
     await returnEventApprovalAs(f.president, f.approvalId, { note: "Ajusten" });
     await expect(
@@ -258,10 +254,10 @@ describe("cambiar el semáforo", () => {
     ).rejects.toThrow(t("T-5088", { cargo: presidency }));
     await expect(
       changeEventApprovalRiskAs(f.president, f.approvalId, { riskLevel: "RED", note: "" }),
-    ).rejects.toThrow(rejection(3));
+    ).rejects.toThrow(rejections[3]);
     await expect(
       changeEventApprovalRiskAs(f.president, f.approvalId, { riskLevel: "YELLOW", note: "Igual" }),
-    ).rejects.toThrow(rejection(5));
+    ).rejects.toThrow(rejections[5]);
 
     await changeEventApprovalRiskAs(f.president, f.approvalId, {
       riskLevel: "RED",
@@ -305,7 +301,7 @@ describe("cambiar el semáforo", () => {
     });
     await expect(
       changeEventApprovalRiskAs(f.president, rejected, { riskLevel: "RED", note: "Tarde" }),
-    ).rejects.toThrow(rejection(4));
+    ).rejects.toThrow(rejections[4]);
   });
 });
 

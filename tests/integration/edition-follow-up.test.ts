@@ -28,7 +28,7 @@ import { truncateAll } from "./db";
 // y las propias del cargo; sin todos los empalmes el seguimiento no se cierra, y la mesa de la
 // edición siguiente recibe el empalme de su cargo.
 
-const rejection = (index: number) => tList("T-5136")[index] ?? "";
+const rejections = tList("T-5136");
 const DAY = 86_400_000;
 
 async function setup() {
@@ -68,7 +68,7 @@ describe("el seguimiento de un macroevento", () => {
 
     await expect(
       saveEditionEntryAs(f.general, { editionId: f.past, kind: "EDITION_PLAN", answers: ["x"] }),
-    ).rejects.toThrow(tList("T-5129")[0] ?? "");
+    ).rejects.toThrow(tList("T-5129")[0]);
     await saveEditionEntryAs(f.president, {
       editionId: f.past,
       kind: "EDITION_PLAN",
@@ -100,7 +100,7 @@ describe("el seguimiento de un macroevento", () => {
         roleCode: "LOGISTICA",
         answers: ["x"],
       }),
-    ).rejects.toThrow(rejection(1));
+    ).rejects.toThrow(rejections[1]);
 
     await saveEditionHandoverAs(f.logistics, {
       editionId: f.past,
@@ -126,7 +126,7 @@ describe("el seguimiento de un macroevento", () => {
       answers: ["Empezar la convocatoria antes"],
     });
     await expect(closeEditionFollowUpAs(f.president, f.past)).rejects.toThrow(
-      rejection(2).replace("{cargos}", "Dirección de Logística"),
+      rejections[2].replace("{cargos}", "Dirección de Logística"),
     );
 
     await saveEditionHandoverAs(f.logistics, {
@@ -134,9 +134,7 @@ describe("el seguimiento de un macroevento", () => {
       roleCode: "LOGISTICA",
       answers: ["Reservar el coliseo con tiempo"],
     });
-    await expect(closeEditionFollowUpAs(f.general, f.past)).rejects.toThrow(
-      tList("T-5129")[0] ?? "",
-    );
+    await expect(closeEditionFollowUpAs(f.general, f.past)).rejects.toThrow(tList("T-5129")[0]);
     await closeEditionFollowUpAs(f.president, f.past);
     expect(await editionClosure(f.past)).not.toBeNull();
     expect(await editionsPendingClosure()).toEqual([]);
@@ -146,7 +144,7 @@ describe("el seguimiento de un macroevento", () => {
         roleCode: "GENERAL",
         answers: ["Otra"],
       }),
-    ).rejects.toThrow(rejection(0));
+    ).rejects.toThrow(rejections[0]);
   });
 
   it("la mesa de la edición siguiente recibe en Mi OE el empalme de su cargo", async () => {

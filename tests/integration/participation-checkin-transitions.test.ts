@@ -324,7 +324,7 @@ const notApprovedReason = t("T-2579", { actividad: TITLE });
 const annulledReason = (reason: string) => t("T-2580", { actividad: TITLE, motivo: reason });
 const excusedChallengeReason = t("T-3205", { actividad: TITLE });
 /** El premio de la asistencia excusada se libera con el estado, no con el texto de la persona. */
-const excusedLabel = tList("T-597")[4] ?? "";
+const excusedLabel = tList("T-597")[4];
 
 type Expected = { person: PersonState } & Effects;
 

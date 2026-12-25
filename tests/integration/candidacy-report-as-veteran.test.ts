@@ -32,7 +32,7 @@ import { truncateAll } from "./db";
 // quien ingresó en el semestre o retoma como nuevo, aunque GH lo reporte como activo. Para la
 // permanencia la marca sí vale.
 
-const newMemberReason = tList("T-2281")[2] ?? "";
+const newMemberReason = tList("T-2281")[2];
 
 async function preview(actorId: string, termId: string, bytes: Uint8Array) {
   const { jobId } = await createRosterPreviewAs(

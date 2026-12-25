@@ -34,7 +34,7 @@ import { truncateAll } from "./db";
 // tope lo fija Gestión Humana; pronostica quien registró su asistencia, hasta que el partido
 // empieza, con sus GH Points; se paga por bolsa, y el parley tiene su propia bolsa.
 
-const rejection = (index: number) => tList("T-5149")[index] ?? "";
+const rejections = tList("T-5149");
 const HOUR = 3_600_000;
 
 async function setup() {
@@ -134,8 +134,8 @@ describe("quién maneja los pronósticos", () => {
     const f = await setup();
     const market = await marketWithOptions(f, "Resultado");
 
-    await expect(openMarketAs(f.leader, market.id)).rejects.toThrow(rejection(6));
-    await expect(setMatchCapAs(f.leader, 20)).rejects.toThrow(rejection(2));
+    await expect(openMarketAs(f.leader, market.id)).rejects.toThrow(rejections[6]);
+    await expect(setMatchCapAs(f.leader, 20)).rejects.toThrow(rejections[2]);
     await setMatchCapAs(f.gh, 20);
     expect(await getMatchCap()).toBe(20);
     await openMarketAs(f.leader, market.id);
@@ -145,14 +145,14 @@ describe("quién maneja los pronósticos", () => {
     const f = await setup();
     await expect(
       createMarketAs(f.gh, { occasionId: f.match, title: "Resultado", options: ["Sí", "No"] }),
-    ).rejects.toThrow(rejection(0));
+    ).rejects.toThrow(rejections[0]);
     const other = await seedOccasion(f.termId, { startsAt: new Date(Date.now() + HOUR) });
     await expect(
       createMarketAs(f.leader, { occasionId: other.id, title: "Resultado", options: ["Sí", "No"] }),
-    ).rejects.toThrow(rejection(1));
+    ).rejects.toThrow(rejections[1]);
     await expect(
       createMarketAs(f.leader, { occasionId: f.match, title: "Resultado", options: ["Sí", "Sí"] }),
-    ).rejects.toThrow(rejection(4));
+    ).rejects.toThrow(rejections[4]);
   });
 });
 
@@ -174,14 +174,14 @@ describe("pronosticar", () => {
     const withoutAttendance = await seedMember("sin.asistencia@eafit.edu.co");
     await giveGh(withoutAttendance, f.termId, 50);
     await expect(bet(f, { personId: withoutAttendance, ip: null }, 5, [market, 0])).rejects.toThrow(
-      rejection(9),
+      rejections[9],
     );
 
     const broke = await seedMember("sin.saldo@eafit.edu.co");
     await giveGh(broke, f.termId, 3);
     await seedCheckIn(f.match, broke, "APPROVED");
     await expect(bet(f, { personId: broke, ip: null }, 5, [market, 0])).rejects.toThrow(
-      rejection(12),
+      rejections[12],
     );
   });
 
@@ -223,7 +223,7 @@ describe("pronosticar", () => {
     await setMatchCapAs(f.gh, 30);
     const market = await marketWithOptions(f, "Resultado");
     const [ana] = f.people;
-    await expect(bet(f, ana.actor, 5, [market, 0])).rejects.toThrow(rejection(11));
+    await expect(bet(f, ana.actor, 5, [market, 0])).rejects.toThrow(rejections[11]);
   });
 });
 
@@ -238,7 +238,7 @@ describe("el parley", () => {
     const [ana, beto] = f.people;
     await bet(f, ana.actor, 10, [result, 0], [goals, 0]);
     await bet(f, beto.actor, 20, [result, 0], [goals, 1]);
-    await expect(bet(f, ana.actor, 1, [result, 0], [result, 1])).rejects.toThrow(rejection(10));
+    await expect(bet(f, ana.actor, 1, [result, 0], [result, 1])).rejects.toThrow(rejections[10]);
 
     await resolveAfterKickoff(f, result);
     // Falta un pronóstico del parley: todavía nadie cobra.
@@ -314,7 +314,7 @@ describe("cancelar el partido", () => {
 
     // Otra vuelta del aviso, o cancelar a mano lo ya anulado, no devuelve dos veces.
     await expect(cancelOccasionAs(f.gh, f.match, "Otra vez")).rejects.toThrow();
-    await expect(cancelMarketAs(f.leader, result.id)).rejects.toThrow(rejection(5));
+    await expect(cancelMarketAs(f.leader, result.id)).rejects.toThrow(rejections[5]);
     await drainOutbox();
     expect(await balanceFor(beto.id, f.termId)).toBe(50);
     const refunds = await getDb()

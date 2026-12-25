@@ -1,13 +1,12 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { decideEventApprovalAs, requestEventApprovalAs } from "@/modules/finance";
-import { eventApproval } from "@/modules/finance/schema";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { t, tLabels } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
 import { actor } from "../factories/actor";
+import { approvalOf } from "../helpers/event-approvals";
 import { requestedNotices, writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -33,18 +32,6 @@ async function setup(withPresident = true) {
     riskJustification: "Actividad de rutina, sin publicaciones sensibles",
   });
   return { requesterId, presidentId, financeId, approvalId };
-}
-
-async function approvalOf(id: string) {
-  const [row] = await getDb()
-    .select({
-      status: eventApproval.status,
-      decidedById: eventApproval.decidedById,
-      decisionNote: eventApproval.decisionNote,
-    })
-    .from(eventApproval)
-    .where(eq(eventApproval.id, id));
-  return row;
 }
 
 describe("quién decide el aval de evento", () => {
