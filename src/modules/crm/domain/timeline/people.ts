@@ -1,3 +1,4 @@
+import type { DomainEventDefinition } from "@/domain-events/define";
 import { permissionGranted, permissionRevoked } from "@/domain-events/identity";
 import {
   appointmentChanged,
@@ -21,6 +22,14 @@ import { committeeRolesLabel } from "@/modules/people";
 import { fill, label, rule, type TimelineRule } from "./kit";
 
 // La persona y su membresía: roster, estados, comités, cargos, consentimientos, datos, sanciones y permisos.
+
+/** Un movimiento de datos que se cuenta con su texto de T-458, sin nada del payload. */
+function dataRule(definition: DomainEventDefinition, index: number): TimelineRule {
+  return rule(definition, (_payload, { labels }) => ({
+    kind: "DATA",
+    summary: labels.texts[index] ?? "",
+  }));
+}
 
 export const PEOPLE_RULES: readonly TimelineRule[] = [
   rule(personImported, ({ termCode }, { labels }) => ({
@@ -109,22 +118,10 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
       campos: fields.map((field) => label(labels.fields, field)).join(", "),
     }),
   })),
-  rule(personEmailChanged, (_payload, { labels }) => ({
-    kind: "DATA",
-    summary: labels.texts[10] ?? "",
-  })),
-  rule(personDeletionRequested, (_payload, { labels }) => ({
-    kind: "DATA",
-    summary: labels.texts[11] ?? "",
-  })),
-  rule(personDataExported, (_payload, { labels }) => ({
-    kind: "DATA",
-    summary: labels.texts[12] ?? "",
-  })),
-  rule(personAnonymized, (_payload, { labels }) => ({
-    kind: "DATA",
-    summary: labels.texts[13] ?? "",
-  })),
+  dataRule(personEmailChanged, 10),
+  dataRule(personDeletionRequested, 11),
+  dataRule(personDataExported, 12),
+  dataRule(personAnonymized, 13),
 
   rule(stageChanged, ({ from, to }, { labels }) => ({
     kind: "MEMBERSHIP",
