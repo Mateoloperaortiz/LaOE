@@ -137,7 +137,7 @@ function TabButton({
           paddingVertical: 8,
           flexDirection: "row",
           gap: 8,
-          backgroundColor: tab.central ? c.orange : active ? c.subtle : "transparent",
+          backgroundColor: tab.central ? brand.orange : active ? c.subtle : "transparent",
         }
       : {
           flex: scrollable ? undefined : 1,
@@ -201,7 +201,7 @@ function TabButton({
 function BottomTabIcon({ tab, active, raised }: { tab: Tab; active: boolean; raised: boolean }) {
   const c = useColors();
   const shape = tab.central
-    ? { backgroundColor: c.orange, width: 46, height: 46, borderRadius: 24 }
+    ? { backgroundColor: brand.orange, width: 46, height: 46, borderRadius: 24 }
     : {
         backgroundColor: active ? c.selected : "transparent",
         width: 38,

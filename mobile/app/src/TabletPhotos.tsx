@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
 import type { Row, Screen } from "./api";
 import { t } from "./copy";
+import { LineIcon } from "./Icon";
 import { PrivateImage } from "./Media";
+import { rowsOf } from "./tabletPageLayout";
 import { type PhotoGroup, tabletPhotoRows } from "./tabletPhotoLayout";
 import { brand, Label, useColors } from "./theme";
 
@@ -15,7 +16,7 @@ const icons = {
   lock: "M8 10V7a4 4 0 0 1 8 0v3m-10 0h12v11H6z",
 };
 
-function Icon({
+function PhotoIcon({
   name,
   color,
   size = 16,
@@ -24,25 +25,14 @@ function Icon({
   color: string;
   size?: number;
 }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}>
-      <Path
-        d={icons[name]}
-        fill="none"
-        stroke={color}
-        strokeWidth={1.75}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
+  return <LineIcon path={icons[name]} color={color} size={size} strokeWidth={1.75} />;
 }
 
 function MembersOnly() {
   const c = useColors();
   return (
     <View style={styles.iconLabel}>
-      <Icon name="lock" color={c.muted} />
+      <PhotoIcon name="lock" color={c.muted} />
       <Label kind="secondary" style={styles.small}>
         {t("T-3271")}
       </Label>
@@ -103,7 +93,7 @@ function Albums({ rows, width, open }: { rows: Row[]; width: number; open: Open 
           <View style={[styles.albumPicture, { backgroundColor: c.subtle }]}>
             {row.image && <PrivateImage path={row.image} label={row.title} thumbnail />}
             <View style={styles.albumArrow}>
-              <Icon name="arrow" color={navy} />
+              <PhotoIcon name="arrow" color={navy} />
             </View>
           </View>
           <Label kind="card" style={styles.albumName}>
@@ -121,9 +111,7 @@ function Albums({ rows, width, open }: { rows: Row[]; width: number; open: Open 
 export function TabletAlbumEnd({ screen }: { screen: Screen }) {
   const { album } = screen;
   if (!album) return null;
-  const displayed =
-    screen.sections.find((section) => section.id === "photos")?.rows.filter((row) => !!row.image)
-      .length ?? 0;
+  const displayed = rowsOf(screen, "photos").filter((row) => !!row.image).length;
   const last = Math.min(album.count, (album.page - 1) * album.pageSize + displayed);
   return (
     <View>
@@ -136,8 +124,6 @@ export function TabletAlbumEnd({ screen }: { screen: Screen }) {
 }
 
 type Tab = "featured" | "albums";
-const rowsOf = (screen: Screen, id: string) =>
-  screen.sections.find((section) => section.id === id)?.rows ?? [];
 
 export function TabletAlbumHeading({ screen, open }: { screen: Screen; open: Open }) {
   const c = useColors();
@@ -149,7 +135,7 @@ export function TabletAlbumHeading({ screen, open }: { screen: Screen; open: Ope
         accessibilityRole="link"
         onPress={() => open("/app/fotos")}
       >
-        <Icon name="back" color={c.ink} size={18} />
+        <PhotoIcon name="back" color={c.ink} size={18} />
         <Label kind="label">{title ? t("T-3283", { coleccion: title }) : t("T-3270")}</Label>
       </Pressable>
       <View style={[styles.between, styles.albumIntro]}>
@@ -189,7 +175,7 @@ export function TabletGallery({
         <Label kind="secondary" style={styles.small}>
           {t("T-3299")}
         </Label>
-        <Icon name="arrow" color={c.muted} size={14} />
+        <PhotoIcon name="arrow" color={c.muted} size={14} />
         <Label kind="secondary" style={styles.small}>
           {screen.title}
         </Label>
@@ -319,7 +305,7 @@ function Featured({
         </View>
         <Pressable accessibilityRole="button" style={styles.textAction} onPress={showAlbums}>
           <Label kind="label">{t("T-3278")}</Label>
-          <Icon name="arrow" color={c.ink} />
+          <PhotoIcon name="arrow" color={c.ink} />
         </Pressable>
       </View>
       {groups.length ? (

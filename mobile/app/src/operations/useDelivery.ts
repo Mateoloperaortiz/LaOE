@@ -2,10 +2,10 @@ import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import type { Delivery, DeliveryItem } from "../../../../src/shared/lib/mobile-delivery";
 import { ApiError, errorMessage, origin, request } from "../api";
+import { everyWhileActive } from "../appState";
 import { t } from "../copy";
 import { privateStorage } from "../logistics/privateStorage";
 import { type Draft, emptyDraft, movement, readDraft, review } from "./delivery";
-import { everyWhileActive } from "./everyWhileActive";
 
 export type DeliveryTask = ReturnType<typeof useDelivery>;
 

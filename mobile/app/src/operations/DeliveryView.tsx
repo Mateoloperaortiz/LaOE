@@ -4,7 +4,7 @@ import type { Delivery, DeliveryItem } from "../../../../src/shared/lib/mobile-d
 import type { Row } from "../api";
 import { t } from "../copy";
 import { QRReader } from "../Scanner";
-import { Button, Card, ErrorText, Label, useColors } from "../theme";
+import { Button, brand, Card, ErrorText, Label, useColors } from "../theme";
 import { DeliveryInput } from "./DeliveryInput";
 import { MaterialRow } from "./MaterialRow";
 import { type DeliveryTask, useDelivery } from "./useDelivery";
@@ -47,12 +47,11 @@ function MaterialReader({ task, guided }: { task: DeliveryTask; guided: boolean 
 }
 
 function LatestRead({ item, guided }: { item: DeliveryItem | undefined; guided: boolean }) {
-  const c = useColors();
   if (!item) return null;
   return (
     <View
       style={
-        guided ? { borderLeftColor: c.orange, borderLeftWidth: 3, paddingLeft: 12, gap: 2 } : {}
+        guided ? { borderLeftColor: brand.orange, borderLeftWidth: 3, paddingLeft: 12, gap: 2 } : {}
       }
     >
       <Label kind="meta">{t("T-5071")}</Label>
@@ -157,7 +156,7 @@ function Progress({ count, total }: { count: number; total: number }) {
           style={{
             width: `${total ? (count / total) * 100 : 0}%`,
             height: 6,
-            backgroundColor: c.orange,
+            backgroundColor: brand.orange,
           }}
         />
       </View>

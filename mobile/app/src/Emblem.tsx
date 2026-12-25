@@ -2,6 +2,7 @@ import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { emblemPaths } from "../../../src/shared/brand/emblem-paths";
 import type { Row } from "./api";
+import { pad } from "./dates";
 import { brand, Label, useColors } from "./theme";
 
 const colors = [brand.blue, brand.yellow, brand.orange] as const;
@@ -34,7 +35,7 @@ export function Emblem({ emblem }: { emblem: NonNullable<Row["emblem"]> }) {
           fontFamily: "SofiaNumeral",
         }}
       >
-        {String(emblem.level).padStart(2, "0")}
+        {pad(emblem.level)}
       </Label>
     </View>
   );

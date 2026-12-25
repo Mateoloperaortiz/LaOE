@@ -7,7 +7,6 @@ import { useIsFocused } from "@react-navigation/native";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  AppState,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,6 +17,7 @@ import {
   View,
 } from "react-native";
 import { ApiError, request } from "../api";
+import { onForeground } from "../appState";
 import { t } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { desktopPageWidth } from "../tabletLayout";
@@ -31,7 +31,7 @@ interface GameDays {
   color: TodayColor;
 }
 export type GameSlug = keyof GameDays;
-export type GameProps = { onSessionExpired: () => void; accountKey: string };
+export type GameProps = { onSessionExpired: () => void };
 
 export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => void) {
   const focused = useIsFocused();
@@ -82,12 +82,10 @@ export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => voi
   useEffect(() => {
     if (!focused) return;
     void refresh();
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") void refresh();
-    });
+    const unsubscribe = onForeground(refresh);
     return () => {
       read.current?.abort();
-      subscription.remove();
+      unsubscribe();
     };
   }, [focused, refresh]);
 

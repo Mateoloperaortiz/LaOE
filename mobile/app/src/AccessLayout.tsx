@@ -1,15 +1,8 @@
 import type { ReactNode } from "react";
-import {
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Image, KeyboardAvoidingView, ScrollView, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "./copy";
-import { isTabletDevice } from "./tabletDevice";
+import { isTabletDevice, keyboardBehavior } from "./tabletDevice";
 import { Background, brand, Label, useColors } from "./theme";
 
 type AccessProps = {
@@ -27,10 +20,7 @@ export function AccessLayout(props: AccessProps) {
   return (
     <Background>
       <SafeAreaView style={{ flex: 1 }}>
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : isTabletDevice ? "height" : undefined}
-        >
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={keyboardBehavior}>
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{

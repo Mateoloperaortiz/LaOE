@@ -5,9 +5,8 @@ import { t } from "./copy";
 import { Icon } from "./Icon";
 import { PrivateImage } from "./Media";
 import { NativeField } from "./NativeField";
+import { directoryRoutes } from "./tabletPageLayout";
 import { Button, Card, Label, useColors } from "./theme";
-
-const directoryRoutes = ["/app/personas", "/app/directorio-institucional", "/app/comites"];
 
 export function usesTabletDirectory(path: string, section: Section) {
   if (!directoryRoutes.includes(path)) return false;

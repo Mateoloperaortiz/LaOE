@@ -44,7 +44,7 @@ function Progress({ score, puzzle }: { score: number; puzzle: PanalPuzzleView })
       <View
         style={{
           height: "100%",
-          backgroundColor: colors.orange,
+          backgroundColor: brand.orange,
           width: `${Math.min(100, (score / Math.max(1, puzzle.maxScore)) * 100)}%`,
         }}
       />

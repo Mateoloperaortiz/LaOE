@@ -20,3 +20,28 @@ export function Icon({ name, color, size = 22 }: { name: IconName; color: string
     </Svg>
   );
 }
+/** Un trazo suelto que no está en el juego de iconos. */
+export function LineIcon({
+  path,
+  color,
+  size,
+  strokeWidth,
+}: {
+  path: string;
+  color: string;
+  size: number;
+  strokeWidth: number;
+}) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}>
+      <Path
+        d={path}
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}

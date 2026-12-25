@@ -59,7 +59,6 @@ function tabsFor(access: Member["access"]): Tab[] {
 type NavigationActions = {
   refreshSidePane: () => void;
   syncSports: () => void;
-  member: Member;
   open: (p: string) => void;
   refreshMember: () => Promise<void>;
   logout: () => Promise<void>;
@@ -68,7 +67,7 @@ type NavigationActions = {
 const Actions = createContext<NavigationActions | null>(null);
 const gamePaths = ["wordle", "panal", "2048", "sudoku", "color"] as const;
 function Destination({ route }: NativeStackScreenProps<StackParams, keyof StackParams>) {
-  const { member, open, refreshMember, logout, expired, syncSports, refreshSidePane } =
+  const { open, refreshMember, logout, expired, syncSports, refreshSidePane } =
     useContext(Actions)!;
   const focused = useIsFocused();
   const { width, height } = useWindowDimensions();
@@ -81,11 +80,7 @@ function Destination({ route }: NativeStackScreenProps<StackParams, keyof StackP
         {sport ? (
           <SportsScreen key={path} id={sport[1]} focused={focused} open={open} sync={syncSports} />
         ) : game ? (
-          <GameScreen
-            game={game}
-            accountKey={member.email.toLowerCase()}
-            onSessionExpired={expired}
-          />
+          <GameScreen game={game} onSessionExpired={expired} />
         ) : (
           <ScreenView
             key={path}
@@ -139,8 +134,8 @@ export function MemberApp({
   const sidePane = useRef<(() => void) | null>(null);
   const refreshSidePane = useCallback(() => sidePane.current?.(), []);
   const actions = useMemo(
-    () => ({ member, open, refreshMember, logout, expired, syncSports, refreshSidePane }),
-    [member, open, refreshMember, logout, expired, syncSports, refreshSidePane],
+    () => ({ open, refreshMember, logout, expired, syncSports, refreshSidePane }),
+    [open, refreshMember, logout, expired, syncSports, refreshSidePane],
   );
   const split = tablet && member.hasConsent && showsContextPane(root, path, width, fontScale);
   return (

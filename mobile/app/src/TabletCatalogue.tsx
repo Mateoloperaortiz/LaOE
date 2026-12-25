@@ -1,10 +1,9 @@
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
 import type { Row, Screen, Section } from "./api";
 import { t, tList } from "./copy";
 import { Emblem } from "./Emblem";
 import { GamePreview } from "./GameCatalogue";
-import { Icon } from "./Icon";
+import { Icon, LineIcon } from "./Icon";
 import { brand, Label, Pill, useColors } from "./theme";
 
 const { navy, blue, sky, yellow, paper, yellowSoft, orangeSoft, blueSoft } = brand;
@@ -12,18 +11,7 @@ type Kind = "games" | "profile";
 type Open = (href: string) => void;
 
 function Arrow({ color }: { color: string }) {
-  return (
-    <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
-      <Path
-        d="M5 12h14m-7-7 7 7-7 7"
-        fill="none"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
+  return <LineIcon path="M5 12h14m-7-7 7 7-7 7" color={color} size={17} strokeWidth={1.8} />;
 }
 
 export function TabletGamesHeader({ screen, open }: { screen: Screen; open: Open }) {

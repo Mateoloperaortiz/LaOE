@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { Platform, Pressable, TextInput, View } from "react-native";
 import { errorMessage, runCommand } from "../api";
 import { t } from "../copy";
+import { civilDate, pad } from "../dates";
 import { Button, Label, useColors } from "../theme";
 
 type Values = Record<string, string>;
@@ -108,7 +109,6 @@ export function Field({
     </View>
   );
 }
-const pad = (n: number) => String(n).padStart(2, "0");
 function wallDate(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/.exec(value);
   return match
@@ -120,9 +120,6 @@ function wallDate(value: string) {
         Number(match[5] ?? 0),
       )
     : new Date();
-}
-function dateString(d: Date) {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 export function DateField({
   label,
@@ -142,7 +139,7 @@ export function DateField({
   const [mode, setMode] = useState<"date" | "time" | null>(null);
   const date = wallDate(value);
   function update(next: Date) {
-    const day = mode === "time" ? value.slice(0, 10) || dateString(next) : dateString(next);
+    const day = mode === "time" ? value.slice(0, 10) || civilDate(next) : civilDate(next);
     const hour =
       mode === "time"
         ? `${pad(next.getHours())}:${pad(next.getMinutes())}`

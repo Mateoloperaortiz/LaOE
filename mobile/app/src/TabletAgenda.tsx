@@ -15,11 +15,12 @@ import { Markdown } from "./Markdown";
 import type { LoadedScreen } from "./screen/useScreen";
 import type { ScreenActions } from "./screen/useScreenActions";
 import { desktopPageWidth } from "./tabletLayout";
+import { rowsOf } from "./tabletPageLayout";
 import { Button, brand, Card, ErrorText, Label, Pill, useColors } from "./theme";
 
 function TabletAgendaHeader({ screen, open }: { screen: Screen; open: (href: string) => void }) {
   const c = useColors();
-  const links = screen.sections.find((s) => s.id === "availability")?.rows ?? [];
+  const links = rowsOf(screen, "availability");
   const calendar = links.find((row) => row.href === "/app/ajustes/calendario");
   return (
     <View style={{ gap: 12 }}>
@@ -321,7 +322,7 @@ export function TabletAgenda({
   const pad = measuredWidth >= 720 ? 24 : 16;
   const wide = (measuredWidth - pad * 2) / Math.max(1, fontScale) >= 1000 && height >= 500;
   const [selectedId, setSelectedId] = useState<string | null>(initialActivity);
-  const rows = screen.sections.find((s) => s.id === "agenda")?.rows ?? [];
+  const rows = rowsOf(screen, "agenda");
   const selected =
     rows.find((row) => row.href && row.id === selectedId) ?? rows.find((row) => row.href);
   const scroll = useAgendaScroll(rows, selectedId, wide);

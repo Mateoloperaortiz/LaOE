@@ -14,3 +14,11 @@ export function everyWhileActive(run: () => void, ms: number) {
     sub.remove();
   };
 }
+
+/** Corre `run` cada vez que la app vuelve a estar a la vista. */
+export function onForeground(run: () => void) {
+  const sub = AppState.addEventListener("change", (state) => {
+    if (state === "active") run();
+  });
+  return () => sub.remove();
+}

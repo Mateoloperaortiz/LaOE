@@ -148,11 +148,11 @@ function SectionIndex({
 
 export function TabletLinks({
   rows,
-  open,
+  pressRow,
   busy,
 }: {
   rows: Row[];
-  open: (row: Row) => void;
+  pressRow: (row: Row) => void;
   busy: boolean;
 }) {
   const c = useColors();
@@ -163,7 +163,7 @@ export function TabletLinks({
           key={row.id}
           accessibilityRole="link"
           disabled={busy}
-          onPress={() => open(row)}
+          onPress={() => pressRow(row)}
           style={({ pressed }) => ({
             flex: 1,
             minWidth: 0,

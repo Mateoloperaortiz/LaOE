@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import type { SportMatch, SportScore } from "../../../../src/shared/sport-match";
 import { ApiError, errorMessage, request } from "../api";
+import { onForeground } from "../appState";
 import { tList } from "../copy";
 import { sportsEndpoint } from "./feed";
 import { prepareMatchFollow } from "./surfaces";
@@ -67,15 +68,13 @@ export function useSportsFeed(id: string | undefined, focused: boolean, sync: ()
     active.current = focused;
     if (!focused) return;
     void reload();
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") void reload();
-    });
+    const unsubscribe = onForeground(reload);
     const timer =
       refreshInterval === null ? null : setInterval(() => void reload(), refreshInterval);
     return () => {
       active.current = false;
       ctrl.current?.abort();
-      sub.remove();
+      unsubscribe();
       if (timer !== null) clearInterval(timer);
     };
   }, [refreshInterval, focused, reload]);

@@ -45,7 +45,7 @@ function Meetings({
       {polls.rows.map((row) => {
         const { href } = row;
         return href ? (
-          <TabletLinks key={row.id} rows={[row]} busy={busy} open={() => open(href)} />
+          <TabletLinks key={row.id} rows={[row]} busy={busy} pressRow={() => open(href)} />
         ) : (
           <Card key={row.id}>
             <Label kind="secondary">{row.title}</Label>

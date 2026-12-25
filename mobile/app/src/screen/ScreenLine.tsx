@@ -71,7 +71,7 @@ export function ScreenLine({
     case "photo-strip":
       return <TabletPhotoRow group={line.group} open={activate} />;
     case "tablet-links":
-      return <TabletLinks rows={line.rows} open={pressRow} busy={busy} />;
+      return <TabletLinks rows={line.rows} pressRow={pressRow} busy={busy} />;
     case "section":
       return <SectionHeading section={section} open={open} focused={focused} />;
     case "game-hero":
