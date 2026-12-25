@@ -21,6 +21,10 @@ export async function fieldOccasion(actor: Actor, id: string) {
   const [occasion, roles] = await Promise.all([getOccasion(id), adminAreaRoles(actor)]);
   return occasion && roles.any && (await canOperateOccasion(actor, occasion)) ? occasion : null;
 }
+/** Se registra a mano con la actividad abierta; ADMIN también después de cerrarla. */
+export function canRegister(actor: Actor, occasion: { status: string }) {
+  return occasion.status === "OPEN" || (actor.isAdmin && occasion.status === "CLOSED");
+}
 export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
   const host = /^\/admin\/ocasiones\/([a-z0-9-]{1,64})\/anfitrion$/.exec(url.pathname);
   if (host?.[1])
@@ -116,9 +120,9 @@ export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen 
 async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileScreen | null> {
   const occasion = await fieldOccasion(actor, id);
   if (!occasion) return null;
-  const canRegister = occasion.status === "OPEN" || (actor.isAdmin && occasion.status === "CLOSED");
+  const registers = canRegister(actor, occasion);
   const [results, recent, pending] = await Promise.all([
-    q && canRegister ? searchMembersByName(q) : [],
+    q && registers ? searchMembersByName(q) : [],
     listCheckIns(id, ["APPROVED"]),
     actor.isAdmin ? listCheckIns(id, ["PENDING"]) : [],
   ]);
@@ -126,7 +130,7 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
   const people = await getPeopleByIds([...latest, ...pending].map((c) => c.personId));
   const [approve, reject] = tList("T-592");
   const sections: MobileSection[] = [];
-  if (q && canRegister)
+  if (q && registers)
     sections.push({
       id: "results",
       rows: results.length
@@ -181,7 +185,13 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
         title: t("T-584", { título: occasion.title }),
       },
     ],
-    logistics: { kind: "host", occasionId: id, operatorId: actor.personId, canRegister, q },
+    logistics: {
+      kind: "host",
+      occasionId: id,
+      operatorId: actor.personId,
+      canRegister: registers,
+      q,
+    },
     sections,
   };
 }
