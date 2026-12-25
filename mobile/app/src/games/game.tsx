@@ -16,7 +16,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { ApiError, request } from "../api";
+import { ApiError, isRefusal, request } from "../api";
 import { onForeground } from "../appState";
 import { t } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
@@ -112,8 +112,7 @@ export function useGame<G extends GameSlug>(game: G) {
         if (!alive.current) return;
         setMessage(failureText(error, "T-2662"));
         // Ante respuesta incierta se conserva el comando entero, incluido el UUID original.
-        if (!(error instanceof ApiError) || error.status >= 500)
-          setRetry(() => () => send(command, input, apply));
+        if (!isRefusal(error)) setRetry(() => () => send(command, input, apply));
       })
       .finally(() => {
         locked.current = false;

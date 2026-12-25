@@ -1,7 +1,7 @@
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { ApiError, origin, request } from "../api";
+import { ApiError, isRefusal, lostAccess, origin, request } from "../api";
 import { onForeground } from "../appState";
 import { t, tItem } from "../copy";
 import { withLock } from "../withLock";
@@ -10,9 +10,6 @@ import { hostStorage } from "./hostStorage";
 import type { HostPanelData } from "./types";
 
 type Outcome = Awaited<ReturnType<typeof submitHostScan>>;
-
-const refused = (error: unknown): error is ApiError =>
-  error instanceof ApiError && error.status < 500;
 
 function rejectionText(message: string, at: number) {
   const hour = new Intl.DateTimeFormat("es-CO", {
@@ -26,7 +23,7 @@ function scanReply(outcome: Outcome): ScanResult | null {
   if (outcome.kind === "result") return outcome.result;
   if (outcome.kind === "full") return { ok: false, message: t("T-3251") };
   if (outcome.kind === "flushed") return null;
-  return refused(outcome.error)
+  return isRefusal(outcome.error)
     ? { ok: false, message: outcome.error.message }
     : { ok: true, message: tItem("T-5007", 0, { n: outcome.count }) };
 }
@@ -122,7 +119,7 @@ export function useHostReader({ operatorId, occasionId }: HostPanelData, reload:
         retry.reset();
       } catch (error) {
         if (!active()) return;
-        if (refused(error)) setFeedback({ ok: false, message: error.message });
+        if (isRefusal(error)) setFeedback({ ok: false, message: error.message });
         else retry.later();
       } finally {
         flushing = false;
@@ -149,8 +146,8 @@ export function useHostReader({ operatorId, occasionId }: HostPanelData, reload:
         if (reply) setFeedback(reply);
         if (outcome.kind === "result" && outcome.result.ok) refresh.current();
         if (outcome.kind === "queued") {
-          if (!refused(outcome.error)) retry.later();
-          else if ([401, 403, 404, 428].includes(outcome.error.status)) refresh.current();
+          if (!isRefusal(outcome.error)) retry.later();
+          else if (lostAccess(outcome.error)) refresh.current();
         }
       } catch (error) {
         const message = error instanceof ApiError ? error.message : t("T-3251");

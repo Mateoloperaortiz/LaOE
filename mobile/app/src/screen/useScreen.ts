@@ -1,5 +1,5 @@
 import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { ApiError, errorMessage, loadScreen, type Screen } from "../api";
+import { ApiError, errorMessage, loadScreen, lostAccess, type Screen } from "../api";
 import { onForeground } from "../appState";
 import { refreshLoanReminders } from "../logistics/loanReminders";
 import { useAssemblyUpdates, useJudgeUpdates } from "../useLiveUpdates";
@@ -40,7 +40,7 @@ export function useScreen({ path, requestPath, focused, open, refreshRef }: Opti
       .catch((err) => {
         if (controller.signal.aborted) return;
         if (err instanceof ApiError) {
-          if ([401, 403, 404, 428].includes(err.status)) setScreen(null);
+          if (lostAccess(err)) setScreen(null);
           if (err.path && err.path !== path && err.path === gates[err.status]) {
             openRef.current(err.path);
             return;

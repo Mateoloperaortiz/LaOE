@@ -42,6 +42,11 @@ export class ApiError extends Error {
     super(message);
   }
 }
+/** La casa respondió que no; lo demás es incierto y se puede reintentar. */
+export const isRefusal = (error: unknown): error is ApiError =>
+  error instanceof ApiError && error.status < 500;
+/** Lo que estaba en pantalla ya no es para esta sesión. */
+export const lostAccess = ({ status }: ApiError) => [401, 403, 404, 428].includes(status);
 export const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : t("T-033");
 type Options = {

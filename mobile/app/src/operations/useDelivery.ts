@@ -1,7 +1,7 @@
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import type { Delivery, DeliveryItem } from "../../../../src/shared/lib/mobile-delivery";
-import { ApiError, errorMessage, origin, request } from "../api";
+import { errorMessage, isRefusal, origin, request } from "../api";
 import { everyWhileActive } from "../appState";
 import { t } from "../copy";
 import { privateStorage } from "../logistics/privateStorage";
@@ -115,7 +115,7 @@ export function useDelivery(delivery: Delivery, strict: boolean, refresh: () => 
       }
     } catch (e) {
       if (!mounted.current) return;
-      if (e instanceof ApiError && e.status < 500) {
+      if (isRefusal(e)) {
         const correction = { ...currentDraft, pending: null, requestId: randomUUID() };
         replace(correction);
         await storage.write(correction).catch(() => {});
