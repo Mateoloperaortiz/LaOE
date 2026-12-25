@@ -309,10 +309,10 @@ describe("los pares de largo distinto que la migración deshizo", () => {
 });
 
 describe("las constantes que guardan la posición de cada valor", () => {
-  it("son diez en seis archivos, con once lecturas, y en siete la tupla de la lista no cuida el largo", () => {
+  it("son diez en seis archivos, con diez lecturas, y en siete la tupla de la lista no cuida el largo", () => {
     expect(INDEX_PAIRS).toHaveLength(10);
     expect(new Set(INDEX_PAIRS.map((pair) => pair.file)).size).toBe(6);
-    expect(INDEX_PAIRS.flatMap((pair) => pair.reads)).toHaveLength(11);
+    expect(INDEX_PAIRS.flatMap((pair) => pair.reads)).toHaveLength(10);
     expect(INDEX_PAIRS.filter((pair) => !pair.literal)).toHaveLength(7);
   });
 
@@ -376,7 +376,7 @@ describe("las constantes que guardan la posición de cada valor", () => {
   it("dos tienen menos valores que piezas trae su lista: con ellas se cuentan los pares de largo distinto que quedan y los que la migración deshizo", () => {
     const uneven = INDEX_PAIRS.filter((pair) => Object.keys(pair.positions).length !== pair.pieces);
     expect(uneven.map(named)).toEqual([
-      "T-2473 × FAMILY_INDEX de src/app/app/gh-points/coleccion/page.tsx",
+      "T-2473 × FAMILY_INDEX de src/app/app/gh-points/coleccion/_ui/FamilySection.tsx",
       "T-2511 × STATE_INDEX de src/app/admin/gamificacion/campanas/page.tsx",
     ]);
     // Eran cuatro con el de T-801, que dejó la pestaña de permanencia (ADR-128).

@@ -1,9 +1,8 @@
 import { isSudokuGivens, respectsGivens, SUDOKU_PEERS } from "./sudoku-engine";
 import type { SudokuPlay } from "./sudoku-types";
 
-// Estado de juego del Sudoku (ADR-078): lo que la persona lleva escrito, como reductor puro. Vive
-// fuera del componente porque las unitarias corren sin navegador: lo que quedara adentro solo lo
-// cubriría el E2E. Nada de aquí conoce la solución salvo quien la pasa: una pista llega con su dígito.
+// Estado de juego del Sudoku (ADR-078) como reductor puro, fuera del componente para que lo cubran
+// las unitarias. Nada de aquí conoce la solución: una pista llega con su dígito.
 
 const CELLS = 81;
 const ALL_NOTES = 0b111111111;
@@ -32,6 +31,10 @@ export function isSudokuCellLocked(play: SudokuPlay, givens: string, cell: numbe
   return givens[cell] !== "0" || play.hinted.includes(cell);
 }
 
+function replaceCell(values: string, cell: number, digit: number): string {
+  return `${values.slice(0, cell)}${digit}${values.slice(cell + 1)}`;
+}
+
 /** Poner un dígito borra las notas de su casilla y ese dígito de las notas de sus pares. */
 function write(
   play: SudokuPlay,
@@ -45,7 +48,7 @@ function write(
     notes[peer] = (notes[peer] as number) & keep;
   }
   return {
-    values: play.values.slice(0, cell) + String(digit) + play.values.slice(cell + 1),
+    values: replaceCell(play.values, cell, digit),
     notes,
   };
 }
@@ -88,7 +91,7 @@ export function applySudokuAction(
       notes[cell] = 0;
       return {
         ...play,
-        values: `${play.values.slice(0, cell)}0${play.values.slice(cell + 1)}`,
+        values: replaceCell(play.values, cell, 0),
         notes,
       };
     }
@@ -121,6 +124,18 @@ export function sudokuEmptyCells(values: string): number {
   return values.split("0").length - 1;
 }
 
+function isNotes(notes: unknown): notes is number[] {
+  return (
+    Array.isArray(notes) &&
+    notes.length === CELLS &&
+    notes.every((mask) => Number.isInteger(mask) && mask >= 0 && mask <= ALL_NOTES)
+  );
+}
+
+function isUniqueList(list: unknown): list is unknown[] {
+  return Array.isArray(list) && new Set(list).size === list.length;
+}
+
 /**
  * Lo guardado en el navegador no es de fiar: se acepta solo si tiene forma de partida y conserva las
  * dadas de este tablero. Cualquier otra cosa se descarta y se empieza desde las dadas.
@@ -133,19 +148,10 @@ export function restoreSudokuPlay(raw: unknown, givens: string): SudokuPlay | nu
   if (typeof values !== "string" || !isSudokuGivens(values) || !respectsGivens(values, givens)) {
     return null;
   }
-  if (
-    !Array.isArray(notes) ||
-    notes.length !== CELLS ||
-    !notes.every((mask) => Number.isInteger(mask) && mask >= 0 && mask <= ALL_NOTES)
-  ) {
+  const isHint = (cell: unknown) =>
+    isCell(cell as number) && givens[cell as number] === "0" && values[cell as number] !== "0";
+  if (!isNotes(notes) || !isUniqueList(hinted) || !hinted.every(isHint)) {
     return null;
   }
-  if (
-    !Array.isArray(hinted) ||
-    new Set(hinted).size !== hinted.length ||
-    !hinted.every((cell) => isCell(cell) && givens[cell] === "0" && values[cell] !== "0")
-  ) {
-    return null;
-  }
-  return { values, notes: notes as number[], hinted: hinted as number[] };
+  return { values, notes, hinted: hinted as number[] };
 }

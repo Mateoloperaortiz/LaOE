@@ -1,12 +1,8 @@
 import type { Game2048Move, Game2048State } from "./game2048-types";
 
-// Motor del 2048 (ADR-075). Vive en la raíz del módulo, no en `domain/`, porque lo corren igual el
-// navegador y el servidor: la regla `componentes-sin-servidor` prohíbe que un componente importe
-// dominio. Es la pieza que hace verificable el juego: el servidor reparte la semilla, recibe la
-// lista de movimientos y rejuega la partida entera, así que el puntaje nunca lo pone el cliente.
-//
-// Todo es aritmética entera de 32 bits (sumas truncadas con `| 0`, xor, desplazamientos, una
-// rotación y módulo): sin coma flotante, dos motores de JavaScript distintos no pueden divergir.
+// Motor del 2048 (ADR-075), fuera de `domain/` porque lo corren el navegador y el servidor, que
+// rejuega la partida desde la semilla para poner el puntaje. Solo aritmética entera de 32 bits: sin
+// coma flotante, dos motores de JavaScript no pueden divergir.
 
 export const GAME2048_RULES_VERSION = "4x4-sfc32-v1";
 export const GAME2048_MAX_MOVES = 4000;
@@ -196,8 +192,7 @@ export function applyGame2048Move(state: Game2048State, move: Game2048Move): Gam
 
 /**
  * Rejuega la partida entera desde la semilla: el puntaje que sale de aquí es el único que vale.
- * `null` si la lista no es reproducible —carácter ajeno, más movimientos que el tope o uno inerte—,
- * así un puntaje inventado no tiene lista de movimientos que lo sostenga.
+ * `null` si la lista no es reproducible: carácter ajeno, más movimientos que el tope o uno inerte.
  */
 export function replayGame2048(seed: string, moves: string): Game2048State | null {
   if (!isGame2048Seed(seed) || !isGame2048Moves(moves)) {

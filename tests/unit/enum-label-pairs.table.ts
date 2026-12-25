@@ -1664,7 +1664,7 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
     { file: "src/app/api/mobile/_lib/rewards.ts", order: "HREFS", code: "T-2402", own: false },
     { file: "src/app/api/mobile/_lib/rewards.ts", order: "BOARDS", code: "T-083", own: false },
     {
-      file: "src/app/app/gh-points/page.tsx",
+      file: "src/app/app/gh-points/_ui/Rankings.tsx",
       order: "BOARDS",
       code: "T-083",
       own: false,
@@ -1801,18 +1801,14 @@ export const INDEX_PAIRS: readonly IndexPair[] = [
     reads: ['tList("T-2451")[BOOSTER_INDEX[card.boosterKind]] ?? card.boosterKind'],
     literal: false,
   },
-  // Cuatro familias para cinco piezas: la quinta, las ediciones especiales, la lee `familyNames[4]`.
+  // Cuatro familias para cinco piezas: la quinta, las ediciones especiales, la lee `SpecialBadges`.
   {
     code: "T-2473",
     order: "FAMILY_INDEX",
-    file: "src/app/app/gh-points/coleccion/page.tsx",
+    file: "src/app/app/gh-points/coleccion/_ui/FamilySection.tsx",
     positions: { EN_PARCHE: 0, EXPLORADOR: 1, RELAMPAGO: 2, PALABRA_A_PALABRA: 3 },
     pieces: 5,
-    list: 'const familyNames = tList("T-2473");',
-    reads: [
-      "{familyNames[FAMILY_INDEX[family.family]]}",
-      "nombre={familyNames[FAMILY_INDEX[family.family]] ?? family.family}",
-    ],
+    reads: ['tList("T-2473")[FAMILY_INDEX[family.family]] ?? family.family'],
     literal: false,
   },
   // T-493 no tiene otro par: el único orden de los estados de una importación es esta constante.

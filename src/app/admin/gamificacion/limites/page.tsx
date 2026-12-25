@@ -21,13 +21,20 @@ export default async function LimitesPage({
 }: PageProps<"/admin/gamificacion/limites">) {
   await requireAdminActor("/admin/gamificacion/limites");
   const search = await searchParams;
-  const error = single(search.error);
-  const guardado = single(search.guardado) === "1";
   const [settings, launch] = await Promise.all([
     loadGamificationSettings(),
     getGamificationLaunch(),
   ]);
-  const fields = tList("T-2551");
+  const [daily, weekly, trivia, presential, evidence, passPercent] = tList("T-2551");
+  const { caps, defaults } = settings;
+  const fields = [
+    { name: "daily", label: daily, min: 0, max: 1000, value: caps.daily },
+    { name: "weekly", label: weekly, min: 0, max: 5000, value: caps.weekly },
+    { name: "trivia", label: trivia, min: 0, max: 20, value: defaults.trivia },
+    { name: "presential", label: presential, min: 0, max: 20, value: defaults.presential },
+    { name: "evidence", label: evidence, min: 0, max: 20, value: defaults.evidence },
+    { name: "passPercent", label: passPercent, min: 1, max: 100, value: defaults.passPercent },
+  ];
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
@@ -40,90 +47,27 @@ export default async function LimitesPage({
             ? t("T-3465", { fecha: formatDateTime(new Date(launch.launchedAt)) })
             : t("T-3464")}
         </p>
-        <DoneNotice look="blue">{guardado ? t("T-2554") : null}</DoneNotice>
-        <ErrorNotice>{error}</ErrorNotice>
+        <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-2554") : null}</DoneNotice>
+        <ErrorNotice>{single(search.error)}</ErrorNotice>
       </header>
 
       <ActionForm action={saveLimitsAction} className="flex flex-col gap-5">
         <AdminFormBody>
-          <label className="flex flex-col gap-1">
-            <span className="eyebrow text-xs">{fields[0]}</span>
-            <input
-              name="daily"
-              type="number"
-              min={0}
-              max={1000}
-              step={1}
-              required
-              defaultValue={settings.caps.daily}
-              className={inputClass}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="eyebrow text-xs">{fields[1]}</span>
-            <input
-              name="weekly"
-              type="number"
-              min={0}
-              max={5000}
-              step={1}
-              required
-              defaultValue={settings.caps.weekly}
-              className={inputClass}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="eyebrow text-xs">{fields[2]}</span>
-            <input
-              name="trivia"
-              type="number"
-              min={0}
-              max={20}
-              step={1}
-              required
-              defaultValue={settings.defaults.trivia}
-              className={inputClass}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="eyebrow text-xs">{fields[3]}</span>
-            <input
-              name="presential"
-              type="number"
-              min={0}
-              max={20}
-              step={1}
-              required
-              defaultValue={settings.defaults.presential}
-              className={inputClass}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="eyebrow text-xs">{fields[4]}</span>
-            <input
-              name="evidence"
-              type="number"
-              min={0}
-              max={20}
-              step={1}
-              required
-              defaultValue={settings.defaults.evidence}
-              className={inputClass}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="eyebrow text-xs">{fields[5]}</span>
-            <input
-              name="passPercent"
-              type="number"
-              min={1}
-              max={100}
-              step={1}
-              required
-              defaultValue={settings.defaults.passPercent}
-              className={inputClass}
-            />
-          </label>
+          {fields.map((field) => (
+            <label key={field.name} className="flex flex-col gap-1">
+              <span className="eyebrow text-xs">{field.label}</span>
+              <input
+                name={field.name}
+                type="number"
+                min={field.min}
+                max={field.max}
+                step={1}
+                required
+                defaultValue={field.value}
+                className={inputClass}
+              />
+            </label>
+          ))}
           <label className="flex items-center gap-2 text-sm font-semibold">
             <input type="checkbox" name="enabled" value="1" defaultChecked={settings.enabled} />
             {t("T-2552")}

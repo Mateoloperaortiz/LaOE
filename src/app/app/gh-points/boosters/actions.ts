@@ -21,6 +21,23 @@ const inputSchema = z.object({
   back: z.string().trim().max(300).default(""),
 });
 
+type Change = { boosterId: string; target: BoosterTarget | null };
+
+/** El cambio que pide el formulario, o `null` si el objetivo no se entiende. */
+function requestedChange(input: z.infer<typeof inputSchema>): Change | null {
+  const { boosterId, currentBoosterId, target } = input;
+  if (input.op === "quitar") return { boosterId: currentBoosterId || boosterId, target: null };
+  // «Sin booster» en el selector suelta el que estaba apuntado, si había.
+  if (target === "") return { boosterId: boosterId || currentBoosterId, target: null };
+  if (target.startsWith("challenge:")) {
+    return { boosterId, target: { challengeId: target.slice("challenge:".length) } };
+  }
+  if (target.startsWith("occasion:")) {
+    return { boosterId, target: { occasionId: target.slice("occasion:".length) } };
+  }
+  return null;
+}
+
 export async function setBoosterTargetAction(formData: FormData): Promise<void> {
   const parsed = inputSchema.safeParse({
     boosterId: formData.get("boosterId") ?? "",
@@ -33,41 +50,19 @@ export async function setBoosterTargetAction(formData: FormData): Promise<void> 
   if (!parsed.success) {
     redirect(fallback);
   }
-  const { op } = parsed.data;
   const back = safeBack(parsed.data.back, "/app", fallback);
   const actor = await requireActor(back);
-  const raw = parsed.data.target;
-  let boosterId = parsed.data.boosterId;
-  let target: BoosterTarget | null;
-  if (op === "quitar") {
-    boosterId = parsed.data.currentBoosterId || boosterId;
-    target = null;
-  } else if (raw === "" && boosterId === "") {
-    // "Sin booster" en el selector: suelta el que estaba apuntado, si había.
-    boosterId = parsed.data.currentBoosterId;
-    if (!boosterId) {
-      redirect(back);
-    }
-    target = null;
-  } else if (raw === "") {
-    target = null;
-  } else if (raw.startsWith("challenge:")) {
-    target = { challengeId: raw.slice("challenge:".length) };
-  } else if (raw.startsWith("occasion:")) {
-    target = { occasionId: raw.slice("occasion:".length) };
-  } else {
-    redirect(back);
-  }
-  if (!boosterId) {
+  const change = requestedChange(parsed.data);
+  if (!change?.boosterId) {
     redirect(back);
   }
   try {
-    await setBoosterTargetAs(await actorContext(actor), { boosterId, target });
+    await setBoosterTargetAs(await actorContext(actor), change);
   } catch (error) {
-    redirect(withQuery(back, { error: rejectionMessage(error), booster: boosterId }));
+    redirect(withQuery(back, { error: rejectionMessage(error), booster: change.boosterId }));
   }
   revalidatePath("/app/gh-points");
   revalidatePath("/app/gh-points/boosters");
   revalidatePath("/app/gh-points/retos");
-  redirect(withQuery(back, { guardado: boosterId }));
+  redirect(withQuery(back, { guardado: change.boosterId }));
 }

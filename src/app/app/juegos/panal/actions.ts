@@ -1,19 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { actorContext } from "@/app/_lib/actor";
 import { requireActor } from "@/modules/identity";
 import { startPanalAs, submitPanalWordAs } from "@/modules/participation";
 import type { PanalResult } from "@/modules/participation/panal-types";
+import { revalidateGame } from "../revalidate";
 
 function revalidate(result: PanalResult) {
-  if (!result.ok) return;
-  revalidatePath("/app/juegos/panal");
-  revalidatePath("/app/juegos");
-  if (result.game.points > 0) {
-    revalidatePath("/app/gh-points");
-    revalidatePath("/app");
-  }
+  if (result.ok) revalidateGame("/app/juegos/panal", result.game.points);
 }
 
 export async function startPanalAction(day: string): Promise<PanalResult> {

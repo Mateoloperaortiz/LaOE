@@ -16,14 +16,18 @@ import { annulParticipationAs, reviewParticipationAs } from "@/modules/participa
 
 const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
-export async function reviewAction(formData: FormData): Promise<void> {
-  const participationId = idSchema.parse(formData.get("participationId"));
-  const decision = z.enum(["APPROVE", "REJECT"]).parse(formData.get("decision"));
-  const back = safeBack(
+function reviewBack(formData: FormData): string {
+  return safeBack(
     formText(formData, "back") || undefined,
     "/admin",
     "/admin/gamificacion/revision",
   );
+}
+
+export async function reviewAction(formData: FormData): Promise<void> {
+  const participationId = idSchema.parse(formData.get("participationId"));
+  const decision = z.enum(["APPROVE", "REJECT"]).parse(formData.get("decision"));
+  const back = reviewBack(formData);
   const actor = await requireAdminActor(back);
   try {
     await reviewParticipationAs(await actorContext(actor), {
@@ -40,11 +44,7 @@ export async function reviewAction(formData: FormData): Promise<void> {
 
 export async function annulAction(formData: FormData): Promise<void> {
   const participationId = idSchema.parse(formData.get("participationId"));
-  const back = safeBack(
-    formText(formData, "back") || undefined,
-    "/admin",
-    "/admin/gamificacion/revision",
-  );
+  const back = reviewBack(formData);
   const actor = await requireAdminActor(back);
   if (!hasRecentStepUp(actor)) {
     redirect(

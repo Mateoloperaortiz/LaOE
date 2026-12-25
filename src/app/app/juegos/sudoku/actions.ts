@@ -11,6 +11,7 @@ import {
   type SudokuStartResult,
   startSudokuAs,
 } from "@/modules/participation";
+import { revalidateGame } from "../revalidate";
 
 // El navegador manda partida, cuadrícula y requestId; el dominio compara con la solución que guarda.
 
@@ -26,12 +27,7 @@ export async function startSudokuAction(input: unknown): Promise<SudokuStartResu
 export async function finishSudokuAction(input: unknown): Promise<SudokuResult> {
   const result = await finishSudokuAs(await ownActor(), input);
   if (result.ok) {
-    revalidatePath("/app/juegos/sudoku");
-    revalidatePath("/app/juegos");
-    if (result.run.points > 0) {
-      revalidatePath("/app/gh-points");
-      revalidatePath("/app");
-    }
+    revalidateGame("/app/juegos/sudoku", result.run.points);
   }
   return result;
 }

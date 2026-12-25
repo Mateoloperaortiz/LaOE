@@ -287,7 +287,6 @@ export type {
   BoosterState,
   ChallengeState,
   ChallengeSubmitReply,
-  MemberChallengeStatus,
 } from "./gamification-types";
 export {
   BADGE_FAMILIES,

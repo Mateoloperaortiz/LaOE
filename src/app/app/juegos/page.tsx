@@ -26,12 +26,56 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
 import styles from "./Juegos.module.css";
 
-// Catálogo A (ADR-134): Color protagonista, cuatro juegos conservados y clasificación real.
-// Cada juego vive en su ruta: las lecturas del catálogo no inician partidas.
+// Biblioteca de juegos (ADR-134). Cada juego vive en su ruta: las lecturas de aquí no inician
+// partidas.
 
 export const metadata: Metadata = { title: t("T-2621") };
 
 type Estado = 0 | 1 | 2; // T-2623: disponible hoy · ya sumaste hoy · no disponible ahora
+
+function estadoDe(hoy: { availability: string }, sumado: unknown): Estado {
+  if (hoy.availability !== "AVAILABLE") return 2;
+  return sumado ? 1 : 0;
+}
+
+function EstadoDeHoy({ estado }: { estado: Estado }) {
+  const fondos = ["sky", "amarillo", "paper"] as const;
+  return <Insignia fondo={fondos[estado]}>{tList("T-2623")[estado]}</Insignia>;
+}
+
+function SemesterForm({
+  terms,
+  selected,
+}: {
+  terms: Awaited<ReturnType<typeof listAllTerms>>;
+  selected: string | undefined;
+}) {
+  return (
+    <ActionForm
+      key={JSON.stringify([selected])}
+      action="/app/juegos#mas-gamer"
+      method="get"
+      className={styles.semester}
+    >
+      <label htmlFor="gamer-semestre">{t("T-550")}</label>
+      <select
+        id="gamer-semestre"
+        name="semestre"
+        defaultValue={selected}
+        className="rounded-xl border-2 border-borde bg-fondo px-3 py-2"
+      >
+        {terms.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.code}
+          </option>
+        ))}
+      </select>
+      <button type="submit" className="boton-secundario px-3 py-2 text-sm">
+        {t("T-250")}
+      </button>
+    </ActionForm>
+  );
+}
 
 export default async function JuegosPage({ searchParams }: PageProps<"/app/juegos">) {
   const actor = await requireActor("/app/juegos");
@@ -49,8 +93,6 @@ export default async function JuegosPage({ searchParams }: PageProps<"/app/juego
   const [profile, leaderboard] = term
     ? await Promise.all([getGamerProfile(actor.personId, term.id), getGamerLeaderboard(term.id)])
     : [null, []];
-  const estados = tList("T-2623");
-  const colorState: Estado = color.availability !== "AVAILABLE" ? 2 : color.credited ? 1 : 0;
   const closed = Boolean(term?.pointsClosedAt) || term?.id !== current?.id;
   const juegos = [
     {
@@ -58,28 +100,28 @@ export default async function JuegosPage({ searchParams }: PageProps<"/app/juego
       href: "/app/juegos/wordle",
       nombre: t("T-2626"),
       resumen: t("T-2627"),
-      estado: wordle.availability !== "AVAILABLE" ? 2 : wordle.game?.status === "WON" ? 1 : 0,
+      estado: estadoDe(wordle, wordle.game?.status === "WON"),
     },
     {
       game: "GAME2048",
       href: "/app/juegos/2048",
       nombre: t("T-2628"),
       resumen: t("T-2629"),
-      estado: game2048.availability !== "AVAILABLE" ? 2 : game2048.credited ? 1 : 0,
+      estado: estadoDe(game2048, game2048.credited),
     },
     {
       game: "SUDOKU",
       href: "/app/juegos/sudoku",
       nombre: t("T-2675"),
       resumen: t("T-2676"),
-      estado: sudoku.availability !== "AVAILABLE" ? 2 : sudoku.credited ? 1 : 0,
+      estado: estadoDe(sudoku, sudoku.credited),
     },
     {
       game: "PANAL",
       href: "/app/juegos/panal",
       nombre: t("T-2722"),
       resumen: t("T-2723"),
-      estado: panal.availability !== "AVAILABLE" ? 2 : panal.game?.points ? 1 : 0,
+      estado: estadoDe(panal, panal.game?.points),
     },
   ] as const;
 
@@ -119,9 +161,7 @@ export default async function JuegosPage({ searchParams }: PageProps<"/app/juego
           </Link>
           <p className={styles.featureNote}>{t("T-3491")}</p>
           <div className="mt-3">
-            <Insignia fondo={colorState === 1 ? "amarillo" : colorState === 0 ? "sky" : "paper"}>
-              {estados[colorState]}
-            </Insignia>
+            <EstadoDeHoy estado={estadoDe(color, color.credited)} />
           </div>
         </div>
         <div className={styles.featureArt}>
@@ -141,11 +181,7 @@ export default async function JuegosPage({ searchParams }: PageProps<"/app/juego
                 <div className={styles.gameCopy}>
                   <h3 className={styles.gameName}>{juego.nombre}</h3>
                   <p className={styles.gameDescription}>{juego.resumen}</p>
-                  <Insignia
-                    fondo={juego.estado === 1 ? "amarillo" : juego.estado === 0 ? "sky" : "paper"}
-                  >
-                    {estados[juego.estado]}
-                  </Insignia>
+                  <EstadoDeHoy estado={juego.estado} />
                 </div>
                 <ArrowRightIcon />
               </Link>
@@ -155,31 +191,7 @@ export default async function JuegosPage({ searchParams }: PageProps<"/app/juego
       </section>
 
       <div id="mas-gamer" className={styles.gamer}>
-        {terms.length > 1 ? (
-          <ActionForm
-            key={JSON.stringify([term?.id])}
-            action="/app/juegos#mas-gamer"
-            method="get"
-            className={styles.semester}
-          >
-            <label htmlFor="gamer-semestre">{t("T-550")}</label>
-            <select
-              id="gamer-semestre"
-              name="semestre"
-              defaultValue={term?.id}
-              className="rounded-xl border-2 border-borde bg-fondo px-3 py-2"
-            >
-              {terms.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.code}
-                </option>
-              ))}
-            </select>
-            <button type="submit" className="boton-secundario px-3 py-2 text-sm">
-              {t("T-250")}
-            </button>
-          </ActionForm>
-        ) : null}
+        {terms.length > 1 ? <SemesterForm terms={terms} selected={term?.id} /> : null}
         {term && profile ? (
           <>
             <GamerSeason profile={profile} termCode={term.code} closed={closed} />
