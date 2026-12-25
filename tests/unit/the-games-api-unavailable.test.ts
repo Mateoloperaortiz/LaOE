@@ -1,8 +1,8 @@
-import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { DIAS, hubRequest, hubSession } from "../helpers/hub";
 import { captureLogs, type LoggedLine } from "../helpers/logs";
 import { formData } from "../helpers/next";
 
@@ -12,7 +12,6 @@ import { formData } from "../helpers/next";
 // formada y Next tampoco registra. El dominio va simulado para poder hacerlo lanzar; las rutas, el CORS
 // y el logger son los de verdad, y las líneas se leen ya serializadas.
 
-const DIAS = "https://dias.oeeafit.com";
 const TEAM_CODE = "ABCD-EFGH";
 const COOKIE = "cookie-firmada-sintetica";
 
@@ -35,33 +34,18 @@ vi.mock("@/modules/competition", async () => {
   );
   return { ...competitionModule, HubBetError: pure.HubBetError };
 });
-vi.mock("@/env", () => ({
-  getEnv: () => ({ PUBLIC_API_ORIGINS: [DIAS], APP_URL: "https://oeeafit.com" }),
-}));
+vi.mock("@/env", () => import("../helpers/hub"));
 vi.mock("@/modules/identity", () => ({
   requireAdminActor: async () => ({ personId: "admin-sintetico", isAdmin: true }),
 }));
 vi.mock("next/headers", () => import("../helpers/admin-session"));
 
-const session = {
-  competitionId: "comp1abcdefgh",
-  teamId: "team1abcdefgh",
-  codeIssuedAt: 1,
-  expiresAt: Date.now() + 60_000,
-};
-
 /** Un fallo interno cualquiera, con el código que trae un error de Postgres. */
 const boom = () => Object.assign(new Error("la base no respondió (sintético)"), { code: "57P01" });
 
-function hubRequest(path: string, init: { method?: string; json?: unknown } = {}): NextRequest {
-  const headers = new Headers({ origin: DIAS, cookie: `oe_capitanes=${COOKIE}` });
-  if (init.json !== undefined) headers.set("content-type", "application/json");
-  return new NextRequest(`https://oeeafit.com/api/v1/the-games/hub${path}`, {
-    method: init.method ?? "GET",
-    headers,
-    ...(init.json !== undefined ? { body: JSON.stringify(init.json) } : {}),
-  });
-}
+/** Lo que manda DÍAS con la cookie de un equipo. */
+const teamRequest = (path: string, init: Parameters<typeof hubRequest>[1] = {}) =>
+  hubRequest(path, { origin: DIAS, cookie: COOKIE, ...init });
 
 function publicRequest(path: string): Request {
   return new Request(`https://oeeafit.com/api/v1/the-games/${path}`, { headers: { origin: DIAS } });
@@ -98,10 +82,10 @@ describe("la API pública de The Games cuando el dominio lanza", async () => {
   const apuestas = await import("@/app/api/v1/the-games/hub/apuestas/route");
 
   const enter = () =>
-    sesion.POST(hubRequest("/sesion", { method: "POST", json: { code: TEAM_CODE, accept: 1 } }));
+    sesion.POST(teamRequest("/sesion", { method: "POST", json: { code: TEAM_CODE, accept: 1 } }));
   const bet = () =>
     apuestas.POST(
-      hubRequest("/apuestas", {
+      teamRequest("/apuestas", {
         method: "POST",
         json: { marketId: "mercado1", pick: 7, stake: 100 },
       }),
@@ -139,7 +123,7 @@ describe("la API pública de The Games cuando el dominio lanza", async () => {
       route: "GET /api/v1/the-games/hub",
       headers: hubHeaders("GET, OPTIONS"),
       arrange: (error) => competitionModule.getHubState.mockRejectedValue(error),
-      call: () => estado.GET(hubRequest("")),
+      call: () => estado.GET(teamRequest("")),
     },
     {
       name: "entrar al hub con el código del equipo",
@@ -153,7 +137,7 @@ describe("la API pública de The Games cuando el dominio lanza", async () => {
       route: "POST /api/v1/the-games/hub/sesion",
       headers: hubHeaders("POST, DELETE, OPTIONS"),
       arrange: (error) => {
-        competitionModule.enterHubAs.mockResolvedValue({ ok: true, session });
+        competitionModule.enterHubAs.mockResolvedValue({ ok: true, session: hubSession });
         competitionModule.getHubState.mockRejectedValue(error);
       },
       call: enter,
@@ -180,7 +164,7 @@ describe("la API pública de The Games cuando el dominio lanza", async () => {
   beforeEach(() => {
     vi.resetAllMocks();
     competitionModule.hubSessionFromCookie.mockImplementation((value?: string) =>
-      value === COOKIE ? session : null,
+      value === COOKIE ? hubSession : null,
     );
     competitionModule.hubCookieValue.mockReturnValue("sesion-firmada");
   });

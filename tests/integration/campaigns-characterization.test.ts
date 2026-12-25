@@ -65,7 +65,7 @@ const minute = (n: number): Date => new Date(DUE.getTime() + n * 60_000);
 const delivered: Record<"primary" | "overflow", MailMessage[]> = { primary: [], overflow: [] };
 
 /** Resend de primario y SES de desbordamiento, como en ADR-023; `overflow: null` deja solo a Resend. */
-function useTransports(accept: { primary?: MailAccept; overflow?: MailAccept | null } = {}): void {
+function setTransports(accept: { primary?: MailAccept; overflow?: MailAccept | null } = {}): void {
   setMailTransportsForTests({
     primary: mailInto(delivered.primary, accept.primary),
     overflow:
@@ -102,7 +102,7 @@ beforeEach(async () => {
   await truncateAll();
   delivered.primary.length = 0;
   delivered.overflow.length = 0;
-  useTransports();
+  setTransports();
 });
 afterAll(async () => {
   setMailTransportsForTests(undefined);
@@ -296,7 +296,7 @@ describe("el lote de una campaña, tal como es hoy", () => {
     if (!beto) throw new Error("seed roster");
     const id = await scheduleCampaign(10);
     let rejecting = true;
-    useTransports({
+    setTransports({
       overflow: null,
       primary: (mail, call) => {
         if (rejecting && mail.to === beto.email) {
@@ -348,7 +348,7 @@ describe("el lote de una campaña, tal como es hoy", () => {
     const email = "rechazada.q7m3@eafit.edu.co";
     const personId = await seedMember(email, { firstName: "Quimera" });
     const id = await scheduleCampaign(10);
-    useTransports({
+    setTransports({
       overflow: null,
       primary: () => {
         throw new Error("550 buzón inexistente");
@@ -471,7 +471,7 @@ describe("los defectos que la caracterización le encontró al lote", () => {
       await scheduleCampaign(5);
       // El proveedor acepta el tercer correo, pero su id no se puede guardar (Postgres no admite el
       // byte nulo): el registro en `message` falla después del envío y el lote no termina.
-      useTransports({ overflow: (_mail, call) => (call === 3 ? "ses_\u0000" : `ses_${call}`) });
+      setTransports({ overflow: (_mail, call) => (call === 3 ? "ses_\u0000" : `ses_${call}`) });
 
       await settle(runCampaignTick(minute(0)));
       // Los dos primeros salieron, quedaron registrados y marcados antes de la caída.
@@ -493,13 +493,8 @@ describe("los defectos que la caracterización le encontró al lote", () => {
       const id = await scheduleCampaign(2);
       const gate = mailGate();
       // Un transporte lento: el primer correo del lote no sale hasta que la prueba lo suelta.
-      useTransports({
-        overflow: async (_mail, call) => {
-          if (call === 1) {
-            await gate.hold();
-          }
-          return `ses_${call}`;
-        },
+      setTransports({
+        overflow: heldFirst(gate),
       });
 
       const tick = settle(runCampaignTick(minute(0)));
@@ -540,7 +535,7 @@ describe("los defectos que la caracterización le encontró al lote", () => {
       const roster = await seedRecipients(3);
       const id = await scheduleCampaign(10);
       let quota = 1;
-      useTransports({
+      setTransports({
         overflow: null,
         primary: (_mail, call) => {
           if (quota === 0) {
@@ -656,7 +651,7 @@ describe("el cupo del día y el margen para los correos transaccionales (ADR-115
       sentAt: MORNING,
     });
     await seedSentEmails(ana.id, 40, { kind: "TRANSACTIONAL", provider: "ses", sentAt: EARLIER });
-    useTransports({ overflow: null });
+    setTransports({ overflow: null });
 
     expect(await runCampaignTick(NIGHT)).toEqual({ started: 1, sent: 2 });
 
@@ -692,7 +687,7 @@ describe("el cupo del día y el margen para los correos transaccionales (ADR-115
   it("el margen reservado se puede cambiar, y el lote siguiente ya cuenta con el nuevo", async () => {
     await seedRecipients(4);
     const id = await scheduleForNight(10);
-    useTransports({ overflow: null });
+    setTransports({ overflow: null });
 
     await setReserve(DAILY_LIMIT - 1);
     expect(await runCampaignTick(NIGHT)).toEqual({ started: 1, sent: 1 });
@@ -729,7 +724,7 @@ describe("el cupo del día y el margen para los correos transaccionales (ADR-115
     const id = await scheduleForNight(10);
     let quota = 1;
     let calls = 0;
-    useTransports({
+    setTransports({
       overflow: null,
       primary: (_mail, call) => {
         calls = call;
@@ -782,7 +777,7 @@ describe("el cupo del día y el margen para los correos transaccionales (ADR-115
     let waiting = 0;
     let finished = 0;
     const released = deferred<void>();
-    useTransports({
+    setTransports({
       overflow: null,
       primary: async (_mail, call) => {
         waiting += 1;
@@ -816,7 +811,7 @@ describe("el cupo del día y el margen para los correos transaccionales (ADR-115
     await seedRecipients(4);
     const parts = await seedCampaignParts();
     await setPerMinute(2);
-    useTransports({ overflow: null });
+    setTransports({ overflow: null });
     // La segunda campaña arranca sin enviar: con todo el cupo reservado no cabe ningún correo.
     const second = await scheduleCampaignAt(NIGHT, parts, "Segunda");
     await setReserve(DAILY_LIMIT);
@@ -891,12 +886,32 @@ function interruptionBeforeMarking(
   };
 }
 
+/** Un proveedor que acepta todo y no responde por el primer correo hasta que la prueba suelta `gate`. */
+const heldFirst =
+  (gate: ReturnType<typeof mailGate>): MailAccept =>
+  async (_mail, call) => {
+    if (call === 1) await gate.hold();
+    return `ses_${call}`;
+  };
+
+/** Una campaña a tres cuyo lote se cayó con el primer correo ya registrado y sin marcar. */
+async function interruptedAfterFirst() {
+  await seedRecipients(3);
+  const id = await scheduleCampaign(3);
+  const interrupted = interruptionBeforeMarking(id, (call) => `ses_${call}`);
+  setTransports({ overflow: interrupted.accept });
+  expect(await interrupted.run()).toEqual(expect.any(String));
+  const [record] = await db().select().from(message).where(eq(message.campaignId, id));
+  if (!record) throw new Error("El primer correo tenía que quedar registrado");
+  return { id, record };
+}
+
 describe("el lote reclama, envía sin transacción abierta y marca a cada destinatario (ADR-115)", () => {
   it("mientras un correo viaja, el lote no tiene ninguna transacción abierta", async () => {
     await seedRecipients(2);
     await scheduleCampaign(2);
     const openWhileSending: number[] = [];
-    useTransports({
+    setTransports({
       overflow: async (_mail, call) => {
         const result = await db().execute<{ n: number }>(sql`
           select count(*)::int as n from pg_stat_activity
@@ -916,7 +931,7 @@ describe("el lote reclama, envía sin transacción abierta y marca a cada destin
     const roster = await seedRecipients(5);
     const id = await scheduleCampaign(5);
     // El proveedor acepta el tercer correo y su registro falla, así que el lote se cae.
-    useTransports({ overflow: (_mail, call) => (call === 3 ? "ses_\u0000" : `ses_${call}`) });
+    setTransports({ overflow: (_mail, call) => (call === 3 ? "ses_\u0000" : `ses_${call}`) });
 
     expect(await settle(runCampaignTick(minute(0)))).toEqual(expect.any(String));
     expect(await recipientStatuses(id)).toEqual({ SENT: 2, PENDING: 3 });
@@ -953,7 +968,7 @@ describe("el lote reclama, envía sin transacción abierta y marca a cada destin
     const id = await scheduleCampaign(3);
     // El proveedor acepta el segundo correo y su registro falla, así que el lote se cae
     // con un enviado y dos reclamados sin marcar. A los otros dos no los alcanzó a reclamar nadie.
-    useTransports({ overflow: (_mail, call) => (call === 2 ? "ses_\u0000" : `ses_${call}`) });
+    setTransports({ overflow: (_mail, call) => (call === 2 ? "ses_\u0000" : `ses_${call}`) });
     expect(await settle(runCampaignTick(minute(0)))).toEqual(expect.any(String));
     const left = (await listRecipients(id)).rows.filter((row) => row.status === "PENDING");
     const membersOf = (rows: typeof left): Recipient[] =>
@@ -992,7 +1007,7 @@ describe("el lote reclama, envía sin transacción abierta y marca a cada destin
     const roster = await seedRecipients(3);
     const id = await scheduleCampaign(3);
     const interrupted = interruptionBeforeMarking(id, (call) => `ses_${call}`);
-    useTransports({ overflow: interrupted.accept });
+    setTransports({ overflow: interrupted.accept });
 
     const interruption = await interrupted.run();
 
@@ -1024,7 +1039,7 @@ describe("el lote reclama, envía sin transacción abierta y marca a cada destin
       }
       return `ses_${call}`;
     });
-    useTransports({ overflow: interrupted.accept });
+    setTransports({ overflow: interrupted.accept });
 
     const interruption = await interrupted.run();
 
@@ -1058,7 +1073,7 @@ describe("el lote reclama, envía sin transacción abierta y marca a cada destin
     // segundo: los dos reciben a sus destinatarios en el mismo orden.
     const oldLot = mailGate();
     const newLot = mailGate();
-    useTransports({
+    setTransports({
       overflow: async (_mail, call) => {
         if (call === 1) {
           await oldLot.hold();
@@ -1120,7 +1135,7 @@ describe("el cupo cuando un lote se cae, sigue vivo o cruza la medianoche (ADR-1
     await setReserve(DAILY_LIMIT - 3);
     // El proveedor acepta el primer correo y su registro falla, y el lote se cae con sus
     // dos destinatarios reclamados y sin ningún correo anotado.
-    useTransports({
+    setTransports({
       overflow: null,
       primary: (_mail, call) => (call === 1 ? "resend_\u0000" : `resend_${call}`),
     });
@@ -1147,7 +1162,7 @@ describe("el cupo cuando un lote se cae, sigue vivo o cruza la medianoche (ADR-1
     await setPerMinute(4);
     await setReserve(DAILY_LIMIT - 4);
     const gate = mailGate();
-    useTransports({
+    setTransports({
       overflow: null,
       primary: async (_mail, call) => {
         if (call === 1) {
@@ -1192,7 +1207,7 @@ describe("el cupo cuando un lote se cae, sigue vivo o cruza la medianoche (ADR-1
     const id = await scheduleForNight(2);
     const gate = mailGate();
     let calls = 0;
-    useTransports({
+    setTransports({
       overflow: null,
       primary: async (_mail, call) => {
         calls = Math.max(calls, call);
@@ -1224,13 +1239,8 @@ describe("cancelar con un lote en curso (ADR-115 regla 4)", () => {
     await seedRecipients(4);
     const id = await scheduleCampaign(3);
     const gate = mailGate();
-    useTransports({
-      overflow: async (_mail, call) => {
-        if (call === 1) {
-          await gate.hold();
-        }
-        return `ses_${call}`;
-      },
+    setTransports({
+      overflow: heldFirst(gate),
     });
 
     const tick = runCampaignTick(minute(0));
@@ -1266,7 +1276,7 @@ describe("cancelar con un lote en curso (ADR-115 regla 4)", () => {
     await seedRecipients(3);
     const id = await scheduleCampaign(3);
     const gate = mailGate();
-    useTransports({
+    setTransports({
       overflow: async (_mail, call) => {
         if (call === 1) {
           await gate.hold();
@@ -1311,7 +1321,7 @@ describe("cancelar con un lote en curso (ADR-115 regla 4)", () => {
     const parts = await seedCampaignParts();
     // Qué pasa cuando un correo llega al proveedor lo decide cada ronda.
     let onMail = (): void => {};
-    useTransports({
+    setTransports({
       overflow: (_mail, call) => {
         onMail();
         return `ses_${call}`;
@@ -1524,7 +1534,7 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
     await setPerMinute(2);
     const gate = mailGate();
     let firstTo = "";
-    useTransports({
+    setTransports({
       overflow: async (mail, call) => {
         if (call === 1) {
           firstTo = mail.to;
@@ -1559,7 +1569,7 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
     const id = await scheduleCampaign(3);
     const gate = mailGate();
     let firstTo = "";
-    useTransports({
+    setTransports({
       overflow: async (mail, call) => {
         if (call === 1) {
           firstTo = mail.to;
@@ -1588,13 +1598,7 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
   });
 
   it("si su correo ya había salido y quedado registrado, cuenta como enviado aunque después haya salido sin dejar consentimiento", async () => {
-    await seedRecipients(3);
-    const id = await scheduleCampaign(3);
-    const interrupted = interruptionBeforeMarking(id, (call) => `ses_${call}`);
-    useTransports({ overflow: interrupted.accept });
-    expect(await interrupted.run()).toEqual(expect.any(String));
-    const [record] = await db().select().from(message).where(eq(message.campaignId, id));
-    if (!record) throw new Error("El primer correo tenía que quedar registrado");
+    const { id, record } = await interruptedAfterFirst();
 
     await endMembershipAs(SYSTEM_ACTOR, record.personId, {
       endReason: "RESIGNATION",
@@ -1619,13 +1623,7 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
   });
 
   it("a quien se anonimizó con su correo registrado y sin marcar ya no le queda registro: queda omitido y la campaña cuenta un enviado menos de los que aceptó el proveedor", async () => {
-    await seedRecipients(3);
-    const id = await scheduleCampaign(3);
-    const interrupted = interruptionBeforeMarking(id, (call) => `ses_${call}`);
-    useTransports({ overflow: interrupted.accept });
-    expect(await interrupted.run()).toEqual(expect.any(String));
-    const [record] = await db().select().from(message).where(eq(message.campaignId, id));
-    if (!record) throw new Error("El primer correo tenía que quedar registrado");
+    const { id, record } = await interruptedAfterFirst();
 
     // Como pasa de verdad: comms le borra los mensajes al anonimizarla, y eso llega mucho antes de
     // que venza el reclamo del lote que se cayó.
@@ -1775,7 +1773,7 @@ describe("una campaña en curso que se quedó sin pendientes (ADR-116 regla 16)"
     await seedRecipients(3);
     const id = await scheduleForNight(10);
     let calls = 0;
-    useTransports({
+    setTransports({
       overflow: null,
       primary: (_mail, call) => {
         calls = call;
@@ -1887,7 +1885,7 @@ describe("la clave con la que un correo de campaña llega al proveedor (ADR-116 
     const roster = await seedRecipients(3);
     const id = await scheduleCampaign(5);
     // Sale por Resend, y el proveedor acepta el segundo correo con un id que la base no puede guardar.
-    useTransports({
+    setTransports({
       overflow: null,
       primary: (_mail, call) => (call === 2 ? "resend_\u0000" : `resend_${call}`),
     });

@@ -39,6 +39,19 @@ async function setup() {
   return { termId, cap, cgh, cml, personId };
 }
 
+/** Aceptada cuando el grupo la admitía, y con dos comités de trabajo antes de que corra el trabajo que la agrega. */
+async function acceptedThenOverbooked() {
+  const { termId, cap, cgh, cml, personId } = await setup();
+  await addMembersAs(admin, cap, [personId]);
+  const callId = await seedCall(termId, cml, { selection: "MANUAL", title: "Logística 2026" });
+  const entryId = await seedCallEntry(callId, personId, "APPLIED");
+  // Al aceptar la persona está en un solo comité de trabajo: el grupo la admite.
+  await decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, admission);
+  // Antes de que corra el trabajo entra a otro comité: ya son dos.
+  await addMembersAs(admin, cgh, [personId]);
+  return { cml, personId, callId };
+}
+
 async function statusesOf(callId: string): Promise<string[]> {
   return (await listCallEntries(callId)).map((entry) => entry.status);
 }
@@ -135,14 +148,7 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
   });
 
   it("si la condición cambia entre aceptar y el trabajo, el evento no muere: queda una tarea para GH", async () => {
-    const { termId, cap, cgh, cml, personId } = await setup();
-    await addMembersAs(admin, cap, [personId]);
-    const callId = await seedCall(termId, cml, { selection: "MANUAL", title: "Logística 2026" });
-    const entryId = await seedCallEntry(callId, personId, "APPLIED");
-    // Al aceptar la persona está en un solo comité de trabajo: el grupo la admite.
-    await decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, admission);
-    // Antes de que corra el trabajo entra a otro comité: ya son dos.
-    await addMembersAs(admin, cgh, [personId]);
+    const { cml, personId, callId } = await acceptedThenOverbooked();
 
     // El trabajo que agrega no le lanza un error de dominio al poller: el outbox drena limpio.
     await drainOutbox();
@@ -167,12 +173,7 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
   });
 
   it("si el evento de la inscripción se reintenta, el aviso se repite y sigue una sola tarea abierta", async () => {
-    const { termId, cap, cgh, cml, personId } = await setup();
-    await addMembersAs(admin, cap, [personId]);
-    const callId = await seedCall(termId, cml, { selection: "MANUAL", title: "Logística 2026" });
-    const entryId = await seedCallEntry(callId, personId, "APPLIED");
-    await decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, admission);
-    await addMembersAs(admin, cgh, [personId]);
+    const { cml, personId, callId } = await acceptedThenOverbooked();
 
     // El trabajo de permanence avisa por fuera de la transacción del evento, así que el aviso queda
     // aunque un vecino falle después y el evento vuelva a la cola.

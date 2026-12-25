@@ -103,6 +103,14 @@ async function seedPowers() {
   return { id, actor, adminId, team, bases, first, second, matchupAt, sheet };
 }
 
+/** Lo de `seedPowers` con las tarjetas del jueves repartidas y entregadas. */
+async function seedDealt() {
+  const world = await seedPowers();
+  await importPowerGrantsAs(world.actor, world.id, { text: world.sheet });
+  await deliverPowerGrantsAs(world.actor, world.id, { day: 1 });
+  return world;
+}
+
 async function activeUses(rotationId: string) {
   return getDb()
     .select()
@@ -248,9 +256,7 @@ describe("poderes de The Games (ADR-098)", () => {
   });
 
   it("x2 ganado suma 2000 una sola vez; repetir y corregir el resultado no acreditan doble", async () => {
-    const { id, actor, team, bases, first, matchupAt, sheet } = await seedPowers();
-    await importPowerGrantsAs(actor, id, { text: sheet });
-    await deliverPowerGrantsAs(actor, id, { day: 1 });
+    const { id, actor, team, bases, first, matchupAt } = await seedDealt();
     await startRotationAs(actor, id, first.id);
     const m = await matchupAt(first.id, bases[0] ?? "");
     await declarePowerAs(actor, id, { matchupId: m.id, teamId: team(1), power: "DOUBLE_POINTS" });
@@ -291,9 +297,7 @@ describe("poderes de The Games (ADR-098)", () => {
   });
 
   it("Cambio de resultados invierte la tabla y la vitrina, y conserva el resultado de la cancha", async () => {
-    const { id, actor, team, bases, first, matchupAt, sheet } = await seedPowers();
-    await importPowerGrantsAs(actor, id, { text: sheet });
-    await deliverPowerGrantsAs(actor, id, { day: 1 });
+    const { id, actor, team, bases, first, matchupAt } = await seedDealt();
     await setCompetitionStatusAs(actor, id, "LIVE");
     await startRotationAs(actor, id, first.id);
     const m = await matchupAt(first.id, bases[0] ?? "");
@@ -318,9 +322,7 @@ describe("poderes de The Games (ADR-098)", () => {
   });
 
   it("revertir después del resultado lo vuelve a calcular con motivo; antes de empezar lo quita el líder", async () => {
-    const { id, actor, team, bases, first, matchupAt, sheet } = await seedPowers();
-    await importPowerGrantsAs(actor, id, { text: sheet });
-    await deliverPowerGrantsAs(actor, id, { day: 1 });
+    const { id, actor, team, bases, first, matchupAt } = await seedDealt();
     const judgeId = await seedMember("juez-revertir@example.com");
     await assignStaffAs(actor, id, { personId: judgeId, role: "JUDGE", baseId: bases[0] });
     const judge = gamesMember(judgeId);
@@ -395,9 +397,7 @@ describe("poderes de The Games (ADR-098)", () => {
   });
 
   it("no se editan los cruces de una rotación con poderes, ni una base con poderes pasa a inflable", async () => {
-    const { id, actor, team, bases, first, matchupAt, sheet } = await seedPowers();
-    await importPowerGrantsAs(actor, id, { text: sheet });
-    await deliverPowerGrantsAs(actor, id, { day: 1 });
+    const { id, actor, team, bases, first, matchupAt } = await seedDealt();
     await startRotationAs(actor, id, first.id);
     const m = await matchupAt(first.id, bases[0] ?? "");
     await declarePowerAs(actor, id, { matchupId: m.id, teamId: team(1), power: "DOUBLE_POINTS" });
@@ -425,9 +425,7 @@ describe("poderes de The Games (ADR-098)", () => {
   });
 
   it("dos pedidos a la vez dejan un solo uso por equipo, y nada se registra después de empezar", async () => {
-    const { id, actor, team, bases, first, matchupAt, sheet } = await seedPowers();
-    await importPowerGrantsAs(actor, id, { text: sheet });
-    await deliverPowerGrantsAs(actor, id, { day: 1 });
+    const { id, actor, team, bases, first, matchupAt } = await seedDealt();
     const judgeId = await seedMember("juez-concurrencia@example.com");
     await assignStaffAs(actor, id, { personId: judgeId, role: "JUDGE", baseId: bases[0] });
     const judge = gamesMember(judgeId);
@@ -465,9 +463,7 @@ describe("poderes de The Games (ADR-098)", () => {
   });
 
   it("un pedido que encuentra la tarjeta tomada por otro escritor la espera y la vuelve a leer: anulada, no registra el uso", async () => {
-    const { id, actor, adminId, team, bases, first, matchupAt, sheet } = await seedPowers();
-    await importPowerGrantsAs(actor, id, { text: sheet });
-    await deliverPowerGrantsAs(actor, id, { day: 1 });
+    const { id, actor, adminId, team, bases, first, matchupAt } = await seedDealt();
     await startRotationAs(actor, id, first.id);
     const m = await matchupAt(first.id, bases[0] ?? "");
     const [grant] = await getDb()
@@ -504,9 +500,7 @@ describe("poderes de The Games (ADR-098)", () => {
   });
 
   it("el hub muestra las tarjetas del equipo, con su estado y su efecto, sin ids", async () => {
-    const { id, actor, team, bases, first, matchupAt, sheet } = await seedPowers();
-    await importPowerGrantsAs(actor, id, { text: sheet });
-    await deliverPowerGrantsAs(actor, id, { day: 1 });
+    const { id, actor, team, bases, first, matchupAt } = await seedDealt();
     await updateCompetitionSettingsAs(actor, id, {
       name: "The Games 2026",
       bettingEnabled: true,

@@ -256,7 +256,8 @@ it("la cartelera conserva los avisos de texto y pide aval para imágenes en Mark
   );
 });
 
-it("si el cierre de la transacción falla, la pieza no deja archivos sin fila en el bucket", async () => {
+/** Una pieza con su archivo ya subido, a punto de pedir el visto bueno. */
+async function uploadedPiece() {
   const term = await seedTerm("2026-2");
   const committeeId = await seedCommittee("pieza-cierre", "Teatro de cierre");
   const author = { personId: await seedMember("pieza-cierre@eafit.edu.co"), ip: null };
@@ -265,6 +266,11 @@ it("si el cierre de la transacción falla, la pieza no deja archivos sin fila en
   const staged = await stagePiece(author.personId, committeeId, "Canal del comité");
   const archivedKey = `creatives/files/${staged.id}/${staged.input.file.digest}`;
   await putObject(staged.signed.key, staged.bytes, "application/octet-stream");
+  return { author, committeeId, staged, archivedKey };
+}
+
+it("si el cierre de la transacción falla, la pieza no deja archivos sin fila en el bucket", async () => {
+  const { author, committeeId, staged, archivedKey } = await uploadedPiece();
 
   // La transacción hace todo su trabajo y falla al cerrarse, como un commit que no llega.
   const db = getDb();
@@ -283,14 +289,7 @@ it("si el cierre de la transacción falla, la pieza no deja archivos sin fila en
 });
 
 it("si la transacción falla pero otro envío del mismo id ya dejó su fila, la limpieza no borra su archivo", async () => {
-  const term = await seedTerm("2026-2");
-  const committeeId = await seedCommittee("pieza-carrera", "Teatro de carrera");
-  const author = { personId: await seedMember("pieza-carrera@eafit.edu.co"), ip: null };
-  const vp = await seedMember("vp-pieza-carrera@eafit.edu.co");
-  await seedAppointment(vp, term, "VP_COMMUNICATIONS");
-  const staged = await stagePiece(author.personId, committeeId, "Canal del comité");
-  const archivedKey = `creatives/files/${staged.id}/${staged.input.file.digest}`;
-  await putObject(staged.signed.key, staged.bytes, "application/octet-stream");
+  const { author, committeeId, staged, archivedKey } = await uploadedPiece();
 
   const db = getDb();
   const transaction = db.transaction.bind(db);
