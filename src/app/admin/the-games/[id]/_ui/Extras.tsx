@@ -1,5 +1,6 @@
 import {
   type ExtraView,
+  type listLedger,
   PODIUM_POINTS,
   podiumTie,
   RUBRIC_MAX_SCORE,
@@ -31,14 +32,14 @@ const LEVEL_ORDER = ["EXCELLENT", "GOOD", "FAIR", "TO_IMPROVE"] as const;
 function RubricTeams({
   context,
   extra,
+  rubric,
   teams,
 }: {
   context: PanelContext;
   extra: ExtraView;
+  rubric: NonNullable<ExtraView["rubric"]>;
   teams: TeamRow[];
 }) {
-  const rubric = extra.rubric;
-  if (!rubric) return null;
   const levels: Readonly<Record<string, string>> = tLabels("T-2895", LEVEL_ORDER);
   return (
     <ul className="m-0 mt-3 flex list-none flex-col divide-y divide-borde p-0">
@@ -289,16 +290,7 @@ export function Extras({
   context: PanelContext;
   extras: ExtraView[];
   teams: TeamRow[];
-  ledger: Array<{
-    id: string;
-    teamNumber: number;
-    teamName: string;
-    day: number;
-    kind: string;
-    points: number;
-    reason: string;
-    createdAt: Date;
-  }>;
+  ledger: Awaited<ReturnType<typeof listLedger>>;
 }) {
   const [nombre, jornada] = tList("T-2855");
   const [equipo, dia, puntos, motivo] = tList("T-2858");
@@ -311,7 +303,7 @@ export function Extras({
             {extra.name} · {t("T-2825", { dia: extra.day })}
           </summary>
           {extra.rubric ? (
-            <RubricTeams context={context} extra={extra} teams={active} />
+            <RubricTeams context={context} extra={extra} rubric={extra.rubric} teams={active} />
           ) : (
             <>
               <JuryBlock context={context} extra={extra} teams={active} />

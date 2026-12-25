@@ -9,10 +9,11 @@ import { ColumnHeads, Section } from "./shared";
 // se deben y quién se demora más en cada jornada. Solo lee; el líder y el calificador van solo por
 // nombre (ADR-014).
 
+const nameList = (names: string[]) => names.join(", ") || t("T-3159");
+
 function crewLine(base: TrackerBase): string {
   const [lider, calificador] = tList("T-3155");
-  const names = (list: string[]) => (list.length > 0 ? list.join(", ") : t("T-3159"));
-  return `${lider}: ${names(base.judges)} · ${calificador}: ${names(base.graders)}`;
+  return `${lider}: ${nameList(base.judges)} · ${calificador}: ${nameList(base.graders)}`;
 }
 
 function stateLabel(state: BaseState): string {
@@ -111,12 +112,8 @@ function Delays({ tracker }: { tracker: RecordingTracker }) {
               <th scope="row" className="whitespace-nowrap px-2 py-1 text-left font-semibold">
                 {row.base.name}
               </th>
-              <td className="whitespace-nowrap px-2 py-1">
-                {row.base.judges.join(", ") || t("T-3159")}
-              </td>
-              <td className="whitespace-nowrap px-2 py-1">
-                {row.base.graders.join(", ") || t("T-3159")}
-              </td>
+              <td className="whitespace-nowrap px-2 py-1">{nameList(row.base.judges)}</td>
+              <td className="whitespace-nowrap px-2 py-1">{nameList(row.base.graders)}</td>
               <td className="px-2 py-1 tabular-nums">{row.byJudge}</td>
               <td className="px-2 py-1 tabular-nums">{row.byOperation}</td>
               <td

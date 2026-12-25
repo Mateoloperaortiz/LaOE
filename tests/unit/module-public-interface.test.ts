@@ -87,8 +87,6 @@ const EXCEPTIONS: Exceptions = {
       MarketStatus
       POINTS
       PlaceBetResult
-      PowerBoardTeam
-      PowerBoardUse
       PowerDetail
       RecordedBy
       RotationMatchupsResult
