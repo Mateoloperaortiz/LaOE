@@ -165,13 +165,13 @@ type AbandonProps = {
 };
 
 function Abandon({ confirming, onConfirming, pending, onAbandon }: AbandonProps) {
-  const [confirmar, seguir] = tList("T-2695");
+  const [confirmLabel, keepPlayingLabel] = tList("T-2695");
   if (confirming) {
     return (
       <GameQuestion
         text={t("T-2694")}
-        primary={{ label: confirmar, onClick: onAbandon, disabled: pending }}
-        secondary={{ label: seguir, onClick: () => onConfirming(false) }}
+        primary={{ label: confirmLabel, onClick: onAbandon, disabled: pending }}
+        secondary={{ label: keepPlayingLabel, onClick: () => onConfirming(false) }}
       />
     );
   }
@@ -179,6 +179,14 @@ function Abandon({ confirming, onConfirming, pending, onAbandon }: AbandonProps)
     <button type="button" onClick={() => onConfirming(true)} className="boton-secundario">
       {t("T-2693")}
     </button>
+  );
+}
+
+function Prize({ points }: { points: number }) {
+  return (
+    <p className="text-sm font-semibold">
+      {points > 0 ? t("T-2708", { premio: prizeLabel(points) }) : t("T-2709")}
+    </p>
   );
 }
 
@@ -205,17 +213,6 @@ type Props = {
   onFinish: (input: FinishSudokuInput) => Promise<SudokuResult>;
   onAbandon: (input: AbandonSudokuInput) => Promise<SudokuResult>;
 };
-
-function Prize({ points }: { points: number }) {
-  return (
-    <p className="text-sm font-semibold">
-      {points > 0 ? t("T-2708", { premio: prizeLabel(points) }) : t("T-2709")}
-    </p>
-  );
-}
-
-const resumeText = ({ difficulty, assisted }: SudokuStartedView) =>
-  t("T-2691", { dificultad: difficultyName(difficulty), modo: modeName(assisted) });
 
 export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
   const router = useRouter();
@@ -339,7 +336,10 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
         ) : null}
         {resuming && live ? (
           <GameQuestion
-            text={resumeText(live.run)}
+            text={t("T-2691", {
+              dificultad: difficultyName(live.run.difficulty),
+              modo: modeName(live.run.assisted),
+            })}
             primary={{ label: t("T-2692"), onClick: () => setResuming(false) }}
             secondary={{ label: t("T-2693"), onClick: abandon, disabled: pending }}
           />
