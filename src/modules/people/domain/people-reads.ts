@@ -12,6 +12,7 @@ import {
   membershipTerm,
   person,
 } from "../schema";
+import { LIVE_COMMITTEE_STATUSES } from "./committees";
 import { isNewMemberInTerm } from "./new-member-pure";
 import {
   presenceCommitteeIntervals,
@@ -209,7 +210,7 @@ export async function listTermCommitteeMembers(
               exec
                 .select({ id: committee.id })
                 .from(committee)
-                .where(inArray(committee.status, ["ACTIVE", "ON_TRIAL"])),
+                .where(inArray(committee.status, LIVE_COMMITTEE_STATUSES)),
             )
           : undefined,
       ),

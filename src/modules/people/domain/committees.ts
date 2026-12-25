@@ -113,7 +113,7 @@ export async function listAllCommittees(exec: Executor = getDb()): Promise<
 }
 
 /** Los estados que siguen recibiendo gente (ADR-073); `INACTIVE` queda afuera. */
-const LIVE_COMMITTEE_STATUSES = ["ACTIVE", "ON_TRIAL"] as const;
+export const LIVE_COMMITTEE_STATUSES = ["ACTIVE", "ON_TRIAL"] as const;
 
 type CommitteeOption = Awaited<ReturnType<typeof listAllCommittees>>[number];
 
@@ -193,7 +193,7 @@ const publicColumns = {
 };
 
 const isPublic = and(
-  inArray(committee.status, ["ACTIVE", "ON_TRIAL"]),
+  inArray(committee.status, LIVE_COMMITTEE_STATUSES),
   eq(committee.publicationStatus, "PUBLISHED"),
 );
 

@@ -2,9 +2,9 @@ import { and, asc, eq, ilike, inArray, isNull, notExists, or, sql } from "drizzl
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import type { CommandContext, Executor, Tx } from "@/db/tx";
+import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
-import { committeeMembershipChanged, committeeRemovalRequested } from "@/domain-events/people";
+import { committeeRemovalRequested } from "@/domain-events/people";
 import { requireConfig } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -26,39 +26,75 @@ import {
   checkRolesChange,
   type DirectionActor,
   type RoleState,
+  type RoleView,
   rolesChangeMessage,
 } from "./committee-direction-pure";
-import { liveCommitteesPayload } from "./committee-memberships";
+import {
+  createCommitteeMembership,
+  emitCommitteesChanged,
+  liveCommitteesPayload,
+  lockCommitteeChanges,
+} from "./committee-memberships";
 import {
   listLiveRolesByMembership,
+  type MembershipRef,
   normalizeRoles,
   type RoleAssignmentInput,
   replaceRoles,
   roleAssignmentInputSchema,
 } from "./committee-role-assignments";
-import type { CommitteeRef } from "./committees";
+import { type CommitteeRef, LIVE_COMMITTEE_STATUSES } from "./committees";
 import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
-import { lockMembershipCycle } from "./wallet-member";
 
-// La dirección del comité (ADR-058): qué comités dirige una persona y con qué capacidades, qué comités
-// quedaron sin un cargo obligatorio, quién puede entrar a un comité y los comandos con eje comité
-// (agregar, cargos y pedido de retiro). Las guardas releen la dirección de los datos aunque la página
-// ya la haya comprobado (ADR-011). `people` no conoce `Permission`: ADMIN y el líder técnico llegan
-// desde `src/app` con todas las capacidades.
+// La dirección del comité (ADR-058). Las guardas releen la dirección de los datos aunque la página ya
+// la haya comprobado (ADR-011). `people` no conoce `Permission`: ADMIN y el líder técnico llegan desde
+// `src/app` con todas las capacidades.
 
 const OPERATING_STATUSES = ["ACTIVE", "HONORARY"] as const;
 /** Quien está en licencia conserva las capacidades de su cargo de mesa (Regl. art. 27 par. 9; ADR-060). */
 const DIRECTION_STATUSES = ["ACTIVE", "HONORARY", "ON_LEAVE"] as const;
 
-interface DirectedRole {
-  roleCode: string;
-  roleLabel: string;
-  coDirector: boolean;
+/** Un cargo vivo de dirección. */
+const isLiveDirection = and(
+  isNull(committeeRoleAssignment.endedAt),
+  eq(committeeRole.isLeadership, true),
+);
+
+/** El mismo, de quien puede ejercerlo y en un comité que sigue vivo. */
+const isExercisedDirection = and(
+  isLiveDirection,
+  inArray(committee.status, LIVE_COMMITTEE_STATUSES),
+  inArray(membership.status, DIRECTION_STATUSES),
+);
+
+const refColumns = {
+  id: committee.id,
+  slug: committee.slug,
+  name: committee.name,
+  logoKey: committee.logoKey,
+  publicationStatus: committee.publicationStatus,
+};
+
+type RefRow = Pick<
+  typeof committee.$inferSelect,
+  "id" | "slug" | "name" | "logoKey" | "publicationStatus"
+>;
+
+/** La referencia de una fila cuya consulta ya exigió que el comité esté vivo. */
+function liveCommitteeRef(row: RefRow): CommitteeRef {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    logoKey: row.logoKey,
+    isPublished: row.publicationStatus === "PUBLISHED",
+    live: true,
+  };
 }
 
 interface DirectedCommittee {
   committee: CommitteeRef;
-  roles: DirectedRole[];
+  roles: RoleView[];
   capabilities: CommitteeCapability[];
   isGeneral: boolean;
 }
@@ -75,11 +111,7 @@ export const listMyCommitteeCapabilities = cache(
   ): Promise<DirectedCommittee[]> => {
     const rows = await exec
       .select({
-        id: committee.id,
-        slug: committee.slug,
-        name: committee.name,
-        logoKey: committee.logoKey,
-        publicationStatus: committee.publicationStatus,
+        ...refColumns,
         roleCode: committeeRoleAssignment.roleCode,
         roleLabel: committeeRole.label,
         coDirector: committeeRoleAssignment.coDirector,
@@ -93,10 +125,7 @@ export const listMyCommitteeCapabilities = cache(
         and(
           eq(committeeRoleAssignment.personId, personId),
           eq(committeeRoleAssignment.termId, termId),
-          isNull(committeeRoleAssignment.endedAt),
-          eq(committeeRole.isLeadership, true),
-          inArray(committee.status, ["ACTIVE", "ON_TRIAL"]),
-          inArray(membership.status, [...DIRECTION_STATUSES]),
+          isExercisedDirection,
         ),
       )
       .orderBy(asc(committee.name), asc(committeeRole.sortOrder), asc(committeeRole.label));
@@ -105,15 +134,7 @@ export const listMyCommitteeCapabilities = cache(
       let entry = byCommittee.get(row.id);
       if (!entry) {
         entry = {
-          committee: {
-            id: row.id,
-            slug: row.slug,
-            name: row.name,
-            logoKey: row.logoKey,
-            isPublished: row.publicationStatus === "PUBLISHED",
-            // La consulta ya exige ACTIVE u ON_TRIAL: acá solo hay comités vivos.
-            live: true,
-          },
+          committee: liveCommitteeRef(row),
           roles: [],
           capabilities: [],
           isGeneral: false,
@@ -143,8 +164,10 @@ export async function listScopeDirectorIds(
   scopes: readonly string[],
   exec: Executor = getDb(),
 ): Promise<string[]> {
-  const committees = scopes.flatMap((scope) => (scope.startsWith("c:") ? [scope.slice(2)] : []));
-  const editions = scopes.flatMap((scope) => (scope.startsWith("m:") ? [scope.slice(2)] : []));
+  const idsWith = (prefix: string) =>
+    scopes.filter((scope) => scope.startsWith(prefix)).map((scope) => scope.slice(prefix.length));
+  const committees = idsWith("c:");
+  const editions = idsWith("m:");
   const ids = new Set<string>();
   if (committees.length > 0) {
     const rows = await exec
@@ -157,10 +180,7 @@ export async function listScopeDirectorIds(
         and(
           inArray(committeeRoleAssignment.committeeId, committees),
           eq(committeeRoleAssignment.termId, termId),
-          isNull(committeeRoleAssignment.endedAt),
-          eq(committeeRole.isLeadership, true),
-          inArray(committee.status, ["ACTIVE", "ON_TRIAL"]),
-          inArray(membership.status, [...DIRECTION_STATUSES]),
+          isExercisedDirection,
         ),
       );
     for (const row of rows) ids.add(row.personId);
@@ -201,18 +221,12 @@ export async function listCommitteesMissingRequiredRoles(
       .where(eq(committeeRole.required, true))
       .orderBy(asc(committeeRole.sortOrder), asc(committeeRole.label)),
     db
-      .selectDistinct({
-        id: committee.id,
-        slug: committee.slug,
-        name: committee.name,
-        logoKey: committee.logoKey,
-        publicationStatus: committee.publicationStatus,
-      })
+      .selectDistinct(refColumns)
       .from(committee)
       .innerJoin(committeeMembership, eq(committeeMembership.committeeId, committee.id))
       .where(
         and(
-          inArray(committee.status, ["ACTIVE", "ON_TRIAL"]),
+          inArray(committee.status, LIVE_COMMITTEE_STATUSES),
           eq(committeeMembership.termId, termId),
           isNull(committeeMembership.leftAt),
         ),
@@ -243,20 +257,22 @@ export async function listCommitteesMissingRequiredRoles(
       .map((role) => ({ roleCode: role.code, roleLabel: role.label }));
     if (missing.length > 0) {
       result.push({
-        committee: {
-          id: row.id,
-          slug: row.slug,
-          name: row.name,
-          logoKey: row.logoKey,
-          isPublished: row.publicationStatus === "PUBLISHED",
-          // La consulta ya exige ACTIVE u ON_TRIAL: acá solo hay comités vivos.
-          live: true,
-        },
+        committee: liveCommitteeRef(row),
         missing,
       });
     }
   }
   return result;
+}
+
+/** Parecido del nombre (`pg_trgm`) o el texto tal cual, adentro del nombre. */
+function nameMatches(q: string) {
+  return or(sql`similarity(${person.fullName}, ${q}) > 0.2`, ilike(person.fullName, `%${q}%`));
+}
+
+/** Del más parecido al menos, y por nombre entre iguales. */
+function byNameSimilarity(q: string) {
+  return [sql`similarity(${person.fullName}, ${q}) desc`, asc(person.fullName)];
 }
 
 export interface EligibleMember {
@@ -309,10 +325,10 @@ export async function searchEligibleMembers(
         eq(person.stage, "MEMBER"),
         isNull(person.anonymizedAt),
         notExists(alreadyIn),
-        or(sql`similarity(${person.fullName}, ${q}) > 0.2`, ilike(person.fullName, `%${q}%`)),
+        nameMatches(q),
       ),
     )
-    .orderBy(sql`similarity(${person.fullName}, ${q}) desc`, asc(person.fullName))
+    .orderBy(...byNameSimilarity(q))
     .limit(limit);
   return rows.map((row) => ({ ...row, fullName: row.fullName?.trim() ?? "" }));
 }
@@ -351,10 +367,10 @@ export async function searchCommitteeMembers(
         eq(committeeMembership.termId, termId),
         isNull(committeeMembership.leftAt),
         isNull(person.anonymizedAt),
-        or(sql`similarity(${person.fullName}, ${q}) > 0.2`, ilike(person.fullName, `%${q}%`)),
+        nameMatches(q),
       ),
     )
-    .orderBy(sql`similarity(${person.fullName}, ${q}) desc`, asc(person.fullName))
+    .orderBy(...byNameSimilarity(q))
     .limit(limit);
   return rows.map((row) => ({ ...row, fullName: row.fullName?.trim() ?? "" }));
 }
@@ -401,9 +417,8 @@ async function directionOf(
         eq(committeeRoleAssignment.personId, personId),
         eq(committeeRoleAssignment.committeeId, scope.committeeId),
         eq(committeeRoleAssignment.termId, scope.termId),
-        isNull(committeeRoleAssignment.endedAt),
-        eq(committeeRole.isLeadership, true),
-        inArray(membership.status, [...OPERATING_STATUSES]),
+        isLiveDirection,
+        inArray(membership.status, OPERATING_STATUSES),
       ),
     );
   return new Set(rows.flatMap((row) => row.capabilities));
@@ -426,7 +441,7 @@ async function requireDirection(
   scope: RosterScope,
   actor: RosterActorContext,
   capability: CommitteeCapability,
-): Promise<{ direction: DirectionActor; committeeName: string }> {
+): Promise<DirectionActor> {
   const name = await committeeName(ctx.tx, scope.committeeId);
   const capabilities =
     actor.isAdmin || actor.allCapabilities
@@ -437,7 +452,7 @@ async function requireDirection(
   if (!capabilities.has(capability)) {
     throw new DomainError(t("T-2162", { comité: name }));
   }
-  return { direction: { isAdmin: actor.isAdmin, capabilities }, committeeName: name };
+  return { isAdmin: actor.isAdmin, capabilities };
 }
 
 async function roleStates(exec: Executor, roles: RoleAssignmentInput[]): Promise<RoleState[]> {
@@ -460,13 +475,15 @@ async function roleStates(exec: Executor, roles: RoleAssignmentInput[]): Promise
       ),
     );
   const byCode = new Map(catalog.map((row) => [row.code, row]));
-  return wanted.map((role) => ({
-    roleCode: role.roleCode,
-    roleLabel: byCode.get(role.roleCode)?.label ?? role.roleCode,
-    coDirector: role.coDirector,
-    isLeadership: byCode.get(role.roleCode)?.isLeadership ?? false,
-    required: byCode.get(role.roleCode)?.required ?? false,
-  }));
+  return wanted.map((role) => {
+    const known = byCode.get(role.roleCode);
+    return {
+      ...role,
+      roleLabel: known?.label ?? role.roleCode,
+      isLeadership: known?.isLeadership ?? false,
+      required: known?.required ?? false,
+    };
+  });
 }
 
 interface TargetPerson {
@@ -492,24 +509,9 @@ async function targetPerson(exec: Executor, personId: string): Promise<TargetPer
   return { id: row.id, fullName: row.fullName?.trim() ?? "", status: row.status };
 }
 
-/**
- * Toma la fila de la membresía de la persona: el candado de todo el que cambia sus comités o sus
- * cargos (`setCommitteeMemberships`, la baja y la aprobación de un cambio de comité). En el orden
- * del ciclo de membresía va después del consultivo `wallet-member`, que toman antes los dos que la
- * llaman (el «Agregar» y el cambio de cargos; ADR-122 y ADR-123), y antes de lo que cuelga de ella
- * (ADR-120).
- */
-async function lockMembership(tx: Tx, personId: string): Promise<void> {
-  await tx
-    .select({ personId: membership.personId })
-    .from(membership)
-    .where(eq(membership.personId, personId))
-    .for("update");
-}
-
 async function membershipIn(exec: Executor, personId: string, scope: RosterScope) {
   const [row] = await exec
-    .select({ id: committeeMembership.id, leftAt: committeeMembership.leftAt })
+    .select()
     .from(committeeMembership)
     .where(
       and(
@@ -519,6 +521,47 @@ async function membershipIn(exec: Executor, personId: string, scope: RosterScope
       ),
     );
   return row ?? null;
+}
+
+/** La pertenencia viva de la persona al comité, o T-2173. */
+async function requireLiveMembership(
+  exec: Executor,
+  personId: string,
+  scope: RosterScope,
+): Promise<MembershipRef> {
+  const row = await membershipIn(exec, personId, scope);
+  if (!row || row.leftAt !== null) {
+    throw new DomainError(t("T-2173"), "personId");
+  }
+  return row;
+}
+
+/** Las guardas de los cargos: qué puede tocar el actor y qué inhabilita a la persona. */
+async function assertRolesAllowed(
+  ctx: CommandContext,
+  scope: RosterScope,
+  direction: DirectionActor,
+  change: { personId: string; current: RoleState[]; roles: RoleAssignmentInput[] },
+  now: Date,
+): Promise<void> {
+  const { personId, current, roles } = change;
+  const target = await roleStates(ctx.tx, roles);
+  const error = checkRolesChange({
+    actor: direction,
+    isSelf: personId === ctx.actor.personId,
+    current,
+    target,
+  });
+  if (error) {
+    throw new DomainError(rolesChangeMessage(error, current, target), "roles");
+  }
+  await assertNoInhabilities(ctx, {
+    personId,
+    termId: scope.termId,
+    replacing: [{ kind: "COMMITTEE", scopeId: scope.committeeId }],
+    wanted: await leadershipRolesOf(ctx.tx, scope.committeeId, roles),
+    now,
+  });
 }
 
 /**
@@ -532,16 +575,10 @@ export async function addCommitteeMember(
   input: RosterChangeInput,
   now = new Date(),
 ): Promise<{ membershipId: string; revived: boolean }> {
-  const { direction } = await requireDirection(ctx, scope, actor, "ROSTER");
-  // El consultivo del ciclo de membresía primero, como el cambio de cargos: escribir la pertenencia
-  // referencia la fila de `person`, que quien anonimiza toma antes que la de la membresía y quien
-  // reactiva con correo nuevo toma después. Con solo la fila, el «Agregar» y una anonimización de
-  // la misma persona se quedaban esperándose.
-  await lockMembershipCycle(ctx.tx, input.personId);
-  // La fila de la membresía, con el candado de `setCommitteeMemberships` y de la baja (ADR-118 regla
-  // 11): el estado y el cupo se leen después de tomarla. Una baja que llega a la vez no deja una
+  const direction = await requireDirection(ctx, scope, actor, "ROSTER");
+  // El estado y el cupo se leen con el candado tomado: una baja que llega a la vez no deja una
   // pertenencia viva, y dos «Agregar» de la misma persona cuentan su cupo uno después del otro.
-  await lockMembership(ctx.tx, input.personId);
+  await lockCommitteeChanges(ctx.tx, input.personId);
   const who = await targetPerson(ctx.tx, input.personId);
   if (who.status !== "ACTIVE") {
     throw new DomainError(t("T-2164"), "personId");
@@ -564,52 +601,29 @@ export async function addCommitteeMember(
   if ((live?.n ?? 0) >= max) {
     throw new DomainError(t("T-2166", { nombre: who.fullName, max }), "personId");
   }
-  const target = await roleStates(ctx.tx, input.roles);
-  const error = checkRolesChange({
-    actor: direction,
-    isSelf: who.id === ctx.actor.personId,
-    current: [],
-    target,
-  });
-  if (error) {
-    throw new DomainError(rolesChangeMessage(error, [], target), "roles");
-  }
-  await assertNoInhabilities(ctx, {
-    personId: who.id,
-    termId: scope.termId,
-    replacing: [{ kind: "COMMITTEE", scopeId: scope.committeeId }],
-    wanted: await leadershipRolesOf(ctx.tx, scope.committeeId, input.roles),
+  await assertRolesAllowed(
+    ctx,
+    scope,
+    direction,
+    { personId: who.id, current: [], roles: input.roles },
     now,
-  });
-  let membershipId: string;
+  );
   if (existing) {
     await ctx.tx
       .update(committeeMembership)
       .set({ leftAt: null, joinedAt: now, transferredIn: false })
       .where(eq(committeeMembership.id, existing.id));
-    membershipId = existing.id;
-  } else {
-    const [created] = await ctx.tx
-      .insert(committeeMembership)
-      .values({
-        personId: who.id,
-        committeeId: scope.committeeId,
-        termId: scope.termId,
-        transferredIn: false,
-        joinedAt: now,
-      })
-      .returning({ id: committeeMembership.id });
-    if (!created) {
-      throw new Error("No se pudo crear la pertenencia");
-    }
-    membershipId = created.id;
   }
-  const change = await replaceRoles(
-    ctx.tx,
-    { id: membershipId, personId: who.id, committeeId: scope.committeeId, termId: scope.termId },
-    input.roles,
-    now,
-  );
+  const member =
+    existing ??
+    (await createCommitteeMembership(ctx.tx, {
+      personId: who.id,
+      committeeId: scope.committeeId,
+      termId: scope.termId,
+      transferredIn: false,
+      joinedAt: now,
+    }));
+  const change = await replaceRoles(ctx.tx, member, input.roles, now);
   await ctx.audit({
     action: "committee-membership.added",
     entityType: "person",
@@ -622,15 +636,9 @@ export async function addCommitteeMember(
       effectiveAt: now.toISOString(),
     },
   });
-  await ctx.emit(
-    eventOf(committeeMembershipChanged, {
-      actorId: ctx.actor.personId,
-      personId: who.id,
-      termId: scope.termId,
-      committees: await liveCommitteesPayload(ctx.tx, who.id, scope.termId),
-    }),
-  );
-  return { membershipId, revived: existing !== null };
+  const committees = await liveCommitteesPayload(ctx.tx, who.id, scope.termId);
+  await emitCommitteesChanged(ctx, who.id, scope.termId, committees);
+  return { membershipId: member.id, revived: existing !== null };
 }
 
 /** Deja los cargos de un miembro del comité como dice la lista. Exige `ROSTER` y las guardas de cargos. */
@@ -641,53 +649,21 @@ export async function setMemberRoles(
   input: RosterChangeInput,
   now = new Date(),
 ): Promise<{ changed: boolean }> {
-  const { direction } = await requireDirection(ctx, scope, actor, "ROSTER");
-  // El consultivo del ciclo de membresía primero: escribir un cargo referencia la fila de `person`,
-  // que quien anonimiza toma antes que la de la membresía y quien reactiva con correo nuevo toma
-  // después. Con este candado los tres corren de a uno por persona y el orden en que cada uno toma
-  // esas dos filas no los cruza.
-  await lockMembershipCycle(ctx.tx, input.personId);
-  // La pertenencia y sus cargos se leen con la fila de la membresía tomada, como en «Agregar»: el
-  // que saca a la persona del comité o la da de baja termina primero y esto responde T-2173, y la
-  // aprobación de un cambio de comité, que copia estos cargos al término siguiente con esa misma
-  // fila tomada (ADR-121), espera a este cambio o este la espera a ella.
-  await lockMembership(ctx.tx, input.personId);
+  const direction = await requireDirection(ctx, scope, actor, "ROSTER");
+  // La aprobación de un cambio de comité copia estos cargos al término siguiente con el mismo candado
+  // (ADR-121): una espera a la otra.
+  await lockCommitteeChanges(ctx.tx, input.personId);
   const who = await targetPerson(ctx.tx, input.personId);
-  const existing = await membershipIn(ctx.tx, who.id, scope);
-  if (!existing || existing.leftAt !== null) {
-    throw new DomainError(t("T-2173"), "personId");
-  }
-  const liveRoles = (await listLiveRolesByMembership(ctx.tx, [existing.id])).get(existing.id) ?? [];
-  const current: RoleState[] = liveRoles.map((role) => ({
-    roleCode: role.roleCode,
-    roleLabel: role.roleLabel,
-    coDirector: role.coDirector,
-    isLeadership: role.isLeadership,
-    required: role.required,
-  }));
-  const target = await roleStates(ctx.tx, input.roles);
-  const error = checkRolesChange({
-    actor: direction,
-    isSelf: who.id === ctx.actor.personId,
-    current,
-    target,
-  });
-  if (error) {
-    throw new DomainError(rolesChangeMessage(error, current, target), "roles");
-  }
-  await assertNoInhabilities(ctx, {
-    personId: who.id,
-    termId: scope.termId,
-    replacing: [{ kind: "COMMITTEE", scopeId: scope.committeeId }],
-    wanted: await leadershipRolesOf(ctx.tx, scope.committeeId, input.roles),
-    now,
-  });
-  const change = await replaceRoles(
-    ctx.tx,
-    { id: existing.id, personId: who.id, committeeId: scope.committeeId, termId: scope.termId },
-    input.roles,
+  const member = await requireLiveMembership(ctx.tx, who.id, scope);
+  const current = (await listLiveRolesByMembership(ctx.tx, [member.id])).get(member.id) ?? [];
+  await assertRolesAllowed(
+    ctx,
+    scope,
+    direction,
+    { personId: who.id, current, roles: input.roles },
     now,
   );
+  const change = await replaceRoles(ctx.tx, member, input.roles, now);
   if (!change.changed) {
     return { changed: false };
   }
@@ -698,14 +674,8 @@ export async function setMemberRoles(
     before: { committeeId: scope.committeeId, termId: scope.termId, roles: change.before },
     after: { committeeId: scope.committeeId, termId: scope.termId, roles: change.after },
   });
-  await ctx.emit(
-    eventOf(committeeMembershipChanged, {
-      actorId: ctx.actor.personId,
-      personId: who.id,
-      termId: scope.termId,
-      committees: await liveCommitteesPayload(ctx.tx, who.id, scope.termId),
-    }),
-  );
+  const committees = await liveCommitteesPayload(ctx.tx, who.id, scope.termId);
+  await emitCommitteesChanged(ctx, who.id, scope.termId, committees);
   return { changed: true };
 }
 
@@ -724,10 +694,7 @@ export async function requestCommitteeRemoval(
   if (who.id === ctx.actor.personId && !actor.isAdmin) {
     throw new DomainError(t("T-2163"), "personId");
   }
-  const existing = await membershipIn(ctx.tx, who.id, scope);
-  if (!existing || existing.leftAt !== null) {
-    throw new DomainError(t("T-2173"), "personId");
-  }
+  await requireLiveMembership(ctx.tx, who.id, scope);
   await ctx.audit({
     action: "committee-membership.removal-requested",
     entityType: "person",

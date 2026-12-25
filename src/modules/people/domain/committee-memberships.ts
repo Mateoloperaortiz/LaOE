@@ -14,6 +14,7 @@ import { closeCommitteeMembership } from "./committee-membership-closing";
 import {
   type LiveRole,
   listLiveRolesByMembership,
+  type MembershipRef,
   type RoleAssignmentInput,
   replaceRoles,
   roleAssignmentInputSchema,
@@ -160,27 +161,30 @@ export async function getMyMembership(
 }
 
 /**
- * Los mismos comités vivos, para quien va a armar un cambio sobre ellos dentro de su comando. Toma antes
- * la fila de la membresía, el candado de todo el que cambia los comités de la persona
- * (`setCommitteeMemberships`, el roster de la dirección y la baja; ADR-118): uno que va en
- * vuelo termina primero, y lo que esto devuelve no cambia hasta que la transacción confirme (ADR-121
- * regla 15).
- *
- * Y antes que esa fila, el consultivo del ciclo de membresía (ADR-123): quien llama va a
- * escribir pertenencias, que referencian la fila de `person`, y sin él se cruzaba con una
- * anonimización de la misma persona. Quien llama no trae tomada ninguna fila de esa persona.
+ * Toma lo que cambia los comités o los cargos de la persona (ADR-118): el consultivo del ciclo de
+ * membresía y después su fila de membresía. En ese orden: escribir pertenencias referencia la fila
+ * de `person`, y sin el consultivo se cruza con una anonimización (ADR-123). Quien llama no trae
+ * tomada ninguna fila de esa persona.
  */
-export async function getMyMembershipForUpdate(
-  tx: Tx,
-  personId: string,
-  now = new Date(),
-): Promise<MyMembership> {
+export async function lockCommitteeChanges(tx: Tx, personId: string): Promise<void> {
   await lockMembershipCycle(tx, personId);
   await tx
     .select({ personId: membership.personId })
     .from(membership)
     .where(eq(membership.personId, personId))
     .for("update");
+}
+
+/**
+ * Los mismos comités vivos, para quien va a armar un cambio sobre ellos dentro de su comando: lo que
+ * devuelve no cambia hasta que la transacción confirme (ADR-121 regla 15).
+ */
+export async function getMyMembershipForUpdate(
+  tx: Tx,
+  personId: string,
+  now = new Date(),
+): Promise<MyMembership> {
+  await lockCommitteeChanges(tx, personId);
   return getMyMembership(personId, tx, now);
 }
 
@@ -192,11 +196,7 @@ interface LiveCommitteePayload {
   roles: RoleAssignmentInput[];
 }
 
-/**
- * Las pertenencias vivas de la persona en el término, con el cargo principal y todos sus cargos: es
- * lo que viaja en la auditoría y en `committee-membership.changed` (permanencia, billetera y línea de
- * tiempo leen `committeeId` y `roleCode`; los lectores nuevos, `roles`).
- */
+/** Las pertenencias vivas en el término, como viajan en la auditoría y en `committee-membership.changed`. */
 export async function liveCommitteesPayload(
   exec: Executor,
   personId: string,
@@ -229,27 +229,47 @@ export async function liveCommitteesPayload(
   }));
 }
 
-// Estados de membresía con los que se cambia de comités. Es la lista de los que sí: un estado nuevo
-// queda afuera hasta que alguien lo ponga acá. Hoy coincide con `SIGN_IN_STATUSES` y es otra regla:
-// quién entra y quién cambia de comités pueden separarse sin tocarse.
-const COMMITTEE_STATUSES: readonly MembershipStatus[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
-
-/** Si una membresía en ese estado puede cambiar de comités; sin membresía, no. */
-function canHoldCommittees(status: MembershipStatus | undefined): boolean {
-  return status !== undefined && COMMITTEE_STATUSES.includes(status);
+/** Avisa que cambiaron los comités o los cargos de la persona en el término. */
+export async function emitCommitteesChanged(
+  ctx: CommandContext,
+  personId: string,
+  termId: string,
+  committees: LiveCommitteePayload[],
+): Promise<void> {
+  await ctx.emit(
+    eventOf(committeeMembershipChanged, {
+      actorId: ctx.actor.personId,
+      personId,
+      termId,
+      committees,
+    }),
+  );
 }
+
+export async function createCommitteeMembership(
+  exec: Executor,
+  values: Omit<MembershipRef, "id"> & { transferredIn: boolean; joinedAt: Date },
+): Promise<MembershipRef> {
+  const [created] = await exec
+    .insert(committeeMembership)
+    .values(values)
+    .returning({ id: committeeMembership.id });
+  if (!created) {
+    throw new Error("No se pudo crear la pertenencia");
+  }
+  return { ...values, id: created.id };
+}
+
+// Estados de membresía con los que se cambia de comités. Hoy coincide con `SIGN_IN_STATUSES`, pero
+// es otra regla: quién entra y quién cambia de comités pueden separarse.
+const COMMITTEE_STATUSES: readonly MembershipStatus[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
 
 /**
  * Deja las pertenencias de la persona en un término como dice la lista: cierra las que ya no figuran
- * (con sus cargos), actualiza transferencia y cargos en las que siguen y crea las nuevas. Exige una
- * membresía que no esté de baja; los activos necesitan entre `committees.min` y `committees.max` comités. Los cargos se validan y escriben en
- * `replaceRoles`, que traduce a T-452 el choque con un titular o una codirección que ya existe.
+ * (con sus cargos), actualiza transferencia y cargos en las que siguen y crea las nuevas.
  *
- * No toma el consultivo del ciclo de membresía: lo trae quien la llama. La Persona
- * 360 (`setCommitteeMembershipsAs`), el roster y la aprobación de un cambio de comité
- * (`getMyMembershipForUpdate`) llegan con `wallet-member:<persona>` tomado. La admisión no: llega con
- * la fila de `person` tomada y la membresía recién creada en su transacción, y pedirlo acá, después
- * de esa fila, sería el orden al revés del de la anonimización.
+ * No toma el consultivo del ciclo de membresía: lo trae quien la llama. La admisión no lo tiene: llega
+ * con la fila de `person` tomada, y pedirlo acá sería el orden al revés del de la anonimización.
  */
 export async function setCommitteeMemberships(
   ctx: CommandContext,
@@ -279,13 +299,27 @@ export async function setCommitteeMembershipsIfChanged(
 
 type WantedCommittees = Map<string, { transferredIn: boolean; roles: RoleAssignmentInput[] }>;
 
+function wantedCommittees(rows: CommitteeMembershipInput[]): WantedCommittees {
+  return new Map(
+    rows.map((row) => [
+      row.committeeId,
+      {
+        transferredIn: row.transferredIn ?? false,
+        roles: rolesFromInput(row.roleCode, row.roles),
+      },
+    ]),
+  );
+}
+
+function rolesKey(roles: RoleAssignmentInput[]): string {
+  return roles
+    .map((role) => `${role.roleCode}${role.coDirector ? "*" : ""}`)
+    .sort()
+    .join("+");
+}
+
 /** Si las pertenencias vivas son exactamente las pedidas: comités, transferencia y cargos. */
 function alreadyHolds(live: LiveCommitteePayload[], wanted: WantedCommittees): boolean {
-  const key = (roles: RoleAssignmentInput[]) =>
-    roles
-      .map((role) => `${role.roleCode}${role.coDirector ? "*" : ""}`)
-      .sort()
-      .join("+");
   return (
     live.length === wanted.size &&
     live.every((row) => {
@@ -293,10 +327,37 @@ function alreadyHolds(live: LiveCommitteePayload[], wanted: WantedCommittees): b
       return (
         target !== undefined &&
         target.transferredIn === row.transferredIn &&
-        key(target.roles) === key(row.roles)
+        rolesKey(target.roles) === rolesKey(row.roles)
       );
     })
   );
+}
+
+/** Los activos necesitan entre `committees.min` y `committees.max` comités. */
+async function assertCommitteeCount(size: number): Promise<void> {
+  const [min, max] = await Promise.all([
+    requireConfig("committees.min"),
+    requireConfig("committees.max"),
+  ]);
+  if (size < min || size > max) {
+    throw new DomainError(t("T-451", { min, max }), "committeeId");
+  }
+}
+
+/** Un comité desactivado no recibe pertenencias nuevas ni reabre una cerrada (ADR-073). */
+async function assertNoneInactive(tx: Tx, committeeIds: string[]): Promise<void> {
+  if (committeeIds.length === 0) {
+    return;
+  }
+  const [inactive] = await tx
+    .select({ name: committee.name })
+    .from(committee)
+    .where(and(inArray(committee.id, committeeIds), eq(committee.status, "INACTIVE")))
+    .orderBy(asc(committee.name))
+    .limit(1);
+  if (inactive) {
+    throw new DomainError(t("T-2618", { comité: inactive.name }), "committeeId");
+  }
 }
 
 async function writeCommitteeMemberships(
@@ -308,35 +369,22 @@ async function writeCommitteeMemberships(
   override: Override | undefined,
   mode: "ALWAYS" | "IF_CHANGED",
 ): Promise<void> {
-  const wanted: WantedCommittees = new Map();
-  for (const row of rows) {
-    wanted.set(row.committeeId, {
-      transferredIn: row.transferredIn ?? false,
-      roles: rolesFromInput(row.roleCode, row.roles),
-    });
-  }
-  // Solo quien tiene una membresía vigente cambia de comités. La fila se lee con el candado que la
-  // baja toma antes de cerrar pertenencias: quien llega segundo ve lo que el otro confirmó, y
-  // ninguno de los dos deja a alguien de baja con una pertenencia viva.
+  const wanted = wantedCommittees(rows);
+  // La fila se lee con el candado que la baja toma antes de cerrar pertenencias: quien llega segundo
+  // ve lo que el otro confirmó, y nadie de baja queda con una pertenencia viva.
   const [current] = await ctx.tx
     .select({ status: membership.status })
     .from(membership)
     .where(eq(membership.personId, personId))
     .for("update");
-  if (!current || !canHoldCommittees(current.status)) {
+  if (!current || !COMMITTEE_STATUSES.includes(current.status)) {
     throw new DomainError(t("T-3246"), "committeeId");
   }
   if (!(await getTerm(termId, ctx.tx))) {
     throw new DomainError(t("T-032"), "termId");
   }
   if (current.status === "ACTIVE") {
-    const [min, max] = await Promise.all([
-      requireConfig("committees.min"),
-      requireConfig("committees.max"),
-    ]);
-    if (wanted.size < min || wanted.size > max) {
-      throw new DomainError(t("T-451", { min, max }), "committeeId");
-    }
+    await assertCommitteeCount(wanted.size);
   }
   // Inhabilidades y topes (ADR-060): la lista es el conjunto final de cargos de comité.
   const wantedRoles: HeldRole[] = [];
@@ -356,26 +404,12 @@ async function writeCommitteeMemberships(
     .select()
     .from(committeeMembership)
     .where(and(eq(committeeMembership.personId, personId), eq(committeeMembership.termId, termId)));
-  // ADR-073: un comité desactivado no recibe pertenencias nuevas ni reabre una cerrada. Salir nunca
-  // se bloquea, así que lo que ya está vivo se puede conservar y cerrar.
-  const opening = [...wanted.keys()].filter((committeeId) => {
-    const row = existing.find((item) => item.committeeId === committeeId);
-    return !row || row.leftAt !== null;
-  });
-  if (opening.length > 0) {
-    const [inactive] = await ctx.tx
-      .select({ name: committee.name })
-      .from(committee)
-      .where(and(inArray(committee.id, opening), eq(committee.status, "INACTIVE")))
-      .orderBy(asc(committee.name))
-      .limit(1);
-    if (inactive) {
-      throw new DomainError(t("T-2618", { comité: inactive.name }), "committeeId");
-    }
-  }
+  const live = new Set(existing.filter((row) => row.leftAt === null).map((row) => row.committeeId));
+  await assertNoneInactive(
+    ctx.tx,
+    [...wanted.keys()].filter((committeeId) => !live.has(committeeId)),
+  );
   const before = await liveCommitteesPayload(ctx.tx, personId, termId);
-  // Con todo validado y la membresía tomada: quien pidió escribir solo si cambia, y ya las tiene, se
-  // va sin tocar nada.
   if (mode === "IF_CHANGED" && alreadyHolds(before, wanted)) {
     return;
   }
@@ -395,34 +429,20 @@ async function writeCommitteeMemberships(
       .update(committeeMembership)
       .set({ transferredIn: target.transferredIn, leftAt: null })
       .where(eq(committeeMembership.id, row.id));
-    await replaceRoles(
-      ctx.tx,
-      { id: row.id, personId, committeeId: row.committeeId, termId },
-      target.roles,
-      now,
-    );
-    wanted.delete(row.committeeId);
+    await replaceRoles(ctx.tx, row, target.roles, now);
   }
   for (const [committeeId, target] of wanted) {
-    const [created] = await ctx.tx
-      .insert(committeeMembership)
-      .values({
-        personId,
-        committeeId,
-        termId,
-        transferredIn: target.transferredIn,
-        joinedAt: now,
-      })
-      .returning({ id: committeeMembership.id });
-    if (!created) {
-      throw new Error("No se pudo crear la pertenencia");
+    if (existing.some((row) => row.committeeId === committeeId)) {
+      continue;
     }
-    await replaceRoles(
-      ctx.tx,
-      { id: created.id, personId, committeeId, termId },
-      target.roles,
-      now,
-    );
+    const created = await createCommitteeMembership(ctx.tx, {
+      personId,
+      committeeId,
+      termId,
+      transferredIn: target.transferredIn,
+      joinedAt: now,
+    });
+    await replaceRoles(ctx.tx, created, target.roles, now);
   }
   const after = await liveCommitteesPayload(ctx.tx, personId, termId);
   await ctx.audit({
@@ -432,14 +452,7 @@ async function writeCommitteeMemberships(
     before: { termId, committees: before },
     after: { termId, committees: after, effectiveAt: now.toISOString() },
   });
-  await ctx.emit(
-    eventOf(committeeMembershipChanged, {
-      actorId: ctx.actor.personId,
-      personId,
-      termId,
-      committees: after,
-    }),
-  );
+  await emitCommitteesChanged(ctx, personId, termId, after);
 }
 
 export interface CommitteeRoleRow {

@@ -5,11 +5,11 @@ import type { Executor } from "@/db/tx";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { committee, committeeMembership, committeeRole, committeeRoleAssignment } from "../schema";
+import { assignedRoleLabel, sameRole } from "./committee-direction-pure";
 
 // Cargos asignados de una pertenencia (ADR-058): una fila por cargo, titular o codirección, con
-// inicio y fin. `committee_membership.roleCode` conserva el cargo principal (el vivo de menor orden,
-// MIEMBRO si no hay ninguno) y se recalcula aquí en cada escritura, para que los lectores que solo
-// necesitan un cargo sigan funcionando mientras migran a la lista.
+// inicio y fin. `committee_membership.roleCode` guarda el cargo principal (el vivo de menor orden,
+// MIEMBRO si no hay ninguno) y se recalcula aquí en cada escritura.
 
 const MEMBER_ROLE = "MIEMBRO";
 
@@ -31,7 +31,7 @@ export interface LiveRole extends RoleAssignmentInput {
   sortOrder: number;
 }
 
-interface MembershipRef {
+export interface MembershipRef {
   id: string;
   personId: string;
   committeeId: string;
@@ -80,11 +80,10 @@ export async function listLiveRolesByMembership(
 /** Sin MIEMBRO (no es un cargo) y sin repetir código: el último gana. */
 export function normalizeRoles(roles: RoleAssignmentLike[]): RoleAssignmentInput[] {
   const byCode = new Map<string, RoleAssignmentInput>();
-  for (const role of roles) {
-    if (role.roleCode === MEMBER_ROLE) {
-      continue;
+  for (const { roleCode, coDirector = false } of roles) {
+    if (roleCode !== MEMBER_ROLE) {
+      byCode.set(roleCode, { roleCode, coDirector });
     }
-    byCode.set(role.roleCode, { roleCode: role.roleCode, coDirector: role.coDirector ?? false });
   }
   return [...byCode.values()];
 }
@@ -97,17 +96,71 @@ export function rolesFromInput(
   if (roles && roles.length > 0) {
     return normalizeRoles(roles);
   }
-  return roleCode && roleCode !== MEMBER_ROLE ? [{ roleCode, coDirector: false }] : [];
-}
-
-function sameRole(a: RoleAssignmentInput, b: RoleAssignmentInput): boolean {
-  return a.roleCode === b.roleCode && a.coDirector === b.coDirector;
+  return roleCode ? normalizeRoles([{ roleCode }]) : [];
 }
 
 interface RolesChange {
   changed: boolean;
   before: RoleAssignmentInput[];
   after: RoleAssignmentInput[];
+}
+
+type CatalogRole = Pick<
+  typeof committeeRole.$inferSelect,
+  "code" | "label" | "isLeadership" | "retired" | "replacedByCode"
+>;
+type RoleCatalog = Map<string, CatalogRole>;
+
+async function readRoleCatalog(exec: Executor): Promise<RoleCatalog> {
+  const rows = await exec
+    .select({
+      code: committeeRole.code,
+      label: committeeRole.label,
+      isLeadership: committeeRole.isLeadership,
+      retired: committeeRole.retired,
+      replacedByCode: committeeRole.replacedByCode,
+    })
+    .from(committeeRole);
+  return new Map(rows.map((row) => [row.code, row]));
+}
+
+function assertInCatalog(catalog: RoleCatalog, wanted: RoleAssignmentInput[]): void {
+  for (const role of wanted) {
+    const known = catalog.get(role.roleCode);
+    if (!known) {
+      throw new DomainError(tList("T-165")[6], "roleCode");
+    }
+    if (role.coDirector && !known.isLeadership) {
+      throw new DomainError(t("T-2169"), "roleCode");
+    }
+  }
+}
+
+/** Un cargo retirado no se abre nuevo; quien ya lo tiene lo conserva (ADR-060). */
+function assertNotRetired(
+  catalog: RoleCatalog,
+  toAdd: RoleAssignmentInput[],
+  current: RoleAssignmentInput[],
+): void {
+  for (const { roleCode } of toAdd) {
+    const known = catalog.get(roleCode);
+    if (known?.retired && !current.some((row) => row.roleCode === roleCode)) {
+      const replacement = known.replacedByCode ? catalog.get(known.replacedByCode) : undefined;
+      throw new DomainError(
+        replacement
+          ? t("T-2212", { cargo: known.label, nuevo: replacement.label })
+          : t("T-2214", { cargo: known.label }),
+        "roleCode",
+      );
+    }
+  }
+}
+
+function isRoleTaken(error: unknown): boolean {
+  return (
+    isUniqueViolation(error, "committee_role_assignment_titular_unique") ||
+    isUniqueViolation(error, "committee_role_assignment_codireccion_unique")
+  );
 }
 
 /**
@@ -122,26 +175,8 @@ export async function replaceRoles(
   now = new Date(),
 ): Promise<RolesChange> {
   const wanted = normalizeRoles(roles);
-  const catalog = await exec
-    .select({
-      code: committeeRole.code,
-      label: committeeRole.label,
-      isLeadership: committeeRole.isLeadership,
-      retired: committeeRole.retired,
-      replacedByCode: committeeRole.replacedByCode,
-    })
-    .from(committeeRole);
-  const byCode = new Map(catalog.map((row) => [row.code, row]));
-  const errors = tList("T-165");
-  for (const role of wanted) {
-    const known = byCode.get(role.roleCode);
-    if (!known) {
-      throw new DomainError(errors[6], "roleCode");
-    }
-    if (role.coDirector && !known.isLeadership) {
-      throw new DomainError(t("T-2169"), "roleCode");
-    }
-  }
+  const catalog = await readRoleCatalog(exec);
+  assertInCatalog(catalog, wanted);
   const current = await exec
     .select({
       id: committeeRoleAssignment.id,
@@ -158,19 +193,7 @@ export async function replaceRoles(
   const before = current.map(({ roleCode, coDirector }) => ({ roleCode, coDirector }));
   const toEnd = current.filter((row) => !wanted.some((role) => sameRole(role, row)));
   const toAdd = wanted.filter((role) => !current.some((row) => sameRole(role, row)));
-  // Un cargo retirado no se abre nuevo; quien ya lo tiene lo conserva (ADR-060).
-  for (const role of toAdd) {
-    const known = byCode.get(role.roleCode);
-    if (known?.retired && !current.some((row) => row.roleCode === role.roleCode)) {
-      const replacement = known.replacedByCode ? byCode.get(known.replacedByCode) : undefined;
-      throw new DomainError(
-        replacement
-          ? t("T-2212", { cargo: known.label, nuevo: replacement.label })
-          : t("T-2214", { cargo: known.label }),
-        "roleCode",
-      );
-    }
-  }
+  assertNotRetired(catalog, toAdd, current);
   if (toEnd.length === 0 && toAdd.length === 0) {
     return { changed: false, before, after: before };
   }
@@ -205,20 +228,14 @@ export async function replaceRoles(
         startedAt: now,
       });
     } catch (error) {
-      if (
-        isUniqueViolation(error, "committee_role_assignment_titular_unique") ||
-        isUniqueViolation(error, "committee_role_assignment_codireccion_unique")
-      ) {
-        const label = byCode.get(role.roleCode)?.label ?? role.roleCode;
-        throw new DomainError(
-          t("T-452", {
-            comité: ref?.name ?? "",
-            cargo: role.coDirector ? t("T-2144", { cargo: label }) : label,
-          }),
-          "roleCode",
-        );
+      if (!isRoleTaken(error)) {
+        throw error;
       }
-      throw error;
+      const label = catalog.get(role.roleCode)?.label ?? role.roleCode;
+      throw new DomainError(
+        t("T-452", { comité: ref?.name ?? "", cargo: assignedRoleLabel(label, role.coDirector) }),
+        "roleCode",
+      );
     }
   }
   await syncPrincipalRole(exec, membership.id);
@@ -261,7 +278,7 @@ export async function endRolesForPerson(
 }
 
 /** Recalcula el cargo principal de la pertenencia: el vivo de menor orden, o MIEMBRO. */
-async function syncPrincipalRole(exec: Executor, membershipId: string): Promise<string> {
+async function syncPrincipalRole(exec: Executor, membershipId: string): Promise<void> {
   const [first] = await exec
     .select({ roleCode: committeeRoleAssignment.roleCode })
     .from(committeeRoleAssignment)
@@ -274,10 +291,8 @@ async function syncPrincipalRole(exec: Executor, membershipId: string): Promise<
     )
     .orderBy(asc(committeeRole.sortOrder), asc(committeeRole.label))
     .limit(1);
-  const roleCode = first?.roleCode ?? MEMBER_ROLE;
   await exec
     .update(committeeMembership)
-    .set({ roleCode })
+    .set({ roleCode: first?.roleCode ?? MEMBER_ROLE })
     .where(eq(committeeMembership.id, membershipId));
-  return roleCode;
 }
