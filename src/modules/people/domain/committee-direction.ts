@@ -68,7 +68,7 @@ export interface RosterScope {
 
 export interface RosterActorContext {
   isAdmin: boolean;
-  /** Líder técnico del comité (`COMMITTEE_LEADER`): todas las capacidades sin depender del roster. */
+  /** ADMIN o líder técnico del comité (`COMMITTEE_LEADER`): todas las capacidades sin depender del roster. */
   allCapabilities: boolean;
 }
 
@@ -77,7 +77,7 @@ async function capabilitiesOn(
   scope: RosterScope,
   actor: RosterActorContext,
 ): Promise<Set<string>> {
-  if (actor.isAdmin || actor.allCapabilities) {
+  if (actor.allCapabilities) {
     return new Set(COMMITTEE_CAPABILITIES);
   }
   if (!ctx.actor.personId) {
