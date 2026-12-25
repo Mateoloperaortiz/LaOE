@@ -1,7 +1,3 @@
-import { getDb } from "@/db/client";
-import { enqueueEvent } from "@/db/tx";
-import { NOTIFICATION_MAX_RECIPIENTS, notificationRequested } from "@/domain-events/comms";
-import { eventOf } from "@/domain-events/define";
 import { getEnv } from "@/env";
 import { listActiveMemberRefs, listCommitteesByIds, listTermRoster } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
@@ -9,6 +5,7 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { splitTitleBody } from "@/shared/copy/render";
 import { formatDate, formatTime } from "@/shared/lib/dates";
+import { enqueueInBatches } from "./notification-batches";
 import { listOccasionsForTerm, type OccasionRow } from "./occasions";
 import { type DueReminder, reminderSlots } from "./reminders-pure";
 
@@ -98,33 +95,24 @@ export async function runReminders(now = new Date()): Promise<RemindersResult> {
     if (!occasion) {
       continue;
     }
-    const recipients = audienceFor(occasion, audience);
     const { title, body } = splitTitleBody(
       textFor(item, occasion, committeeNames.get(occasion.committeeId ?? "") ?? ""),
     );
     const dedupeKey = `reminder:${item.slot}:${occasion.id}`;
-    for (let start = 0; start < recipients.length; start += NOTIFICATION_MAX_RECIPIENTS) {
-      const chunk = recipients.slice(start, start + NOTIFICATION_MAX_RECIPIENTS);
-      await enqueueEvent(
-        getDb(),
-        eventOf(
-          notificationRequested,
-          {
-            kind: "REMINDER",
-            recipients: chunk.map((personId) => ({ personId })),
-            title,
-            body,
-            url: `/a/${occasion.publicId}`,
-            tag: `occasion-${occasion.id}`,
-            dedupeKey,
-            // Si la cola se atrasa, comms no avisa de algo que ya arrancó (ADR-122).
-            expiresAt: occasion.startsAt.toISOString(),
-          },
-          { dedupeKey: `${dedupeKey}:${start / NOTIFICATION_MAX_RECIPIENTS}` },
-        ),
-      );
-      enqueued += 1;
-    }
+    enqueued += await enqueueInBatches(
+      audienceFor(occasion, audience),
+      {
+        kind: "REMINDER",
+        title,
+        body,
+        url: `/a/${occasion.publicId}`,
+        tag: `occasion-${occasion.id}`,
+        dedupeKey,
+        // Si la cola se atrasa, comms no avisa de algo que ya arrancó (ADR-122).
+        expiresAt: occasion.startsAt.toISOString(),
+      },
+      dedupeKey,
+    );
   }
   return { due: due.length, enqueued };
 }

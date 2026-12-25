@@ -25,13 +25,12 @@ import {
   submitTrivia,
 } from "./challenge-participation";
 import {
-  activeCampaignFor,
+  boostsFor,
   type ChallengeInput,
   cancelChallenge,
   createChallenge,
   duplicateChallenge,
   findChallenge,
-  findTargetedBooster,
   publishChallenge,
   updateChallenge,
 } from "./challenges";
@@ -44,6 +43,7 @@ import {
 import { loadGamificationSettings, resolveMemberContext } from "./member-context";
 import { getOccasion } from "./occasions";
 import { resumeReconciliation, startReconciliation } from "./reconciliation";
+import type { RewardBoosts } from "./rewards";
 
 // Comandos de la gamificación (ADR-012): el término, la membresía y los objetos ya subidos se
 // resuelven antes de abrir la transacción; el booster apuntado y la campaña vigente se leen
@@ -86,13 +86,12 @@ export function publishChallengeAs(actor: Actor & { personId: string }, id: stri
   return runCommand(actor, (ctx) => publishChallenge(ctx, id));
 }
 
-export async function cancelChallengeAs(
+export function cancelChallengeAs(
   actor: Actor & { personId: string },
   id: string,
   reason: string,
 ): Promise<{ released: number; granted: number }> {
-  const settings = await loadGamificationSettings();
-  return runCommand(actor, (ctx) => cancelChallenge(ctx, id, reason, { caps: settings.caps }));
+  return runCommand(actor, (ctx) => cancelChallenge(ctx, id, reason));
 }
 
 export function duplicateChallengeAs(
@@ -102,17 +101,16 @@ export function duplicateChallengeAs(
   return runCommand(actor, (ctx) => duplicateChallenge(ctx, id));
 }
 
-/** El booster apuntado al reto y la campaña vigente, leídos con la transacción de la entrega. */
-async function boostsFor(
+/** Lo apuntado al reto que se entrega, leído con la transacción de la entrega. */
+async function challengeBoosts(
   tx: Tx,
   row: Awaited<ReturnType<typeof findChallenge>>,
   personId: string,
   now: Date,
-) {
-  if (!row) return { booster: null, campaign: null };
-  const target = { challengeId: row.id };
-  const booster = await findTargetedBooster(tx, personId, target, now);
-  return { booster, campaign: await activeCampaignFor(tx, target, now) };
+): Promise<RewardBoosts> {
+  return row
+    ? boostsFor(tx, personId, { challengeId: row.id }, now)
+    : { booster: null, campaign: null };
 }
 
 interface TriviaSubmitInput {
@@ -131,7 +129,7 @@ export async function submitTriviaAs(
   const member = row ? await resolveMemberContext(actor.personId, row.termId) : null;
   return runCommand(actor, async (ctx) => {
     const now = input.now ?? new Date();
-    const boosts = await boostsFor(ctx.tx, row, actor.personId, now);
+    const boosts = await challengeBoosts(ctx.tx, row, actor.personId, now);
     return submitTrivia(
       ctx,
       { ...input, personId: actor.personId, now },
@@ -176,7 +174,7 @@ export async function submitEvidenceAs(
       throw error;
     }
     const now = input.now ?? new Date();
-    const boosts = await boostsFor(ctx.tx, row, actor.personId, now);
+    const boosts = await challengeBoosts(ctx.tx, row, actor.personId, now);
     return submitEvidence(
       ctx,
       { ...input, personId: actor.personId, files, now },
@@ -202,12 +200,11 @@ interface ReviewInput {
   now?: Date | undefined;
 }
 
-export async function reviewParticipationAs(
+export function reviewParticipationAs(
   actor: Actor & { personId: string },
   input: ReviewInput,
 ): Promise<void> {
-  const settings = await loadGamificationSettings();
-  return runCommand(actor, (ctx) => reviewParticipation(ctx, input, { settings }));
+  return runCommand(actor, (ctx) => reviewParticipation(ctx, input));
 }
 
 export function annulParticipationAs(

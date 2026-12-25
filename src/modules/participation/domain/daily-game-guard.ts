@@ -3,9 +3,9 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import type { Actor, CommandContext, Executor } from "@/db/tx";
 import { getMembershipRef } from "@/modules/people";
-import { findTermContaining, getTerm, lockOpenTermPoints } from "@/modules/terms";
-import { DomainError } from "@/shared/lib/errors";
+import { findTermContaining } from "@/modules/terms";
 import type { colorRun, game2048Run, sudokuRun } from "../schema";
+import { lockTermIfOpen } from "./batch-lock";
 import { dayKeyFor } from "./gamification-pure";
 
 // La guardia de la partida diaria (ADR-119): el día, el término, los candados, la elegibilidad y el
@@ -115,22 +115,6 @@ export async function hasCreditedRun(
   return credited !== undefined;
 }
 
-/**
- * Toma el término compartido (ADR-041) y dice si sus puntos siguen abiertos. Mantiene el `FOR
- * SHARE` aun cuando el semestre ya cerró, para poder reconocer reintentos.
- */
-async function lockTerm(ctx: CommandContext, termId: string): Promise<boolean> {
-  try {
-    await lockOpenTermPoints(ctx.tx, termId);
-    return true;
-  } catch (error) {
-    if (error instanceof DomainError && (await getTerm(termId, ctx.tx))?.pointsClosedAt) {
-      return false;
-    }
-    throw error;
-  }
-}
-
 async function lockOwn(ctx: CommandContext, key: string, subject: string): Promise<void> {
   await ctx.tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`${key}:${subject}`}, 0))`,
@@ -161,7 +145,7 @@ export async function startDailyGame(
   if (!current) {
     return { ok: false, reason: "NO_TERM" };
   }
-  const open = await lockTerm(ctx, current.id);
+  const open = await lockTermIfOpen(ctx.tx, current.id);
   await lockOwn(ctx, rules.lock.key, rules.lock.per === "DAY" ? day : personId);
   const now = clock();
   if (dayKeyFor(now) !== day || (expectedDay !== null && expectedDay !== day)) {
@@ -185,7 +169,7 @@ export async function lockDailyGame(
   rules: DailyGameRules,
   input: { personId: string; termId: string },
 ): Promise<boolean> {
-  const open = await lockTerm(ctx, input.termId);
+  const open = await lockTermIfOpen(ctx.tx, input.termId);
   if (rules.lock.per === "PERSON") {
     await lockOwn(ctx, rules.lock.key, input.personId);
   }

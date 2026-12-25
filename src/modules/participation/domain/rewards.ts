@@ -8,6 +8,7 @@ import { lockOpenTermPoints } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import type {
+  BoosterKind,
   CampaignPercent,
   PersonalPercent,
   RewardBreakdown,
@@ -16,7 +17,7 @@ import type {
 } from "../gamification-types";
 import { boosterItem, challenge, challengeParticipation, reward, rewardStatus } from "../schema";
 import { lockPersonRewards } from "./batch-lock";
-import { computeReward, dayKeyFor, weekKeyFor } from "./gamification-pure";
+import { boosterPercent, computeReward, dayKeyFor, weekKeyFor } from "./gamification-pure";
 import { creditReward, reverseRewardCredits } from "./ledger";
 
 // Premios de la gamificación (ADR-067): reservar calcula contra el cupo sin tocar el libro,
@@ -48,6 +49,37 @@ export interface ReserveRewardInput {
   campaignId?: string | null;
   campaignPercent: 0 | CampaignPercent;
   now?: Date | undefined;
+}
+
+/** El booster propio y la campaña que apuntan a lo que se premia. */
+export interface RewardBoosts {
+  booster: { id: string; kind: BoosterKind } | null;
+  campaign: { id: string; percent: CampaignPercent } | null;
+}
+
+/** Los dos aportes como los pide la reserva. */
+export function boostValues({ booster, campaign }: RewardBoosts) {
+  return {
+    boosterItemId: booster?.id ?? null,
+    personalPercent: booster ? boosterPercent(booster.kind) : 0,
+    campaignId: campaign?.id ?? null,
+    campaignPercent: campaign?.percent ?? 0,
+  } as const;
+}
+
+interface ExtraPercents {
+  personalPercent: number;
+  campaignPercent: number;
+}
+
+/** El booster y la campaña se suman hasta el doble de la base. */
+export function extraPercent({ personalPercent, campaignPercent }: ExtraPercents): number {
+  return Math.min(personalPercent + campaignPercent, 100);
+}
+
+/** El motivo del extra en el libro: su porcentaje y el título del reto o de la ocasión. */
+export function extraReason(percents: ExtraPercents, origen: string): string {
+  return t("T-2470", { porcentaje: extraPercent(percents), origen });
 }
 
 /** Puntos extra ya comprometidos en el día y la semana de la reserva: RESERVED + GRANTED + REVERSED. */

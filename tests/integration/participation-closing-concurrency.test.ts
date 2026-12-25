@@ -13,7 +13,6 @@ import {
   openOccasionAs,
 } from "@/modules/participation/domain/commands";
 import { adjustPoints, balanceFor } from "@/modules/participation/domain/ledger";
-import { loadGamificationSettings } from "@/modules/participation/domain/member-context";
 import { openOccasion } from "@/modules/participation/domain/occasions";
 import {
   challengeParticipation,
@@ -242,9 +241,8 @@ describe("cierre transaccional de participación", () => {
       .set({ rewardId })
       .where(eq(challengeParticipation.id, participationId));
 
-    const settings = await loadGamificationSettings();
     const held = await holdCommand({ personId: reviewer, ip: null }, (ctx) =>
-      reviewParticipation(ctx, { participationId, decision: "APPROVE" }, { settings }),
+      reviewParticipation(ctx, { participationId, decision: "APPROVE" }),
     );
     const { during, after } = await heldThenSettled(held, () =>
       closeTermPointsAs({ personId: reviewer, ip: null }, termId),

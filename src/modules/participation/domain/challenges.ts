@@ -33,8 +33,7 @@ import {
 } from "../schema";
 import { audienceIncludes, challengeState, memberChallengeStatus } from "./gamification-pure";
 import { resolveMemberContext } from "./member-context";
-import type { RewardRow } from "./rewards";
-import { releaseReward } from "./rewards";
+import { extraPercent, type RewardBoosts, type RewardRow, releaseReward } from "./rewards";
 
 // Retos relámpago (ADR-067): el editor del admin escribe borradores; publicar congela formato,
 // público, premio, umbral, preguntas y ocasión. Las lecturas del miembro son proyecciones
@@ -332,10 +331,8 @@ export async function cancelChallenge(
   ctx: CommandContext,
   id: string,
   reason: string,
-  context: { caps: { daily: number; weekly: number } },
   now = new Date(),
 ): Promise<{ released: number; granted: number }> {
-  void context;
   const row = await lockChallenge(ctx, id);
   if (row.status === "CANCELLED") {
     throw new DomainError(t("T-676", { estado: tList("T-2511")[4] }));
@@ -664,6 +661,19 @@ export async function activeCampaignFor(
   return best;
 }
 
+/** El booster y la campaña del objetivo. En serie: la conexión de una transacción es una sola. */
+export async function boostsFor(
+  exec: Executor,
+  personId: string,
+  target: BoostTarget,
+  now: Date,
+): Promise<RewardBoosts> {
+  return {
+    booster: await findTargetedBooster(exec, personId, target, now),
+    campaign: await activeCampaignFor(exec, target, now),
+  };
+}
+
 // Lecturas del miembro: proyecciones explícitas; correctIndex solo cuando el reto cerró.
 
 export interface MemberChallengeCard {
@@ -745,9 +755,7 @@ type MemberReadRow = Awaited<ReturnType<typeof memberSelect>>[number];
 
 /** El premio guardado en su forma de entrega, para el replay idempotente y el detalle del reto. */
 export function breakdownOf(row: RewardRow): RewardBreakdown {
-  const extraRequested = Math.floor(
-    (row.basePoints * Math.min(row.personalPercent + row.campaignPercent, 100)) / 100,
-  );
+  const extraRequested = Math.floor((row.basePoints * extraPercent(row)) / 100);
   return {
     base: row.basePoints,
     personalPercent: row.personalPercent as RewardBreakdown["personalPercent"],

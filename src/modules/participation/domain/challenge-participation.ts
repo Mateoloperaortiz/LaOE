@@ -9,16 +9,9 @@ import {
   challengeRejected,
   evidenceProcess,
 } from "@/domain-events/participation";
-import { lockOpenTermPoints } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import type {
-  BoosterKind,
-  CampaignPercent,
-  ParticipationStatus,
-  RewardBreakdown,
-  SubmitDenial,
-} from "../gamification-types";
+import type { ParticipationStatus, RewardBreakdown, SubmitDenial } from "../gamification-types";
 import {
   challenge,
   challengeEvidenceFile,
@@ -28,22 +21,25 @@ import {
   type checkIn,
   reward,
 } from "../schema";
+import { lockTermIfOpen } from "./batch-lock";
 import {
   type AdminParticipantRow,
-  activeCampaignFor,
+  boostsFor,
   breakdownOf,
   type ChallengeRow,
-  findTargetedBooster,
   listParticipantRows,
   type ParticipationRow,
 } from "./challenges";
-import { audienceIncludes, boosterPercent, challengeState, gradeTrivia } from "./gamification-pure";
+import { audienceIncludes, challengeState, gradeTrivia } from "./gamification-pure";
 import type { GamificationSettings, MemberContext } from "./member-context";
 import { resolveMemberContext } from "./member-context";
 import type { OccasionRow } from "./occasions";
 import {
+  boostValues,
+  extraReason,
   grantReward,
   type ReserveRewardInput,
+  type RewardBoosts,
   type RewardRow,
   releaseReward,
   rereserveReward,
@@ -72,12 +68,6 @@ export type SubmitResult =
     }
   | { ok: false; reason: SubmitDenial };
 
-/** Lo apuntado al reto. */
-interface RewardBoosts {
-  booster: { id: string; kind: BoosterKind } | null;
-  campaign: { id: string; percent: CampaignPercent } | null;
-}
-
 /** Lo que el wrapper resuelve antes de la transacción: contexto del miembro, bandera y premios. */
 interface SubmitContext extends RewardBoosts {
   member: MemberContext | null;
@@ -92,18 +82,6 @@ export class ChallengeAlreadySubmitted extends Error {
   constructor() {
     super("participación repetida");
     this.name = "ChallengeAlreadySubmitted";
-  }
-}
-
-async function lockTerm(ctx: CommandContext, termId: string): Promise<boolean> {
-  try {
-    await lockOpenTermPoints(ctx.tx, termId);
-    return true;
-  } catch (error) {
-    if (error instanceof DomainError && error.message === t("T-629")) {
-      return false;
-    }
-    throw error;
   }
 }
 
@@ -148,21 +126,15 @@ async function rewardOf(ctx: CommandContext, rewardId: string | null): Promise<R
 
 function rewardReasons(
   row: ChallengeRow,
-  percents: { personalPercent: number; campaignPercent: number },
+  percents: Parameters<typeof extraReason>[0],
 ): { base: string; extra: string } {
-  return {
-    base: t("T-2469", { reto: row.title }),
-    extra: t("T-2470", {
-      porcentaje: Math.min(percents.personalPercent + percents.campaignPercent, 100),
-      origen: row.title,
-    }),
-  };
+  return { base: t("T-2469", { reto: row.title }), extra: extraReason(percents, row.title) };
 }
 
 function rewardInput(
   row: ChallengeRow,
   participation: ParticipationRow,
-  { booster, campaign }: RewardBoosts,
+  boosts: RewardBoosts,
   now: Date,
 ): ReserveRewardInput {
   return {
@@ -171,11 +143,8 @@ function rewardInput(
     source: "CHALLENGE",
     participationId: participation.id,
     base: row.basePoints,
-    boosterItemId: booster?.id ?? null,
     expectedTarget: { challengeId: row.id },
-    personalPercent: booster ? boosterPercent(booster.kind) : 0,
-    campaignId: campaign?.id ?? null,
-    campaignPercent: campaign?.percent ?? 0,
+    ...boostValues(boosts),
     now,
   };
 }
@@ -279,7 +248,7 @@ async function submissionGate(
   if (!row || row.status !== "PUBLISHED") {
     return { ok: false, reason: "NOT_FOUND" };
   }
-  if (!(await lockTerm(ctx, row.termId))) {
+  if (!(await lockTermIfOpen(ctx.tx, row.termId))) {
     return { ok: false, reason: "TERM_CLOSED" };
   }
   const now = input.now ?? new Date();
@@ -660,11 +629,7 @@ async function challengeBoosts(
   ctx: CommandContext,
   { row, checkIn, now }: PresentialEntry,
 ): Promise<RewardBoosts> {
-  const target = { challengeId: row.id };
-  return {
-    booster: await findTargetedBooster(ctx.tx, checkIn.personId, target, now),
-    campaign: await activeCampaignFor(ctx.tx, target, now),
-  };
+  return boostsFor(ctx.tx, checkIn.personId, { challengeId: row.id }, now);
 }
 
 async function insertFromCheckIn(
@@ -824,7 +789,6 @@ export async function reviewParticipation(
     reason?: string | null | undefined;
     now?: Date | undefined;
   },
-  _context: { settings: GamificationSettings },
 ): Promise<void> {
   const now = input.now ?? new Date();
   const participation = await lockForDecision(ctx, input.participationId, "PENDING");
