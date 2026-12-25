@@ -77,7 +77,7 @@ function assertOpen(budget: Budget) {
 }
 
 /** El aval debe estar aprobado y ser del comité del presupuesto (Regl. art. 36 par. 1). */
-async function approvedApproval(ctx: CommandContext, approvalId: string, budget: Budget) {
+async function approvedEventApproval(ctx: CommandContext, approvalId: string, budget: Budget) {
   const [row] = await ctx.tx
     .select()
     .from(eventApproval)
@@ -207,7 +207,9 @@ export async function validatePurchase(
     throw new DomainError(t("T-032"), "lineId");
   }
   assertAvailable(budget, line, input.amount, movements);
-  const event = input.approvalId ? await approvedApproval(ctx, input.approvalId, budget) : null;
+  const event = input.approvalId
+    ? await approvedEventApproval(ctx, input.approvalId, budget)
+    : null;
   if (event && (!event.decidedAt || todayKey(event.decidedAt) > on)) {
     throw new DomainError(t("T-2330"), "approvalId");
   }
@@ -244,9 +246,9 @@ export async function validateTransfer(
   if (!input.approvalId) {
     throw new DomainError(t("T-2294"), "approvalId");
   }
-  const approval = await approvedApproval(ctx, input.approvalId, budget);
-  if (approval.eventOn <= todayKey(now)) {
-    throw new DomainError(t("T-2295", { fecha: formatDay(approval.eventOn) }), "approvalId");
+  const event = await approvedEventApproval(ctx, input.approvalId, budget);
+  if (event.eventOn <= todayKey(now)) {
+    throw new DomainError(t("T-2295", { fecha: formatDay(event.eventOn) }), "approvalId");
   }
   return {
     budget,
@@ -258,9 +260,9 @@ export async function validateTransfer(
       toName: to.name,
       amount: input.amount,
       reason: input.reason,
-      approvalId: approval.id,
-      eventTitle: approval.title,
-      eventOn: approval.eventOn,
+      approvalId: event.id,
+      eventTitle: event.title,
+      eventOn: event.eventOn,
     },
   };
 }
