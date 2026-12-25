@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type PublicTeam, publicTeamSchema } from "./public-team-pure";
+import { DAYS } from "./schedule-pure";
 import { type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
 
 // El recorrido de un equipo (ADR-097), sin I/O: una parada por rotación en la que juega, con la base,
@@ -9,7 +10,7 @@ import { type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
 export const ROUTE_VERSION = 1;
 
 export const routeStopSchema = z.object({
-  day: z.union([z.literal(1), z.literal(2)]),
+  day: z.literal(DAYS),
   rotation: z.number().int(),
   status: z.enum(["PENDING", "ACTIVE", "CLOSED"]),
   base: z.object({

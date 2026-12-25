@@ -8,6 +8,8 @@ import {
   createExtraAs,
   createMarketAs,
   createTeamAs,
+  DAYS,
+  type Day,
   deliverPowerGrantsAs,
   formatTeamCode,
   generateDayScheduleAs,
@@ -85,7 +87,7 @@ const captainsSheet = () =>
 async function createDayBases(
   actor: CompetitionActor,
   competitionId: string,
-  day: 1 | 2,
+  day: Day,
 ): Promise<string[]> {
   const baseIds: string[] = [];
   for (let orderIndex = 0; orderIndex < 15; orderIndex++) {
@@ -155,7 +157,7 @@ export async function buildTheGamesRehearsal(
   if (input.operatorId) {
     await assignStaffAs(actor, id, { personId: input.operatorId, role: "OPERATOR" });
   }
-  for (const day of [1, 2] as const) {
+  for (const day of DAYS) {
     const personId = input.judgeIds?.[day - 1];
     const baseId = bases[day][0];
     if (personId && baseId) await assignStaffAs(actor, id, { personId, role: "JUDGE", baseId });

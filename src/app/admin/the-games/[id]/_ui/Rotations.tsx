@@ -1,6 +1,8 @@
 import { SelectField } from "@/app/admin/_kit/fields";
 import {
   type BaseRow,
+  DAYS,
+  type Day,
   type MatchupView,
   type RotationSummary,
   type RotationView,
@@ -27,7 +29,7 @@ import {
 
 // Calendario y rotaciones (ADR-089): la rotación en juego, las dos jornadas y los problemas del cruce.
 
-function importLabels(day: 1 | 2) {
+function importLabels(day: Day) {
   const [sheet, minutes] = tList("T-2904");
   return {
     title: t("T-2902", { dia: day }),
@@ -96,7 +98,7 @@ function EmptyDay({
   baseCount,
 }: {
   context: PanelContext;
-  day: 1 | 2;
+  day: Day;
   baseCount: number;
 }) {
   const [rotationsLabel, minutesLabel] = tList("T-2832");
@@ -150,7 +152,7 @@ function DayRotations({
   canStart,
 }: {
   context: PanelContext;
-  day: 1 | 2;
+  day: Day;
   rotations: RotationSummary[];
   canStart: boolean;
 }) {
@@ -302,7 +304,7 @@ export function Rotations({
         <Submit variant="primario">{tList("T-2835")[3]}</Submit>
       </OperationForm>
 
-      {([1, 2] as const).map((day) => {
+      {DAYS.map((day) => {
         const dayRotations = rotations.filter((rotation) => rotation.day === day);
         return (
           <div key={day} className="flex flex-col gap-3">

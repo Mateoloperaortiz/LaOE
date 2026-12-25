@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./public-team-pure";
+import { DAYS } from "./schedule-pure";
 import type { BaseKind, Outcome } from "./scoring-pure";
 
 // La vitrina pública de The Games (ADR-090): lo que lee dias.oeeafit.com. JSON versionado, sin datos
@@ -19,7 +20,7 @@ const standingRowSchema = publicTeamSchema.extend({
 });
 
 const rotationSchema = z.object({
-  day: z.union([z.literal(1), z.literal(2)]),
+  day: z.literal(DAYS),
   number: z.number().int(),
   status: z.enum(["PENDING", "ACTIVE", "CLOSED"]),
   plannedSeconds: z.number().int(),

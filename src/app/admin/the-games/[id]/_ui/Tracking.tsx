@@ -1,4 +1,9 @@
-import type { BaseState, RecordingTracker, TrackerBase } from "@/modules/competition";
+import {
+  type BaseState,
+  DAYS,
+  type RecordingTracker,
+  type TrackerBase,
+} from "@/modules/competition";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
@@ -147,7 +152,7 @@ export function Tracking({ tracker }: { tracker: RecordingTracker }) {
         <h3 className="text-titulo-md">{t("T-3190")}</h3>
         <ViewLinks
           label={t("T-3190")}
-          views={([1, 2] as const).map((day) => ({
+          views={DAYS.map((day) => ({
             href: `?area=seguimiento&jornada=${day}`,
             label: t("T-2825", { dia: day }),
             current: day === tracker.day,

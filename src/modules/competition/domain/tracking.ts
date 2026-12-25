@@ -65,7 +65,7 @@ export interface RecordingTracker {
 
 async function readTrackerRows(competitionId: string) {
   const db = getDb();
-  const [rotationRows, bases, judges, graders, teams] = await Promise.all([
+  const [rotations, bases, judges, graders, teams] = await Promise.all([
     db
       .select({
         id: competitionRotation.id,
@@ -113,7 +113,6 @@ async function readTrackerRows(competitionId: string) {
       .from(competitionTeam)
       .where(eq(competitionTeam.competitionId, competitionId)),
   ]);
-  const rotations = rotationRows.map((row) => ({ ...row, day: row.day as Day }));
   const started = rotations.filter((rotation) => rotation.status !== "PENDING");
   const matchups = started.length
     ? await db
@@ -175,7 +174,6 @@ async function trackerBases({
       row.id,
       {
         ...row,
-        day: row.day as Day,
         judges: judgeNames.get(row.id) ?? [],
         graders: graderNames.get(row.id) ?? [],
       },
@@ -298,7 +296,7 @@ export async function listJudgeDebts(
   baseIds: string[],
 ): Promise<Array<{ matchupId: string; day: Day; number: number; baseName: string }>> {
   if (baseIds.length === 0) return [];
-  const rows = await getDb()
+  return getDb()
     .select({
       matchupId: competitionMatchup.id,
       day: competitionRotation.day,
@@ -323,5 +321,4 @@ export async function listJudgeDebts(
       ),
     )
     .orderBy(asc(competitionRotation.day), asc(competitionRotation.number));
-  return rows.map((row) => ({ ...row, day: row.day as Day }));
 }

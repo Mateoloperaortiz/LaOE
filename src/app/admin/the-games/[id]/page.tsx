@@ -6,6 +6,7 @@ import {
   COMPETITION_STATUSES,
   type CompetitionRow,
   creditBalances,
+  DAYS,
   getLiveRotations,
   getRecordingTracker,
   getRotation,
@@ -218,7 +219,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
   poderes: async ({ id, context }) => <Powers context={context} board={await listPowerBoard(id)} />,
   seguimiento: async ({ id, search }) => {
     const requestedDay = single(search.jornada);
-    const day = ([1, 2] as const).find((value) => String(value) === requestedDay) ?? null;
+    const day = DAYS.find((value) => String(value) === requestedDay) ?? null;
     return (
       <>
         <AutoRefresh intervalMs={15_000} />

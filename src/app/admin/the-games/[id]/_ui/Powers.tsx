@@ -1,5 +1,6 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import {
+  DAYS,
   dayName,
   POWER_EFFECTS,
   POWER_RULES,
@@ -76,7 +77,7 @@ function TeamGrants({ context, team }: { context: PanelContext; team: PowerBoard
           {team.complete ? completeLabel : incompleteLabel} · {team.dayOne}/{team.dayTwo}
         </span>
       </td>
-      {([1, 2] as const).map((day) => (
+      {DAYS.map((day) => (
         <td key={day} data-label={columns[day]} className="py-2">
           <ul className="flex flex-col gap-2">
             {team.grants
@@ -109,7 +110,7 @@ function Distribution({ context, teams }: { context: PanelContext; teams: PowerB
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        {([1, 2] as const).map((day) => (
+        {DAYS.map((day) => (
           <OperationForm
             key={day}
             context={context}

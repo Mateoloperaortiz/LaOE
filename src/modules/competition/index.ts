@@ -89,6 +89,7 @@ export { type RouteStop, type TeamRoute, teamRouteSchema } from "./domain/route-
 export { RUBRIC_MAX_SCORE, RUBRIC_MIN_SCORE, type RubricLevel } from "./domain/rubric-pure";
 export type { ImportDayResult } from "./domain/schedule-import";
 export {
+  DAYS,
   type Day,
   pairCountKey,
   pairCounts,

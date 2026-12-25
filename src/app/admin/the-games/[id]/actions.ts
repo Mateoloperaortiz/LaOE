@@ -9,6 +9,7 @@ import { formChecked, formOptional, formRaw, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import {
   type CompetitionActor,
+  type Day,
   dayName,
   declarePowerAs,
   formatTeamCode,
@@ -265,7 +266,7 @@ export async function importPowersAction(
 /** La revisión del personal como la muestra la pantalla: cada base con sus cuatro funciones. */
 function staffPreviewState(
   result: Awaited<ReturnType<typeof importStaffSheetAs>>,
-  day: 1 | 2,
+  day: Day,
 ): StaffPreviewState | null {
   const { preview, summary } = result;
   if (!preview) return null;

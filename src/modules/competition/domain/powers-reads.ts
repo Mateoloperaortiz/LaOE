@@ -136,7 +136,7 @@ function declaredPowers(
 
 /** Los poderes de los enfrentamientos de una rotación que ve un líder. */
 export async function judgePowers(
-  rotation: { id: string; day: number },
+  rotation: { id: string; day: Day },
   matchups: readonly PoweredMatchup[],
 ): Promise<Map<string, JudgeMatchupPowers>> {
   if (matchups.length === 0) return new Map();
@@ -216,7 +216,7 @@ export interface PowerBoardTeam {
 
 export interface PowerBoardUse {
   id: string;
-  day: number;
+  day: Day;
   rotation: number;
   base: string;
   team: { number: number; name: string };
@@ -301,7 +301,7 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
         (grant): PowerBoardGrant => ({
           id: grant.id,
           power: grant.power,
-          day: grant.day === 2 ? 2 : 1,
+          day: grant.day,
           status: grant.status,
           state: grantState(grant, usedGrantIds.has(grant.id), finished),
           deliveredAt: grant.deliveredAt,
@@ -436,7 +436,7 @@ export async function listTeamPowers(competitionId: string, teamId: string): Pro
     const state = grantState(grant, use !== undefined, finished);
     return {
       power: grant.power,
-      day: grant.day === 2 ? 2 : 1,
+      day: grant.day,
       status: state === "VOIDED" ? "ASSIGNED" : state,
       use: use
         ? {

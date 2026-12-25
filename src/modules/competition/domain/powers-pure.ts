@@ -1,6 +1,6 @@
 import { type CaptainsTeam, resolveTeam } from "./captains-pure";
 import { cellWords, cleanTeamName, sheetRows, teamKey } from "./schedule-import-pure";
-import type { Day } from "./schedule-pure";
+import { DAYS, type Day } from "./schedule-pure";
 import { type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
 
 // Los poderes de The Games (ADR-098), sin I/O: el catálogo, las reglas que confirmaron la OE y Mateo,
@@ -179,7 +179,7 @@ export function powerNotices<T extends PowerUseInput>(
 
 type GrantLimitProblem =
   | { kind: "TEAM_TOTAL"; teamId: string }
-  | { kind: "TEAM_DAY"; teamId: string; day: Day };
+  | { kind: "TEAM_DAY"; teamId: string; day: number };
 
 /** Los equipos que pasarían de 5 tarjetas activas o de 3 en una jornada si se suman `added`. */
 export function checkGrantLimits(
@@ -196,15 +196,14 @@ export function checkGrantLimits(
   const problems: GrantLimitProblem[] = [];
   const reported = new Set<string>();
   for (const grant of added) {
-    const day = grant.day === 2 ? 2 : 1;
     if ((totals.get(grant.teamId) ?? 0) > POWERS_PER_TEAM && !reported.has(grant.teamId)) {
       reported.add(grant.teamId);
       problems.push({ kind: "TEAM_TOTAL", teamId: grant.teamId });
     }
-    const key = `${grant.teamId}:${day}`;
+    const key = `${grant.teamId}:${grant.day}`;
     if ((perDay.get(key) ?? 0) > POWERS_PER_DAY && !reported.has(key)) {
       reported.add(key);
-      problems.push({ kind: "TEAM_DAY", teamId: grant.teamId, day });
+      problems.push({ kind: "TEAM_DAY", teamId: grant.teamId, day: grant.day });
     }
   }
   return problems;
@@ -221,9 +220,9 @@ export function finishedDays(
   competitionStatus: string,
   rotations: ReadonlyArray<{ day: number; status: "PENDING" | "ACTIVE" | "CLOSED" }>,
 ): Set<number> {
-  if (competitionStatus === "FINISHED" || competitionStatus === "ARCHIVED") return new Set([1, 2]);
+  if (competitionStatus === "FINISHED" || competitionStatus === "ARCHIVED") return new Set(DAYS);
   const finished = new Set<number>();
-  for (const dayNumber of [1, 2]) {
+  for (const dayNumber of DAYS) {
     const own = rotations.filter((rotation) => rotation.day === dayNumber);
     if (own.length > 0 && own.every((rotation) => rotation.status === "CLOSED")) {
       finished.add(dayNumber);
@@ -261,7 +260,7 @@ export type PowerSheetProblem =
   | { kind: "POWER"; line: number; power: string }
   | { kind: "DAY"; line: number; day: string }
   | { kind: "TEAM_TOTAL"; team: string }
-  | { kind: "TEAM_DAY"; team: string; day: Day }
+  | { kind: "TEAM_DAY"; team: string; day: number }
   | { kind: "EMPTY" };
 
 interface ParsedGrant {

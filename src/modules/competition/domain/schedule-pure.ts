@@ -9,7 +9,8 @@
 //   desplaza las rotaciones de la jornada 1 para no repetir rival (con n rotaciones es inevitable).
 // Así cada equipo pasa una vez por cada base de cada jornada.
 
-export type Day = 1 | 2;
+export const DAYS = [1, 2] as const;
+export type Day = (typeof DAYS)[number];
 
 /** Un enfrentamiento por siembra: `a` y `b` son números de equipo (1..2n); `base` es 0..n−1. */
 export interface SeedPairing {
@@ -379,22 +380,22 @@ export function newIssues(before: ScheduleReport, after: ScheduleReport): Schedu
 
 /** Las filas de la base como las lee el validador. */
 export function toSchedule(
-  rotations: ReadonlyArray<{ id: string; day: number; number: number }>,
+  rotations: ReadonlyArray<{ id: string; day: Day; number: number }>,
   matchups: ReadonlyArray<ScheduleMatchup & { rotationId: string }>,
   teams: ReadonlyArray<{ id: string; number: number; status: string }>,
-  bases: ReadonlyArray<{ id: string; day: number }>,
+  bases: ReadonlyArray<{ id: string; day: Day }>,
 ) {
   return {
     schedule: rotations.map(
       ({ id, day, number }): ScheduleRotation => ({
         id,
-        day: day as Day,
+        day,
         number,
         matchups: matchups.filter((matchup) => matchup.rotationId === id),
       }),
     ),
     teams: teams.map(({ id, number, status }) => ({ id, number, active: status === "ACTIVE" })),
-    bases: bases.map((base) => ({ id: base.id, day: base.day as Day })),
+    bases: bases.map(({ id, day }) => ({ id, day })),
   };
 }
 

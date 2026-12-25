@@ -5,6 +5,7 @@ import type { MarketStatus } from "./betting-pure";
 import { POWER_EFFECTS, POWER_TYPES } from "./powers-pure";
 import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./public-team-pure";
 import { type RouteStop, routeStopSchema } from "./route-pure";
+import { DAYS } from "./schedule-pure";
 
 // El hub de capitanes (ADR-096), sin I/O: la sesión es una cookie firmada del equipo, no de una
 // persona, con la competencia, el equipo, cuándo se emitió su código y cuándo vence. Volver a emitir
@@ -115,7 +116,7 @@ export const hubStateSchema = z.object({
   powers: z.array(
     z.object({
       power: z.enum(POWER_TYPES),
-      day: z.union([z.literal(1), z.literal(2)]),
+      day: z.literal(DAYS),
       status: z.enum(["ASSIGNED", "DELIVERED", "USED", "EXPIRED"]),
       use: z
         .object({

@@ -68,12 +68,10 @@ export async function listStandings(competitionId: string): Promise<Standings> {
     color: team.color,
     active: team.status === "ACTIVE",
   }));
-  const pointRows = points.map((row) => ({ ...row, day: row.day as Day }));
-  const resultRows = results.map((row) => ({ ...row, day: row.day as Day }));
   return {
-    overall: computeStandings(standingsTeams, pointRows, resultRows, "overall", credits),
-    day1: computeStandings(standingsTeams, pointRows, resultRows, 1),
-    day2: computeStandings(standingsTeams, pointRows, resultRows, 2),
+    overall: computeStandings(standingsTeams, points, results, "overall", credits),
+    day1: computeStandings(standingsTeams, points, results, 1),
+    day2: computeStandings(standingsTeams, points, results, 2),
   };
 }
 
@@ -212,7 +210,7 @@ export async function listExtras(competitionId: string): Promise<ExtraView[]> {
     return {
       id: extra.id,
       name: extra.name,
-      day: extra.day as Day,
+      day: extra.day,
       totals: new Map(
         totals.filter((row) => row.extraId === extra.id).map((row) => [row.teamId, row.total]),
       ),

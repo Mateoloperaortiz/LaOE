@@ -73,7 +73,6 @@ const EXCEPTIONS: Exceptions = {
     competition: `
       BaseKind
       CompetitionStatus
-      Day
       DelayRow
       EnterHubResult
       ExtraRubricTeam

@@ -1,5 +1,11 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
-import { type BaseRow, COMPETITION_STATUSES, type CompetitionRow } from "@/modules/competition";
+import {
+  type BaseRow,
+  COMPETITION_STATUSES,
+  type CompetitionRow,
+  DAYS,
+  type Day,
+} from "@/modules/competition";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { labeledOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -140,7 +146,7 @@ function BaseForm({
   order,
 }: {
   context: PanelContext;
-  day: 1 | 2;
+  day: Day;
   base?: BaseRow;
   /** Contado desde 1, como en la pantalla. */
   order: number;
@@ -194,7 +200,7 @@ function BaseForm({
 export function Bases({ context, bases }: { context: PanelContext; bases: BaseRow[] }) {
   return (
     <Section title={tList("T-2805")[2]}>
-      {([1, 2] as const).map((day) => {
+      {DAYS.map((day) => {
         const own = bases.filter((base) => base.day === day);
         const nextNumber = Math.max(0, ...own.map((base) => base.orderIndex + 1)) + 1;
         return (
