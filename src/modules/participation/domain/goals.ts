@@ -1,21 +1,12 @@
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { and, count, desc, eq, gte, inArray, isNull, lt, lte, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
-import {
-  challengeParticipation,
-  checkIn,
-  collectiveGoal,
-  colorRun,
-  occasion,
-  panalGame,
-  sudokuRun,
-  wordleGame,
-} from "../schema";
+import { challengeParticipation, checkIn, collectiveGoal, occasion } from "../schema";
+import { countPlayedGames } from "./played-games";
 
 // Metas colectivas (ADR-177): suman lo de todos, sin nombres, y celebran al cumplirse sin dar puntos.
 
@@ -59,14 +50,7 @@ async function progressOf(goal: CollectiveGoalRow): Promise<number> {
       ),
     );
   }
-  const inDays = (day: AnyPgColumn) => and(gte(day, goal.startsOn), lte(day, goal.endsOn));
-  const played = await Promise.all([
-    db.$count(wordleGame, and(inDays(wordleGame.day), isNotNull(wordleGame.completedAt))),
-    db.$count(sudokuRun, and(inDays(sudokuRun.day), isNotNull(sudokuRun.finishedAt))),
-    db.$count(colorRun, and(inDays(colorRun.day), isNotNull(colorRun.finishedAt))),
-    db.$count(panalGame, inDays(panalGame.day)),
-  ]);
-  return played.reduce((sum, n) => sum + n, 0);
+  return countPlayedGames((game) => and(gte(game.day, goal.startsOn), lte(game.day, goal.endsOn)));
 }
 
 /**
