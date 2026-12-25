@@ -89,7 +89,9 @@ export function Trivia({ questions, passPercent, ...submission }: Props) {
                   type="radio"
                   name={`${groupId}-q-${qIndex + 1}`}
                   checked={answers[qIndex] === oIndex}
-                  onChange={() => setAnswers(answers.with(qIndex, oIndex))}
+                  onChange={() =>
+                    setAnswers(answers.map((answer, i) => (i === qIndex ? oIndex : answer)))
+                  }
                 />
                 {option}
               </label>
