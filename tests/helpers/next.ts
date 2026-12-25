@@ -1,5 +1,4 @@
-// Lo que las pruebas reemplazan de Next para llamar una pantalla o una action sin servidor. Cada
-// archivo enchufa el módulo que necesite: `vi.mock("next/navigation", () => import("../helpers/next"))`.
+// Lo que `tests/next.ts` pone en lugar de Next para llamar una pantalla o una action sin servidor.
 // knip no sigue esa carga: por eso llevan `@public`.
 
 /** `next/font/local`: las piezas de marca cargan ahí sus fuentes, y fuera de Next no existe. */

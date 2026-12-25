@@ -24,6 +24,7 @@ import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { seedForm, seedMember, seedSubmission } from "../factories";
 import { memberActor } from "../factories/actor";
+import { session } from "../helpers/current-actor";
 import { anonymize } from "../helpers/gh";
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { noisePng, uploadAsBrowser } from "../helpers/media";
@@ -40,8 +41,6 @@ const admin = { personId: null, ip: null };
 /** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
 const ownerCheck = { lockOwner: lockPersonAnonymization };
 const keys: string[] = [];
-let signedInAs: string | null = null;
-
 const bucket = vi.hoisted(() => ({
   /** La clave cuyo borrado rechaza el bucket. */
   rejectsDeleteOf: null as string | null,
@@ -93,9 +92,7 @@ vi.mock("@/shared/adapters/storage", async (importOriginal) => {
   };
 });
 
-vi.mock("@/modules/identity/current", () => ({
-  getActor: async () => (signedInAs === null ? null : memberActor(signedInAs)),
-}));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const { GET } = await import("@/app/api/media/[id]/route");
 
@@ -180,7 +177,7 @@ async function stillStored(objectKeys: string[]): Promise<string[]> {
 
 /** Lo que responde la ruta a `/api/media/<id>` a quien tiene sesión como `viewerId`. */
 async function statusFor(viewerId: string, id: string): Promise<number> {
-  signedInAs = viewerId;
+  session.actor = memberActor(viewerId);
   const response = await GET(new Request(`https://oeeafit.com/api/media/${id}?w=480`), {
     params: Promise.resolve({ id }),
   });
@@ -190,7 +187,7 @@ async function statusFor(viewerId: string, id: string): Promise<number> {
 describe("la foto propia al anonimizar", () => {
   beforeEach(async () => {
     await truncateAll();
-    signedInAs = null;
+    session.actor = null;
     bucket.rejectsDeleteOf = null;
     bucket.unreadable = false;
     bucket.afterNextPut = null;

@@ -7,6 +7,7 @@ import { deleteSavedViewsOf, listSavedViews } from "@/modules/system/domain/save
 import { t } from "@/shared/copy";
 import { seedMember, seedTask } from "../factories";
 import { adminActor } from "../factories/actor";
+import { session } from "../helpers/current-actor";
 import { formData, settle } from "../helpers/next";
 import { auditActors, auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -14,17 +15,12 @@ import { truncateAll } from "./db";
 // Vistas guardadas y acciones en lote del kit (ADR-170): una vista es una dirección con nombre, propia
 // o compartida; el lote corre la misma acción de fila, una por una, con su auditoría.
 
-const session = vi.hoisted(() => ({ getActor: vi.fn() }));
-
-vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
-}));
-vi.mock("@/shared/admin-kit", async () => (await import("../helpers/admin-kit")).adminKit);
-vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
+vi.mock("next/headers", () => import("../helpers/admin-session"));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 async function adminSession(email: string): Promise<string> {
   const id = await seedMember(email);
-  session.getActor.mockResolvedValue(adminActor(id));
+  session.actor = adminActor(id);
   return id;
 }
 

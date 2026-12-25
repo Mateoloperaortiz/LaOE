@@ -12,9 +12,13 @@ export const ADMIN_SESSION = {
   permissions: [{ code: "ADMIN", committeeId: null }],
 };
 
-/** `next/headers`: un request con la cookie de la sesión y una IP. */
+/** La IP que se audita: la que pone el proxy de la casa, no la que dice traer el request. */
+export const IP = "203.0.113.7";
+
+/** `next/headers`: un request con la cookie de la sesión y esa IP. */
 export const cookies = async () => ({ get: () => ({ value: "token-sintetico" }) });
-export const headers = async () => new Headers({ "x-real-ip": "203.0.113.7" });
+export const headers = async () =>
+  new Headers({ "x-real-ip": IP, "x-forwarded-for": "198.51.100.9, 10.0.0.1" });
 
 /** `identity/domain/session`: cada prueba dice de quién es la sesión con `resolveActor`. */
 export const resolveActor = vi.fn();

@@ -10,8 +10,6 @@ import type { GamerProfile, GamerStanding } from "@/modules/participation/gamer-
 import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-
 const profile = (overrides: Partial<GamerProfile> = {}): GamerProfile => ({
   launched: true,
   points: 18,

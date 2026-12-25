@@ -4,7 +4,8 @@ import { t } from "@/shared/copy";
 import { guardAction, submittedText } from "@/shared/ui/use-guarded-action-state";
 import { sourceFiles } from "../helpers/ratchet";
 
-// Los formularios aguantan el rechazo de su acción (ADR-118).
+// Los formularios aguantan el rechazo de su acción (ADR-118). La redirección es la de Next de verdad.
+vi.unmock("next/navigation");
 
 type State = { message: string | null; text: string };
 

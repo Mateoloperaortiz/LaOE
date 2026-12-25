@@ -34,7 +34,6 @@ vi.mock("@/env", () => ({
 }));
 vi.mock("next/server", () => ({ after: () => {} }));
 // El lector de normativa lee la IP del request para la evidencia que agenda (ADR-123).
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("not-found");

@@ -17,7 +17,7 @@ export default defineConfig({
           name: "unit",
           environment: "node",
           include: ["tests/unit/**/*.test.ts"],
-          setupFiles: ["tests/server-only.ts"],
+          setupFiles: ["tests/server-only.ts", "tests/next.ts"],
         },
       },
       {
@@ -27,7 +27,7 @@ export default defineConfig({
           environment: "node",
           include: ["tests/integration/**/*.test.ts"],
           globalSetup: ["tests/integration/global-setup.ts"],
-          setupFiles: ["tests/server-only.ts", "tests/integration/setup.ts"],
+          setupFiles: ["tests/server-only.ts", "tests/next.ts", "tests/integration/setup.ts"],
           fileParallelism: workers > 1,
           maxWorkers: workers,
           testTimeout: 20_000,

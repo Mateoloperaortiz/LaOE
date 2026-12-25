@@ -8,6 +8,8 @@ import type { FormState } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
 import { adminActor, memberActor } from "../factories/actor";
+import { IP } from "../helpers/admin-session";
+import { session } from "../helpers/current-actor";
 import { formData, settle } from "../helpers/next";
 import { auditActors } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -15,14 +17,8 @@ import { truncateAll } from "./db";
 // Edición en línea de una celda del kit (ADR-167): pasa por el mismo esquema y el mismo `update`
 // que el panel, con el actor y la IP de siempre en la auditoría, y no toca los demás campos.
 
-const session = vi.hoisted(() => ({ getActor: vi.fn() }));
-const IP = "203.0.113.7";
-
-vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
-}));
-vi.mock("@/shared/admin-kit", async () => (await import("../helpers/admin-kit")).adminKit);
-vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
+vi.mock("next/headers", () => import("../helpers/admin-session"));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const initialForm: FormState = { ok: false, message: null, errors: {}, values: {} };
 const initial: InlineState = { ok: false, message: null, at: 0 };
@@ -37,7 +33,7 @@ function cell(resource: string, id: string, field: string, value: string): FormD
 
 async function seedAdminSession(): Promise<string> {
   const adminId = await seedMember("admin.celda@eafit.edu.co");
-  session.getActor.mockResolvedValue(adminActor(adminId));
+  session.actor = adminActor(adminId);
   return adminId;
 }
 
@@ -126,7 +122,7 @@ describe("edición en línea por el admin kit", () => {
     await seedAdminSession();
     const id = await seedTag("Junta");
     const memberId = await seedMember("miembro.celda@eafit.edu.co");
-    session.getActor.mockResolvedValue(memberActor(memberId));
+    session.actor = memberActor(memberId);
 
     const result = await settle(inlineEditAction(initial, cell("etiquetas", id, "name", "Otra")));
 

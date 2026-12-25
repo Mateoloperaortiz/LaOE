@@ -11,22 +11,17 @@ import type { AnyResource } from "@/shared/admin-kit/types";
 import { seedMember } from "../factories";
 import { adminActor } from "../factories/actor";
 import { exportAudits, requestExport } from "../helpers/admin-export";
+import { IP } from "../helpers/admin-session";
+import { session } from "../helpers/current-actor";
 import { truncateAll } from "./db";
 
 // Un exporte con datos personales pide paso de seguridad reciente y deja su fila de auditoría
 // (ADR-014). Las dos guardas de la ruta dependen de que el recurso esté marcado: acá se prueba la ruta
 // con el registro de verdad y se recorre el registro para que ningún recurso se quede sin la marca.
 
-const session = vi.hoisted(() => ({ getActor: vi.fn() }));
-const IP = "203.0.113.7";
-
 // La ruta arma el actor del comando con la IP del request, que sale de las cabeceras del proxy.
-vi.mock("next/headers", () => ({
-  headers: async () =>
-    new Headers({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.9, 10.0.0.1" }),
-}));
-vi.mock("@/shared/admin-kit", async () => (await import("../helpers/admin-kit")).adminKit);
-vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
+vi.mock("next/headers", () => import("../helpers/admin-session"));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const MINUTE = 60_000;
 
@@ -45,7 +40,7 @@ describe("exportes del admin con nombres de personas", () => {
     ["gamer-rankings", "/admin/gamer-rankings"],
   ])("el exporte de %s sin paso de seguridad reciente manda al paso y no entrega ni registra nada", async (key, screen) => {
     const adminId = await seedMember("admin.exportes@eafit.edu.co");
-    session.getActor.mockResolvedValue(adminSession(adminId, 16));
+    session.actor = adminSession(adminId, 16);
 
     const response = await requestExport(key);
 
@@ -62,7 +57,7 @@ describe("exportes del admin con nombres de personas", () => {
     "gamer-rankings",
   ])("el exporte de %s con paso de seguridad reciente entrega el CSV y deja su fila de auditoría", async (key) => {
     const adminId = await seedMember("admin.exportes@eafit.edu.co");
-    session.getActor.mockResolvedValue(adminSession(adminId, 1));
+    session.actor = adminSession(adminId, 1);
 
     const response = await requestExport(key);
 
@@ -87,7 +82,7 @@ describe("la auditoría de un exporte lleva la IP de quien lo pidió", () => {
 
   it("el CSV de un recurso con datos personales queda auditado con la IP del request", async () => {
     const adminId = await seedMember("admin.exportes@eafit.edu.co");
-    session.getActor.mockResolvedValue(adminSession(adminId, 1));
+    session.actor = adminSession(adminId, 1);
 
     const response = await requestExport("tareas");
 
@@ -99,7 +94,7 @@ describe("la auditoría de un exporte lleva la IP de quien lo pidió", () => {
 
   it("«Mis datos» queda auditado a nombre de la propia persona y con la IP del request", async () => {
     const personId = await seedMember("miembro.exportes@eafit.edu.co");
-    session.getActor.mockResolvedValue({ ...adminSession(personId, 1), isAdmin: false });
+    session.actor = { ...adminSession(personId, 1), isAdmin: false };
 
     const response = await exportOwnData();
 

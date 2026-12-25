@@ -13,8 +13,6 @@ import {
   WORDLE_DICTIONARY_VERSION,
 } from "@/modules/participation/domain/wordle-dictionary";
 
-vi.mock("server-only", () => ({}));
-
 const data = new URL("../../src/modules/participation/data/wordle/", import.meta.url);
 const sha256 = (value: Uint8Array) => createHash("sha256").update(value).digest("hex");
 

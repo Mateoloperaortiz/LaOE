@@ -15,15 +15,14 @@ import {
   seedTerm,
 } from "../factories";
 import { memberActor } from "../factories/actor";
+import { session } from "../helpers/current-actor";
 import { db, truncateAll } from "./db";
 
 // "Mis datos" (ADR-034, ADR-067): el export incluye la actividad de la gamificación — entregas,
 // evidencias, boosters, logros y premios — sin los campos internos (`requestId`, `objectKey`) ni la
 // posición correcta de la trivia (`correctIndex`).
 
-let currentPerson = "";
-
-vi.mock("@/modules/identity/current", () => ({ getActor: async () => memberActor(currentPerson) }));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const { GET } = await import("@/app/api/mis-datos/route");
 
@@ -34,7 +33,7 @@ describe("mis datos: gamificación", () => {
   it("incluye entregas, evidencias, boosters, logros y premios sin campos internos", async () => {
     const termId = await seedTerm();
     const personId = await seedMember("misdatos.gam@test.dev");
-    currentPerson = personId;
+    session.actor = memberActor(personId);
 
     const challengeId = await seedChallenge(termId, { kind: "EVIDENCE", passPercent: null });
     const participationId = await seedParticipation(challengeId, personId, {
@@ -110,7 +109,7 @@ describe("mis datos: gamificación", () => {
 
   it("incluye las partidas de Sudoku sin semilla, dadas ni solución (ADR-078 regla 17)", async () => {
     const personId = await seedMember("misdatos.sudoku@test.dev");
-    currentPerson = personId;
+    session.actor = memberActor(personId);
     // Una resuelta con ayudas y otra abierta: ni la abierta lleva su tablero a la exportación.
     const resuelta = await startSudokuAs(
       { personId, ip: null },

@@ -11,15 +11,13 @@ import { tList } from "@/shared/copy";
 import { recordVpFinanceApprovalDate, seedCommittee, seedMember } from "../factories";
 import { adminActor } from "../factories/actor";
 import { requestExport } from "../helpers/admin-export";
+import { session } from "../helpers/current-actor";
 import { truncateAll } from "./db";
 
 // El CSV de presupuestos sale de la casa con el tipo y el estado de cada presupuesto escritos con
 // su etiqueta (T-2286 y T-2202), y no con el código (ADR-126).
 
-const session = vi.hoisted(() => ({ getActor: vi.fn() }));
-
-vi.mock("@/shared/admin-kit", async () => (await import("../helpers/admin-kit")).adminKit);
-vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const admin = { personId: null, ip: null };
 
@@ -42,7 +40,7 @@ describe("el CSV de presupuestos", () => {
 
   it("lleva en cada fila la etiqueta de su tipo y la de su estado, y no el código", async () => {
     const adminId = await seedMember("admin.presupuestos@eafit.edu.co");
-    session.getActor.mockResolvedValue(adminActor(adminId));
+    session.actor = adminActor(adminId);
     const [borrador, abierto, cerrado] = await Promise.all([
       seedCommittee("borrador", "Comité Borrador"),
       seedCommittee("abierto", "Comité Abierto"),

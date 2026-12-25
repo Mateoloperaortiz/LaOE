@@ -11,9 +11,7 @@ const state = vi.hoisted(() => ({
   ip: vi.fn(),
   revalidate: vi.fn(),
 }));
-vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
-vi.mock("next/navigation", () => import("../helpers/next"));
 vi.mock("@/modules/content", () => ({ findPublicPage: state.page }));
 vi.mock("@/modules/identity/current", () => ({ getActor: state.actor }));
 vi.mock("@/modules/system", async () => {
