@@ -4,7 +4,8 @@ import { t } from "@/shared/copy";
 import { pageMetadata } from "@/shared/lib/seo";
 import { Afiche } from "../_ui/Afiche";
 import { AnnouncementGrid } from "../_ui/AnnouncementGrid";
-import { findOpenAdmission, PortalClosing } from "../_ui/PortalClosing";
+import { findOpenAdmission } from "../_ui/open-admission";
+import { PortalClosing } from "../_ui/PortalClosing";
 
 export const metadata: Metadata = pageMetadata({
   title: t("T-301"),

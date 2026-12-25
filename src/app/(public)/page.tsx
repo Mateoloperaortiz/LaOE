@@ -18,7 +18,8 @@ import { coverOf, editionPath, withCovers } from "./_ui/event-covers";
 import { HomeHero } from "./_ui/HomeHero";
 import { homeMoment } from "./_ui/home-moment";
 import { NextEdition } from "./_ui/NextEdition";
-import { findOpenAdmission, PortalClosing } from "./_ui/PortalClosing";
+import { findOpenAdmission } from "./_ui/open-admission";
+import { PortalClosing } from "./_ui/PortalClosing";
 
 export const metadata: Metadata = {
   ...pageMetadata({ title: t("T-002"), description: t("T-003"), path: "/" }),

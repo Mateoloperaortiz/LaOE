@@ -10,9 +10,7 @@ import { EditionWhenWhere } from "./EditionWhenWhere";
 import { editionPath } from "./event-covers";
 import type { HomeMoment } from "./home-moment";
 import { OpenAdmissionLabel } from "./OpenAdmissionLabel";
-
-/** El formulario público de admisión abierto: su enlace y hasta cuándo recibe. */
-type Admission = { slug: string; closesAt: Date | null };
+import type { Admission } from "./open-admission";
 
 type Props = {
   moment: HomeMoment;

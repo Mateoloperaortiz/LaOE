@@ -1,15 +1,9 @@
-import { listAdmissionPipelineIds } from "@/modules/crm";
-import { findOpenPublicFormForPipelines } from "@/modules/forms";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-
-/** El formulario público de admisión abierto, si lo hay (ADR-037). */
-export function findOpenAdmission() {
-  return listAdmissionPipelineIds().then(findOpenPublicFormForPipelines);
-}
+import type { Admission } from "./open-admission";
 
 type Props = {
-  admission: { slug: string } | null;
+  admission: Admission | null;
   /** El lema, cuando el titular de la página ya hizo la invitación. */
   showMotto?: boolean;
   /** Evita que el cierre enlace a la propia página de comités. */
