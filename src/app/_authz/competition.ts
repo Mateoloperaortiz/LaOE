@@ -7,7 +7,8 @@ import {
   competitionRoles,
   getCompetition,
 } from "@/modules/competition";
-import { type Actor, canOperate, requireActor } from "@/modules/identity";
+import { type Actor, requireActor } from "@/modules/identity";
+import { canParticipate } from "@/modules/people";
 import { clientIp } from "@/shared/lib/request";
 
 // Quién entra a The Games en el admin (ADR-089): ADMIN, la Dirección de The Games de la edición,
@@ -29,7 +30,7 @@ async function competitionAccess(
   const actor = await requireActor(returnTo);
   const competition = await getCompetition(competitionId);
   if (!competition) notFound();
-  const roles = canOperate(actor)
+  const roles = canParticipate(actor.membershipStatus)
     ? await competitionRoles(actor, competition.id)
     : { operator: false, judgeBaseIds: [] };
   return {
@@ -78,7 +79,7 @@ export async function competitionStaffFor(
 ): Promise<{ competition: CompetitionRow; staff: boolean } | null> {
   const competition = await getCompetition(competitionId);
   if (!competition) return null;
-  if (!canOperate(actor)) return { competition, staff: false };
+  if (!canParticipate(actor.membershipStatus)) return { competition, staff: false };
   const roles = await competitionRoles(actor, competition.id);
   return { competition, staff: roles.operator || roles.judgeBaseIds.length > 0 };
 }

@@ -30,13 +30,15 @@ import {
   personTag,
   segment,
 } from "../schema";
+import { MEMBERSHIP_STATUSES } from "./access-pure";
 import { liveMembershipIn } from "./committees";
+import { PERSON_STAGES } from "./persons";
 
 // Segmentos: filtros guardados que alimentan exportes y campañas (02-crm.md). El filtro se valida con
 // Zod al leer; se evalúa en SQL sobre el término actual.
 
-const stageSchema = z.enum(["PROSPECT", "APPLICANT", "MEMBER", "ALUMNI"]);
-const statusSchema = z.enum(["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"]);
+const stageSchema = z.enum(PERSON_STAGES);
+const statusSchema = z.enum(MEMBERSHIP_STATUSES);
 const idSchema = z.string().min(1);
 
 export const segmentFilterSchema = z.object({

@@ -38,15 +38,6 @@ export function permissionLabel(
   }
 }
 
-export const END_REASONS = [
-  "GRADUATION",
-  "RESIGNATION",
-  "PERMANENCE",
-  "EXPULSION",
-  "STUDENT_STATUS_LOST",
-  "OTHER",
-] as const;
-
 /** Filtros de la línea de tiempo en el orden de T-454. */
 export const TIMELINE_FILTERS = [
   "ALL",

@@ -1,4 +1,4 @@
-import { roleInCommittee, statusLabel } from "@/app/_lib/person-labels";
+import { roleInCommittee } from "@/app/_lib/person-labels";
 import { loadCardDetails } from "@/app/_reads/card-details";
 import { loadCommittee } from "@/app/_reads/committee";
 import { excerpt } from "@/modules/content";
@@ -10,6 +10,7 @@ import {
   getMyMembership,
   listDirectory,
   listInternalCommittees,
+  membershipStatusLabel,
   myCandidacies,
   requestCandidacyAs,
 } from "@/modules/people";
@@ -116,7 +117,7 @@ async function personRows({ rows, term }: Directory): Promise<MobileRow[]> {
     return {
       id: p.personId,
       title: p.fullName,
-      meta: statusLabel(p.status),
+      meta: membershipStatusLabel(p.status),
       ...avatar(p.photoAssetId),
       detail: [
         ...p.committees.map((c) => roleInCommittee(c, c.name)),
@@ -290,7 +291,7 @@ export async function committeeScreen(actor: Actor, slug: string): Promise<Mobil
         id: p.personId,
         title: p.fullName,
         ...avatar(p.photoAssetId),
-        meta: statusLabel(p.status),
+        meta: membershipStatusLabel(p.status),
         detail: [roleInCommittee(p, committee.name), ...badgesOf(p.personId)].join(" · "),
       })),
       t("T-384"),

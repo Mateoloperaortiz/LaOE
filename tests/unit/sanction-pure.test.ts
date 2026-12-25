@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  addMonths,
   deriveDates,
   expulsionWarning,
   hasOfficeBan,
@@ -11,7 +10,7 @@ import {
   suspendedUntil,
 } from "@/modules/people/domain/sanction-pure";
 import { tList } from "@/shared/copy";
-import { addDays } from "@/shared/lib/dates-pure";
+import { addDays, addMonths } from "@/shared/lib/dates-pure";
 
 // Faltas y sanciones (Regl. cap. 9 y Anexo 1; ADR-060): duraciones, vigencia y efectos.
 

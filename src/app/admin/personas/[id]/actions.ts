@@ -49,6 +49,7 @@ import {
   recordConsentAs,
   removeAppointmentAs,
   revokeConsentAs,
+  SELF_MANAGED_PURPOSES,
   setCommitteeMembershipsAs,
   setPersonTagsAs,
   setProbationAs,
@@ -267,7 +268,7 @@ export async function removeAppointmentAction(formData: FormData): Promise<void>
 }
 
 const consentSchema = z.object({
-  purpose: z.enum(["MEMBERSHIP", "COMMUNICATIONS", "DIRECTORY_PHOTO", "MEMORIAL"]),
+  purpose: z.enum(SELF_MANAGED_PURPOSES),
   intent: z.enum(["grant", "revoke"]),
 });
 

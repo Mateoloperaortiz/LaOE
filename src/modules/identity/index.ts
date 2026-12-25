@@ -1,6 +1,7 @@
 // API pública del módulo identity.
 export { getActor } from "./current";
 export {
+  ACCESS_GRANT_KINDS,
   type AccessGrantKind,
   consumeAccessGrant,
   issueAccessGrantAs,
@@ -19,14 +20,12 @@ export {
   getCarnetCredential,
   getCarnetMetadata,
   getOrCreateCarnetCredential,
-  getOrCreateCarnetToken,
   rotateCarnetTokenAs,
 } from "./domain/carnet-token";
 export { ForbiddenError } from "./domain/errors";
 export {
   assertAdmin,
   assertBoard,
-  canOperate,
   hasPermission,
   hasRecentStepUp,
 } from "./domain/guards";
@@ -44,6 +43,7 @@ export {
   grantPermission,
   grantPermissionAs,
   listPermissions,
+  PERMISSION_CODES,
   revokePermission,
 } from "./domain/permissions";
 export { describeUserAgent, safeNextPath } from "./domain/pure";

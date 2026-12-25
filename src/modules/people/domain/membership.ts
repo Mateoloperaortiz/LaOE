@@ -17,6 +17,7 @@ import {
   committeeMembership,
   type LeaveCondition,
   membership,
+  membershipEndReason,
   membershipEvent,
   membershipTerm,
   mentorship,
@@ -51,15 +52,10 @@ export const changeStatusSchema = z.object({
   leaveUntil: z.iso.date().optional(),
 });
 
+export const MEMBERSHIP_END_REASONS = membershipEndReason.enumValues;
+
 export const endMembershipSchema = z.object({
-  endReason: z.enum([
-    "GRADUATION",
-    "RESIGNATION",
-    "PERMANENCE",
-    "EXPULSION",
-    "STUDENT_STATUS_LOST",
-    "OTHER",
-  ]),
+  endReason: z.enum(MEMBERSHIP_END_REASONS),
   note: z.string().trim().max(500).optional(),
   memorialConsent: z.boolean().default(false),
   contactConsent: z.boolean().default(false),

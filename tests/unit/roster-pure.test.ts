@@ -1,19 +1,15 @@
 import { describe, expect, it } from "vitest";
+import type { MembershipStatus } from "@/modules/people/domain/access-pure";
 import { committeesToWrite, diffRoster } from "@/modules/people/domain/roster-diff-pure";
 import {
   detectMapping,
   normalizeHeader,
   rowsFromCells,
 } from "@/modules/people/domain/roster-file-pure";
-import {
-  parseEntryTerm,
-  parseStatus,
-  type RosterStatus,
-} from "@/modules/people/domain/roster-parse-pure";
+import { parseEntryTerm, parseStatus } from "@/modules/people/domain/roster-parse-pure";
 import {
   type ExistingPerson,
   type ParsedCommittee,
-  parseCsv,
   parseRoleAssignments,
   type RosterCatalog,
   type RosterCommittee,
@@ -22,6 +18,7 @@ import {
 } from "@/modules/people/domain/roster-pure";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
+import { parseCsv } from "@/shared/lib/csv";
 import { ROSTER_HEADER } from "../helpers/roster";
 
 const committees: RosterCommittee[] = [
@@ -480,7 +477,7 @@ describe("los comités que una fila le deja escritos a la persona", () => {
       roles: [{ roleCode: "GENERAL", coDirector: false }],
     },
   ];
-  const WANTED: Array<[listedAs: string, wanted: RosterStatus | undefined]> = [
+  const WANTED: Array<[listedAs: string, wanted: MembershipStatus | undefined]> = [
     ["no trae ESTADO", undefined],
     ["lo trae activo", "ACTIVE"],
     ["lo trae en licencia", "ON_LEAVE"],
@@ -499,7 +496,7 @@ describe("los comités que una fila le deja escritos a la persona", () => {
       [today, "lo trae honorario", current, "HONORARY", writes.honorary],
       // La fila que da de baja no le deja comités a nadie, esté como esté hoy.
       [today, "lo trae retirado", current, "INACTIVE", false],
-    ] as Array<[string, string, Current, RosterStatus | undefined, boolean]>;
+    ] as Array<[string, string, Current, MembershipStatus | undefined, boolean]>;
   const always = { noColumn: true, active: true, onLeave: true, honorary: true };
   // Quien está de baja vuelve solo si el archivo trae otro estado; sin ESTADO sigue de baja.
   const ifReactivated = { noColumn: false, active: true, onLeave: true, honorary: true };

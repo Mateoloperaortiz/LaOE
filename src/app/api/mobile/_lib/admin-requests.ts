@@ -9,7 +9,8 @@ import {
   REQUEST_KINDS,
   type REQUEST_STATUSES,
 } from "@/modules/crm";
-import { type Actor, canOperate } from "@/modules/identity";
+import type { Actor } from "@/modules/identity";
+import { canParticipate } from "@/modules/people";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -34,7 +35,7 @@ import {
 const path = "/admin/solicitudes";
 const size = 25;
 const href = (values: Record<string, string>) => filteredPath(path, values);
-const allowed = (actor: Actor) => canOperate(actor) && actor.isAdmin;
+const allowed = (actor: Actor) => canParticipate(actor.membershipStatus) && actor.isAdmin;
 type AdminRequest = NonNullable<Awaited<ReturnType<typeof getRequest>>>;
 
 async function selectedRequest(id: string | null, taskId: string | null) {

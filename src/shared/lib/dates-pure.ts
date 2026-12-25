@@ -111,6 +111,21 @@ export function addDays(dayKey: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Un día ("AAAA-MM-DD") más `months` meses; si el mes no tiene ese día, su último. */
+export function addMonths(dayKey: string, months: number): string {
+  const date = new Date(`${dayKey}T00:00:00Z`);
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(day, lastDay));
+  return date.toISOString().slice(0, 10);
+}
+
+export function addYears(dayKey: string, years: number): string {
+  return addMonths(dayKey, years * 12);
+}
+
 /**
  * Los días de calendario que van de un día ("AAAA-MM-DD") a otro, negativos si el segundo es
  * anterior. Es la inversa de `addDays` y la única resta de días de la casa.

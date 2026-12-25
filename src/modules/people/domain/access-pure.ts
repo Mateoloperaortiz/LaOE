@@ -1,6 +1,18 @@
+import { tLabels } from "@/shared/copy";
 import type { membership } from "../schema";
 
-export type MembershipStatus = (typeof membership.$inferSelect)["status"];
+/** Los estados de una membresía, en el orden de sus etiquetas (T-381). */
+export const MEMBERSHIP_STATUSES = [
+  "ACTIVE",
+  "ON_LEAVE",
+  "HONORARY",
+  "INACTIVE",
+] as const satisfies readonly (typeof membership.$inferSelect)["status"][];
+export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
+
+export function membershipStatusLabel(status: MembershipStatus): string {
+  return tLabels("T-381", MEMBERSHIP_STATUSES)[status] ?? status;
+}
 
 /** Quien participa y ejerce cargos: la membresía activa u honoraria. */
 export const OPERATING_STATUSES: readonly MembershipStatus[] = ["ACTIVE", "HONORARY"];

@@ -5,9 +5,9 @@ import {
   honoraryEligibility,
   honoraryFacts,
   type MyMembershipView,
+  membershipStatusLabel,
   type Person360,
 } from "@/modules/people";
-import { statusLabel } from "@/modules/people/admin";
 import { listWorkCommitteeTermIds } from "@/modules/permanence";
 import { AdminBlock } from "@/shared/admin-kit/AdminFields";
 import { Insignia } from "@/shared/brand";
@@ -64,8 +64,8 @@ function StatusHistory({ data: { membership, events } }: { data: Person360 }) {
             <li key={event.id} className="flex flex-wrap items-baseline gap-2">
               <span className="text-tinta-suave">{formatDateTime(event.at)}</span>
               <span className="font-semibold">
-                {event.fromStatus ? statusLabel(event.fromStatus) : "—"} →{" "}
-                {statusLabel(event.toStatus)}
+                {event.fromStatus ? membershipStatusLabel(event.fromStatus) : "—"} →{" "}
+                {membershipStatusLabel(event.toStatus)}
               </span>
               {event.reason ? <span>· {event.reason}</span> : null}
               <span className="text-tinta-suave">· {event.actorName ?? t("T-515")}</span>

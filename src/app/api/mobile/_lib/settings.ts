@@ -15,8 +15,8 @@ import {
   formatBirthDate,
   getPersonRecord,
   getSocialVisible,
+  isSelfManagedPurpose,
   listConsents,
-  SELF_MANAGED_PURPOSES,
 } from "@/modules/people";
 import { getPrivacyPolicyState, requireConfig } from "@/modules/system";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -337,7 +337,7 @@ async function consentScreen(actor: Actor): Promise<MobileScreen> {
   if (!policy.ready) rows.push(link("/privacidad", t("T-865"), t("T-1178")));
   for (const state of states) {
     const key = state.purpose;
-    if (!SELF_MANAGED_PURPOSES.includes(key)) continue;
+    if (!isSelfManagedPurpose(key)) continue;
     const version = policy.version ?? "—";
     const label = state.live ? revoke : grant;
     rows.push({

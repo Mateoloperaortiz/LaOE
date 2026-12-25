@@ -1,7 +1,8 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { canOperate, requireSignedIn } from "@/modules/identity";
+import { requireSignedIn } from "@/modules/identity";
+import { canParticipate } from "@/modules/people";
 import { getGroup, listMyGroupRoles, type WorkGroupRow } from "@/modules/permanence";
 
 // Guards de las páginas de permanencia (ADR-036): el líder de un grupo lo opera y el evaluador de
@@ -19,7 +20,7 @@ export async function requireGroupOperator(
   returnTo: string,
 ): Promise<OperatorContext> {
   const actor = await requireSignedIn(returnTo);
-  if (!canOperate(actor)) redirect("/app");
+  if (!canParticipate(actor.membershipStatus)) redirect("/app");
   const group = await getGroup(groupId);
   if (!group) {
     redirect("/admin");
@@ -47,7 +48,7 @@ export async function requireEvaluator(
   returnTo: string,
 ): Promise<EvaluatorContext> {
   const actor = await requireSignedIn(returnTo);
-  if (!canOperate(actor)) redirect("/app");
+  if (!canParticipate(actor.membershipStatus)) redirect("/app");
   const commandActor = await actorContext(actor);
   if (actor.isAdmin) {
     return { actor: commandActor, isAdmin: true, groupIds: null };

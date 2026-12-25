@@ -11,7 +11,8 @@ import { getCurrentTerm, termCodesById } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
-import { committeeMembership, membership, membershipStatus, person, personStage } from "../schema";
+import { committeeMembership, membership, person, personKind, personStage } from "../schema";
+import { MEMBERSHIP_STATUSES, type MembershipStatus } from "./access-pure";
 import { committeeRolesLabel } from "./committee-direction-pure";
 import { listLiveCommitteesOf } from "./committee-memberships";
 import { liveMembershipIn } from "./committees";
@@ -20,6 +21,9 @@ import { birthDateSchema, cardUidSchema, documentTypeSchema, normalizePhone } fr
 // La persona como eje del CRM (ADR-002): alta manual, edición por ADMIN y listado del admin.
 
 export type PersonRecord = typeof person.$inferSelect;
+
+export const PERSON_STAGES = personStage.enumValues;
+export type PersonStage = (typeof PERSON_STAGES)[number];
 
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
 
@@ -42,7 +46,7 @@ export const personInputSchema = z.object({
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
   email: emailSchema,
-  kind: z.enum(["STUDENT", "EXTERNAL"]).default("STUDENT"),
+  kind: z.enum(personKind.enumValues).default("STUDENT"),
   preferredName: z.string().trim().max(80).optional(),
   phone: z.string().trim().max(30).optional(),
   personalEmail: emailSchema.optional(),
@@ -143,7 +147,7 @@ export async function findOrCreatePersonFromForm(
 ): Promise<{
   id: string;
   created: boolean;
-  stage: PersonRecord["stage"];
+  stage: PersonStage;
   kind: PersonRecord["kind"];
 }> {
   const [existing] = await ctx.tx
@@ -232,8 +236,8 @@ export interface PersonRow {
   epikId: string | null;
   birthDate: string | null;
   kind: PersonRecord["kind"];
-  stage: PersonRecord["stage"];
-  membershipStatus: (typeof membership.$inferSelect)["status"] | null;
+  stage: PersonStage;
+  membershipStatus: MembershipStatus | null;
   firstTermCode: string | null;
   /** "A3 · General", en el término actual. */
   committees: string[];
@@ -268,8 +272,8 @@ export function inCommittee(committeeId: string, termId: string): SQL {
 function peopleWhere(params: PersonListParams, termId: string | undefined): SQL | undefined {
   const { q, committeeId, personIds } = params;
   // Un filtro que no es del catálogo no filtra.
-  const stage = personStage.enumValues.find((value) => value === params.stage);
-  const status = membershipStatus.enumValues.find((value) => value === params.status);
+  const stage = PERSON_STAGES.find((value) => value === params.stage);
+  const status = MEMBERSHIP_STATUSES.find((value) => value === params.status);
   return and(
     q ? or(resembles(person.fullName, q), containsText(q, person.email)) : undefined,
     stage && eq(person.stage, stage),

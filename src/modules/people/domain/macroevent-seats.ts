@@ -187,36 +187,6 @@ export async function addMacroeventDirector(
   );
 }
 
-/** Cargos de macroevento vivos de varias personas en un término (para inhabilidades y elegibilidad). */
-export async function listMacroeventDirectorsForTerm(
-  termId: string,
-  personIds: readonly string[],
-): Promise<Array<{ personId: string; editionId: string; roleCode: string; coDirector: boolean }>> {
-  if (personIds.length === 0) {
-    return [];
-  }
-  const rows = await getDb()
-    .select({
-      personId: appointment.personId,
-      editionId: appointment.editionId,
-      roleCode: appointment.roleCode,
-      coDirector: appointment.coDirector,
-    })
-    .from(appointment)
-    .where(
-      and(
-        eq(appointment.termId, termId),
-        eq(appointment.kind, "MACROEVENT_DIRECTOR"),
-        inArray(appointment.personId, [...personIds]),
-      ),
-    );
-  return rows.flatMap((row) =>
-    row.editionId && row.roleCode
-      ? [{ ...row, editionId: row.editionId, roleCode: row.roleCode }]
-      : [],
-  );
-}
-
 /** Los cargos de la persona en mesas de macroevento, para su empalme (ADR-197). */
 export async function listMyMacroeventSeats(
   personId: string,

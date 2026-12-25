@@ -384,7 +384,7 @@ describe("las etiquetas de la línea de tiempo en crm/jobs.ts", () => {
   it("nueve de los diez pares se leen por valor y el de largo distinto ya no pasa por un zip", () => {
     const source = sourceOf(JOBS);
     expect(ZIP_PAIRS).toHaveLength(10);
-    expect(ZIP_PAIRS.filter((pair) => pair.own)).toHaveLength(4);
+    expect(ZIP_PAIRS.filter((pair) => pair.own)).toHaveLength(1);
     for (const { key, order, code } of ZIP_PAIRS) {
       expect(source).toContain(
         squash(

@@ -1,8 +1,8 @@
 import {
   CONSENT_PURPOSES,
   consentText,
+  isSelfManagedPurpose,
   type listConsents,
-  SELF_MANAGED_PURPOSES,
 } from "@/modules/people";
 import type { getPrivacyPolicyState } from "@/modules/system";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -23,7 +23,7 @@ export function Consents({
   return (
     <ul className="flex list-none flex-col gap-4 p-0">
       {consents
-        .filter((state) => SELF_MANAGED_PURPOSES.includes(state.purpose))
+        .filter((state) => isSelfManagedPurpose(state.purpose))
         .map((state) => (
           <li
             key={state.purpose}

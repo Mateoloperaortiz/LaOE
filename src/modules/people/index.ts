@@ -1,6 +1,14 @@
 // API pública del módulo people.
 
-export { canParticipate, type SignInAccess, signInAccess } from "./domain/access-pure";
+export {
+  canParticipate,
+  MEMBERSHIP_STATUSES,
+  type MembershipStatus,
+  membershipStatusLabel,
+  SIGN_IN_STATUSES,
+  type SignInAccess,
+  signInAccess,
+} from "./domain/access-pure";
 export {
   type AdmitInput,
   admitInputSchema,
@@ -8,7 +16,12 @@ export {
   isInstitutionalEmail,
 } from "./domain/admission";
 export { listAlumniByYear } from "./domain/alumni";
-export { APPOINTMENT_KINDS } from "./domain/appointment-kinds";
+export {
+  APPOINTMENT_KINDS,
+  BOARD_SEATS,
+  type BoardSeat,
+  isBoardSeat,
+} from "./domain/appointment-kinds";
 export {
   appointmentInputSchema,
   appointmentLabel,
@@ -39,11 +52,8 @@ export {
   type BoardCalendarArea,
 } from "./domain/board-calendar-pure";
 export {
-  BOARD_SEATS,
-  type BoardSeat,
   currentSeatAuthority,
   currentSeatDeciders,
-  isBoardSeat,
   type SeatAuthority,
   seatDeciders,
   seatsDecidedBy,
@@ -134,6 +144,7 @@ export {
   CONSENT_PURPOSES,
   consentText,
   hasLiveConsent,
+  isSelfManagedPurpose,
   listConsents,
   listLiveConsentHolders,
   recordConsent,
@@ -184,6 +195,8 @@ export {
   electionRecordSchema,
   MACROEVENT_ORIGINS,
   MACROEVENT_STATUSES,
+  MACROEVENT_YEARS,
+  macroeventYearSchema,
   REACTIVATION_STATUSES,
 } from "./domain/macroevent-governance-pure";
 export {
@@ -209,6 +222,7 @@ export {
   endMembership,
   endMembershipSchema,
   listExpiredLeaves,
+  MEMBERSHIP_END_REASONS,
   reactivateSchema,
 } from "./domain/membership";
 export { onMembershipEnded, purgeIfMembershipEnded } from "./domain/membership-ended";
@@ -253,17 +267,17 @@ export {
   findOrCreatePersonFromForm,
   getPersonRecord,
   lockPersonAnonymization,
+  PERSON_STAGES,
   personInputSchema,
 } from "./domain/persons";
 export {
   findEligibleMemberByEmail,
   getMemberSummary,
-  type MembershipStatus,
-  SIGN_IN_STATUSES,
 } from "./domain/reads";
 export {
   listLiveDirectionForTerm,
   listRepresentatives,
+  REPRESENTATIVE_ROLES,
   type RepresentativeView,
 } from "./domain/representatives";
 export {

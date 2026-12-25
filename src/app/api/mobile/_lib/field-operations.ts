@@ -1,7 +1,7 @@
 import { actorContext } from "@/app/_lib/actor";
 import { refreshDeliveries } from "@/app/_lib/inventory-refresh";
 import { statusLabel } from "@/app/_ui/reservation-status";
-import { type Actor, canOperate } from "@/modules/identity";
+import type { Actor } from "@/modules/identity";
 import {
   getInventoryContext,
   isLiveReservation,
@@ -9,6 +9,7 @@ import {
   readCatalog,
   recordIncidentAs,
 } from "@/modules/inventory";
+import { canParticipate } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import type { DeliveryItem } from "@/shared/lib/mobile-delivery";
@@ -28,7 +29,9 @@ import {
 export const deliveryPath = "/admin/inventario/entregas";
 const deliveryLink = (id: string) => `${deliveryPath}?reserva=${encodeURIComponent(id)}`;
 export async function mayDeliver(actor: Actor) {
-  return canOperate(actor) && (await getInventoryContext(actor.personId)).canOperate;
+  return (
+    canParticipate(actor.membershipStatus) && (await getInventoryContext(actor.personId)).canOperate
+  );
 }
 
 type Reservation = Awaited<ReturnType<typeof listReservations>>[number];

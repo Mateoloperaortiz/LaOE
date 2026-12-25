@@ -72,7 +72,7 @@ describe("bootstrap del primer ADMIN (ADR-039)", () => {
         { action: "permission.granted", actor: null },
       ]),
     );
-    expect(await findEligibleMemberByEmail(input.email)).toMatchObject({ canSignIn: true });
+    expect(await findEligibleMemberByEmail(input.email)).toMatchObject({ access: "MEMBER" });
     const session = await createSession(db, {
       personId: result.personId,
       remember: false,

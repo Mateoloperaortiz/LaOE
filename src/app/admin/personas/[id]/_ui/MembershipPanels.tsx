@@ -5,10 +5,12 @@ import {
   type CommitteeRoleRow,
   listCommitteeRoles,
   listCommitteesForSelection,
+  MEMBERSHIP_END_REASONS,
+  MEMBERSHIP_STATUSES,
   type MyMembershipView,
+  membershipStatusLabel,
   type Person360,
 } from "@/modules/people";
-import { STATUS_CODES, statusLabel } from "@/modules/people/admin";
 import { ElectionGuidance } from "@/modules/people/components/ElectionGuidance";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import type { TermRow } from "@/modules/terms";
@@ -30,7 +32,6 @@ import {
 } from "../actions";
 import { type PanelFrame, PersonPanel } from "./PersonPanel";
 import { fullName, MAX_COMMITTEES, type Person } from "./person";
-import { END_REASONS } from "./person-tabs";
 
 type Membership = NonNullable<Person360["membership"]>;
 
@@ -62,8 +63,8 @@ export function StatusPanel({
         required
         defaultValue=""
         blank="—"
-        options={STATUS_CODES.filter((code) => code !== "INACTIVE" && code !== status).map(
-          (code) => ({ value: code, label: statusLabel(code) }),
+        options={MEMBERSHIP_STATUSES.filter((code) => code !== "INACTIVE" && code !== status).map(
+          (code) => ({ value: code, label: membershipStatusLabel(code) }),
         )}
       />
       <TextField
@@ -87,7 +88,7 @@ export function EndPanel({
   person: Person;
   policyReady: boolean;
 }) {
-  const reasonLabels = tLabels("T-436", END_REASONS);
+  const reasonLabels = tLabels("T-436", MEMBERSHIP_END_REASONS);
   const [galleryLabel, contactLabel] = tList("T-437");
   return (
     <PersonPanel
@@ -105,7 +106,7 @@ export function EndPanel({
         required
         defaultValue=""
         blank="—"
-        options={optionsOf(END_REASONS, reasonLabels)}
+        options={optionsOf(MEMBERSHIP_END_REASONS, reasonLabels)}
       />
       <AdminCheckbox
         id="campo-memorialConsent"

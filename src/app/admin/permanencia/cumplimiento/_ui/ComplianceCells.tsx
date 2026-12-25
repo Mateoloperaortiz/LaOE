@@ -1,6 +1,6 @@
 import { withQuery } from "@/app/_lib/search";
 import { complianceTone, conditionLabel } from "@/app/admin/_kit/compliance-labels";
-import { statusLabel } from "@/modules/people/admin";
+import { membershipStatusLabel } from "@/modules/people";
 import { COMPLIANCE_STATES, type listCompliance } from "@/modules/permanence";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels } from "@/shared/copy";
@@ -32,7 +32,7 @@ export function ComplianceCells({ row }: { row: ComplianceRow }) {
       <td className="py-2 pr-3">
         {row.condition
           ? conditionLabel(row.condition)
-          : t("T-793", { estado: statusLabel(row.status) })}
+          : t("T-793", { estado: membershipStatusLabel(row.status) })}
       </td>
       <td className="py-2 pr-3">{row.committeeName}</td>
       <td className="py-2 pr-3 tabular-nums">{row.generalTotal}</td>

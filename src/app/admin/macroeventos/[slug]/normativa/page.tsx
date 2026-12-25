@@ -8,6 +8,8 @@ import {
   listActiveMemberRefs,
   listMacroeventRoles,
   MACROEVENT_STATUSES,
+  MACROEVENT_YEARS,
+  macroeventYearSchema,
 } from "@/modules/people";
 import { ElectionGuidance } from "@/modules/people/components/ElectionGuidance";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
@@ -44,9 +46,7 @@ export default async function GovernancePage({
   const event = (await listMacroevents()).find((row) => row.slug === slug);
   if (!event) notFound();
   const currentYear = Number(dateKeyIn(APP_TIME_ZONE, new Date()).slice(0, 4));
-  const selected = Number(single(search.year));
-  const year =
-    Number.isInteger(selected) && selected >= 2026 && selected <= 2100 ? selected : currentYear;
+  const year = macroeventYearSchema.safeParse(Number(single(search.year))).data ?? currentYear;
   const [data, roles, members] = await Promise.all([
     getMacroeventGovernance(event.id, year),
     listMacroeventRoles(slug),
@@ -67,8 +67,8 @@ export default async function GovernancePage({
           label={t("T-4810")}
           name="year"
           type="number"
-          min={2026}
-          max={2100}
+          min={MACROEVENT_YEARS.min}
+          max={MACROEVENT_YEARS.max}
           defaultValue={year}
           required
         />

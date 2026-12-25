@@ -29,7 +29,7 @@ import {
   tagInputSchema,
   updateTag,
 } from "../domain/tags";
-import { personStatusOptions, stageOptions } from "./labels";
+import { membershipStatusOptions, stageOptions } from "./labels";
 
 // Etiquetas: marcas libres sobre personas (02-crm.md).
 
@@ -86,7 +86,7 @@ async function segmentFields(): Promise<FieldDefinition[]> {
       name: "statuses",
       label: segmentFieldLabels[2],
       type: "multiselect",
-      options: personStatusOptions,
+      options: membershipStatusOptions,
     },
     {
       name: "entry",

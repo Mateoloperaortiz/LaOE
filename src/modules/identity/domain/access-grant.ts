@@ -15,7 +15,7 @@ import {
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { logger } from "@/shared/log";
-import { accessGrant, permission } from "../schema";
+import { accessGrant, accessGrantKind, permission } from "../schema";
 import { savePasswordHash } from "./password";
 import {
   ACCESS_GRANT_TTL_MS,
@@ -31,7 +31,8 @@ import { createSession, destroySessionsFor } from "./session";
 // únicamente en la URL y en la pantalla de quien lo emite: en base va solo su SHA-256, y nunca
 // pasa por `message`, por los logs ni por un exporte.
 
-export type AccessGrantKind = "ACTIVATION" | "RECOVERY";
+export const ACCESS_GRANT_KINDS = accessGrantKind.enumValues;
+export type AccessGrantKind = (typeof ACCESS_GRANT_KINDS)[number];
 
 interface IssueAccessGrantInput {
   personId: string;
@@ -223,7 +224,7 @@ export async function resolveAccessGrant(
     return null;
   }
   const member = await getMemberSummary(row.personId);
-  if (!member?.canSignIn) {
+  if (!member?.access) {
     return null;
   }
   return {

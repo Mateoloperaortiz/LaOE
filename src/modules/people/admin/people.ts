@@ -2,6 +2,7 @@ import { runCommand } from "@/db/tx";
 import { namedOptions } from "@/shared/admin-kit/options";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
+import { membershipStatusLabel } from "../domain/access-pure";
 import { listAllCommittees } from "../domain/committees";
 import { DOCUMENT_TYPE_CODES } from "../domain/person-pure";
 import {
@@ -12,14 +13,7 @@ import {
   personInputSchema,
 } from "../domain/persons";
 import { findPeopleByFilter, getSegment, listAllSegments } from "../domain/segments";
-import {
-  personStatusOptions,
-  stageCell,
-  stageLabel,
-  stageOptions,
-  statusCell,
-  statusLabel,
-} from "./labels";
+import { membershipStatusOptions, stageCell, stageLabel, stageOptions, statusCell } from "./labels";
 
 // Personas: el kit lista, filtra, crea (alta manual de prospectos y externos) y exporta con step-up;
 // editar y todo lo demás pasa por la Persona 360 (02-crm.md).
@@ -88,7 +82,7 @@ export const peopleResource: ResourceDefinition<PersonRow, PersonInput> = {
     {
       key: "status",
       label: statusFilterLabel,
-      options: personStatusOptions,
+      options: membershipStatusOptions,
     },
     {
       key: "committeeId",
@@ -129,7 +123,7 @@ export const peopleResource: ResourceDefinition<PersonRow, PersonInput> = {
     Apellido: row.lastName,
     Correo: row.email,
     Comités: row.committees.join("; "),
-    Estado: row.membershipStatus ? statusLabel(row.membershipStatus) : null,
+    Estado: row.membershipStatus ? membershipStatusLabel(row.membershipStatus) : null,
     "Semestre de ingreso": row.firstTermCode,
     Etapa: stageLabel(row.stage),
     [t("T-2010")]: row.documentType,

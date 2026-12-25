@@ -331,7 +331,7 @@ describe("comando operativo de normativa", () => {
         leaveUntil: leaveUntilSoon(),
       }),
     );
-    expect((await getMemberSummary(actorId))?.canSignIn).toBe(true);
+    expect((await getMemberSummary(actorId))?.access).toBe("MEMBER");
     await expectRefusedActor(actorId);
   });
 });

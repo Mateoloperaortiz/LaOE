@@ -1,3 +1,4 @@
+import type { MembershipStatus } from "@/modules/people";
 import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
 import type { PresencePauseReason, PresenceStreak, PresenceWeek } from "../presence-types";
 import {
@@ -5,12 +6,9 @@ import {
   type CheckInStatus,
   ELIGIBLE_STATUSES,
   isCompleteAttendance,
-  type MembershipRef,
 } from "./check-in-pure";
 import { dayKeyFor, weekKeyFor } from "./gamification-pure";
 import type { OccasionStatus } from "./occasion-pure";
-
-type MembershipStatus = MembershipRef["status"];
 
 export interface PresenceMemberHistory {
   firstTermId: string;

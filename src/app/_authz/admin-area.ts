@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import { listMyCompetitionRoles, type MyCompetitionRole } from "@/modules/competition";
-import { type Actor, canOperate, hasPermission, requireActor } from "@/modules/identity";
+import { type Actor, hasPermission, requireActor } from "@/modules/identity";
 import {
   type BoardSeat,
   COMMITTEE_CAPABILITIES,
   type CommitteeCapability,
   type CommitteeRef,
+  canParticipate,
   listCommitteesByIds,
   listMyCommitteeCapabilities,
   type SeatAuthority,
@@ -104,7 +105,7 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
   // En licencia solo queda la dirección de su comité (Regl. art. 27 par. 6; ADR-060): sin permisos,
   // junta ni grupos, que ADR-046 suspende.
   const onLeave = actor.membershipStatus === "ON_LEAVE";
-  if (!canOperate(actor) && !onLeave) return { actor, ...NO_ROLES };
+  if (!canParticipate(actor.membershipStatus) && !onLeave) return { actor, ...NO_ROLES };
   const { isAdmin, personId } = actor;
   const isBoard = hasPermission(actor, "BOARD");
   const term = await getCurrentTerm();

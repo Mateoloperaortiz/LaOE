@@ -11,7 +11,7 @@ import {
   requireRow,
   writtenRow,
 } from "@/db/rows";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import type { CommandContext, Executor } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import { getCurrentTerm, termCodesById } from "@/modules/terms";
@@ -178,10 +178,6 @@ export async function assignMentor(
   });
   await notifyPair(ctx, row.id, input);
   return row;
-}
-
-export function assignMentorAs(actor: Actor, input: MentorshipInput): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => assignMentor(ctx, input));
 }
 
 /** Cambia el padrino de una relación existente: el nuevo sigue siendo el mismo. */

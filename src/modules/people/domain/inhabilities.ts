@@ -12,7 +12,7 @@ import {
   membership,
   membershipTerm,
 } from "../schema";
-import { isBoardSeat } from "./board-seats";
+import { isBoardSeat } from "./appointment-kinds";
 import {
   type HeldRole,
   INHABILITY_CODES,

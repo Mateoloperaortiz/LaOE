@@ -11,12 +11,12 @@ import {
   committeeRolesLabel,
   getRosterPreview,
   HEADER_ALIASES,
+  membershipStatusLabel,
   type PreviewRow,
   ROSTER_COLUMNS,
   type RosterColumn,
   type RosterPreview,
 } from "@/modules/people";
-import { statusLabel } from "@/modules/people/admin";
 import { RosterUploader } from "@/modules/people/components/RosterUploader";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
@@ -139,7 +139,7 @@ function RowGroup({
                   {committeesText(row) || row.values.committees}
                 </td>
                 <td data-label={fields[9]} className="px-3 py-2">
-                  {row.status ? statusLabel(row.status) : row.values.status}
+                  {row.status ? membershipStatusLabel(row.status) : row.values.status}
                   {row.probation ? ` · ${t("T-449")}` : ""}
                 </td>
                 <td data-label={result} className="px-3 py-2">

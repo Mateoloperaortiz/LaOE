@@ -18,6 +18,7 @@ import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { committee, committeeMembership, membership, membershipTerm, person } from "../schema";
+import { MEMBERSHIP_STATUSES } from "./access-pure";
 import { type CommitteeRoleRow, listCommitteeRoles } from "./committee-memberships";
 import { listLiveRolesByMembership } from "./committee-role-assignments";
 import { listAllCommittees, liveMembershipIn } from "./committees";
@@ -89,7 +90,7 @@ const previewRowSchema = z.object({
     )
     .optional(),
   entryTerm: z.string().optional(),
-  status: z.enum(["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"]).optional(),
+  status: z.enum(MEMBERSHIP_STATUSES).optional(),
   probation: z.boolean().optional(),
   transferSlug: z.string().nullable().optional(),
   errors: z.array(z.string()),

@@ -1,6 +1,6 @@
+import type { MembershipStatus } from "./access-pure";
 import { rolesKey } from "./committee-direction-pure";
 import type { RosterColumn } from "./roster-file-pure";
-import type { RosterStatus } from "./roster-parse-pure";
 import {
   type ExistingPerson,
   existingRoles,
@@ -17,7 +17,7 @@ import {
  */
 export function committeesToWrite<Listed>(
   current: Pick<ExistingPerson, "status" | "endReason"> | undefined,
-  row: { status?: RosterStatus | undefined; committees?: Listed[] | undefined },
+  row: { status?: MembershipStatus | undefined; committees?: Listed[] | undefined },
 ): Listed[] | null {
   if (row.committees === undefined || row.status === "INACTIVE") {
     return null;

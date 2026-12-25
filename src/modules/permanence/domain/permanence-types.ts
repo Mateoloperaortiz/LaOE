@@ -1,3 +1,4 @@
+import type { MembershipStatus } from "@/modules/people";
 import type { Computation, Rule, WorkGroupKind } from "./params";
 
 // Los hechos que entran al cálculo de permanencia y los resultados que salen de él.
@@ -6,7 +7,6 @@ export type Condition = "ACTIVE" | "NEW" | "PROBATION" | "TRANSFER";
 type OpenState = "EN_CAMINO" | "EN_RIESGO" | "NO_ALCANZA";
 export type FinalState = "CUMPLE" | "PRUEBA" | "NO_CUMPLE";
 export type PermanenceState = OpenState | FinalState;
-type MembershipStatus = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
 export type Evaluation = "PENDING" | "GOOD" | "INSUFFICIENT";
 export type AssemblyKindName = "ORDINARY" | "BOARD_ELECTION" | "RUNOFF";
 export type DecisionKind = "CONTINUES" | "PROBATION" | "EXIT_COMMITTEE" | "EXIT_OE";

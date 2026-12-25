@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SYSTEM_ACTOR } from "@/db/tx";
-import { issueAccessGrantAs } from "@/modules/identity";
+import { ACCESS_GRANT_KINDS, issueAccessGrantAs } from "@/modules/identity";
 import { findEligibleMemberByEmail } from "@/modules/people";
 import { siteUrl } from "@/shared/lib/site-url";
 
@@ -11,7 +11,7 @@ import { siteUrl } from "@/shared/lib/site-url";
 const inputSchema = z
   .object({
     email: z.string().trim().toLowerCase().pipe(z.email()),
-    kind: z.enum(["ACTIVATION", "RECOVERY"]).default("ACTIVATION"),
+    kind: z.enum(ACCESS_GRANT_KINDS).default("ACTIVATION"),
   })
   .strict();
 

@@ -281,7 +281,7 @@ async function requireExistingAdmin(id: string): Promise<Actor> {
   if (!/^[a-z0-9]{10,40}$/.test(id)) throw new DocumentImportError("El ID del ADMIN no es válido");
   const [member, permissions] = await Promise.all([getMemberSummary(id), listPermissionsFor(id)]);
   if (
-    !member?.canSignIn ||
+    !member?.access ||
     !canParticipate(member.membershipStatus) ||
     !permissions.some((permission) => permission.code === "ADMIN")
   ) {

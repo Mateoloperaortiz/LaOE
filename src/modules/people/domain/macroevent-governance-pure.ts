@@ -4,7 +4,13 @@ export const MACROEVENT_ORIGINS = ["ELECTED", "BOARD_SUBSTITUTE"] as const;
 export const MACROEVENT_STATUSES = ["ENABLED", "DISABLED"] as const;
 export const REACTIVATION_STATUSES = ["PENDING", "APPROVED", "REJECTED"] as const;
 export const evidence = z.string().trim().min(5).max(2000);
-export const yearSchema = z.number().int().min(2026).max(2100);
+/** Los años de una revisión o una reactivación, como los comprueba la base. */
+export const MACROEVENT_YEARS = { min: 2026, max: 2100 } as const;
+export const macroeventYearSchema = z
+  .number()
+  .int()
+  .min(MACROEVENT_YEARS.min)
+  .max(MACROEVENT_YEARS.max);
 /** Los cargos electos que habilitan cada macroevento; los demás piden cuatro. */
 const MINIMUM_ELECTED: Partial<Record<string, number>> = { inventiva: 2, enfemenino: 3 };
 
@@ -64,7 +70,7 @@ export function macroeventViability(
 
 export const reactivationInputSchema = z.object({
   eventId: z.string().min(1),
-  year: yearSchema,
+  year: macroeventYearSchema,
   submittedOn: z.iso.date(),
   electionSession: evidence,
   mission: z.string().trim().min(10).max(10000),

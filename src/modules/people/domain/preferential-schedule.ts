@@ -9,10 +9,9 @@ import {
   macroeventRole,
   person,
 } from "../schema";
-import { APPOINTMENT_KINDS } from "./appointment-kinds";
+import { APPOINTMENT_KINDS, BOARD_SEATS } from "./appointment-kinds";
 import { withEditionLabels } from "./appointments";
 import { blockedBenefits } from "./benefits";
-import { BOARD_SEATS } from "./board-seats";
 import { assignedRoleLabel } from "./committee-direction-pure";
 
 // Horario preferencial (Regl. art. 73; ADR-060): junta, mesas directivas (máximo seis por comité,

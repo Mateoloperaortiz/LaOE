@@ -12,7 +12,7 @@ import { DESK_DATE_KINDS, DESK_SECTIONS } from "@/app/admin/_kit/desk-items";
 import { APPROVAL_KINDS } from "@/app/admin/avales/_ui/kinds";
 import { areaLabel } from "@/app/admin/comites/[slug]/_ui/Areas";
 import { INVENTORY_TABS } from "@/app/admin/inventario/_ui/tabs";
-import { END_REASONS, TABS, TIMELINE_FILTERS } from "@/app/admin/personas/[id]/_ui/person-tabs";
+import { TABS, TIMELINE_FILTERS } from "@/app/admin/personas/[id]/_ui/person-tabs";
 import { boardApprovalStatus } from "@/db/enums";
 import {
   campaignStatusLabel,
@@ -69,6 +69,7 @@ import {
 } from "@/modules/finance/domain/quote-rules";
 import { budgetApprovalCancellation, CONTRACT_FILE_SLOTS } from "@/modules/finance/schema";
 import { FIELD_TYPES } from "@/modules/forms/domain/pure";
+import { PERMISSION_CODES } from "@/modules/identity/domain/permissions";
 import { LOAN_PURPOSES } from "@/modules/inventory/domain/types";
 import { spaceBookingRelease } from "@/modules/inventory/schema";
 import { occasionStatusCell } from "@/modules/participation/admin";
@@ -107,7 +108,8 @@ import {
   sportScoreMode,
 } from "@/modules/participation/schema";
 import { SUDOKU_DIFFICULTIES } from "@/modules/participation/sudoku-engine";
-import { statusLabel as memberStatusLabel, stageLabel } from "@/modules/people/admin";
+import { stageLabel } from "@/modules/people/admin";
+import { MEMBERSHIP_STATUSES, membershipStatusLabel } from "@/modules/people/domain/access-pure";
 import { APPOINTMENT_KINDS } from "@/modules/people/domain/appointment-kinds";
 import { appointmentLabel } from "@/modules/people/domain/appointments";
 import { COMMITTEE_AREA_KEYS, COMMITTEE_CAPABILITIES } from "@/modules/people/domain/capabilities";
@@ -118,7 +120,9 @@ import {
   MACROEVENT_STATUSES,
   REACTIVATION_STATUSES,
 } from "@/modules/people/domain/macroevent-governance-pure";
-import { SANCTION_KINDS } from "@/modules/people/domain/sanction-pure";
+import { MEMBERSHIP_END_REASONS } from "@/modules/people/domain/membership";
+import { PERSON_STAGES } from "@/modules/people/domain/persons";
+import { SANCTION_KINDS, SANCTION_STATES } from "@/modules/people/domain/sanction-pure";
 import { sanctionKindLabel } from "@/modules/people/domain/sanctions";
 import { BOARD_COMMITTEE_STATES } from "@/modules/permanence/domain/board-composition";
 import { CLOSING_FILTERS } from "@/modules/permanence/domain/closing";
@@ -157,7 +161,7 @@ const LABELS = {
   excuseCause: (value) => excuseCauseLabel(value),
   inhability: (value) =>
     inhabilityLabels([value as never], tLabels("T-2281", INHABILITY_CODES))[0] ?? "",
-  memberStatus: (value) => memberStatusLabel(value),
+  memberStatus: (value) => membershipStatusLabel(value as never),
   messageKind: (value) => kindLabel(value),
   messageStatus: (value) => messageStatusLabel(value),
   occasionStatus: (value) => occasionStatusCell(value as never).text,
@@ -167,7 +171,7 @@ const LABELS = {
   requestKind: (value) => requestKindLabel(value as never),
   requestStatus: (value) => requestStatusLabel(value as never),
   sanctionKind: (value) => sanctionKindLabel(value as never),
-  stage: (value) => stageLabel(value),
+  stage: (value) => stageLabel(value as never),
   teamArea: (value) => teamAreaLabel(value),
 } satisfies Record<string, (value: string) => string>;
 
@@ -230,19 +234,14 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-289",
     order: "PERMISSION_CODES",
     positions: { ADMIN: 0, COMMITTEE_LEADER: 1, BOARD: 2 },
-    copies: ["src/modules/crm/jobs.ts"],
+    canonical: PERMISSION_CODES,
   },
   {
     code: "T-381",
-    order: "STATUS_CODES",
+    order: "MEMBERSHIP_STATUSES",
     positions: { ACTIVE: 0, ON_LEAVE: 1, HONORARY: 2, INACTIVE: 3 },
     label: LABELS.memberStatus,
-    copies: [
-      "src/modules/people/admin/labels.ts",
-      "src/modules/permanence/components/PermanenceBreakdown.tsx",
-      "src/app/_lib/person-labels.ts",
-      "src/modules/crm/jobs.ts",
-    ],
+    canonical: MEMBERSHIP_STATUSES,
   },
   {
     code: "T-394",
@@ -252,10 +251,10 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-429",
-    order: "STAGE_CODES",
+    order: "PERSON_STAGES",
     positions: { PROSPECT: 0, APPLICANT: 1, MEMBER: 2, ALUMNI: 3 },
     label: LABELS.stage,
-    copies: ["src/modules/people/admin/labels.ts"],
+    canonical: PERSON_STAGES,
   },
   {
     code: "T-432",
@@ -276,7 +275,7 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-436",
-    order: "END_REASONS",
+    order: "MEMBERSHIP_END_REASONS",
     positions: {
       GRADUATION: 0,
       RESIGNATION: 1,
@@ -285,7 +284,7 @@ export const PAIRS: readonly LabelPair[] = [
       STUDENT_STATUS_LOST: 4,
       OTHER: 5,
     },
-    canonical: END_REASONS,
+    canonical: MEMBERSHIP_END_REASONS,
   },
   {
     code: "T-444",
@@ -545,9 +544,9 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-1047",
-    order: "STAGE_CODES",
+    order: "PERSON_STAGES",
     positions: { PROSPECT: 0, APPLICANT: 1, MEMBER: 2, ALUMNI: 3 },
-    copies: ["src/modules/crm/jobs.ts"],
+    canonical: PERSON_STAGES,
   },
   {
     code: "T-1127",
@@ -660,7 +659,7 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-2243",
     order: "SANCTION_STATES",
     positions: { LIVE: 0, EXPIRED: 1, REVOKED: 2, PENDING: 3, REJECTED: 4 },
-    copies: ["src/modules/people/domain/sanctions.ts"],
+    canonical: SANCTION_STATES,
   },
   {
     code: "T-2264",
@@ -1524,13 +1523,13 @@ export const UNZIPPED_FIELDS = {
  * valor lo fija, pasando por `labels()`, tests/integration/crm-timeline-labels.test.ts. */
 export const ZIP_PAIRS: readonly { key: string; order: string; code: ListCode; own: boolean }[] = [
   { key: "sanctionKinds", order: "SANCTION_KINDS", code: "T-2229", own: false },
-  { key: "stages", order: "STAGE_CODES", code: "T-1047", own: true },
+  { key: "stages", order: "PERSON_STAGES", code: "T-1047", own: false },
   { key: "requestStatuses", order: "REQUEST_STATUSES", code: "T-876", own: false },
   { key: "callEntryStatuses", order: "CALL_ENTRY_STATUSES", code: "T-899", own: false },
   { key: "decisions", order: "DECISION_KINDS", code: "T-802", own: true },
-  { key: "statuses", order: "STATUS_CODES", code: "T-381", own: true },
+  { key: "statuses", order: "MEMBERSHIP_STATUSES", code: "T-381", own: false },
   { key: "appointmentKinds", order: "APPOINTMENT_KINDS", code: "T-444", own: false },
-  { key: "permissions", order: "PERMISSION_CODES", code: "T-289", own: true },
+  { key: "permissions", order: "PERMISSION_CODES", code: "T-289", own: false },
   { key: "purposes", order: "CONSENT_PURPOSES", code: "T-516", own: false },
   { key: "fields", order: "FIELD_KEYS", code: "T-427", own: false },
 ];
@@ -1552,7 +1551,6 @@ const CHALLENGE_CARD = "src/modules/participation/components/ChallengeCard.tsx";
 export const NAMED_READS: readonly { file: string; order: string; code: ListCode; own: boolean }[] =
   [
     { file: BREAKDOWN_FILE, order: "ASSEMBLY_KINDS", code: "T-546", own: false },
-    { file: BREAKDOWN_FILE, order: "MEMBER_STATUSES", code: "T-381", own: true },
     {
       file: "src/modules/permanence/components/RulesTable.tsx",
       order: "APPLIES_TO",
@@ -1569,7 +1567,7 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       file: "src/modules/people/domain/sanctions.ts",
       order: "SANCTION_STATES",
       code: "T-2243",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/admin/the-games/[id]/page.tsx",
@@ -1681,12 +1679,6 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       file: "src/app/app/ajustes/page.tsx",
       order: "SECTION_IDS",
       code: "T-133",
-      own: true,
-    },
-    {
-      file: "src/app/_lib/person-labels.ts",
-      order: "STATUS_CODES",
-      code: "T-381",
       own: true,
     },
     {

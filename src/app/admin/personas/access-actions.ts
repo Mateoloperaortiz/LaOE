@@ -9,6 +9,7 @@ import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
 import { idSchema } from "@/app/_lib/form";
 import {
+  ACCESS_GRANT_KINDS,
   assertBoard,
   ForbiddenError,
   issueAccessGrantAs,
@@ -23,7 +24,7 @@ import { type IssueGrantState, initialIssueGrantState } from "./access-state";
 
 const inputSchema = z.object({
   personId: idSchema,
-  kind: z.enum(["ACTIVATION", "RECOVERY"]),
+  kind: z.enum(ACCESS_GRANT_KINDS),
 });
 
 export async function issueGrantAction(

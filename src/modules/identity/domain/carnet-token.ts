@@ -113,13 +113,6 @@ export async function getOrCreateCarnetCredential(
   return replaceCredential(tx, personId, state.walletEpoch, 1);
 }
 
-export async function getOrCreateCarnetToken(personId: string): Promise<string> {
-  const credential = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    getOrCreateCarnetCredential(ctx.tx, personId),
-  );
-  return credential.token;
-}
-
 /**
  * Rota el QR propio o, solo para ADMIN, el de otra persona; no cambia los tokens oe1 de la app.
  * Recibe la sesión con la IP del request (`sessionActorContext`, ADR-082).

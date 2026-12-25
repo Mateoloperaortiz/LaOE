@@ -5,8 +5,8 @@ import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { APPOINTMENT_KINDS } from "./appointment-kinds";
-import { type BoardSeat, currentSeatAuthority, currentSeatDeciders } from "./board-seats";
+import { APPOINTMENT_KINDS, type BoardSeat } from "./appointment-kinds";
+import { currentSeatAuthority, currentSeatDeciders } from "./board-seats";
 
 const approvalDecision = z.object({
   decision: z.enum(["APPROVED", "REJECTED"]),

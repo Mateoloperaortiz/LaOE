@@ -46,6 +46,7 @@ import {
   getPeopleByIds,
   listCommitteeRoles,
   personNameOf,
+  REPRESENTATIVE_ROLES,
   type RoleView,
   removalRequestSchema,
   requestCommitteeRemovalAs,
@@ -273,7 +274,7 @@ export async function setRepresentativesAction(formData: FormData): Promise<void
   await run(
     origin,
     async () => {
-      for (const role of ["TITULAR", "SUPLENTE"] as const) {
+      for (const role of REPRESENTATIVE_ROLES) {
         const personId = formOptional(formData, role.toLowerCase());
         await setRepresentativeAs(actor, {
           committeeId,

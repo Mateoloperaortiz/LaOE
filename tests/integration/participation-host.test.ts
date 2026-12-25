@@ -1,13 +1,13 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { issueCarnet, readCarnet } from "@/modules/identity/domain/carnet";
-import { getOrCreateCarnetToken } from "@/modules/identity/domain/carnet-token";
 import { checkInSelfAs, hostCheckInAs } from "@/modules/participation/domain/commands";
 import { buildLiveSnapshot, checkInLink } from "@/modules/participation/domain/live";
 import { getOccasion } from "@/modules/participation/domain/occasion-reads";
 import { rotatingCodeAt } from "@/modules/participation/domain/rotating-code-pure";
 import { searchMembersByName } from "@/modules/people/domain/people-reads";
 import { currentTermCode, seedMember, seedOccasion, seedTerm } from "../factories";
+import { getOrCreateCarnetToken } from "../helpers/carnet-token";
 import { truncateAll } from "./db";
 
 /** El snapshot de una ocasión leída por su id, como la leen la ruta del sondeo y la consola. */

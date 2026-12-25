@@ -11,6 +11,7 @@ import {
   committeeRoleAssignment,
   membership,
   person,
+  representativeRole,
 } from "../schema";
 import { OPERATING_STATUSES } from "./access-pure";
 import { liveMembershipIn } from "./committees";
@@ -21,7 +22,7 @@ import { lockMembershipCycle } from "./wallet-member";
 // ROSTER en el comité (o ADMIN) los nombra; participation los lee para saber qué comités estuvieron
 // representados en cada asamblea.
 
-const REPRESENTATIVE_ROLES = ["TITULAR", "SUPLENTE"] as const;
+export const REPRESENTATIVE_ROLES = representativeRole.enumValues;
 type RepresentativeRole = (typeof REPRESENTATIVE_ROLES)[number];
 
 const representativeInputSchema = z.object({

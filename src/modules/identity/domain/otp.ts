@@ -30,7 +30,7 @@ import { createSession, markStepUp } from "./session";
 // responden igual para un correo de afuera: nunca se enumera el roster. Guardar un reto y probar un
 // código corren bajo un mismo candado por correo: ningún fallo cae entre contar y escribir.
 
-type OtpPurpose = "LOGIN" | "STEP_UP";
+type OtpPurpose = (typeof otpChallenge.$inferSelect)["purpose"];
 
 interface RequestOtpInput {
   email: string;

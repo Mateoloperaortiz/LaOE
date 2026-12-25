@@ -1,8 +1,7 @@
-import { addDays } from "@/shared/lib/dates-pure";
-import { addYears } from "./sanction-pure";
+import { addDays, addYears } from "@/shared/lib/dates-pure";
 
-// Licencia con vencimiento (Est. art. 5.4 y 11.3; ADR-060), sin I/O: la ventana del regreso y si
-// una licencia ya venció. Las fechas son claves YYYY-MM-DD en Bogotá.
+// Licencia con vencimiento (Est. art. 5.4 y 11.3; ADR-060), sin I/O: la ventana del regreso. Las
+// fechas son claves YYYY-MM-DD en Bogotá.
 
 /** Un miembro especial lo es por un periodo máximo de un año (Est. art. 5.4). */
 const MAX_LEAVE_YEARS = 1;
@@ -28,9 +27,4 @@ export function leaveUntilError(
   }
   const window = leaveWindow(todayKey);
   return until < window.min || until > window.max ? "T-2275" : null;
-}
-
-/** La licencia venció sin regreso: el día siguiente al previsto (Est. art. 11.3). */
-export function leaveExpired(leaveUntil: string | null, todayKey: string): boolean {
-  return leaveUntil !== null && leaveUntil < todayKey;
 }

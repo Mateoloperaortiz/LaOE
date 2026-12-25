@@ -11,6 +11,7 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
 import { committee, committeeMembership, committeeRole, membership } from "../schema";
+import type { MembershipStatus } from "./access-pure";
 import { type RoleView, rolesKey } from "./committee-direction-pure";
 import { closeCommitteeMembership } from "./committee-membership-closing";
 import {
@@ -25,7 +26,6 @@ import {
 import { liveMembershipIn } from "./committees";
 import { assertNoInhabilities, leadershipRolesOf, type Override } from "./inhabilities";
 import type { HeldRole } from "./inhabilities-pure";
-import type { MembershipStatus } from "./reads";
 import { lockMembershipCycle } from "./wallet-member";
 
 // Pertenencia a comité por término (ADR-005): de 1 a 3 para activos. Los cargos viven en

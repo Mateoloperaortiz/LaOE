@@ -1,6 +1,6 @@
 import { t, tList } from "@/shared/copy";
 import { type CopyValues, fillCopy } from "@/shared/copy/format";
-import { parseCsv } from "@/shared/lib/csv";
+import type { MembershipStatus } from "./access-pure";
 import {
   documentTypeSchema,
   hasInstitutionalDomain,
@@ -17,7 +17,6 @@ import {
   normalizeText,
   parseEntryTerm,
   parseStatus,
-  type RosterStatus,
   similarity,
   splitList,
   tally,
@@ -127,7 +126,7 @@ export interface ValidatedRow {
   birthDate?: string;
   committees?: ParsedCommittee[];
   entryTerm?: string;
-  status?: RosterStatus;
+  status?: MembershipStatus;
   probation?: boolean;
   transferSlug?: string | null;
   errors: string[];
@@ -567,7 +566,7 @@ export interface ExistingPerson {
   entryTerm?: string | null;
   /** Motivo de la salida cuando está retirada; una expulsión no se reactiva por el roster. */
   endReason?: string | null;
-  status: RosterStatus | null;
+  status: MembershipStatus | null;
   probation: boolean;
   /**
    * El comando le rechazaría hoy el paso a honorario: en prueba, con los derechos suspendidos o con
@@ -600,7 +599,7 @@ export function existingRoles(
  */
 export function staysInactive(
   current: Pick<ExistingPerson, "status" | "endReason"> | undefined,
-  wanted: RosterStatus | undefined,
+  wanted: MembershipStatus | undefined,
 ): boolean {
   if (current?.status !== "INACTIVE") {
     return false;
@@ -625,5 +624,3 @@ function honoraryRejected(current: ExistingPerson | undefined): boolean {
     current.status !== null && current.status !== "HONORARY" && !staysInactive(current, "HONORARY")
   );
 }
-
-export { parseCsv };

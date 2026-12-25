@@ -6,22 +6,16 @@ import { eventOf } from "@/domain-events/define";
 import { consentChanged } from "@/domain-events/people";
 import { requirePrivacyPolicyVersion } from "@/modules/system";
 import { t } from "@/shared/copy";
-import { consent, person } from "../schema";
+import { consent, consentPurpose, person } from "../schema";
 
 // Consentimiento versionado por propósito (ADR-014, ADR-034): una fila por aceptación; revocar estampa
 // revokedAt; la versión de la política es la vigente al aceptar.
 
 type ConsentRow = typeof consent.$inferSelect;
-export type ConsentPurpose = ConsentRow["purpose"];
 export type ConsentSource = ConsentRow["source"];
 
-export const CONSENT_PURPOSES = [
-  "MEMBERSHIP",
-  "COMMUNICATIONS",
-  "DIRECTORY_PHOTO",
-  "MEMORIAL",
-  "DATA_PROCESSING",
-] as const satisfies readonly ConsentPurpose[];
+export const CONSENT_PURPOSES = consentPurpose.enumValues;
+export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
 
 const CONSENT_TEXTS = {
   MEMBERSHIP: "T-150",
@@ -37,12 +31,16 @@ export function consentText(purpose: ConsentPurpose, version: string | null | un
 }
 
 /** Los que la persona gestiona desde Ajustes; el tratamiento de datos de un formulario público no se revoca desde ahí (ADR-037). */
-export const SELF_MANAGED_PURPOSES: readonly ConsentPurpose[] = [
+export const SELF_MANAGED_PURPOSES = [
   "MEMBERSHIP",
   "COMMUNICATIONS",
   "DIRECTORY_PHOTO",
   "MEMORIAL",
-];
+] as const satisfies readonly ConsentPurpose[];
+
+export function isSelfManagedPurpose(purpose: ConsentPurpose): boolean {
+  return SELF_MANAGED_PURPOSES.some((managed) => managed === purpose);
+}
 
 const liveFor = (purpose: ConsentPurpose) =>
   and(eq(consent.purpose, purpose), isNull(consent.revokedAt));

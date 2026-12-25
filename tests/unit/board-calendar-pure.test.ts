@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { BOARD_SEATS } from "@/modules/people/domain/appointment-kinds";
 import {
   BOARD_CALENDAR_AREAS,
   contentFromGoogle,
   googleBodyFor,
   sameContent,
 } from "@/modules/people/domain/board-calendar-pure";
-import { BOARD_SEATS } from "@/modules/people/domain/board-seats";
 
 // Cómo se ve en Google una fecha del calendario de la junta y cómo vuelve (ADR-197).
 

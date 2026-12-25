@@ -1,6 +1,10 @@
 import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
-import { getMembershipRef, listCommitteeIdsForPersonInTerm } from "@/modules/people";
+import {
+  getMembershipRef,
+  listCommitteeIdsForPersonInTerm,
+  type MembershipStatus,
+} from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import type { RewardCaps } from "../gamification-types";
 
@@ -9,7 +13,7 @@ import type { RewardCaps } from "../gamification-types";
 // dentro con ctx.tx.
 
 export interface MemberContext {
-  status: "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
+  status: MembershipStatus;
   firstTermId: string;
   committeeIds: string[];
 }

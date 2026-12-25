@@ -12,12 +12,12 @@ import {
 import { conventionalTermDates, createTerm, getTerm, listAllTerms } from "@/modules/terms";
 import { todayKey } from "@/shared/lib/dates";
 import { committeeRole, membership, membershipTerm, person } from "../schema";
+import type { MembershipStatus } from "./access-pure";
 import { setCommitteeMembershipsIfChanged } from "./committee-memberships";
 import { leaveWindow } from "./leave-pure";
 import { changeMembershipStatus, endMembership, reactivateMembership } from "./membership";
 import { createCommitteeRole } from "./roles";
 import { committeesToWrite } from "./roster-diff-pure";
-import type { RosterStatus } from "./roster-parse-pure";
 import {
   buildPreview,
   type LeaderProposal,
@@ -96,7 +96,7 @@ async function ensureRoles(ctx: CommandContext, rows: PreviewRow[]): Promise<str
  */
 async function rosterLeaveUntil(
   ctx: CommandContext,
-  status: RosterStatus,
+  status: MembershipStatus,
   termId: string,
 ): Promise<{ leaveUntil?: string }> {
   if (status !== "ON_LEAVE") {
@@ -119,7 +119,7 @@ async function insertRosterMembership(
   ctx: CommandContext,
   input: {
     personId: string;
-    status: RosterStatus;
+    status: MembershipStatus;
     entryTermId: string;
     termId: string;
   },
@@ -234,7 +234,7 @@ async function changeRosterStatus(
   ctx: CommandContext,
   personId: string,
   current: Pick<typeof membership.$inferSelect, "status" | "endReason">,
-  status: RosterStatus,
+  status: MembershipStatus,
   { termId, reason }: RosterRun,
 ): Promise<void> {
   if (status === "INACTIVE") {
