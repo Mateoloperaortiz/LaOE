@@ -12,8 +12,12 @@ import {
   getBudget,
   listBudgets,
 } from "./domain/budget-reads";
-import { type BudgetInput, budgetInputSchema } from "./domain/budgets";
-import { createBudgetAs, updateBudgetAs } from "./domain/commands";
+import {
+  type BudgetInput,
+  budgetInputSchema,
+  createBudgetAs,
+  updateBudgetAs,
+} from "./domain/budgets";
 
 // Recurso Presupuestos del kit (ADR-059): ADMIN crea el ordinario del año y los extraordinarios;
 // los rubros, aprobaciones, apertura, cierre y sanción viven en /admin/presupuestos/[id].

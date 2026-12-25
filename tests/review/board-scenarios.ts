@@ -12,7 +12,7 @@ import {
   requestEventApprovalAs,
   setBudgetLinesAs,
 } from "@/modules/finance";
-import { createBudgetAs } from "@/modules/finance/domain/commands";
+import { createBudgetAs } from "@/modules/finance/domain/budgets";
 import {
   createItemAs,
   readCatalog,

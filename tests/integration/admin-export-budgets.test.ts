@@ -6,7 +6,7 @@ import {
   createBudgetAs,
   openBudgetAs,
   setBudgetLinesAs,
-} from "@/modules/finance/domain/commands";
+} from "@/modules/finance/domain/budgets";
 import { tList } from "@/shared/copy";
 import { recordVpFinanceApprovalDate, seedCommittee, seedMember } from "../factories";
 import { adminActor } from "../factories/actor";

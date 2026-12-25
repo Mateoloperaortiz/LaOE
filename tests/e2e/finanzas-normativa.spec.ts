@@ -8,7 +8,7 @@ import {
   createBudgetAs,
   openBudgetAs,
   setBudgetLinesAs,
-} from "@/modules/finance/domain/commands";
+} from "@/modules/finance/domain/budgets";
 import { committee } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { seedAppointment, seedTerm } from "../factories";

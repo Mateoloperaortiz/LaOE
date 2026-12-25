@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand } from "@/db/tx";
 import {
   decideFinancialApprovalAs,
   recordPurchasePaymentAs,
@@ -13,14 +12,16 @@ import {
   approveBudgetAs,
   closeBudgetAs,
   createBudgetAs,
-  decideEventApprovalAs,
   openBudgetAs,
-  requestEventApprovalAs,
   sanctionBudgetAs,
   setBudgetLinesAs,
-  submitPrerequestAs,
-} from "@/modules/finance/domain/commands";
-import { decideEventApproval, listEventApprovals } from "@/modules/finance/domain/event-approvals";
+} from "@/modules/finance/domain/budgets";
+import {
+  decideEventApprovalAs,
+  listEventApprovals,
+  requestEventApprovalAs,
+} from "@/modules/finance/domain/event-approvals";
+import { submitPrerequestAs } from "@/modules/finance/domain/movements";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -290,8 +291,11 @@ describe("presupuesto del comité", () => {
       t("T-2330"),
     );
     // Un aval histórico se aprobó antes de su evento; hoy ya no permite traslados.
-    await runCommand(presiding, (ctx) =>
-      decideEventApproval(ctx, past, { decision: "APPROVED" }, new Date("2026-01-10T12:00:00Z")),
+    await decideEventApprovalAs(
+      presiding,
+      past,
+      { decision: "APPROVED" },
+      new Date("2026-01-10T12:00:00Z"),
     );
     // La Presidencia decide los avales de todos los comités, tengan o no presupuesto.
     for (const approvalId of [aval, foreign]) {

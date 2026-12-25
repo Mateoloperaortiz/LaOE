@@ -2,7 +2,7 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireRow, writtenRow } from "@/db/rows";
-import type { CommandContext, Executor } from "@/db/tx";
+import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import {
   assertNotSuspended,
   type BoardDecision,
@@ -25,7 +25,8 @@ import {
 import { committeeFinanceUrl, withCommittees } from "./committees";
 
 // Aval de evento (Regl. art. 36 par. 1; Est. art. 23.11 y 36.3; ADR-060, ADR-195, ADR-197): el comité
-// lo pide y lo corrige, y la Presidencia lo decide por su cargo, no quien tenga ADMIN.
+// lo pide y lo corrige, y la Presidencia lo decide por su cargo, no quien tenga ADMIN. src/app exige
+// FINANCE del comité para lo primero; el cargo lo comprueba este archivo.
 
 type EventApprovalRow = typeof eventApproval.$inferSelect;
 type EventApprovalEntryRow = typeof eventApprovalEntry.$inferSelect;
@@ -63,28 +64,20 @@ export const eventApprovalRequestSchema = z.object({
   ...versionFields,
 });
 
-export type ApprovalRequestInput = z.input<typeof eventApprovalRequestSchema>;
-
 /** Lo que el comité corrige al enviar una versión nueva de un aval devuelto. */
 export const eventApprovalVersionSchema = z.object(versionFields);
-
-export type ApprovalVersionInput = z.input<typeof eventApprovalVersionSchema>;
 
 const approvalReturnSchema = z.object({
   note: z.string().trim().max(1000).default(""),
 });
-
-export type ApprovalReturnInput = z.input<typeof approvalReturnSchema>;
 
 const approvalRiskSchema = z.object({
   riskLevel: z.enum(RISK_LEVELS),
   note: z.string().trim().max(500).default(""),
 });
 
-export type ApprovalRiskInput = z.input<typeof approvalRiskSchema>;
-
 /** El comité de la página desde la que se reenvía (ADR-122). */
-export interface ApprovalScope {
+interface ApprovalScope {
   committeeId: string;
 }
 
@@ -230,170 +223,178 @@ async function notifyPresidency(
   });
 }
 
-export async function requestEventApproval(
-  ctx: CommandContext,
-  raw: ApprovalRequestInput,
+export function requestEventApprovalAs(
+  actor: Actor,
+  raw: z.input<typeof eventApprovalRequestSchema>,
 ): Promise<{ id: string }> {
-  const input = eventApprovalRequestSchema.parse(raw);
-  assertJustified(input);
-  // La prueba no impide pedirlo; una suspensión vigente sí.
-  if (ctx.actor.personId) {
-    await assertNotSuspended(ctx.tx, ctx.actor.personId);
-  }
-  await assertBudgetFits(ctx, input.committeeId, input.budgetId ?? null, input.eventOn);
-  const values = {
-    ...input,
-    budgetId: input.budgetId ?? null,
-    editionId: input.editionId ?? null,
-    requestedById: ctx.actor.personId,
-  };
-  const row = await writtenRow(
-    ctx.tx.insert(eventApproval).values(values).returning({ id: eventApproval.id }),
-  );
-  await recordSubmission(ctx, row.id, 1, input);
-  await ctx.audit({
-    action: "event-approval.requested",
-    entityType: "event_approval",
-    entityId: row.id,
-    after: values,
+  return runCommand(actor, async (ctx) => {
+    const input = eventApprovalRequestSchema.parse(raw);
+    assertJustified(input);
+    // La prueba no impide pedirlo; una suspensión vigente sí.
+    if (ctx.actor.personId) {
+      await assertNotSuspended(ctx.tx, ctx.actor.personId);
+    }
+    await assertBudgetFits(ctx, input.committeeId, input.budgetId ?? null, input.eventOn);
+    const values = {
+      ...input,
+      budgetId: input.budgetId ?? null,
+      editionId: input.editionId ?? null,
+      requestedById: ctx.actor.personId,
+    };
+    const row = await writtenRow(
+      ctx.tx.insert(eventApproval).values(values).returning({ id: eventApproval.id }),
+    );
+    await recordSubmission(ctx, row.id, 1, input);
+    await ctx.audit({
+      action: "event-approval.requested",
+      entityType: "event_approval",
+      entityId: row.id,
+      after: values,
+    });
+    await notifyPresidency(ctx, { ...values, id: row.id, version: 1 });
+    return row;
   });
-  await notifyPresidency(ctx, { ...values, id: row.id, version: 1 });
-  return row;
 }
 
 /**
  * La Presidencia devuelve un aval pendiente con comentarios. Devolver no decide: el aval queda
  * abierto hasta que el comité envíe la versión nueva.
  */
-export async function returnEventApproval(
-  ctx: CommandContext,
+export function returnEventApprovalAs(
+  actor: Actor,
   id: string,
-  raw: ApprovalReturnInput,
+  raw: z.input<typeof approvalReturnSchema>,
   now = new Date(),
 ): Promise<void> {
-  const input = approvalReturnSchema.parse(raw);
-  await requireApprovalAuthority(ctx, "PRESIDENT", now);
-  if (input.note.length < 2) {
-    throw new DomainError(returnNoteRequired, "note");
-  }
-  const row = await lockPendingApproval(ctx, id);
-  await ctx.tx.update(eventApproval).set({ status: "RETURNED" }).where(eq(eventApproval.id, id));
-  await ctx.tx.insert(eventApprovalEntry).values({
-    approvalId: id,
-    version: row.version,
-    kind: "RETURNED",
-    note: input.note,
-    authorId: ctx.actor.personId,
-  });
-  await ctx.audit({
-    action: "event-approval.returned",
-    entityType: "event_approval",
-    entityId: id,
-    before: { status: row.status, version: row.version },
-    after: { status: "RETURNED", note: input.note },
-  });
-  const [title, body] = tList("T-5110");
-  await notifyCommittee(ctx, row, {
-    title,
-    body: body.replace("{evento}", row.title).replace("{comentarios}", input.note),
-    dedupeKey: `aval-evento-devuelto:${id}:v${row.version}`,
+  return runCommand(actor, async (ctx) => {
+    const input = approvalReturnSchema.parse(raw);
+    await requireApprovalAuthority(ctx, "PRESIDENT", now);
+    if (input.note.length < 2) {
+      throw new DomainError(returnNoteRequired, "note");
+    }
+    const row = await lockPendingApproval(ctx, id);
+    await ctx.tx.update(eventApproval).set({ status: "RETURNED" }).where(eq(eventApproval.id, id));
+    await ctx.tx.insert(eventApprovalEntry).values({
+      approvalId: id,
+      version: row.version,
+      kind: "RETURNED",
+      note: input.note,
+      authorId: ctx.actor.personId,
+    });
+    await ctx.audit({
+      action: "event-approval.returned",
+      entityType: "event_approval",
+      entityId: id,
+      before: { status: row.status, version: row.version },
+      after: { status: "RETURNED", note: input.note },
+    });
+    const [title, body] = tList("T-5110");
+    await notifyCommittee(ctx, row, {
+      title,
+      body: body.replace("{evento}", row.title).replace("{comentarios}", input.note),
+      dedupeKey: `aval-evento-devuelto:${id}:v${row.version}`,
+    });
   });
 }
 
 /** El comité corrige un aval devuelto y lo envía otra vez como una versión nueva. */
-export async function resubmitEventApproval(
-  ctx: CommandContext,
+export function resubmitEventApprovalAs(
+  actor: Actor,
   id: string,
-  raw: ApprovalVersionInput,
+  raw: z.input<typeof eventApprovalVersionSchema>,
   scope: ApprovalScope,
 ): Promise<void> {
-  const input = eventApprovalVersionSchema.parse(raw);
-  assertJustified(input);
-  if (ctx.actor.personId) {
-    await assertNotSuspended(ctx.tx, ctx.actor.personId);
-  }
-  const row = await lockApproval(ctx, id);
-  if (row.committeeId !== scope.committeeId) {
-    throw new DomainError(t("T-032"));
-  }
-  if (row.status !== "RETURNED") {
-    throw new DomainError(onlyReturnedResubmits);
-  }
-  await assertBudgetFits(ctx, row.committeeId, row.budgetId, input.eventOn);
-  const version = row.version + 1;
-  const values = {
-    status: "PENDING" as const,
-    version,
-    ...input,
-  };
-  await ctx.tx.update(eventApproval).set(values).where(eq(eventApproval.id, id));
-  await recordSubmission(ctx, id, version, input);
-  await ctx.audit({
-    action: "event-approval.resubmitted",
-    entityType: "event_approval",
-    entityId: id,
-    before: {
-      version: row.version,
-      title: row.title,
-      description: row.description,
-      eventOn: row.eventOn,
-      riskLevel: row.riskLevel,
-      riskJustification: row.riskJustification,
-    },
-    after: values,
+  return runCommand(actor, async (ctx) => {
+    const input = eventApprovalVersionSchema.parse(raw);
+    assertJustified(input);
+    if (ctx.actor.personId) {
+      await assertNotSuspended(ctx.tx, ctx.actor.personId);
+    }
+    const row = await lockApproval(ctx, id);
+    if (row.committeeId !== scope.committeeId) {
+      throw new DomainError(t("T-032"));
+    }
+    if (row.status !== "RETURNED") {
+      throw new DomainError(onlyReturnedResubmits);
+    }
+    await assertBudgetFits(ctx, row.committeeId, row.budgetId, input.eventOn);
+    const version = row.version + 1;
+    const values = {
+      status: "PENDING" as const,
+      version,
+      ...input,
+    };
+    await ctx.tx.update(eventApproval).set(values).where(eq(eventApproval.id, id));
+    await recordSubmission(ctx, id, version, input);
+    await ctx.audit({
+      action: "event-approval.resubmitted",
+      entityType: "event_approval",
+      entityId: id,
+      before: {
+        version: row.version,
+        title: row.title,
+        description: row.description,
+        eventOn: row.eventOn,
+        riskLevel: row.riskLevel,
+        riskJustification: row.riskJustification,
+      },
+      after: values,
+    });
+    await notifyPresidency(ctx, { ...values, id, committeeId: row.committeeId });
   });
-  await notifyPresidency(ctx, { ...values, id, committeeId: row.committeeId });
 }
 
 /**
  * La Presidencia cambia el semáforo y dice por qué. Vale mientras el aval está abierto y también
  * aprobado, porque acompaña la ejecución; un aval rechazado ya no cambia.
  */
-export async function changeEventApprovalRisk(
-  ctx: CommandContext,
+export function changeEventApprovalRiskAs(
+  actor: Actor,
   id: string,
-  raw: ApprovalRiskInput,
+  raw: z.input<typeof approvalRiskSchema>,
   now = new Date(),
 ): Promise<void> {
-  const input = approvalRiskSchema.parse(raw);
-  await requireApprovalAuthority(ctx, "PRESIDENT", now);
-  if (input.note.length < 2) {
-    throw new DomainError(riskNoteRequired, "note");
-  }
-  const row = await lockApproval(ctx, id);
-  if (row.status === "REJECTED") {
-    throw new DomainError(rejectedKeepsRisk);
-  }
-  if (row.riskLevel === input.riskLevel) {
-    throw new DomainError(sameRisk, "riskLevel");
-  }
-  await ctx.tx
-    .update(eventApproval)
-    .set({ riskLevel: input.riskLevel })
-    .where(eq(eventApproval.id, id));
-  await ctx.tx.insert(eventApprovalEntry).values({
-    approvalId: id,
-    version: row.version,
-    kind: "RISK_CHANGED",
-    riskLevel: input.riskLevel,
-    note: input.note,
-    authorId: ctx.actor.personId,
-  });
-  await ctx.audit({
-    action: "event-approval.risk-changed",
-    entityType: "event_approval",
-    entityId: id,
-    before: { riskLevel: row.riskLevel },
-    after: { riskLevel: input.riskLevel, note: input.note },
-  });
-  const [title, body] = tList("T-5112");
-  await notifyCommittee(ctx, row, {
-    title,
-    body: body
-      .replace("{nivel}", riskLevelLabel(input.riskLevel).toLowerCase())
-      .replace("{evento}", row.title)
-      .replace("{motivo}", input.note),
-    dedupeKey: `aval-evento-semaforo:${id}:${now.getTime()}`,
+  return runCommand(actor, async (ctx) => {
+    const input = approvalRiskSchema.parse(raw);
+    await requireApprovalAuthority(ctx, "PRESIDENT", now);
+    if (input.note.length < 2) {
+      throw new DomainError(riskNoteRequired, "note");
+    }
+    const row = await lockApproval(ctx, id);
+    if (row.status === "REJECTED") {
+      throw new DomainError(rejectedKeepsRisk);
+    }
+    if (row.riskLevel === input.riskLevel) {
+      throw new DomainError(sameRisk, "riskLevel");
+    }
+    await ctx.tx
+      .update(eventApproval)
+      .set({ riskLevel: input.riskLevel })
+      .where(eq(eventApproval.id, id));
+    await ctx.tx.insert(eventApprovalEntry).values({
+      approvalId: id,
+      version: row.version,
+      kind: "RISK_CHANGED",
+      riskLevel: input.riskLevel,
+      note: input.note,
+      authorId: ctx.actor.personId,
+    });
+    await ctx.audit({
+      action: "event-approval.risk-changed",
+      entityType: "event_approval",
+      entityId: id,
+      before: { riskLevel: row.riskLevel },
+      after: { riskLevel: input.riskLevel, note: input.note },
+    });
+    const [title, body] = tList("T-5112");
+    await notifyCommittee(ctx, row, {
+      title,
+      body: body
+        .replace("{nivel}", riskLevelLabel(input.riskLevel).toLowerCase())
+        .replace("{evento}", row.title)
+        .replace("{motivo}", input.note),
+      dedupeKey: `aval-evento-semaforo:${id}:${now.getTime()}`,
+    });
   });
 }
 
@@ -401,41 +402,43 @@ export async function changeEventApprovalRisk(
  * La Presidencia decide una sola vez; una decisión distinta exige un aval nuevo. Decide los de todos
  * los comités, así que el alcance no es la página sino el cargo, que se comprueba aquí (ADR-072).
  */
-export async function decideEventApproval(
-  ctx: CommandContext,
+export function decideEventApprovalAs(
+  actor: Actor,
   id: string,
   raw: BoardDecision,
   now = new Date(),
 ): Promise<void> {
-  await requireApprovalAuthority(ctx, "PRESIDENT", now);
-  const input = readBoardDecision(raw);
-  const row = await lockPendingApproval(ctx, id);
-  if (input.decision === "APPROVED" && row.eventOn <= todayKey(now)) {
-    throw new DomainError(t("T-2330"));
-  }
-  await ctx.tx
-    .update(eventApproval)
-    .set({
-      status: input.decision,
-      decisionNote: input.note,
-      decidedById: ctx.actor.personId,
-      decidedAt: now,
-    })
-    .where(eq(eventApproval.id, id));
-  await ctx.audit({
-    action: "event-approval.decided",
-    entityType: "event_approval",
-    entityId: id,
-    before: { status: row.status },
-    after: { status: input.decision, note: input.note },
-  });
-  const [title, approved, rejected] = tList("T-5091");
-  await notifyCommittee(ctx, row, {
-    title,
-    body: (input.decision === "APPROVED" ? approved : rejected)
-      .replace("{evento}", row.title)
-      .replace("{motivo}", input.note),
-    dedupeKey: `aval-evento-decidido:${row.id}`,
+  return runCommand(actor, async (ctx) => {
+    await requireApprovalAuthority(ctx, "PRESIDENT", now);
+    const input = readBoardDecision(raw);
+    const row = await lockPendingApproval(ctx, id);
+    if (input.decision === "APPROVED" && row.eventOn <= todayKey(now)) {
+      throw new DomainError(t("T-2330"));
+    }
+    await ctx.tx
+      .update(eventApproval)
+      .set({
+        status: input.decision,
+        decisionNote: input.note,
+        decidedById: ctx.actor.personId,
+        decidedAt: now,
+      })
+      .where(eq(eventApproval.id, id));
+    await ctx.audit({
+      action: "event-approval.decided",
+      entityType: "event_approval",
+      entityId: id,
+      before: { status: row.status },
+      after: { status: input.decision, note: input.note },
+    });
+    const [title, approved, rejected] = tList("T-5091");
+    await notifyCommittee(ctx, row, {
+      title,
+      body: (input.decision === "APPROVED" ? approved : rejected)
+        .replace("{evento}", row.title)
+        .replace("{motivo}", input.note),
+      dedupeKey: `aval-evento-decidido:${row.id}`,
+    });
   });
 }
 

@@ -12,8 +12,8 @@ import {
   createBudgetAs,
   openBudgetAs,
   setBudgetLinesAs,
-  submitPrerequestAs,
-} from "@/modules/finance/domain/commands";
+} from "@/modules/finance/domain/budgets";
+import { submitPrerequestAs } from "@/modules/finance/domain/movements";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tLabels, tList } from "@/shared/copy";

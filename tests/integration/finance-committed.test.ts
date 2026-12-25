@@ -19,8 +19,8 @@ import {
   createBudgetAs,
   openBudgetAs,
   setBudgetLinesAs,
-  submitPrerequestAs,
-} from "@/modules/finance/domain/commands";
+} from "@/modules/finance/domain/budgets";
+import { submitPrerequestAs } from "@/modules/finance/domain/movements";
 import { budgetApproval } from "@/modules/finance/schema";
 import { t, tList } from "@/shared/copy";
 import { formatExactMoney } from "@/shared/lib/money";

@@ -13,7 +13,7 @@ import {
   openBudgetAs,
   setBudgetLinesAs,
   updateBudgetAs,
-} from "@/modules/finance/domain/commands";
+} from "@/modules/finance/domain/budgets";
 import { t } from "@/shared/copy";
 import {
   recordVpFinanceApprovalDate,

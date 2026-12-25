@@ -2,7 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { requireRow, writtenRow } from "@/db/rows";
-import type { CommandContext } from "@/db/tx";
+import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { formatDay, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -33,8 +33,6 @@ export const prerequestInputSchema = z.object({
   submittedOn: z.iso.date().optional(),
   notes: z.string().trim().max(1000).default(""),
 });
-
-export type PrerequestInput = z.input<typeof prerequestInputSchema>;
 
 export const purchaseRequestSchema = z.object({
   requestId: z.cuid2().length(24).default(createId),
@@ -140,43 +138,45 @@ function assertAvailable(
 }
 
 /** Presolicitud del mes (Est. art. 38.3 y par. 1): una por mes y presupuesto; sin ella no hay gasto. */
-export async function submitPrerequest(
-  ctx: CommandContext,
-  raw: PrerequestInput,
+export function submitPrerequestAs(
+  actor: Actor,
+  raw: z.input<typeof prerequestInputSchema>,
   scope: MovementScope,
 ): Promise<{ id: string }> {
-  const input = prerequestInputSchema.parse(raw);
-  const budget = await openBudgetOf(ctx, input.budgetId, scope);
-  if (Number(input.month.slice(0, 4)) !== budget.year) {
-    throw new DomainError(t("T-2329", { año: budget.year }), "month");
-  }
-  const [existing] = await ctx.tx
-    .select({ id: budgetPrerequest.id })
-    .from(budgetPrerequest)
-    .where(
-      and(eq(budgetPrerequest.budgetId, input.budgetId), eq(budgetPrerequest.month, input.month)),
-    )
-    .limit(1);
-  if (existing) {
-    throw new DomainError(t("T-2297", { mes: input.month }), "month");
-  }
-  const values = {
-    budgetId: budget.id,
-    month: input.month,
-    submittedOn: input.submittedOn ?? todayKey(),
-    submittedById: ctx.actor.personId,
-    notes: input.notes,
-  };
-  const row = await writtenRow(
-    ctx.tx.insert(budgetPrerequest).values(values).returning({ id: budgetPrerequest.id }),
-  );
-  await ctx.audit({
-    action: "budget.prerequest",
-    entityType: "committee_budget",
-    entityId: budget.id,
-    after: values,
+  return runCommand(actor, async (ctx) => {
+    const input = prerequestInputSchema.parse(raw);
+    const budget = await openBudgetOf(ctx, input.budgetId, scope);
+    if (Number(input.month.slice(0, 4)) !== budget.year) {
+      throw new DomainError(t("T-2329", { año: budget.year }), "month");
+    }
+    const [existing] = await ctx.tx
+      .select({ id: budgetPrerequest.id })
+      .from(budgetPrerequest)
+      .where(
+        and(eq(budgetPrerequest.budgetId, input.budgetId), eq(budgetPrerequest.month, input.month)),
+      )
+      .limit(1);
+    if (existing) {
+      throw new DomainError(t("T-2297", { mes: input.month }), "month");
+    }
+    const values = {
+      budgetId: budget.id,
+      month: input.month,
+      submittedOn: input.submittedOn ?? todayKey(),
+      submittedById: ctx.actor.personId,
+      notes: input.notes,
+    };
+    const row = await writtenRow(
+      ctx.tx.insert(budgetPrerequest).values(values).returning({ id: budgetPrerequest.id }),
+    );
+    await ctx.audit({
+      action: "budget.prerequest",
+      entityType: "committee_budget",
+      entityId: budget.id,
+      after: values,
+    });
+    return row;
   });
-  return row;
 }
 
 /** Con el presupuesto ya tomado. `on` es la fecha de la solicitud o la del pago de `paying`. */

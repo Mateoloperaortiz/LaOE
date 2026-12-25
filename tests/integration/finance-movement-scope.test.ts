@@ -5,13 +5,14 @@ import { getBudgetSummary, requestPurchaseAs, requestTransferAs } from "@/module
 import {
   approveBudgetAs,
   createBudgetAs,
-  decideEventApprovalAs,
   openBudgetAs,
-  requestEventApprovalAs,
   setBudgetLinesAs,
-  submitPrerequestAs,
-} from "@/modules/finance/domain/commands";
-import type { MovementScope } from "@/modules/finance/domain/movements";
+} from "@/modules/finance/domain/budgets";
+import {
+  decideEventApprovalAs,
+  requestEventApprovalAs,
+} from "@/modules/finance/domain/event-approvals";
+import { type MovementScope, submitPrerequestAs } from "@/modules/finance/domain/movements";
 import {
   budgetApproval,
   budgetExpense,

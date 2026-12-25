@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { grantRecognitionAs, listRecognitionsFor } from "@/modules/crm/domain/recognitions";
-import { requestEventApprovalAs } from "@/modules/finance/domain/commands";
+import { requestEventApprovalAs } from "@/modules/finance/domain/event-approvals";
 import { createCommittee, updateCommittee } from "@/modules/people/domain/committees";
 import { leadershipContext } from "@/modules/people/domain/inhabilities";
 import { changeMembershipStatus } from "@/modules/people/domain/membership";
