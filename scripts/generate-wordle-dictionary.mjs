@@ -1,16 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { normalizeGameWord } from "../src/modules/participation/game-word.ts";
+import { sha256 } from "./lib/sha256.ts";
 import {
   allowedWords,
   ENGINE,
   expandedForms,
   flagRemapping,
-  hash,
   publish,
-  root,
   serialize,
   sources,
   sourcesText,
+  wordleData,
 } from "./lib/spanish-dictionary.mjs";
 
 // Generación editorial, nunca importada por la app.
@@ -20,7 +20,7 @@ const FIVE_LETTERS = /^[A-ZÑ]{5}$/;
 const allowed = allowedWords(FIVE_LETTERS);
 const baseCount = allowed.size;
 
-const additionsText = await readFile(new URL("accepted-additions.json", root), "utf8");
+const additionsText = await readFile(new URL("accepted-additions.json", wordleData), "utf8");
 const additions = JSON.parse(additionsText);
 for (const addition of additions) {
   if (
@@ -33,8 +33,8 @@ for (const addition of additions) {
   allowed.add(addition.word);
 }
 
-const reviewedText = await readFile(new URL("answers-reviewed.txt", root), "utf8");
-const excludedText = await readFile(new URL("answers-excluded.txt", root), "utf8");
+const reviewedText = await readFile(new URL("answers-reviewed.txt", wordleData), "utf8");
+const excludedText = await readFile(new URL("answers-excluded.txt", wordleData), "utf8");
 const parseWords = (text) => text.split(/\r?\n/).filter((line) => line && !line.startsWith("#"));
 const answers = parseWords(reviewedText);
 const excluded = new Set(parseWords(excludedText));
@@ -62,18 +62,18 @@ const manifest = {
   answerCount: answers.length,
   flagRemapping,
   inputs: {
-    sourceManifest: hash(sourcesText),
-    reviewedAnswers: hash(reviewedText),
-    excludedAnswers: hash(excludedText),
-    acceptedAdditions: hash(additionsText),
+    sourceManifest: sha256(sourcesText),
+    reviewedAnswers: sha256(reviewedText),
+    excludedAnswers: sha256(excludedText),
+    acceptedAdditions: sha256(additionsText),
   },
-  outputs: { "allowed.json": hash(allowedData), "answers.json": hash(answersData) },
+  outputs: { "allowed.json": sha256(allowedData), "answers.json": sha256(answersData) },
   sources,
 };
 
 await publish(
   VERSION,
-  new URL(`versions/${VERSION}/`, root),
+  new URL(`versions/${VERSION}/`, wordleData),
   {
     "allowed.json": allowedData,
     "answers.json": answersData,

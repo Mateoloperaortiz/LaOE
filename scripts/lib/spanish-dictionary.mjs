@@ -1,15 +1,14 @@
-import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import nspell from "nspell";
 import { normalizeGameWord } from "../../src/modules/participation/game-word.ts";
+import { sha256 } from "./sha256.ts";
 
 // Lo que comparten los generadores del Wordle y del Panal: las fuentes con su SHA-256 fijado, el
 // diccionario RLA-ES expandido y cómo se escribe o se verifica cada archivo. No usa la red.
-export const root = new URL("../../src/modules/participation/data/wordle/", import.meta.url);
+export const wordleData = new URL("../../src/modules/participation/data/wordle/", import.meta.url);
 export const ENGINE = "nspell@2.1.5";
-export const hash = (value) => createHash("sha256").update(value).digest("hex");
 export const serialize = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 const require = createRequire(import.meta.url);
@@ -17,12 +16,12 @@ if (`nspell@${require("nspell/package.json").version}` !== ENGINE) {
   throw new Error("La expansión requiere exactamente nspell 2.1.5.");
 }
 
-export const sourcesText = await readFile(new URL("source-manifest.json", root), "utf8");
+export const sourcesText = await readFile(new URL("source-manifest.json", wordleData), "utf8");
 export const sources = JSON.parse(sourcesText);
 export const sourceFiles = new Map();
 for (const source of sources.files) {
-  const bytes = await readFile(new URL(source.file, root));
-  if (hash(bytes) !== source.sha256) {
+  const bytes = await readFile(new URL(source.file, wordleData));
+  if (sha256(bytes) !== source.sha256) {
     throw new Error(`La fuente ${source.file} no coincide con su SHA-256 fijado.`);
   }
   sourceFiles.set(source.file, bytes.toString("utf8"));

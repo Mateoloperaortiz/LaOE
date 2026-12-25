@@ -1,14 +1,14 @@
 import { normalizeGameWord } from "../src/modules/participation/game-word.ts";
+import { sha256 } from "./lib/sha256.ts";
 import {
   allowedWords,
   ENGINE,
-  hash,
   publish,
-  root,
   serialize,
   sourceFiles,
   sources,
   sourcesText,
+  wordleData,
 } from "./lib/spanish-dictionary.mjs";
 
 // Generación editorial, nunca importada por la app.
@@ -87,7 +87,7 @@ for (const config of versions) {
     const selected = options[0];
     if (selected) puzzles.push({ id: `${letters}-${selected.center}`, letters, ...selected });
   }
-  puzzles.sort((a, b) => hash(version + a.id).localeCompare(hash(version + b.id)));
+  puzzles.sort((a, b) => sha256(version + a.id).localeCompare(sha256(version + b.id)));
   if (puzzles.length < config.minimumPuzzles)
     throw new Error(`Catálogo insuficiente: ${puzzles.length}`);
   const data = serialize(puzzles);
@@ -98,13 +98,13 @@ for (const config of versions) {
     puzzleCount: puzzles.length,
     dictionaryWords: allowed.size,
     normalization: "NFC; ÁÉÍÓÚÜ → AEIOUU; Ñ distinta de N; 4–32 letras; flexiones permitidas",
-    sourceManifest: hash(sourcesText),
+    sourceManifest: sha256(sourcesText),
     sources,
-    outputs: { "puzzles.json": hash(data) },
+    outputs: { "puzzles.json": sha256(data) },
   };
   await publish(
     version,
-    new URL(`../panal/versions/${version}/`, root),
+    new URL(`../panal/versions/${version}/`, wordleData),
     { "puzzles.json": data, "manifest.json": serialize(manifest) },
     `${puzzles.length} tableros`,
   );
