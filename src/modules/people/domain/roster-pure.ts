@@ -391,7 +391,7 @@ interface RowContext {
   current: ExistingPerson | undefined;
 }
 
-/** El error de T-165 de esa posición. */
+/** El error de T-165 en esa posición, contada desde 0. */
 function text(index: number, values: CopyValues = {}): string {
   const errorTexts: string[] = tList("T-165");
   return fillCopy(errorTexts[index] ?? "", values);
@@ -576,6 +576,11 @@ function resolveRole(
   return { roleCode: role.code, coDirector };
 }
 
+function heldRoles(current: ExistingPerson | undefined, slug: string): ParsedRole[] {
+  const held = current?.committees.find((item) => item.slug === slug);
+  return held ? existingRoles(held) : [];
+}
+
 function readCommittees(row: ValidatedRow, context: RowContext): void {
   const { catalog, current } = context;
   const { committees: listed, role: roleColumn } = row.values;
@@ -591,13 +596,10 @@ function readCommittees(row: ValidatedRow, context: RowContext): void {
   const assigned = assignedRoles(row, catalog.committees, targets);
   row.committees = targets.map((target) => {
     // Sin columna CARGO se conservan los cargos que la persona ya tiene; con la columna, vacío es Miembro.
-    const held =
+    const roles =
       roleColumn === undefined
-        ? current?.committees.find((item) => item.slug === target.slug)
-        : undefined;
-    const roles: ParsedRole[] =
-      assigned.get(target.slug)?.map((item) => resolveRole(row, item, catalog.roles)) ??
-      (held ? existingRoles(held) : []);
+        ? heldRoles(current, target.slug)
+        : (assigned.get(target.slug) ?? []).map((item) => resolveRole(row, item, catalog.roles));
     const main = roles.find((role) => !role.newLabel) ?? roles[0];
     const newRoleLabel = roles.find((role) => role.newLabel)?.newLabel;
     return {
@@ -697,7 +699,9 @@ export function validateRoster(
       row.errors.push(...(catalog.rejected?.get(row.row) ?? []));
     }
   }
-  const entryTerms = rows.flatMap((row) => (row.errors.length === 0 && row.entryTerm) || []);
+  const entryTerms = rows
+    .filter((row) => row.errors.length === 0)
+    .flatMap((row) => row.entryTerm ?? []);
   const newLabels = rows.flatMap((row) =>
     (row.committees ?? []).flatMap((item) => item.roles.flatMap((role) => role.newLabel ?? [])),
   );
@@ -738,16 +742,15 @@ export interface ExistingPerson {
     slug: string;
     roleCode: string;
     /** Todos los cargos vivos; si falta, se deriva del cargo principal. */
-    roles?: Array<{ roleCode: string; coDirector: boolean }>;
+    roles?: ParsedRole[];
     transferredIn: boolean;
   }>;
 }
 
 /** Los cargos de una pertenencia existente, derivados del principal cuando la lectura no los trae. */
-export function existingRoles(item: {
-  roleCode: string;
-  roles?: Array<{ roleCode: string; coDirector: boolean }>;
-}): Array<{ roleCode: string; coDirector: boolean }> {
+export function existingRoles(
+  item: Pick<ExistingPerson["committees"][number], "roleCode" | "roles">,
+): ParsedRole[] {
   if (item.roles) {
     return item.roles;
   }
@@ -811,11 +814,7 @@ export interface DiffRow {
 
 /** Los comités de una persona como texto comparable, sin importar el orden. */
 function committeesKey(
-  items: Array<{
-    slug: string;
-    roles: Array<{ roleCode: string; coDirector: boolean }>;
-    transferredIn: boolean;
-  }>,
+  items: Array<{ slug: string; roles: ParsedRole[]; transferredIn: boolean }>,
 ): string {
   return items
     .map(({ slug, roles, transferredIn }) => {
