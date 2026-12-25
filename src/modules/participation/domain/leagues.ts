@@ -3,9 +3,9 @@ import { getDb } from "@/db/client";
 import { shortAdvisoryLock } from "@/db/locks";
 import type { Executor } from "@/db/tx";
 import { getPeopleByIds, isOperative, personNameOf, socialVisibleIds } from "@/modules/people";
-import { APP_TIME_ZONE, addDays, atHourIn, mondayOf } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
 import { leagueStanding, pointEntry } from "../schema";
-import { dayKeyFor } from "./gamification-pure";
+import { weekKeyFor } from "./gamification-pure";
 import { type LeagueRow, type LeagueTier, leagueTable, nextTiers, promoted } from "./league-pure";
 import { ghPointCondition } from "./ledger-classification";
 
@@ -101,7 +101,7 @@ export async function myLeague(personId: string, now = new Date()): Promise<Leag
     isOperative(personId),
   ]);
   if (!visible.has(personId) || !operative) return null;
-  const weekStart = mondayOf(dayKeyFor(now));
+  const weekStart = weekKeyFor(now);
   const tier = await ensureStanding(personId, weekStart);
   const db = getDb();
   const [peers, previousTier] = await Promise.all([
@@ -137,7 +137,7 @@ export async function myLeague(personId: string, now = new Date()): Promise<Leag
  * semana actual. Es idempotente: una liga ya puesta para esta semana no se toca.
  */
 export async function closeLeagueWeek(now = new Date()): Promise<{ moved: number }> {
-  return closeWeek(mondayOf(dayKeyFor(now)));
+  return closeWeek(weekKeyFor(now));
 }
 
 /**
