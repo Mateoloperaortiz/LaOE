@@ -248,7 +248,7 @@ export function SudokuBoard({ run, play, paused, locked, onMove, onUndo, onAnnou
   const [selected, setSelected] = useState(() => Math.max(0, play.values.indexOf("0")));
   const [pencil, setPencil] = useState(false);
   const [history, setHistory] = useState<SudokuPlay[]>([]);
-  const [borrar, lapiz, deshacer, pista] = tList("T-2701");
+  const [eraseLabel, pencilLabel, undoLabel, hintLabel] = tList("T-2701");
   const disabled = paused || locked;
 
   function act(action: SudokuAction) {
@@ -318,7 +318,7 @@ export function SudokuBoard({ run, play, paused, locked, onMove, onUndo, onAnnou
           <div className={`grid gap-2 ${run.assisted ? "grid-cols-4" : "grid-cols-3"}`}>
             <button type="button" onClick={erase} className={CONTROL}>
               <EraserIcon />
-              {borrar}
+              {eraseLabel}
             </button>
             <button
               type="button"
@@ -327,7 +327,7 @@ export function SudokuBoard({ run, play, paused, locked, onMove, onUndo, onAnnou
               className={`${CONTROL} ${pencil ? "bg-oe-yellow text-oe-navy" : ""}`}
             >
               <PencilIcon />
-              {lapiz}
+              {pencilLabel}
             </button>
             <button
               type="button"
@@ -336,12 +336,12 @@ export function SudokuBoard({ run, play, paused, locked, onMove, onUndo, onAnnou
               className={`${CONTROL} disabled:border-borde disabled:text-tinta-suave`}
             >
               <ArrowBackUpIcon />
-              {deshacer}
+              {undoLabel}
             </button>
             {run.assisted ? (
               <button type="button" onClick={hint} className={CONTROL}>
                 <BulbIcon />
-                {pista}
+                {hintLabel}
               </button>
             ) : null}
           </div>
