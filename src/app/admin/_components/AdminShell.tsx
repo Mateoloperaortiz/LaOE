@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } fro
 import { AdminFormDrafts } from "@/shared/admin-kit/AdminFormDrafts";
 import type { AdminNavGroup } from "@/shared/admin-kit/navigation";
 import { SPACE_KEYS } from "@/shared/admin-kit/operation-keys";
+import { useDismissibleMenu } from "@/shared/admin-kit/use-dismissible-menu";
 import { t, tList } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { AreaSwitch } from "@/shared/ui/AreaSwitch";
@@ -18,7 +19,6 @@ import { CreateMenu } from "./CreateMenu";
 import { Navigation } from "./Navigation";
 import { OperationShortcuts, type ShortcutSpace } from "./OperationShortcuts";
 import { FavoriteToggle, RecentTracker } from "./PinnedPages";
-import { useDismissibleMenu } from "./use-dismissible-menu";
 
 // El marco de la Operación (ADR-159, con los patrones de escritorio de ADR-167). Desde 1280 px la barra
 // lateral se recoge a pedido, y así queda en ese navegador; entre 1024 y 1279 px es un riel de iconos;

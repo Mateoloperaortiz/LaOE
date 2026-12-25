@@ -1,11 +1,11 @@
 "use client";
 
 import { useRef } from "react";
+import { useDismissibleMenu } from "@/shared/admin-kit/use-dismissible-menu";
 import { t } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PlusIcon } from "@/shared/ui/icons/PlusIcon";
 import type { CreateItem } from "../_kit/create-items";
-import { useDismissibleMenu } from "./use-dismissible-menu";
 
 // El botón «Crear» de la barra superior (ADR-167): lo que el actor puede crear, cada cosa dentro de
 // su alcance, y lo mismo que ofrece ⌘K como acción. Sin nada que crear no aparece. Se abre con C
