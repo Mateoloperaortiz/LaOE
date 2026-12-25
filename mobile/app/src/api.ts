@@ -296,20 +296,22 @@ export async function imageSource(
   if (!uri) throw new Error(t("T-032"));
   return { uri };
 }
+/** Los formatos y el peso que recibe la casa; lo que el teléfono no informe se deja pasar. */
+export function acceptsImage(type: string | undefined, bytes: number | undefined) {
+  return (
+    (!type || ["image/jpeg", "image/png", "image/webp"].includes(type)) &&
+    (bytes === undefined || (bytes >= 5120 && bytes <= 5 * 1024 * 1024))
+  );
+}
 async function uploadImage(
   asset: import("expo-image-picker").ImagePickerAsset,
   purpose: "photo" | "evidence",
 ) {
   const { File } = await import("expo-file-system");
   const file = new File(asset.uri);
-  const size = file.size,
-    type = asset.mimeType || file.type;
-  if (
-    !["image/jpeg", "image/png", "image/webp"].includes(type) ||
-    size < 5120 ||
-    size > 5 * 1024 * 1024
-  )
-    throw new Error(t("T-419"));
+  const size = file.size;
+  const type = asset.mimeType || file.type;
+  if (!type || !acceptsImage(type, size)) throw new Error(t("T-419"));
   const metadata = {
     filename: asset.fileName || file.name,
     visibility: "PRIVATE",

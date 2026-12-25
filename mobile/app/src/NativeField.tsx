@@ -1,47 +1,47 @@
 import { lazy, Suspense } from "react";
-import { ActivityIndicator, Pressable, Switch, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  Switch,
+  TextInput,
+  type TextInputProps,
+  View,
+} from "react-native";
 import type { ScreenField } from "./api";
 import { DateField as LogisticsDateField } from "./logistics/controls";
 import { isTabletDevice } from "./tabletDevice";
-import { Label, useColors } from "./theme";
+import { Label, useColors, useInputStyle } from "./theme";
 
 const DateField = lazy(() => import("./DateField"));
 
-function selectedValues(value: string): string[] {
+function parseList(value: string): unknown[] {
   try {
-    const values: unknown = JSON.parse(value);
-    if (Array.isArray(values))
-      return values.filter((item): item is string => typeof item === "string");
-  } catch {}
-  return [];
+    const items: unknown = JSON.parse(value);
+    return Array.isArray(items) ? items : [];
+  } catch {
+    return [];
+  }
 }
+const selectedValues = (value: string) =>
+  parseList(value).filter((item) => typeof item === "string");
 
 export function hasAnswer(field: ScreenField, value: string | undefined) {
   if (!value?.trim()) return false;
   if (field.type === "multiselect") return selectedValues(value).length > 0;
-  if (field.type === "evidence") {
-    try {
-      const items: unknown = JSON.parse(value);
-      return Array.isArray(items) && items.length > 0;
-    } catch {
-      return false;
-    }
-  }
+  if (field.type === "evidence") return parseList(value).length > 0;
   return field.type !== "checkbox" || value === "on";
 }
 
-export function NativeField({
-  field,
-  value,
-  disabled,
-  onChange,
-}: {
+type FieldProps = {
   field: ScreenField;
   value: string;
   disabled: boolean;
   onChange: (value: string) => void;
-}) {
+};
+
+export function NativeField(props: FieldProps) {
   const c = useColors();
+  const { field, value, disabled, onChange } = props;
   const { type, label } = field;
   if (type === "datetime")
     return <LogisticsDateField time label={label} value={value} change={onChange} />;
@@ -66,122 +66,126 @@ export function NativeField({
         onValueChange={(on) => onChange(on ? "on" : "")}
       />
     );
-  if (type === "select" || type === "multiselect") {
-    const multi = type === "multiselect";
-    const selected = multi ? selectedValues(value) : [value];
-    return (
-      <View
-        accessibilityRole={multi ? undefined : "radiogroup"}
-        style={{ gap: 8, ...(isTabletDevice && { flexDirection: "row", flexWrap: "wrap" }) }}
-      >
-        {field.options?.map((option) => {
-          const checked = selected.includes(option.value);
-          function choose() {
-            if (!multi) return onChange(checked && !field.required ? "" : option.value);
-            onChange(
-              JSON.stringify(
-                checked
-                  ? selected.filter((item) => item !== option.value)
-                  : [...selected, option.value],
-              ),
-            );
-          }
-          return (
-            <Pressable
-              key={option.value}
-              accessibilityRole={multi ? "checkbox" : "radio"}
-              accessibilityLabel={option.label}
-              accessibilityState={{ checked, disabled }}
-              disabled={disabled}
-              onPress={choose}
+  if (type === "select" || type === "multiselect") return <ChoiceField {...props} />;
+  return <TypedField {...props} />;
+}
+
+function ChoiceField({ field, value, disabled, onChange }: FieldProps) {
+  const c = useColors();
+  const multi = field.type === "multiselect";
+  const selected = multi ? selectedValues(value) : [value];
+  return (
+    <View
+      accessibilityRole={multi ? undefined : "radiogroup"}
+      style={{ gap: 8, ...(isTabletDevice && { flexDirection: "row", flexWrap: "wrap" }) }}
+    >
+      {field.options?.map((option) => {
+        const checked = selected.includes(option.value);
+        function choose() {
+          if (!multi) return onChange(checked && !field.required ? "" : option.value);
+          onChange(
+            JSON.stringify(
+              checked
+                ? selected.filter((item) => item !== option.value)
+                : [...selected, option.value],
+            ),
+          );
+        }
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole={multi ? "checkbox" : "radio"}
+            accessibilityLabel={option.label}
+            accessibilityState={{ checked, disabled }}
+            disabled={disabled}
+            onPress={choose}
+            style={{
+              ...(isTabletDevice && {
+                flexBasis: 200,
+                flexGrow: 1,
+                maxWidth: "100%",
+                borderWidth: 1,
+                borderColor: checked ? c.action : c.line,
+              }),
+              padding: 14,
+              minHeight: 48,
+              borderRadius: 14,
+              backgroundColor: checked ? c.selected : c.surface,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+            }}
+          >
+            <View
               style={{
-                ...(isTabletDevice && {
-                  flexBasis: 200,
-                  flexGrow: 1,
-                  maxWidth: "100%",
-                  borderWidth: 1,
-                  borderColor: checked ? c.action : c.line,
-                }),
-                padding: 14,
-                minHeight: 48,
-                borderRadius: 14,
-                backgroundColor: checked ? c.selected : c.surface,
-                flexDirection: "row",
+                width: 20,
+                height: 20,
+                borderRadius: multi ? 4 : 10,
+                borderWidth: 2,
+                borderColor: checked ? c.action : c.muted,
                 alignItems: "center",
-                gap: 12,
+                justifyContent: "center",
               }}
             >
-              <View
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: multi ? 4 : 10,
-                  borderWidth: 2,
-                  borderColor: checked ? c.action : c.muted,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                {checked && (
-                  <View
-                    style={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: multi ? 1 : 5,
-                      backgroundColor: c.action,
-                    }}
-                  />
-                )}
-              </View>
-              <Label style={{ flex: 1 }}>{option.label}</Label>
-            </Pressable>
-          );
-        })}
-      </View>
-    );
-  }
-  const password = type === "password";
-  const autocomplete = password
-    ? field.name === "current" || field.name === "stepUpPassword"
-      ? "current-password"
-      : "new-password"
-    : type === "email"
-      ? "email"
-      : type === "phone"
-        ? "tel"
-        : undefined;
+              {checked && (
+                <View
+                  style={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: multi ? 1 : 5,
+                    backgroundColor: c.action,
+                  }}
+                />
+              )}
+            </View>
+            <Label style={{ flex: 1 }}>{option.label}</Label>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const inputs: Partial<Record<ScreenField["type"], TextInputProps>> = {
+  multiline: { multiline: true },
+  number: { keyboardType: "numeric" },
+  phone: { keyboardType: "phone-pad", autoComplete: "tel" },
+  email: {
+    keyboardType: "email-address",
+    autoComplete: "email",
+    autoCapitalize: "none",
+    autoCorrect: false,
+  },
+  password: {
+    secureTextEntry: true,
+    autoComplete: "new-password",
+    autoCapitalize: "none",
+    autoCorrect: false,
+  },
+};
+
+function TypedField({ field, value, disabled, onChange }: FieldProps) {
+  const style = useInputStyle();
+  const multiline = field.type === "multiline";
+  const currentPassword =
+    field.type === "password" && ["current", "stepUpPassword"].includes(field.name);
   return (
     <TextInput
-      accessibilityLabel={label}
+      accessibilityLabel={field.label}
       accessibilityHint={field.help}
       editable={!disabled}
       value={value}
       onChangeText={onChange}
-      secureTextEntry={password}
-      autoComplete={autocomplete}
-      autoCapitalize={password || type === "email" ? "none" : undefined}
-      autoCorrect={password || type === "email" ? false : undefined}
-      multiline={type === "multiline"}
-      keyboardType={
-        type === "number"
-          ? "numeric"
-          : type === "phone"
-            ? "phone-pad"
-            : type === "email"
-              ? "email-address"
-              : "default"
-      }
+      secureTextEntry={false}
+      multiline={false}
+      keyboardType="default"
+      {...inputs[field.type]}
+      {...(currentPassword && { autoComplete: "current-password" })}
       style={{
-        backgroundColor: c.surface,
-        borderColor: c.line,
-        borderWidth: 1,
-        borderRadius: 14,
+        ...style,
         padding: 14,
-        fontFamily: "Jakarta",
-        fontSize: 16,
-        minHeight: type === "multiline" ? 100 : 48,
-        textAlignVertical: type === "multiline" ? "top" : "center",
-        color: c.body,
+        minHeight: multiline ? 100 : 48,
+        textAlignVertical: multiline ? "top" : "center",
       }}
     />
   );
