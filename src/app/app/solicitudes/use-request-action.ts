@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import type { SubmitEvent } from "react";
-import type { RequestActionState } from "@/app/_lib/request-types";
 import { useSingleSubmitAction } from "../_ui/use-single-submit-action";
+import type { RequestActionState } from "./request-types";
 
 /** Envía un trámite una sola vez y, si quedó, vuelve a la lista. Si no se pudo enviar, deja `failure`. */
 export function useRequestAction(
