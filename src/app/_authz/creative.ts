@@ -3,12 +3,13 @@ import { cache } from "react";
 import type { Actor } from "@/modules/identity";
 import { listCommitteeIdsForPersonInTerm } from "@/modules/people";
 import { adminAreaRoles } from "./admin-area";
+import { decidesAs } from "./seats";
 
 export const creativeAccess = cache(async (actor: Actor) => {
   const roles = await adminAreaRoles(actor);
   return {
     ...(actor.access === "MEMBER" ? { personId: actor.personId } : {}),
-    all: roles.isAdmin || roles.boardSeats.some((item) => item.seat === "VP_COMMUNICATIONS"),
+    all: roles.isAdmin || decidesAs(roles, "VP_COMMUNICATIONS"),
     committees: roles.committees
       .filter((row) => row.capabilities.includes("BOARD"))
       .map((row) => row.committee.id),

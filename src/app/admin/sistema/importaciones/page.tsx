@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { TableHead } from "@/app/admin/_kit/table";
 import { requireAdminActor } from "@/modules/identity";
 import { getPeopleByIds } from "@/modules/people";
 import { type ImportJobRow, listImportJobs } from "@/modules/system";
@@ -56,15 +57,7 @@ export default async function ImportacionesPage() {
       ) : (
         <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
           <table className="admin-data-table w-full text-left text-sm">
-            <thead className="eyebrow bg-fondo-suave text-xs">
-              <tr>
-                {columnas.map((columna) => (
-                  <th key={columna} scope="col" className="px-3 py-2">
-                    {columna}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+            <TableHead columns={columnas} />
             <tbody>
               {jobs.map((job) => (
                 <tr key={job.id} className="border-t border-borde align-top">

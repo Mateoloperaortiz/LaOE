@@ -1,3 +1,4 @@
+import { namedOptions, SelectField } from "@/app/admin/_kit/fields";
 import {
   type BaseRow,
   type MatchupView,
@@ -20,7 +21,7 @@ import {
   RotationClock,
   Section,
   Submit,
-  TeamOptions,
+  teamOptions,
 } from "./shared";
 
 // Calendario y rotaciones (ADR-089): la rotación en juego, las dos jornadas y los problemas del cruce.
@@ -207,6 +208,22 @@ function DayRotations({
 
 type ScheduleProblem = ScheduleReport["errors"][number];
 
+function ProblemList({
+  problems,
+  describe,
+}: {
+  problems: ScheduleProblem[];
+  describe: (problem: ScheduleProblem) => string;
+}) {
+  return (
+    <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+      {problems.map((problem) => (
+        <li key={JSON.stringify(problem)}>{describe(problem)}</li>
+      ))}
+    </ul>
+  );
+}
+
 /** Los errores y las advertencias del calendario, con los nombres de los equipos y las bases. */
 function ScheduleProblems({
   report,
@@ -241,22 +258,14 @@ function ScheduleProblems({
       {report.errors.length === 0 ? (
         <p>{t("T-2843")}</p>
       ) : (
-        <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
-          {report.errors.map((issue) => (
-            <li key={JSON.stringify(issue)}>{describe(issue)}</li>
-          ))}
-        </ul>
+        <ProblemList problems={report.errors} describe={describe} />
       )}
       {report.warnings.length > 0 ? (
         <details>
           <summary className="cursor-pointer font-semibold">
             {advertencias} ({report.warnings.length})
           </summary>
-          <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
-            {report.warnings.slice(0, 200).map((issue) => (
-              <li key={JSON.stringify(issue)}>{describe(issue)}</li>
-            ))}
-          </ul>
+          <ProblemList problems={report.warnings.slice(0, 200)} describe={describe} />
         </details>
       ) : null}
     </div>
@@ -337,15 +346,16 @@ function MatchupSelect({
   rotation: RotationView;
 }) {
   return (
-    <Campo id={id} label={label}>
-      <select id={id} name={name} required className={inputClass}>
-        {rotation.matchups.map((matchup) => (
-          <option key={matchup.id} value={matchup.id}>
-            {matchupLabel(matchup)}
-          </option>
-        ))}
-      </select>
-    </Campo>
+    <SelectField
+      id={id}
+      label={label}
+      name={name}
+      required
+      options={rotation.matchups.map((matchup) => ({
+        value: matchup.id,
+        label: matchupLabel(matchup),
+      }))}
+    />
   );
 }
 
@@ -397,23 +407,22 @@ function MatchupEditor({
           label={enfrentamiento}
           rotation={rotation}
         />
-        <Campo id="edit-base" label={base}>
-          <select id="edit-base" name="baseId" className={inputClass}>
-            <option value="">—</option>
-            {dayBases.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </Campo>
+        <SelectField
+          id="edit-base"
+          label={base}
+          name="baseId"
+          blank="—"
+          options={namedOptions(dayBases)}
+        />
         {(["teamAId", "teamBId"] as const).map((name, index) => (
-          <Campo key={name} id={`edit-${name}`} label={index === 0 ? equipoA : equipoB}>
-            <select id={`edit-${name}`} name={name} className={inputClass}>
-              <option value="">—</option>
-              <TeamOptions teams={active} />
-            </select>
-          </Campo>
+          <SelectField
+            key={name}
+            id={`edit-${name}`}
+            label={index === 0 ? equipoA : equipoB}
+            name={name}
+            blank="—"
+            options={teamOptions(active)}
+          />
         ))}
         <div className="flex flex-col gap-2">
           <Casilla id="edit-confirm" name="confirmWarnings" label={t("T-2842")} />

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactElement } from "react";
-import { resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
+import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { peopleBoards, rankCommittees } from "@/modules/participation";
 import { listCommitteesByIds } from "@/modules/people";
@@ -114,14 +114,7 @@ export default async function RankingsPage({ searchParams }: PageProps<"/admin/r
   await requireAdminActor("/admin/rankings");
   const search = await searchParams;
   const { terms, term } = await resolveTerm(search.termId);
-  if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-635", { término: "" })}</h1>
-        <p className="text-tinta-suave">{t("T-548")}</p>
-      </div>
-    );
-  }
+  if (!term) return <NoTerms title={t("T-635", { término: "" })} message={t("T-548")} />;
   // Los dos tableros de personas salen de una sola lectura de los activos (ADR-123).
   const people = peopleBoards(term.id);
   const [nuevos, veteranos, comites] = await Promise.all([
@@ -139,7 +132,7 @@ export default async function RankingsPage({ searchParams }: PageProps<"/admin/r
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-display-lg">{t("T-635", { término: term.code })}</h1>
-        <TermFilter action="/admin/rankings" label={tList("T-570")[0]} term={term} terms={terms} />
+        <TermFilter action="/admin/rankings" term={term} terms={terms} />
       </header>
       {peopleBoard(tabNuevos, nuevos, termCode)}
       {peopleBoard(tabVeteranos, veteranos, termCode)}

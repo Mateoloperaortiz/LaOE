@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
+import { TextAreaField } from "@/app/admin/_kit/fields";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { governanceAction } from "../actions";
 
 /** El macroevento y el año que se están mirando: los lleva cada formulario. */
@@ -15,30 +14,28 @@ export function GovernanceForm({
   target,
   operation,
   submit,
+  hidden,
   className = "",
   children,
 }: {
   target: GovernanceTarget;
   operation: "election" | "review" | "proposal" | "decision";
   submit: string;
+  hidden?: Readonly<Record<string, string>>;
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <ActionForm
+    <RecordForm
       action={governanceAction}
       className={`${className} flex max-w-2xl flex-col gap-4`.trim()}
+      hidden={{ slug: target.slug, year: String(target.year), operation, ...hidden }}
     >
-      <AdminFormBody>
-        <input type="hidden" name="slug" value={target.slug} />
-        <input type="hidden" name="year" value={target.year} />
-        <input type="hidden" name="operation" value={operation} />
-        {children}
-        <AdminSubmitButton className="boton-primario self-start" type="submit">
-          {submit}
-        </AdminSubmitButton>
-      </AdminFormBody>
-    </ActionForm>
+      {children}
+      <AdminSubmitButton className="boton-primario self-start" type="submit">
+        {submit}
+      </AdminSubmitButton>
+    </RecordForm>
   );
 }
 
@@ -59,16 +56,14 @@ export function LongText({
   defaultValue?: string | undefined;
 }) {
   return (
-    <Campo id={id} label={label}>
-      <textarea
-        id={id}
-        name={name}
-        className={inputClass}
-        minLength={min}
-        maxLength={max}
-        required={min !== undefined}
-        defaultValue={defaultValue}
-      />
-    </Campo>
+    <TextAreaField
+      id={id}
+      label={label}
+      name={name}
+      minLength={min}
+      maxLength={max}
+      required={min !== undefined}
+      defaultValue={defaultValue}
+    />
   );
 }

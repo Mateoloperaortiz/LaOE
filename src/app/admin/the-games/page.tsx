@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { single } from "@/app/_lib/search";
+import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { listCompetitions } from "@/modules/competition";
 import { listEditionOptions } from "@/modules/events";
-import { Campo, Casilla, inputClass } from "@/shared/admin-kit/AdminFields";
+import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -24,8 +25,8 @@ export default async function CompetitionsPage({ searchParams }: PageProps<"/adm
   const mine = roles.isAdmin ? null : roles.competitions;
   if (mine && mine.length === 0) redirect("/admin");
   const [competitions, editions] = await Promise.all([
-    roles.isAdmin ? listCompetitions() : Promise.resolve([]),
-    roles.isAdmin ? listEditionOptions() : Promise.resolve([]),
+    roles.isAdmin ? listCompetitions() : [],
+    roles.isAdmin ? listEditionOptions() : [],
   ]);
   const rows = mine
     ? mine.map((item) => ({
@@ -65,27 +66,15 @@ export default async function CompetitionsPage({ searchParams }: PageProps<"/adm
         <section className="flex max-w-2xl flex-col gap-4">
           <h2 className="text-display-md">{t("T-2801")}</h2>
           <ActionForm action={createCompetitionAction} className="flex flex-col gap-4">
-            <Campo id="editionId" label={edicion}>
-              <select id="editionId" name="editionId" required className={inputClass}>
-                {editions.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </Campo>
-            <Campo id="slug" label={direccion}>
-              <input
-                id="slug"
-                name="slug"
-                required
-                pattern="[a-z0-9-]{2,40}"
-                className={inputClass}
-              />
-            </Campo>
-            <Campo id="name" label={nombre}>
-              <input id="name" name="name" required maxLength={80} className={inputClass} />
-            </Campo>
+            <SelectField
+              id="editionId"
+              label={edicion}
+              name="editionId"
+              required
+              options={editions.map((item) => ({ value: item.id, label: item.label }))}
+            />
+            <TextField id="slug" label={direccion} name="slug" required pattern="[a-z0-9-]{2,40}" />
+            <TextField id="name" label={nombre} name="name" required maxLength={80} />
             <Casilla id="isRehearsal" name="isRehearsal" label={ensayo} />
             <div>
               <AdminSubmitButton className="boton-primario min-h-11">

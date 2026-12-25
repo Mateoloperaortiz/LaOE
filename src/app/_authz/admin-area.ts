@@ -20,6 +20,7 @@ import {
   listMyGroupRoles,
 } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
+import { decidesAs, holdsPresidency } from "./seats";
 
 // Roles del área de administración (ADR-036, ADR-058, ADR-089). `identity` no conoce grupos ni
 // cargos, así que la composición vive aquí y no en un guard del módulo.
@@ -112,11 +113,9 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
   const boardSeats = activeTerm ? await seatsDecidedBy(personId, activeTerm.id) : [];
   // El inventario es de quien decide por la VP Administrativa: la titular o, sin VP activa en el
   // término, la Presidencia (ADR-193).
-  const managesInventory = boardSeats.some((item) => item.seat === "VP_ADMIN");
+  const managesInventory = decidesAs({ boardSeats }, "VP_ADMIN");
   const operatesInventory = managesInventory || (await inActiveTerm(hasCmlMembershipInTerm));
-  const readsCapLog =
-    boardSeats.some((item) => item.seat === "PRESIDENT" && item.as === "HOLDER") ||
-    (await inActiveTerm(isCapMember));
+  const readsCapLog = holdsPresidency({ boardSeats }) || (await inActiveTerm(isCapMember));
   const caf = await inActiveTerm(isCafMember);
   const leadsAthletic = await inActiveTerm((person, termId) =>
     leadsWorkCommittee(person, termId, "ATHLETIC"),

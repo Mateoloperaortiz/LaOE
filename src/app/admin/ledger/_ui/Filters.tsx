@@ -7,7 +7,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
 import { LabeledField } from "../../_kit/fields";
 
-type LedgerQuery = { q: string; personId: string; termId: string; kind: string };
+export type LedgerQuery = { q: string; personId: string; termId: string; kind: string };
 export type Term = { id: string; code: string };
 export type HrefFor = (extra: Record<string, string>) => string;
 
@@ -59,7 +59,7 @@ export function Filters({
 }
 
 /** Las personas que encontró la búsqueda: se elige una para ver sus movimientos o ajustarla. */
-export function FoundPeople({
+export function PersonMatches({
   people,
   hrefFor,
 }: {
@@ -83,5 +83,31 @@ export function FoundPeople({
         </li>
       ))}
     </ul>
+  );
+}
+
+/** La persona elegida, para ajustarla o abrir su ficha. */
+export function SelectedPerson({
+  id,
+  name,
+  hrefFor,
+}: {
+  id: string;
+  name: string;
+  hrefFor: HrefFor;
+}) {
+  return (
+    <p className="flex flex-wrap items-center gap-3">
+      <span className="font-semibold">{name}</span>
+      <Link
+        href={hrefFor({ accion: "ajustar" })}
+        className="boton-primario min-h-9 px-4 py-1 text-sm"
+      >
+        {t("T-625")}
+      </Link>
+      <Link href={`/admin/personas/${id}?pestana=participacion`} className="text-sm underline">
+        {tList("T-432")[3]}
+      </Link>
+    </p>
   );
 }

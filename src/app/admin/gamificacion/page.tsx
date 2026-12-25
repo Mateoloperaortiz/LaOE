@@ -72,12 +72,7 @@ export default async function GamificacionPage({ searchParams }: PageProps<"/adm
             {term.code}
           </p>
         </div>
-        <TermFilter
-          action="/admin/gamificacion"
-          label={tList("T-2565")[0]}
-          term={term}
-          terms={terms}
-        />
+        <TermFilter action="/admin/gamificacion" term={term} terms={terms} />
       </header>
 
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

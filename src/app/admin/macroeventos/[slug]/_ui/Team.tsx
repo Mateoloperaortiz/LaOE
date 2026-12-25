@@ -1,9 +1,9 @@
+import { namedOptions, SelectField, TextAreaField } from "@/app/admin/_kit/fields";
+import { memberOptions } from "@/app/admin/_kit/members";
+import { EvaluationBadge, evaluatedBy } from "@/app/admin/permanencia/_ui/groups";
 import { type getGroupDetail, teamAreaLabel } from "@/modules/permanence";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
-import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Areas } from "./Areas";
 import { type MacroContext, MacroForm, MemberSelect } from "./Fields";
@@ -15,8 +15,6 @@ type Detail = NonNullable<Awaited<ReturnType<typeof getGroupDetail>>>;
 type Member = Detail["members"][number];
 type MemberRef = { personId: string; fullName: string };
 type Edition = { id: string; name: string };
-
-const EVALUATION_COLORS = { PENDING: "paper", GOOD: "amarillo", INSUFFICIENT: "naranja" } as const;
 
 function evaluationLabel(value: (typeof EVALUATIONS)[number]): string {
   return tLabels("T-750", EVALUATIONS)[value] ?? value;
@@ -47,14 +45,19 @@ function MissingGroup({
 
 function MemberActions({ context, member }: { context: MacroContext; member: Member }) {
   const quitar = tList("T-748")[1];
+  const hidden = { personId: member.personId };
   return (
     <div className="flex flex-col items-start gap-3">
       <details className="w-full max-w-xl">
         <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold underline">
           {t("T-2379")} · {member.name}
         </summary>
-        <MacroForm context={context} operation="set-areas" className="mt-3 flex flex-col gap-3">
-          <input type="hidden" name="personId" value={member.personId} />
+        <MacroForm
+          context={context}
+          operation="set-areas"
+          hidden={hidden}
+          className="mt-3 flex flex-col gap-3"
+        >
           <Areas slug={context.slug} selected={member.areas} />
           <AdminSubmitButton className="boton-secundario self-start" type="submit">
             {t("T-2380")}
@@ -65,38 +68,38 @@ function MemberActions({ context, member }: { context: MacroContext; member: Mem
         <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold underline">
           {t("T-2360")} · {member.name}
         </summary>
-        <MacroForm context={context} operation="evaluate" className="mt-4 flex flex-col gap-3">
-          <input type="hidden" name="personId" value={member.personId} />
-          <Campo id={`evaluation-${member.personId}`} label={t("T-2360")}>
-            <select
-              id={`evaluation-${member.personId}`}
-              name="evaluation"
-              className={inputClass}
-              defaultValue={member.evaluation === "PENDING" ? "" : member.evaluation}
-              required
-            >
-              <option value="">—</option>
-              <option value="GOOD">{evaluationLabel("GOOD")}</option>
-              <option value="INSUFFICIENT">{evaluationLabel("INSUFFICIENT")}</option>
-            </select>
-          </Campo>
-          <Campo id={`note-${member.personId}`} label={t("T-2361")}>
-            <textarea
-              id={`note-${member.personId}`}
-              name="note"
-              className={inputClass}
-              rows={3}
-              maxLength={1000}
-              defaultValue={member.note ?? ""}
-            />
-          </Campo>
+        <MacroForm
+          context={context}
+          operation="evaluate"
+          hidden={hidden}
+          className="mt-4 flex flex-col gap-3"
+        >
+          <SelectField
+            id={`evaluation-${member.personId}`}
+            label={t("T-2360")}
+            name="evaluation"
+            defaultValue={member.evaluation === "PENDING" ? "" : member.evaluation}
+            required
+            blank="—"
+            options={(["GOOD", "INSUFFICIENT"] as const).map((value) => ({
+              value,
+              label: evaluationLabel(value),
+            }))}
+          />
+          <TextAreaField
+            id={`note-${member.personId}`}
+            label={t("T-2361")}
+            name="note"
+            rows={3}
+            maxLength={1000}
+            defaultValue={member.note ?? ""}
+          />
           <AdminSubmitButton className="boton-primario self-start" type="submit">
             {t("T-2362")}
           </AdminSubmitButton>
         </MacroForm>
       </details>
-      <MacroForm context={context} operation="remove-member">
-        <input type="hidden" name="personId" value={member.personId} />
+      <MacroForm context={context} operation="remove-member" hidden={hidden}>
         <AdminSubmitButton
           className="min-h-11 min-w-11 text-sm underline"
           type="submit"
@@ -124,9 +127,7 @@ function MemberItem({
         <Link className="font-semibold underline" href={`/admin/personas/${member.personId}`}>
           {member.name}
         </Link>
-        <Insignia fondo={EVALUATION_COLORS[member.evaluation]}>
-          {evaluationLabel(member.evaluation)}
-        </Insignia>
+        <EvaluationBadge evaluation={member.evaluation} />
       </div>
       <p className="text-sm text-tinta-suave">{member.committees.join(" · ")}</p>
       <p className="text-sm font-semibold">
@@ -134,10 +135,7 @@ function MemberItem({
       </p>
       {member.evaluatedAt ? (
         <p className="text-sm text-tinta-suave">
-          {t("T-770", {
-            evaluador: member.evaluatedByName,
-            fecha: formatDateTime(member.evaluatedAt),
-          })}
+          {evaluatedBy(member.evaluatedByName, member.evaluatedAt)}
         </p>
       ) : null}
       {member.note ? <p className="max-w-prose text-sm">{member.note}</p> : null}
@@ -186,41 +184,65 @@ function ConfigureForm({
         optional
         selected={detail.group.leaderPersonId ?? ""}
       />
-      <Campo id="evaluatorIds" label={t("T-2365")}>
-        <select
-          id="evaluatorIds"
-          name="evaluatorIds"
-          className={inputClass}
-          multiple
-          size={6}
-          defaultValue={detail.evaluators.map((row) => row.personId)}
-        >
-          {members.map((member) => (
-            <option key={member.personId} value={member.personId}>
-              {member.fullName}
-            </option>
-          ))}
-        </select>
-      </Campo>
-      <Campo id="groupEditionId" label={t(gap ? "T-2390" : "T-2366")}>
-        <select
-          id="groupEditionId"
-          name="groupEditionId"
-          className={inputClass}
-          defaultValue={detail.group.editionId ?? ""}
-        >
-          <option value="">{t("T-2367")}</option>
-          {editions.map((edition) => (
-            <option key={edition.id} value={edition.id}>
-              {edition.name}
-            </option>
-          ))}
-        </select>
-      </Campo>
+      <SelectField
+        id="evaluatorIds"
+        label={t("T-2365")}
+        name="evaluatorIds"
+        multiple
+        size={6}
+        defaultValue={detail.evaluators.map((row) => row.personId)}
+        options={memberOptions(members)}
+      />
+      <SelectField
+        id="groupEditionId"
+        label={t(gap ? "T-2390" : "T-2366")}
+        name="groupEditionId"
+        defaultValue={detail.group.editionId ?? ""}
+        blank={t("T-2367")}
+        options={namedOptions(editions)}
+      />
       <AdminSubmitButton className="boton-primario self-start" type="submit">
         {t("T-2363")}
       </AdminSubmitButton>
     </MacroForm>
+  );
+}
+
+type TeamProps = {
+  context: MacroContext;
+  detail: Detail;
+  members: MemberRef[];
+  editions: Edition[];
+  closed: boolean;
+};
+
+/** Quién lidera y quién evalúa el equipo: el formulario, o solo los nombres si ya se cerró. */
+function Responsibles({ context, detail, members, editions, closed }: TeamProps) {
+  const gap = context.area === "gap";
+  return (
+    <section aria-labelledby="responsables" className="flex flex-col gap-4">
+      <h2 id="responsables" className="text-display-md">
+        {t(gap ? "T-2388" : "T-2358")}
+      </h2>
+      {closed ? (
+        <>
+          <p>
+            {t(gap ? "T-2389" : "T-2364")}: {detail.leaderName || t("T-2357")}
+          </p>
+          <p>
+            {t("T-2365")}: {detail.evaluators.map((row) => row.name).join(" · ") || t("T-2357")}
+          </p>
+        </>
+      ) : (
+        <ConfigureForm context={context} detail={detail} members={members} editions={editions} />
+      )}
+      <Link
+        href={`/admin/permanencia/grupos/${detail.group.id}`}
+        className="self-start text-sm underline"
+      >
+        {tList("T-747")[2]}
+      </Link>
+    </section>
   );
 }
 
@@ -230,13 +252,7 @@ export function Team({
   members,
   editions,
   closed,
-}: {
-  context: MacroContext;
-  detail: Detail | null;
-  members: MemberRef[];
-  editions: Edition[];
-  closed: boolean;
-}) {
+}: Omit<TeamProps, "detail"> & { detail: Detail | null }) {
   const gap = context.area === "gap";
   if (!detail) return <MissingGroup context={context} gap={gap} closed={closed} />;
   const live = detail.members.filter((row) => !row.leftAt);
@@ -270,29 +286,13 @@ export function Team({
           )}
         />
       ) : null}
-      <section aria-labelledby="responsables" className="flex flex-col gap-4">
-        <h2 id="responsables" className="text-display-md">
-          {t(gap ? "T-2388" : "T-2358")}
-        </h2>
-        {closed ? (
-          <>
-            <p>
-              {t(gap ? "T-2389" : "T-2364")}: {detail.leaderName || t("T-2357")}
-            </p>
-            <p>
-              {t("T-2365")}: {detail.evaluators.map((row) => row.name).join(" · ") || t("T-2357")}
-            </p>
-          </>
-        ) : (
-          <ConfigureForm context={context} detail={detail} members={members} editions={editions} />
-        )}
-        <Link
-          href={`/admin/permanencia/grupos/${detail.group.id}`}
-          className="self-start text-sm underline"
-        >
-          {tList("T-747")[2]}
-        </Link>
-      </section>
+      <Responsibles
+        context={context}
+        detail={detail}
+        members={members}
+        editions={editions}
+        closed={closed}
+      />
       {former.length ? (
         <details>
           <summary className="cursor-pointer font-semibold">

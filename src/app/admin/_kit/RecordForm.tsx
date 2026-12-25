@@ -6,13 +6,13 @@ import { HiddenFields } from "@/shared/ui/HiddenFields";
 
 type Props = {
   action: (formData: FormData) => Promise<void>;
-  hidden: Readonly<Record<string, string>>;
-  className?: string;
+  hidden?: Readonly<Record<string, string>> | undefined;
+  className?: string | undefined;
   children: ReactNode;
 };
 
 /** El formulario de una action sobre un registro: sus ids ocultos y sus campos. */
-export function RecordForm({ action, hidden, className, children }: Props) {
+export function RecordForm({ action, hidden = {}, className, children }: Props) {
   return (
     <ActionForm action={action} className={className}>
       <AdminFormBody>

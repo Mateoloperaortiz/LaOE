@@ -1,7 +1,8 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { t, tList } from "@/shared/copy/client";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { PencilIcon } from "@/shared/ui/icons/PencilIcon";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type FieldDefinition, INPUT_TYPES } from "./types";
@@ -90,42 +91,13 @@ export function InlineEditCell({
         }
       }}
     >
-      <input type="hidden" name="__resource" value={resourceKey} />
-      <input type="hidden" name="__id" value={id} />
-      <input type="hidden" name="__field" value={field.name} />
-      <input type="hidden" name="__returnTo" value={returnTo} />
+      <HiddenFields
+        values={{ __resource: resourceKey, __id: id, __field: field.name, __returnTo: returnTo }}
+      />
       <label htmlFor={inputId} className="sr-only">
         {field.label}
       </label>
-      {field.type === "select" ? (
-        <select
-          ref={input}
-          id={inputId}
-          name="value"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          required={field.required}
-          className="admin-input"
-        >
-          {field.required ? null : <option value="">{field.emptyOption ?? "—"}</option>}
-          {(field.options ?? []).map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <input
-          ref={input}
-          id={inputId}
-          name="value"
-          type={INPUT_TYPES[field.type] ?? "text"}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          required={field.required}
-          className="admin-input"
-        />
-      )}
+      <InlineInput ref={input} id={inputId} field={field} value={draft} onChange={setDraft} />
       <button type="submit" disabled={pending} className="boton-primario min-h-9 px-3 py-1 text-sm">
         {pending ? t("T-1427") : guardar}
       </button>
@@ -138,5 +110,49 @@ export function InlineEditCell({
         </p>
       ) : null}
     </form>
+  );
+}
+
+function InlineInput({
+  ref,
+  id,
+  field,
+  value,
+  onChange,
+}: {
+  ref: RefObject<(HTMLInputElement & HTMLSelectElement) | null>;
+  id: string;
+  field: Props["field"];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return field.type === "select" ? (
+    <select
+      ref={ref}
+      id={id}
+      name="value"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      required={field.required}
+      className="admin-input"
+    >
+      {field.required ? null : <option value="">{field.emptyOption ?? "—"}</option>}
+      {(field.options ?? []).map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  ) : (
+    <input
+      ref={ref}
+      id={id}
+      name="value"
+      type={INPUT_TYPES[field.type] ?? "text"}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      required={field.required}
+      className="admin-input"
+    />
   );
 }

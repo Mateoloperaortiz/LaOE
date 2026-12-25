@@ -1,3 +1,4 @@
+import { PlainTableHead } from "@/app/admin/_kit/table";
 import { type listLedger, POINT_ENTRY_KINDS, type PointEntryKind } from "@/modules/participation";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -40,16 +41,7 @@ export function EntriesTable({
   return (
     <div className="overflow-x-auto">
       <table className="admin-data-table w-full text-sm">
-        <thead>
-          <tr className="text-left">
-            {columns.map((label) => (
-              <th scope="col" key={label} className="eyebrow py-2 pr-4 text-xs">
-                {label}
-              </th>
-            ))}
-            <th scope="col" className="py-2" />
-          </tr>
-        </thead>
+        <PlainTableHead columns={columns} withActions />
         <tbody>
           {entries.map((row) => (
             <tr key={row.id} className="border-borde border-t">

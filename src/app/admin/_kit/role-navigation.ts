@@ -1,12 +1,17 @@
 import type { AdminAreaRoles } from "@/app/_authz/admin-area";
+import { decidesAs, holdsPresidency } from "@/app/_authz/seats";
 import { t, tList } from "@/shared/copy";
 import { adminNavGroups } from "./nav";
-import { decidesAs, holdsPresidency } from "./seats";
 
-/** Los destinos propios de quien no es ADMIN: sus comités, sus grupos y lo que le abre su cargo. */
-function ownLinksFor(roles: AdminAreaRoles) {
+interface OwnLink {
+  href: string;
+  label: string;
+}
+
+/** Los comités y los grupos de quien no es ADMIN. */
+function scopeLinks(roles: AdminAreaRoles): OwnLink[] {
   const [, myGroups, myEvaluations] = tList("T-709");
-  const links: { href: string; label: string }[] = [];
+  const links: OwnLink[] = [];
   for (const { committee, capabilities } of roles.committees) {
     const href = `/admin/comites/${committee.slug}`;
     links.push({ href, label: committee.name });
@@ -24,6 +29,12 @@ function ownLinksFor(roles: AdminAreaRoles) {
   if (roles.evaluatedGroups.length > 0) {
     links.push({ href: "/admin/permanencia/evaluaciones", label: myEvaluations });
   }
+  return links;
+}
+
+/** Lo que le abre su cargo en la junta, en un comité de trabajo o en The Games. */
+function dutyLinks(roles: AdminAreaRoles): OwnLink[] {
+  const links: OwnLink[] = [];
   if (roles.isBoard) {
     links.push(
       { href: "/admin/junta", label: tList("T-708")[5] },
@@ -71,7 +82,7 @@ function ownLinksFor(roles: AdminAreaRoles) {
 
 export function operationNavigation(roles: AdminAreaRoles) {
   const { isAdmin } = roles.actor;
-  const ownLinks = isAdmin ? [] : ownLinksFor(roles);
+  const ownLinks = isAdmin ? [] : [...scopeLinks(roles), ...dutyLinks(roles)];
   // Solo viajan al cliente los destinos que el actor puede ver.
   return adminNavGroups()
     .map((group, index) => ({

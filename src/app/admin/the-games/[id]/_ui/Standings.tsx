@@ -3,7 +3,7 @@ import { TablaEnVivo } from "@/modules/competition/components/TablaEnVivo";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HeadCells } from "../../../_kit/table";
-import { type PanelContext, Section, TeamChip, VisibilityForm } from "./shared";
+import { type PanelContext, Section, TeamChip, ViewLinks, VisibilityForm } from "./shared";
 
 const STANDING_SCOPES = ["overall", "day1", "day2"] as const;
 
@@ -39,18 +39,14 @@ export function Posiciones({
           />
         </div>
       </div>
-      <nav className="flex flex-wrap gap-2" aria-label={tList("T-2805")[6]}>
-        {STANDING_SCOPES.map((key) => (
-          <Link
-            key={key}
-            href={`?area=posiciones&alcance=${key}`}
-            aria-current={key === selected ? "page" : undefined}
-            className={key === selected ? "boton-primario min-h-11" : "boton-secundario min-h-11"}
-          >
-            {scopes[key]}
-          </Link>
-        ))}
-      </nav>
+      <ViewLinks
+        label={tList("T-2805")[6]}
+        views={STANDING_SCOPES.map((key) => ({
+          href: `?area=posiciones&alcance=${key}`,
+          label: scopes[key],
+          current: key === selected,
+        }))}
+      />
       <table className="admin-data-table w-full text-left text-sm">
         <caption className="sr-only">{scopes[selected]}</caption>
         <thead>

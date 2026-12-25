@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { getEdition } from "@/modules/events";
 import { ticketCounts } from "@/modules/forms";
 import { requireAdminActor } from "@/modules/identity";
 import { LectorCarnet } from "@/modules/participation/components/LectorCarnet";
 import { t, tList } from "@/shared/copy";
+import { requireEdition } from "../edition";
 import { scanTicketAction } from "./actions";
 
 // La puerta de una edición (ADR-187, ADR-085): quien opera escanea la entrada propia de cada
 // inscrito, también de quien no es de la OE. La primera lectura marca la llegada; la segunda dice a
 // qué hora entró.
-
-const ID = /^[a-z0-9-]{10,40}$/;
 
 export const metadata: Metadata = { title: tList("T-5025")[0] };
 
@@ -20,10 +17,7 @@ export default async function EntradaPage({
 }: PageProps<"/admin/eventos/[id]/ediciones/[edicionId]/entrada">) {
   const { id, edicionId } = await params;
   await requireAdminActor(`/admin/eventos/${id}/ediciones/${edicionId}/entrada`);
-  const edicion = ID.test(edicionId) ? await getEdition(edicionId) : null;
-  if (!edicion || edicion.eventId !== id) {
-    notFound();
-  }
+  const edicion = await requireEdition(id, edicionId);
   const counts = await ticketCounts(edicion.id);
   const [titulo, explicacion] = tList("T-5025");
   const [scan, stop, upload] = tList("T-616");

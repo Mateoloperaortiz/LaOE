@@ -2,16 +2,14 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { requireEvaluator } from "@/app/_authz/group";
 import { single } from "@/app/_lib/search";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { evaluationWindow, listEvaluationTray, loadPermanenceConfig } from "@/modules/permanence";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
-import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { EvaluationBadge, evaluatedBy, GroupKindBadge } from "../_ui/groups";
 import { evaluateAction } from "./actions";
@@ -54,12 +52,7 @@ export default async function EvaluacionesPage({
           <ErrorNotice>{error === "T-260" ? t("T-260") : error}</ErrorNotice>
         </div>
         {isAdmin ? (
-          <TermFilter
-            action="/admin/permanencia/evaluaciones"
-            label={tList("T-570")[0]}
-            term={term}
-            terms={terms}
-          />
+          <TermFilter action="/admin/permanencia/evaluaciones" term={term} terms={terms} />
         ) : null}
       </header>
 
@@ -129,32 +122,33 @@ function EvaluationForm({
   const [good, insufficient] = tList("T-167");
   const noteId = `nota-${groupId}-${member.personId}`;
   return (
-    <ActionForm action={evaluateAction} className="flex flex-wrap items-end gap-2">
-      <AdminFormBody>
-        <HiddenFields values={{ groupId, termId, personId: member.personId }} />
-        <div className="flex min-w-0 basis-full flex-col gap-1 sm:flex-1 sm:basis-auto">
-          <label htmlFor={noteId} className="eyebrow text-xs">
-            {t("T-769")}
-          </label>
-          <input id={noteId} name="note" defaultValue={member.note ?? ""} className={inputClass} />
-        </div>
-        <AdminSubmitButton
-          type="submit"
-          name="evaluation"
-          value="GOOD"
-          className="boton-calido min-h-10 px-4 py-2 text-sm"
-        >
-          {good}
-        </AdminSubmitButton>
-        <AdminSubmitButton
-          type="submit"
-          name="evaluation"
-          value="INSUFFICIENT"
-          className="boton-secundario min-h-10 px-4 py-2 text-sm"
-        >
-          {insufficient}
-        </AdminSubmitButton>
-      </AdminFormBody>
-    </ActionForm>
+    <RecordForm
+      action={evaluateAction}
+      className="flex flex-wrap items-end gap-2"
+      hidden={{ groupId, termId, personId: member.personId }}
+    >
+      <div className="flex min-w-0 basis-full flex-col gap-1 sm:flex-1 sm:basis-auto">
+        <label htmlFor={noteId} className="eyebrow text-xs">
+          {t("T-769")}
+        </label>
+        <input id={noteId} name="note" defaultValue={member.note ?? ""} className={inputClass} />
+      </div>
+      <AdminSubmitButton
+        type="submit"
+        name="evaluation"
+        value="GOOD"
+        className="boton-calido min-h-10 px-4 py-2 text-sm"
+      >
+        {good}
+      </AdminSubmitButton>
+      <AdminSubmitButton
+        type="submit"
+        name="evaluation"
+        value="INSUFFICIENT"
+        className="boton-secundario min-h-10 px-4 py-2 text-sm"
+      >
+        {insufficient}
+      </AdminSubmitButton>
+    </RecordForm>
   );
 }

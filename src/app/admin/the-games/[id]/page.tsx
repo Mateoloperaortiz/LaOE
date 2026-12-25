@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { requireCompetitionOperator } from "@/app/_authz/competition";
 import { single } from "@/app/_lib/search";
+import { selectableMembers } from "@/app/admin/_kit/members";
 import {
   COMPETITION_STATUSES,
   type CompetitionRow,
@@ -123,7 +124,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
       listBases(id),
       listActiveMemberRefs(true),
       actor.isAdmin
-        ? Promise.resolve(false)
+        ? false
         : isMacroeventDirector(actor.personId, competition.editionId, THE_GAMES_ROLE_CODE),
     ]);
     // Quién de los líderes todavía no puede entrar: sin contraseña no registra (ADR-051, ADR-101).
@@ -134,9 +135,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
       <Personal
         context={context}
         tables={{ staff, support, bases, withPassword }}
-        members={members
-          .filter((member) => !member.anonymized)
-          .sort((a, b) => a.fullName.localeCompare(b.fullName, "es"))}
+        members={selectableMembers(members)}
         canImport={actor.isAdmin || director}
         isAdmin={actor.isAdmin}
       />
@@ -149,7 +148,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
       getScheduleForValidation(id),
       listBases(id),
       listTeams(id),
-      rotationId ? getRotation(id, rotationId) : Promise.resolve(null),
+      rotationId ? getRotation(id, rotationId) : null,
     ]);
     return (
       <Rotaciones

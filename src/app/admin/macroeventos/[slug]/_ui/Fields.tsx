@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
+import { SelectField } from "@/app/admin/_kit/fields";
+import { memberOptions } from "@/app/admin/_kit/members";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { t } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { macroeventAction } from "../actions";
 
 export interface MacroContext {
@@ -16,23 +16,24 @@ export interface MacroContext {
 export function MacroForm({
   context,
   operation,
+  hidden,
   className,
   children,
 }: {
   context: MacroContext;
   operation: string;
+  hidden?: Readonly<Record<string, string>>;
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <ActionForm action={macroeventAction} className={className}>
-      <AdminFormBody>
-        {Object.entries({ ...context, operation }).map(([name, value]) => (
-          <input key={name} type="hidden" name={name} value={value} />
-        ))}
-        {children}
-      </AdminFormBody>
-    </ActionForm>
+    <RecordForm
+      action={macroeventAction}
+      className={className}
+      hidden={{ ...context, operation, ...hidden }}
+    >
+      {children}
+    </RecordForm>
   );
 }
 
@@ -50,21 +51,14 @@ export function MemberSelect({
   optional?: boolean;
 }) {
   return (
-    <Campo id={name} label={label}>
-      <select
-        id={name}
-        name={name}
-        defaultValue={selected}
-        required={!optional}
-        className={inputClass}
-      >
-        <option value="">{optional ? t("T-2357") : "—"}</option>
-        {members.map((member) => (
-          <option key={member.personId} value={member.personId}>
-            {member.fullName}
-          </option>
-        ))}
-      </select>
-    </Campo>
+    <SelectField
+      id={name}
+      label={label}
+      name={name}
+      defaultValue={selected}
+      required={!optional}
+      blank={optional ? t("T-2357") : "—"}
+      options={memberOptions(members)}
+    />
   );
 }

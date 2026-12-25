@@ -10,6 +10,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { recomputeRepresentationAction } from "../actions";
 
 type Assembly = Awaited<ReturnType<typeof listTermAssemblies>>[number];
@@ -42,8 +43,7 @@ function AssemblyCard({
           action={recomputeRepresentationAction}
           className="flex flex-wrap items-center gap-2 text-sm"
         >
-          <input type="hidden" name="occasionId" value={item.id} />
-          <input type="hidden" name="termId" value={termId} />
+          <HiddenFields values={{ occasionId: item.id, termId }} />
           <span className="text-tinta-suave">{t("T-2252", { n: represented, m: total })}</span>
           <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-xs">
             {t("T-2254")}

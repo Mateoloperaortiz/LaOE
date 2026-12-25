@@ -17,14 +17,13 @@ import { formatTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { judgePowerAction, judgeResultAction } from "../actions";
-import { OUTCOME_BUTTON_ORDER, outcomeInline, outcomeLabel } from "./shared";
+import { formatPoints, OUTCOME_BUTTON_ORDER, outcomeInline, outcomeLabel } from "./shared";
 
 // Un enfrentamiento en la pantalla del líder de base (ADR-089, ADR-098, ADR-106). La base empieza
 // con la rotación: mientras los poderes sigan abiertos, el líder registra las tarjetas que recibe y
 // los confirma con un aviso. Cada resultado pide confirmar, con el oficial que dejaría, y queda
 // bloqueado para el líder. Si alguien registró un poder, se confirma antes del resultado.
 
-const points = (value: number) => value.toLocaleString("es-CO");
 const teamOn = (matchup: MatchupView, side: PowerSide) =>
   side === "A" ? matchup.teamA : matchup.teamB;
 const rivalOf = (matchup: MatchupView, side: PowerSide) =>
@@ -275,8 +274,8 @@ function ResultChoices({
                 <p className="text-sm">
                   {t("T-3111", {
                     resultado: outcomeInline(matchup, choice.official),
-                    puntosA: points(choice.points.a),
-                    puntosB: points(choice.points.b),
+                    puntosA: formatPoints(choice.points.a),
+                    puntosB: formatPoints(choice.points.b),
                   })}
                 </p>
               ) : null}
@@ -318,11 +317,11 @@ function PowerOutcome({
             {row.bonus > 0
               ? t("T-3113", {
                   equipo: teamOn(matchup, side).name,
-                  total: points(row.total),
-                  base: points(row.base),
-                  bono: points(row.bonus),
+                  total: formatPoints(row.total),
+                  base: formatPoints(row.base),
+                  bono: formatPoints(row.bonus),
                 })
-              : t("T-3114", { equipo: teamOn(matchup, side).name, total: points(row.total) })}
+              : t("T-3114", { equipo: teamOn(matchup, side).name, total: formatPoints(row.total) })}
           </p>
         );
       })}

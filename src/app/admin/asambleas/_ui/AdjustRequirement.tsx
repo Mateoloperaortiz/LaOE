@@ -1,4 +1,4 @@
-import { t, tList } from "@/shared/copy";
+import { tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { LabeledField, ReasonField } from "../../_kit/fields";
@@ -35,9 +35,12 @@ export function AdjustRequirement({
   const [title, ordinary, election, runoff, reason] = tList("T-640");
   const { requirement } = target;
   return (
-    <PanelForm title={title} closeHref={base} action={adjustRequirementAction}>
-      <input type="hidden" name="termId" value={termId} />
-      <input type="hidden" name="personId" value={target.personId} />
+    <PanelForm
+      title={title}
+      closeHref={base}
+      action={adjustRequirementAction}
+      hidden={{ termId, personId: target.personId }}
+    >
       <p className="font-semibold">{target.name}</p>
       <ErrorNotice>{error}</ErrorNotice>
       <LabeledField label={ordinary}>

@@ -7,6 +7,7 @@ import {
 import { tLabels, tList } from "@/shared/copy";
 import { addDays } from "@/shared/lib/dates-pure";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 
 export type HrefFor = (params: Record<string, string>) => string;
 
@@ -72,8 +73,7 @@ export function LayersForm({
   const [, , , , , , legend, apply] = tList("T-4918");
   return (
     <form action="/admin/calendario" method="get" className="admin-calendar-layers">
-      <input type="hidden" name="vista" value={view} />
-      <input type="hidden" name="fecha" value={anchor} />
+      <HiddenFields values={{ vista: view, fecha: anchor }} />
       <fieldset className="flex flex-wrap items-center gap-2">
         <legend className="etiqueta-corta mr-2 text-tinta-secundaria">{legend}</legend>
         {offered.map((layer) => (

@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireOperator } from "@/app/_authz/occasion";
 import { single } from "@/app/_lib/search";
+import { FoundPeople } from "@/app/admin/_kit/FoundPeople";
+import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { getOccasion, listCheckIns } from "@/modules/participation";
 import { LectorCarnet } from "@/modules/participation/components/LectorCarnet";
 import { getPeopleByIds, searchMembersByName } from "@/modules/people";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
@@ -92,32 +93,23 @@ function SearchByName({
           {t("T-250")}
         </AdminSubmitButton>
       </ActionForm>
-      {q ? (
-        results.length === 0 ? (
-          <p className="text-tinta-suave">{t("T-600")}</p>
-        ) : (
-          <ul className="flex list-none flex-col gap-2 p-0">
-            {results.map((item) => (
-              <li
-                key={item.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-borde bg-fondo px-4 py-3"
-              >
-                <span className="text-lg font-semibold">{item.fullName.trim()}</span>
-                <ActionForm action={registerAction}>
-                  <AdminFormBody>
-                    <input type="hidden" name="occasionId" value={occasionId} />
-                    <input type="hidden" name="personId" value={item.id} />
-                    <input type="hidden" name="back" value="anfitrion" />
-                    <AdminSubmitButton type="submit" className="boton-primario min-h-12">
-                      {altaBoton}
-                    </AdminSubmitButton>
-                  </AdminFormBody>
-                </ActionForm>
-              </li>
-            ))}
-          </ul>
-        )
-      ) : null}
+      <FoundPeople q={q} people={results}>
+        {(item) => (
+          <li
+            key={item.id}
+            className="flex items-center justify-between gap-3 rounded-xl border border-borde bg-fondo px-4 py-3"
+          >
+            <span className="text-lg font-semibold">{item.fullName.trim()}</span>
+            <RecordButton
+              action={registerAction}
+              hidden={{ occasionId, personId: item.id, back: "anfitrion" }}
+              className="boton-primario min-h-12"
+            >
+              {altaBoton}
+            </RecordButton>
+          </li>
+        )}
+      </FoundPeople>
     </section>
   );
 }

@@ -2,9 +2,8 @@ import type { BaseState, RecordingTracker, TrackerBase } from "@/modules/competi
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
-import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HeadCells } from "../../../_kit/table";
-import { Section } from "./shared";
+import { Section, ViewLinks } from "./shared";
 
 // El seguimiento del registro (ADR-105): qué bases ya registraron la rotación en curso, qué resultados
 // se deben y quién se demora más en cada jornada. Solo lee; el líder y el calificador van solo por
@@ -147,20 +146,14 @@ export function Seguimiento({ tracker }: { tracker: RecordingTracker }) {
 
       <div className="flex flex-col gap-3">
         <h3 className="text-titulo-md">{t("T-3190")}</h3>
-        <nav className="flex flex-wrap gap-2" aria-label={t("T-3190")}>
-          {([1, 2] as const).map((day) => (
-            <Link
-              key={day}
-              href={`?area=seguimiento&jornada=${day}`}
-              aria-current={day === tracker.day ? "page" : undefined}
-              className={
-                day === tracker.day ? "boton-primario min-h-11" : "boton-secundario min-h-11"
-              }
-            >
-              {t("T-2825", { dia: day })}
-            </Link>
-          ))}
-        </nav>
+        <ViewLinks
+          label={t("T-3190")}
+          views={([1, 2] as const).map((day) => ({
+            href: `?area=seguimiento&jornada=${day}`,
+            label: t("T-2825", { dia: day }),
+            current: day === tracker.day,
+          }))}
+        />
         <p className="text-sm text-tinta-suave">{t("T-3191")}</p>
         {tracker.playedRotations === 0 ? (
           <p className="text-tinta-suave">{t("T-3193", { dia: tracker.day })}</p>

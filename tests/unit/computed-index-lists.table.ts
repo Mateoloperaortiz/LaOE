@@ -38,12 +38,6 @@ export const COMPUTED_INDEX_READS: ComputedIndexRead[] = [
     lists: ["T-3078"],
   },
   {
-    path: "src/app/admin/the-games/[id]/_ui/Powers.tsx",
-    read: "days[day-1]",
-    reason: `${DOMAIN_NUMBER} la jornada de The Games, que el sitio recorre con \`[1, 2]\`.`,
-    lists: ["T-3048"],
-  },
-  {
     path: "src/app/admin/the-games/[id]/_ui/Staff.tsx",
     read: "days[day-1]",
     reason: `${DOMAIN_NUMBER} la jornada de The Games.`,

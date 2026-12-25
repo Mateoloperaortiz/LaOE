@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef } from "react";
+import { type RefObject, useEffect, useId, useRef } from "react";
 import { type FocusPlace, operationCommand } from "@/shared/admin-kit/operation-keys";
 import { t, tList } from "@/shared/copy/client";
 import { isTextEntry } from "@/shared/ui/list-navigation";
@@ -59,13 +59,10 @@ function runOnPage(kind: "create" | "search" | "edit" | "save"): boolean {
   }
 }
 
-export function OperationShortcuts({ spaces }: { spaces: ShortcutSpace[] }) {
+/** Escucha las teclas de toda la Operación; `?` abre el mapa. */
+function useOperationKeys(spaces: ShortcutSpace[], map: RefObject<HTMLDialogElement | null>) {
   const router = useRouter();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
   const pendingGo = useRef<number | null>(null);
-  const keys = tList("T-4896");
-  const [mapTitle, spacesTitle, thenLabel] = tList("T-4895");
   const spacesRef = useRef(spaces);
   spacesRef.current = spaces;
 
@@ -82,7 +79,7 @@ export function OperationShortcuts({ spaces }: { spaces: ShortcutSpace[] }) {
       switch (command.kind) {
         case "map":
           event.preventDefault();
-          dialog.current?.showModal();
+          map.current?.showModal();
           return;
         case "go-prefix":
           clearGo();
@@ -105,7 +102,15 @@ export function OperationShortcuts({ spaces }: { spaces: ShortcutSpace[] }) {
       document.removeEventListener("keydown", onKeyDown);
       clearGo();
     };
-  }, [router]);
+  }, [router, map]);
+}
+
+export function OperationShortcuts({ spaces }: { spaces: ShortcutSpace[] }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const keys = tList("T-4896");
+  const [mapTitle, spacesTitle, thenLabel] = tList("T-4895");
+  useOperationKeys(spaces, dialog);
 
   const rows: [string, string | undefined][] = [
     ["⌘K", keys[0]],

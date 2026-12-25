@@ -9,11 +9,24 @@ import type { FieldDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { BatchBar } from "@/shared/ui/BatchBar";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { ListShortcuts } from "@/shared/ui/ListShortcuts";
 import { inlineEditAction, rowActionAction } from "./actions";
 import { batchActionsOf, batchFormId, type ListView, rowName } from "./list-view";
 
 type Row = Awaited<ReturnType<AnyResource["list"]>>["rows"][number];
+
+/** Lo que la celda editable usa del campo: es lo único que viaja al navegador. */
+function inlineField({ name, label, type, options, emptyOption, required }: FieldDefinition) {
+  return {
+    name,
+    label,
+    type,
+    ...(options ? { options } : {}),
+    ...(emptyOption ? { emptyOption } : {}),
+    ...(required ? { required } : {}),
+  };
+}
 
 /** La tabla del listado, con sus acciones por fila, sus celdas editables y las casillas del lote. */
 export function ResourceRows({
@@ -54,10 +67,14 @@ export function ResourceRows({
         rowLinks={resource.rowLinks ?? []}
         rowActionForm={(row, action) => (
           <ActionForm action={rowActionAction}>
-            <input type="hidden" name="__resource" value={resource.key} />
-            <input type="hidden" name="__action" value={action.key} />
-            <input type="hidden" name="__id" value={row.id} />
-            <input type="hidden" name="__returnTo" value={href} />
+            <HiddenFields
+              values={{
+                __resource: resource.key,
+                __action: action.key,
+                __id: row.id,
+                __returnTo: href,
+              }}
+            />
             <ResourceSubmitButton label={action.label} />
           </ActionForm>
         )}
@@ -71,14 +88,7 @@ export function ResourceRows({
             <InlineEditCell
               resourceKey={resource.key}
               id={row.id}
-              field={{
-                name: field.name,
-                label: field.label,
-                type: field.type,
-                ...(field.options ? { options: field.options } : {}),
-                ...(field.emptyOption ? { emptyOption: field.emptyOption } : {}),
-                ...(field.required ? { required: true } : {}),
-              }}
+              field={inlineField(field)}
               value={resource.toFormValues(row)[field.name] ?? ""}
               returnTo={href}
               action={inlineEditAction}

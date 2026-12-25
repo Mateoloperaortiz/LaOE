@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
+import { RecordButton } from "@/app/admin/_kit/RecordForm";
+import { TableHead } from "@/app/admin/_kit/table";
 import { requireAdminActor } from "@/modules/identity";
 import { listOutbox, type OutboxRow } from "@/modules/system";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { BarraTitulo, Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { retryOutboxAction } from "./actions";
 
 export const metadata: Metadata = { title: t("T-241") };
@@ -19,27 +18,15 @@ function Tabla({ rows, retry }: { rows: OutboxRow[]; retry: boolean }) {
   return (
     <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
       <table className="admin-data-table w-full text-left text-sm">
-        <thead className="eyebrow bg-fondo-suave text-xs">
-          <tr>
+        <TableHead
+          columns={[evento, intentos, retry ? error : proximo, retry ? creado : procesado]}
+        >
+          {retry ? (
             <th scope="col" className="px-3 py-2">
-              {evento}
+              <span className="sr-only">{t("T-245")}</span>
             </th>
-            <th scope="col" className="px-3 py-2">
-              {intentos}
-            </th>
-            <th scope="col" className="px-3 py-2">
-              {retry ? error : proximo}
-            </th>
-            <th scope="col" className="px-3 py-2">
-              {retry ? creado : procesado}
-            </th>
-            {retry ? (
-              <th scope="col" className="px-3 py-2">
-                <span className="sr-only">{t("T-245")}</span>
-              </th>
-            ) : null}
-          </tr>
-        </thead>
+          ) : null}
+        </TableHead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className="border-t border-borde align-top">
@@ -66,17 +53,13 @@ function Tabla({ rows, retry }: { rows: OutboxRow[]; retry: boolean }) {
               </td>
               {retry ? (
                 <td data-label={t("T-245")} className="px-3 py-2 text-right">
-                  <ActionForm action={retryOutboxAction}>
-                    <AdminFormBody>
-                      <input type="hidden" name="id" value={row.id} />
-                      <AdminSubmitButton
-                        type="submit"
-                        className="boton-secundario min-h-9 px-4 py-1 text-sm"
-                      >
-                        {t("T-245")}
-                      </AdminSubmitButton>
-                    </AdminFormBody>
-                  </ActionForm>
+                  <RecordButton
+                    action={retryOutboxAction}
+                    hidden={{ id: row.id }}
+                    className="boton-secundario min-h-9 px-4 py-1 text-sm"
+                  >
+                    {t("T-245")}
+                  </RecordButton>
                 </td>
               ) : null}
             </tr>

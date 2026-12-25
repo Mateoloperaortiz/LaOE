@@ -1,68 +1,28 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import {
-  type ComponentType,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AdminFormDrafts } from "@/shared/admin-kit/AdminFormDrafts";
-import {
-  type AdminNavGroup,
-  type AdminSpaceIcon,
-  activeAdminHref,
-} from "@/shared/admin-kit/navigation";
+import type { AdminNavGroup } from "@/shared/admin-kit/navigation";
 import { SPACE_KEYS } from "@/shared/admin-kit/operation-keys";
 import { t, tList } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { AreaSwitch } from "@/shared/ui/AreaSwitch";
-import { AdjustmentsIcon } from "@/shared/ui/icons/AdjustmentsIcon";
-import { BriefcaseIcon } from "@/shared/ui/icons/BriefcaseIcon";
-import { CalendarEventIcon } from "@/shared/ui/icons/CalendarEventIcon";
 import { ChevronDownIcon } from "@/shared/ui/icons/ChevronDownIcon";
-import { ChevronRightIcon } from "@/shared/ui/icons/ChevronRightIcon";
-import { ClipboardCheckIcon } from "@/shared/ui/icons/ClipboardCheckIcon";
-import { FlagIcon } from "@/shared/ui/icons/FlagIcon";
-import type { IconProps } from "@/shared/ui/icons/Glyph";
-import { HomeIcon } from "@/shared/ui/icons/HomeIcon";
-import { InboxIcon } from "@/shared/ui/icons/InboxIcon";
 import { LayoutSidebarLeftCollapseIcon } from "@/shared/ui/icons/LayoutSidebarLeftCollapseIcon";
 import { LayoutSidebarLeftExpandIcon } from "@/shared/ui/icons/LayoutSidebarLeftExpandIcon";
 import { Menu2Icon } from "@/shared/ui/icons/Menu2Icon";
-import { MessageIcon } from "@/shared/ui/icons/MessageIcon";
-import { QrcodeIcon } from "@/shared/ui/icons/QrcodeIcon";
-import { StarIcon } from "@/shared/ui/icons/StarIcon";
 import { UserCircleIcon } from "@/shared/ui/icons/UserCircleIcon";
-import { UserPlusIcon } from "@/shared/ui/icons/UserPlusIcon";
-import { UsersGroupIcon } from "@/shared/ui/icons/UsersGroupIcon";
-import { UsersIcon } from "@/shared/ui/icons/UsersIcon";
-import { WalletIcon } from "@/shared/ui/icons/WalletIcon";
 import type { CreateItem } from "../_kit/create-items";
 import { CreateMenu } from "./CreateMenu";
+import { Navigation } from "./Navigation";
 import { OperationShortcuts, type ShortcutSpace } from "./OperationShortcuts";
-import { FavoriteToggle, PinnedLists, RecentTracker } from "./PinnedPages";
+import { FavoriteToggle, RecentTracker } from "./PinnedPages";
 import { useDismissibleMenu } from "./use-dismissible-menu";
 
 // El marco de la Operación (ADR-159, con los patrones de escritorio de ADR-167). Desde 1280 px la barra
 // lateral se recoge a pedido, y así queda en ese navegador; entre 1024 y 1279 px es un riel de iconos;
 // por debajo, el menú vive en el cajón.
-
-const SPACE_ICONS: Record<AdminSpaceIcon, ComponentType<IconProps>> = {
-  personas: UsersIcon,
-  comites: UsersGroupIcon,
-  admision: UserPlusIcon,
-  comunicacion: MessageIcon,
-  participacion: StarIcon,
-  permanencia: ClipboardCheckIcon,
-  finanzas: WalletIcon,
-  macroeventos: FlagIcon,
-  junta: BriefcaseIcon,
-  sistema: AdjustmentsIcon,
-};
 
 const COLLAPSED_KEY = "oe.operacion.barra";
 const MID_WIDTH = "(min-width: 64rem) and (max-width: 79.999rem)";
@@ -90,135 +50,57 @@ function writeCollapsed(collapsed: boolean) {
   }
 }
 
-function NavLink({
-  href,
-  icon: Icon,
-  label,
-  current,
-  onNavigate,
-}: {
-  href: string;
-  icon: ComponentType<IconProps>;
-  label: string;
-  current: string | undefined;
-  onNavigate: (() => void) | undefined;
-}) {
+function CollapseButton({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const [recoger, mostrar] = tList("T-5042");
   return (
-    <Link
-      href={href}
-      onClick={() => onNavigate?.()}
-      aria-current={current === href ? "page" : undefined}
-      className="admin-nav-link"
+    <button
+      type="button"
+      className="admin-collapse"
+      aria-label={collapsed ? mostrar : recoger}
+      title={collapsed ? mostrar : recoger}
+      onClick={onToggle}
     >
-      <span className="admin-nav-icon">
-        <Icon size={18} />
-      </span>
-      <span className="admin-nav-label">{label}</span>
-    </Link>
+      {collapsed ? (
+        <LayoutSidebarLeftExpandIcon size={18} />
+      ) : (
+        <LayoutSidebarLeftCollapseIcon size={18} />
+      )}
+    </button>
   );
 }
 
-function Navigation({
-  groups,
-  showHome,
-  rail = false,
-  initialOpen,
-  onOpenSpace,
-  onNavigate,
-  fieldMode = false,
-}: {
-  groups: AdminNavGroup[];
-  showHome: boolean;
-  /** En el menú del celular, el modo de campo va debajo de la Mesa (ADR-168). */
-  fieldMode?: boolean;
-  /** En el riel, un espacio no se despliega: abre el cajón en ese espacio. */
-  rail?: boolean;
-  initialOpen?: string | null;
-  onOpenSpace?: (id: string) => void;
-  onNavigate?: () => void;
-}) {
+function AccountMenu({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const id = useId();
-  const active = activeAdminHref(pathname, [
-    ...(showHome ? ["/admin"] : []),
-    "/admin/mesa",
-    "/admin/calendario",
-    ...groups.flatMap((group) => group.items.map((item) => item.href)),
-  ]);
-  const activeGroup = groups.find((group) => group.items.some((item) => item.href === active))?.id;
-  const [expanded, setExpanded] = useState<Record<string, boolean>>(
-    initialOpen ? { [initialOpen]: true } : {},
-  );
-  const link = { current: active, onNavigate };
+  const menu = useRef<HTMLDetailsElement>(null);
+  useDismissibleMenu(menu, { escapeNeedsFocus: true });
+  useEffect(() => {
+    if (pathname) menu.current?.removeAttribute("open");
+  }, [pathname]);
   return (
-    <nav aria-label={t("T-236")} className="admin-navigation">
-      {showHome ? <NavLink href="/admin" icon={HomeIcon} label={t("T-4929")} {...link} /> : null}
-      <NavLink href="/admin/mesa" icon={InboxIcon} label={t("T-5044")} {...link} />
-      <NavLink
-        href="/admin/calendario"
-        icon={CalendarEventIcon}
-        label={tList("T-4918")[0]}
-        {...link}
-      />
-      {fieldMode ? (
-        <NavLink
-          href="/admin/campo"
-          icon={QrcodeIcon}
-          label={tList("T-4909")[0]}
-          current={pathname}
-          onNavigate={onNavigate}
-        />
-      ) : null}
-      {rail ? null : <PinnedLists onNavigate={onNavigate} />}
-      <p className="admin-nav-section">{t("T-5041")}</p>
-      {groups.map((group) => {
-        const Icon = group.icon ? SPACE_ICONS[group.icon] : null;
-        const open =
-          !rail &&
-          (expanded[group.id] ??
-            (group.id === activeGroup || (!activeGroup && group === groups[0])));
-        return (
-          <div key={group.id} className="admin-nav-group">
-            <button
-              type="button"
-              className="admin-nav-group-toggle"
-              data-active={group.id === activeGroup ? "true" : undefined}
-              aria-expanded={rail ? undefined : open}
-              aria-controls={rail ? undefined : `${id}-${group.id}`}
-              aria-haspopup={rail ? "dialog" : undefined}
-              title={rail ? group.label : undefined}
-              onClick={() =>
-                rail ? onOpenSpace?.(group.id) : setExpanded({ ...expanded, [group.id]: !open })
-              }
-            >
-              {Icon ? (
-                <span className="admin-nav-icon">
-                  <Icon size={18} />
-                </span>
-              ) : null}
-              <span className="admin-nav-label">{group.label}</span>
-              <span className="admin-nav-chevron">
-                <ChevronRightIcon size={14} />
-              </span>
-            </button>
-            <ul id={`${id}-${group.id}`} hidden={!open} className="admin-nav-items">
-              {group.items.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={() => onNavigate?.()}
-                    aria-current={active === item.href ? "page" : undefined}
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
-    </nav>
+    <details className="admin-account" ref={menu}>
+      <summary>
+        <UserCircleIcon size={18} className="admin-account-icon" />
+        <span className="admin-account-label">{t("T-1403")}</span>
+        <ChevronDownIcon />
+      </summary>
+      <div className="admin-account-menu">{children}</div>
+    </details>
   );
+}
+
+/** G y una letra: la Mesa, el Inicio y el primer destino de cada espacio que el actor ve. */
+function shortcutSpaces(groups: AdminNavGroup[], showHome: boolean): ShortcutSpace[] {
+  return [
+    { key: SPACE_KEYS.mesa, href: "/admin/mesa", label: t("T-5044") },
+    ...(showHome ? [{ key: SPACE_KEYS.inicio, href: "/admin", label: t("T-4929") }] : []),
+    { key: SPACE_KEYS.calendario, href: "/admin/calendario", label: tList("T-4918")[0] },
+    ...groups.flatMap((group) => {
+      const first = group.items[0];
+      return group.icon && first
+        ? [{ key: SPACE_KEYS[group.icon], href: first.href, label: group.label }]
+        : [];
+    }),
+  ];
 }
 
 export function AdminShell({
@@ -244,7 +126,6 @@ export function AdminShell({
 }) {
   const pathname = usePathname();
   const drawer = useRef<HTMLDialogElement>(null);
-  const accountMenu = useRef<HTMLDetailsElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawerSpace, setDrawerSpace] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
@@ -254,24 +135,10 @@ export function AdminShell({
     () => false,
   );
   const rail = collapsed || midWidth;
-  const [recoger, mostrar] = tList("T-5042");
-  // G y una letra: la Mesa, el Inicio y el primer destino de cada espacio que el actor ve.
-  const spaces: ShortcutSpace[] = [
-    { key: SPACE_KEYS.mesa, href: "/admin/mesa", label: t("T-5044") },
-    ...(showHome ? [{ key: SPACE_KEYS.inicio, href: "/admin", label: t("T-4929") }] : []),
-    { key: SPACE_KEYS.calendario, href: "/admin/calendario", label: tList("T-4918")[0] },
-    ...groups.flatMap((group) => {
-      const first = group.items[0];
-      return group.icon && first
-        ? [{ key: SPACE_KEYS[group.icon], href: first.href, label: group.label }]
-        : [];
-    }),
-  ];
 
   useEffect(() => {
     setCollapsed(readCollapsed());
   }, []);
-  useDismissibleMenu(accountMenu, { escapeNeedsFocus: true });
   function openDrawer(space: string | null) {
     setDrawerSpace(space);
     drawer.current?.showModal();
@@ -281,10 +148,7 @@ export function AdminShell({
     drawer.current?.close();
   }
   useEffect(() => {
-    if (pathname) {
-      drawer.current?.close();
-      accountMenu.current?.removeAttribute("open");
-    }
+    if (pathname) drawer.current?.close();
   }, [pathname]);
 
   return (
@@ -304,22 +168,13 @@ export function AdminShell({
               <strong>{t("T-236")}</strong>
               <span>{t("T-5043")}</span>
             </Link>
-            <button
-              type="button"
-              className="admin-collapse"
-              aria-label={collapsed ? mostrar : recoger}
-              title={collapsed ? mostrar : recoger}
-              onClick={() => {
+            <CollapseButton
+              collapsed={collapsed}
+              onToggle={() => {
                 writeCollapsed(!collapsed);
                 setCollapsed(!collapsed);
               }}
-            >
-              {collapsed ? (
-                <LayoutSidebarLeftExpandIcon size={18} />
-              ) : (
-                <LayoutSidebarLeftCollapseIcon size={18} />
-              )}
-            </button>
+            />
           </div>
           <Navigation
             key={pathname}
@@ -349,20 +204,13 @@ export function AdminShell({
               <AreaSwitch to="member" />
               {search}
               {theme}
-              <details className="admin-account" ref={accountMenu}>
-                <summary>
-                  <UserCircleIcon size={18} className="admin-account-icon" />
-                  <span className="admin-account-label">{t("T-1403")}</span>
-                  <ChevronDownIcon />
-                </summary>
-                <div className="admin-account-menu">{account}</div>
-              </details>
+              <AccountMenu>{account}</AccountMenu>
             </div>
           </header>
           <main id="admin-content" tabIndex={-1} className="admin-content">
             {children}
           </main>
-          <OperationShortcuts spaces={spaces} />
+          <OperationShortcuts spaces={shortcutSpaces(groups, showHome)} />
           <RecentTracker />
         </div>
         <dialog

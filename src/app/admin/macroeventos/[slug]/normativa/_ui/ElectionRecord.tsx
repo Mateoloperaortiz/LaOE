@@ -1,5 +1,7 @@
+import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { type getMacroeventGovernance, MACROEVENT_ORIGINS } from "@/modules/people";
-import { Campo, Casilla, inputClass } from "@/shared/admin-kit/AdminFields";
+import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels } from "@/shared/copy";
 import { GovernanceForm, type GovernanceTarget, LongText } from "./GovernanceForm";
 import { type Roles, roleLabel } from "./role-label";
@@ -23,24 +25,22 @@ export function ElectionRecord({
         {roleLabel(roles, row.roleCode)} · {row.fullName} · {row.editionName} ·{" "}
         {row.origin ? origins[row.origin] : t("T-4853")}
       </summary>
-      <GovernanceForm target={target} operation="election" submit={t("T-4829")} className="mt-4">
-        <input type="hidden" name="appointmentId" value={row.id} />
-        <Campo id={`origin-${row.id}`} label={t("T-4854")}>
-          <select
-            id={`origin-${row.id}`}
-            name="origin"
-            className={inputClass}
-            defaultValue={row.origin ?? ""}
-            required
-          >
-            <option value="">—</option>
-            {MACROEVENT_ORIGINS.map((origin) => (
-              <option key={origin} value={origin}>
-                {origins[origin]}
-              </option>
-            ))}
-          </select>
-        </Campo>
+      <GovernanceForm
+        target={target}
+        operation="election"
+        submit={t("T-4829")}
+        hidden={{ appointmentId: row.id }}
+        className="mt-4"
+      >
+        <SelectField
+          id={`origin-${row.id}`}
+          label={t("T-4854")}
+          name="origin"
+          defaultValue={row.origin ?? ""}
+          required
+          blank="—"
+          options={optionsOf(MACROEVENT_ORIGINS, origins)}
+        />
         <LongText
           id={`minutes-${row.id}`}
           name="minutes"
@@ -55,29 +55,26 @@ export function ElectionRecord({
           label={t("T-4820")}
           defaultChecked={row.evidence?.lateCandidacy ?? false}
         />
-        <Campo id={`permission-${row.id}`} label={t("T-4821")}>
-          <input
-            id={`permission-${row.id}`}
-            name="qualifiedPermission"
-            className={inputClass}
-            maxLength={2000}
-            defaultValue={row.evidence?.qualifiedPermission}
-          />
-        </Campo>
-        <Campo id={`experience-${row.id}`} label={t("T-4850")}>
-          <select
-            id={`experience-${row.id}`}
-            name="experience"
-            className={inputClass}
-            required
-            defaultValue={row.evidence?.experience ?? ""}
-          >
-            <option value="">—</option>
-            <option value="VERIFIED">{t("T-4822")}</option>
-            <option value="THIRD_ROUND">{t("T-4823")}</option>
-            <option value="NOT_APPLICABLE">{t("T-4824")}</option>
-          </select>
-        </Campo>
+        <TextField
+          id={`permission-${row.id}`}
+          label={t("T-4821")}
+          name="qualifiedPermission"
+          maxLength={2000}
+          defaultValue={row.evidence?.qualifiedPermission}
+        />
+        <SelectField
+          id={`experience-${row.id}`}
+          label={t("T-4850")}
+          name="experience"
+          required
+          defaultValue={row.evidence?.experience ?? ""}
+          blank="—"
+          options={[
+            { value: "VERIFIED", label: t("T-4822") },
+            { value: "THIRD_ROUND", label: t("T-4823") },
+            { value: "NOT_APPLICABLE", label: t("T-4824") },
+          ]}
+        />
         {target.slug === "inventiva" && row.roleCode === "GENERAL" ? (
           <Casilla id={`faculty-${row.id}`} name="generalFacultyChecked" label={t("T-4825")} />
         ) : null}

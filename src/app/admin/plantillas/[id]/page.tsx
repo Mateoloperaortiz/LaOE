@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { getTemplate, previewTemplateFor } from "@/modules/comms";
 import { requireAdminActor } from "@/modules/identity";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { BarraTitulo } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { sendTestAction } from "./actions";
 
@@ -57,14 +55,13 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
           >
             {t("T-252")}
           </Link>
-          <ActionForm action={sendTestAction}>
-            <AdminFormBody>
-              <input type="hidden" name="templateId" value={template.id} />
-              <AdminSubmitButton type="submit" className="boton-primario text-sm">
-                {t("T-1120")}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
+          <RecordButton
+            action={sendTestAction}
+            hidden={{ templateId: template.id }}
+            className="boton-primario text-sm"
+          >
+            {t("T-1120")}
+          </RecordButton>
           {prueba ? (
             <output className="text-sm font-semibold text-titulo">
               {t("T-1121", { correo: prueba })}

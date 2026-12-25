@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { requireStepUp } from "@/app/_lib/actor";
-import { downloadHref } from "@/app/_lib/download";
 import { single } from "@/app/_lib/search";
 import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
+import { LabeledField } from "@/app/admin/_kit/fields";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import { listPendingReviews } from "@/modules/participation";
@@ -12,8 +12,10 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { deliveryStatusLabel, evidenceUnavailableReason } from "../_ui/delivery-labels";
+import { deliveryStatusLabel } from "../_ui/delivery-labels";
+import { evidenceFiles } from "../_ui/evidence-files";
 import { AnnulPanel } from "../_ui/ReasonPanel";
 import { reviewAction } from "./actions";
 
@@ -22,32 +24,91 @@ import { reviewAction } from "./actions";
 
 export const metadata: Metadata = { title: tList("T-2405")[2] };
 
+type PendingReview = Awaited<ReturnType<typeof listPendingReviews>>[number];
+
 /** Aprobar o rechazar con motivo una evidencia pendiente. */
 function ReviewForms({ participationId, back }: { participationId: string; back: string }) {
   const [approve, reject] = tList("T-2525");
   return (
     <div className="flex flex-wrap items-start gap-4">
       <ActionForm action={reviewAction}>
-        <input type="hidden" name="participationId" value={participationId} />
-        <input type="hidden" name="decision" value="APPROVE" />
-        <input type="hidden" name="back" value={back} />
+        <HiddenFields values={{ participationId, decision: "APPROVE", back }} />
         <AdminSubmitButton className="boton-primario min-h-9 px-4 py-1 text-sm">
           {approve}
         </AdminSubmitButton>
       </ActionForm>
       <ActionForm action={reviewAction} className="flex flex-wrap items-end gap-2">
-        <input type="hidden" name="participationId" value={participationId} />
-        <input type="hidden" name="decision" value="REJECT" />
-        <input type="hidden" name="back" value={back} />
-        <label className="flex flex-col gap-1">
-          <span className="eyebrow text-xs">{t("T-2526")}</span>
+        <HiddenFields values={{ participationId, decision: "REJECT", back }} />
+        <LabeledField label={t("T-2526")}>
           <input name="reason" required className={inputClass} />
-        </label>
+        </LabeledField>
         <AdminSubmitButton className="boton-secundario min-h-9 px-4 py-1 text-sm">
           {reject}
         </AdminSubmitButton>
       </ActionForm>
     </div>
+  );
+}
+
+/** Una entrega de la bandeja, con lo que se decide según su estado. Es función y no componente para
+ *  que sus enlaces de descarga queden en el árbol de la página. */
+function submission(row: PendingReview, back: string, recentStepUp: boolean) {
+  const { participation } = row;
+  return (
+    <li
+      key={participation.id}
+      className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="font-semibold">{row.personName}</p>
+          <p className="text-sm text-tinta-suave">
+            <Link href={`/admin/gamificacion/retos/${row.challenge.id}`} className="underline">
+              {row.challenge.title}
+            </Link>{" "}
+            · {formatDateTime(participation.submittedAt)} ·{" "}
+            {deliveryStatusLabel(participation.status)}
+          </p>
+        </div>
+        {row.reward ? (
+          <p className="text-sm">
+            {t("T-2528", {
+              base: row.reward.basePoints,
+              extra: row.reward.personalPercent + row.reward.campaignPercent,
+              fecha: formatDateTime(participation.submittedAt),
+            })}
+          </p>
+        ) : null}
+      </header>
+
+      {participation.evidenceText ? (
+        <section aria-label={t("T-2585")}>
+          <h3 className="eyebrow text-xs">{t("T-2585")}</h3>
+          <p className="whitespace-pre-line text-sm">{participation.evidenceText}</p>
+        </section>
+      ) : null}
+
+      {evidenceFiles(row.files, back, {
+        className: "flex list-none flex-wrap gap-3 p-0 text-sm",
+        shortName: true,
+      })}
+
+      {participation.status === "PENDING" ? (
+        <ReviewForms participationId={participation.id} back={back} />
+      ) : null}
+
+      {participation.status === "COMPLETED" ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={`${back}&accion=anular&participationId=${participation.id}`}
+            className="boton-calido min-h-9 px-4 py-1 text-sm"
+          >
+            {tList("T-2525")[2]}
+          </Link>
+          {!recentStepUp ? <p className="text-xs text-tinta-suave">{t("T-2586")}</p> : null}
+        </div>
+      ) : null}
+    </li>
   );
 }
 
@@ -85,8 +146,7 @@ export default async function RevisionPage({
         method="get"
         className="flex flex-wrap items-end gap-3"
       >
-        <label className="flex flex-col gap-1">
-          <span className="eyebrow text-xs">{tList("T-2565")[0]}</span>
+        <LabeledField label={tList("T-2565")[0]}>
           <select
             name="termId"
             defaultValue={term?.id ?? ""}
@@ -98,7 +158,7 @@ export default async function RevisionPage({
               </option>
             ))}
           </select>
-        </label>
+        </LabeledField>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="todas" value="1" defaultChecked={all} />
           {filters[1]}
@@ -112,84 +172,7 @@ export default async function RevisionPage({
         <p className="text-tinta-suave">{t("T-2524")}</p>
       ) : (
         <ul className="flex list-none flex-col gap-4 p-0">
-          {rows.map((row) => (
-            <li
-              key={row.participation.id}
-              className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
-            >
-              <header className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="font-semibold">{row.personName}</p>
-                  <p className="text-sm text-tinta-suave">
-                    <Link
-                      href={`/admin/gamificacion/retos/${row.challenge.id}`}
-                      className="underline"
-                    >
-                      {row.challenge.title}
-                    </Link>{" "}
-                    · {formatDateTime(row.participation.submittedAt)} ·{" "}
-                    {deliveryStatusLabel(row.participation.status)}
-                  </p>
-                </div>
-                {row.reward ? (
-                  <p className="text-sm">
-                    {t("T-2528", {
-                      base: row.reward.basePoints,
-                      extra: row.reward.personalPercent + row.reward.campaignPercent,
-                      fecha: formatDateTime(row.participation.submittedAt),
-                    })}
-                  </p>
-                ) : null}
-              </header>
-
-              {row.participation.evidenceText ? (
-                <section aria-label={t("T-2585")}>
-                  <h3 className="eyebrow text-xs">{t("T-2585")}</h3>
-                  <p className="whitespace-pre-line text-sm">{row.participation.evidenceText}</p>
-                </section>
-              ) : null}
-
-              {row.files.length > 0 ? (
-                <ul className="flex list-none flex-wrap gap-3 p-0 text-sm">
-                  {row.files.map((file) => {
-                    const unavailable = evidenceUnavailableReason(file);
-                    return (
-                      <li key={file.id}>
-                        {unavailable ? (
-                          <span className="text-tinta-suave">{unavailable}</span>
-                        ) : (
-                          <Link
-                            href={downloadHref(`/api/retos/evidencia/${file.id}`, base)}
-                            className="underline"
-                          >
-                            {file.objectKey.split("/").pop()}
-                          </Link>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
-
-              {row.participation.status === "PENDING" ? (
-                <ReviewForms participationId={row.participation.id} back={base} />
-              ) : null}
-
-              {row.participation.status === "COMPLETED" ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <Link
-                    href={`${base}&accion=anular&participationId=${row.participation.id}`}
-                    className="boton-calido min-h-9 px-4 py-1 text-sm"
-                  >
-                    {tList("T-2525")[2]}
-                  </Link>
-                  {!hasRecentStepUp(actor) ? (
-                    <p className="text-xs text-tinta-suave">{t("T-2586")}</p>
-                  ) : null}
-                </div>
-              ) : null}
-            </li>
-          ))}
+          {rows.map((row) => submission(row, base, hasRecentStepUp(actor)))}
         </ul>
       )}
 

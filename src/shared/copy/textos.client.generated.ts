@@ -76,6 +76,7 @@ export const textosCliente = {
   "T-1430": "Obligatorio",
   "T-1431": "Procesando…",
   "T-1433": "No hay opciones para esa búsqueda.",
+  "T-1434": "Todos",
   "T-1435": "Todavía no hay opciones disponibles.",
   "T-1474": "Limpiar búsqueda",
   "T-1489": "Quitar archivo",
@@ -160,6 +161,7 @@ export const textosCliente = {
   "T-2497": "Además ganaste un {booster}. Pilas: úsalo antes de que termine el semestre.",
   "T-2498": "Ver mi colección",
   "T-2499": "Nueva insignia desbloqueada: {insignia} nivel {nivel}.",
+  "T-250": "Buscar",
   "T-2504":
     "Formato · Título · Descripción · Público · Comités · Abre · Cierra · Premio base · Porcentaje para aprobar · Ocasión vinculada",
   "T-2505":
@@ -170,6 +172,7 @@ export const textosCliente = {
   "T-2509": "De 1 a 5 preguntas con 2 a 6 opciones cada una; marca la correcta.",
   "T-253": "Guardar",
   "T-254": "Cancelar",
+  "T-255": "Exportar CSV",
   "T-2584":
     "Elige una actividad con puntos del mismo semestre; el reto se completa al aprobar su asistencia dentro de la ventana del reto.",
   "T-259": "Guardado.",
