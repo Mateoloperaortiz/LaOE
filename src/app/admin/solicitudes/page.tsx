@@ -11,12 +11,11 @@ import {
 import { requireAdminActor } from "@/modules/identity";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
 import { Pagination } from "@/shared/admin-kit";
-import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
-import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { PanelSolicitud } from "./_ui/PanelSolicitud";
+import { RequestsTable } from "./_ui/RequestsTable";
 
 // Bandeja de solicitudes (06-mapa-del-sitio.md, ADR-037): filtros por estado y tipo y el panel de
 // decisión por URL (?solicitud=<id>, o ?tarea=<id> desde la tarea).
@@ -37,6 +36,17 @@ function buildHref(params: Record<string, string>): string {
   return text ? `/admin/solicitudes?${text}` : "/admin/solicitudes";
 }
 
+/** La primera página va sin parámetro. */
+function pageParam(page: number): string {
+  return page > 1 ? String(page) : "";
+}
+
+/** La solicitud que abre la URL: por su id o por el de su tarea. */
+function openRequest(solicitudId: string, tareaId: string) {
+  if (ID.test(solicitudId)) return getRequest(solicitudId);
+  return ID.test(tareaId) ? getRequestByTask(tareaId) : null;
+}
+
 export default async function Page({ searchParams }: PageProps<"/admin/solicitudes">) {
   await requireAdminActor("/admin/solicitudes");
   const search: SearchParams = await searchParams;
@@ -54,11 +64,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
       page,
       pageSize: PAGE_SIZE,
     }),
-    solicitudId && ID.test(solicitudId)
-      ? getRequest(solicitudId)
-      : tareaId && ID.test(tareaId)
-        ? getRequestByTask(tareaId)
-        : Promise.resolve(null),
+    openRequest(solicitudId, tareaId),
     getCurrentTerm(),
   ]);
   const totalPages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
@@ -68,18 +74,13 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
       buildHref({
         estado,
         tipo,
-        pagina: totalPages > 1 ? String(totalPages) : "",
+        pagina: pageParam(totalPages),
         solicitud: solicitudId,
         tarea: tareaId,
       }),
     );
   }
-  const listParams = { estado, tipo, pagina: page > 1 ? String(page) : "" };
-  const listHref = buildHref(listParams);
-  const columns = tList("T-998");
-  const statusValues = [...REQUEST_STATUSES, "ALL"] as const;
-  const statusFilters = tLabels("T-999", statusValues);
-  const kindFilters = tLabels("T-1057", REQUEST_KINDS);
+  const listParams = { estado, tipo, pagina: pageParam(page) };
   const decidedLabel = decidida
     ? t("T-1008", { estado: tList("T-876")[decidida === "APPROVED" ? 1 : 2].toLowerCase() })
     : null;
@@ -89,96 +90,14 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
       <h1 className="text-display-lg">{t("T-997")}</h1>
       <DoneNotice look="box">{decidedLabel}</DoneNotice>
       <ErrorNotice look="box">{error && !selected ? error : null}</ErrorNotice>
-      <div className="flex flex-col gap-4 rounded-xl border border-borde bg-fondo p-4">
-        <nav aria-label={columns[4]} className="flex flex-wrap gap-2">
-          {statusValues.map((value) => (
-            <Link
-              key={value}
-              href={buildHref({ ...listParams, estado: value, pagina: "" })}
-              aria-current={estado === value ? "page" : undefined}
-              className={`rounded-full px-3 py-1 text-sm font-semibold ${estado === value ? "bg-oe-navy text-oe-paper" : "bg-fondo-suave"}`}
-            >
-              {statusFilters[value]}
-            </Link>
-          ))}
-        </nav>
-        <nav aria-label={columns[1]} className="flex flex-wrap gap-2">
-          <Link
-            href={buildHref({ ...listParams, tipo: "", pagina: "" })}
-            aria-current={tipo === "" ? "page" : undefined}
-            className={`rounded-full px-3 py-1 text-sm ${tipo === "" ? "bg-fondo-suave font-semibold" : ""}`}
-          >
-            {tList("T-999")[4]}
-          </Link>
-          {REQUEST_KINDS.map((value) => (
-            <Link
-              key={value}
-              href={buildHref({ ...listParams, tipo: value, pagina: "" })}
-              aria-current={tipo === value ? "page" : undefined}
-              className={`rounded-full px-3 py-1 text-sm ${tipo === value ? "bg-fondo-suave font-semibold" : ""}`}
-            >
-              {kindFilters[value]}
-            </Link>
-          ))}
-        </nav>
-      </div>
+      <RequestFilters estado={estado} tipo={tipo} />
       {result.rows.length === 0 ? (
         <p className="text-tinta-suave">{t("T-1000")}</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="admin-data-table w-full min-w-[48rem] text-left text-sm">
-            <thead>
-              <tr className="border-b border-borde">
-                {columns.map((column) => (
-                  <th scope="col" key={column} className="eyebrow py-2 pr-4 text-xs">
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {result.rows.map((row) => (
-                <tr key={row.id} className="border-b border-borde">
-                  <td data-label={columns[0]} className="py-2 pr-4 font-semibold">
-                    <Link
-                      href={buildHref({ ...listParams, solicitud: row.id })}
-                      className="underline"
-                    >
-                      {row.personName}
-                    </Link>
-                  </td>
-                  <td data-label={columns[1]} className="py-2 pr-4">
-                    {row.kindLabel}
-                  </td>
-                  <td data-label={columns[2]} className="py-2 pr-4">
-                    {row.detail}
-                  </td>
-                  <td data-label={columns[3]} className="py-2 pr-4">
-                    {formatDateTime(row.createdAt)}
-                  </td>
-                  <td data-label={columns[4]} className="py-2 pr-4">
-                    <Insignia
-                      fondo={
-                        row.status === "PENDING"
-                          ? "sky"
-                          : row.status === "APPROVED"
-                            ? "amarillo"
-                            : row.status === "REJECTED"
-                              ? "naranja"
-                              : "paper"
-                      }
-                    >
-                      {row.statusLabel}
-                    </Insignia>
-                  </td>
-                  <td data-label={columns[5]} className="py-2 pr-4">
-                    {row.decidedByName ?? "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <RequestsTable
+          rows={result.rows}
+          hrefFor={(solicitud) => buildHref({ ...listParams, solicitud })}
+        />
       )}
       <Pagination
         page={page}
@@ -188,12 +107,54 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
       {selected ? (
         <PanelSolicitud
           request={selected}
-          closeHref={listHref}
+          closeHref={buildHref(listParams)}
           returnTo={buildHref({ ...listParams, solicitud: selected.id })}
           error={error}
           nextTermCode={term ? nextTermCode(term.code) : null}
         />
       ) : null}
+    </div>
+  );
+}
+
+function RequestFilters({ estado, tipo }: { estado: string; tipo: string }) {
+  const columns = tList("T-998");
+  const statusValues = [...REQUEST_STATUSES, "ALL"] as const;
+  const statusFilters = tLabels("T-999", statusValues);
+  const kindFilters = tLabels("T-1057", REQUEST_KINDS);
+  return (
+    <div className="flex flex-col gap-4 rounded-xl border border-borde bg-fondo p-4">
+      <nav aria-label={columns[4]} className="flex flex-wrap gap-2">
+        {statusValues.map((value) => (
+          <Link
+            key={value}
+            href={buildHref({ estado: value, tipo })}
+            aria-current={estado === value ? "page" : undefined}
+            className={`rounded-full px-3 py-1 text-sm font-semibold ${estado === value ? "bg-oe-navy text-oe-paper" : "bg-fondo-suave"}`}
+          >
+            {statusFilters[value]}
+          </Link>
+        ))}
+      </nav>
+      <nav aria-label={columns[1]} className="flex flex-wrap gap-2">
+        <Link
+          href={buildHref({ estado })}
+          aria-current={tipo === "" ? "page" : undefined}
+          className={`rounded-full px-3 py-1 text-sm ${tipo === "" ? "bg-fondo-suave font-semibold" : ""}`}
+        >
+          {tList("T-999")[4]}
+        </Link>
+        {REQUEST_KINDS.map((value) => (
+          <Link
+            key={value}
+            href={buildHref({ estado, tipo: value })}
+            aria-current={tipo === value ? "page" : undefined}
+            className={`rounded-full px-3 py-1 text-sm ${tipo === value ? "bg-fondo-suave font-semibold" : ""}`}
+          >
+            {kindFilters[value]}
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }

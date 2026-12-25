@@ -11,8 +11,66 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { decideRequestAction } from "../actions";
 
-// Panel de una solicitud (bandeja y Persona 360): detalle, texto de lo que pasa al aprobar y los dos
-// botones; rechazar pide el motivo que la persona va a leer.
+// Panel de una solicitud: detalle, texto de lo que pasa al aprobar y los dos botones; rechazar pide
+// el motivo que la persona va a leer.
+
+/** Qué va a pasar si se aprueba. */
+function approvalEffect(request: RequestView, nextTermCode: string | null): string {
+  const { personName: nombre, detail: detalle } = request;
+  switch (request.kind) {
+    case "LEAVE":
+      return t("T-1004", { nombre });
+    case "RESIGNATION":
+      return t("T-1005", { nombre });
+    case "EXCUSE":
+      return t("T-2217", { nombre, detalle });
+    case "TRANSFER": {
+      const [deja = "", entra = ""] = detalle
+        .split(" · ")
+        .map((part) => part.replace(/^[^:]*:\s*/, ""));
+      return t("T-1006", { nombre, término: nextTermCode ?? "", deja, entra });
+    }
+  }
+}
+
+function RequestFacts({ request }: { request: RequestView }) {
+  const [person, , detail, requestedAt, status, decidedBy] = tList("T-998");
+  return (
+    <dl className="grid gap-3">
+      <Dato
+        etiqueta={person}
+        valor={
+          <Link href={`/admin/personas/${request.personId}`} className="underline">
+            {request.personName}
+          </Link>
+        }
+      />
+      <Dato etiqueta={detail} valor={request.detail} />
+      <Dato etiqueta={requestedAt} valor={formatDateTime(request.createdAt)} />
+      <Dato
+        etiqueta={status}
+        valor={
+          <Insignia fondo={request.status === "PENDING" ? "sky" : "paper"}>
+            {request.statusLabel}
+          </Insignia>
+        }
+      />
+      {request.decidedByName ? (
+        <Dato
+          etiqueta={decidedBy}
+          valor={`${request.decidedByName}${request.decidedAt ? ` · ${formatDateTime(request.decidedAt)}` : ""}`}
+        />
+      ) : null}
+      {request.reason ? <Dato etiqueta={t("T-1002")} valor={request.reason} /> : null}
+      {typeof request.payload.reason === "string" ? (
+        <Dato etiqueta={t("T-880")} valor={request.payload.reason} />
+      ) : null}
+      {typeof request.payload.evidence === "string" && request.payload.evidence ? (
+        <Dato etiqueta={tList("T-2218")[2]} valor={request.payload.evidence} />
+      ) : null}
+    </dl>
+  );
+}
 
 export function PanelSolicitud({
   request,
@@ -28,20 +86,6 @@ export function PanelSolicitud({
   nextTermCode: string | null;
 }) {
   const [aprobar, rechazar] = tList("T-1001");
-  const [, , , pedidaEl, estado, decididaPor] = tList("T-998");
-  const explanation =
-    request.kind === "LEAVE"
-      ? t("T-1004", { nombre: request.personName })
-      : request.kind === "RESIGNATION"
-        ? t("T-1005", { nombre: request.personName })
-        : request.kind === "EXCUSE"
-          ? t("T-2217", { nombre: request.personName, detalle: request.detail })
-          : t("T-1006", {
-              nombre: request.personName,
-              término: nextTermCode ?? "",
-              deja: request.detail.split(" · ")[0]?.replace(/^[^:]*:\s*/, "") ?? "",
-              entra: request.detail.split(" · ")[1]?.replace(/^[^:]*:\s*/, "") ?? "",
-            });
   return (
     <ResourcePanel
       title={`${request.kindLabel} · ${request.personName}`}
@@ -49,42 +93,10 @@ export function PanelSolicitud({
       closeLabel={t("T-291")}
     >
       <ErrorNotice look="box">{error}</ErrorNotice>
-      <dl className="grid gap-3">
-        <Dato
-          etiqueta={tList("T-998")[0]}
-          valor={
-            <Link href={`/admin/personas/${request.personId}`} className="underline">
-              {request.personName}
-            </Link>
-          }
-        />
-        <Dato etiqueta={tList("T-998")[2]} valor={request.detail} />
-        <Dato etiqueta={pedidaEl} valor={formatDateTime(request.createdAt)} />
-        <Dato
-          etiqueta={estado}
-          valor={
-            <Insignia fondo={request.status === "PENDING" ? "sky" : "paper"}>
-              {request.statusLabel}
-            </Insignia>
-          }
-        />
-        {request.decidedByName ? (
-          <Dato
-            etiqueta={decididaPor}
-            valor={`${request.decidedByName}${request.decidedAt ? ` · ${formatDateTime(request.decidedAt)}` : ""}`}
-          />
-        ) : null}
-        {request.reason ? <Dato etiqueta={t("T-1002")} valor={request.reason} /> : null}
-        {typeof request.payload.reason === "string" ? (
-          <Dato etiqueta={t("T-880")} valor={request.payload.reason} />
-        ) : null}
-        {typeof request.payload.evidence === "string" && request.payload.evidence ? (
-          <Dato etiqueta={tList("T-2218")[2]} valor={request.payload.evidence} />
-        ) : null}
-      </dl>
+      <RequestFacts request={request} />
       {request.status === "PENDING" ? (
         <div className="flex flex-col gap-4">
-          <p className="text-sm">{explanation}</p>
+          <p className="text-sm">{approvalEffect(request, nextTermCode)}</p>
           {request.kind === "TRANSFER" && nextTermCode ? (
             <p className="text-sm text-tinta-suave">{t("T-1014", { término: nextTermCode })}</p>
           ) : null}
