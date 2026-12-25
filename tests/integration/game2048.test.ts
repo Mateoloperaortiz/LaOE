@@ -22,12 +22,13 @@ import {
 } from "@/modules/participation/game2048-engine";
 import type { Game2048Move } from "@/modules/participation/game2048-types";
 import { game2048Run, pointEntry } from "@/modules/participation/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { auditLog } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
 import { playOut, SEED_OVER_THRESHOLD } from "../helpers/game2048";
 import { drainOutbox, redeliver } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 /** Prefijo de una lista válida: sigue siendo válido, y sirve para quedarse bajo un puntaje. */
@@ -61,15 +62,6 @@ async function openRun(personId: string, { overThreshold = false } = {}) {
     .set({ seed: SEED_OVER_THRESHOLD })
     .where(eq(game2048Run.id, result.run.id));
   return { ...result.run, seed: SEED_OVER_THRESHOLD };
-}
-
-async function seedOf(runId: string): Promise<string> {
-  const [row] = await db()
-    .select({ seed: game2048Run.seed })
-    .from(game2048Run)
-    .where(eq(game2048Run.id, runId));
-  if (!row) throw new Error("Partida de prueba ausente");
-  return row.seed;
 }
 
 /** Una partida completa de punta a punta; devuelve la partida guardada y lo que el motor calculó. */
@@ -134,7 +126,7 @@ describe("2048 con replay verificado", () => {
     const { run, moves, result } = await playAndFinish(personId);
     expect(result.ok).toBe(true);
     const audit = JSON.stringify(await db().select().from(auditLog));
-    expect(audit).not.toContain(await seedOf(run.id));
+    expect(audit).not.toContain(run.seed);
     expect(audit).not.toContain(moves);
   });
 
@@ -191,8 +183,7 @@ describe("2048 con replay verificado", () => {
     expect(row?.creditedPoints).toBe(expected);
     expect(row?.moveCount).toBe(state.moves);
 
-    const events = await db().select().from(outbox);
-    expect(events.filter((row) => row.eventType === "game2048.completed")).toHaveLength(1);
+    expect(await outboxRows("game2048.completed")).toHaveLength(1);
   });
 
   it("una lista de movimientos forjada no acredita nada", async () => {
@@ -242,8 +233,7 @@ describe("2048 con replay verificado", () => {
       { personId, ip: null },
       { runId: run.id, moves: moves.slice(0, 4), requestId },
     );
-    expect(conflict.ok).toBe(false);
-    expect(conflict.ok === false && conflict.reason).toBe("REQUEST_CONFLICT");
+    expect(conflict).toMatchObject({ ok: false, reason: "REQUEST_CONFLICT" });
     expect(await db().select().from(pointEntry)).toHaveLength(1);
   });
 
@@ -257,7 +247,7 @@ describe("2048 con replay verificado", () => {
     ]);
     expect([one.ok, two.ok].filter(Boolean)).toHaveLength(1);
     const rejected = one.ok ? two : one;
-    expect(rejected.ok === false && rejected.reason).toBe("FINISHED");
+    expect(rejected).toMatchObject({ ok: false, reason: "FINISHED" });
     expect(await db().select().from(pointEntry)).toHaveLength(1);
   });
 
@@ -345,8 +335,7 @@ describe("2048 con replay verificado", () => {
       { personId, ip: null },
       { runId: run.id, moves, requestId: randomUUID() },
     );
-    expect(result.ok).toBe(false);
-    expect(result.ok === false && result.reason).toBe("EXPIRED");
+    expect(result).toMatchObject({ ok: false, reason: "EXPIRED" });
     expect(await db().select().from(pointEntry)).toHaveLength(0);
     const [row] = await db().select().from(game2048Run).where(eq(game2048Run.id, run.id));
     expect(row?.status).toBe("EXPIRED");
@@ -366,8 +355,7 @@ describe("2048 con replay verificado", () => {
       { personId, ip: null },
       { runId: run.id, moves, requestId: randomUUID() },
     );
-    expect(result.ok).toBe(false);
-    expect(result.ok === false && result.reason).toBe("TERM_CLOSED");
+    expect(result).toMatchObject({ ok: false, reason: "TERM_CLOSED" });
     expect(await db().select().from(pointEntry)).toHaveLength(0);
     expect((await getTodayGame2048(personId)).availability).toBe("TERM_CLOSED");
   });
@@ -410,7 +398,6 @@ describe("2048 con replay verificado", () => {
     expect(timeline).toHaveLength(1);
     expect(timeline[0]?.kind).toBe("PARTICIPATION");
     expect(timeline[0]?.summary).toContain("2048");
-    // El juego no manda push: el único aviso diario de la casa es el del Wordle (ADR-074).
     expect(await db().select().from(message)).toHaveLength(0);
   });
 

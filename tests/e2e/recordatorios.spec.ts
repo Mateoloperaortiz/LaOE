@@ -10,17 +10,11 @@ import { drainEvents } from "./outbox";
 import { subscribeDevice } from "./push-device";
 import { openAs } from "./sessions";
 
-// Recordatorios (ADR-038): el miembro tiene un dispositivo, ADMIN abre una actividad e2e- de
-// mañana, la prueba encola el tick de las 07:00 de Bogotá de ese día y el registro de mensajes
-// muestra la fila.
-//
-// El día es mañana y no hoy porque un recordatorio vence cuando su ocasión empieza (ADR-122) y el
-// outbox se drena con la hora real: con una actividad de hoy a las 23:00 el aviso se descartaba, y
-// la prueba fallaba, si corría de 23:00 a 23:59 de Bogotá. `at` fija la hora del tick, no la de la
-// entrega, así que el de mañana a las 07:00 encola hoy el aviso de «hoy» de esa actividad y le
-// quedan más de 23 horas para vencer. Queda una ventana: el último día del término no hay mañana
-// dentro de él (`withinTermInput`), el escenario vuelve a ser hoy y esa hora, solo ese día, sigue
-// en rojo.
+// Un recordatorio vence cuando su ocasión empieza (ADR-122) y el outbox se drena con la hora real:
+// el aviso de una actividad de hoy a las 23:00 se descartaría en una corrida posterior a esa hora.
+// Por eso la actividad es de mañana, y `at` fija la hora del tick (07:00 de Bogotá de ese día), no la
+// de la entrega. El último día del término no hay mañana dentro de él (`withinTermInput`): ese día,
+// de 23:00 a 23:59, la prueba falla.
 
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/e2e-recordatorio";
 const TITLE = `e2e-recordatorio-${Date.now().toString(36)}`;

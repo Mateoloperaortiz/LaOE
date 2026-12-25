@@ -41,8 +41,8 @@ describe("retiro y anonimización retiran la credencial", () => {
       ip: null,
     });
 
-    // Una baja de verdad: el handler vuelve a leer la membresía y un evento suelto, con la persona
-    // todavía activa, ya no borra nada (ADR-118).
+    // Una baja de verdad: el handler vuelve a leer la membresía, y con un evento suelto y la persona
+    // todavía activa no borraría nada (ADR-118).
     await endMembershipAs({ personId: issuer, ip: null }, personId, {
       endReason: "RESIGNATION",
       memorialConsent: false,

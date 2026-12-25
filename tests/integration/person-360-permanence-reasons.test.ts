@@ -23,7 +23,7 @@ import { truncateAll } from "./db";
 // entera contra Postgres; solo se reemplaza quién tiene la sesión.
 // El motivo lo resuelve el dominio, con la misma regla con la que el cierre propone (ADR-128).
 
-const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
+const { default: PersonPage } = await import("@/app/admin/personas/[id]/page");
 const { PermanenceTab } = await import("@/app/admin/personas/[id]/_ui/PermanenceTab");
 
 const DECISIONS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as const;
@@ -36,7 +36,7 @@ const [, , decisionsTitle] = tList("T-829");
 
 /** Las líneas del bloque «Decisiones» de la pestaña, como las lee GH: primero el comité, al final la persona. */
 async function decisionsShown(personId: string, termId: string): Promise<string[]> {
-  const page = await PersonaPage({
+  const page = await PersonPage({
     params: Promise.resolve({ id: personId }),
     searchParams: Promise.resolve({ pestana: "permanencia", semestre: termId }),
   });

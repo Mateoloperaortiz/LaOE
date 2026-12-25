@@ -166,43 +166,35 @@ describe("cierre transaccional de participación", () => {
   it("congela también las asistencias y ocasiones sin puntos", async () => {
     const termId = await seedTerm();
     const personId = await seedMember("cierre-cero@eafit.edu.co");
+    const actor = { personId, ip: null };
     const otherId = await seedMember("cierre-otra@eafit.edu.co");
     const committeeId = await seedCommittee("cierre-cero");
     const closed = await seedOccasion(termId, { status: "CLOSED", points: 0 });
     const draft = await seedOccasion(termId, { status: "DRAFT", points: 0 });
     const pendingId = await seedCheckIn(closed.id, personId, "PENDING");
-    await closeTermPointsAs({ personId, ip: null }, termId);
-    await expect(
-      openOccasionAs({ personId, ip: null }, draft.id, { isAdmin: true }),
-    ).rejects.toThrow(t("T-579"));
+    await closeTermPointsAs(actor, termId);
+    await expect(openOccasionAs(actor, draft.id, { isAdmin: true })).rejects.toThrow(t("T-579"));
     for (const operation of [
+      () => decideInOwnOccasion(actor, { checkInId: pendingId, decision: "APPROVE" }),
       () =>
-        decideInOwnOccasion({ personId, ip: null }, { checkInId: pendingId, decision: "APPROVE" }),
-      () =>
-        hostCheckInAs(
-          { personId, ip: null },
-          {
-            occasionId: closed.id,
-            personId: otherId,
-            personName: "Persona sintética",
-            source: "ADMIN",
-          },
-        ),
-      () => cancelOccasionAs({ personId, ip: null }, closed.id, "Cancelación sintética"),
+        hostCheckInAs(actor, {
+          occasionId: closed.id,
+          personId: otherId,
+          personName: "Persona sintética",
+          source: "ADMIN",
+        }),
+      () => cancelOccasionAs(actor, closed.id, "Cancelación sintética"),
     ]) {
       await expect(operation()).rejects.toThrow(t("T-629"));
     }
     await expect(
-      createOccasionSeriesAs(
-        { personId, ip: null },
-        {
-          committeeId,
-          title: "Serie sintética",
-          firstStartsAt: new Date(),
-          durationMinutes: 30,
-          location: "",
-        },
-      ),
+      createOccasionSeriesAs(actor, {
+        committeeId,
+        title: "Serie sintética",
+        firstStartsAt: new Date(),
+        durationMinutes: 30,
+        location: "",
+      }),
     ).rejects.toThrow(t("T-579"));
     expect((await getTermStanding(termId))?.stats).toMatchObject({
       occasions: 2,
@@ -216,10 +208,9 @@ describe("cierre transaccional de participación", () => {
   });
 
   it("espera la aprobación de una entrega en curso y congela su premio y el reto", async () => {
-    // ADR-067: la aprobación retenida mantiene el SHARE del término (grantReward →
-    // lockOpenTermPoints) y el cierre espera detrás (FOR UPDATE). Al liberar, la entrega queda
-    // COMPLETED con el premio GRANTED, así que countPendingGamification ya no bloquea y el standing
-    // congela sus puntos — este es el orden real, no un cierre rechazado con T-2562.
+    // La aprobación retiene el SHARE del término (grantReward → lockOpenTermPoints) y el cierre
+    // espera detrás (FOR UPDATE, ADR-067). Al soltarla, la entrega queda COMPLETED con el premio
+    // GRANTED: el cierre congela sus puntos en vez de rechazar por una pendiente (T-2562).
     const termId = await seedTerm();
     const reviewer = await seedMember("cierre-revisor@eafit.edu.co");
     const member = await seedMember("cierre-entrega@eafit.edu.co");
@@ -249,10 +240,10 @@ describe("cierre transaccional de participación", () => {
     expect(standing?.stats.pointsAwarded).toBe(10);
     expect(standing?.stats.challengesCompleted).toBe(1);
     expect(await balanceFor(member, termId)).toBe(10);
-    const [delivery] = await getDb()
+    const [participation] = await getDb()
       .select()
       .from(challengeParticipation)
       .where(eq(challengeParticipation.id, participationId));
-    expect(delivery?.status).toBe("COMPLETED");
+    expect(participation?.status).toBe("COMPLETED");
   });
 });

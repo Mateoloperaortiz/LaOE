@@ -7,6 +7,7 @@ import { createRequestAs, decideRequestAs } from "@/modules/crm";
 import { admitPersonAs, anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import type { MailMessage } from "@/shared/adapters/mail";
 import {
+  leaveUntilSoon,
   seedCommittee,
   seedCommitteeMembership,
   seedMember,
@@ -34,7 +35,7 @@ import { truncateAll } from "./db";
 
 const admin = { personId: null, ip: null };
 const DEVICE = fcmEndpoint("anonimizada");
-const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
+const until = leaveUntilSoon(60);
 
 const mails: MailMessage[] = [];
 const pushes: string[] = [];

@@ -26,7 +26,6 @@ import { getTerm } from "@/modules/terms/domain/terms";
 import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import {
-  currentTermCode,
   seedCheckIn,
   seedCommittee,
   seedCommitteeMembership,
@@ -50,7 +49,7 @@ describe("asambleas", () => {
   afterAll(() => closeDb());
 
   it("deriva el requisito del término, calcula el cumplimiento y admite un ajuste con motivo", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const current = await termRow(termId);
     const personId = await seedMember("socia@eafit.edu.co");
     const ordinary = await seedOccasion(termId, {
@@ -132,7 +131,7 @@ describe("asambleas", () => {
   });
 
   it("la mesa de GH y su exporte le ponen a quien no tiene ajuste el requisito del término: sus ordinarias y cada especial que exista sin cancelar", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     // Dos ordinarias y no la que trae un término por defecto: el número sale del término.
     await db().update(term).set({ requiredOrdinaryAssemblies: 2 }).where(eq(term.id, termId));
     const current = await termRow(termId);
@@ -234,7 +233,7 @@ describe("asambleas", () => {
   });
 
   it("cada vuelta exige su asistencia o excusa, cuenta por separado y el ajuste abarca todas", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const current = await termRow(termId);
     const personId = await seedMember("vueltas@test.dev");
     const ordinary = await seedOccasion(termId, {
@@ -314,9 +313,12 @@ describe("asambleas", () => {
   });
 
   it("cierra los puntos: bloquea con ocasiones abiertas, congela el standing y rechaza ajustes después", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const oldTermId = await seedTerm("2019-1");
-    const admin = await seedMember("admin@eafit.edu.co", { firstName: "Admin", lastName: "GH" });
+    const admin = {
+      personId: await seedMember("admin@eafit.edu.co", { firstName: "Admin", lastName: "GH" }),
+      ip: null,
+    };
     const newcomer = await seedMember("nueva@eafit.edu.co", {
       firstName: "Nueva",
       lastName: "Uno",
@@ -330,18 +332,12 @@ describe("asambleas", () => {
     await seedCommitteeMembership(newcomer, committeeId, termId);
     const open = await seedOccasion(termId, { points: 10, title: "Abierta" });
     await checkInSelfAs({ personId: newcomer, ip: null }, { publicId: open.publicId });
-    await adjustPointsAs(
-      { personId: admin, ip: null },
-      { personId: veteran, termId, points: 25, reason: "bono" },
-    );
+    await adjustPointsAs(admin, { personId: veteran, termId, points: 25, reason: "bono" });
 
-    await expect(closeTermPointsAs({ personId: admin, ip: null }, termId)).rejects.toThrow(
-      t("T-646", { n: 1 }),
-    );
-    await closeOccasionAs({ personId: admin, ip: null }, open.id);
+    await expect(closeTermPointsAs(admin, termId)).rejects.toThrow(t("T-646", { n: 1 }));
+    await closeOccasionAs(admin, open.id);
     await drainOutbox();
-    const summary = await closingSummary(termId);
-    expect(summary).toEqual({
+    expect(await closingSummary(termId)).toEqual({
       openOccasions: 0,
       pendingCheckIns: 0,
       pendingParticipations: 0,
@@ -350,7 +346,7 @@ describe("asambleas", () => {
       pointsAwarded: 35,
     });
 
-    await closeTermPointsAs({ personId: admin, ip: null }, termId);
+    await closeTermPointsAs(admin, termId);
     expect((await termRow(termId)).pointsClosedAt).toBeInstanceOf(Date);
     const standing = await getTermStanding(termId);
     if (!standing) throw new Error("sin standing");
@@ -368,20 +364,13 @@ describe("asambleas", () => {
       checkIns: 1,
       pointsAwarded: 35,
     });
-    const events = await outboxRows("term.points-closed");
-    expect(events).toHaveLength(1);
+    expect(await outboxRows("term.points-closed")).toHaveLength(1);
 
-    await expect(closeTermPointsAs({ personId: admin, ip: null }, termId)).rejects.toThrow(
-      t("T-629"),
-    );
+    await expect(closeTermPointsAs(admin, termId)).rejects.toThrow(t("T-629"));
     await expect(
-      adjustPointsAs(
-        { personId: admin, ip: null },
-        { personId: newcomer, termId, points: 5, reason: "tarde" },
-      ),
+      adjustPointsAs(admin, { personId: newcomer, termId, points: 5, reason: "tarde" }),
     ).rejects.toThrow(t("T-629"));
-    const closedOccasion = await getOccasion(open.id);
-    expect(closedOccasion?.status).toBe("CLOSED");
+    expect((await getOccasion(open.id))?.status).toBe("CLOSED");
 
     // Al anonimizar, el nombre congelado pasa a "Egresado" por el handler de participation.
     await db().update(person).set({ anonymizedAt: new Date() }).where(eq(person.id, newcomer));
@@ -395,7 +384,7 @@ describe("asambleas", () => {
   });
 
   it("los programados cierran solo las ocasiones vencidas y avisan una sola vez si falta el término siguiente", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const stale = await seedOccasion(termId, {
       title: "Vencida",
       checkInOpensAt: new Date(Date.now() - 48 * 3_600_000),

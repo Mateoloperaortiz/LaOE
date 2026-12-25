@@ -368,7 +368,7 @@ function pathsReadByExport(resource: Exportable, handedTo: RowHandedTo = {}): st
   const seenByName = new Set(probed.map((path) => path.slice(path.lastIndexOf(".") + 1)));
   const readers = handedTo[resource.key] ?? [];
   const declared = (name: string) => readers.some((reader) => reader.name === name);
-  const named = [resource.exportRow as RowReader, ...readers]
+  const named = [resource.exportRow, ...readers]
     .map(rowText)
     .flatMap((text) => [
       ...text.paths,
@@ -386,7 +386,7 @@ function pathsReadByExport(resource: Exportable, handedTo: RowHandedTo = {}): st
  * declare esa función y su texto se lea igual.
  */
 function handoverDrift(resource: Exportable, readers: readonly RowReader[]): string[] {
-  const own = rowText(resource.exportRow as RowReader);
+  const own = rowText(resource.exportRow);
   const whole = own.rest.split(WHOLE_ROW).length - 1;
   const calls = readers.map((reader) => handoversTo(own, reader));
   const declared = calls.reduce((sum, count) => sum + count, 0);
@@ -591,8 +591,8 @@ const REVIEWED_PATHS: Record<string, readonly string[]> = {
  * su texto: `occasionKindLabel` lee `assemblyKind` solo si la ocasión es una asamblea.
  */
 const ROW_HANDED_TO: RowHandedTo = {
-  convocatorias: [callsResource.exportRow as RowReader],
-  ocasiones: [occasionKindLabel as RowReader],
+  convocatorias: [callsResource.exportRow],
+  ocasiones: [occasionKindLabel],
 };
 
 /**
@@ -631,6 +631,7 @@ function reviewDrift(
 }
 
 interface ProbedRow {
+  id: string;
   name: string;
   anonymized: boolean;
   alias: string | null;
@@ -655,7 +656,7 @@ interface ProbedRow {
  * fila. La marca es obligatoria (ADR-119), así que «sin marca» ya solo puede ser un `false`.
  */
 function unmarked(key: string, exportRow: (row: ProbedRow) => Record<string, string>): Exportable {
-  return { key, personalData: false, exportRow: exportRow as unknown as Exportable["exportRow"] };
+  return { key, personalData: false, exportRow };
 }
 
 // El recurso que no dice si lleva datos personales no compila. `npm run typecheck` sostiene esta
@@ -731,7 +732,7 @@ describe("marca de datos personales en el registro del admin", () => {
     ]);
   });
 
-  // DT-275, ADR-120: los datos de `person` que no se llaman nombre ni correo.
+  // ADR-120: los datos de `person` que no se llaman nombre ni correo.
   it("el recorrido ve también el documento, el celular, la fecha de nacimiento y el identificador externo de una persona", () => {
     const found = unmarkedPersonColumns([
       unmarked("con-documento", (row) => ({
@@ -816,7 +817,7 @@ describe("marca de datos personales en el registro del admin", () => {
     ]);
   });
 
-  // DT-303, ADR-123: la sonda no sabe qué valores probar, así que sola no llega a la rama que
+  // ADR-123: la sonda no sabe qué valores probar, así que sola no llega a la rama que
   // depende del valor de un campo. El texto del exporte sí nombra esa lectura.
   it("una lectura que depende del valor de un campo se ve: el texto del exporte la nombra aunque la sonda no llegue a esa rama", () => {
     const hidden = unmarked("con-valor", (row) => ({
@@ -898,11 +899,11 @@ describe("marca de datos personales en el registro del admin", () => {
       { ...unmarked("ya-marcado", (row) => ({ quien: who(row) })), personalData: true },
     ];
     const handedTo = {
-      "entrega-declarada": [who as RowReader],
-      "entrega-a-dos": [who as RowReader],
-      "ya-no-entrega": [who as RowReader],
-      "entrega-en-cadena": [copy as RowReader],
-      "ya-marcado": [who as RowReader],
+      "entrega-declarada": [who],
+      "entrega-a-dos": [who],
+      "ya-no-entrega": [who],
+      "entrega-en-cadena": [copy],
+      "ya-marcado": [who],
     };
     const drift = reviewDrift(
       resources,
@@ -938,13 +939,13 @@ describe("marca de datos personales en el registro del admin", () => {
     ]);
   });
 
-  // Revisión de #292: lo que lee una función que recibe un campo de la fila no está en el texto del
+  // Lo que lee una función que recibe un campo de la fila no está en el texto del
   // exporte, y detrás de un valor tampoco lo alcanza la sonda. La llamada sí está en el texto.
   it("un exporte que le pasa un campo de la fila a otra función no pasa hasta que alguien revise esa llamada, vaya el campo detrás de un valor, en una lista o por una variable", () => {
     const fullNameOf = (who: { fullName: string }) => who.fullName;
     const namesOf = (who: Array<{ fullName: string }>) =>
       who.map((member) => member.fullName).join(", ");
-    const kindOf = occasionKindLabel as unknown as (who: object) => string;
+    const kindOf = occasionKindLabel as (who: object) => string;
     const resources = [
       unmarked("campo-entregado", (row) => ({
         quien: row.kind === "PERSON" ? fullNameOf(row.person) : String(row.slug),
@@ -997,7 +998,7 @@ describe("marca de datos personales en el registro del admin", () => {
     ]);
   });
 
-  // DT-346: lo que la lectura por texto no alcanza. Cerrarlo es invertir este caso.
+  // Lo que la lectura por texto no alcanza: cerrarlo es invertir este caso.
   it("de una función que el exporte pasa por referencia, sin llamarla, se ve solo lo que la sonda alcanza al correrla (DT-346)", () => {
     const labelOf = (who: { kind?: string; fullName: string; label: string }) =>
       who.kind === "PERSON" ? who.fullName : who.label;
@@ -1024,9 +1025,7 @@ describe("marca de datos personales en el registro del admin", () => {
     const unassembled = {
       key: "desarmado",
       personalData: false,
-      exportRow: (({ title }: ProbedRow) => ({
-        titulo: title,
-      })) as unknown as Exportable["exportRow"],
+      exportRow: ({ title }: ProbedRow) => ({ titulo: title }),
     };
 
     expect(() => reviewDrift([withoutText], {})).toThrow(/no deja leer cómo llama a su fila/);

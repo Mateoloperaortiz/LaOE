@@ -339,6 +339,8 @@ describe("a quién detiene el corte por cuota (ADR-116 regla 19)", () => {
 describe("levantar el corte por cuota (ADR-116 regla 19)", () => {
   const daily = () =>
     new QuotaExceededError("daily_quota_exceeded: se acabó el cupo de hoy", "DAILY");
+  const liftAsAdmin = (admin: string, now: Date) =>
+    liftCampaignQuotaCutAs({ personId: admin, ip: null }, { by: "ADMIN" }, now);
 
   it("el corte con causa queda en su propia clave y la de las versiones anteriores no se toca: volver a una de ellas no pide borrar nada", async () => {
     await seedCampaign(3);
@@ -358,9 +360,7 @@ describe("levantar el corte por cuota (ADR-116 regla 19)", () => {
     await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, LEGACY_KEY, NIGHT.toISOString()));
     expect(await runCampaignTick(after(1))).toEqual({ started: 1, sent: 0 });
 
-    expect(
-      await liftCampaignQuotaCutAs({ personId: admin, ip: null }, { by: "ADMIN" }, after(5)),
-    ).toBe(true);
+    expect(await liftAsAdmin(admin, after(5))).toBe(true);
 
     // Lo levanta el corte de la clave nueva, que nace con la hora del de antes y termina ahora.
     expect(await getConfig(LEGACY_KEY)).toBe(NIGHT.toISOString());
@@ -373,9 +373,7 @@ describe("levantar el corte por cuota (ADR-116 regla 19)", () => {
     expect(await runCampaignTick(after(6))).toEqual({ started: 0, sent: 2 });
     expect(await getCampaign(id)).toMatchObject({ status: "SENT", sentCount: 2 });
     // Y levantarlo otra vez ya no encuentra nada vigente.
-    expect(
-      await liftCampaignQuotaCutAs({ personId: admin, ip: null }, { by: "ADMIN" }, after(7)),
-    ).toBe(false);
+    expect(await liftAsAdmin(admin, after(7))).toBe(false);
   });
 
   it("lo levanta quien declara el alcance de ADMIN: queda en la auditoría y el lote siguiente sale el mismo día", async () => {
@@ -451,17 +449,13 @@ describe("levantar el corte por cuota (ADR-116 regla 19)", () => {
       people: [{ id: admin }],
     } = await seedCampaign(3);
 
-    expect(
-      await liftCampaignQuotaCutAs({ personId: admin, ip: null }, { by: "ADMIN" }, NIGHT),
-    ).toBe(false);
+    expect(await liftAsAdmin(admin, NIGHT)).toBe(false);
 
     // Tampoco con uno que ya venció: el de ayer ya no detiene a nadie.
     rejectSecondWith(daily());
     await runCampaignTick(NIGHT);
     const audits = (await configAudits()).length;
-    expect(
-      await liftCampaignQuotaCutAs({ personId: admin, ip: null }, { by: "ADMIN" }, MIDNIGHT),
-    ).toBe(false);
+    expect(await liftAsAdmin(admin, MIDNIGHT)).toBe(false);
     expect(await getConfig(KEY)).toMatchObject({ reason: "DAILY" });
     expect(await configAudits()).toHaveLength(audits);
   });
@@ -470,16 +464,16 @@ describe("levantar el corte por cuota (ADR-116 regla 19)", () => {
     const {
       people: [{ id: admin }],
     } = await seedCampaign(4);
-    let open = 1;
+    let quota = 1;
     stubResend((_mail, call) => {
-      if (open === 0) {
+      if (quota === 0) {
         throw daily();
       }
-      open -= 1;
+      quota -= 1;
       return `resend_${call}`;
     });
     expect(await runCampaignTick(NIGHT)).toEqual({ started: 1, sent: 1 });
-    await liftCampaignQuotaCutAs({ personId: admin, ip: null }, { by: "ADMIN" }, after(5));
+    await liftAsAdmin(admin, after(5));
 
     expect(await runCampaignTick(after(6))).toEqual({ started: 0, sent: 0 });
 

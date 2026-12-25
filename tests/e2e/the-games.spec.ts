@@ -36,6 +36,10 @@ import { adminPerson, memberPerson } from "./identities";
 // (ADR-098), el líder registra las tarjetas, empieza la base y ve el resultado oficial. El personal de
 // cada base sale de la hoja del GAP (ADR-101), con nombres sintéticos.
 
+/** DÍAS en local; la casa de las pruebas lo tiene en PUBLIC_API_ORIGINS. */
+const DIAS_ORIGIN = "http://localhost:3101";
+const fromDias = { headers: { origin: DIAS_ORIGIN } };
+
 /** Una competencia de 6 equipos y 3 bases por jornada, sembrada con los comandos del dominio. */
 async function seedCompetition(slug: string) {
   const db = getDb();
@@ -73,8 +77,8 @@ test.describe("operador", () => {
     page,
     request,
   }) => {
-    // Recorre toda la operación de una jornada y tarda de 17 a 20 s: con el límite de 30 s se quedaba
-    // sin tiempo cuando la máquina estaba cargada.
+    // Recorre toda la operación de una jornada y tarda de 17 a 20 s: los 30 s del límite no alcanzan
+    // con la máquina cargada.
     test.setTimeout(90_000);
     const { id } = await seedCompetition("the-games-e2e");
     await page.goto("/admin/the-games");
@@ -104,9 +108,7 @@ test.describe("operador", () => {
     await page.goto(`/admin/the-games/${id}?area=resumen`);
     await page.getByRole("button", { name: tList("T-2808")[1] }).click();
     await expect(page.getByText(t("T-259"), { exact: true })).toBeVisible();
-    const response = await request.get("/api/v1/the-games/the-games-e2e", {
-      headers: { origin: "http://localhost:3101" },
-    });
+    const response = await request.get("/api/v1/the-games/the-games-e2e", fromDias);
     expect(response.status()).toBe(200);
     expect(response.headers()["cache-control"]).toContain("max-age=5");
     const body = await response.json();
@@ -115,11 +117,12 @@ test.describe("operador", () => {
     expect(JSON.stringify(body)).not.toContain("@");
 
     // El recorrido del equipo 1 (ADR-097): tres rotaciones y ganó la primera.
-    const route = await request.get("/api/v1/the-games/the-games-e2e/equipos/1", {
-      headers: { origin: "http://localhost:3101" },
-    });
-    expect(route.status()).toBe(200);
-    const journey = await route.json();
+    const journeyResponse = await request.get(
+      "/api/v1/the-games/the-games-e2e/equipos/1",
+      fromDias,
+    );
+    expect(journeyResponse.status()).toBe(200);
+    const journey = await journeyResponse.json();
     expect(journey.team).toMatchObject({ number: 1, name: "Equipo sintético 1" });
     expect(journey.stops).toHaveLength(3);
     expect(journey.stops[0]).toMatchObject({ day: 1, rotation: 1, result: "WIN" });
@@ -269,19 +272,19 @@ test.describe("poderes", () => {
       });
       await deliverPowerGrantsAs(admin, id, { day: 1 });
       await advanceRotationAs(admin, id);
-      const [x2, late] = tList("T-3040").filter((_, index) => index === 1 || index === 3);
+      const [, x2, , late] = tList("T-3040");
 
       await page.goto("/admin");
       await expect(page).toHaveURL(new RegExp(`/admin/the-games/${id}/juez`));
       await expectNoViolations(page);
-      await page.getByText(t("T-3098", { poder: x2 ?? "", n: 1 }), { exact: true }).click();
+      await page.getByText(t("T-3098", { poder: x2, n: 1 }), { exact: true }).click();
       await page.getByRole("button", { name: t("T-3101") }).click();
       await expect(
-        page.getByText(t("T-3115", { poder: x2 ?? "", equipo: "Equipo sintético 1" })),
+        page.getByText(t("T-3115", { poder: x2, equipo: "Equipo sintético 1" })),
       ).toBeVisible();
       // Con un poder registrado, el resultado espera a que se confirmen los poderes (ADR-106).
       await expect(page.getByText(t("T-3201"))).toBeVisible();
-      await page.getByText(t("T-3098", { poder: late ?? "", n: 1 }), { exact: true }).click();
+      await page.getByText(t("T-3098", { poder: late, n: 1 }), { exact: true }).click();
       await page.getByRole("button", { name: t("T-3101") }).click();
       await page.getByText(t("T-3104"), { exact: true }).click();
       await page.getByRole("button", { name: t("T-3106") }).click();
@@ -331,7 +334,7 @@ test.describe("poderes", () => {
       await expect(page.getByText(t("T-3068", { tarjetas: 2, equipos: 2 }))).toBeVisible();
       await page
         .getByRole("button", {
-          name: t("T-3080", { dia: tList("T-3048")[0]?.toLowerCase() }),
+          name: t("T-3080", { dia: tList("T-3048")[0].toLowerCase() }),
         })
         .click();
       await expect(
@@ -383,9 +386,7 @@ test.describe("capitanes", () => {
     await expect(page.getByText(t("T-259"), { exact: true })).toBeVisible();
     await expect(page.getByText(tList("T-3030")[0])).toBeVisible();
     await setCompetitionStatusAs(admin, id, "LIVE");
-    const response = await request.get("/api/v1/the-games/the-games-capitanes", {
-      headers: { origin: "http://localhost:3101" },
-    });
+    const response = await request.get("/api/v1/the-games/the-games-capitanes", fromDias);
     expect(response.status()).toBe(200);
     const body = await response.json();
     expect(body.captains).toEqual([
@@ -422,14 +423,12 @@ test.describe("hub de capitanes", () => {
     });
     await setMarketOpenAs(admin, id, market.id, true);
 
-    // DÍAS en local; la casa de las pruebas lo tiene en PUBLIC_API_ORIGINS.
-    const origin = "http://localhost:3101";
-    const json = { origin, "content-type": "application/json" };
+    const jsonHeaders = { origin: DIAS_ORIGIN, "content-type": "application/json" };
     const hub = "/api/v1/the-games/hub";
 
-    const anon = await request.get(hub, { headers: { origin } });
+    const anon = await request.get(hub, fromDias);
     expect(anon.status()).toBe(401);
-    expect(anon.headers()["access-control-allow-origin"]).toBe(origin);
+    expect(anon.headers()["access-control-allow-origin"]).toBe(DIAS_ORIGIN);
     expect(anon.headers()["access-control-allow-credentials"]).toBe("true");
     expect(anon.headers()["cache-control"]).toBe("no-store");
 
@@ -440,7 +439,7 @@ test.describe("hub de capitanes", () => {
     expect(foreign.status()).toBe(403);
 
     const wrong = await request.post(`${hub}/sesion`, {
-      headers: json,
+      headers: jsonHeaders,
       data: { code: "ZZZZ-ZZZZ" },
     });
     expect(wrong.status()).toBe(400);
@@ -448,14 +447,14 @@ test.describe("hub de capitanes", () => {
 
     // La primera vez hay que aceptar las instrucciones del hub (ADR-099).
     const terms = await request.post(`${hub}/sesion`, {
-      headers: json,
+      headers: jsonHeaders,
       data: { code: formatTeamCode(team(1).code).toLowerCase() },
     });
     expect(terms.status()).toBe(409);
     expect(await terms.json()).toEqual({ error: t("T-3120"), terms: HUB_TERMS_VERSION });
 
     const entered = await request.post(`${hub}/sesion`, {
-      headers: json,
+      headers: jsonHeaders,
       data: { code: formatTeamCode(team(1).code).toLowerCase(), accept: HUB_TERMS_VERSION },
     });
     expect(entered.status()).toBe(200);
@@ -468,7 +467,7 @@ test.describe("hub de capitanes", () => {
     });
 
     const bet = await request.post(`${hub}/apuestas`, {
-      headers: json,
+      headers: jsonHeaders,
       data: { marketId: market.id, pick: 2, stake: 300 },
     });
     expect(bet.status()).toBe(200);
@@ -478,19 +477,19 @@ test.describe("hub de capitanes", () => {
       bets: [{ pick: { number: 2 }, stake: 300, result: "PENDING" }],
     });
     const again = await request.post(`${hub}/apuestas`, {
-      headers: json,
+      headers: jsonHeaders,
       data: { marketId: market.id, pick: 3, stake: 100 },
     });
     expect(again.status()).toBe(400);
     expect((await again.json()).error).toBe(t("T-2783"));
 
-    const state = await request.get(hub, { headers: { origin } });
+    const state = await request.get(hub, fromDias);
     expect(state.status()).toBe(200);
     expect(JSON.stringify(await state.json())).not.toContain(team(1).teamId);
 
-    const out = await request.delete(`${hub}/sesion`, { headers: { origin } });
+    const out = await request.delete(`${hub}/sesion`, fromDias);
     expect(out.status()).toBe(200);
-    expect((await request.get(hub, { headers: { origin } })).status()).toBe(401);
+    expect((await request.get(hub, fromDias)).status()).toBe(401);
   });
 });
 
@@ -582,8 +581,8 @@ test.describe("jurados de The Challenge", () => {
     const { id, admin } = await seedCompetition("the-games-jurados");
     await createExtraAs(admin, id, { name: "The Challenge", day: 1 });
     await page.goto(`/admin/the-games/${id}?area=extras`);
-    const extra = t("T-2825", { dia: 1 });
-    await page.getByText(`The Challenge · ${extra}`).click();
+    const dayLabel = t("T-2825", { dia: 1 });
+    await page.getByText(`The Challenge · ${dayLabel}`).click();
     await page.getByText(t("T-3163"), { exact: true }).click();
     await page.getByLabel(t("T-3165"), { exact: true }).fill("Jurado sintético");
     await page
@@ -601,7 +600,7 @@ test.describe("jurados de The Challenge", () => {
     await expect(
       page.getByText(t("T-3168", { jurado: "Jurado sintético", equipos: 3 })),
     ).toBeVisible();
-    await page.getByText(`The Challenge · ${extra}`).click();
+    await page.getByText(`The Challenge · ${dayLabel}`).click();
     const table = page.getByRole("table", { name: t("T-3180") });
     await expect(table).toBeVisible();
     const first = table.getByRole("row").nth(1);
@@ -634,9 +633,7 @@ test.describe("tabla oculta", () => {
     await expectNoViolations(page);
 
     // ADR-107: las posiciones no salen de la casa, pero los equipos sí, para «Buscá tu equipo».
-    const response = await request.get("/api/v1/the-games/the-games-tabla", {
-      headers: { origin: "http://localhost:3101" },
-    });
+    const response = await request.get("/api/v1/the-games/the-games-tabla", fromDias);
     expect(response.status()).toBe(200);
     const body = await response.json();
     expect(body.standingsHidden).toBe(true);

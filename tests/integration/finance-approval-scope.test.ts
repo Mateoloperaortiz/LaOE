@@ -6,13 +6,13 @@ import { eventApproval } from "@/modules/finance/schema";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { t, tLabels } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import { actor } from "../factories/actor";
 import { requestedNotices, writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// ADR-195 (que reemplaza la ADR-122 para el aval de evento): el aval lo decide la Presidencia por
-// su cargo, de cualquier comité y sin pasar por la página de un presupuesto. Ni ADMIN ni otra VP lo
-// deciden. Rechazar exige el motivo. A la Presidencia le llega un aviso cuando se pide, y a quien
-// lo pidió, otro cuando se decide.
+// ADR-195: el aval de evento lo decide la Presidencia por su cargo, de cualquier comité y sin pasar
+// por la página de un presupuesto. Ni ADMIN ni otra VP lo deciden. Rechazar exige el motivo. A la
+// Presidencia le llega un aviso cuando se pide, y a quien lo pidió, otro cuando se decide.
 
 const admin = { personId: null, ip: null };
 const presidency = tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT;
@@ -25,17 +25,14 @@ async function setup(withPresident = true) {
   if (withPresident) await seedAppointment(presidentId, termId, "PRESIDENT");
   const financeId = await seedMember("financiera.avales@eafit.edu.co");
   await seedAppointment(financeId, termId, "VP_FINANCE");
-  const { id: aval } = await requestEventApprovalAs(
-    { personId: requesterId, ip: null },
-    {
-      committeeId: pixel,
-      title: "Evento sintético",
-      eventOn: "2099-11-20",
-      riskLevel: "GREEN" as const,
-      riskJustification: "Actividad de rutina, sin publicaciones sensibles",
-    },
-  );
-  return { termId, pixel, requesterId, presidentId, financeId, aval };
+  const { id: approvalId } = await requestEventApprovalAs(actor(requesterId), {
+    committeeId: pixel,
+    title: "Evento sintético",
+    eventOn: "2099-11-20",
+    riskLevel: "GREEN",
+    riskJustification: "Actividad de rutina, sin publicaciones sensibles",
+  });
+  return { requesterId, presidentId, financeId, approvalId };
 }
 
 async function approvalOf(id: string) {
@@ -58,30 +55,24 @@ describe("quién decide el aval de evento", () => {
     const f = await setup();
     const before = (await writtenRows()).audits;
 
-    for (const actor of [
-      admin,
-      { personId: f.financeId, ip: null },
-      { personId: f.requesterId, ip: null },
-    ]) {
+    for (const who of [admin, actor(f.financeId), actor(f.requesterId)]) {
       for (const decision of ["APPROVED", "REJECTED"] as const) {
         await expect(
-          decideEventApprovalAs(actor, f.aval, { decision, note: "Sin el cargo" }),
+          decideEventApprovalAs(who, f.approvalId, { decision, note: "Sin el cargo" }),
         ).rejects.toThrow(t("T-5088", { cargo: presidency }));
       }
     }
 
-    expect(await approvalOf(f.aval)).toMatchObject({ status: "PENDING", decidedById: null });
+    expect(await approvalOf(f.approvalId)).toMatchObject({ status: "PENDING", decidedById: null });
     expect((await writtenRows()).audits).toBe(before);
   });
 
   it("la Presidencia decide el aval de cualquier comité, sin pasar por su presupuesto", async () => {
     const f = await setup();
 
-    await decideEventApprovalAs({ personId: f.presidentId, ip: null }, f.aval, {
-      decision: "APPROVED",
-    });
+    await decideEventApprovalAs(actor(f.presidentId), f.approvalId, { decision: "APPROVED" });
 
-    expect(await approvalOf(f.aval)).toMatchObject({
+    expect(await approvalOf(f.approvalId)).toMatchObject({
       status: "APPROVED",
       decidedById: f.presidentId,
     });
@@ -89,18 +80,18 @@ describe("quién decide el aval de evento", () => {
 
   it("rechazar exige el motivo", async () => {
     const f = await setup();
-    const president = { personId: f.presidentId, ip: null };
+    const president = actor(f.presidentId);
 
     await expect(
-      decideEventApprovalAs(president, f.aval, { decision: "REJECTED", note: " " }),
+      decideEventApprovalAs(president, f.approvalId, { decision: "REJECTED", note: " " }),
     ).rejects.toThrow(t("T-5087"));
-    expect((await approvalOf(f.aval))?.status).toBe("PENDING");
+    expect((await approvalOf(f.approvalId))?.status).toBe("PENDING");
 
-    await decideEventApprovalAs(president, f.aval, {
+    await decideEventApprovalAs(president, f.approvalId, {
       decision: "REJECTED",
       note: "El evento se cruza con la asamblea",
     });
-    expect(await approvalOf(f.aval)).toMatchObject({
+    expect(await approvalOf(f.approvalId)).toMatchObject({
       status: "REJECTED",
       decisionNote: "El evento se cruza con la asamblea",
     });
@@ -111,18 +102,18 @@ describe("quién decide el aval de evento", () => {
 
     expect(await requestedNotices()).toEqual([
       expect.objectContaining({
-        dedupeKey: `aval-evento:${f.aval}`,
+        dedupeKey: `aval-evento:${f.approvalId}`,
         recipients: [expect.objectContaining({ personId: f.presidentId })],
       }),
     ]);
 
-    await decideEventApprovalAs({ personId: f.presidentId, ip: null }, f.aval, {
+    await decideEventApprovalAs(actor(f.presidentId), f.approvalId, {
       decision: "REJECTED",
       note: "Falta el plan de seguridad",
     });
 
     const decided = (await requestedNotices()).find(
-      (row) => row.dedupeKey === `aval-evento-decidido:${f.aval}`,
+      (row) => row.dedupeKey === `aval-evento-decidido:${f.approvalId}`,
     );
     expect(decided?.recipients).toEqual([expect.objectContaining({ personId: f.requesterId })]);
     expect(decided?.body).toContain("Falta el plan de seguridad");
@@ -133,10 +124,8 @@ describe("quién decide el aval de evento", () => {
 
     expect(await requestedNotices()).toEqual([]);
     await expect(
-      decideEventApprovalAs({ personId: f.presidentId, ip: null }, f.aval, {
-        decision: "APPROVED",
-      }),
+      decideEventApprovalAs(actor(f.presidentId), f.approvalId, { decision: "APPROVED" }),
     ).rejects.toThrow(t("T-5088", { cargo: presidency }));
-    expect((await approvalOf(f.aval))?.status).toBe("PENDING");
+    expect((await approvalOf(f.approvalId))?.status).toBe("PENDING");
   });
 });

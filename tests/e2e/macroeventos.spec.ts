@@ -13,8 +13,7 @@ import { openAs } from "./sessions";
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 test("mesa, GT y evaluación del macroevento desde una ficha", async ({ page }) => {
-  const db = getDb();
-  const [macro] = await db.select().from(event).where(eq(event.slug, "enfemenino"));
+  const [macro] = await getDb().select().from(event).where(eq(event.slug, "enfemenino"));
   const member = await memberPerson();
   if (!macro) throw new Error("Faltan datos sintéticos");
   await seedEdition(macro.id, "equipo-prueba", "Edición del equipo de prueba", {

@@ -79,7 +79,8 @@ describe("licencias vencidas", () => {
     const events = await getDb()
       .select({ toStatus: membershipEvent.toStatus })
       .from(membershipEvent)
-      .where(eq(membershipEvent.membershipId, (await membershipId(personId)) ?? ""));
+      .innerJoin(membership, eq(membership.id, membershipEvent.membershipId))
+      .where(eq(membership.personId, personId));
     expect(events).toEqual([{ toStatus: "ON_LEAVE" }]);
   });
 
@@ -91,11 +92,3 @@ describe("licencias vencidas", () => {
     ).rejects.toThrow(new DomainError(t("T-3245"), "to"));
   });
 });
-
-async function membershipId(personId: string): Promise<string | undefined> {
-  const [row] = await getDb()
-    .select({ id: membership.id })
-    .from(membership)
-    .where(eq(membership.personId, personId));
-  return row?.id;
-}

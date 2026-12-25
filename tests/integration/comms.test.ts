@@ -24,6 +24,9 @@ async function seedRecipient(): Promise<string> {
   return personId;
 }
 
+const sendTo = (personId: string, subject = "Hola") =>
+  sendTransactionalEmail({ personId, to: "correo@eafit.edu.co", subject, text: "x" });
+
 describe("sendTransactionalEmail", () => {
   beforeEach(truncateAll);
   afterAll(async () => {
@@ -37,12 +40,7 @@ describe("sendTransactionalEmail", () => {
       primary: fakeTransport("resend", async () => ({ id: "re_1" })),
       overflow: null,
     });
-    const receipt = await sendTransactionalEmail({
-      personId,
-      to: "correo@eafit.edu.co",
-      subject: "Hola",
-      text: "x",
-    });
+    const receipt = await sendTo(personId);
     expect(receipt).toMatchObject({ status: "SENT", provider: "resend", providerId: "re_1" });
     const [row] = await db().select().from(message);
     expect(row).toMatchObject({ personId, channel: "EMAIL", provider: "resend", status: "SENT" });
@@ -56,12 +54,7 @@ describe("sendTransactionalEmail", () => {
       }),
       overflow: fakeTransport("ses", async () => ({ id: "ses_1" })),
     });
-    const receipt = await sendTransactionalEmail({
-      personId,
-      to: "correo@eafit.edu.co",
-      subject: "Hola",
-      text: "x",
-    });
+    const receipt = await sendTo(personId);
     expect(receipt).toMatchObject({ status: "SENT", provider: "ses" });
 
     setMailTransportsForTests({
@@ -70,12 +63,7 @@ describe("sendTransactionalEmail", () => {
       }),
       overflow: fakeTransport("ses", async () => ({ id: "ses_2" })),
     });
-    const failed = await sendTransactionalEmail({
-      personId,
-      to: "correo@eafit.edu.co",
-      subject: "Hola",
-      text: "x",
-    });
+    const failed = await sendTo(personId);
     expect(failed).toMatchObject({ status: "FAILED", provider: "resend", error: "boom" });
     setMailTransportsForTests({
       primary: fakeTransport("resend", async () => {
@@ -85,14 +73,11 @@ describe("sendTransactionalEmail", () => {
         throw new Error("SES no disponible");
       }),
     });
-    expect(
-      await sendTransactionalEmail({
-        personId,
-        to: "correo@eafit.edu.co",
-        subject: "Hola",
-        text: "x",
-      }),
-    ).toMatchObject({ status: "FAILED", provider: "ses", error: "SES no disponible" });
+    expect(await sendTo(personId)).toMatchObject({
+      status: "FAILED",
+      provider: "ses",
+      error: "SES no disponible",
+    });
     const [failures] = await db()
       .select({ n: count() })
       .from(message)
@@ -112,19 +97,9 @@ describe("sendTransactionalEmail", () => {
     });
     const limit = Number(process.env.RESEND_DAILY_LIMIT ?? 95);
     for (let i = 0; i < limit; i += 1) {
-      await sendTransactionalEmail({
-        personId,
-        to: "correo@eafit.edu.co",
-        subject: `n${i}`,
-        text: "x",
-      });
+      await sendTo(personId, `n${i}`);
     }
-    const extra = await sendTransactionalEmail({
-      personId,
-      to: "correo@eafit.edu.co",
-      subject: "extra",
-      text: "x",
-    });
+    const extra = await sendTo(personId, "extra");
     expect(resendCalls).toBe(limit);
     expect(extra.provider).toBe("ses");
   });

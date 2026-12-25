@@ -23,12 +23,12 @@ import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Los avisos que no pasaban por `unlessAnonymized` (ADR-119): el correo del resultado de
-// permanencia (T-202) y todo push, del bus o por evento. Leían a la persona sin retenerla: con dos
-// workers, `person.anonymized` se procesaba entre esa lectura y el registro, su limpieza no
-// encontraba nada y el `message` quedaba para siempre a nombre de alguien anonimizado. El poller es
-// el real: un worker entrega con el proveedor retenido y otro, desde otra llamada, anonimiza y
-// drena.
+// El correo del resultado de permanencia (T-202) y todo push, del bus o por evento, cuando la persona se
+// anonimiza mientras salen (ADR-119). `unlessAnonymized` retiene a la persona hasta escribir el
+// registro: sin eso, con dos workers, `person.anonymized` se procesaría entre la lectura y el registro,
+// su limpieza no encontraría nada y el `message` quedaría para siempre a nombre de alguien
+// anonimizado. El poller es el real: un worker entrega con el proveedor retenido y otro, desde otra
+// llamada, anonimiza y drena.
 
 const admin = { personId: null, ip: null };
 

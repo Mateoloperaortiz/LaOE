@@ -45,12 +45,11 @@ import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { db, truncateAll } from "./db";
 
-// Los borrados de la baja toleran el reintento (ADR-118). Identity, crm, forms, comms y
-// participation borran lo que no es historia cuando llega `membership.changed` hacia INACTIVE.
-// Decidían con el `to` del evento, que dice cómo estaba la persona cuando se emitió: un evento de
-// baja que el poller reintenta después de que la persona volvió le borraba lo que acababa de
-// recibir. El poller es el real: corre en serie los handlers de un evento y, si uno falla, lo
-// reintenta completo.
+// Los borrados de la baja toleran el reintento (ADR-118). Cuando llega `membership.changed` hacia
+// INACTIVE, identity, crm, forms, comms y participation borran lo que no es historia, y deciden con el
+// estado de ahora y no con el `to` del evento: si la persona volvió antes del reintento, no pierde lo
+// que acaba de recibir. El poller es el real: corre en serie los handlers de un evento y, si uno
+// falla, lo reintenta completo.
 
 const DEPARTURE = {
   endReason: "RESIGNATION" as const,
@@ -216,8 +215,6 @@ describe("los borrados de la baja toleran el reintento", () => {
   it("una baja que se reintenta después del alta no se lleva lo que la persona recibió al volver", async () => {
     const who = await sceneWithLeaveToRetry();
 
-    // GH corrige la baja: la da de alta, le devuelve su acceso y su permiso, y la persona vuelve a
-    // entrar, activa sus avisos y responde un formulario.
     await comeBack(who);
     await drainOutbox({ expectFailures: [membershipChanged] });
     expect(await holdings(who.personId)).toEqual(EVERYTHING);
@@ -233,25 +230,23 @@ describe("los borrados de la baja toleran el reintento", () => {
   it.each([
     ["sale a licencia", { to: "ON_LEAVE" as const, leaveUntil: leaveUntilSoon() }],
     ["pasa a honoraria", { to: "HONORARY" as const }],
-  ])("quien volvió y después %s sigue adentro: el reintento de su baja tampoco le borra nada", async (_case, _change) => {
+  ])("quien volvió y después %s sigue adentro: el reintento de su baja tampoco le borra nada", async (_case, change) => {
     const who = await sceneWithLeaveToRetry();
 
-    // Vuelve, recibe todo otra vez y cambia de estado antes de que el poller reintente la baja. La
-    // regla protege a quien no está de baja, no solo a quien está activa.
+    // La regla protege a quien no está de baja, no solo a quien está activa.
     await comeBack(who);
     await changeMembershipStatusAs({ personId: who.board, ip: null }, who.personId, {
-      ..._change,
+      ...change,
       reason: "Cambio posterior al alta",
     });
     await drainOutbox({ expectFailures: [membershipChanged] });
-    const before = await holdings(who.personId);
-    expect(before).toEqual(EVERYTHING);
+    expect(await holdings(who.personId)).toEqual(EVERYTHING);
     const runsBeforeRetry = neighbour.runs;
 
     await drainOutbox({ now: afterBackoff() });
 
     expect(neighbour.runs).toBe(runsBeforeRetry + 1);
-    expect(await holdings(who.personId)).toEqual(before);
+    expect(await holdings(who.personId)).toEqual(EVERYTHING);
   });
 
   it("mientras la baja siga vigente su reintento sigue borrando, también lo que apareció entre los dos intentos", async () => {

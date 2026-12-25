@@ -5,7 +5,7 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { uploadCover } from "./media-helper";
 
-// Eventos y ediciones (F1-T4): admin anidado, portal, próximo encuentro e ICS.
+// Eventos y ediciones: admin anidado, portal, próximo encuentro e ICS.
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -45,7 +45,7 @@ test("un ADMIN crea una edición con portada y organizadores y el visitante la v
   await panel.getByLabel(t("T-279")).selectOption("PUBLISHED");
   await panel.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
-  await expect(page.getByRole("cell", { name: name, exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name, exact: true })).toBeVisible();
 
   await page.goto(`/eventos/dias-eafit/${slug}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
@@ -55,7 +55,7 @@ test("un ADMIN crea una edición con portada y organizadores y el visitante la v
   const image = page.locator('img[src^="/api/media/"]').first();
   await expect(image).toBeVisible();
   await expect
-    .poll(async () => image.evaluate((element) => (element as HTMLImageElement).naturalWidth))
+    .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
     .toBeGreaterThan(0);
   await expectNoViolations(page);
 

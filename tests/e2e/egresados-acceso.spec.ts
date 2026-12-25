@@ -34,9 +34,9 @@ test("quien egresó entra con su enlace a la red y no a lo de quien participa", 
 
   await expect(page).toHaveURL(/\/app\/egresados$/);
   await expect(page.getByText(t("T-5009"))).toBeVisible();
-  const barra = page.getByRole("navigation", { name: t("T-1663") });
+  const nav = page.getByRole("navigation", { name: t("T-1663") });
   for (const label of tList("T-5008")) {
-    await expect(barra.getByRole("link", { name: label, exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: label, exact: true })).toBeVisible();
   }
   await expectNoViolations(page);
 

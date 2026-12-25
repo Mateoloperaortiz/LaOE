@@ -3,7 +3,6 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import {
   advanceRotationAs,
-  clearRouteMemo,
   clearShowcaseMemo,
   closeRotationAs,
   createTeamAs,
@@ -109,7 +108,7 @@ async function seedMidDayOne() {
       .where(eq(competitionRotation.competitionId, id));
     const live = await getLiveRotations(id);
     clearShowcaseMemo();
-    const showcase = await getShowcase(SLUG, new Date());
+    const showcase = await getShowcase(SLUG);
     const dayOneCards: Record<string, number> = {};
     for (const team of (await listPowerBoard(id)).teams) {
       for (const grant of team.grants.filter((item) => item.day === 1)) {
@@ -140,7 +139,6 @@ describe("The Games: el operador inicia a mano una rotación de otra jornada (DT
   beforeEach(async () => {
     await truncateAll();
     clearShowcaseMemo();
-    clearRouteMemo();
   });
   afterAll(() => closeDb());
 

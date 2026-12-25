@@ -17,10 +17,10 @@ import { auditLog, outbox } from "@/modules/system/schema";
 import { seedMember, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
-describe("consentimientos", () => {
-  beforeEach(truncateAll);
-  afterAll(() => closeDb());
+beforeEach(truncateAll);
+afterAll(() => closeDb());
 
+describe("consentimientos", () => {
   it("un consentimiento vivo por propósito, con versión de la política, historial y eventos", async () => {
     const personId = await seedMember("consiente@eafit.edu.co");
     const first = await runCommand(SYSTEM_ACTOR, (ctx) =>
@@ -57,8 +57,6 @@ describe("consentimientos", () => {
 });
 
 describe("cargos de junta y de GH", () => {
-  beforeEach(truncateAll);
-
   it("se agregan y se quitan con historia por término", async () => {
     const termId = await seedTerm();
     const personId = await seedMember("junta@eafit.edu.co");

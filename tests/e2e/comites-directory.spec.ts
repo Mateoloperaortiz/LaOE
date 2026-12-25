@@ -11,6 +11,8 @@ import { switchTheme } from "./theme";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
+type ProbedWindow = typeof window & { __themeTransitionEvents: string[] };
+
 test("busca sin tildes, conserva los comités propios y permite recuperar la lista", async ({
   page,
 }) => {
@@ -162,6 +164,9 @@ test("cambiar de tema suspende transiciones en botones, Chip y Choice y las devu
       );
     });
 
+  const readTransitionEvents = () =>
+    page.evaluate(() => (window as ProbedWindow).__themeTransitionEvents);
+
   await switchTheme(page, "light");
   const light = await readProbes();
   for (const probe of Object.values(light)) {
@@ -172,23 +177,17 @@ test("cambiar de tema suspende transiciones en botones, Chip y Choice y las devu
 
   await page.evaluate(() => {
     const events: string[] = [];
-    (window as unknown as { __themeTransitionEvents?: string[] }).__themeTransitionEvents = events;
-    for (const el of document.querySelectorAll("[data-theme-probe]")) {
+    (window as ProbedWindow).__themeTransitionEvents = events;
+    for (const el of document.querySelectorAll<HTMLElement>("[data-theme-probe]")) {
       el.addEventListener("transitionrun", (event) => {
-        events.push(
-          `${el.getAttribute("data-theme-probe")}:${(event as TransitionEvent).propertyName}`,
-        );
+        events.push(`${el.getAttribute("data-theme-probe")}:${event.propertyName}`);
       });
     }
   });
 
   await switchTheme(page, "dark");
   const dark = await readProbes();
-  const darkEvents = await page.evaluate(
-    () =>
-      (window as unknown as { __themeTransitionEvents?: string[] }).__themeTransitionEvents ?? [],
-  );
-  expect(darkEvents).toEqual([]);
+  expect(await readTransitionEvents()).toEqual([]);
   for (const [name, probe] of Object.entries(dark)) {
     expect(probe.running).toBe(0);
     expect(probe.property).toContain("background-color");
@@ -199,11 +198,7 @@ test("cambiar de tema suspende transiciones en botones, Chip y Choice y las devu
 
   await switchTheme(page, "light");
   const restored = await readProbes();
-  const allEvents = await page.evaluate(
-    () =>
-      (window as unknown as { __themeTransitionEvents?: string[] }).__themeTransitionEvents ?? [],
-  );
-  expect(allEvents).toEqual([]);
+  expect(await readTransitionEvents()).toEqual([]);
   for (const [name, probe] of Object.entries(restored)) {
     expect(probe.running).toBe(0);
     expect(probe.property).toContain("background-color");

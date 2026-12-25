@@ -31,12 +31,10 @@ async function startRun(mode: "DRY_RUN" | "APPLY"): Promise<string> {
   return id;
 }
 
-async function seedWordleWin(personId: string, termId: string, at: Date) {
-  await seedWordleGame(personId, termId, "2024-05-10", { status: "WON", completedAt: at });
-}
-
-/** Tres miembros: uno con una asistencia voluntaria importada de 2023-1 (más una reunión de
- * comité que no cuenta), uno con un Wordle ganado y uno sin hechos. */
+/**
+ * Tres miembros: uno con una asistencia voluntaria importada de 2023-1 (más una reunión de comité
+ * que no cuenta), uno con un Wordle ganado y uno sin hechos.
+ */
 async function seedUniverse() {
   const termId = await seedTerm();
   const oldTermId = await seedTerm("2023-1");
@@ -47,9 +45,12 @@ async function seedUniverse() {
   await seedImportedCheckIn(meeting.id, attendee, new Date("2023-03-11T15:00:00Z"));
   const wordlePlayer = await seedMember("rec.wordle@test.dev");
   const wordleAt = new Date("2024-05-10T20:00:00Z");
-  await seedWordleWin(wordlePlayer, termId, wordleAt);
-  const withoutFacts = await seedMember("rec.nada@test.dev");
-  return { attendee, wordlePlayer, withoutFacts, fact, wordleAt };
+  await seedWordleGame(wordlePlayer, termId, "2024-05-10", {
+    status: "WON",
+    completedAt: wordleAt,
+  });
+  await seedMember("rec.nada@test.dev");
+  return { attendee, wordlePlayer, fact, wordleAt };
 }
 
 describe("conciliación histórica", () => {
@@ -157,16 +158,12 @@ describe("conciliación histórica", () => {
     const run = await getReconciliationRun(runId);
     expect(run?.status).toBe("DONE");
     expect(run?.processed).toBe(3);
-    expect(
-      (run?.report as { batches?: number } | null)?.batches,
-      "dos lotes: el manual de 2 y el que drenó el resto",
-    ).toBe(2);
+    expect(run?.report.batches, "dos lotes: el manual de 2 y el que drenó el resto").toBe(2);
   });
 
   it("el error de una corrida FAILED se guarda sin los valores de la consulta que falló, en la corrida y en su auditoría", async () => {
     // Lo que tumba un lote suele ser una consulta, y Drizzle escribe sus valores en el mensaje del
-    // error: quedaban en `badge_reconciliation_run.error`, a la vista en el admin, y en la
-    // auditoría (DT-295 inciso i, ADR-120).
+    // error. `badge_reconciliation_run.error` se ve en el admin (ADR-120).
     await seedUniverse();
     const runId = await startRun("APPLY");
     const query = 'select "id" from "achievement" where "person_id" = $1 and "detail" = $2';
@@ -197,22 +194,20 @@ describe("conciliación histórica", () => {
     const { wordlePlayer } = await seedUniverse();
     const runId = await startRun("APPLY");
 
-    // Fallo determinístico en el primer recompute del lote: la corrida queda FAILED sin
-    // re-lanzar y reanudable desde el cursor.
     const spy = vi
       .spyOn(badges, "recomputeBadgesFor")
       .mockRejectedValueOnce(new Error("fallo sintético"));
     await drainOutbox();
     spy.mockRestore();
 
-    let run = await getReconciliationRun(runId);
-    expect(run?.status).toBe("FAILED");
-    expect(run?.error).toContain("fallo sintético");
+    const failed = await getReconciliationRun(runId);
+    expect(failed?.status).toBe("FAILED");
+    expect(failed?.error).toContain("fallo sintético");
 
     await runCommand(SYSTEM_ACTOR, (ctx) => resumeReconciliation(ctx, runId));
     await drainOutbox();
 
-    run = await getReconciliationRun(runId);
+    const run = await getReconciliationRun(runId);
     expect(run?.status).toBe("DONE");
     expect(run?.error).toBeNull();
     expect(run?.processed).toBe(3);

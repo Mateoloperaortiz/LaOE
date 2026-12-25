@@ -12,9 +12,9 @@ import { putObject } from "@/shared/adapters/storage";
 import { seedMediaAsset } from "../factories";
 import {
   sampleArticlesJson,
-  sampleNormativaPdf,
-  sampleNormativaV2Json,
-  sampleNormativaV2Pdf,
+  sampleDocumentPdf,
+  sampleDocumentV2Json,
+  sampleDocumentV2Pdf,
 } from "../helpers/pdf";
 
 /** Los lectores preparan su propio documento; la publicación por UI tiene sus pruebas separadas. */
@@ -37,7 +37,7 @@ export async function prepareReaderDocument(title: string, version: 1 | 2): Prom
     });
     await processMedia(assetId);
   }
-  const bytes = version === 1 ? sampleNormativaPdf() : sampleNormativaV2Pdf();
+  const bytes = version === 1 ? sampleDocumentPdf() : sampleDocumentV2Pdf();
   const filename = "e2e-normativa.pdf";
   const upload = await prepareDocumentUpload({ filename, byteSize: bytes.length });
   await putObject(upload.key, bytes, "application/pdf");
@@ -51,7 +51,7 @@ export async function prepareReaderDocument(title: string, version: 1 | 2): Prom
     audience: "MEMBERS",
   });
   const parsed = parseArticlesJson(
-    version === 1 ? sampleArticlesJson() : sampleNormativaV2Json(assetId),
+    version === 1 ? sampleArticlesJson() : sampleDocumentV2Json(assetId),
   );
   if (!parsed.ok) throw new Error("Contenido sintético inválido");
   await replaceArticlesAs(actor, document.id, parsed.data);

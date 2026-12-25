@@ -10,6 +10,7 @@ import {
   setCommitteeMembershipsAs,
 } from "@/modules/people";
 import { candidacyApproval, person } from "@/modules/people/schema";
+import { nextTermCode } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import {
   currentTermCode,
@@ -38,9 +39,9 @@ describe("aval de postulación a la mesa", () => {
     const { actor, input } = await setup();
     const gh = await ghActor();
     const request = () => requestCandidacyAs(actor, input);
-    const [a, b] = await Promise.all([request(), request()]);
-    expect(a.id).toBe(b.id);
-    const name = (committeeId: string, roleCode: string) =>
+    const [candidacy, repeated] = await Promise.all([request(), request()]);
+    expect(candidacy.id).toBe(repeated.id);
+    const appoint = (committeeId: string, roleCode: string) =>
       setCommitteeMembershipsAs(
         { personId: null, ip: null },
         actor.personId,
@@ -50,23 +51,23 @@ describe("aval de postulación a la mesa", () => {
       );
     const newMemberError = t("T-2282", { motivos: tList("T-2281")[2] });
     const vpGhOnly = t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_GH });
-    expect((await pendingCandidacies()).map((r) => r.id)).toContain(a.id);
-    await expect(name(input.committeeId, "LOGISTICA")).rejects.toThrow(newMemberError);
-    await expect(decideCandidacyAs(actor, a.id, { decision: "APPROVED" })).rejects.toThrow(
+    expect((await pendingCandidacies()).map((r) => r.id)).toContain(candidacy.id);
+    await expect(appoint(input.committeeId, "LOGISTICA")).rejects.toThrow(newMemberError);
+    await expect(decideCandidacyAs(actor, candidacy.id, { decision: "APPROVED" })).rejects.toThrow(
       vpGhOnly,
     );
-    await expect(decideCandidacyAs(gh, a.id, { decision: "REJECTED", note: " " })).rejects.toThrow(
-      t("T-5087"),
-    );
-    await decideCandidacyAs(gh, a.id, { decision: "APPROVED" });
-    await expect(name(input.committeeId, "LOGISTICA")).resolves.toBeUndefined();
-    await expect(name(input.committeeId, "GENERAL")).rejects.toThrow(newMemberError);
+    await expect(
+      decideCandidacyAs(gh, candidacy.id, { decision: "REJECTED", note: " " }),
+    ).rejects.toThrow(t("T-5087"));
+    await decideCandidacyAs(gh, candidacy.id, { decision: "APPROVED" });
+    await expect(appoint(input.committeeId, "LOGISTICA")).resolves.toBeUndefined();
+    await expect(appoint(input.committeeId, "GENERAL")).rejects.toThrow(newMemberError);
     const other = await seedCommittee("cine", "Cine");
-    await expect(name(other, "LOGISTICA")).rejects.toThrow(newMemberError);
+    await expect(appoint(other, "LOGISTICA")).rejects.toThrow(newMemberError);
     const [row] = await getDb()
       .select()
       .from(candidacyApproval)
-      .where(eq(candidacyApproval.id, a.id));
+      .where(eq(candidacyApproval.id, candidacy.id));
     expect(row).toMatchObject({
       status: "APPROVED",
       decidedById: gh.personId,
@@ -86,11 +87,11 @@ describe("aval de postulación a la mesa", () => {
       expect.arrayContaining([
         expect.objectContaining({
           recipients: [{ personId: gh.personId }],
-          dedupeKey: `postulacion-pedida:${a.id}`,
+          dedupeKey: `postulacion-pedida:${candidacy.id}`,
         }),
         expect.objectContaining({
           recipients: [{ personId: actor.personId }],
-          dedupeKey: `postulacion-decidida:${a.id}`,
+          dedupeKey: `postulacion-decidida:${candidacy.id}`,
         }),
       ]),
     );
@@ -117,14 +118,11 @@ describe("aval de postulación a la mesa", () => {
     const { actor, input } = await setup();
     const gh = await ghActor();
     const { id } = await requestCandidacyAs(actor, input);
-    const code = currentTermCode();
-    const year = Number(code.slice(0, 4));
-    const next = code.endsWith("-1") ? `${year}-2` : `${year + 1}-1`;
+    const next = nextTermCode(currentTermCode());
     const nextTerm = await seedTerm(next);
     await seedAppointment(gh.personId, nextTerm, "VP_GH");
-    const later = new Date(
-      `${next.endsWith("-1") ? `${year + 1}-01-20` : `${year}-07-20`}T15:00:00Z`,
-    );
+    const [year, semester] = next.split("-");
+    const later = new Date(`${year}-${semester === "1" ? "01" : "07"}-20T15:00:00Z`);
     expect((await myCandidacies(actor.personId)).history[0]).toMatchObject({
       id,
       status: "PENDING",

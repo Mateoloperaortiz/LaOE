@@ -29,7 +29,6 @@ import {
 } from "@/modules/participation/schema";
 import { endMembershipAs } from "@/modules/people";
 import { setConfigAs } from "@/modules/system";
-import { outbox } from "@/modules/system/schema";
 import { deleteObject, getObject, headObject, putObject } from "@/shared/adapters/storage";
 import {
   seedBooster,
@@ -46,6 +45,7 @@ import { enableGamification } from "../helpers/gamification";
 import { uploadAsBrowser } from "../helpers/media";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 beforeEach(truncateAll);
@@ -196,18 +196,11 @@ it("0032 libera posiciones revocadas y reencola evidencias anteriores sin servir
   });
   const challengeId = await seedChallenge(termId, { kind: "EVIDENCE" });
   const participationId = await seedParticipation(challengeId, personId);
-  const [file] = await getDb()
-    .insert(challengeEvidenceFile)
-    .values({
-      participationId,
-      ordinal: 1,
-      objectKey: `evidence/${personId}/migracionprueba.webp`,
-      status: "READY",
-      contentType: "image/webp",
-      byteSize: 10000,
-    })
-    .returning();
-  if (!file) throw new Error("sin archivo");
+  const fileId = await seedChallengeEvidenceFile(
+    participationId,
+    `evidence/${personId}/migracionprueba.webp`,
+    { status: "READY", contentType: "image/webp" },
+  );
   const migration = await readFile(
     new URL("../../drizzle/0032_gamificacion_correcciones.sql", import.meta.url),
     "utf8",
@@ -218,13 +211,12 @@ it("0032 libera posiciones revocadas y reencola evidencias anteriores sin servir
   });
   expect((await getDb().select().from(achievement))[0]?.featuredPosition).toBeNull();
   expect((await getDb().select().from(challengeEvidenceFile))[0]?.status).toBe("PENDING");
-  expect(await resolveEvidenceRedirect(file.id, { personId, isAdmin: true })).toEqual({
+  expect(await resolveEvidenceRedirect(fileId, { personId, isAdmin: true })).toEqual({
     status: 404,
   });
   expect(
-    (await getDb().select().from(outbox)).some(
-      (event) =>
-        event.eventType === "gamification.evidence-process" && event.payload.fileId === file.id,
+    (await outboxRows("gamification.evidence-process")).some(
+      (event) => event.payload.fileId === fileId,
     ),
   ).toBe(true);
 });
@@ -351,17 +343,15 @@ it("revisión: una evidencia READY no puede sobrescribirse usando el POST origin
   let protectedKey = "";
   try {
     await post();
-    const file = {
-      id: await seedChallengeEvidenceFile(participationId, upload.key, {
-        contentType: "image/webp",
-        byteSize: bytes.byteLength,
-      }),
-    };
-    protectedKey = processedEvidenceKey(file.id);
-    await processEvidenceFile(file.id);
+    const fileId = await seedChallengeEvidenceFile(participationId, upload.key, {
+      contentType: "image/webp",
+      byteSize: bytes.byteLength,
+    });
+    protectedKey = processedEvidenceKey(fileId);
+    await processEvidenceFile(fileId);
     expect((await sharp(await getObject(protectedKey)).metadata()).exif).toBeUndefined();
     await post();
-    expect((await resolveEvidenceRedirect(file.id, { personId, isAdmin: false })).status).toBe(302);
+    expect((await resolveEvidenceRedirect(fileId, { personId, isAdmin: false })).status).toBe(302);
     expect((await sharp(await getObject(protectedKey)).metadata()).exif).toBeUndefined();
   } finally {
     await deleteObject(upload.key);

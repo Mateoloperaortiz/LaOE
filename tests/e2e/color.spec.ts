@@ -25,8 +25,8 @@ test("Juegos presenta Color sin perder los cuatro juegos ni la clasificación", 
   test.setTimeout(60_000);
   await page.goto("/app/juegos");
   await expect(page.getByRole("heading", { name: t("T-3488") })).toBeVisible();
-  for (const href of ["wordle", "2048", "sudoku", "panal"]) {
-    await expect(page.locator(`a[href="/app/juegos/${href}"]`)).toBeVisible();
+  for (const slug of ["wordle", "2048", "sudoku", "panal"]) {
+    await expect(page.locator(`a[href="/app/juegos/${slug}"]`)).toBeVisible();
   }
   await captureMatrix(page, "juegos-hub");
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -42,7 +42,7 @@ test("Juegos presenta Color sin perder los cuatro juegos ni la clasificación", 
   await capture(page, "color-ready-desktop");
 });
 
-async function completeColor(page: Page, captureMix: string) {
+async function completeColor(page: Page, mixCapture: string) {
   const panel = page.locator("#color");
   for (let round = 1; round <= 3; round++) {
     const target = panel.getByRole("img", { name: t("T-3499"), exact: true });
@@ -57,7 +57,7 @@ async function completeColor(page: Page, captureMix: string) {
     }
     if (round === 1) {
       await expectNoViolations(page);
-      await capture(page, captureMix);
+      await capture(page, mixCapture);
     }
     await panel.getByRole("button", { name: t("T-3508"), exact: true }).click();
     if (round < 3) {

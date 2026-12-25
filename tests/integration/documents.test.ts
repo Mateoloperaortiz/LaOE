@@ -25,7 +25,7 @@ import { sha256 } from "../../scripts/lib/sha256";
 import { seedMediaAsset, seedMember } from "../factories";
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { uploadAsBrowser } from "../helpers/media";
-import { sampleArticlesJson, sampleNormativaPdf } from "../helpers/pdf";
+import { sampleArticlesJson, sampleDocumentPdf } from "../helpers/pdf";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
@@ -49,8 +49,7 @@ function articles() {
 }
 
 async function createDocument(kind: DocumentKind = "ESTATUTOS") {
-  const pdf = sampleNormativaPdf();
-  const key = await uploadPdf(pdf);
+  const key = await uploadPdf(sampleDocumentPdf());
   return runCommand(SYSTEM_ACTOR, (ctx) =>
     confirmDocument(ctx, {
       key,
@@ -69,7 +68,7 @@ function completeArticles(text = "La asamblea convoca una reunión.") {
     kind: "ESTATUTOS",
     source: "estatutos-prueba.pdf",
     pages: 3,
-    sha256: sha256(sampleNormativaPdf()),
+    sha256: sha256(sampleDocumentPdf()),
     units: [
       {
         key: "art-1",
@@ -133,10 +132,10 @@ describe("normativa", () => {
   });
 
   it("confirma el PDF con sha256, carga artículos de forma atómica, busca en español y redirige solo publicado", async () => {
-    const adminId = await seedMember("admin@eafit.edu.co");
-    const pdf = sampleNormativaPdf();
+    const admin = { personId: await seedMember("admin@eafit.edu.co"), ip: null };
+    const pdf = sampleDocumentPdf();
     const key = await uploadPdf(pdf);
-    const { id } = await runCommand({ personId: adminId, ip: null }, (ctx) =>
+    const { id } = await runCommand(admin, (ctx) =>
       confirmDocument(ctx, {
         key,
         filename: "estatutos-prueba.pdf",
@@ -155,13 +154,11 @@ describe("normativa", () => {
     });
     expect(listed.rows[0]?.sha256).toMatch(/^[a-f0-9]{64}$/);
 
-    const loaded = await runCommand({ personId: adminId, ip: null }, (ctx) =>
-      replaceArticles(ctx, id, articles()),
-    );
+    const loaded = await runCommand(admin, (ctx) => replaceArticles(ctx, id, articles()));
     expect(loaded).toBe(3);
     // Atómico: si algo falla después de reemplazar, los tres artículos anteriores siguen ahí.
     await expect(
-      runCommand({ personId: adminId, ip: null }, async (ctx) => {
+      runCommand(admin, async (ctx) => {
         await replaceArticles(ctx, id, {
           ...articles(),
           articles: articles().articles.slice(0, 1),
@@ -186,7 +183,7 @@ describe("normativa", () => {
       302,
     );
 
-    await runCommand({ personId: adminId, ip: null }, (ctx) => publishDocument(ctx, id));
+    await runCommand(admin, (ctx) => publishDocument(ctx, id));
     const published = await listPublishedDocuments();
     expect(published.map((row) => [row.id, row.articleCount])).toEqual([[id, 3]]);
     const detail = await getPublishedDocumentWithArticles(id);
@@ -207,7 +204,7 @@ describe("normativa", () => {
       expect(redirect.url).toContain(key);
     }
 
-    await runCommand({ personId: adminId, ip: null }, (ctx) => unpublishDocument(ctx, id));
+    await runCommand(admin, (ctx) => unpublishDocument(ctx, id));
     expect(await listPublishedDocuments()).toEqual([]);
   });
 
@@ -257,17 +254,15 @@ describe("normativa", () => {
 
   it("exige imágenes privadas listas y vuelve a comprobarlas al publicar", async () => {
     const { id } = await createDocument();
-    const asset = {
-      id: await seedMediaAsset("uploads/imagen-sintetica.png", {
-        contentType: "image/png",
-        byteSize: 2048,
-        visibility: "PUBLIC",
-      }),
-    };
+    const assetId = await seedMediaAsset("uploads/imagen-sintetica.png", {
+      contentType: "image/png",
+      byteSize: 2048,
+      visibility: "PUBLIC",
+    });
     const data = completeArticles();
     data.articles[0]?.blocks.push({
       type: "image",
-      assetId: asset.id,
+      assetId,
       alt: "Dos grupos conectados",
     });
     await expect(runCommand(SYSTEM_ACTOR, (ctx) => replaceArticles(ctx, id, data))).rejects.toThrow(
@@ -276,13 +271,13 @@ describe("normativa", () => {
     await getDb()
       .update(mediaAsset)
       .set({ visibility: "PRIVATE", status: "PENDING" })
-      .where(eq(mediaAsset.id, asset.id));
+      .where(eq(mediaAsset.id, assetId));
     await expect(runCommand(SYSTEM_ACTOR, (ctx) => replaceArticles(ctx, id, data))).rejects.toThrow(
       DomainError,
     );
-    await getDb().update(mediaAsset).set({ status: "READY" }).where(eq(mediaAsset.id, asset.id));
+    await getDb().update(mediaAsset).set({ status: "READY" }).where(eq(mediaAsset.id, assetId));
     await runCommand(SYSTEM_ACTOR, (ctx) => replaceArticles(ctx, id, data));
-    await getDb().update(mediaAsset).set({ status: "FAILED" }).where(eq(mediaAsset.id, asset.id));
+    await getDb().update(mediaAsset).set({ status: "FAILED" }).where(eq(mediaAsset.id, assetId));
     await expect(runCommand(SYSTEM_ACTOR, (ctx) => publishDocument(ctx, id))).rejects.toThrow(
       DomainError,
     );

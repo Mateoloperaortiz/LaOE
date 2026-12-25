@@ -37,6 +37,6 @@ export function itemPattern(text: string, flags = "", gap = ".+?"): RegExp {
 }
 
 /** Igual que `copyPattern`, pero el texto tiene que ser completo: ni antes ni después. */
-export function copyExact(code: CopyCode, values: CopyValues = {}, flags = ""): RegExp {
-  return new RegExp(`^${copyPattern(code, values).source}$`, flags);
+export function copyExact(code: CopyCode, values: CopyValues = {}): RegExp {
+  return new RegExp(`^${copyPattern(code, values).source}$`);
 }

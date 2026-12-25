@@ -1,9 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import { t } from "@/shared/copy";
 import { test } from "./fixtures";
+import { openAs } from "./sessions";
 
-// SEO e imágenes para compartir (F1-T5): metadata, OG, robots y sitemap. En local y CI
-// PUBLIC_INDEXING no está encendido, así que todo lleva noindex y robots cierra el sitio.
+// En local y CI PUBLIC_INDEXING no está encendido: todo lleva noindex y robots cierra el sitio.
 
 const ORIGIN = process.env.APP_URL ?? "http://localhost:3000";
 
@@ -75,12 +75,11 @@ test("la portada, Mi OE y el admin declaran el favicon SVG y el ícono de iOS", 
   }
 
   const [icon, apple] = await iconsOf(page, "/");
-  for (const [route, storageState] of [
-    ["/app", "tests/e2e/.auth/member.json"],
-    ["/admin", "tests/e2e/.auth/admin.json"],
+  for (const [route, who] of [
+    ["/app", "member"],
+    ["/admin", "admin"],
   ] as const) {
-    const context = await browser.newContext({ baseURL: ORIGIN, storageState });
-    await iconsOf(await context.newPage(), route);
+    await iconsOf(await openAs(browser, who), route);
   }
 
   const svg = await request.get(icon);

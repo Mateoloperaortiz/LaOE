@@ -7,10 +7,7 @@ import { test } from "./fixtures";
 import { E2E_LEAVE_EMAIL } from "./identities";
 import { openAs, signInWithCode } from "./sessions";
 
-// "Listo cuando" de la fase 5 (ADR-037): una licencia pedida desde Mi OE termina aprobada y
-// aplicada sin que GH toque la base. El miembro desechable entra por OTP (la sesión guardada es de
-// otras identidades), pide la licencia y ve T-140; ADMIN la ve en la bandeja y en Tareas y la
-// aprueba; la Persona 360 muestra "En licencia" y la persona conserva acceso de consulta a /app.
+// El miembro desechable entra por OTP: las sesiones guardadas son de otras identidades.
 
 test("pedir licencia, aprobarla y conservar el acceso de consulta", async ({ browser }) => {
   test.setTimeout(120_000);

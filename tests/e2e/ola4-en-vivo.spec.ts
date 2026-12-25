@@ -13,7 +13,7 @@ import { test } from "./fixtures";
 import { adminPerson, memberIds } from "./identities";
 import { openAs } from "./sessions";
 
-// La ola 4 (ADR-179, ADR-182): una consulta de asamblea que se crea en la consola, se vota desde el
+// En vivo (ADR-179, ADR-182): una consulta de asamblea que se crea en la consola, se vota desde el
 // celular y se ve en el proyector sin recargar; la consola de una ocasión en el proyector; y la
 // cola del modo anfitrión, que sube sola cuando vuelve la señal.
 
@@ -21,6 +21,9 @@ test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 const [, question, options, , create, open] = tList("T-4992");
 const [, alreadyVoted, , vote] = tList("T-5002");
+
+const readQueue = (page: Page, key: string) =>
+  page.evaluate((storageKey) => window.localStorage.getItem(storageKey), key);
 
 /** Crea la consulta y la abre desde la consola de la ocasión. */
 async function openPoll(page: Page, occasionId: string, text: string): Promise<void> {
@@ -79,7 +82,6 @@ test("el proyector oculta borradores y quien opera conserva «Ya votaste» tras 
   await seedCheckIn(assembly.id, adminId, "APPROVED");
   await seedCheckIn(assembly.id, memberId, "APPROVED");
 
-  // Quien opera crea una consulta abierta y deja otra en borrador.
   await openPoll(page, assembly.id, "¿Seguimos con el segundo punto?");
 
   await page.getByLabel(question, { exact: true }).fill("Borrador interno que no se proyecta");
@@ -145,9 +147,7 @@ test("el modo anfitrión sube solo lo que guardó sin señal y vacía su cola", 
     key,
   );
   await page.reload();
-  await expect
-    .poll(() => page.evaluate((storageKey) => window.localStorage.getItem(storageKey), key))
-    .toBeNull();
+  await expect.poll(() => readQueue(page, key)).toBeNull();
 });
 
 test("un carnet leído con mala señal queda pendiente y se reintenta solo al volver la red", async ({
@@ -186,21 +186,13 @@ test("un carnet leído con mala señal queda pendiente y se reintenta solo al vo
     await expect(page.locator('[data-cola-pendiente="1"]')).toContainText(
       pendingCopy.replace("{n}", "1"),
     );
-    const stored = await page.evaluate(
-      (storageKey) => window.localStorage.getItem(storageKey),
-      key,
-    );
-    expect(stored).toContain(token);
+    expect(await readQueue(page, key)).toContain(token);
 
     // La señal vuelve sin recargar la página ni disparar un evento `online`.
     failPost = false;
     await page.unroute(urlPattern);
 
-    await expect
-      .poll(() => page.evaluate((storageKey) => window.localStorage.getItem(storageKey), key), {
-        timeout: 15_000,
-      })
-      .toBeNull();
+    await expect.poll(() => readQueue(page, key), { timeout: 15_000 }).toBeNull();
     await expect(page.locator("[data-cola-pendiente]")).toHaveCount(0);
     await expect(page.getByText(t("T-602", { nombre: "Miembro E2E" })).first()).toBeVisible({
       timeout: 15_000,
@@ -246,9 +238,7 @@ test("al subir la cola sin señal, el anfitrión ve cada rechazo del servidor co
   );
   await page.reload();
 
-  await expect
-    .poll(() => page.evaluate((storageKey) => window.localStorage.getItem(storageKey), key))
-    .toBeNull();
+  await expect.poll(() => readQueue(page, key)).toBeNull();
   const [rejectedTitle, dismissRejected] = tList("T-5222");
   const alert = page.locator('[data-cola-rechazos="2"]');
   await expect(alert).toBeVisible();

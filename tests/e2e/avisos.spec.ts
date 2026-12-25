@@ -17,7 +17,6 @@ test.use({ storageState: "tests/e2e/.auth/member.json" });
 test("la campana cuenta lo nuevo, el filtro separa por tipo y abrir marca leído", async ({
   page,
 }) => {
-  const db = getDb();
   const member = await memberPerson();
   await seedInboxItem(member.id, {
     kind: "WORDLE",
@@ -36,9 +35,8 @@ test("la campana cuenta lo nuevo, el filtro separa por tipo y abrir marca leído
   // La base de la E2E ya trae avisos del bus (los retos publicados): se cuenta lo de la persona.
   const unread = await countUnreadInbox(member.id);
   expect(unread).toBeGreaterThanOrEqual(2);
-  const [, one, several] = tList("T-4889");
   const bell = page.getByRole("link", {
-    name: (unread === 1 ? one : several)?.replace("{n}", String(unread)),
+    name: tList("T-4889")[2].replace("{n}", String(unread)),
     exact: true,
   });
   await expect(bell).toBeVisible();
@@ -57,7 +55,7 @@ test("la campana cuenta lo nuevo, el filtro separa por tipo y abrir marca leído
   await filters.getByRole("link", { name: games, exact: true }).click();
   await page.getByRole("button", { name: /e2e-Aviso: el Wordle/ }).click();
   await expect(page).toHaveURL(/\/app\/juegos$/);
-  const [read] = await db
+  const [read] = await getDb()
     .select({ readAt: inboxItem.readAt })
     .from(inboxItem)
     .where(eq(inboxItem.dedupeKey, "e2e-aviso-wordle"));

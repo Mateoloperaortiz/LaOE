@@ -39,11 +39,16 @@ async function requestedApproval(title: string) {
       committeeId: committee,
       title,
       eventOn: inOneMonth(),
-      riskLevel: "GREEN" as const,
+      riskLevel: "GREEN",
       riskJustification: "Actividad de rutina, sin publicaciones sensibles",
     },
   );
   return { id, termId: current.id, slug };
+}
+
+async function approvalOf(id: string) {
+  const [row] = await getDb().select().from(eventApproval).where(eq(eventApproval.id, id));
+  return row;
 }
 
 test.describe("la Presidencia", () => {
@@ -51,15 +56,15 @@ test.describe("la Presidencia", () => {
 
   test("ve el aval en su Mesa, lo abre y lo rechaza con su motivo", async ({ page }) => {
     const title = `Feria de talentos ${stamp}`;
-    const aval = await requestedApproval(title);
+    const approval = await requestedApproval(title);
     const member = await memberPerson();
-    await seedAppointment(member.id, aval.termId, "PRESIDENT");
+    await seedAppointment(member.id, approval.termId, "PRESIDENT");
 
     await page.goto("/admin/mesa");
     const toDecide = tLabels("T-5046", DESK_SECTIONS).avales;
     const section = page.getByRole("region", { name: new RegExp(`^${toDecide}`) });
     await section.getByRole("link", { name: new RegExp(title) }).click();
-    await expect(page).toHaveURL(new RegExp(`/admin/avales\\?aval=${aval.id}`));
+    await expect(page).toHaveURL(new RegExp(`/admin/avales\\?aval=${approval.id}`));
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await expectNoViolations(page);
 
@@ -70,10 +75,7 @@ test.describe("la Presidencia", () => {
     await page.getByLabel(reason, { exact: true }).fill("Se cruza con la asamblea");
     await page.getByRole("button", { name: reject, exact: true }).click();
     await expect(page.getByRole("main").getByText(t("T-4302"))).toBeVisible();
-    const [decided] = await getDb()
-      .select()
-      .from(eventApproval)
-      .where(eq(eventApproval.id, aval.id));
+    const decided = await approvalOf(approval.id);
     expect(decided).toMatchObject({
       status: "REJECTED",
       decidedById: member.id,
@@ -89,11 +91,11 @@ test.describe("la Presidencia, con la ida y vuelta", () => {
     page,
   }) => {
     const title = `Concierto al aire libre ${stamp}`;
-    const aval = await requestedApproval(title);
+    const approval = await requestedApproval(title);
     const member = await memberPerson();
-    await seedAppointment(member.id, aval.termId, "PRESIDENT");
+    await seedAppointment(member.id, approval.termId, "PRESIDENT");
 
-    await page.goto(`/admin/avales?aval=${aval.id}`);
+    await page.goto(`/admin/avales?aval=${approval.id}`);
     const [sendBack, comments] = tList("T-5106");
     await page.getByLabel(comments, { exact: true }).fill("Falta el plan de la tarima");
     await page.getByRole("button", { name: sendBack, exact: true }).click();
@@ -108,15 +110,12 @@ test.describe("la Presidencia, con la ida y vuelta", () => {
     await expect(page.getByText(redRisk, { exact: true })).toBeVisible();
     await expectNoViolations(page);
 
-    const [returned] = await getDb()
-      .select()
-      .from(eventApproval)
-      .where(eq(eventApproval.id, aval.id));
+    const returned = await approvalOf(approval.id);
     expect(returned).toMatchObject({ status: "RETURNED", riskLevel: "RED", decidedAt: null });
 
     const [print] = tList("T-5114");
     await page.getByRole("link", { name: print, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/admin/avales/${aval.id}/imprimir$`));
+    await expect(page).toHaveURL(new RegExp(`/admin/avales/${approval.id}/imprimir$`));
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByText("Falta el plan de la tarima")).toBeVisible();
     await expectNoViolations(page);
@@ -128,14 +127,14 @@ test.describe("ADMIN", () => {
 
   test("corrige desde el comité un aval devuelto y envía la versión nueva", async ({ page }) => {
     const title = `Cine foro ${stamp}`;
-    const aval = await requestedApproval(title);
+    const approval = await requestedApproval(title);
     const member = await memberPerson();
-    await seedAppointment(member.id, aval.termId, "PRESIDENT");
-    await returnEventApprovalAs({ personId: member.id, ip: null }, aval.id, {
+    await seedAppointment(member.id, approval.termId, "PRESIDENT");
+    await returnEventApprovalAs({ personId: member.id, ip: null }, approval.id, {
       note: "Cambien la fecha: se cruza con parciales",
     });
 
-    await page.goto(`/admin/comites/${aval.slug}?area=finanzas`);
+    await page.goto(`/admin/comites/${approval.slug}?area=finanzas`);
     const item = page.getByRole("listitem").filter({ hasText: title });
     await expect(item.getByText("Cambien la fecha: se cruza con parciales")).toBeVisible();
     const [, send, sentLabel, correct] = tList("T-5109");
@@ -149,11 +148,8 @@ test.describe("ADMIN", () => {
     await item.getByRole("button", { name: send, exact: true }).click();
     await expect(page.getByText(sentLabel, { exact: true })).toBeVisible();
 
-    const [newcomer] = await getDb()
-      .select()
-      .from(eventApproval)
-      .where(eq(eventApproval.id, aval.id));
-    expect(newcomer).toMatchObject({
+    const resubmitted = await approvalOf(approval.id);
+    expect(resubmitted).toMatchObject({
       status: "PENDING",
       version: 2,
       title: `${title} (corregido)`,
@@ -165,9 +161,9 @@ test.describe("ADMIN", () => {
     page,
   }) => {
     const title = `Torneo de debate ${stamp}`;
-    const aval = await requestedApproval(title);
+    const approval = await requestedApproval(title);
 
-    await page.goto(`/admin/avales?aval=${aval.id}`);
+    await page.goto(`/admin/avales?aval=${approval.id}`);
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     const [approve, , , decidedBy] = tList("T-5086");
     await expect(page.getByRole("button", { name: approve, exact: true })).toHaveCount(0);
@@ -184,7 +180,9 @@ test.describe("la VP de Gestión Humana", () => {
     const current = await currentTerm();
     const member = await memberPerson();
     const committee = await seedCommittee(`e2e-faltas-gh-${stamp}`, `Comité Faltas GH ${stamp}`);
-    const direction = await seedMember(`e2e-direccion-gh-${stamp}@eafit.edu.co`, { source: "E2E" });
+    const directorId = await seedMember(`e2e-direccion-gh-${stamp}@eafit.edu.co`, {
+      source: "E2E",
+    });
     const recorded = await seedMember(`e2e-anotada-${stamp}@eafit.edu.co`, {
       firstName: "Persona",
       lastName: `Anotada ${stamp}`,
@@ -193,7 +191,7 @@ test.describe("la VP de Gestión Humana", () => {
     await seedCommitteeMembership(recorded, committee, current.id);
     await seedAppointment(member.id, current.id, "VP_GH");
     const { id } = await recordSanctionAs(
-      { personId: direction, ip: null },
+      { personId: directorId, ip: null },
       recorded,
       {
         termId: current.id,

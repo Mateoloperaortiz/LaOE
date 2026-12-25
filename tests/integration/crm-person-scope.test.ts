@@ -8,9 +8,8 @@ import { seedMember } from "../factories";
 import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (b), ADR-122: la ficha de una persona edita sus notas y completa sus tareas. Los
-// dos comandos reciben la persona de la ficha y la comprueban: la nota o la tarea de otra persona
-// responde como una que no existe (T-032) y queda como estaba.
+// La ficha de una persona edita sus notas y completa sus tareas (ADR-122). Los dos comandos reciben la
+// persona de la ficha: la nota o la tarea de otra responde como una que no existe (T-032).
 
 const BODY = "Nota sintética";
 

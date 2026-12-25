@@ -66,7 +66,7 @@ for (const width of [375, 768, 1440]) {
       // La suite usa Apple de juguete y Google apagado: se captura el diseño real,
       // sin insertar un badge ficticio ni abrir enlaces que emitan un pase.
       await expect(page.getByRole("link", { name: t("T-1192"), exact: true })).toHaveCount(0);
-      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await page.evaluate(() => document.fonts.ready);
 
       // La vuelta con Tab comprueba el foco de teclado sin activar el enlace.
       await apple.focus();
@@ -126,7 +126,7 @@ for (const width of [375, 768, 1440]) {
       await expect(
         adminPage.getByRole("heading", { name: t("T-1209"), exact: true }),
       ).toBeVisible();
-      await adminPage.evaluate(() => document.fonts.ready.then(() => undefined));
+      await adminPage.evaluate(() => document.fonts.ready);
       await adminPage
         .getByRole("heading", { name: t("T-1209"), exact: true })
         .scrollIntoViewIfNeeded();

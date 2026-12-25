@@ -47,38 +47,20 @@ describe("verificación al abrir una sesión de la Junta", () => {
     writeJournal(folder, 2);
     await migrate(getDb(), { migrationsFolder: folder, migrationsSchema: SCHEMA });
 
-    await expect(
+    const verify = (currentRevision: string) =>
       verifyReviewSession({
         sessionRevision: "95cf0803aaaa",
-        currentRevision: "95cf0803aaaa",
+        currentRevision,
         databaseUrl,
         migrationsFolder: folder,
         migrationsSchema: SCHEMA,
-      }),
-    ).resolves.toBeUndefined();
+      });
 
-    // Si el código avanzó a otra revisión, se detiene y remite a `preparar`.
-    await expect(
-      verifyReviewSession({
-        sessionRevision: "95cf0803aaaa",
-        currentRevision: "a432336abbbb",
-        databaseUrl,
-        migrationsFolder: folder,
-        migrationsSchema: SCHEMA,
-      }),
-    ).rejects.toThrow(/95cf0803aaaa.*a432336abbbb.*preparar/);
+    await expect(verify("95cf0803aaaa")).resolves.toBeUndefined();
+    await expect(verify("a432336abbbb")).rejects.toThrow(/95cf0803aaaa.*a432336abbbb.*preparar/);
 
-    // Si aparece una migración nueva en el diario, se detiene sin aplicarla.
     writeJournal(folder, 4);
-    await expect(
-      verifyReviewSession({
-        sessionRevision: "95cf0803aaaa",
-        currentRevision: "95cf0803aaaa",
-        databaseUrl,
-        migrationsFolder: folder,
-        migrationsSchema: SCHEMA,
-      }),
-    ).rejects.toThrow(/0003_nueva.*preparar/);
+    await expect(verify("95cf0803aaaa")).rejects.toThrow(/0003_nueva.*preparar/);
     expect(await tablesIn(SCHEMA)).toEqual(["__drizzle_migrations", "primera", "tercera"]);
   });
 });

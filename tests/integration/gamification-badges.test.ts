@@ -10,8 +10,6 @@ import { interaction } from "@/modules/crm/schema";
 import {
   collectionFor,
   listFeaturedBadgesFor,
-  markSeen,
-  setFeatured,
 } from "@/modules/participation/domain/badge-collection";
 import { badgeFactsFor } from "@/modules/participation/domain/badge-facts";
 import {
@@ -21,8 +19,10 @@ import {
 import { checkInSelfAs } from "@/modules/participation/domain/commands";
 import {
   createSpecialBadgeAs,
+  markSeenAs,
   publishChallengeAs,
   reviewParticipationAs,
+  setFeaturedAs,
   submitTriviaAs,
 } from "@/modules/participation/domain/gamification-commands";
 import {
@@ -54,22 +54,20 @@ import { drainOutbox } from "../helpers/outbox";
 import { auditActors, auditRows, messagesOf, outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Colección de insignias (ADR-067): los hechos que sostienen cada familia, el desbloqueo
-// idempotente con su booster, la revocación cuando el hecho desaparece, destacadas, ediciones
-// especiales y el flujo completo por el outbox (push + línea de tiempo).
+// Colección de insignias (ADR-067).
 
-async function achievementsOf(personId: string) {
+function achievementsOf(personId: string) {
   return db().select().from(achievement).where(eq(achievement.personId, personId));
 }
 
-async function liveAchievementsOf(personId: string) {
+function liveAchievementsOf(personId: string) {
   return db()
     .select()
     .from(achievement)
     .where(and(eq(achievement.personId, personId), isNull(achievement.revokedAt)));
 }
 
-async function boostersOf(personId: string) {
+function boostersOf(personId: string) {
   return db().select().from(boosterItem).where(eq(boosterItem.personId, personId));
 }
 
@@ -79,7 +77,7 @@ async function badgeOf(code: string) {
   return row;
 }
 
-async function interactionsOf(personId: string) {
+function interactionsOf(personId: string) {
   return db().select().from(interaction).where(eq(interaction.personId, personId));
 }
 
@@ -247,8 +245,7 @@ describe("insignias: desbloqueo y revocación", () => {
     expect(await achievementsOf(personId)).toHaveLength(0);
     expect(await boostersOf(personId)).toHaveLength(0);
     expect(await outboxRows("badge.unlocked")).toHaveLength(0);
-    const audits = await auditRows("achievement.unlocked");
-    expect(audits).toHaveLength(0);
+    expect(await auditRows("achievement.unlocked")).toHaveLength(0);
   });
 
   it("al cancelar el hecho el logro se revoca y su booster disponible se retira", async () => {
@@ -349,32 +346,26 @@ describe("insignias: destacadas, vistas y colección", () => {
     const achievements = await liveAchievementsOf(personId);
     expect(achievements).toHaveLength(4);
 
+    const feature = (achievementId: string, featured: boolean) =>
+      setFeaturedAs({ personId, ip: null }, { achievementId, featured });
     for (const achievement of achievements.slice(0, 3)) {
-      await runCommand({ personId, ip: null }, (ctx) =>
-        setFeatured(ctx, { personId, achievementId: achievement.id, featured: true }),
-      );
+      await feature(achievement.id, true);
     }
     const featured = await listFeaturedBadgesFor([personId]);
     expect(featured.get(personId)).toHaveLength(3);
     const positions = (await liveAchievementsOf(personId))
       .map((item) => item.featuredPosition)
-      .filter((item): item is number => item !== null)
+      .filter((item) => item !== null)
       .sort();
     expect(positions).toEqual([1, 2, 3]);
 
-    await expect(
-      runCommand({ personId, ip: null }, (ctx) =>
-        setFeatured(ctx, { personId, achievementId: achievements[3]?.id ?? "", featured: true }),
-      ),
-    ).rejects.toMatchObject({ message: expect.stringContaining(t("T-2493")) });
+    await expect(feature(achievements[3]?.id ?? "", true)).rejects.toMatchObject({
+      message: expect.stringContaining(t("T-2493")),
+    });
 
     // Quitar una libera su posición y la cuarta la puede ocupar.
-    await runCommand({ personId, ip: null }, (ctx) =>
-      setFeatured(ctx, { personId, achievementId: achievements[0]?.id ?? "", featured: false }),
-    );
-    await runCommand({ personId, ip: null }, (ctx) =>
-      setFeatured(ctx, { personId, achievementId: achievements[3]?.id ?? "", featured: true }),
-    );
+    await feature(achievements[0]?.id ?? "", false);
+    await feature(achievements[3]?.id ?? "", true);
     expect((await listFeaturedBadgesFor([personId])).get(personId)).toHaveLength(3);
   });
 
@@ -385,7 +376,7 @@ describe("insignias: destacadas, vistas y colección", () => {
     await recomputeBadgesFor(personId, { historical: false });
     const [achievement] = await liveAchievementsOf(personId);
 
-    let collection = await collectionFor(personId);
+    const collection = await collectionFor(personId);
     expect(collection.unseen).toHaveLength(1);
     expect(collection.unseen[0]?.boosterKind).toBe("PLUS_50");
     const enParcheFamily = collection.families.find((item) => item.family === "EN_PARCHE");
@@ -393,11 +384,8 @@ describe("insignias: destacadas, vistas y colección", () => {
     expect(enParcheFamily?.levels[0]?.achievement?.id).toBe(achievement?.id);
     expect(enParcheFamily?.levels[0]?.origin).not.toBe("");
 
-    await runCommand({ personId, ip: null }, (ctx) =>
-      markSeen(ctx, personId, [achievement?.id ?? ""]),
-    );
-    collection = await collectionFor(personId);
-    expect(collection.unseen).toHaveLength(0);
+    await markSeenAs({ personId, ip: null }, [achievement?.id ?? ""]);
+    expect((await collectionFor(personId)).unseen).toHaveLength(0);
     const [after] = await achievementsOf(personId);
     expect(after?.seenAt).not.toBeNull();
   });
@@ -471,8 +459,7 @@ describe("ediciones especiales", () => {
       ctx.emit(eventOf(occasionClosed, { occasionId: occ.id, termId, points: 10 })),
     );
     await drainOutbox();
-    const achievements = await liveAchievementsOf(attendee);
-    expect(achievements).toHaveLength(1);
+    expect(await liveAchievementsOf(attendee)).toHaveLength(1);
   });
 });
 
@@ -591,7 +578,7 @@ describe("flujo en vivo por el outbox", () => {
     expect(result.ok).toBe(true);
     await drainOutbox();
 
-    const completed = await db()
+    const [completed] = await db()
       .select()
       .from(challengeParticipation)
       .where(
@@ -600,9 +587,9 @@ describe("flujo en vivo por el outbox", () => {
           eq(challengeParticipation.personId, newcomer),
         ),
       );
-    expect(completed[0]?.status).toBe("COMPLETED");
+    expect(completed?.status).toBe("COMPLETED");
     const completePush = (await messagesOf(newcomer)).find((item) =>
-      item.dedupeKey?.startsWith(`challenge:${completed[0]?.id}`),
+      item.dedupeKey?.startsWith(`challenge:${completed?.id}`),
     );
     expect(completePush).toBeTruthy();
     const interactions = await interactionsOf(newcomer);
@@ -620,21 +607,12 @@ describe("flujo en vivo por el outbox", () => {
     const personId = await seedMember("flujo4@test.dev");
     await subscribeDevice(personId, fcmEndpoint("flujo4"));
     const challengeId = await seedChallenge(termId, { kind: "EVIDENCE", title: "Reto evidencia" });
-    await seedParticipation(challengeId, personId, { status: "PENDING" });
-    const [pending] = await db()
-      .select()
-      .from(challengeParticipation)
-      .where(
-        and(
-          eq(challengeParticipation.challengeId, challengeId),
-          eq(challengeParticipation.personId, personId),
-        ),
-      );
+    const participationId = await seedParticipation(challengeId, personId, { status: "PENDING" });
 
     await reviewParticipationAs(
       { personId: adminId, ip: null },
       {
-        participationId: pending?.id ?? "",
+        participationId,
         decision: "REJECT",
         reason: "No se ve la actividad",
       },

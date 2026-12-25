@@ -12,9 +12,8 @@ import { getCurrentTerm } from "@/modules/terms";
 import { todayKey } from "@/shared/lib/dates";
 import { seedAppointment, seedMember, seedTerm } from "../factories";
 
-// Quien decide por la VP de Gestión Humana (ADR-196): registra, avala y anula sanciones, que ADMIN ya
-// no toca. Las pruebas que antes sancionaban como ADMIN sancionan como ella. Es idempotente: una sola
-// persona por base, con su cargo en el término vigente.
+// Quien decide por la VP de Gestión Humana (ADR-196): registra, avala y anula sanciones, que ADMIN no
+// toca. Es idempotente: una sola persona por base, con su cargo en el término vigente.
 
 export const GH_EMAIL = "vp.gh.pruebas@eafit.edu.co";
 

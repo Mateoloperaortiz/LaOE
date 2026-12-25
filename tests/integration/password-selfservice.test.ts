@@ -18,7 +18,8 @@ import {
 } from "@/modules/identity/domain/pure";
 import { createSession, resolveActor } from "@/modules/identity/domain/session";
 import { loginAttempt, session } from "@/modules/identity/schema";
-import { seedCredential, seedMembership, seedPerson, seedTerm } from "../factories";
+import { seedCredential } from "../factories";
+import { seedAccount } from "../helpers/accounts";
 import { warmPool } from "../helpers/pool";
 import { db, truncateAll } from "./db";
 
@@ -28,35 +29,34 @@ const PASSWORD = "trapecio verde 41";
 const NEW_PASSWORD = "bulevar de tinta 88";
 const EMAIL = "propia@eafit.edu.co";
 
-async function seedMember(email: string): Promise<string> {
-  const termId = await seedTerm("2026-2", { startsOn: "2026-07-13", endsOn: "2026-12-05" });
-  const personId = await seedPerson(email, { firstName: "Rosa" });
-  await seedMembership(personId, termId);
-  return personId;
-}
+const seedMember = (email: string) => seedAccount(email, "ACTIVE", "Rosa");
 
-async function withPassword(email = EMAIL): Promise<string> {
-  const personId = await seedMember(email);
+async function withPassword(): Promise<string> {
+  const personId = await seedMember(EMAIL);
   await seedCredential(personId, PASSWORD);
   return personId;
 }
 
-describe("verifyStepUpPassword", () => {
-  beforeEach(truncateAll);
-  afterAll(closeDb);
+const openSession = (personId: string, now?: Date) =>
+  createSession(db(), {
+    personId,
+    remember: true,
+    userAgent: null,
+    ip: null,
+    ...(now ? { now } : {}),
+  });
 
+beforeEach(truncateAll);
+afterAll(closeDb);
+
+describe("verifyStepUpPassword", () => {
   it("estampa la marca de step-up con la contraseña correcta", async () => {
     const personId = await withPassword();
     // Una sesión vieja, con la marca fuera de la ventana de 15 minutos.
     const oneHourAgo = new Date(Date.now() - 60 * 60_000);
-    const open = await createSession(db(), {
-      personId,
-      remember: true,
-      userAgent: null,
-      ip: null,
-      now: oneHourAgo,
-    });
-    expect(hasRecentStepUp((await resolveActor(open.token)) ?? ({} as never))).toBe(false);
+    const open = await openSession(personId, oneHourAgo);
+    const stale = await resolveActor(open.token);
+    expect(stale && hasRecentStepUp(stale)).toBe(false);
 
     const result = await verifyStepUpPassword({
       personId,
@@ -74,20 +74,8 @@ describe("verifyStepUpPassword", () => {
     const withCredential = await withPassword();
     const withoutCredential = await seedMember("sin-clave@eafit.edu.co");
     const stale = new Date(Date.now() - 60 * 60_000);
-    const one = await createSession(db(), {
-      personId: withCredential,
-      remember: true,
-      userAgent: null,
-      ip: null,
-      now: stale,
-    });
-    const other = await createSession(db(), {
-      personId: withoutCredential,
-      remember: true,
-      userAgent: null,
-      ip: null,
-      now: stale,
-    });
+    const one = await openSession(withCredential, stale);
+    const other = await openSession(withoutCredential, stale);
     const before = await db().select().from(session).orderBy(session.id);
 
     expect(
@@ -117,9 +105,6 @@ describe("verifyStepUpPassword", () => {
 });
 
 describe("setOwnPassword", () => {
-  beforeEach(truncateAll);
-  afterAll(closeDb);
-
   it("cambia la contraseña, conserva esta sesión y cierra las demás", async () => {
     const personId = await withPassword();
     const current = await createSession(db(), {
@@ -156,12 +141,7 @@ describe("setOwnPassword", () => {
 
   it("exige la contraseña actual cuando ya hay una", async () => {
     const personId = await withPassword();
-    const current = await createSession(db(), {
-      personId,
-      remember: true,
-      userAgent: null,
-      ip: null,
-    });
+    const current = await openSession(personId);
 
     expect(
       await setOwnPassword({
@@ -179,12 +159,7 @@ describe("setOwnPassword", () => {
 
   it("crea la primera sin pedir la actual: quien no tiene ninguna llega con step-up", async () => {
     const personId = await seedMember(EMAIL);
-    const current = await createSession(db(), {
-      personId,
-      remember: true,
-      userAgent: null,
-      ip: null,
-    });
+    const current = await openSession(personId);
 
     const result = await setOwnPassword({
       personId,
@@ -204,12 +179,7 @@ describe("setOwnPassword", () => {
 
   it("aplica las mismas reglas de contraseña que la activación", async () => {
     const personId = await withPassword();
-    const current = await createSession(db(), {
-      personId,
-      remember: true,
-      userAgent: null,
-      ip: null,
-    });
+    const current = await openSession(personId);
     const change = (password: string) =>
       setOwnPassword({
         personId,
@@ -238,31 +208,24 @@ describe("setOwnPassword", () => {
 
 // El contador de quien tiene sesión es de la persona y no del correo (ADR-114).
 describe("fallos de contraseña de quien tiene sesión", () => {
-  beforeEach(truncateAll);
-  afterAll(closeDb);
-
-  const RED = "203.0.113.20";
+  const NETWORK_IP = "203.0.113.20";
   const bad = (i: number) => `mala ${i} bien larga`;
 
-  async function withSession(): Promise<{ personId: string; sessionId: string }> {
-    const personId = await withPassword();
-    const open = await createSession(db(), {
-      personId,
-      remember: true,
-      userAgent: null,
-      ip: null,
-    });
-    return { personId, sessionId: open.sessionId };
+  interface SignedIn {
+    personId: string;
+    sessionId: string;
   }
 
-  const step = (who: { personId: string; sessionId: string }, password: string, now?: Date) =>
-    verifyStepUpPassword({ ...who, password, ip: RED, ...(now ? { now } : {}) });
+  async function withSession(): Promise<SignedIn> {
+    const personId = await withPassword();
+    const { sessionId } = await openSession(personId);
+    return { personId, sessionId };
+  }
 
-  const change = (
-    who: { personId: string; sessionId: string },
-    current: string,
-    password = NEW_PASSWORD,
-  ) =>
+  const step = (who: SignedIn, password: string, now?: Date) =>
+    verifyStepUpPassword({ ...who, password, ip: NETWORK_IP, ...(now ? { now } : {}) });
+
+  const change = (who: SignedIn, current: string, password = NEW_PASSWORD) =>
     setOwnPassword({
       personId: who.personId,
       email: EMAIL,
@@ -270,11 +233,11 @@ describe("fallos de contraseña de quien tiene sesión", () => {
       current,
       password,
       keepSessionId: who.sessionId,
-      ip: RED,
+      ip: NETWORK_IP,
     });
 
   const signIn = (email: string, password: string) =>
-    signInWithPassword({ email, password, ip: RED, userAgent: "vitest", remember: false });
+    signInWithPassword({ email, password, ip: NETWORK_IP, userAgent: "vitest", remember: false });
 
   const failures = () => db().select().from(loginAttempt).where(eq(loginAttempt.succeeded, false));
 

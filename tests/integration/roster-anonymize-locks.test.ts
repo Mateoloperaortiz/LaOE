@@ -18,14 +18,14 @@ import {
   holdPerson,
   holdTransaction,
   outcome,
+  queuedWhile,
   waitingOn,
 } from "../helpers/locks";
 import { db, truncateAll } from "./db";
 
 // ADR-120: el roster toma a cada persona en el orden del ciclo de membresía, primero el consultivo
-// `wallet-member:<persona>` y después su fila. Antes tomaba la fila y recién después, al dar de
-// baja o cambiar el estado, el consultivo: cruzado con anonimizar, que siempre fue consultivo y
-// después fila, las dos se quedaban esperándose.
+// `wallet-member:<persona>` y después su fila, igual que anonimizar. Con el orden invertido, las dos
+// cruzadas se quedarían esperándose.
 
 const EMAIL = "prueba.sale@eafit.edu.co";
 const OTHER = "prueba.sigue@eafit.edu.co";
@@ -64,27 +64,38 @@ const withThatEmail = () =>
 const queued = (pid: number, expected: number) =>
   vi.waitFor(async () => expect(await waitingOn(pid)).toBe(expected), { timeout: 5_000 });
 
+/**
+ * Alguien retiene el consultivo de la persona: detrás hace cola primero `command` y después el
+ * roster. Al soltarlo entra `command`.
+ */
+async function crossed(
+  leaving: string,
+  command: () => Promise<unknown>,
+  jobId: string,
+  importer: { personId: string; ip: null },
+) {
+  const held = await holdTransaction((tx) => lockMembershipCycle(tx, leaving));
+  try {
+    const acting = command();
+    await queued(held.pid, 1);
+    const importing = applyRosterImportAs(importer, jobId);
+    await queued(held.pid, 2);
+    held.release();
+    return await Promise.allSettled([acting, importing]);
+  } finally {
+    held.release();
+    await held.done;
+  }
+}
+
 describe("importar el roster y anonimizar a la misma persona", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("cruzadas, la anonimización primera en la cola del candado del ciclo y el roster ya en esa persona, terminan las dos", async () => {
     const { admin, leaving, jobId } = await scenario([`${EMAIL};Retirado`]);
-    // Alguien retiene el candado del ciclo de membresía de la persona: detrás hace cola primero la
-    // anonimización y después el roster, que con el orden viejo ya traía tomada la fila de `person`.
-    const held = await holdTransaction((tx) => lockMembershipCycle(tx, leaving));
-    let results: PromiseSettledResult<unknown>[];
-    try {
-      const anonymizing = anonymizePersonAs(admin, leaving);
-      await queued(held.pid, 1);
-      const importing = applyRosterImportAs(admin, jobId);
-      await queued(held.pid, 2);
-      held.release();
-      results = await Promise.allSettled([anonymizing, importing]);
-    } finally {
-      held.release();
-      await held.done;
-    }
+    // Con el orden invertido, el roster haría cola con la fila de `person` ya tomada.
+    const results = await crossed(leaving, () => anonymizePersonAs(admin, leaving), jobId, admin);
 
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
     // Entró primero la anonimización: el roster ya no encuentra a nadie con ese correo y no la recrea.
@@ -115,17 +126,11 @@ describe("importar el roster y anonimizar a la misma persona", () => {
 
   it("si la anonimización ya está escrita, el roster espera a que confirme, no encuentra a nadie con ese correo y no la recrea", async () => {
     const { admin, leaving, jobId } = await scenario([`${EMAIL};Retirado`]);
-    const held = await holdCommand(admin, (ctx) => anonymizePerson(ctx, leaving));
-    let result: PromiseSettledResult<unknown>;
-    try {
-      const importing = applyRosterImportAs(admin, jobId);
-      await queued(held.pid, 1);
-      held.release();
-      [result] = await Promise.allSettled([importing]);
-    } finally {
-      held.release();
-      await held.done;
-    }
+    const result = await queuedWhile(
+      await holdCommand(admin, (ctx) => anonymizePerson(ctx, leaving)),
+      () => applyRosterImportAs(admin, jobId),
+      () => {},
+    );
 
     expect(outcome(result)).toBe("ok");
     // La importación vuelve a validar con el consultivo tomado (ADR-127): ya no hay nadie con ese
@@ -141,8 +146,8 @@ describe("importar el roster y anonimizar a la misma persona", () => {
 // ADR-120, la fila de quien actúa: GH figura en el roster. Quien da de baja o anonimiza a alguien
 // deja su `id` como actor en lo que escribe (`membership_event`, `audit_log`), y esa clave foránea
 // pide la fila de quien actúa. Si esa persona figura antes en el archivo, el roster ya la tiene
-// tomada y espera el consultivo de la siguiente: con la fila en `for update` los dos se quedaban
-// esperándose, bastaba con que la persona figurara en el archivo.
+// tomada y espera el consultivo de la siguiente: con la fila en `for update` los dos se quedarían
+// esperándose.
 describe("importar el roster mientras actúa alguien que figura antes en el archivo", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -166,30 +171,6 @@ describe("importar el roster mientras actúa alguien que figura antes en el arch
       termId,
     });
     return { importer, acting, leaving, jobId };
-  }
-
-  /**
-   * Alguien retiene el consultivo de la persona: detrás hace cola primero el comando de quien actúa
-   * y después el roster, que ya pasó por la fila de quien actúa. Al soltarlo entra el comando.
-   */
-  async function crossed(
-    leaving: string,
-    command: () => Promise<unknown>,
-    jobId: string,
-    importer: { personId: string; ip: null },
-  ) {
-    const held = await holdTransaction((tx) => lockMembershipCycle(tx, leaving));
-    try {
-      const acting = command();
-      await queued(held.pid, 1);
-      const importing = applyRosterImportAs(importer, jobId);
-      await queued(held.pid, 2);
-      held.release();
-      return await Promise.allSettled([acting, importing]);
-    } finally {
-      held.release();
-      await held.done;
-    }
   }
 
   it("dar de baja a la persona siguiente no se cruza con la importación: terminan las dos", async () => {

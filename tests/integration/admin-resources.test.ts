@@ -23,32 +23,23 @@ import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedMember } from "../factories";
+import { termInput } from "../helpers/terms";
 import { db, truncateAll } from "./db";
+
+/** Crea un comité activo sin publicar. */
+const createDraftCommittee = (slug: string, name: string) =>
+  runCommand(SYSTEM_ACTOR, (ctx) =>
+    createCommittee(ctx, { slug, name, status: "ACTIVE", publicationStatus: "DRAFT" }),
+  );
 
 describe("comités", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("crea, audita, rechaza la sigla repetida y actualiza sin cambiar la sigla", async () => {
-    const created = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createCommittee(ctx, {
-        slug: "pixel",
-        name: "Pixel",
-        status: "ACTIVE",
-        publicationStatus: "DRAFT",
-      }),
-    );
+    const created = await createDraftCommittee("pixel", "Pixel");
     expect(created.id).toBeTruthy();
-    await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        createCommittee(ctx, {
-          slug: "pixel",
-          name: "Otro",
-          status: "ACTIVE",
-          publicationStatus: "DRAFT",
-        }),
-      ),
-    ).rejects.toBeInstanceOf(DomainError);
+    await expect(createDraftCommittee("pixel", "Otro")).rejects.toBeInstanceOf(DomainError);
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       updateCommittee(ctx, created.id, {
         slug: "cambiada",
@@ -69,14 +60,7 @@ describe("comités", () => {
     expect(await searchCommittees("pixl")).toHaveLength(1);
 
     // Ficha pública: solo activos y publicados, sin nada del roster.
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createCommittee(ctx, {
-        slug: "borrador",
-        name: "En borrador",
-        status: "ACTIVE",
-        publicationStatus: "DRAFT",
-      }),
-    );
+    await createDraftCommittee("borrador", "En borrador");
     expect((await listPublishedCommittees()).map((item) => item.slug)).toEqual(["pixel"]);
     expect(await getPublishedCommittee("pixel")).toMatchObject({
       name: "Pixel Lab",
@@ -90,38 +74,18 @@ describe("términos", () => {
   beforeEach(truncateAll);
 
   it("deriva el semestre, rechaza el código repetido y encuentra el término de una fecha", async () => {
-    const created = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createTerm(ctx, {
-        code: "2026-1",
-        startsOn: "2026-01-20",
-        endsOn: "2026-06-06",
-        requiredOrdinaryAssemblies: 1,
-        permanenceGeneralNominal: 50,
-        permanenceCommitteeNominal: 60,
-      }),
-    );
+    const input = termInput("2026-1", "2026-01-20", "2026-06-06");
+    const created = await runCommand(SYSTEM_ACTOR, (ctx) => createTerm(ctx, input));
     const [row] = await db().select().from(term).where(eq(term.id, created.id));
     expect(row?.semester).toBe(1);
-    await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        createTerm(ctx, {
-          code: "2026-1",
-          startsOn: "2026-01-20",
-          endsOn: "2026-06-06",
-          requiredOrdinaryAssemblies: 1,
-          permanenceGeneralNominal: 50,
-          permanenceCommitteeNominal: 60,
-        }),
-      ),
-    ).rejects.toBeInstanceOf(DomainError);
+    await expect(runCommand(SYSTEM_ACTOR, (ctx) => createTerm(ctx, input))).rejects.toBeInstanceOf(
+      DomainError,
+    );
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       updateTerm(ctx, created.id, {
-        code: "2026-1",
+        ...input,
         startsOn: "2026-01-19",
-        endsOn: "2026-06-06",
         requiredOrdinaryAssemblies: 2,
-        permanenceGeneralNominal: 50,
-        permanenceCommitteeNominal: 60,
       }),
     );
     expect((await findTermContaining("2026-03-01"))?.code).toBe("2026-1");

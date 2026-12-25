@@ -5,12 +5,10 @@ import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { logger } from "@/shared/log";
 import { backendPid } from "../helpers/locks";
 
-// Una conexión prestada del pool no tenía quién oyera su `error` (ADR-119): el oyente del pool es
-// de las inactivas y pg-pool se lo quita a la conexión al prestarla. Si PostgreSQL la cerraba con
-// una transacción abierta y sin consulta en curso (un reinicio, un failover, un
-// `pg_terminate_backend` o el límite de «idle in transaction» de ADR-079), ese `error` sin oyente
-// era una excepción sin atrapar del proceso. Vitest la reporta y falla la corrida: ese fue el rojo,
-// aquí y en las pruebas del poller que cierran su conexión (`outbox.test.ts`).
+// pg-pool le quita su oyente de `error` a la conexión que presta (ADR-119). Si PostgreSQL la cierra con
+// una transacción abierta y sin consulta en curso (un reinicio, un failover, un `pg_terminate_backend`
+// o el límite de «idle in transaction» de ADR-079), ese `error` sin oyente es una excepción sin atrapar
+// del proceso: Vitest la reporta y falla la corrida, aunque ninguna aserción la mire.
 
 /** Los mensajes de un error y de sus causas, de afuera hacia adentro. */
 function messagesOf(error: unknown): string[] {

@@ -24,7 +24,7 @@ import { tList } from "@/shared/copy";
 import { seedMember, seedPerson, seedTerm } from "../factories";
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
-import { outboxRows } from "../helpers/records";
+import { requestedNotices } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 const NOW = new Date("2026-10-14T01:00:00Z"); // Martes 13, 20:00 de Colombia.
@@ -112,17 +112,8 @@ describe("aviso nocturno de racha gamer", () => {
       audience: 3,
       enqueued: 2,
     });
-    const queued = await outboxRows("notification.requested");
-    const request = queued.find((row) => {
-      const payload = row.payload;
-      return (
-        typeof payload === "object" &&
-        payload !== null &&
-        "kind" in payload &&
-        payload.kind === "GAMER_STREAK"
-      );
-    });
-    expect(request?.payload).toMatchObject({
+    const request = (await requestedNotices()).find((notice) => notice.kind === "GAMER_STREAK");
+    expect(request).toMatchObject({
       url: "/app/juegos",
       expiresAt: "2026-10-14T05:00:00.000Z",
     });

@@ -9,7 +9,7 @@ import { createSubmission, getFormView, getPublicForm, submitFormAs } from "@/mo
 import { editionRegistration, formSubmission } from "@/modules/forms/schema";
 import { requestOtp, resolveActor, verifyOtp } from "@/modules/identity";
 import { checkInSelfAs } from "@/modules/participation";
-import { admitPersonAs, endMembershipAs, recordConsent, revokeConsentAs } from "@/modules/people";
+import { admitPersonAs, endMembershipAs, recordConsentAs, revokeConsentAs } from "@/modules/people";
 import {
   committeeMembership,
   consent,
@@ -51,9 +51,7 @@ describe("política pendiente (ADR-039)", () => {
     const personId = await seedMember("politica@eafit.edu.co");
     await setPolicy("pendiente");
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        recordConsent(ctx, personId, { purpose: "MEMBERSHIP", source }),
-      ),
+      recordConsentAs(SYSTEM_ACTOR, personId, "MEMBERSHIP", source),
     ).rejects.toBeInstanceOf(PrivacyPolicyPendingError);
     expect(await db().select().from(consent)).toHaveLength(0);
     expect(await db().select().from(auditLog)).toHaveLength(0);
@@ -63,22 +61,16 @@ describe("política pendiente (ADR-039)", () => {
   it("lee el estado actual al escribir aunque la caché general tenga una versión anterior; permite revocar", async () => {
     const personId = await seedMember("cache.politica@eafit.edu.co");
     await requireConfig("privacy.policyVersion");
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      recordConsent(ctx, personId, { purpose: "MEMORIAL", source: "SELF" }),
-    );
+    await recordConsentAs(SYSTEM_ACTOR, personId, "MEMORIAL", "SELF");
     await setPolicy("pendiente");
     expect(await getPrivacyPolicyState()).toEqual({ ready: false, version: "pendiente" });
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        recordConsent(ctx, personId, { purpose: "DIRECTORY_PHOTO", source: "SELF" }),
-      ),
+      recordConsentAs(SYSTEM_ACTOR, personId, "DIRECTORY_PHOTO", "SELF"),
     ).rejects.toBeInstanceOf(PrivacyPolicyPendingError);
     await revokeConsentAs(SYSTEM_ACTOR, personId, "MEMORIAL");
     expect((await db().select().from(consent))[0]?.revokedAt).toBeInstanceOf(Date);
     await setPolicy("prueba-v2");
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      recordConsent(ctx, personId, { purpose: "MEMORIAL", source: "SELF" }),
-    );
+    await recordConsentAs(SYSTEM_ACTOR, personId, "MEMORIAL", "SELF");
     expect(
       (await db().select().from(consent)).some(
         (row) => row.policyVersion === "prueba-v2" && !row.revokedAt,
@@ -91,9 +83,7 @@ describe("política pendiente (ADR-039)", () => {
     await db().delete(appConfig).where(eq(appConfig.key, "privacy.policyVersion"));
     expect(await getPrivacyPolicyState()).toEqual({ ready: false, version: null });
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        recordConsent(ctx, personId, { purpose: "MEMORIAL", source: "SELF" }),
-      ),
+      recordConsentAs(SYSTEM_ACTOR, personId, "MEMORIAL", "SELF"),
     ).rejects.toBeInstanceOf(PrivacyPolicyPendingError);
   });
 

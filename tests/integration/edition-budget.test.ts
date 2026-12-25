@@ -18,6 +18,7 @@ import {
   seedPermission,
   seedTerm,
 } from "../factories";
+import { actor } from "../factories/actor";
 import { truncateAll } from "./db";
 
 beforeEach(truncateAll);
@@ -26,9 +27,9 @@ const now = new Date("2026-09-10T17:00:00Z");
 const day = "2026-09-10";
 async function setup() {
   const term = await seedTerm("2026-2");
-  const director = { personId: await seedMember("director@junta.example"), ip: null };
-  const vp = { personId: await seedMember("vp@junta.example"), ip: null };
-  const admin = { personId: await seedMember("admin@junta.example"), ip: null };
+  const director = actor(await seedMember("director@junta.example"));
+  const vp = actor(await seedMember("vp@junta.example"));
+  const admin = actor(await seedMember("admin@junta.example"));
   const one = await seedEdition(await seedEvent("inventiva", "Inventiva"), "anual", "Edición A");
   const two = await seedEdition(await seedEvent("dias-eafit", "DÍAS"), "anual", "Edición B");
   await seedMacroeventDirector(director.personId, term, one, "FINANZAS");
@@ -51,10 +52,10 @@ it("solo Finanzas de la edición pide el presupuesto y una compra, con apertura 
   await expect(
     proposeEditionBudgetAs(director, { ...input, id: createId() }, now),
   ).rejects.toThrow();
-  const approve = { decision: "APPROVED" as const };
-  await expect(decideEditionRequestAs(admin, "budget", input.id, approve, now)).rejects.toThrow();
-  await decideEditionRequestAs(vp, "budget", input.id, approve, now);
-  const buy = {
+  const approval = { decision: "APPROVED" as const };
+  await expect(decideEditionRequestAs(admin, "budget", input.id, approval, now)).rejects.toThrow();
+  await decideEditionRequestAs(vp, "budget", input.id, approval, now);
+  const purchase = {
     id: createId(),
     budgetId: input.id,
     amount: "95.01",
@@ -62,17 +63,17 @@ it("solo Finanzas de la edición pide el presupuesto y una compra, con apertura 
     title: "Transporte",
     prerequest: "Septiembre 12",
   };
-  await expect(requestEditionPurchaseAs(director, buy, now)).rejects.toThrow();
+  await expect(requestEditionPurchaseAs(director, purchase, now)).rejects.toThrow();
   await expect(authorizeEditionBudgetAs(director, input.id, day, now)).rejects.toThrow();
   await authorizeEditionBudgetAs(admin, input.id, day, now);
-  await requestEditionPurchaseAs(director, buy, now);
-  const bigger = { ...buy, id: createId(), amount: "5.20" };
-  await requestEditionPurchaseAs(director, bigger, now);
-  await decideEditionRequestAs(vp, "purchase", buy.id, approve, now);
-  await expect(decideEditionRequestAs(vp, "purchase", bigger.id, approve, now)).rejects.toThrow();
+  await requestEditionPurchaseAs(director, purchase, now);
+  const excess = { ...purchase, id: createId(), amount: "5.20" };
+  await requestEditionPurchaseAs(director, excess, now);
+  await decideEditionRequestAs(vp, "purchase", purchase.id, approval, now);
+  await expect(decideEditionRequestAs(vp, "purchase", excess.id, approval, now)).rejects.toThrow();
   const summary = async () => (await editionBudgetsFor(director.personId, one, now))[0]?.lines[0];
   expect(await summary()).toMatchObject({ available: 519, committed: 9501, paid: 0 });
-  await payEditionPurchaseAs(director, buy.id, day, now);
-  await expect(payEditionPurchaseAs(director, buy.id, day, now)).rejects.toThrow();
+  await payEditionPurchaseAs(director, purchase.id, day, now);
+  await expect(payEditionPurchaseAs(director, purchase.id, day, now)).rejects.toThrow();
   expect(await summary()).toMatchObject({ available: 519, committed: 0, paid: 9501 });
 });

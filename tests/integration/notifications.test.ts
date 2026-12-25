@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { enqueueEvent, runCommand, SYSTEM_ACTOR } from "@/db/tx";
@@ -22,7 +22,7 @@ import { captureLogs, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
 import { db, truncateAll } from "./db";
 
-async function subscribe(personId: string, endpoint: string) {
+function subscribe(personId: string, endpoint: string) {
   return subscribeDevice(personId, endpoint, "Chrome/140 Android");
 }
 
@@ -145,8 +145,7 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
     expect(stats).toMatchObject({ sent: 1, failed: 0, withoutDevice: 1, removedDevices: 0 });
     expect((await db().select().from(message)).map((row) => row.personId)).toEqual([ana]);
     // Las filas se quedan: no enviar se deshace sumando el servicio a la lista; borrar, no.
-    const [left] = await db().select({ n: count() }).from(pushSubscription);
-    expect(left?.n).toBe(3);
+    expect(await db().$count(pushSubscription)).toBe(3);
   });
 
   it("sin VAPID el proveedor es console y el mensaje queda SENT; el handler del outbox lo entrega", async () => {
@@ -228,15 +227,9 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
       }),
     );
     await drainOutbox();
-    const [subs] = await db()
-      .select({ n: count() })
-      .from(pushSubscription)
-      .where(eq(pushSubscription.personId, bruno));
-    const [prefs] = await db()
-      .select({ n: count() })
-      .from(notificationPreference)
-      .where(eq(notificationPreference.personId, bruno));
-    expect(subs?.n).toBe(0);
-    expect(prefs?.n).toBe(0);
+    expect(await db().$count(pushSubscription, eq(pushSubscription.personId, bruno))).toBe(0);
+    expect(
+      await db().$count(notificationPreference, eq(notificationPreference.personId, bruno)),
+    ).toBe(0);
   });
 });

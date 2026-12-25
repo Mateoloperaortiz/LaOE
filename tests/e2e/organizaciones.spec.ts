@@ -26,7 +26,6 @@ test("ADMIN crea una organización con un contacto externo y una nota y la busca
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME);
   await expect(page.getByText(t("T-955"))).toBeVisible();
 
-  // Contacto externo nuevo, principal.
   await page.getByRole("link", { name: tList("T-954")[0] }).click();
   const contact = page.getByRole("dialog");
   await contact.getByLabel(tList("T-953")[0]).fill("Clara");
@@ -40,21 +39,15 @@ test("ADMIN crea una organización con un contacto externo y una nota y la busca
   await expect(page.getByText(t("T-958"), { exact: true })).toBeVisible();
   await expect(page.getByText(/Gerente de marca/)).toBeVisible();
 
-  // Una nota sobre la organización queda en su línea de tiempo.
   await page.getByRole("link", { name: tList("T-456")[0] }).click();
-  await page
-    .getByRole("dialog")
-    .getByLabel(tList("T-456")[0])
-    .fill("Reunión el martes con la gerencia.");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: tList("T-456")[0] })
-    .click();
+  const note = page.getByRole("dialog");
+  await note.getByLabel(tList("T-456")[0]).fill("Reunión el martes con la gerencia.");
+  await note.getByRole("button", { name: tList("T-456")[0] }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
   await expect(page.getByText("Reunión el martes con la gerencia.").first()).toBeVisible();
   await expectNoViolations(page);
 
-  // La paleta ⌘K la encuentra (el botón responde después de hidratar: se reintenta hasta que abra).
+  // El botón de la paleta responde después de hidratar: se reintenta hasta que abra.
   const input = page.getByRole("searchbox", { name: t("T-264") });
   await expect(async () => {
     await page.getByRole("button", { name: t("T-299") }).click();

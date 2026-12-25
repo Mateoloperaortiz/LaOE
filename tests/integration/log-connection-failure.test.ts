@@ -15,14 +15,14 @@ import {
   UNREACHABLE,
   withHouseAt,
 } from "../helpers/broken-db";
-import { captureLogs, type LoggedLine, recordsOf } from "../helpers/logs";
+import { captureLogs, errOf, type LoggedLine, recordsOf } from "../helpers/logs";
 
-// Un fallo al conectar con la base, como lo registran el poller y el programador (DT-295 inciso k,
-// ADR-120). Los errores son los de verdad: un pool contra un puerto cerrado y contra el PostgreSQL
-// de las pruebas con una base y un usuario que no existen. Por una consulta suelta llegan envueltos
-// por Drizzle; por una transacción, crudos, con lo que Node les cuelga. Lo que PostgreSQL le
-// responde a una conexión que ya se autenticó (un tope, una base cerrada, un rol sin permiso) pide
-// roles y bases propios: `log-connection-refusals.test.ts`.
+// Un fallo al conectar con la base, como lo registran el poller y el programador (ADR-120). Los
+// errores son los de verdad: un pool contra un puerto cerrado y contra el PostgreSQL de las pruebas con
+// una base y un usuario que no existen. Por una consulta suelta llegan envueltos por Drizzle; por una
+// transacción, crudos, con lo que Node les cuelga. Lo que PostgreSQL le responde a una conexión que ya
+// se autenticó (un tope, una base cerrada, un rol sin permiso) pide roles y bases propios:
+// `log-connection-refusals.test.ts`.
 
 const SQL = "select $1::text";
 const CLOSED_PORT = `postgres://${NOBODY}:clave-sintetica@127.0.0.1:1/${NOWHERE}`;
@@ -48,11 +48,11 @@ describe("un fallo al conectar con la base en el registro", () => {
         logger.error({ err: error, schedule: "permanencia" }, "no se pudo encolar el programado");
       });
       expect(lines).toHaveLength(2);
-      for (const { line, record } of lines) {
+      for (const entry of lines) {
         for (const written of [NOBODY, NOWHERE, "127.0.0.1", PRIVATE_VALUE]) {
-          expect(line).not.toContain(written);
+          expect(entry.line).not.toContain(written);
         }
-        const err = record.err as Record<string, unknown>;
+        const err = errOf(entry);
         expect(String(err.code)).toMatch(code);
         expect(String(err.message)).toContain(rest);
         expect(String(err.stack)).toContain(rest);
@@ -79,14 +79,12 @@ describe("un fallo al conectar con la base en el registro", () => {
 // el poller y el programador de verdad con la casa apuntando a una base que no abre: si una de esas
 // líneas deja de registrar el error por `err`, acá se nota.
 describe("las líneas del poller y del programador con la base sin abrir", () => {
-  const withUnreachableDatabase = <T>(run: () => Promise<T>) => withHouseAt(CLOSED_PORT, run);
-
   function expectNoTarget(failures: LoggedLine[]): void {
-    for (const { line, record } of failures) {
+    for (const entry of failures) {
       for (const written of [NOBODY, NOWHERE, "127.0.0.1"]) {
-        expect(line).not.toContain(written);
+        expect(entry.line).not.toContain(written);
       }
-      const err = record.err as Record<string, unknown>;
+      const err = errOf(entry);
       expect(err.code).toBe("ECONNREFUSED");
       expect(String(err.message)).toContain("connect ECONNREFUSED [oculto]");
       for (const field of ["address", "port", "hostname"]) {
@@ -97,7 +95,7 @@ describe("las líneas del poller y del programador con la base sin abrir", () =>
 
   it("el poller arranca y hace su ronda: sus dos líneas de error salen sin usuario, base, host ni puerto", async () => {
     const { lines } = await captureLogs((written) =>
-      withUnreachableDatabase(async () => {
+      withHouseAt(CLOSED_PORT, async () => {
         const poller = startPoller({ intervalMs: 3_600_000, batchSize: 1, handlerTimeoutMs: 0 });
         try {
           await vi.waitFor(() => expect(recordsOf(written, "el poller falló")).toHaveLength(1), {
@@ -119,7 +117,7 @@ describe("las líneas del poller y del programador con la base sin abrir", () =>
   it("el programador dispara una entrada: su línea de error sale igual", async () => {
     const entry = { name: "programado-sintetico-c8", cron: "0 0 1 1 *", events: ["test.c8"] };
     const { lines } = await captureLogs(() =>
-      withUnreachableDatabase(async () => {
+      withHouseAt(CLOSED_PORT, async () => {
         const scheduler = startScheduler([entry], "America/Bogota");
         try {
           await scheduledJobs.find((job) => job.name === entry.name)?.trigger();

@@ -6,10 +6,10 @@ import { test } from "./fixtures";
 import { drainEvents } from "./outbox";
 import { openAs, signInWithCode } from "./sessions";
 
-// "Listo cuando" de la fase 5 (ADR-037): una convocatoria de admisión completa sin Excel. ADMIN crea el
-// pipeline y el formulario ligado; /unirse muestra "Postulate"; un visitante postula; la tarjeta nace
-// por outbox (la prueba drena, CI corre sin jobs); ADMIN la mueve, da de alta con un comité y el nuevo
-// miembro entra por OTP y ve su onboarding.
+// Una convocatoria de admisión completa (ADR-037): ADMIN crea el pipeline y el formulario ligado;
+// /unirse muestra "Postulate"; un visitante postula; la tarjeta nace por outbox (la prueba drena, CI
+// corre sin jobs); ADMIN la mueve, da de alta con un comité y el nuevo miembro entra por OTP y ve su
+// onboarding.
 
 const PIPELINE = "e2e-Admisión";
 const FORM = "e2e-admision";
@@ -76,7 +76,6 @@ test("crear convocatoria, recibir postulación, admitir y entrar a Mi OE", async
     await page.getByRole("link", { name: PIPELINE }).click();
     const received = page.getByRole("region", { name: tList("T-965")[0], exact: true });
     await expect(received.getByRole("link", { name: "Postulante E2E" })).toBeVisible();
-    // Mover con el selector y el botón.
     await received
       .locator("summary")
       .filter({ hasText: tList("T-971")[0] })
@@ -94,8 +93,8 @@ test("crear convocatoria, recibir postulación, admitir y entrar a Mi OE", async
     await expect(
       admission.getByText(copyPattern("T-984", { nombre: "Postulante E2E" })),
     ).toBeVisible();
-    const first = "A3";
-    await admission.getByRole("checkbox", { name: first, exact: true }).check();
+    const committeeName = "A3";
+    await admission.getByRole("checkbox", { name: committeeName, exact: true }).check();
     await admission.getByRole("button", { name: t("T-983") }).click();
     await expect(page.getByText(t("T-990", { nombre: "Postulante E2E" }))).toBeVisible();
     await expect(
@@ -116,7 +115,7 @@ test("crear convocatoria, recibir postulación, admitir y entrar a Mi OE", async
       .getByRole("link", { name: tList("T-432")[2], exact: true })
       .last()
       .click();
-    await expect(page.getByText(new RegExp(`${first} · Miembro`))).toBeVisible();
+    await expect(page.getByText(new RegExp(`${committeeName} · Miembro`))).toBeVisible();
     await drainEvents();
   });
   await test.step("entra por OTP y ve su primera semana en Mi OE", async () => {

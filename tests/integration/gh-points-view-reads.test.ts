@@ -125,12 +125,12 @@ async function seedAchievement(
   overrides: Partial<typeof achievement.$inferInsert> & { active?: boolean } = {},
 ) {
   badgeCounter += 1;
-  const { active, ...rest } = overrides;
+  const { active = true, ...rest } = overrides;
   const name = `Insignia de la vista ${badgeCounter}`;
   const badgeId = await seedSpecialBadge(
     `vista-${String(badgeCounter).padStart(3, "0")}`,
     { occasionId },
-    { name, active: active ?? true },
+    { name, active },
   );
   const id = await seedUnlocked(personId, badgeId, termId, {
     unlockedAt: new Date(Date.parse("2026-03-02T19:00:00.000Z") + badgeCounter * 60_000),

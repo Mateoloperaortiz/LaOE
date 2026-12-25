@@ -32,8 +32,8 @@ import { warmPool } from "../helpers/pool";
 import { db, truncateAll } from "./db";
 
 // El token del calendario se retira con la persona (ADR-116): la baja y la anonimización lo borran
-// junto al carnet, la contraseña, los enlaces, las sesiones y los permisos. Antes quedaba dormido,
-// porque la ruta exige una membresía activa, y revivía si la persona volvía.
+// junto al carnet, la contraseña, los enlaces, las sesiones y los permisos. Si solo quedara dormido,
+// porque la ruta exige una membresía activa, reviviría cuando la persona vuelve.
 
 /** Un token que quedó en la base de quien salió antes de ADR-116. */
 const LEFTOVER = "anterior-a-la-regla-salida-0001";
@@ -210,7 +210,7 @@ describe("el token del calendario se retira con la persona", () => {
     expect(await tokensOf(personId)).toEqual([]);
   });
 
-  // DT-180: el token de quien salió antes de la regla nunca pasó por el handler de la baja. Lo retira
+  // El token de quien salió antes de la regla nunca pasó por el handler de la baja. Lo retira
   // la depuración diaria, que decide cada borrado con el candado del ciclo de membresía tomado.
   it("la depuración diaria retira el token de quien había salido o sido anonimizado antes de la regla", async () => {
     const board = await seedMember("junta-calendario@eafit.edu.co");
@@ -218,7 +218,7 @@ describe("el token del calendario se retira con la persona", () => {
     const erased = await seedMember("anonimizada-antes-de-la-regla@eafit.edu.co");
     const away = await seedMember("en-licencia-con-calendario@eafit.edu.co");
     const kept = await getOrCreateCalendarToken(board);
-    const onLeave = await getOrCreateCalendarToken(away);
+    const awayToken = await getOrCreateCalendarToken(away);
     await endMembershipAs({ personId: board, ip: null }, gone, DEPARTURE);
     await anonymize(erased, { personId: board, ip: null });
     await changeMembershipStatusAs({ personId: board, ip: null }, away, {
@@ -243,7 +243,7 @@ describe("el token del calendario se retira con la persona", () => {
     expect(await resolveCalendarToken(LEFTOVER)).toBeNull();
     // Quien sigue adentro y quien está en licencia conservan el suyo.
     expect(await resolveCalendarToken(kept)).toBe(board);
-    expect(await tokensOf(away)).toEqual([{ token: onLeave }]);
+    expect(await tokensOf(away)).toEqual([{ token: awayToken }]);
 
     // Quien vuelve después ya no encuentra el enlace viejo: Ajustes le crea otro.
     await reactivateMembershipAs({ personId: board, ip: null }, gone, { reason: "Pidió volver" });

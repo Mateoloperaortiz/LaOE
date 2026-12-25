@@ -80,7 +80,7 @@ const REFILL_SQL = `with ${CATALOGS.map(
 ).join(", ")} select 1`;
 
 // Cuánto espera el vaciado un candado antes de soltar los que ya tomó y volver a pedirlos, y cuántas
-// veces lo intenta: cerca de un minuto en total, lo que antes le daba el `statement_timeout`.
+// veces lo intenta: cerca de un minuto en total.
 const LOCK_WAIT_MS = 250;
 const LOCK_ATTEMPTS = 240;
 
@@ -89,7 +89,7 @@ const LOCK_ATTEMPTS = 240;
 const LOCK_NOT_TAKEN = new Set<unknown>(["55P03", "40P01"]);
 
 /**
- * Corre `work` en una transacción que tiene `tables` bajo `ACCESS EXCLUSIVE`, el candado que tomaba
+ * Corre `work` en una transacción que tiene `tables` bajo `ACCESS EXCLUSIVE`, el candado de un
  * `TRUNCATE`, y sin los disparadores de las claves foráneas (el PostgreSQL de pruebas usa un
  * superusuario, como la E2E). Espera a quien todavía escribe en ellas, pero no retiene nada
  * mientras espera: pide los candados en orden y, si uno tarda, suelta los que ya tenía y vuelve a
@@ -153,12 +153,9 @@ export async function truncateAll(): Promise<void> {
   if (used.length > 0) {
     await getDb().execute(sql.raw(`vacuum ${used.join(", ")}`));
   }
-  // Los catálogos se borraron con las demás tablas y vuelven de la foto, no de lo que dejó la
-  // prueba anterior. Van después del `VACUUM`, sobre páginas en blanco: así quedan en el orden de
-  // la foto, tenga el tamaño que tenga cada uno. Y van bajo su candado, borrando antes lo que
-  // encuentren: lo que algo haya escrito desde el borrado, u otro vaciado que ya los llenó, no
-  // choca con las filas de la foto. Si un vaciado falla antes de llegar acá, el siguiente los
-  // repone igual.
+  // Los catálogos se borraron con las demás tablas y vuelven de la foto, después del `VACUUM` y sobre
+  // páginas en blanco: así quedan en su orden, tenga el tamaño que tenga cada uno. Si un vaciado falla
+  // antes de llegar acá, el siguiente los repone igual.
   await underLock(CATALOG_TABLES, async (tx) => {
     await tx.execute(sql.raw(EMPTY_CATALOGS_SQL));
     await tx.execute(sql.raw(REFILL_SQL));

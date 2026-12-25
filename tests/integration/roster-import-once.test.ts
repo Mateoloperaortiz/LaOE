@@ -92,10 +92,6 @@ async function importedBy(jobId: string): Promise<{ audits: number; events: numb
   return { audits: audits?.n ?? 0, events: events?.n ?? 0 };
 }
 
-async function statusOf(jobId: string): Promise<string | undefined> {
-  return (await getRosterPreview(jobId))?.status;
-}
-
 /** Cuántas veces se reescribió el trabajo: cada escritura deja su auditoría. */
 async function rewritesOf(jobId: string): Promise<number> {
   return (await auditRows("import.updated", jobId)).length;
@@ -105,7 +101,7 @@ async function rewritesOf(jobId: string): Promise<number> {
 async function outcomeOf(jobId: string, results: PromiseSettledResult<unknown>[]) {
   return {
     rejected: rejections(results),
-    status: await statusOf(jobId),
+    status: (await getRosterPreview(jobId))?.status,
     ...(await importedBy(jobId)),
   };
 }
@@ -122,11 +118,6 @@ function rejections(results: PromiseSettledResult<unknown>[]): string[] {
   });
 }
 
-/** Conexiones ya abiertas, para que las dos transacciones corran de verdad a la vez. */
-async function warmUp(jobId: string): Promise<void> {
-  await Promise.all([getRosterPreview(jobId), getRosterPreview(jobId)]);
-}
-
 /**
  * Lanza `late` con la aplicación a medias: se detiene en la fila de Ana, que la prueba retiene, ya con
  * el trabajo tomado, y sigue cuando `late` hace cola detrás de ella.
@@ -140,20 +131,12 @@ async function whileApplying(admin: Admin, jobId: string, late: () => Promise<vo
 
 /** Dos aplicaciones de la misma importación a la vez. */
 async function applyTwice(admin: Admin, jobId: string) {
-  await warmUp(jobId);
   await warmPool();
   return Promise.allSettled([applyRosterImportAs(admin, jobId), applyRosterImportAs(admin, jobId)]);
 }
 
 /** Vale una sola de las dos: las dos filas del archivo se auditan y se emiten una vez. */
 const ONE_APPLIED = { rejected: [t("T-3210")], status: "APPLIED", audits: 2, events: 2 };
-
-/** Retiene el trabajo: quien lo quiera tomar hace fila detrás, en el orden en que llegó. */
-function holdJob(jobId: string) {
-  return holdTransaction((tx) =>
-    tx.select({ id: importJob.id }).from(importJob).where(eq(importJob.id, jobId)).for("update"),
-  );
-}
 
 afterAll(() => closeDb());
 
@@ -225,7 +208,6 @@ describe("una importación del roster se aplica o se descarta una sola vez", () 
   it("descartar y aplicar a la vez: vale una sola y el estado es el de la que valió", async () => {
     await seedMember(ANA);
     const { admin, jobId } = await previewOf([row("Ana", ANA)]);
-    await warmUp(jobId);
 
     await warmPool();
     const [applying, discarding] = await Promise.allSettled([
@@ -291,10 +273,13 @@ describe("una importación del roster se aplica o se descarta una sola vez", () 
 
   it("aplica con las columnas del trabajo que toma: un cambio que confirma justo antes es el que vale", async () => {
     const { admin, jobId } = await previewOf([row("Ana", ANA)]);
+    const held = await holdTransaction((tx) =>
+      tx.select({ id: importJob.id }).from(importJob).where(eq(importJob.id, jobId)).for("update"),
+    );
     // El cambio de columnas llega primero y hace fila detrás de quien retiene el trabajo. La
     // aplicación lo lee, todavía con las columnas de antes, y queda detrás del cambio.
     const results = await firstThenSecond(
-      await holdJob(jobId),
+      held,
       () => remapRosterPreviewAs(admin, jobId, SWAPPED),
       () => applyRosterImportAs(admin, jobId),
     );
@@ -406,7 +391,6 @@ describe("los permisos de líder se registran sobre la importación ya aplicada"
     await seedMember(ANA);
     const { admin, jobId } = await previewOf([row("Ana", ANA)]);
     const applied = await applyRosterImportAs(admin, jobId);
-    await warmUp(jobId);
     const each = Array.from({ length: 8 }, (_, index) => ({
       granted: [`Persona ${index} · A3`],
       failed: [`Persona ${index} · A3: motivo de prueba`],
@@ -509,8 +493,7 @@ describe("una importación que no es del roster no existe para el roster", () =>
   });
 
   it("tomar una importación sin decir su tipo no compila, y con un tipo que no es el suyo no se toma", async () => {
-    const applied = await attendanceJob("APPLIED");
-    const admin = applied.admin;
+    const { admin, ...applied } = await attendanceJob("APPLIED");
     const { id: previewId } = await runCommand(admin, (ctx) =>
       createImportJob(ctx, {
         type: "GHPOINTS_ATTENDANCE",

@@ -28,6 +28,13 @@ import {
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
+/** Un miembro activo que ya autorizó el tratamiento de sus datos: sin eso no hay disponibilidad. */
+async function seedMemberWithConsent(email: string): Promise<string> {
+  const personId = await seedMember(email);
+  await seedConsent(personId);
+  return personId;
+}
+
 describe("disponibilidad privada", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
@@ -35,8 +42,7 @@ describe("disponibilidad privada", () => {
 
   it("guarda la semana propia y distingue una respuesta vacía de no haber respondido", async () => {
     const termId = await seedTerm();
-    const personId = await seedMember("horario@example.test");
-    await seedConsent(personId);
+    const personId = await seedMemberWithConsent("horario@example.test");
     const actor = { personId, ip: null };
 
     expect((await getAvailabilityAs(actor)).own).toBeNull();
@@ -58,8 +64,7 @@ describe("disponibilidad privada", () => {
     const id = await seedCommittee("comite-horarios");
     const ids: string[] = [];
     for (const name of ["uno", "dos", "tres"]) {
-      const personId = await seedMember(`${name}@example.test`);
-      await seedConsent(personId);
+      const personId = await seedMemberWithConsent(`${name}@example.test`);
       await seedCommitteeMembership(personId, id, termId);
       ids.push(personId);
     }
@@ -72,8 +77,7 @@ describe("disponibilidad privada", () => {
     expect(view.comparison?.counts.slice(18, 21)).toEqual([1, 2, 1]);
     expect(view.comparison?.members.find((member) => member.personId === three)?.slots).toBeNull();
     expect(view.comparison?.members.every((member) => !Object.hasOwn(member, "status"))).toBe(true);
-    const stranger = await seedMember("ajeno@example.test");
-    await seedConsent(stranger);
+    const stranger = await seedMemberWithConsent("ajeno@example.test");
     await seedPermission(stranger, "ADMIN");
     await expect(
       getAvailabilityAs({ personId: stranger, ip: null }, { group: { type: "COMMITTEE", id } }),
@@ -85,10 +89,9 @@ describe("disponibilidad privada", () => {
     WORK_GROUP_KINDS,
   )("comparte horarios en %s y retira el acceso al salir del grupo", async (kind) => {
     const termId = await seedTerm();
-    const leader = await seedMember("lider@example.test");
-    const member = await seedMember("miembro@example.test");
-    const evaluator = await seedMember("evaluador@example.test");
-    for (const id of [leader, member, evaluator]) await seedConsent(id);
+    const leader = await seedMemberWithConsent("lider@example.test");
+    const member = await seedMemberWithConsent("miembro@example.test");
+    const evaluator = await seedMemberWithConsent("evaluador@example.test");
     const id = await seedWorkGroup(termId, "Equipo sintético", {
       kind,
       leaderPersonId: leader,
@@ -108,8 +111,7 @@ describe("disponibilidad privada", () => {
 
   it("consulta fechas concretas del grupo sin confundirlas con la semana habitual", async () => {
     const termId = await seedTerm();
-    const personId = await seedMember("propuesta@example.test");
-    await seedConsent(personId);
+    const personId = await seedMemberWithConsent("propuesta@example.test");
     const id = await seedWorkGroup(termId, "Apoyo sintético");
     await seedWorkGroupMembership(id, personId);
     const actor = { personId, ip: null };
@@ -127,8 +129,7 @@ describe("disponibilidad privada", () => {
     const view = await getMeetingPollAs(actor, poll.id);
     expect(view.comparison.counts.slice(18, 20)).toEqual([0, 1]);
     expect((await getAvailabilityAs(actor)).own?.slots).toEqual([18]);
-    const stranger = await seedMember("propuesta-ajena@example.test");
-    await seedConsent(stranger);
+    const stranger = await seedMemberWithConsent("propuesta-ajena@example.test");
     await expect(getMeetingPollAs({ personId: stranger, ip: null }, poll.id)).rejects.toThrow();
     await expect(
       saveMeetingAvailabilityAs(
@@ -140,9 +141,8 @@ describe("disponibilidad privada", () => {
 
   it("solo el creador cierra la propuesta y cada miembro puede retirar su respuesta", async () => {
     const termId = await seedTerm();
-    const creator = await seedMember("creador@example.test");
-    const member = await seedMember("respuesta@example.test");
-    for (const personId of [creator, member]) await seedConsent(personId);
+    const creator = await seedMemberWithConsent("creador@example.test");
+    const member = await seedMemberWithConsent("respuesta@example.test");
     const id = await seedCommittee("cerrar-propuesta");
     for (const personId of [creator, member]) await seedCommitteeMembership(personId, id, termId);
     const actor = { personId: member, ip: null };
@@ -178,8 +178,7 @@ describe("disponibilidad privada", () => {
     "meeting",
   ] as const)("rechaza una pestaña antigua después de retirar y recrear %s", async (mode) => {
     const termId = await seedTerm();
-    const personId = await seedMember("pestanas@example.test");
-    await seedConsent(personId);
+    const personId = await seedMemberWithConsent("pestanas@example.test");
     const id = await seedCommittee("pestanas-horarios");
     await seedCommitteeMembership(personId, id, termId);
     const actor = { personId, ip: null };
@@ -210,8 +209,7 @@ describe("disponibilidad privada", () => {
 
   it("exporta solo la disponibilidad propia y la elimina al anonimizar", async () => {
     const termId = await seedTerm();
-    const personId = await seedMember("privacidad@example.test");
-    await seedConsent(personId);
+    const personId = await seedMemberWithConsent("privacidad@example.test");
     const actor = { personId, ip: null };
     await saveAvailabilityAs(actor, { termId, slots: [0, 335], revision: 0 });
     const stranger = await seedMember("exporte-ajeno@example.test");
@@ -228,13 +226,10 @@ describe("disponibilidad privada", () => {
 
   it("la revocación de autorización quita a la persona de la comparación inmediatamente", async () => {
     const termId = await seedTerm();
-    const personId = await seedMember("autorizacion@example.test");
-    const other = await seedMember("autorizacion-otro@example.test");
+    const personId = await seedMemberWithConsent("autorizacion@example.test");
+    const other = await seedMemberWithConsent("autorizacion-otro@example.test");
     const id = await seedCommittee("autorizacion-horario");
-    for (const p of [personId, other]) {
-      await seedConsent(p);
-      await seedCommitteeMembership(p, id, termId);
-    }
+    for (const memberId of [personId, other]) await seedCommitteeMembership(memberId, id, termId);
     const actor = { personId, ip: null };
     const response = await saveAvailabilityAs(actor, { termId, slots: [18], revision: 0 });
     await revokeConsentAs(actor, personId, "MEMBERSHIP");
@@ -242,17 +237,16 @@ describe("disponibilidad privada", () => {
     await expect(
       saveAvailabilityAs(actor, { termId, slots: [], revision: response.revision }),
     ).rejects.toThrow();
-    expect(
-      (
-        await getAvailabilityAs({ personId: other, ip: null }, { group: { type: "COMMITTEE", id } })
-      ).comparison?.members.map((member) => member.personId),
-    ).toEqual([other]);
+    const view = await getAvailabilityAs(
+      { personId: other, ip: null },
+      { group: { type: "COMMITTEE", id } },
+    );
+    expect(view.comparison?.members.map((member) => member.personId)).toEqual([other]);
   });
 
   it("rechaza bloques fuera de rango y no sobreescribe una revisión nueva", async () => {
     const termId = await seedTerm();
-    const personId = await seedMember("validacion@example.test");
-    await seedConsent(personId);
+    const personId = await seedMemberWithConsent("validacion@example.test");
     const actor = { personId, ip: null };
     for (const slots of [[-1], [336], [1.5], ["18"], new Array(337).fill(0)]) {
       await expect(saveAvailabilityAs(actor, { termId, slots, revision: 0 })).rejects.toThrow();
@@ -266,8 +260,7 @@ describe("disponibilidad privada", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2030-04-10T15:00:00Z"));
     const termId = await seedTerm();
-    const personId = await seedMember("fechas@example.test");
-    await seedConsent(personId);
+    const personId = await seedMemberWithConsent("fechas@example.test");
     const id = await seedCommittee("fechas-horarios");
     await seedCommitteeMembership(personId, id, termId);
     const actor = { personId, ip: null };

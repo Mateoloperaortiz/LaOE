@@ -1,12 +1,8 @@
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
-import {
-  listMessagesFor,
-  saveSubscriptionAs,
-  setPushSenderForTests,
-  updatePreferencesAs,
-} from "@/modules/comms";
+import { SYSTEM_ACTOR } from "@/db/tx";
+import { listMessagesFor, setPushSenderForTests, updatePreferencesAs } from "@/modules/comms";
 import {
   committeeAnnouncementSchema,
   createCommitteeAnnouncementAs,
@@ -23,7 +19,7 @@ import {
   seedTerm,
 } from "../factories";
 import { actor } from "../factories/actor";
-import { fcmEndpoint, pushInto } from "../helpers/comms";
+import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { anonymize } from "../helpers/gh";
 import { drainOutbox } from "../helpers/outbox";
 import { pendingEvents } from "../helpers/records";
@@ -33,17 +29,8 @@ import { db, truncateAll } from "./db";
 // publica en su cartelera interna, con y sin aviso push, hasta que el outbox queda en reposo. El
 // envío real se reemplaza por una lista de las direcciones a las que salió.
 
-const system = { personId: null, ip: null };
-async function withDevice(personId: string, name: string): Promise<void> {
-  await saveSubscriptionAs(
-    actor(personId),
-    { endpoint: fcmEndpoint(name), keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) } },
-    null,
-  );
-}
-
-async function auditsOf(entityId: string) {
-  const rows = await db()
+function auditsOf(entityId: string) {
+  return db()
     .select({
       action: auditLog.action,
       entityType: auditLog.entityType,
@@ -54,7 +41,6 @@ async function auditsOf(entityId: string) {
     .from(auditLog)
     .where(eq(auditLog.entityId, entityId))
     .orderBy(asc(auditLog.action));
-  return rows;
 }
 
 async function pushesOf(personId: string) {
@@ -105,7 +91,7 @@ async function fixture() {
     [anonymized, "anonimizada"],
     [fromOther, "de-otro"],
   ] as const) {
-    await withDevice(personId, name);
+    await subscribeDevice(personId, fcmEndpoint(name));
   }
   await updatePreferencesAs(actor(muted), {
     emailCampaigns: true,
@@ -336,7 +322,7 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
     const before = await db().select({ id: auditLog.id }).from(auditLog);
 
     await expect(
-      createCommitteeAnnouncementAs(system, "comite-que-no-existe", {
+      createCommitteeAnnouncementAs(SYSTEM_ACTOR, "comite-que-no-existe", {
         title: "Anuncio sin comité",
         body: "",
         push: true,

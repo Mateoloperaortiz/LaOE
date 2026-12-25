@@ -17,9 +17,7 @@ import { test } from "./fixtures";
 import { adminPerson, memberPerson } from "./identities";
 
 // El cupo de correo (ADR-116): una campaña en curso con un destinatario pendiente y un corte por
-// cuota vigente. La campaña dice cuántos faltan, por qué esperan y hasta cuándo; la pantalla del
-// cupo muestra el corte con su causa, guarda el margen y levanta el corte, y la campaña deja de
-// decir que espera.
+// cuota vigente.
 //
 // La suite corre con el mailer de consola, que no lleva cupo del día: el corte se siembra a nombre de
 // ese transporte, que es el que detiene los lotes de este servidor. La cuenta del cupo del día de
@@ -62,19 +60,13 @@ async function seed(): Promise<Seeded> {
     { personId: adminId, status: "SENT", sentAt: at },
     { personId: memberId, status: "PENDING" },
   ]);
-  const cut = {
+  await seedConfig(CUT_KEY, {
     provider: "console",
     reason: "DAILY",
     at: at.toISOString(),
     until: until.toISOString(),
-  };
-  await seedConfig(CUT_KEY, cut);
-  return {
-    campaignId,
-    adminId,
-    at,
-    until,
-  };
+  });
+  return { campaignId, adminId, at, until };
 }
 
 test("una campaña que espera cupo lo dice, y el ADMIN ve el cupo, cambia el margen y levanta el corte", async ({
@@ -83,7 +75,7 @@ test("una campaña que espera cupo lo dice, y el ADMIN ve el cupo, cambia el mar
   const seeded = await seed();
   const provider = tList("T-3226")[0];
   const cause = tList("T-3225")[1];
-  const [marginField = "", saveMargin = ""] = tList("T-3232");
+  const [marginField, saveMargin] = tList("T-3232");
   const route = `/admin/campanas/${seeded.campaignId}`;
   await test.step("la campaña dice cuántos faltan, por qué esperan y hasta cuándo", async () => {
     await page.goto(route);

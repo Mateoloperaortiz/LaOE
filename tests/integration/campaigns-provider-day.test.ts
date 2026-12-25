@@ -27,7 +27,6 @@ import { truncateAll } from "./db";
 // campaña mandaría su cupo dos veces en el mismo día del proveedor. Todo por lo que exporta
 // `comms`, con el reloj inyectado y transportes de pruebas.
 
-const RESERVE_KEY = "campaigns.transactionalReserve";
 const CUT_KEY = "campaigns.quotaCut";
 const DAILY_LIMIT = Number(process.env.RESEND_DAILY_LIMIT ?? 95);
 
@@ -47,7 +46,7 @@ const NEXT_PROVIDER_DAY = new Date("2031-03-11T00:00:00.000Z");
 /** Qué hace el proveedor con cada correo, en orden de llegada: lo acepta o lo rechaza. */
 type Accept = (call: number) => void;
 
-/** Lo que cada transporte de pruebas recibió, en orden. */
+/** Cuántos correos le llegaron a cada transporte de pruebas, también los que rechazó. */
 const calls: Record<"resend" | "ses", number> = { resend: 0, ses: 0 };
 
 function fakeTransport(name: "resend" | "ses", accept: Accept = () => {}): MailTransport {
@@ -67,11 +66,6 @@ function useTransports(options: { overflow: boolean; resend?: Accept }): void {
     primary: fakeTransport("resend", options.resend),
     overflow: options.overflow ? fakeTransport("ses") : null,
   });
-}
-
-/** Deja el cupo de las campañas en `ceiling` correos al día. */
-function setCampaignCeiling(ceiling: number): Promise<void> {
-  return runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, RESERVE_KEY, DAILY_LIMIT - ceiling));
 }
 
 /** Una campaña a todas las personas de la prueba, programada para esa hora. */
@@ -113,7 +107,10 @@ describe("el cupo del día del correo es el del día del proveedor, que va en UT
   it("una campaña que mandó su cupo a las 8:00 p. m. de Colombia no manda otro a la medianoche de Colombia: sigue a las 7:00 p. m., cuando el proveedor empieza su día", async () => {
     await seedRecipients(5);
     const id = await seedCampaign(EVENING);
-    await setCampaignCeiling(2);
+    // Con esta reserva caben dos correos de campaña al día.
+    await runCommand(SYSTEM_ACTOR, (ctx) =>
+      setConfig(ctx, "campaigns.transactionalReserve", DAILY_LIMIT - 2),
+    );
 
     expect(await runCampaignTick(EVENING)).toEqual({ started: 1, sent: 2 });
 

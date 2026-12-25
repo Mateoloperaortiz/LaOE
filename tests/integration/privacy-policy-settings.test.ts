@@ -1,8 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand } from "@/db/tx";
-import { recordConsent } from "@/modules/people";
+import { recordConsentAs } from "@/modules/people";
 import { consent } from "@/modules/people/schema";
 import {
   getPrivacyPolicyState,
@@ -31,16 +30,12 @@ describe("guardado auditado de la versión de política", () => {
       ready: true,
       version: "prueba-administrada-v2",
     });
-    await runCommand(actor, (ctx) =>
-      recordConsent(ctx, personId, { purpose: "MEMORIAL", source: "SELF" }),
-    );
+    await recordConsentAs(actor, personId, "MEMORIAL", "SELF");
     await setPrivacyPolicyVersionAs(actor, " PENDIENTE ");
     expect(await getPrivacyPolicyState()).toEqual({ ready: false, version: "pendiente" });
     expect(await requireConfig("privacy.policyVersion")).toBe("pendiente");
     await expect(
-      runCommand(actor, (ctx) =>
-        recordConsent(ctx, personId, { purpose: "DIRECTORY_PHOTO", source: "SELF" }),
-      ),
+      recordConsentAs(actor, personId, "DIRECTORY_PHOTO", "SELF"),
     ).rejects.toBeInstanceOf(PrivacyPolicyPendingError);
 
     const [config] = await getDb()

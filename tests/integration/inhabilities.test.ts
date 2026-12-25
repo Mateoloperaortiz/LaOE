@@ -34,7 +34,16 @@ import { truncateAll } from "./db";
 
 const admin = { personId: null, ip: null };
 const allCapabilities = { isAdmin: true, allCapabilities: true };
-const reasons = tList("T-2281");
+const [
+  officeBan,
+  boardSeat,
+  newMember,
+  twoMacroevents,
+  twoGenerals,
+  ,
+  tooManyRoles,
+  needsCoDirection,
+] = tList("T-2281");
 
 /** Un activo veterano: su primer término es anterior al actual. */
 async function veteran(email: string): Promise<string> {
@@ -71,7 +80,7 @@ describe("inhabilidades y topes de cargos", () => {
         termId,
         rows({ roleCode: "GENERAL", coDirector: true }),
       ),
-    ).rejects.toThrow(reasons[4] ?? "x");
+    ).rejects.toThrow(twoGenerals);
     await expect(
       setCommitteeMembershipsAs(
         admin,
@@ -79,7 +88,7 @@ describe("inhabilidades y topes de cargos", () => {
         termId,
         rows({ roleCode: "LOGISTICA", coDirector: false }),
       ),
-    ).rejects.toThrow(reasons[7] ?? "x");
+    ).rejects.toThrow(needsCoDirection);
     // Con codirección sí; y la dirección del comité pasa por la misma guarda.
     await setCommitteeMembershipsAs(
       admin,
@@ -92,7 +101,7 @@ describe("inhabilidades y topes de cargos", () => {
         personId: gala,
         roles: [{ roleCode: "LOGISTICA", coDirector: false }],
       }),
-    ).rejects.toThrow(reasons[7] ?? "x");
+    ).rejects.toThrow(needsCoDirection);
 
     // Forzado con motivo: se nombra y queda la excepción auditada.
     await setCommitteeMembershipsAs(
@@ -117,7 +126,7 @@ describe("inhabilidades y topes de cargos", () => {
     await seedCommitteeMembership(presidency, a3, termId, "GENERAL");
     await expect(
       addAppointmentAs(admin, presidency, { kind: "PRESIDENT", termId }),
-    ).rejects.toThrow(reasons[1] ?? "x");
+    ).rejects.toThrow(boardSeat);
     // GH no es junta: se puede.
     await addAppointmentAs(admin, presidency, { kind: "GH_DIRECTOR", termId });
     await addAppointmentAs(
@@ -132,15 +141,14 @@ describe("inhabilidades y topes de cargos", () => {
       setCommitteeMembershipsAs(admin, newcomer, termId, [
         { committeeId: a3, roles: [{ roleCode: "LOGISTICA", coDirector: false }] },
       ]),
-    ).rejects.toThrow(reasons[2] ?? "x");
-    // La mesa de un comité nuevo se reporta como activa, y eso ya no la exime del aval (ADR-209): antes
-    // dejaba de ser nueva para la guarda.
+    ).rejects.toThrow(newMember);
+    // La mesa de un comité nuevo se reporta como activa, y eso no la exime del aval (ADR-209).
     await seedMembershipTerm(newcomer, termId, false, { reportAsVeteran: true });
     await expect(
       setCommitteeMembershipsAs(admin, newcomer, termId, [
         { committeeId: a3, roles: [{ roleCode: "LOGISTICA", coDirector: false }] },
       ]),
-    ).rejects.toThrow(reasons[2] ?? "x");
+    ).rejects.toThrow(newMember);
 
     const sanctioned = await veteran("sancionada@eafit.edu.co");
     await recordSanctionAs(
@@ -156,12 +164,12 @@ describe("inhabilidades y topes de cargos", () => {
     );
     await expect(
       addAppointmentAs(admin, sanctioned, { kind: "VP_FINANCE", termId }),
-    ).rejects.toThrow(reasons[0] ?? "x");
+    ).rejects.toThrow(officeBan);
     await expect(
       setCommitteeMembershipsAs(admin, sanctioned, termId, [
         { committeeId: a3, roles: [{ roleCode: "FINANCIERO", coDirector: false }] },
       ]),
-    ).rejects.toThrow(reasons[0] ?? "x");
+    ).rejects.toThrow(officeBan);
     // Como Miembro sí entra.
     await setCommitteeMembershipsAs(admin, sanctioned, termId, [{ committeeId: a3 }]);
   });
@@ -181,7 +189,7 @@ describe("inhabilidades y topes de cargos", () => {
         personId: gala,
         roleCode: "LOGISTICA",
       }),
-    ).rejects.toThrow(reasons[7] ?? "x");
+    ).rejects.toThrow(needsCoDirection);
     await addMacroeventDirectorAs(admin, {
       editionId: inventiva,
       termId,
@@ -198,7 +206,7 @@ describe("inhabilidades y topes de cargos", () => {
     }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(DomainError);
     expect((error as DomainError).message).toBe(
-      t("T-2282", { motivos: [reasons[3], reasons[6]].join("; ") }),
+      t("T-2282", { motivos: [twoMacroevents, tooManyRoles].join("; ") }),
     );
   });
 });
@@ -278,7 +286,7 @@ describe("quién es nuevo en el término, para la guarda de cargos y para la per
     expect(person?.isNew).toBe(scene.isNew);
 
     // La guarda de cargos: lo que lee, y lo que hace el comando con eso. Un nuevo no recibe cargo de
-    // mesa sin aval (el tercer motivo de T-2281).
+    // mesa sin aval.
     expect((await leadershipContext(getDb(), personId, termId)).isNew).toBe(scene.isNewForSeat);
     const verdict = await setCommitteeMembershipsAs(admin, personId, termId, [
       { committeeId: a3, roles: [{ roleCode: "LOGISTICA", coDirector: false }] },
@@ -286,9 +294,7 @@ describe("quién es nuevo en el término, para la guarda de cargos y para la per
       () => "nombrado",
       (error: unknown) => (error instanceof Error ? error.message : String(error)),
     );
-    expect(verdict).toBe(
-      scene.isNewForSeat ? t("T-2282", { motivos: reasons[2] ?? "" }) : "nombrado",
-    );
+    expect(verdict).toBe(scene.isNewForSeat ? t("T-2282", { motivos: newMember }) : "nombrado");
   });
 
   it("sin membresía ni fila del término, la guarda no cuenta a la persona como nueva", async () => {

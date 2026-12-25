@@ -26,16 +26,15 @@ test("una vista se guarda con sus filtros, se comparte y queda marcada al abrirl
   await menu.getByRole("button", { name: saveLabel, exact: true }).click();
   await expect(page).toHaveURL(/vista=guardada/);
   await expect(page.getByText(t("T-4931"), { exact: true })).toBeVisible();
-  await expect(page.locator(".admin-views summary")).toContainText(viewsLabel);
+  await expect(menu.locator("summary")).toContainText(viewsLabel);
 
   await page.goto("/admin/tareas");
-  await page.locator(".admin-views summary").click();
+  await menu.locator("summary").click();
   await page.getByRole("link", { name: /e2e-Vistas abiertas/ }).click();
   await expect(page).toHaveURL(/status=OPEN/);
   // La navegación conserva el menú abierto: se abre solo si quedó cerrado.
-  const views = page.locator(".admin-views");
-  if (!(await views.evaluate((element) => (element as HTMLDetailsElement).open))) {
-    await views.locator("summary").click();
+  if (!(await menu.evaluate((details: HTMLDetailsElement) => details.open))) {
+    await menu.locator("summary").click();
   }
   await expect(page.getByRole("link", { name: /e2e-Vistas abiertas/ })).toHaveAttribute(
     "aria-current",
@@ -52,9 +51,9 @@ test("el lote muestra la vista previa y marca como hechas las tareas elegidas", 
   for (const title of ["e2e-Lote A", "e2e-Lote B"]) {
     await page.getByRole("checkbox", { name: t("T-4936", { fila: title }), exact: true }).check();
   }
-  const barra = page.locator(".superficie-flotante");
-  await expect(barra).toContainText("2");
-  await barra.getByRole("button", { name: viewPreview, exact: true }).click();
+  const batchBar = page.locator(".superficie-flotante");
+  await expect(batchBar).toContainText("2");
+  await batchBar.getByRole("button", { name: viewPreview, exact: true }).click();
   const panel = page.getByRole("dialog");
   await expect(panel).toContainText(t("T-4939", { n: 2, total: 2 }));
   await panel.getByRole("button", { name: confirm, exact: true }).click();

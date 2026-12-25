@@ -5,10 +5,8 @@ import { tList } from "@/shared/copy";
 import { truncateAll } from "./db";
 
 // El formulario de una ocasión ofrece los dos modos de aprobación (`approval`), cada uno con la
-// etiqueta de su posición en T-567. Ninguna prueba leía esas opciones, y ninguna expresión de la
-// spec #242 ve el recorrido que las arma, porque el orden está escrito en el sitio. Se fijan antes
-// de pasar a leerlas por valor (ADR-126): como la tabla de enum-label-pairs, compara con posiciones
-// literales de la lista.
+// etiqueta de su posición en T-567. Como la tabla de enum-label-pairs, compara con posiciones
+// literales de la lista y no con el orden que lee el código (ADR-126).
 
 describe("los modos de aprobación del recurso de ocasiones", () => {
   beforeEach(truncateAll);

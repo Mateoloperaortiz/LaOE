@@ -12,7 +12,6 @@ test.use({ storageState: "tests/e2e/.auth/member.json" });
 test("líder y evaluador de grupo reciben solo sus destinos, con un único activo", async ({
   page,
 }) => {
-  const db = getDb();
   const member = await memberPerson();
   const current = await currentTerm();
   const groupId = await seedWorkGroup(current.id, "e2e-Navegación de grupo", {
@@ -32,7 +31,7 @@ test("líder y evaluador de grupo reciben solo sus destinos, con un único activ
   await expect(nav.locator('a[href="/admin/personas"]')).toHaveCount(0);
   await page.goto("/admin/personas");
   await expect(page).toHaveURL(/\/app$/);
-  await db.update(workGroup).set({ leaderPersonId: null }).where(eq(workGroup.id, groupId));
+  await getDb().update(workGroup).set({ leaderPersonId: null }).where(eq(workGroup.id, groupId));
   await page.goto("/app");
   await page.getByRole("link", { name: t("T-2090"), exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/permanencia\/evaluaciones$/);

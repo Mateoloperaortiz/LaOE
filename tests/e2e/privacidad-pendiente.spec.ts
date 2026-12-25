@@ -3,19 +3,14 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { formSubmission } from "@/modules/forms/schema";
 import { person } from "@/modules/people/schema";
-import { appConfig } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
-import { seedForm } from "../factories";
+import { seedConfig, seedForm } from "../factories";
 import { test } from "./fixtures";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 let formId: string;
 const slug = "e2e-politica-pendiente";
-
-async function policy(value: unknown) {
-  await getDb().update(appConfig).set({ value }).where(eq(appConfig.key, "privacy.policyVersion"));
-}
 
 test.beforeEach(async () => {
   formId = await seedForm(slug, {
@@ -31,7 +26,7 @@ test.beforeEach(async () => {
 test("la política pendiente mantiene Mi OE y deshabilita nuevas autorizaciones y formularios", async ({
   page,
 }) => {
-  await policy("pendiente");
+  await seedConfig("privacy.policyVersion", "pendiente");
   await page.goto("/app");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     t("T-060", { "nombre preferido": "Miembro" }),
@@ -42,14 +37,12 @@ test("la política pendiente mantiene Mi OE y deshabilita nuevas autorizaciones 
   const grants = consents.getByRole("button", { name: tList("T-413")[0], exact: true });
   expect(await grants.count()).toBeGreaterThan(0);
   for (const button of await grants.all()) await expect(button).toBeDisabled();
-  for (const button of await consents
-    .getByRole("button", { name: tList("T-413")[1], exact: true })
-    .all())
-    await expect(button).toBeEnabled();
+  const withdrawals = consents.getByRole("button", { name: tList("T-413")[1], exact: true });
+  for (const button of await withdrawals.all()) await expect(button).toBeEnabled();
   await page.goto(`/f/${slug}`);
   await expect(page.getByText(t("T-1178"), { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: t("T-852"), exact: true })).toHaveCount(0);
-  await policy("prueba-v2");
+  await seedConfig("privacy.policyVersion", "prueba-v2");
   await page.reload();
   await expect(page.getByRole("button", { name: t("T-852"), exact: true })).toBeVisible();
 });
@@ -57,14 +50,14 @@ test("la política pendiente mantiene Mi OE y deshabilita nuevas autorizaciones 
 test("una página abierta antes de bloquear la política no puede guardar una aceptación", async ({
   page,
 }) => {
-  await policy("prueba-v1");
+  await seedConfig("privacy.policyVersion", "prueba-v1");
   await page.goto(`/f/${slug}`);
   const email = "e2e-politica-bloqueada@example.com";
   await page.getByRole("textbox", { name: tList("T-851")[0], exact: true }).fill("Persona");
   await page.getByRole("textbox", { name: tList("T-851")[1], exact: true }).fill("Sintética");
   await page.getByRole("textbox", { name: tList("T-851")[2], exact: true }).fill(email);
   await page.getByRole("checkbox").check();
-  await policy("pendiente");
+  await seedConfig("privacy.policyVersion", "pendiente");
   await page.getByRole("button", { name: t("T-852"), exact: true }).click();
   await expect(page.getByText(t("T-1178"), { exact: false })).toBeVisible();
   expect(

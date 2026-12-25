@@ -1,6 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
-import type { SYSTEM_ACTOR } from "@/db/tx";
 import {
   applyTemplateAs,
   commentTableAs,
@@ -33,7 +32,7 @@ import { truncateAll } from "./db";
 // sobre tabla vacía, referencia, borrado restringido, recompute encolado una vez y edición acotada
 // a la tabla autorizada (ADR-072).
 
-const admin = { personId: null, ip: null } as typeof SYSTEM_ACTOR;
+const admin = { personId: null, ip: null };
 
 function manual(key: string, weight = 10) {
   return ruleInputSchema.parse({ key, label: key, weight, computation: "MANUAL", params: {} });

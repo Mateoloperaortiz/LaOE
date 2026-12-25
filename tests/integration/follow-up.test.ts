@@ -30,22 +30,22 @@ const rejection = (index: number) => tList("T-5129")[index] ?? "";
 
 async function setup() {
   const termId = await seedTerm();
-  const committee = await seedCommittee("pixel", "PIXEL");
+  const committeeId = await seedCommittee("pixel", "PIXEL");
   const presidentId = await seedMember("presidencia.cap@eafit.edu.co");
   await seedAppointment(presidentId, termId, "PRESIDENT");
-  const cap = await seedWorkGroup(termId, "CAP", {
+  const capGroupId = await seedWorkGroup(termId, "CAP", {
     kind: "WORK_COMMITTEE",
     code: "CAP",
     leaderPersonId: presidentId,
   });
   const companionId = await seedMember("acompanante.cap@eafit.edu.co");
-  await seedWorkGroupMembership(cap, companionId);
+  await seedWorkGroupMembership(capGroupId, companionId);
   const otherCapId = await seedMember("otro.cap@eafit.edu.co");
-  await seedWorkGroupMembership(cap, otherCapId);
+  await seedWorkGroupMembership(capGroupId, otherCapId);
   const outsiderId = await seedMember("fuera.cap@eafit.edu.co");
   return {
     termId,
-    committee,
+    committeeId,
     president: { personId: presidentId, ip: null },
     companion: { personId: companionId, ip: null },
     otherCap: { personId: otherCapId, ip: null },
@@ -61,18 +61,18 @@ describe("los acompañantes del CAP", () => {
   it("los asigna la Presidencia, y solo entre quienes están en el CAP", async () => {
     const f = await setup();
 
-    await expect(assignCompanionAs(f.companion, f.committee, f.companionId)).rejects.toThrow(
+    await expect(assignCompanionAs(f.companion, f.committeeId, f.companionId)).rejects.toThrow(
       rejection(0),
     );
-    await expect(assignCompanionAs(f.president, f.committee, f.outsiderId)).rejects.toThrow(
+    await expect(assignCompanionAs(f.president, f.committeeId, f.outsiderId)).rejects.toThrow(
       rejection(1),
     );
 
-    await assignCompanionAs(f.president, f.committee, f.companionId);
-    expect((await listCompanions(f.termId)).get(f.committee)).toBe(f.companionId);
+    await assignCompanionAs(f.president, f.committeeId, f.companionId);
+    expect((await listCompanions(f.termId)).get(f.committeeId)).toBe(f.companionId);
 
-    await assignCompanionAs(f.president, f.committee, null);
-    expect((await listCompanions(f.termId)).has(f.committee)).toBe(false);
+    await assignCompanionAs(f.president, f.committeeId, null);
+    expect((await listCompanions(f.termId)).has(f.committeeId)).toBe(false);
   });
 });
 
@@ -82,57 +82,57 @@ describe("la bitácora de un comité", () => {
 
   it("el acompañante guarda el plan del mes, uno por mes, con las preguntas como estaban", async () => {
     const f = await setup();
-    await assignCompanionAs(f.president, f.committee, f.companionId);
+    await assignCompanionAs(f.president, f.committeeId, f.companionId);
     const questions = await templateQuestions("CAP_PLAN");
     expect(questions).toEqual(tList("T-5124"));
 
     await expect(
-      saveCapEntryAs(f.otherCap, { committeeId: f.committee, kind: "CAP_PLAN", answers: ["x"] }),
+      saveCapEntryAs(f.otherCap, { committeeId: f.committeeId, kind: "CAP_PLAN", answers: ["x"] }),
     ).rejects.toThrow(rejection(2));
     await expect(
       saveCapEntryAs(f.companion, {
-        committeeId: f.committee,
+        committeeId: f.committeeId,
         kind: "CAP_PLAN",
         answers: ["", " "],
       }),
     ).rejects.toThrow(rejection(3));
 
     const { id } = await saveCapEntryAs(f.companion, {
-      committeeId: f.committee,
+      committeeId: f.committeeId,
       kind: "CAP_PLAN",
       answers: ["Cerrar la convocatoria"],
     });
     // Cambiar la plantilla no cambia lo ya escrito; guardar el plan otra vez lo reemplaza.
     await saveTemplateAs(f.president, { kind: "CAP_PLAN", questions: ["¿Qué sigue?"] });
     const again = await saveCapEntryAs(f.companion, {
-      committeeId: f.committee,
+      committeeId: f.committeeId,
       kind: "CAP_PLAN",
       answers: ["Abrir la convocatoria"],
     });
     expect(again.id).toBe(id);
     const [plan] = await getDb().select().from(followUpEntry).where(eq(followUpEntry.id, id));
-    expect(plan).toMatchObject({ month: todayKey().slice(0, 7), committeeId: f.committee });
+    expect(plan).toMatchObject({ month: todayKey().slice(0, 7), committeeId: f.committeeId });
     expect(plan?.answers).toEqual([{ question: "¿Qué sigue?", answer: "Abrir la convocatoria" }]);
   });
 
   it("las notas de reunión se suman, y la Presidencia también escribe", async () => {
     const f = await setup();
-    await assignCompanionAs(f.president, f.committee, f.companionId);
+    await assignCompanionAs(f.president, f.committeeId, f.companionId);
 
     await saveCapEntryAs(f.companion, {
-      committeeId: f.committee,
+      committeeId: f.committeeId,
       kind: "CAP_MEETING",
       occurredOn: "2026-11-10",
       answers: ["Ya tienen el aval del evento"],
     });
     await saveCapEntryAs(f.president, {
-      committeeId: f.committee,
+      committeeId: f.committeeId,
       kind: "CAP_MEETING",
       occurredOn: "2026-11-12",
       answers: ["", "La mesa se organizó bien"],
     });
 
-    const log = await listCommitteeLog(f.committee);
+    const log = await listCommitteeLog(f.committeeId);
     expect(log.map((entry) => entry.occurredOn)).toEqual(["2026-11-12", "2026-11-10"]);
     expect(log[0]?.answers[1]).toEqual({
       question: tList("T-5125")[1],

@@ -90,7 +90,11 @@ describe("temporada gamer persistida", () => {
       dictionaryVersion: "test",
       rulesVersion: "test",
     });
-    for (const checkpoint of [1, 2, 3] as const) {
+    for (const [checkpoint, total] of [
+      [1, 1],
+      [2, 3],
+      [3, 6],
+    ] as const) {
       await creditGameOf({
         personId,
         termId,
@@ -101,7 +105,7 @@ describe("temporada gamer persistida", () => {
         reason: "Avance de Panal sintético",
       });
       expect(await getGamerProfile(personId, termId)).toMatchObject({
-        points: checkpoint === 1 ? 1 : checkpoint === 2 ? 3 : 6,
+        points: total,
         participations: 1,
         activeDays: 1,
       });
@@ -179,8 +183,8 @@ describe("temporada gamer persistida", () => {
     const personId = await player(termId);
     const committeeId = await seedCommittee("legado-comite");
     await seedCommitteeMembership(personId, committeeId, termId);
-    for (const kind of [" wordle ", "game2048", "2048", "sudoku", "panal"])
-      await legacy(personId, termId, "2026-09-15", 1, kind);
+    for (const legacyType of [" wordle ", "game2048", "2048", "sudoku", "panal"])
+      await legacy(personId, termId, "2026-09-15", 1, legacyType);
     await legacy(personId, termId, "2026-09-15", 8, "TRIVIA");
     await legacy(personId, termId, "2026-09-15", 9, "EVIDENCE");
     // COLOR es nuevo y nativo: ese nombre no amplía la allowlist legada de los cuatro juegos.
@@ -192,7 +196,7 @@ describe("temporada gamer persistida", () => {
       points: 5,
     });
     expect(await balanceFor(personId, termId)).toBe(21);
-    // El nuevo combinado separa estos orígenes incluso si el saldo personal conserva la era mixta.
+    // El combinado de comités separa estos orígenes aunque el saldo personal los siga mezclando.
     await db().update(term).set({ gamePointsSeparated: false }).where(eq(term.id, termId));
     expect(await balanceFor(personId, termId)).toBe(22);
     expect((await rankCommittees(termId))[0]?.row).toMatchObject({ ghTotal: 21, ghAverage: 21 });
@@ -218,9 +222,9 @@ describe("temporada gamer persistida", () => {
       if (index < 10) await legacy(personId, termId, "2026-09-16");
       lastId = personId;
     }
-    const board = await getGamerLeaderboard(termId);
-    expect(board).toHaveLength(10);
-    expect(board.every((row) => row.participations === 2 && row.rank === 1)).toBe(true);
+    const leaderboard = await getGamerLeaderboard(termId);
+    expect(leaderboard).toHaveLength(10);
+    expect(leaderboard.every((row) => row.participations === 2 && row.rank === 1)).toBe(true);
     expect(await getGamerProfile(lastId, termId)).toMatchObject({
       participations: 1,
       rank: 11,

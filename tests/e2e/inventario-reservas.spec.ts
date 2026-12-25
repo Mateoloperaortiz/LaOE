@@ -77,14 +77,14 @@ test("la dirección logística reserva con el carrito y «Hoy» le recuerda reco
   await expect(page.getByText(labels[17], { exact: true })).toBeVisible();
   const admin = await adminPerson();
   await seedAppointment(admin.id, prepared.current.id, "VP_ADMIN");
-  const vp = await openAs(browser, "admin");
-  await vp.goto("/admin/inventario/prestamos");
-  await vp
+  const vpPage = await openAs(browser, "admin");
+  await vpPage.goto("/admin/inventario/prestamos");
+  await vpPage
     .getByRole("article")
     .filter({ hasText: "Préstamo sintético del comité" })
     .getByRole("button", { name: tList("T-5086")[0], exact: true })
     .click();
-  await expect(vp).toHaveURL(/guardado=1/);
+  await expect(vpPage).toHaveURL(/guardado=1/);
   await page.reload();
   await page.getByRole("button", { name: labels[16], exact: true }).click();
   await expect(page.getByText(t("T-4302"), { exact: true })).toBeVisible();
@@ -135,12 +135,12 @@ test("la VP ve la reserva en la línea de tiempo y en el Calendario", async ({ p
 
   await page.goto("/admin/inventario/prestamos");
   const [timelineLabel] = tList("T-5065");
-  const line = page.getByRole("region", { name: timelineLabel });
-  const barra = line.getByRole("link", { name: new RegExp(`^${prepared.source.label}`) });
-  await expect(barra).toBeVisible();
-  await expect(line.getByText(prepared.material)).toBeVisible();
+  const timeline = page.getByRole("region", { name: timelineLabel });
+  const bar = timeline.getByRole("link", { name: new RegExp(`^${prepared.source.label}`) });
+  await expect(bar).toBeVisible();
+  await expect(timeline.getByText(prepared.material)).toBeVisible();
   await expectNoViolations(page);
-  await barra.click();
+  await bar.click();
   await expect(page).toHaveURL(/reserva=/);
   await expect(page.getByRole("heading", { name: prepared.source.label })).toBeVisible();
 

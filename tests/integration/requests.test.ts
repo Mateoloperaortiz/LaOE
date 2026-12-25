@@ -53,16 +53,14 @@ import { truncateAll } from "./db";
 // Solicitudes (ADR-031, ADR-037): una pendiente por tipo, retirar, rechazar con motivo, aprobar
 // ejecuta el comando de people en la misma transacción y la respuesta sale por correo.
 
-const _admin = { personId: null, ip: null };
-
 // Regreso previsto dentro de la ventana (ADR-060): en dos meses.
-const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
+const until = leaveUntilSoon(60);
 const leaveKind = tList("T-894")[0];
 
 async function activeMember(email: string, slug = "a3") {
   const termId = await seedTerm();
   const personId = await seedMember(email);
-  const a3 = await seedCommittee(slug, slug.toUpperCase());
+  const a3 = await seedCommittee(slug);
   await seedCommitteeMembership(personId, a3, termId);
   return { termId, personId, a3, actor: { personId, ip: null } };
 }
@@ -352,8 +350,8 @@ describe("solicitudes", () => {
     expect(await findTermByCode(nextTermCode(currentTermCode()))).toBeNull();
   });
 
-  // ADR-118: antes la aprobación terminaba bien sin escribir nada y la solicitud quedaba «aprobada»
-  // con la fecha vieja. La prórroga sigue sin existir.
+  // No hay prórroga de una licencia (ADR-118): si la aprobación terminara bien sin escribir nada, la
+  // solicitud quedaría «aprobada» con la fecha vieja.
   it("aprobar la licencia de quien ya quedó en licencia responde el error y la solicitud sigue pendiente", async () => {
     const { personId, actor } = await activeMember("ya.en.licencia@eafit.edu.co");
     const gh = { personId: await seedMember("gh@eafit.edu.co"), ip: null };
@@ -376,8 +374,8 @@ describe("solicitudes", () => {
     expect(row?.leaveUntil).toBe(leaveUntilSoon(30));
   });
 
-  // ADR-118 roza DT-196: la solicitud pendiente sigue sobreviviendo a la baja (qué pasa con ella es
-  // la primera pregunta de la decisión abierta 33), pero aprobarla ya no abre pertenencias.
+  // La solicitud pendiente sobrevive a la baja (qué pasa con ella es la decisión abierta 33), pero
+  // aprobarla no abre pertenencias (ADR-118).
   it("aprobar el cambio de comité de quien ya salió responde el error y la solicitud sigue pendiente (decisión abierta 33)", async () => {
     const { personId, actor } = await activeMember("ya.salio@eafit.edu.co");
     const cigma = await seedCommittee("cigma", "CIGMA");

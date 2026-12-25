@@ -31,14 +31,14 @@ async function loan() {
     collectorId: delegate,
     lines: [{ itemId: item.id, quantity: 2 }],
   });
-  const [catalog] = await readCatalog();
-  if (!catalog) throw new Error("Falta el implemento");
+  const [catalogItem] = await readCatalog();
+  if (!catalogItem) throw new Error("Falta el implemento");
   vi.setSystemTime(new Date(interval.startsAt));
   await checkoutAs(actor(cml), {
     reservationId: reservation.id,
     requestId: "retiro-avisos-1",
     collectorId: delegate,
-    barcodes: [catalog.barcode],
+    barcodes: [catalogItem.barcode],
   });
   return { reservation, director, delegate };
 }

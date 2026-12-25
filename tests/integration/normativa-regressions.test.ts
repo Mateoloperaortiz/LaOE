@@ -145,7 +145,7 @@ describe("regresiones de la revisión normativa", () => {
         committeeId,
         title: "Evento sintético",
         eventOn: "2099-11-20",
-        riskLevel: "GREEN" as const,
+        riskLevel: "GREEN",
         riskJustification: "Actividad de rutina, sin publicaciones sensibles",
       },
     );
@@ -161,9 +161,10 @@ describe("regresiones de la revisión normativa", () => {
     await grantRecognitionAs(SYSTEM_ACTOR, award);
     expect(await listPreferentialSchedule(termId)).toHaveLength(1);
   });
-  // ADR-123: la prueba con la que alguien salió a licencia vive en la condición guardada y no
-  // en una fila del semestre vigente. Sigue siendo prueba mientras no vuelva a activo (ADR-120 regla
-  // 4), también para los otros tres beneficios de ADR-061.
+
+  // La prueba con la que alguien salió a licencia vive en la condición guardada y no en una fila del
+  // semestre vigente. Sigue siendo prueba mientras no vuelva a activo, también para los beneficios
+  // (ADR-123).
   describe("los beneficios de quien está en licencia", () => {
     /**
      * Sale a licencia en 2026-1, el semestre en que entró si no se dice otro, con o sin prueba, y
@@ -191,14 +192,14 @@ describe("regresiones de la revisión normativa", () => {
         award: "BEST_NEW_MEMBER" as const,
         title: "",
       };
-      const aval = {
+      const eventApproval = {
         committeeId,
         title: "Evento sintético",
         eventOn: "2099-11-20",
         riskLevel: "GREEN" as const,
         riskJustification: "Actividad de rutina, sin publicaciones sensibles",
       };
-      return { termId, personId, award, aval };
+      return { termId, personId, award, eventApproval };
     }
 
     it("con la prueba guardada no recibe un reconocimiento", async () => {
@@ -209,9 +210,9 @@ describe("regresiones de la revisión normativa", () => {
     });
 
     it("con la prueba guardada sí pide el aval de evento, que no es un beneficio (ADR-195)", async () => {
-      const { personId, aval } = await onLeave("aval-guardada@eafit.edu.co", true);
+      const { personId, eventApproval } = await onLeave("aval-guardada@eafit.edu.co", true);
 
-      await requestEventApprovalAs({ personId, ip: null }, aval);
+      await requestEventApprovalAs({ personId, ip: null }, eventApproval);
     });
 
     it("con la prueba guardada no figura en el horario preferencial", async () => {
@@ -224,10 +225,13 @@ describe("regresiones de la revisión normativa", () => {
     // decisión abierta 71. El reglamento (ADR-061) habla de la prueba y de la suspensión, no de la
     // licencia.
     it("sin prueba guardada recibe el reconocimiento, pide el aval y figura en el horario preferencial (decisión abierta 71)", async () => {
-      const { termId, personId, award, aval } = await onLeave("licencia-sola@eafit.edu.co", false);
+      const { termId, personId, award, eventApproval } = await onLeave(
+        "licencia-sola@eafit.edu.co",
+        false,
+      );
 
       await grantRecognitionAs(SYSTEM_ACTOR, award);
-      await requestEventApprovalAs({ personId, ip: null }, aval);
+      await requestEventApprovalAs({ personId, ip: null }, eventApproval);
 
       expect(await listRecognitionsFor(personId)).toHaveLength(1);
       expect((await listPreferentialSchedule(termId)).map((row) => row.personId)).toEqual([

@@ -26,7 +26,7 @@ test.describe("la Presidencia", () => {
     await seedAppointment(member.id, current.id, "PRESIDENT");
     await seedWorkGroupMembership(await workCommitteeId("CAP"), member.id);
     const name = `Comité Bitácora ${stamp}`;
-    const committee = await seedCommittee(`e2e-bitacora-${stamp}`, name);
+    const committeeId = await seedCommittee(`e2e-bitacora-${stamp}`, name);
 
     const [title, , , assign, templates, , back] = tList("T-5130");
     const [, companion] = tList("T-5131");
@@ -41,20 +41,22 @@ test.describe("la Presidencia", () => {
     await expectNoViolations(page);
 
     await page.getByRole("link", { name: name, exact: true }).click();
-    const [first] = tList("T-5124");
+    const [firstQuestion] = tList("T-5124");
     const [, savePlan] = tList("T-5132");
-    await page.getByLabel(first, { exact: true }).fill("Cerrar la convocatoria del semestre");
+    await page
+      .getByLabel(firstQuestion, { exact: true })
+      .fill("Cerrar la convocatoria del semestre");
     await page.getByRole("button", { name: savePlan, exact: true }).click();
     await expect(page.getByText("Cerrar la convocatoria del semestre").last()).toBeVisible();
     await expectNoViolations(page);
     const [plan] = await getDb()
       .select()
       .from(followUpEntry)
-      .where(eq(followUpEntry.committeeId, committee));
+      .where(eq(followUpEntry.committeeId, committeeId));
     const [assigned] = await getDb()
       .select()
       .from(capCompanion)
-      .where(eq(capCompanion.committeeId, committee));
+      .where(eq(capCompanion.committeeId, committeeId));
     expect(plan).toMatchObject({ kind: "CAP_PLAN", authorId: member.id });
     expect(assigned?.personId).toBe(member.id);
 

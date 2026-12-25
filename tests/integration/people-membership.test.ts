@@ -2,11 +2,18 @@ import { count, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import { grantPermission } from "@/modules/identity/domain/permissions";
+import { grantPermissionAs } from "@/modules/identity/domain/permissions";
 import { createSession, resolveActor } from "@/modules/identity/domain/session";
 import { drainOutbox } from "../helpers/outbox";
 import "@/modules/identity/jobs";
 import { permission, session } from "@/modules/identity/schema";
+import {
+  anonymizePersonAs,
+  changeMembershipStatusAs,
+  endMembershipAs,
+  reactivateMembershipAs,
+  updatePersonAs,
+} from "@/modules/people/domain/commands";
 import {
   getCurrentMembership,
   setCommitteeMemberships,
@@ -14,15 +21,9 @@ import {
 import { listConsents } from "@/modules/people/domain/consents";
 import { honoraryFacts } from "@/modules/people/domain/honorary";
 import { honoraryEligibility } from "@/modules/people/domain/honorary-pure";
-import {
-  anonymizePerson,
-  changeMembershipStatus,
-  endMembership,
-  listMembershipEvents,
-  reactivateMembership,
-} from "@/modules/people/domain/membership";
+import { changeMembershipStatus, listMembershipEvents } from "@/modules/people/domain/membership";
 import { getPerson360 } from "@/modules/people/domain/person-360";
-import { listPeople, updatePerson } from "@/modules/people/domain/persons";
+import { listPeople } from "@/modules/people/domain/persons";
 import { committeeMembership, membership, membershipTerm, person } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
@@ -49,22 +50,27 @@ async function openSession(personId: string): Promise<string> {
   return token;
 }
 
-describe("acceso al cambiar estado o correo", () => {
-  beforeEach(truncateAll);
-  afterAll(() => closeDb());
+async function membershipOf(personId: string) {
+  const [row] = await db().select().from(membership).where(eq(membership.personId, personId));
+  return row;
+}
 
+const byTerm = (a: { termId: string }, b: { termId: string }) => a.termId.localeCompare(b.termId);
+
+beforeEach(truncateAll);
+afterAll(closeDb);
+
+describe("acceso al cambiar estado o correo", () => {
   it("la licencia conserva la sesión de consulta y el cambio de correo sigue revocándola", async () => {
     const personId = await seedMember("miembro@eafit.edu.co");
     const token = await openSession(personId);
     expect(await resolveActor(token)).not.toBeNull();
 
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, {
-        to: "ON_LEAVE",
-        reason: "Semestre afuera",
-        leaveUntil: "2027-01-31",
-      }),
-    );
+    await changeMembershipStatusAs(SYSTEM_ACTOR, personId, {
+      to: "ON_LEAVE",
+      reason: "Semestre afuera",
+      leaveUntil: "2027-01-31",
+    });
     expect(await resolveActor(token)).toMatchObject({ membershipStatus: "ON_LEAVE" });
     const events = await listMembershipEvents(personId);
     expect(events.map((event) => event.toStatus)).toEqual(["ON_LEAVE"]);
@@ -77,40 +83,30 @@ describe("acceso al cambiar estado o correo", () => {
       .where(eq(session.personId, personId));
     expect(sessions?.n).toBe(1);
 
-    // Al volver a activo sigue disponible la sesión que no fue revocada.
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, { to: "ACTIVE", reason: "Volvió" }),
-    );
+    await changeMembershipStatusAs(SYSTEM_ACTOR, personId, { to: "ACTIVE", reason: "Volvió" });
     const fresh = await openSession(personId);
     expect(await resolveActor(fresh)).not.toBeNull();
 
-    // Cambiar el correo también invalida las sesiones creadas antes.
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      updatePerson(ctx, personId, {
-        firstName: "Persona",
-        lastName: "Sintética",
-        email: "nuevo@eafit.edu.co",
-        kind: "STUDENT",
-      }),
-    );
+    await updatePersonAs(SYSTEM_ACTOR, personId, {
+      firstName: "Persona",
+      lastName: "Sintética",
+      email: "nuevo@eafit.edu.co",
+      kind: "STUDENT",
+    });
     expect(await resolveActor(fresh)).toBeNull();
     const otherId = await seedPerson("otra@eafit.edu.co");
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        updatePerson(ctx, otherId, {
-          firstName: "Otra",
-          lastName: "Persona",
-          email: "nuevo@eafit.edu.co",
-          kind: "STUDENT",
-        }),
-      ),
+      updatePersonAs(SYSTEM_ACTOR, otherId, {
+        firstName: "Otra",
+        lastName: "Persona",
+        email: "nuevo@eafit.edu.co",
+        kind: "STUDENT",
+      }),
     ).rejects.toBeInstanceOf(DomainError);
   });
 });
 
 describe("salida, reactivación y anonimización", () => {
-  beforeEach(truncateAll);
-
   it("la licencia exige regreso dentro de un año y al volver retoma la condición que tenía (ADR-060 regla 10)", async () => {
     const previous = await seedTerm("2026-1");
     const personId = await seedMember("condicion@eafit.edu.co", { entryTermCode: "2026-1" });
@@ -139,19 +135,11 @@ describe("salida, reactivación y anonimización", () => {
         today,
       ),
     );
-    const leaveUntilOf = async () =>
-      (
-        await db()
-          .select({ leaveUntil: membership.leaveUntil })
-          .from(membership)
-          .where(eq(membership.personId, personId))
-      )[0]?.leaveUntil;
+    const leaveUntilOf = async () => (await membershipOf(personId))?.leaveUntil;
     expect(await leaveUntilOf()).toBe("2027-06-01");
 
     // Al volver: sin regreso previsto y con la prueba del término anterior copiada al actual.
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, { to: "ACTIVE", reason: "Volvió" }),
-    );
+    await changeMembershipStatusAs(SYSTEM_ACTOR, personId, { to: "ACTIVE", reason: "Volvió" });
     expect(await leaveUntilOf()).toBeNull();
     const conditions = await db()
       .select({
@@ -162,8 +150,8 @@ describe("salida, reactivación y anonimización", () => {
       .from(membershipTerm)
       .where(eq(membershipTerm.personId, personId));
     expect(conditions).toHaveLength(2);
-    const actual = conditions.find((row) => row.termId !== previous);
-    expect(actual).toMatchObject({ probation: true, reason: t("T-2276") });
+    const currentCondition = conditions.find((row) => row.termId !== previous);
+    expect(currentCondition).toMatchObject({ probation: true, reason: t("T-2276") });
   });
 
   /**
@@ -182,13 +170,7 @@ describe("salida, reactivación y anonimización", () => {
         new Date("2026-06-01T15:00:00Z"),
       ),
     );
-    const saved = async () =>
-      (
-        await db()
-          .select({ leaveCondition: membership.leaveCondition })
-          .from(membership)
-          .where(eq(membership.personId, personId))
-      )[0]?.leaveCondition;
+    const saved = async () => (await membershipOf(personId))?.leaveCondition;
     const conditions = () =>
       db()
         .select({ termId: membershipTerm.termId, probation: membershipTerm.probation })
@@ -198,24 +180,23 @@ describe("salida, reactivación y anonimización", () => {
   }
 
   it("quien vuelve de licencia pasando por honorario retoma la condición que tenía (ADR-118 regla 8)", async () => {
-    const actual = await seedTerm();
+    const currentTermId = await seedTerm();
     // Salió como nueva y sin prueba: con una prueba guardada no pasaría a honoraria (ADR-120).
     const { previous, personId, saved } = await onLeaveWithProbation(
       "honoraria@eafit.edu.co",
       false,
     );
     expect((await honoraryFacts(personId)).benefitsBlocked).toBe(false);
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, { to: "HONORARY", reason: "Pasa a honoraria" }),
-    );
+    await changeMembershipStatusAs(SYSTEM_ACTOR, personId, {
+      to: "HONORARY",
+      reason: "Pasa a honoraria",
+    });
     // La condición guardada sigue pendiente mientras no vuelva a activa.
     expect(await saved()).toEqual([
       expect.objectContaining({ committeeId: null, probation: false, resumedNew: true }),
     ]);
 
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, { to: "ACTIVE", reason: "Vuelve" }),
-    );
+    await changeMembershipStatusAs(SYSTEM_ACTOR, personId, { to: "ACTIVE", reason: "Vuelve" });
 
     expect(await saved()).toBeNull();
     const resumed = await db()
@@ -226,11 +207,11 @@ describe("salida, reactivación y anonimización", () => {
       })
       .from(membershipTerm)
       .where(eq(membershipTerm.personId, personId));
-    expect(resumed.sort((a, b) => a.termId.localeCompare(b.termId))).toEqual(
+    expect(resumed.sort(byTerm)).toEqual(
       [
         { termId: previous, probation: false, resumedNew: false },
-        { termId: actual, probation: false, resumedNew: true },
-      ].sort((a, b) => a.termId.localeCompare(b.termId)),
+        { termId: currentTermId, probation: false, resumedNew: true },
+      ].sort(byTerm),
     );
   });
 
@@ -244,16 +225,13 @@ describe("salida, reactivación y anonimización", () => {
     expect(await conditions()).toEqual([{ termId: previous, probation: true }]);
 
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        changeMembershipStatus(ctx, personId, { to: "HONORARY", reason: "Pasa a honoraria" }),
-      ),
+      changeMembershipStatusAs(SYSTEM_ACTOR, personId, {
+        to: "HONORARY",
+        reason: "Pasa a honoraria",
+      }),
     ).rejects.toThrow(new DomainError(t("T-2331"), "personId"));
 
-    const [after] = await db()
-      .select({ status: membership.status })
-      .from(membership)
-      .where(eq(membership.personId, personId));
-    expect(after?.status).toBe("ON_LEAVE");
+    expect((await membershipOf(personId))?.status).toBe("ON_LEAVE");
     expect(await saved()).toEqual([
       expect.objectContaining({ committeeId: null, probation: true }),
     ]);
@@ -294,9 +272,9 @@ describe("salida, reactivación y anonimización", () => {
 
   // ADR-120, lo que no cambia: quien ya es honorario con una prueba guardada, porque pasó antes de
   // esa regla, la conserva y la retoma al volver a activo (ADR-118). El estado se siembra directo:
-  // el comando ya no deja llegar a él.
+  // el comando no deja llegar a él.
   it("quien ya es honorario con una prueba guardada la retoma al volver a activo", async () => {
-    const actual = await seedTerm();
+    const currentTermId = await seedTerm();
     const { previous, personId, saved, conditions } =
       await onLeaveWithProbation("antes@eafit.edu.co");
     await db()
@@ -307,17 +285,13 @@ describe("salida, reactivación y anonimización", () => {
       expect.objectContaining({ committeeId: null, probation: true }),
     ]);
 
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, { to: "ACTIVE", reason: "Vuelve" }),
-    );
+    await changeMembershipStatusAs(SYSTEM_ACTOR, personId, { to: "ACTIVE", reason: "Vuelve" });
 
     expect(await saved()).toBeNull();
-    const byTerm = (a: { termId: string }, b: { termId: string }) =>
-      a.termId.localeCompare(b.termId);
     expect((await conditions()).sort(byTerm)).toEqual(
       [
         { termId: previous, probation: true },
-        { termId: actual, probation: true },
+        { termId: currentTermId, probation: true },
       ].sort(byTerm),
     );
   });
@@ -329,32 +303,23 @@ describe("salida, reactivación y anonimización", () => {
   it("quien salió a licencia en prueba, fue dado de baja y volvió pasa a honorario con la prueba sin retomar (decisión abierta 62)", async () => {
     await seedTerm();
     const { personId, saved } = await onLeaveWithProbation("rodeo@eafit.edu.co");
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      endMembership(ctx, personId, {
-        endReason: "RESIGNATION",
-        memorialConsent: false,
-        contactConsent: false,
-      }),
-    );
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      reactivateMembership(ctx, personId, { reason: "Vuelve" }),
-    );
-    const status = async () =>
-      (
-        await db()
-          .select({ status: membership.status })
-          .from(membership)
-          .where(eq(membership.personId, personId))
-      )[0]?.status;
+    await endMembershipAs(SYSTEM_ACTOR, personId, {
+      endReason: "RESIGNATION",
+      memorialConsent: false,
+      contactConsent: false,
+    });
+    await reactivateMembershipAs(SYSTEM_ACTOR, personId, { reason: "Vuelve" });
+    const status = async () => (await membershipOf(personId))?.status;
     expect(await status()).toBe("ACTIVE");
     expect(await saved()).toEqual([
       expect.objectContaining({ committeeId: null, probation: true }),
     ]);
     expect((await honoraryFacts(personId)).benefitsBlocked).toBe(false);
 
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, { to: "HONORARY", reason: "Pasa a honoraria" }),
-    );
+    await changeMembershipStatusAs(SYSTEM_ACTOR, personId, {
+      to: "HONORARY",
+      reason: "Pasa a honoraria",
+    });
 
     expect(await status()).toBe("HONORARY");
     expect(await saved()).toBeNull();
@@ -383,26 +348,20 @@ describe("salida, reactivación y anonimización", () => {
     const personId = await seedMember("egresa@eafit.edu.co", { phone: "+573001234567" });
     const a3 = await seedCommittee("a3");
     await seedCommitteeMembership(personId, a3, termId, "GENERAL");
-    const adminId = await seedMember("admin@eafit.edu.co");
-    await runCommand({ personId: adminId, ip: null }, (ctx) =>
-      grantPermission(ctx, { email: "admin@eafit.edu.co", code: "ADMIN" }),
-    );
-    await runCommand({ personId: adminId, ip: null }, (ctx) =>
-      grantPermission(ctx, {
-        email: "egresa@eafit.edu.co",
-        code: "COMMITTEE_LEADER",
-        committeeId: a3,
-      }),
-    );
+    const admin = { personId: await seedMember("admin@eafit.edu.co"), ip: null };
+    await grantPermissionAs(admin, { email: "admin@eafit.edu.co", code: "ADMIN" });
+    await grantPermissionAs(admin, {
+      email: "egresa@eafit.edu.co",
+      code: "COMMITTEE_LEADER",
+      committeeId: a3,
+    });
 
-    const ended = await runCommand({ personId: adminId, ip: null }, (ctx) =>
-      endMembership(ctx, personId, {
-        endReason: "GRADUATION",
-        memorialConsent: true,
-        contactConsent: false,
-        personalEmail: "egresa@example.com",
-      }),
-    );
+    const ended = await endMembershipAs(admin, personId, {
+      endReason: "GRADUATION",
+      memorialConsent: true,
+      contactConsent: false,
+      personalEmail: "egresa@example.com",
+    });
     expect(ended).toBe(true);
     const data = await getPerson360(personId);
     expect(data?.person.stage).toBe("ALUMNI");
@@ -426,13 +385,11 @@ describe("salida, reactivación y anonimización", () => {
     expect(consents.find((item) => item.purpose === "COMMUNICATIONS")?.live).toBeNull();
     // Segunda baja: no hace nada.
     expect(
-      await runCommand({ personId: adminId, ip: null }, (ctx) =>
-        endMembership(ctx, personId, {
-          endReason: "OTHER",
-          memorialConsent: false,
-          contactConsent: false,
-        }),
-      ),
+      await endMembershipAs(admin, personId, {
+        endReason: "OTHER",
+        memorialConsent: false,
+        contactConsent: false,
+      }),
     ).toBe(false);
 
     // El outbox revoca los permisos de quien salió y respeta al último ADMIN.
@@ -440,9 +397,10 @@ describe("salida, reactivación y anonimización", () => {
     const remaining = await db().select().from(permission);
     expect(remaining.map((row) => row.code)).toEqual(["ADMIN"]);
 
-    await runCommand({ personId: adminId, ip: null }, (ctx) =>
-      reactivateMembership(ctx, personId, { email: "egresa2@eafit.edu.co", reason: "Posgrado" }),
-    );
+    await reactivateMembershipAs(admin, personId, {
+      email: "egresa2@eafit.edu.co",
+      reason: "Posgrado",
+    });
     const back = await getPerson360(personId);
     expect(back?.person.stage).toBe("MEMBER");
     expect(back?.person.email).toBe("egresa2@eafit.edu.co");
@@ -458,19 +416,15 @@ describe("salida, reactivación y anonimización", () => {
   it("una persona expulsada no se reactiva (Regl. art. 62.3; ADR-060 regla 3)", async () => {
     await seedTerm();
     const personId = await seedMember("expulsada@eafit.edu.co");
-    const adminId = await seedMember("admin2@eafit.edu.co");
-    await runCommand({ personId: adminId, ip: null }, (ctx) =>
-      endMembership(ctx, personId, {
-        endReason: "EXPULSION",
-        note: "Falta grave con otra sanción viva",
-        memorialConsent: false,
-        contactConsent: false,
-      }),
-    );
+    const admin = { personId: await seedMember("admin2@eafit.edu.co"), ip: null };
+    await endMembershipAs(admin, personId, {
+      endReason: "EXPULSION",
+      note: "Falta grave con otra sanción viva",
+      memorialConsent: false,
+      contactConsent: false,
+    });
     await expect(
-      runCommand({ personId: adminId, ip: null }, (ctx) =>
-        reactivateMembership(ctx, personId, { reason: "Pidió volver" }),
-      ),
+      reactivateMembershipAs(admin, personId, { reason: "Pidió volver" }),
     ).rejects.toBeInstanceOf(DomainError);
     const data = await getPerson360(personId);
     expect(data?.membership).toMatchObject({ status: "INACTIVE", endReason: "EXPULSION" });
@@ -486,24 +440,20 @@ describe("salida, reactivación y anonimización", () => {
     });
     const pixel = await seedCommittee("pixel");
     await seedCommitteeMembership(personId, pixel, termId);
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      updatePerson(ctx, personId, {
-        firstName: "Nombre",
-        lastName: "Real",
-        email: "borrar@eafit.edu.co",
-        kind: "STUDENT",
-        program: "Derecho",
-      }),
-    );
-    await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) => anonymizePerson(ctx, personId)),
-    ).rejects.toBeInstanceOf(DomainError);
+    await updatePersonAs(SYSTEM_ACTOR, personId, {
+      firstName: "Nombre",
+      lastName: "Real",
+      email: "borrar@eafit.edu.co",
+      kind: "STUDENT",
+      program: "Derecho",
+    });
+    await expect(anonymizePersonAs(SYSTEM_ACTOR, personId)).rejects.toBeInstanceOf(DomainError);
 
     await db()
       .update(person)
       .set({ deletionRequestedAt: new Date() })
       .where(eq(person.id, personId));
-    await runCommand(SYSTEM_ACTOR, (ctx) => anonymizePerson(ctx, personId));
+    await anonymizePersonAs(SYSTEM_ACTOR, personId);
 
     const [who] = await db().select().from(person).where(eq(person.id, personId));
     expect(who?.firstName).toBe(t("T-223"));
@@ -517,8 +467,7 @@ describe("salida, reactivación y anonimización", () => {
       .from(committeeMembership)
       .where(eq(committeeMembership.personId, personId));
     expect(memberships?.n).toBe(1);
-    const [row] = await db().select().from(membership).where(eq(membership.personId, personId));
-    expect(row?.status).toBe("INACTIVE");
+    expect((await membershipOf(personId))?.status).toBe("INACTIVE");
     const entries = await db().select().from(auditLog).where(eq(auditLog.entityId, personId));
     const withContent = entries.filter(
       (entry) => entry.action !== "person.anonymized" && (entry.before || entry.after),
@@ -526,13 +475,11 @@ describe("salida, reactivación y anonimización", () => {
     expect(withContent).toHaveLength(0);
     expect(JSON.stringify(entries)).not.toContain("Derecho");
     // Idempotente.
-    await runCommand(SYSTEM_ACTOR, (ctx) => anonymizePerson(ctx, personId));
+    await anonymizePersonAs(SYSTEM_ACTOR, personId);
   });
 });
 
 describe("comités del término", () => {
-  beforeEach(truncateAll);
-
   it("exige entre 1 y 3 comités para activos, un General por comité y cierra lo que ya no figura", async () => {
     const termId = await seedTerm();
     // Veteranos: un nuevo no recibe cargo de mesa sin aval (ADR-060).

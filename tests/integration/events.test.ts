@@ -35,33 +35,32 @@ function localInput(date: Date): string {
   return local.toISOString().slice(0, 16);
 }
 
+const eventInput = (
+  slug: string,
+  name: string,
+  publicationStatus: "DRAFT" | "PUBLISHED",
+  sortOrder: number,
+) => ({
+  slug,
+  name,
+  summary: "",
+  description: "",
+  audience: "PUBLIC" as const,
+  publicationStatus,
+  sortOrder,
+});
+
 describe("eventos y ediciones", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("crea eventos y ediciones con organizadores, rechaza duplicados y fechas invertidas", async () => {
     const diasEafit = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createEvent(ctx, {
-        slug: "dias-eafit",
-        name: "Días EAFIT",
-        summary: "",
-        description: "",
-        audience: "PUBLIC",
-        publicationStatus: "PUBLISHED",
-        sortOrder: 1,
-      }),
+      createEvent(ctx, eventInput("dias-eafit", "Días EAFIT", "PUBLISHED", 1)),
     );
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
-        createEvent(ctx, {
-          slug: "dias-eafit",
-          name: "Otro",
-          summary: "",
-          description: "",
-          audience: "PUBLIC",
-          publicationStatus: "DRAFT",
-          sortOrder: 0,
-        }),
+        createEvent(ctx, eventInput("dias-eafit", "Otro", "DRAFT", 0)),
       ),
     ).rejects.toBeInstanceOf(DomainError);
 
@@ -149,23 +148,8 @@ describe("eventos y ediciones", () => {
   });
 
   it("expone al portal solo lo publicado y encuentra el próximo encuentro", async () => {
-    const newEvent = (
-      slug: string,
-      name: string,
-      publicationStatus: "DRAFT" | "PUBLISHED",
-      sortOrder: number,
-    ) =>
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        createEvent(ctx, {
-          slug,
-          name,
-          summary: "",
-          description: "",
-          audience: "PUBLIC",
-          publicationStatus,
-          sortOrder,
-        }),
-      );
+    const newEvent = (...input: Parameters<typeof eventInput>) =>
+      runCommand(SYSTEM_ACTOR, (ctx) => createEvent(ctx, eventInput(...input)));
     const inventiva = await newEvent("inventiva", "Inventiva", "PUBLISHED", 2);
     const diasEafit = await newEvent("dias-eafit", "Días EAFIT", "PUBLISHED", 1);
     const draft = await newEvent("borrador", "Borrador", "DRAFT", 3);
@@ -220,15 +204,7 @@ describe("eventos y ediciones", () => {
     expect(ics.map((item) => item.slug)).toEqual(["pasada", "cercana", "inventiva-2026", "lejana"]);
 
     await runCommand(SYSTEM_ACTOR, (ctx) =>
-      updateEvent(ctx, diasEafit.id, {
-        slug: "dias-eafit",
-        name: "Días EAFIT",
-        summary: "",
-        description: "",
-        audience: "PUBLIC",
-        publicationStatus: "DRAFT",
-        sortOrder: 1,
-      }),
+      updateEvent(ctx, diasEafit.id, eventInput("dias-eafit", "Días EAFIT", "DRAFT", 1)),
     );
     // Un evento en borrador esconde todas sus ediciones.
     expect((await findNextPublicEdition())?.slug).toBe("inventiva-2026");

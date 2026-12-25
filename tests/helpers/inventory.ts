@@ -44,7 +44,7 @@ export async function inventoryWorld() {
   return { termId, vp, committeeId, director, delegate, cml, source, ref };
 }
 
-export async function seedCables(vp: string, total = 10) {
+export function seedCables(vp: string, total = 10) {
   return createItemAs(actor(vp), {
     name: "Cables sintéticos",
     mode: "QUANTITY",

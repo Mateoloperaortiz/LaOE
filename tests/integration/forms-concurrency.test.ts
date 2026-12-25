@@ -8,11 +8,11 @@ import { openForm } from "../helpers/forms";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// DT-148: un envío toma la fila del formulario con candado antes de contar las respuestas y de mirar
-// si ese correo ya respondió. Ningún índice único cubre el tope ni «una por correo»: el candado es la
-// única defensa. Estas pruebas mandan varios envíos a la vez. La de «una por correo» va con los dos
-// formularios: el que no crea persona, donde sin el candado entran las dos respuestas, y el que la
-// crea, donde lo que falla sin el candado es el `insert` repetido de la persona, sin traducir.
+// Un envío toma la fila del formulario con candado antes de contar las respuestas y de mirar si ese
+// correo ya respondió. Ningún índice único cubre el tope ni «una por correo»: el candado es la única
+// defensa. La prueba de «una por correo» va con los dos formularios: el que no crea persona, donde sin
+// el candado entran las dos respuestas, y el que la crea, donde lo que falla sin el candado es el
+// `insert` repetido de la persona, sin traducir.
 
 const fields = [{ key: "motivo", label: "¿Por qué?", type: "TEXTAREA", required: true }];
 

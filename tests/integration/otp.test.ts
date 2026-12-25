@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { count, desc, eq, sum } from "drizzle-orm";
+import { desc, eq, sum } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { getEnv } from "@/env";
@@ -45,12 +45,8 @@ import { db, truncateAll } from "./db";
 const CODE = process.env.OTP_FIXED_CODE ?? "123456";
 const sent: MailMessage[] = [];
 
-async function challengesFor(email: string) {
-  const [row] = await db()
-    .select({ n: count() })
-    .from(otpChallenge)
-    .where(eq(otpChallenge.email, email));
-  return row?.n ?? 0;
+function challengesFor(email: string) {
+  return db().$count(otpChallenge, eq(otpChallenge.email, email));
 }
 
 /** Lo que el correo lleva fallado: la suma de los intentos de sus retos. */
@@ -144,20 +140,20 @@ describe("requestOtp", () => {
       .from(message)
       .where(eq(message.personId, personId));
     expect(row?.subject).toBe(subject);
-    expect(row?.subject ?? "").not.toMatch(/\d{6}/);
+    expect(row?.subject).not.toMatch(/\d{6}/);
   });
 
   it("manda un documento HTML completo, con pie transaccional y cabeceras de correo automático", async () => {
     await seedAccount("forma@eafit.edu.co");
     await requestOtp({ email: "forma@eafit.edu.co", ip: "1.1.1.1" });
     const mail = sent[0];
-    expect(mail?.html ?? "").toContain("<!doctype html>");
-    expect(mail?.html ?? "").toContain(CODE);
+    expect(mail?.html).toContain("<!doctype html>");
+    expect(mail?.html).toContain(CODE);
     // El pie de campañas invita a darse de baja: en un transaccional lo clasifica como masivo.
-    expect(mail?.text ?? "").not.toContain(
+    expect(mail?.text).not.toContain(
       tList("T-208")[3].replace("{enlace de baja si aplica}", "").trim(),
     );
-    expect(mail?.text ?? "").toContain(tList("T-2092")[3]);
+    expect(mail?.text).toContain(tList("T-2092")[3]);
     expect(mail?.headers).toMatchObject({
       "Auto-Submitted": "auto-generated",
       "X-Auto-Response-Suppress": "All",
@@ -191,39 +187,27 @@ describe("requestOtp", () => {
 describe("verifyOtp y sesiones", () => {
   beforeEach(async () => {
     await truncateAll();
-    setMailTransportsForTests({
-      primary: {
-        name: "console",
-        async send() {
-          return { id: null };
-        },
-      },
-      overflow: null,
-    });
+    captureMail();
   });
 
   it("rechaza sin reto vivo, cuenta intentos y bloquea al quinto error", async () => {
     await seedAccount("v@eafit.edu.co");
-    const base = { email: "v@eafit.edu.co", ip: null, userAgent: null, remember: false };
-    expect(await verifyOtp({ ...base, code: CODE })).toMatchObject({
-      ok: false,
-      reason: "EXPIRED",
-    });
+    expect(await attempt("v@eafit.edu.co", CODE)).toMatchObject({ ok: false, reason: "EXPIRED" });
 
     await requestOtp({ email: "v@eafit.edu.co", ip: null });
-    for (let attempt = 1; attempt <= 4; attempt += 1) {
-      expect(await verifyOtp({ ...base, code: "000000" })).toEqual({
+    for (let failed = 1; failed <= 4; failed += 1) {
+      expect(await attempt("v@eafit.edu.co", WRONG)).toEqual({
         ok: false,
         reason: "INVALID",
-        attemptsLeft: 5 - attempt,
+        attemptsLeft: 5 - failed,
       });
     }
-    expect(await verifyOtp({ ...base, code: "000000" })).toEqual({
+    expect(await attempt("v@eafit.edu.co", WRONG)).toEqual({
       ok: false,
       reason: "LOCKED",
       attemptsLeft: 0,
     });
-    expect(await verifyOtp({ ...base, code: CODE })).toMatchObject({ ok: false, reason: "LOCKED" });
+    expect(await attempt("v@eafit.edu.co", CODE)).toMatchObject({ ok: false, reason: "LOCKED" });
   });
 
   it("un reto vencido no sirve", async () => {
@@ -233,18 +217,13 @@ describe("verifyOtp y sesiones", () => {
       .insert(otpChallenge)
       .values({
         email: "vencido@eafit.edu.co",
-        codeHash: hashCode(process.env.SESSION_SECRET ?? "", "vencido@eafit.edu.co", CODE),
+        codeHash: hashCode(getEnv().SESSION_SECRET, "vencido@eafit.edu.co", CODE),
         expiresAt: new Date(Date.now() - 1_000),
       });
-    expect(
-      await verifyOtp({
-        email: "vencido@eafit.edu.co",
-        code: CODE,
-        ip: null,
-        userAgent: null,
-        remember: false,
-      }),
-    ).toMatchObject({ ok: false, reason: "EXPIRED" });
+    expect(await attempt("vencido@eafit.edu.co", CODE)).toMatchObject({
+      ok: false,
+      reason: "EXPIRED",
+    });
   });
 
   it("con el código correcto consume el reto, abre la sesión y resuelve el actor con sus permisos", async () => {
@@ -281,21 +260,9 @@ describe("verifyOtp y sesiones", () => {
   it("cambiar el estado de la membresía deja el actor sin acceso y destruir sesiones las borra", async () => {
     const personId = await seedAccount("estado@eafit.edu.co");
     await requestOtp({ email: "estado@eafit.edu.co", ip: null });
-    const first = await verifyOtp({
-      email: "estado@eafit.edu.co",
-      code: CODE,
-      ip: null,
-      userAgent: null,
-      remember: false,
-    });
+    const first = await attempt("estado@eafit.edu.co", CODE);
     await requestOtp({ email: "estado@eafit.edu.co", ip: null });
-    const second = await verifyOtp({
-      email: "estado@eafit.edu.co",
-      code: CODE,
-      ip: null,
-      userAgent: null,
-      remember: false,
-    });
+    const second = await attempt("estado@eafit.edu.co", CODE);
     if (!first.ok || !second.ok) throw new Error("login");
     expect(await listSessionsFor(personId)).toHaveLength(2);
 
@@ -310,8 +277,7 @@ describe("verifyOtp y sesiones", () => {
     });
 
     expect(await destroySessionsFor(db(), personId, second.sessionId)).toBe(1);
-    const [remaining] = await db().select({ n: count() }).from(session);
-    expect(remaining?.n).toBe(1);
+    expect(await db().$count(session)).toBe(1);
     expect(await destroySessionsFor(db(), personId)).toBe(1);
   });
 });
@@ -354,8 +320,7 @@ describe("reto señuelo del ingreso por código (ADR-113)", () => {
       });
     }
     expect(sent).toHaveLength(0);
-    const [sessions] = await db().select({ n: count() }).from(session);
-    expect(sessions?.n).toBe(0);
+    expect(await db().$count(session)).toBe(0);
   });
 
   it("un correo de afuera gasta el mismo límite de solicitudes por correo", async () => {

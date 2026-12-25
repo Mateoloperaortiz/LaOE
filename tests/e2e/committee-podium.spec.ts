@@ -1,5 +1,5 @@
 import { mkdir } from "node:fs/promises";
-import { expect } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { adjustPointsAs } from "@/modules/participation";
@@ -93,6 +93,9 @@ async function seedRanking(scores: number[]) {
   return { current, committees };
 }
 
+const podiumStep = (podium: Locator, rank: number) =>
+  podium.getByRole("group", { name: t("T-2604", { n: rank }), exact: true });
+
 test("índice combinado del semestre, top diez, detalle por teclado y cambio de semestre", async ({
   page,
 }) => {
@@ -102,9 +105,9 @@ test("índice combinado del semestre, top diez, detalle por teclado y cambio de 
   await page.goto(`/app/gh-points?tablero=comites&semestre=${current.id}`);
   const podium = page.getByRole("region", { name: t("T-2600"), exact: true });
   await expect(podium.getByRole("button", { name: copyPattern("T-3556") })).toHaveCount(10);
-  const first = podium.getByRole("group", { name: t("T-2604", { n: 1 }), exact: true });
-  const second = podium.getByRole("group", { name: t("T-2604", { n: 2 }), exact: true });
-  const third = podium.getByRole("group", { name: t("T-2604", { n: 3 }), exact: true });
+  const first = podiumStep(podium, 1);
+  const second = podiumStep(podium, 2);
+  const third = podiumStep(podium, 3);
   await expect(first.getByRole("button")).toHaveAccessibleName(
     t("T-3556", { comité: "ALFA", puesto: 1, puntaje: "50,00" }),
   );
@@ -169,20 +172,18 @@ test("empates en el mismo escalón y un único grupo con nombres extensos", asyn
   const { committees } = await seedRanking([0.02, 0.02, 0.01, 0.001]);
   await page.goto("/app/gh-points?tablero=comites");
   const podium = page.getByRole("region", { name: t("T-2600"), exact: true });
-  const first = podium.getByRole("group", { name: t("T-2604", { n: 1 }), exact: true });
+  const first = podiumStep(podium, 1);
   await expect(first.getByRole("button")).toHaveCount(2);
   await expect(first).toContainText(t("T-2605"));
-  await expect(podium.getByRole("group", { name: t("T-2604", { n: 2 }), exact: true })).toHaveCount(
-    0,
-  );
-  await expect(
-    podium.getByRole("group", { name: t("T-2604", { n: 3 }), exact: true }),
-  ).toContainText("GAMMA");
+  await expect(podiumStep(podium, 2)).toHaveCount(0);
+  await expect(podiumStep(podium, 3)).toContainText("GAMMA");
   await getDb().update(committeeParticipation).set({ rate: 0, smoothedRate: 0, present: 0 });
+  const firstCommittee = committees[0];
+  if (!firstCommittee) throw new Error("falta comité histórico");
   await getDb()
     .update(committee)
     .set({ name: "Comité sintético de Ciencias, Diseño y Comunicación Interdisciplinaria" })
-    .where(eq(committee.id, committees[0]?.id ?? ""));
+    .where(eq(committee.id, firstCommittee.id));
   await page.reload();
   await page.setViewportSize({ width: 320, height: 900 });
   await expect(first.getByRole("button")).toHaveCount(4);
@@ -198,8 +199,6 @@ test("empates en el mismo escalón y un único grupo con nombres extensos", asyn
   }
   const historical = await seedTerm("1901-1");
   await getDb().update(term).set({ pointsClosedAt: new Date() }).where(eq(term.id, historical));
-  const firstCommittee = committees[0];
-  if (!firstCommittee) throw new Error("falta comité histórico");
   await seedTermStanding({
     termId: historical,
     topNew: [],
@@ -248,38 +247,38 @@ test("GH cambia el puesto con asistencia igual y el detalle es legible en ambos 
   const { current, committees } = await seedRanking([0.4, 0.4, 0.4]);
   await page.goto("/app/gh-points?tablero=comites");
   const podium = page.getByRole("region", { name: t("T-2600"), exact: true });
-  await expect(
-    podium.getByRole("group", { name: t("T-2604", { n: 1 }), exact: true }).getByRole("button"),
-  ).toHaveCount(3);
+  await expect(podiumStep(podium, 1).getByRole("button")).toHaveCount(3);
   for (const [index, points] of [30, 60].entries()) {
-    const member = committees[index];
-    if (!member) throw new Error("falta integrante del comité");
+    const seededCommittee = committees[index];
+    if (!seededCommittee) throw new Error("falta integrante del comité");
     await adjustPointsAs(
-      { personId: member.personId, ip: null },
-      { personId: member.personId, termId: current.id, points, reason: "Aporte GH sintético" },
+      { personId: seededCommittee.personId, ip: null },
+      {
+        personId: seededCommittee.personId,
+        termId: current.id,
+        points,
+        reason: "Aporte GH sintético",
+      },
     );
   }
   await page.reload();
-  await expect(
-    podium.getByRole("group", { name: t("T-2604", { n: 1 }), exact: true }).getByRole("button"),
-  ).toHaveAccessibleName(t("T-3556", { comité: "BETA", puesto: 1, puntaje: "100,00" }));
-  await expect(
-    podium.getByRole("group", { name: t("T-2604", { n: 2 }), exact: true }).getByRole("button"),
-  ).toHaveAccessibleName(t("T-3556", { comité: "ALFA", puesto: 2, puntaje: "75,00" }));
+  await expect(podiumStep(podium, 1).getByRole("button")).toHaveAccessibleName(
+    t("T-3556", { comité: "BETA", puesto: 1, puntaje: "100,00" }),
+  );
+  await expect(podiumStep(podium, 2).getByRole("button")).toHaveAccessibleName(
+    t("T-3556", { comité: "ALFA", puesto: 2, puntaje: "75,00" }),
+  );
   await page.evaluate(() => document.fonts.ready);
   const directory = process.env.PODIUM_REVIEW_DIR;
   if (directory) await mkdir(directory, { recursive: true });
-  for (const [width, theme, scale, name] of [
-    [1280, "light", "100%", "desktop-light"],
-    [1280, "dark", "100%", "desktop-dark"],
-    [360, "light", "100%", "mobile-light"],
-    [360, "dark", "100%", "mobile-dark"],
+  for (const [width, theme, name] of [
+    [1280, "light", "desktop-light"],
+    [1280, "dark", "desktop-dark"],
+    [360, "light", "mobile-light"],
+    [360, "dark", "mobile-dark"],
   ] as const) {
     await page.setViewportSize({ width, height: 1000 });
     await switchTheme(page, theme);
-    await page.evaluate((fontSize) => {
-      document.documentElement.style.fontSize = fontSize;
-    }, scale);
     await podium.scrollIntoViewIfNeeded();
     expect(await podium.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy();
     await expectNoViolations(page);

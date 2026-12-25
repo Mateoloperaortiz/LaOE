@@ -55,21 +55,17 @@ test.describe("el Athletic, Gestión Humana y quien asiste", () => {
       .getByLabel(optionsField, { exact: true })
       .fill("Gana la OE\nEmpate\nPierde la OE");
     await section.getByRole("button", { name: create, exact: true }).click();
-    const prediction = page
-      .getByRole("region", { name: matchTitle })
-      .getByRole("article", { name: "Resultado" });
+    const prediction = section.getByRole("article", { name: "Resultado" });
     await prediction.getByRole("button", { name: open, exact: true }).click();
-    await expect(
-      page.getByRole("region", { name: matchTitle }).getByRole("article", { name: "Resultado" }),
-    ).toContainText(tList("T-5148")[1]);
+    await expect(prediction).toContainText(tList("T-5148")[1]);
     await expectNoViolations(page);
 
     const [, , , , simple, , amount, predict, , , , , predicted] = tList("T-5150");
     await page.goto("/app/pronosticos");
-    const inMiOe = page.getByRole("region", { name: matchTitle });
-    await inMiOe.getByLabel(simple, { exact: true }).selectOption({ label: "Empate" });
-    await inMiOe.getByLabel(amount, { exact: true }).first().fill("5");
-    await inMiOe.getByRole("button", { name: predict, exact: true }).first().click();
+    const memberSection = page.getByRole("region", { name: matchTitle });
+    await memberSection.getByLabel(simple, { exact: true }).selectOption({ label: "Empate" });
+    await memberSection.getByLabel(amount, { exact: true }).first().fill("5");
+    await memberSection.getByRole("button", { name: predict, exact: true }).first().click();
     await expect(page.getByText(predicted, { exact: true })).toBeVisible();
     await expect(page.getByText(`${tList("T-5151")[0]} · 5`)).toBeVisible();
     await expectNoViolations(page);

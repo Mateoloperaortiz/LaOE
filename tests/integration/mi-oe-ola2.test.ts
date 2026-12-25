@@ -30,8 +30,8 @@ import {
 import { actor } from "../factories/actor";
 import { truncateAll } from "./db";
 
-// Mi OE en la ola 2: la encuesta que se abre por su id con la sesión (ADR-174), la trayectoria
-// verificable (ADR-171) y el empalme entre semestres (ADR-172).
+// Mi OE: la encuesta que se abre por su id con la sesión (ADR-174), la trayectoria verificable
+// (ADR-171) y el empalme entre semestres (ADR-172).
 
 beforeEach(truncateAll);
 afterAll(() => closeDb());
@@ -147,18 +147,17 @@ describe("la trayectoria verificable (ADR-171)", () => {
 });
 
 describe("el empalme entre semestres (ADR-172)", () => {
-  async function holder(email: string, roleCode: string) {
+  async function holder(email: string) {
     const termId = await seedTerm();
     const personId = await seedMember(email);
     const committeeId = await seedCommittee("empalme-comite", "Comité del empalme");
     const membershipId = await seedCommitteeMembership(personId, committeeId, termId);
-    await seedCommitteeRole(membershipId, roleCode);
-    return { personId, committeeId };
+    await seedCommitteeRole(membershipId, "GESTION_HUMANA");
+    return { personId, ref: { committeeId, roleCode: "GESTION_HUMANA" } };
   }
 
   it("quien tiene el cargo escribe, verifica y, si vuelve a editar, queda sin verificar", async () => {
-    const { personId, committeeId } = await holder("empalme@eafit.edu.co", "GESTION_HUMANA");
-    const ref = { committeeId, roleCode: "GESTION_HUMANA" };
+    const { personId, ref } = await holder("empalme@eafit.edu.co");
 
     await saveHandoverAs(actor(personId), { ...ref, body: "Contactos y pendientes." });
     await verifyHandoverAs(actor(personId), ref);
@@ -173,11 +172,11 @@ describe("el empalme entre semestres (ADR-172)", () => {
   });
 
   it("quien no tiene el cargo no lo edita", async () => {
-    const { committeeId } = await holder("empalme.titular@eafit.edu.co", "GESTION_HUMANA");
+    const { ref } = await holder("empalme.titular@eafit.edu.co");
     const other = await seedMember("empalme.otra@eafit.edu.co");
 
-    await expect(
-      saveHandoverAs(actor(other), { committeeId, roleCode: "GESTION_HUMANA", body: "Intento" }),
-    ).rejects.toBeInstanceOf(DomainError);
+    await expect(saveHandoverAs(actor(other), { ...ref, body: "Intento" })).rejects.toBeInstanceOf(
+      DomainError,
+    );
   });
 });

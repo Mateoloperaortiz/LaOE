@@ -21,6 +21,7 @@ import type { MailMessage } from "@/shared/adapters/mail";
 import { t, tList } from "@/shared/copy";
 import { logger } from "@/shared/log";
 import {
+  leaveUntilSoon,
   seedCommittee,
   seedCommitteeMembership,
   seedMember,
@@ -39,8 +40,7 @@ import { truncateAll } from "./db";
 
 const admin = { personId: null, ip: null };
 const DEVICE = fcmEndpoint("reintento");
-// Regreso previsto dentro de la ventana de una licencia (ADR-060): en dos meses.
-const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
+const until = leaveUntilSoon(60);
 const leaveKind = tList("T-894")[0];
 
 const mails: MailMessage[] = [];
@@ -62,6 +62,15 @@ async function activeMember(email: string) {
   const committeeId = await seedCommittee("a3", "A3");
   await seedCommitteeMembership(personId, committeeId, termId);
   return { personId, actor: { personId, ip: null } };
+}
+
+/** Una persona recién admitida: su bienvenida queda pedida en el outbox. */
+async function admitApplicant(email: string, name: { firstName?: string } = {}): Promise<string> {
+  const termId = await seedTerm();
+  const committeeId = await seedCommittee("a3", "A3");
+  const personId = await seedPerson(email, { stage: "APPLICANT", ...name });
+  await admitPersonAs(admin, personId, { termId, committeeIds: [committeeId] });
+  return personId;
 }
 
 describe("correos de un evento que el poller reintenta", () => {
@@ -93,13 +102,7 @@ describe("correos de un evento que el poller reintenta", () => {
   });
 
   it("la bienvenida llega una sola vez aunque falle otro handler del evento y el poller lo reintente", async () => {
-    const termId = await seedTerm();
-    const committeeId = await seedCommittee("a3", "A3");
-    const personId = await seedPerson("nueva@eafit.edu.co", {
-      stage: "APPLICANT",
-      firstName: "Nora",
-    });
-    await admitPersonAs(admin, personId, { termId, committeeIds: [committeeId] });
+    const personId = await admitApplicant("nueva@eafit.edu.co", { firstName: "Nora" });
 
     neighbour.failures = 1;
     await drainOutbox({ expectFailures: [personAdmitted] });
@@ -215,8 +218,8 @@ describe("correos de un evento que el poller reintenta", () => {
     expect(await sentTo(personId, "PUSH")).toEqual([]);
   });
 
-  // ADR-144 resuelve DT-183 solo para push: el rechazo transitorio provoca su propio reintento y
-  // actualiza la misma fila. La decisión abierta 15 sigue pendiente para el correo transaccional.
+  // Un push rechazado transitoriamente provoca su propio reintento y actualiza la misma fila (ADR-144).
+  // El correo transaccional no: lo fija la prueba de la bienvenida rechazada.
   it("un aviso del enlace que el servicio de push rechazó transitoriamente se entrega al reintentar el evento", async () => {
     const { personId } = await activeMember("rechazo@eafit.edu.co");
     await subscribeDevice(personId, DEVICE);
@@ -289,10 +292,7 @@ describe("correos de un evento que el poller reintenta", () => {
   });
 
   it("mientras la decisión 15 siga abierta, una bienvenida que el proveedor rechazó queda fallida y el reintento del evento no la vuelve a intentar", async () => {
-    const termId = await seedTerm();
-    const committeeId = await seedCommittee("a3", "A3");
-    const personId = await seedPerson("rechazada@eafit.edu.co", { stage: "APPLICANT" });
-    await admitPersonAs(admin, personId, { termId, committeeIds: [committeeId] });
+    const personId = await admitApplicant("rechazada@eafit.edu.co");
 
     providerDown = true;
     neighbour.failures = 1;
@@ -308,19 +308,13 @@ describe("correos de un evento que el poller reintenta", () => {
     expect(emails[0]).toMatchObject({ status: "FAILED", provider: "resend" });
   });
 
-  // La clave de idempotencia del proveedor. De este lado el envío sigue siendo «al menos una vez»
-  // (decisiones abiertas 13 y 15): lo que cambia es que el reenvío lleva la misma clave.
+  // De este lado el envío es «al menos una vez»: el reenvío lleva la misma clave de idempotencia para que
+  // el proveedor no entregue dos veces.
   describe("la clave con la que el correo llega al proveedor", () => {
     const host = () => new URL(getEnv().APP_URL).host;
 
     it("el correo que el proveedor aceptó y cuyo registro no se guardó vuelve a salir con la misma clave: el entorno, el evento con su texto y la persona", async () => {
-      const termId = await seedTerm();
-      const committeeId = await seedCommittee("a3", "A3");
-      const personId = await seedPerson("sin.registro@eafit.edu.co", {
-        stage: "APPLICANT",
-        firstName: "Nora",
-      });
-      await admitPersonAs(admin, personId, { termId, committeeIds: [committeeId] });
+      const personId = await admitApplicant("sin.registro@eafit.edu.co", { firstName: "Nora" });
 
       // El proveedor acepta el correo y el evento queda para reintento. El registro se borra a mano: es
       // el estado que deja un proceso que muere entre la respuesta del proveedor y el `message`.

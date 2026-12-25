@@ -9,12 +9,11 @@ import { holdTransaction, whileHeld } from "../helpers/locks";
 import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (b), ADR-122: la consola de una ocasión decide las asistencias de esa ocasión. El
-// comando recibe la ocasión de la página y la compara con la asistencia que toma: la de otra
-// ocasión responde como una que no existe (T-032) y no deja fila, puntos, auditoría ni evento. El
-// lote («Aprobar todos») recibe la misma ocasión: una sola asistencia ajena en la lista lo tumba
-// entero. Y ninguno de los dos toma nada de la otra ocasión: responde sin esperar a quien la
-// retiene.
+// La consola de una ocasión decide las asistencias de esa ocasión (ADR-122). El comando recibe la
+// ocasión de la página y la compara con la asistencia que toma: la de otra ocasión responde como una
+// que no existe (T-032) y no deja fila, puntos, auditoría ni evento. El lote («Aprobar todos») recibe
+// la misma ocasión: una sola asistencia ajena en la lista lo tumba entero. Y ninguno de los dos toma
+// nada de la otra ocasión: responde sin esperar a quien la retiene.
 
 const POINTS = 10;
 

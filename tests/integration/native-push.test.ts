@@ -36,17 +36,18 @@ describe("push de la instalación iOS o Android", () => {
     const member = await seedMember("instalacion@example.org");
     const first = await device(member);
     const second = await device(member);
+    const rotated = { ...ios, token: "ab".repeat(32) };
     await registerNativeDeviceAs(first, ios);
-    await registerNativeDeviceAs(first, { ...ios, token: "ab".repeat(32) });
+    await registerNativeDeviceAs(first, rotated);
     expect(await listSubscriptionsFor(member)).toHaveLength(1);
     const outsider = await device(await seedMember("otra@example.org"));
-    await expect(
-      registerNativeDeviceAs(outsider, { ...ios, token: "ab".repeat(32) }),
-    ).rejects.toBeInstanceOf(SubscriptionTakenError);
-    await registerNativeDeviceAs(second, { ...ios, token: "ab".repeat(32) });
+    await expect(registerNativeDeviceAs(outsider, rotated)).rejects.toBeInstanceOf(
+      SubscriptionTakenError,
+    );
+    await registerNativeDeviceAs(second, rotated);
     expect(await hasNativeDevice(member, first.sessionId)).toBe(false);
     expect(await hasNativeDevice(member, second.sessionId)).toBe(true);
-    await removeNativeDeviceAs(first, { ...ios, token: "ab".repeat(32) });
+    await removeNativeDeviceAs(first, rotated);
     await signOut(first.token, { pushEndpoint: null, ip: null });
     expect(await hasNativeDevice(member, second.sessionId)).toBe(true);
     await signOut(second.token, { pushEndpoint: null, ip: null });

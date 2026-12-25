@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { getDb } from "@/db/client";
@@ -12,9 +12,9 @@ import { deferred } from "../helpers/locks";
 import {
   SAMPLE_LONG_ARTICLE_TITLE,
   sampleArticlesJson,
-  sampleNormativaPdf,
-  sampleNormativaV2Json,
-  sampleNormativaV2Pdf,
+  sampleDocumentPdf,
+  sampleDocumentV2Json,
+  sampleDocumentV2Pdf,
 } from "../helpers/pdf";
 import { expectNoViolations } from "./axe";
 import { failConfirmations, rejectBucketUploads } from "./bucket-helper";
@@ -29,6 +29,30 @@ import { openAs } from "./sessions";
 // Cada lector prepara su versión después de restaurar la base; no depende de las cargas por UI.
 const title = "e2e-estatutos-prueba";
 const titleV2 = "e2e-estatutos-completos-de-la-organización-de-prueba";
+
+const [titleField, kindField, versionField, audienceField, fileField] = tList("T-494");
+
+const selectedFilename = (field: Locator) =>
+  field.evaluate((input: HTMLInputElement) => input.files?.[0]?.name);
+
+/** Sube un documento para miembros desde el panel y espera a que abra su ficha. */
+async function uploadDocument(page: Page, name: string, filename: string, buffer: Buffer) {
+  await page.getByRole("link", { name: t("T-1460"), exact: true }).click();
+  const panel = page.getByRole("dialog");
+  await panel.getByLabel(titleField).fill(name);
+  await panel.getByLabel(kindField).selectOption("ESTATUTOS");
+  await panel.getByLabel(versionField).fill("2026-05-08");
+  await panel.getByLabel(audienceField).selectOption("MEMBERS");
+  const confirmed = page.waitForResponse(
+    (response) => response.url().includes("/api/documentos/confirm") && response.status() === 201,
+  );
+  await panel
+    .getByLabel(fileField)
+    .setInputFiles({ name: filename, mimeType: "application/pdf", buffer });
+  await panel.getByRole("button", { name: t("T-1460"), exact: true }).click();
+  await confirmed;
+  await expect(page).toHaveURL(/\/admin\/documentos\/[a-z0-9]+\?subido=1$/);
+}
 
 async function adminOnboarding() {
   return getDb()
@@ -55,33 +79,29 @@ test.describe("como admin", () => {
     await page.goto("/admin/documentos?q=conservar");
     await page.getByRole("link", { name: t("T-1460"), exact: true }).click();
     const panel = page.getByRole("dialog");
-    await panel.getByLabel(tList("T-494")[4]).setInputFiles({
+    await panel.getByLabel(fileField).setInputFiles({
       name: "conservar.pdf",
       mimeType: "application/pdf",
-      buffer: sampleNormativaPdf(),
+      buffer: sampleDocumentPdf(),
     });
     expect(attempts).toBe(0);
-    await panel.getByLabel(tList("T-494")[0]).fill("e2e-Conservar documento");
-    await panel.getByLabel(tList("T-494")[2]).fill("2026-09-08");
-    await panel.getByLabel(tList("T-494")[3]).selectOption("PUBLIC");
+    await panel.getByLabel(titleField).fill("e2e-Conservar documento");
+    await panel.getByLabel(versionField).fill("2026-09-08");
+    await panel.getByLabel(audienceField).selectOption("PUBLIC");
     const submit = panel.getByRole("button", { name: t("T-1460"), exact: true });
     try {
       await submit.click();
-      await expect(panel.getByLabel(tList("T-494")[0])).toBeDisabled();
-      await expect(panel.getByLabel(tList("T-494")[3])).toBeDisabled();
+      await expect(panel.getByLabel(titleField)).toBeDisabled();
+      await expect(panel.getByLabel(audienceField)).toBeDisabled();
       await expect(submit).toBeDisabled();
     } finally {
       firstResponse.resolve();
     }
     await expect(panel.getByRole("alert")).toHaveText("Subida de prueba interrumpida.");
-    await expect(panel.getByLabel(tList("T-494")[0])).toHaveValue("e2e-Conservar documento");
-    await expect(panel.getByLabel(tList("T-494")[2])).toHaveValue("2026-09-08");
-    await expect(panel.getByLabel(tList("T-494")[3])).toHaveValue("PUBLIC");
-    expect(
-      await panel
-        .getByLabel(tList("T-494")[4])
-        .evaluate((input: HTMLInputElement) => input.files?.[0]?.name),
-    ).toBe("conservar.pdf");
+    await expect(panel.getByLabel(titleField)).toHaveValue("e2e-Conservar documento");
+    await expect(panel.getByLabel(versionField)).toHaveValue("2026-09-08");
+    await expect(panel.getByLabel(audienceField)).toHaveValue("PUBLIC");
+    expect(await selectedFilename(panel.getByLabel(fileField))).toBe("conservar.pdf");
     await submit.click();
     await expect.poll(() => attempts).toBe(2);
     await expect(panel.getByRole("alert")).toBeVisible();
@@ -100,10 +120,10 @@ test.describe("como admin", () => {
     await page.goto("/admin/documentos");
     await page.getByRole("link", { name: t("T-1460"), exact: true }).click();
     const panel = page.getByRole("dialog");
-    const file = panel.getByLabel(tList("T-494")[4]);
+    const file = panel.getByLabel(fileField);
     const submit = panel.getByRole("button", { name: t("T-1460"), exact: true });
-    await panel.getByLabel(tList("T-494")[0]).fill("e2e-Documento rechazado");
-    await panel.getByLabel(tList("T-494")[2]).fill("2026-09-08");
+    await panel.getByLabel(titleField).fill("e2e-Documento rechazado");
+    await panel.getByLabel(versionField).fill("2026-09-08");
     await submit.click();
     await expect(panel.getByRole("alert")).toHaveText(t("T-1466"));
     await file.setInputFiles({
@@ -122,7 +142,7 @@ test.describe("como admin", () => {
     await submit.click();
     await expect(panel.getByRole("alert")).toHaveText(t("T-519"));
     // La versión en blanco se revisa antes que el archivo.
-    await panel.getByLabel(tList("T-494")[2]).fill("   ");
+    await panel.getByLabel(versionField).fill("   ");
     await submit.click();
     await expect(panel.getByRole("alert")).toHaveText(t("T-1464"));
     expect(presigns).toBe(0);
@@ -139,23 +159,19 @@ test.describe("como admin", () => {
     await page.goto("/admin/documentos");
     await page.getByRole("link", { name: t("T-1460"), exact: true }).click();
     const panel = page.getByRole("dialog");
-    await panel.getByLabel(tList("T-494")[0]).fill("e2e-Documento rechazado");
-    await panel.getByLabel(tList("T-494")[2]).fill("2026-09-08");
-    await panel.getByLabel(tList("T-494")[4]).setInputFiles({
+    await panel.getByLabel(titleField).fill("e2e-Documento rechazado");
+    await panel.getByLabel(versionField).fill("2026-09-08");
+    await panel.getByLabel(fileField).setInputFiles({
       name: "e2e-rechazado.pdf",
       mimeType: "application/pdf",
-      buffer: sampleNormativaPdf(),
+      buffer: sampleDocumentPdf(),
     });
     await panel.getByRole("button", { name: t("T-1460"), exact: true }).click();
     await expect(panel.getByRole("alert")).toHaveText(t("T-518"));
     expect(bucket.uploads).toBe(1);
     expect(confirmations).toBe(0);
-    await expect(panel.getByLabel(tList("T-494")[0])).toHaveValue("e2e-Documento rechazado");
-    expect(
-      await panel
-        .getByLabel(tList("T-494")[4])
-        .evaluate((input: HTMLInputElement) => input.files?.[0]?.name),
-    ).toBe("e2e-rechazado.pdf");
+    await expect(panel.getByLabel(titleField)).toHaveValue("e2e-Documento rechazado");
+    expect(await selectedFilename(panel.getByLabel(fileField))).toBe("e2e-rechazado.pdf");
   });
 
   test("si la confirmación del PDF falla se muestra lo que dijo el servidor y, si no dijo nada, el texto de siempre", async ({
@@ -169,12 +185,12 @@ test.describe("como admin", () => {
     await page.goto("/admin/documentos");
     await page.getByRole("link", { name: t("T-1460"), exact: true }).click();
     const panel = page.getByRole("dialog");
-    await panel.getByLabel(tList("T-494")[0]).fill("e2e-Documento sin confirmar");
-    await panel.getByLabel(tList("T-494")[2]).fill("2026-09-08");
-    await panel.getByLabel(tList("T-494")[4]).setInputFiles({
+    await panel.getByLabel(titleField).fill("e2e-Documento sin confirmar");
+    await panel.getByLabel(versionField).fill("2026-09-08");
+    await panel.getByLabel(fileField).setInputFiles({
       name: "e2e-sin-confirmar.pdf",
       mimeType: "application/pdf",
-      buffer: sampleNormativaPdf(),
+      buffer: sampleDocumentPdf(),
     });
     const submit = panel.getByRole("button", { name: t("T-1460"), exact: true });
     await submit.click();
@@ -189,25 +205,7 @@ test.describe("como admin", () => {
     await page.goto("/admin/documentos");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(tList("T-425")[0]);
     await expectNoViolations(page);
-    await page.getByRole("link", { name: t("T-1460"), exact: true }).click();
-    await page.getByRole("dialog").getByLabel(tList("T-494")[0]).fill(title);
-    await page.getByRole("dialog").getByLabel(tList("T-494")[1]).selectOption("ESTATUTOS");
-    await page.getByRole("dialog").getByLabel(tList("T-494")[2]).fill("2026-05-08");
-    await page.getByRole("dialog").getByLabel(tList("T-494")[3]).selectOption("MEMBERS");
-    const confirmed = page.waitForResponse(
-      (response) => response.url().includes("/api/documentos/confirm") && response.status() === 201,
-    );
-    await page.getByRole("dialog").getByLabel(tList("T-494")[4]).setInputFiles({
-      name: "estatutos-prueba.pdf",
-      mimeType: "application/pdf",
-      buffer: sampleNormativaPdf(),
-    });
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: t("T-1460"), exact: true })
-      .click();
-    await confirmed;
-    await expect(page).toHaveURL(/\/admin\/documentos\/[a-z0-9]+\?subido=1$/);
+    await uploadDocument(page, title, "estatutos-prueba.pdf", sampleDocumentPdf());
     await expect(page.getByText(t("T-1292"))).toBeVisible();
     const row = page.getByRole("region", { name: t("T-1467") });
     await expect(row).toBeVisible();
@@ -230,11 +228,7 @@ test.describe("como admin", () => {
     });
     await row.locator('button[type="submit"]', { hasText: t("T-1291") }).click();
     await expect(page).toHaveURL((url) => Boolean(url.searchParams.get("error")?.includes("JSON")));
-    expect(
-      await row
-        .getByLabel(t("T-1291"))
-        .evaluate((input: HTMLInputElement) => input.files?.[0]?.name),
-    ).toBe("contenido-invalido.json");
+    expect(await selectedFilename(row.getByLabel(t("T-1291")))).toBe("contenido-invalido.json");
 
     await row.getByLabel(t("T-1291")).setInputFiles({
       name: "estatutos.json",
@@ -245,13 +239,8 @@ test.describe("como admin", () => {
     await row.locator('button[type="submit"]', { hasText: t("T-1291") }).click();
     await expect(page.getByText(t("T-1290", { n: 3 }))).toBeVisible();
 
-    const loadedRow = page.getByRole("region", { name: t("T-1467") });
-    await loadedRow.getByRole("button", { name: t("T-342"), exact: true }).click();
-    await expect(
-      page
-        .getByRole("region", { name: t("T-1467") })
-        .getByRole("button", { name: t("T-343"), exact: true }),
-    ).toBeVisible();
+    await row.getByRole("button", { name: t("T-342"), exact: true }).click();
+    await expect(row.getByRole("button", { name: t("T-343"), exact: true })).toBeVisible();
   });
 
   test("revisa un borrador v2 con secciones, tabla e imagen privada sin marcar el onboarding", async ({
@@ -293,31 +282,13 @@ test.describe("como admin", () => {
     await processMedia(assetId);
 
     await page.goto("/admin/documentos");
-    await page.getByRole("link", { name: t("T-1460"), exact: true }).click();
-    await page.getByRole("dialog").getByLabel(tList("T-494")[0]).fill(titleV2);
-    await page.getByRole("dialog").getByLabel(tList("T-494")[1]).selectOption("ESTATUTOS");
-    await page.getByRole("dialog").getByLabel(tList("T-494")[2]).fill("2026-05-08");
-    await page.getByRole("dialog").getByLabel(tList("T-494")[3]).selectOption("MEMBERS");
-    const confirmed = page.waitForResponse(
-      (response) => response.url().includes("/api/documentos/confirm") && response.status() === 201,
-    );
-    await page.getByRole("dialog").getByLabel(tList("T-494")[4]).setInputFiles({
-      name: "estatutos-v2-prueba.pdf",
-      mimeType: "application/pdf",
-      buffer: sampleNormativaV2Pdf(),
-    });
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: t("T-1460"), exact: true })
-      .click();
-    await confirmed;
-    await expect(page).toHaveURL(/\/admin\/documentos\/[a-z0-9]+\?subido=1$/);
+    await uploadDocument(page, titleV2, "estatutos-v2-prueba.pdf", sampleDocumentV2Pdf());
     const row = page.getByRole("region", { name: t("T-1467") });
     const id = new URL(page.url()).pathname.split("/").at(-1) ?? "";
     await row.getByLabel(t("T-1291")).setInputFiles({
       name: "estatutos-v2.json",
       mimeType: "application/json",
-      buffer: Buffer.from(sampleNormativaV2Json(assetId)),
+      buffer: Buffer.from(sampleDocumentV2Json(assetId)),
     });
     await row.locator('button[type="submit"]', { hasText: t("T-1291") }).click();
     await expect(page.getByText(t("T-1290", { n: 5 }))).toBeVisible();

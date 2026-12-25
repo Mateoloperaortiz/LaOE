@@ -14,7 +14,7 @@ import { memberIds } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json", viewport: { width: 390, height: 844 } });
 
-const [titleField] = tList("T-4909");
+const [fieldModeTitle] = tList("T-4909");
 const [, scan] = tList("T-4910");
 const [excusesTitle, approveExcuse] = tList("T-4912");
 const [approve] = tList("T-592");
@@ -30,7 +30,7 @@ test("la ocasión de hoy lleva al modo anfitrión, donde se aprueba lo pendiente
   await seedCheckIn(seeded.id, memberId, "PENDING");
 
   await page.goto("/admin/campo");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleField);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(fieldModeTitle);
   const card = page.locator(".admin-campo-tarjeta").filter({ hasText: "e2e-Campo ocasión de hoy" });
   await expect(card).toContainText(t("T-4911", { n: 0, p: 1 }));
   await expectNoViolations(page);
@@ -87,7 +87,7 @@ test("la Mesa ofrece el modo de campo en el celular y el menú lo lleva", async 
   await expect(page.getByRole("link", { name: t("T-4916"), exact: true })).toBeVisible();
   await page.getByRole("button", { name: t("T-1402") }).click();
   await expect(
-    page.getByRole("dialog").getByRole("link", { name: titleField, exact: true }),
+    page.getByRole("dialog").getByRole("link", { name: fieldModeTitle, exact: true }),
   ).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByRole("link", { name: t("T-4916"), exact: true })).toBeHidden();

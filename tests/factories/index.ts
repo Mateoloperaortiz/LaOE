@@ -197,13 +197,10 @@ interface MembershipExit {
 
 /**
  * La membresía de varias personas en una sola escritura, con el mismo término de ingreso y el mismo
- * estado; devuelve sus ids en el orden pedido. Una inactiva es la fila que deja una baja
- * (`endMembership`; `tests/integration/factory-parity.test.ts`): su fecha y su motivo de salida
- * (`endReason`), el último semestre (`lastTermId`) y la época del carné subida a 1 (`walletEpoch`).
- * El motivo, el último semestre y la fecha van en `exit` y son solo de una inactiva: con otro estado
- * la función lanza en vez de ignorarlos. A la persona no la toca: la baja la deja egresada, y eso lo siembra
- * quien llama con `seedPerson(correo, { stage: "ALUMNI" })`. Si alguna no lo es, la función lanza
- * antes de escribir: una inactiva sobre una persona de miembro es un estado que ninguna baja deja.
+ * estado; devuelve sus ids en el orden pedido. Una inactiva queda como la deja `endMembership`
+ * (`tests/integration/factory-parity.test.ts`), con lo que diga `exit`; con otro estado, `exit` hace
+ * lanzar a la función. La baja también deja egresada a la persona, y eso lo siembra antes quien llama
+ * con `seedPerson(correo, { stage: "ALUMNI" })`: si falta, la función lanza sin escribir.
  */
 export async function seedMemberships(
   personIds: string[],
@@ -554,8 +551,7 @@ export async function seedSentEmails(
   },
 ): Promise<void> {
   if (amount === 0) return;
-  // Lotes acotados también para historiales que superan el tope del exporte: PostgreSQL limita
-  // los parámetros de una sentencia, no el tamaño del historial que puede preparar la fábrica.
+  // Por lotes, porque PostgreSQL limita los parámetros de una sentencia.
   for (let offset = 0; offset < amount; offset += 1000) {
     await db()
       .insert(message)
@@ -807,7 +803,7 @@ export async function seedWorkGroup(
     })
     .returning({ id: workGroup.id });
   if (!row) throw new Error("seed work group");
-  if (overrides.evaluatorIds && overrides.evaluatorIds.length > 0) {
+  if (overrides.evaluatorIds?.length) {
     await db()
       .insert(workGroupEvaluator)
       .values(overrides.evaluatorIds.map((personId) => ({ groupId: row.id, personId })));
@@ -836,7 +832,7 @@ export async function seedWorkGroupMembership(
   return row.id;
 }
 
-// Fase 5 (ADR-037): formularios, organizaciones, pipelines, solicitudes y convocatorias.
+// Formularios, organizaciones, pipelines, solicitudes y convocatorias (ADR-037).
 
 type FormOverrides = Partial<{
   title: string;

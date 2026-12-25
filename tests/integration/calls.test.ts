@@ -88,8 +88,7 @@ describe("convocatorias internas", () => {
     );
     expect(results.filter((row) => row.status === "ACCEPTED")).toHaveLength(3);
     expect(results.filter((row) => row.status === "WAITLISTED")).toHaveLength(5);
-    const call = await getCall(callId);
-    expect(call).toMatchObject({ entries: 8, accepted: 3 });
+    expect(await getCall(callId)).toMatchObject({ entries: 8, accepted: 3 });
     // Promover desde la lista de espera sin cupo se rechaza; rechazar a un aceptado libera el cupo.
     const entries = await listCallEntries(callId);
     const waiting = entries.find((entry) => entry.status === "WAITLISTED");
@@ -142,26 +141,15 @@ describe("convocatorias internas", () => {
       .from(interaction)
       .where(eq(interaction.personId, personId));
     const summaries = timeline.map((item) => item.summary);
-    expect(
-      summaries.some((text) =>
-        text.startsWith(
-          fillCopy(tList("T-1046")[8], {
-            convocatoria: "Convocatoria de prueba",
-            estado: tList("T-899")[0].toLowerCase(),
-          }),
-        ),
-      ),
-    ).toBe(true);
-    expect(
-      summaries.some((text) =>
-        text.startsWith(
-          fillCopy(tList("T-1046")[8], {
-            convocatoria: "Convocatoria de prueba",
-            estado: tList("T-899")[1].toLowerCase(),
-          }),
-        ),
-      ),
-    ).toBe(true);
+    const hasEntryNoted = (status: string) => {
+      const start = fillCopy(tList("T-1046")[8], {
+        convocatoria: "Convocatoria de prueba",
+        estado: status.toLowerCase(),
+      });
+      return summaries.some((text) => text.startsWith(start));
+    };
+    expect(hasEntryNoted(tList("T-899")[0])).toBe(true);
+    expect(hasEntryNoted(tList("T-899")[1])).toBe(true);
   });
 
   it("decidir exige que la inscripción sea de la convocatoria operada", async () => {

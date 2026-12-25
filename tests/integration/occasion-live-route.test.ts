@@ -22,7 +22,7 @@ import { truncateAll } from "./db";
 
 // El sondeo de la consola en vivo (ADR-035): la ruta que la consola pide cada 4 segundos, con el
 // dominio de verdad contra Postgres. Solo se simula quién tiene sesión, que la ruta lee de las
-// cookies de la solicitud. Lo que responde se fija primero, y después cuánto lee para responderlo.
+// cookies de la solicitud.
 
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
@@ -176,7 +176,7 @@ describe("sondeo de la consola en vivo: cuánto lee la ruta (DT-308)", () => {
     expect(
       queries.map((query) => query.text).filter((text) => text.includes('from "occasion"')),
     ).toHaveLength(1);
-    // La ocasión, los conteos por estado, los últimos registros y sus personas. Eran 5.
+    // La ocasión, los conteos por estado, los últimos registros y sus personas.
     expect(queries.length).toBeLessThanOrEqual(4);
   });
 

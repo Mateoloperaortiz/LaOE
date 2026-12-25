@@ -50,11 +50,16 @@ function stubMail(name: MailProvider, accept: MailAccept | null = null): void {
   setMailTransportsForTests({ primary: mailInto([], accept, name), overflow: null });
 }
 
-const rejecting =
-  (error: QuotaExceededError): MailAccept =>
-  () => {
-    throw error;
-  };
+/** Resend rechaza todo correo porque se acabó el cupo del día o el del mes. */
+function exhaustQuota(reason: "DAILY" | "MONTHLY"): void {
+  const message =
+    reason === "DAILY"
+      ? "daily_quota_exceeded: se acabó el cupo de hoy"
+      : "monthly_quota_exceeded: se acabó el mes";
+  stubMail("resend", () => {
+    throw new QuotaExceededError(message, reason);
+  });
+}
 
 /** Una campaña a todas las personas de la prueba, programada para `NIGHT`; `suffix` distingue una segunda. */
 async function seedCampaign(suffix = ""): Promise<string> {
@@ -159,10 +164,7 @@ describe("el cupo de correo que ve un ADMIN (ADR-116 regla 20)", () => {
   it("muestra el corte vigente con su causa, y deja de mostrarlo cuando termina o cuando lo levantan", async () => {
     const [{ id: ana }] = await seedRecipients(2);
     await seedCampaign();
-    stubMail(
-      "resend",
-      rejecting(new QuotaExceededError("daily_quota_exceeded: se acabó el cupo de hoy", "DAILY")),
-    );
+    exhaustQuota("DAILY");
     await runCampaignTick(NIGHT);
 
     expect((await getCampaignQuotaStatus(after(1))).cut).toEqual({
@@ -180,10 +182,7 @@ describe("el cupo de correo que ve un ADMIN (ADR-116 regla 20)", () => {
   it("no muestra el corte de otro proveedor, ni lo levanta: si las campañas pasan a otro transporte, el de Resend no es el suyo", async () => {
     const [{ id: ana }] = await seedRecipients(2);
     await seedCampaign();
-    stubMail(
-      "resend",
-      rejecting(new QuotaExceededError("daily_quota_exceeded: se acabó el cupo de hoy", "DAILY")),
-    );
+    exhaustQuota("DAILY");
     await runCampaignTick(NIGHT);
     const stored = {
       provider: "resend",
@@ -273,10 +272,9 @@ describe("cambiar el margen para lo transaccional (ADR-116 regla 20)", () => {
     ).toBe(true);
 
     expect(await getConfig(RESERVE_KEY)).toBeNull();
-    const reserve = Math.ceil(DAILY_LIMIT / 3);
     expect(await getCampaignQuotaStatus(NIGHT)).toMatchObject({
       reserveSetting: null,
-      daily: { reserve, ceiling: DAILY_LIMIT - reserve },
+      daily: { reserve: DEFAULT_RESERVE, ceiling: DEFAULT_CEILING },
     });
     expect(await reserveAudits()).toHaveLength(2);
     expect(await reserveAudits()).toContainEqual({
@@ -395,10 +393,7 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
   it("con un corte vigente, espera hasta su final y dice la causa, también si además no hay lugar", async () => {
     const [{ id: ana }] = await seedRecipients(3);
     const id = await seedCampaign();
-    stubMail(
-      "resend",
-      rejecting(new QuotaExceededError("monthly_quota_exceeded: se acabó el mes", "MONTHLY")),
-    );
+    exhaustQuota("MONTHLY");
     expect(await runCampaignTick(NIGHT)).toEqual({ started: 1, sent: 0 });
     const cut = { by: "CUT", provider: "resend", reason: "MONTHLY", until: APRIL };
 
@@ -415,10 +410,7 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
   it("el corte de otro proveedor no detiene lo pendiente", async () => {
     await seedRecipients(3);
     const id = await seedCampaign();
-    stubMail(
-      "resend",
-      rejecting(new QuotaExceededError("monthly_quota_exceeded: se acabó el mes", "MONTHLY")),
-    );
+    exhaustQuota("MONTHLY");
     expect(await runCampaignTick(NIGHT)).toEqual({ started: 1, sent: 0 });
     expect(await getCampaignBacklog(id, after(1))).toMatchObject({
       pending: 3,
@@ -472,7 +464,7 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
     expect(await getCampaignBacklog(id, after(1))).toEqual({ pending: 2, hold: null });
   });
 
-  // DT-187 (5): el lugar es de todas las campañas en curso y los lotes atienden primero a la que
+  // El lugar es de todas las campañas en curso y los lotes atienden primero a la que
   // empezó antes. La cuenta de una pantalla no resta lo que las demás tienen pendiente: entre las dos
   // anuncian más de lo que cabe, y por eso T-3257 dice «hasta» y no una cifra exacta.
   it("con dos campañas en curso, cada una cuenta contra todo el lugar que queda, sin restar lo pendiente de la otra", async () => {
@@ -534,10 +526,7 @@ describe("lo pendiente de una campaña en curso (ADR-116 regla 20)", () => {
     const [{ id: ana }] = await seedRecipients(3);
     const id = await seedCampaign();
     await setTransactionalReserveAs({ personId: ana, ip: null }, { by: "ADMIN" }, DAILY_LIMIT - 2);
-    stubMail(
-      "resend",
-      rejecting(new QuotaExceededError("monthly_quota_exceeded: se acabó el mes", "MONTHLY")),
-    );
+    exhaustQuota("MONTHLY");
 
     expect(await runCampaignTick(NIGHT)).toEqual({ started: 1, sent: 0 });
 

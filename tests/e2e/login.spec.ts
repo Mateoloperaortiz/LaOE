@@ -3,6 +3,7 @@ import { t, tList } from "@/shared/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { E2E_EMAIL, E2E_PASSWORD } from "./identities";
+import { passStepUp } from "./stepup";
 
 const CODE = process.env.OTP_FIXED_CODE ?? "123456";
 
@@ -10,22 +11,19 @@ const CODE = process.env.OTP_FIXED_CODE ?? "123456";
 const passwordError = (page: Page) => page.locator("#password-error");
 const codeError = (page: Page) => page.locator("#code-error");
 
-const signIn = (page: Page) => page.getByRole("button", { name: t("T-2095"), exact: true });
-
 test("una ruta protegida manda a ingresar y vuelve tras la contraseña", async ({ page }) => {
   await page.goto("/app/ajustes");
   await expect(page).toHaveURL(/\/ingresar\?next=%2Fapp%2Fajustes/);
   await expectNoViolations(page);
 
   await page.getByLabel(t("T-042")).fill(E2E_EMAIL);
-  await page.getByLabel(t("T-2094"), { exact: true }).fill("una clave que no es");
-  await signIn(page).click();
+  await passStepUp(page, "una clave que no es");
   await expect(passwordError(page)).toContainText(t("T-2096"));
   await expectNoViolations(page);
 
   await page.getByLabel(t("T-2094"), { exact: true }).fill(E2E_PASSWORD);
   await page.getByLabel(t("T-047")).check();
-  await signIn(page).click();
+  await page.getByRole("button", { name: t("T-2095"), exact: true }).click();
 
   await expect(page).toHaveURL(/\/app\/ajustes$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-418"));
@@ -57,16 +55,14 @@ test("un correo fuera del roster recibe el mismo error que una contraseña mala"
 }) => {
   await page.goto("/ingresar");
   await page.getByLabel(t("T-042")).fill("nadie.fuera.del.roster@eafit.edu.co");
-  await page.getByLabel(t("T-2094"), { exact: true }).fill("una clave cualquiera");
-  await signIn(page).click();
+  await passStepUp(page, "una clave cualquiera");
   await expect(passwordError(page)).toContainText(t("T-2096"));
 });
 
 test("el destino next solo acepta rutas del mismo origen", async ({ page }) => {
   await page.goto("/ingresar?next=https://ejemplo.com/evil");
   await page.getByLabel(t("T-042")).fill(E2E_EMAIL);
-  await page.getByLabel(t("T-2094"), { exact: true }).fill(E2E_PASSWORD);
-  await signIn(page).click();
+  await passStepUp(page);
   await expect(page).toHaveURL(/\/app$/);
 });
 
@@ -94,8 +90,7 @@ test("cerrar sesión sin conexión avisa, deja la página en pie y se puede rein
 }) => {
   await page.goto("/app/ajustes");
   await page.getByLabel(t("T-042")).fill(E2E_EMAIL);
-  await page.getByLabel(t("T-2094"), { exact: true }).fill(E2E_PASSWORD);
-  await signIn(page).click();
+  await passStepUp(page);
   await expect(page).toHaveURL(/\/app\/ajustes$/);
 
   await page.getByRole("link", { name: tList("T-5052")[4], exact: true }).click();

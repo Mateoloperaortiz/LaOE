@@ -34,6 +34,8 @@ import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const now = new Date("2026-09-13T15:00:00Z");
+const vpOnly = t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE });
+
 async function fixture() {
   const termId = await seedTerm("2026-2");
   const committeeId = await seedCommittee("teatro", "Teatro");
@@ -89,7 +91,7 @@ describe("avales de la VP Financiera", () => {
     ).rejects.toThrow(t("T-5167"));
     await expect(
       decideFinancialApprovalAs(f.president, req.id, { decision: "APPROVED" }, now),
-    ).rejects.toThrow(t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE }));
+    ).rejects.toThrow(vpOnly);
     await decideFinancialApprovalAs(f.vp, req.id, { decision: "APPROVED" }, now);
     await expect(
       recordPurchasePaymentAs(f.actor, payment, { committeeId: "otro-comite" }, now),
@@ -147,8 +149,7 @@ describe("avales de la VP Financiera", () => {
     await approveBudgetAs(f.actor, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-09-01" });
     await recordVpFinanceApprovalDate(id, "2026-09-01");
     await openBudgetAs(f.actor, id);
-    const summary = await getBudgetSummary(id);
-    const [from, to] = summary?.rawLines ?? [];
+    const [from, to] = (await getBudgetSummary(id))?.rawLines ?? [];
     if (!from || !to) throw new Error("Faltan rubros");
     const event = await seedApprovedBudgetEvent({
       title: "Obra",
@@ -180,7 +181,7 @@ describe("avales de la VP Financiera", () => {
     expect((await getBudgetSummary(id))?.transfers).toHaveLength(0);
     await expect(
       decideFinancialApprovalAs(f.president, a.id, { decision: "APPROVED" }, now),
-    ).rejects.toThrow(t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE }));
+    ).rejects.toThrow(vpOnly);
     const decisions = await Promise.allSettled(
       [a, b].map((req) => decideFinancialApprovalAs(f.vp, req.id, { decision: "APPROVED" }, now)),
     );
@@ -194,7 +195,7 @@ describe("avales de la VP Financiera", () => {
       decidedById: f.vp.personId,
       transferId: current?.transfers[0]?.id,
     });
-    const pending = (await pendingFinancialApprovals())[0];
+    const [pending] = await pendingFinancialApprovals();
     if (!approved || !pending) throw new Error("Faltan decisiones");
     await expect(
       decideFinancialApprovalAs(f.vp, approved.id, { decision: "APPROVED" }, now),
@@ -233,7 +234,7 @@ describe("avales de la VP Financiera", () => {
     expect(b.id).toBe(a.id);
     await expect(
       decideFinancialApprovalAs(f.actor, a.id, { decision: "APPROVED" }, now),
-    ).rejects.toThrow(t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE }));
+    ).rejects.toThrow(vpOnly);
     await expect(
       updateBudgetAs(f.actor, id, { ...values, title: "Otra propuesta" }),
     ).rejects.toThrow(t("T-5161"));

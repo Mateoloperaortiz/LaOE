@@ -6,11 +6,11 @@ type Scenarios = Awaited<ReturnType<typeof prepareBoardScenarios>>;
 
 export async function signIn(
   browser: Browser,
-  session: Scenarios,
+  scenarios: Scenarios,
   role: Scenarios["accounts"][number]["key"],
   destination: string,
 ) {
-  const account = session.accounts.find((row) => row.key === role);
+  const account = scenarios.accounts.find((row) => row.key === role);
   if (!account) throw new Error(`Falta la cuenta de ensayo ${role}`);
   return signInAs(browser, account, destination);
 }

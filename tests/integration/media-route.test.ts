@@ -44,7 +44,7 @@ describe("GET /api/media/[id]", () => {
 
   it("la foto de un miembro sale en su variante completa y nunca en su original, se pida lo que se pida", async () => {
     const member = await seedMember("foto.ruta@eafit.edu.co");
-    // De menos de 480 px: no tiene variantes de ancho, y antes salía entera con cualquier ancho.
+    // De menos de 480 px: no tiene variantes de ancho.
     const photo = await uploadMedia(member, "photo", { bytes: await noisePng(300, 200) }, keys);
     session.actor = memberActor(member);
 
@@ -73,7 +73,6 @@ describe("GET /api/media/[id]", () => {
   it("con un ancho de dos a cuatro cifras entrega la variante de ese ancho, y con lo demás la completa", async () => {
     const admin = await seedMember("medios.ruta@eafit.edu.co");
     const media = await uploadMedia(admin, "media", { bytes: await noisePng(1200, 800) }, keys);
-    const variant = (name: string) => `/variants/${media.id}/${name}.webp`;
 
     // Un medio público sale sin sesión.
     for (const [search, name] of [
@@ -92,7 +91,8 @@ describe("GET /api/media/[id]", () => {
       ["?w=480px", "full"],
     ] as const) {
       const response = await request(media.id, search);
-      expect(target(response).endsWith(variant(name)), search).toBe(true);
+      const key = target(response);
+      expect(key.endsWith(`/variants/${media.id}/${name}.webp`), search).toBe(true);
       expect(response.headers.get("cache-control")).toBe(DELIVERY.PUBLIC.cacheControl);
     }
   });

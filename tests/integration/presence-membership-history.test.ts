@@ -1,12 +1,29 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
-import { presenceStreakFromFacts } from "@/modules/participation/domain/presence-streak-pure";
+import {
+  type PresenceOccasionFact,
+  presenceStreakFromFacts,
+} from "@/modules/participation/domain/presence-streak-pure";
 import { getPresenceMembershipHistory, setCommitteeMembershipsAs } from "@/modules/people";
 import { seedCommittee, seedMembershipEvent, seedTerm, seedVeteran } from "../factories";
 import { truncateAll } from "./db";
 
 const at = (day: string) => new Date(`${day}T17:00:00Z`);
+
+/** Una actividad ya cerrada de ese comité, o de toda la OE, publicada el 1 de septiembre. */
+const closedOccasion = (
+  day: string,
+  committeeId: string | null,
+  checkInStatus: PresenceOccasionFact["checkInStatus"],
+): PresenceOccasionFact => ({
+  startsAt: at(day),
+  openedAt: at("2026-09-01"),
+  status: "CLOSED",
+  committeeId,
+  newMembersOnly: false,
+  checkInStatus,
+});
 
 describe("oportunidades con historia de comités", () => {
   beforeEach(async () => {
@@ -21,20 +38,20 @@ describe("oportunidades con historia de comités", () => {
     const termId = await seedTerm("2026-2");
     const personId = await seedVeteran("historia-comite@example.test");
     await seedMembershipEvent(personId, { from: null, to: "ACTIVE", at: at("2026-07-01") });
-    const a = await seedCommittee("historia-a");
-    const b = await seedCommittee("historia-b");
-    const set = async (day: string, committeeId: string) => {
+    const committeeA = await seedCommittee("historia-a");
+    const committeeB = await seedCommittee("historia-b");
+    const moveToCommittee = async (day: string, committeeId: string) => {
       vi.setSystemTime(at(day));
       await setCommitteeMembershipsAs(SYSTEM_ACTOR, personId, termId, [{ committeeId }]);
     };
-    await set("2026-09-01", a);
-    await set("2026-09-14", b);
-    await set("2026-09-21", a);
+    await moveToCommittee("2026-09-01", committeeA);
+    await moveToCommittee("2026-09-14", committeeB);
+    await moveToCommittee("2026-09-21", committeeA);
     const history = await getPresenceMembershipHistory(personId, termId);
     expect(history?.committees).toEqual([
-      { committeeId: a, joinedAt: at("2026-09-01"), leftAt: at("2026-09-14") },
-      { committeeId: b, joinedAt: at("2026-09-14"), leftAt: at("2026-09-21") },
-      { committeeId: a, joinedAt: at("2026-09-21"), leftAt: null },
+      { committeeId: committeeA, joinedAt: at("2026-09-01"), leftAt: at("2026-09-14") },
+      { committeeId: committeeB, joinedAt: at("2026-09-14"), leftAt: at("2026-09-21") },
+      { committeeId: committeeA, joinedAt: at("2026-09-21"), leftAt: null },
     ]);
     const result = presenceStreakFromFacts({
       term: { id: termId, startsOn: "2026-09-07", endsOn: "2026-12-31" },
@@ -42,30 +59,9 @@ describe("oportunidades con historia de comités", () => {
       launchedAt: at("2026-09-01"),
       now: at("2026-09-28"),
       occasions: [
-        {
-          startsAt: at("2026-09-08"),
-          openedAt: at("2026-09-01"),
-          status: "CLOSED",
-          committeeId: a,
-          newMembersOnly: false,
-          checkInStatus: "APPROVED",
-        },
-        {
-          startsAt: at("2026-09-15"),
-          openedAt: at("2026-09-01"),
-          status: "CLOSED",
-          committeeId: a,
-          newMembersOnly: false,
-          checkInStatus: null,
-        },
-        {
-          startsAt: at("2026-09-22"),
-          openedAt: at("2026-09-01"),
-          status: "CLOSED",
-          committeeId: a,
-          newMembersOnly: false,
-          checkInStatus: "APPROVED",
-        },
+        closedOccasion("2026-09-08", committeeA, "APPROVED"),
+        closedOccasion("2026-09-15", committeeA, null),
+        closedOccasion("2026-09-22", committeeA, "APPROVED"),
       ],
     });
     expect(result.weeks[1]).toMatchObject({ status: "PAUSED", streak: 1 });
@@ -82,16 +78,7 @@ describe("oportunidades con historia de comités", () => {
       member: history,
       launchedAt: at("2026-09-01"),
       now: at("2026-09-28"),
-      occasions: [
-        {
-          startsAt: at("2026-09-15"),
-          openedAt: at("2026-09-01"),
-          status: "CLOSED",
-          committeeId: null,
-          newMembersOnly: false,
-          checkInStatus: null,
-        },
-      ],
+      occasions: [closedOccasion("2026-09-15", null, null)],
     });
     expect(result.weeks[1]?.status).toBe("PAUSED");
   });

@@ -21,6 +21,7 @@ import { endMembership } from "@/modules/people/domain/membership";
 import { setRepresentative } from "@/modules/people/domain/representatives";
 import { leaveCommittee } from "@/modules/people/domain/term-outcomes";
 import { committeeMembership } from "@/modules/people/schema";
+import { nextTermCode } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -44,7 +45,7 @@ import { db, truncateAll } from "./db";
 // del comité, asistencia por comité derivada al cerrar la asamblea (titular, suplente o cualquier
 // cargo de dirección), excusa aceptada y la escalera del término.
 
-async function assembly(termId: string, title: string, daysAgo: number) {
+async function seedAssembly(termId: string, title: string, daysAgo: number) {
   const startsAt = new Date(Date.now() - daysAgo * 86_400_000);
   return seedOccasion(termId, {
     title,
@@ -58,6 +59,9 @@ async function assembly(termId: string, title: string, daysAgo: number) {
   });
 }
 
+const representatives = async (termId: string, committeeId: string) =>
+  (await listRepresentatives(termId, committeeId)).map((row) => [row.role, row.personId]);
+
 describe("representación en la asamblea", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
@@ -68,7 +72,7 @@ describe("representación en la asamblea", () => {
     const gh = await seedMember("gh@eafit.edu.co");
     const holder = await seedMember("titular@eafit.edu.co");
     const alternate = await seedMember("suplente@eafit.edu.co");
-    const foreign = await seedMember("ajeno@eafit.edu.co");
+    const outsider = await seedMember("ajeno@eafit.edu.co");
     const onLeave = await seedPerson("licencia@eafit.edu.co");
     await seedMembership(onLeave, termId, "ON_LEAVE");
     await seedCommitteeMembership(holder, a3, termId, "GENERAL");
@@ -78,26 +82,20 @@ describe("representación en la asamblea", () => {
     const base = { committeeId: a3, termId };
 
     await expect(
-      setRepresentativeAs(actor, { ...base, role: "TITULAR", personId: foreign }),
+      setRepresentativeAs(actor, { ...base, role: "TITULAR", personId: outsider }),
     ).rejects.toBeInstanceOf(DomainError);
     await expect(
       setRepresentativeAs(actor, { ...base, role: "TITULAR", personId: onLeave }),
     ).rejects.toBeInstanceOf(DomainError);
     await setRepresentativeAs(actor, { ...base, role: "TITULAR", personId: holder });
     await setRepresentativeAs(actor, { ...base, role: "SUPLENTE", personId: alternate });
-    expect(
-      (await listRepresentatives(termId, a3)).map((row) => [row.role, row.personId]).sort(),
-    ).toEqual(
-      [
-        ["SUPLENTE", alternate],
-        ["TITULAR", holder],
-      ].sort(),
-    );
+    expect((await representatives(termId, a3)).sort()).toEqual([
+      ["SUPLENTE", alternate],
+      ["TITULAR", holder],
+    ]);
     // Pasar al suplente a titular lo saca del otro rol; vaciar un rol lo borra.
     await setRepresentativeAs(actor, { ...base, role: "TITULAR", personId: alternate });
-    expect((await listRepresentatives(termId, a3)).map((row) => [row.role, row.personId])).toEqual([
-      ["TITULAR", alternate],
-    ]);
+    expect(await representatives(termId, a3)).toEqual([["TITULAR", alternate]]);
     await setRepresentativeAs(actor, { ...base, role: "TITULAR", personId: null });
     expect(await listRepresentatives(termId, a3)).toEqual([]);
   });
@@ -128,7 +126,7 @@ describe("representación en la asamblea", () => {
 
     // Primera asamblea: A3 por su General (sin representante nombrado), Pixel por su suplente,
     // IUS sin nadie de la mesa aunque un miembro raso asistió.
-    const first = await assembly(termId, "Primera", 10);
+    const first = await seedAssembly(termId, "Primera", 10);
     await seedCheckIn(first.id, generalA3);
     await seedCheckIn(first.id, pixelAlternate);
     await seedCheckIn(first.id, iusMember);
@@ -152,20 +150,20 @@ describe("representación en la asamblea", () => {
     });
 
     // Segunda asamblea: nadie de A3; el suplente de Pixel con excusa aceptada; IUS de nuevo sin mesa.
-    const second = await assembly(termId, "Segunda", 3);
+    const second = await seedAssembly(termId, "Segunda", 3);
     await seedCheckIn(second.id, pixelAlternate, "EXCUSED");
     await runCommand(SYSTEM_ACTOR, (ctx) => closeOccasion(ctx, second.id));
     await drainOutbox();
     const summary = await listCommitteeRepresentation(termId);
-    const of = (id: string) => summary.find((row) => row.committeeId === id);
-    expect(of(a3)).toMatchObject({
+    const summaryOf = (id: string) => summary.find((row) => row.committeeId === id);
+    expect(summaryOf(a3)).toMatchObject({
       assemblies: 2,
       represented: 1,
       unexcused: 1,
       excused: 0,
       ladder: 1,
     });
-    expect(of(pixel)).toMatchObject({
+    expect(summaryOf(pixel)).toMatchObject({
       assemblies: 2,
       represented: 1,
       unexcused: 0,
@@ -173,7 +171,12 @@ describe("representación en la asamblea", () => {
       ladder: 0,
       alternate: expect.objectContaining({ personId: pixelAlternate }),
     });
-    expect(of(ius)).toMatchObject({ assemblies: 2, represented: 0, unexcused: 2, ladder: 2 });
+    expect(summaryOf(ius)).toMatchObject({
+      assemblies: 2,
+      represented: 0,
+      unexcused: 2,
+      ladder: 2,
+    });
 
     // Un check-in aprobado después del cierre vuelve a calcular la asamblea.
     await seedCheckIn(second.id, generalA3);
@@ -188,7 +191,7 @@ describe("representación en la asamblea", () => {
         ),
       );
     expect(a3Second).toMatchObject({ represented: true, representedById: generalA3 });
-    expect(of(a3)?.ladder).toBe(1);
+    expect(summaryOf(a3)?.ladder).toBe(1);
     expect(
       (await listCommitteeRepresentation(termId)).find((row) => row.committeeId === a3),
     ).toMatchObject({ unexcused: 0, ladder: 0 });
@@ -203,49 +206,36 @@ describe("representación en la asamblea", () => {
     pixel: string;
     termId: string;
   }
-  const departures: Array<[string, (departure: Departure) => Promise<unknown>]> = [
-    [
-      "GH la pasa a otro comité",
-      ({ gh, holder, pixel, termId }) =>
-        setCommitteeMembershipsAs(gh, holder, termId, [{ committeeId: pixel }]),
-    ],
-    [
-      "el cierre de permanencia la saca del comité",
-      ({ gh, holder, a3, termId }) => leaveCommitteeAs(gh, holder, a3, termId, "Cierre"),
-    ],
-    [
-      "se da de baja",
-      ({ gh, holder }) =>
-        endMembershipAs(gh, holder, {
-          endReason: "RESIGNATION",
-          memorialConsent: false,
-          contactConsent: false,
-        }),
-    ],
-    [
-      "pide que borren sus datos",
-      async ({ gh, holder }) => {
-        await anonymize(holder, gh);
-      },
-    ],
+  type Leave = (departure: Departure) => Promise<unknown>;
+  const DEPARTURE = {
+    endReason: "RESIGNATION",
+    memorialConsent: false,
+    contactConsent: false,
+  } as const;
+  const moveToPixel: Leave = ({ gh, holder, pixel, termId }) =>
+    setCommitteeMembershipsAs(gh, holder, termId, [{ committeeId: pixel }]);
+  const leaveA3: Leave = ({ gh, holder, a3, termId }) =>
+    leaveCommitteeAs(gh, holder, a3, termId, "Cierre");
+  const resign: Leave = ({ gh, holder }) => endMembershipAs(gh, holder, DEPARTURE);
+  const departures: Array<[string, Leave]> = [
+    ["GH la pasa a otro comité", moveToPixel],
+    ["el cierre de permanencia la saca del comité", leaveA3],
+    ["se da de baja", resign],
+    ["pide que borren sus datos", ({ gh, holder }) => anonymize(holder, gh)],
   ];
 
   it.each(
     departures,
   )("la titular deja de representar a su comité cuando %s, aunque haya asistido a la asamblea", async (_case, leave) => {
-    const termId = await seedTerm();
-    const a3 = await seedCommittee("a3", "A3");
-    const pixel = await seedCommittee("pixel", "PIXEL");
-    const gh = { personId: await seedMember("gh@eafit.edu.co"), ip: null };
-    const holder = await seedMember("titular@eafit.edu.co");
+    const departure = await readyToAppoint();
+    const { gh, holder, a3, termId } = departure;
     const staying = await seedMember("queda@eafit.edu.co");
-    await seedCommitteeMembership(holder, a3, termId);
     await seedCommitteeMembership(staying, a3, termId);
     await setRepresentativeAs(gh, { committeeId: a3, termId, role: "TITULAR", personId: holder });
-    const ordinary = await assembly(termId, "Asamblea", 1);
+    const ordinary = await seedAssembly(termId, "Asamblea", 1);
     await seedCheckIn(ordinary.id, holder);
 
-    await leave({ gh, holder: holder, a3, pixel, termId });
+    await leave(departure);
 
     await runCommand(SYSTEM_ACTOR, (ctx) => closeOccasion(ctx, ordinary.id));
     await recomputeCommitteeAssembly(ordinary.id);
@@ -269,34 +259,20 @@ describe("representación en la asamblea", () => {
 
   // ADR-118 con dos solicitudes a la vez: el nombramiento lee su elegibilidad bajo candado. Llegue
   // primero el cierre o el nombramiento, no queda nombrada quien ya no es del comité.
-  const DEPARTURE = {
-    endReason: "RESIGNATION",
-    memorialConsent: false,
-    contactConsent: false,
-  } as const;
   const closings: Array<
-    [
-      string,
-      (ctx: CommandContext, departure: Departure) => Promise<unknown>,
-      (departure: Departure) => Promise<unknown>,
-    ]
+    [string, (ctx: CommandContext, departure: Departure) => Promise<unknown>, Leave]
   > = [
-    [
-      "la baja",
-      (ctx, { holder }) => endMembership(ctx, holder, DEPARTURE),
-      ({ gh, holder }) => endMembershipAs(gh, holder, DEPARTURE),
-    ],
+    ["la baja", (ctx, { holder }) => endMembership(ctx, holder, DEPARTURE), resign],
     [
       "la salida por el cierre de permanencia",
       (ctx, { holder, a3, termId }) => leaveCommittee(ctx, holder, a3, termId, "Cierre"),
-      ({ gh, holder, a3, termId }) => leaveCommitteeAs(gh, holder, a3, termId, "Cierre"),
+      leaveA3,
     ],
     [
       "el cambio de comités",
       (ctx, { holder, pixel, termId }) =>
         setCommitteeMemberships(ctx, holder, termId, [{ committeeId: pixel }]),
-      ({ gh, holder, pixel, termId }) =>
-        setCommitteeMembershipsAs(gh, holder, termId, [{ committeeId: pixel }]),
+      moveToPixel,
     ],
   ];
 
@@ -350,7 +326,7 @@ describe("representación en la asamblea", () => {
 
   it.each(
     closings,
-  )("si el nombramiento entra primero, %s que hacía cola retira también a la recién nombrada", async (_case, _close, cerrarAs) => {
+  )("si el nombramiento entra primero, %s que hacía cola retira también a la recién nombrada", async (_case, _close, closeAs) => {
     const departure = await readyToAppoint();
     const held = await holdCommand(departure.gh, (ctx) =>
       setRepresentative(ctx, {
@@ -360,7 +336,7 @@ describe("representación en la asamblea", () => {
         personId: departure.holder,
       }),
     );
-    const { during, after } = await heldThenSettled(held, () => cerrarAs(departure));
+    const { during, after } = await heldThenSettled(held, () => closeAs(departure));
 
     expect(during).toBe("hizo cola");
     expect(outcome(after)).toBe("ok");
@@ -371,20 +347,10 @@ describe("representación en la asamblea", () => {
 
   // ADR-118, el alcance del retiro: «de esa persona en ese comité y término». Quien representa dos
   // comités, o el mismo comité en dos términos, conserva la representación que no se cerró.
-  const singleCommitteeDepartures: Array<[string, (departure: Departure) => Promise<unknown>]> = [
-    [
-      "el cambio de comités",
-      ({ gh, holder, pixel, termId }) =>
-        setCommitteeMembershipsAs(gh, holder, termId, [{ committeeId: pixel }]),
-    ],
-    [
-      "la salida por el cierre de permanencia",
-      ({ gh, holder, a3, termId }) => leaveCommitteeAs(gh, holder, a3, termId, "Cierre"),
-    ],
+  const singleCommitteeDepartures: Array<[string, Leave]> = [
+    ["el cambio de comités", moveToPixel],
+    ["la salida por el cierre de permanencia", leaveA3],
   ];
-
-  const representatives = async (termId: string, committeeId: string) =>
-    (await listRepresentatives(termId, committeeId)).map((row) => [row.role, row.personId]);
 
   /** Los retiros por cierre de pertenencia que anotó la auditoría: comité y rol. */
   async function removalsByClosing(): Promise<Array<[string, string]>> {
@@ -424,8 +390,7 @@ describe("representación en la asamblea", () => {
 
   it("cerrar la pertenencia de un término no toca la representación del mismo comité en el otro", async () => {
     const departure = await readyToAppoint();
-    const [year = 0, semester] = currentTermCode().split("-").map(Number);
-    const next = await seedTerm(semester === 1 ? `${year}-2` : `${year + 1}-1`);
+    const next = await seedTerm(nextTermCode(currentTermCode()));
     await seedCommitteeMembership(departure.holder, departure.a3, next);
     const base = {
       committeeId: departure.a3,

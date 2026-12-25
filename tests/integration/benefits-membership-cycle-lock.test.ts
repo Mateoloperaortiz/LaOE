@@ -98,29 +98,7 @@ async function stateOf(f: Scenario) {
   return { status: row?.status, onProbation: termRow?.probation ?? false };
 }
 
-const BENEFITS = [
-  {
-    benefit: "un reconocimiento",
-    request: (f: Scenario): Promise<unknown> =>
-      grantRecognitionAs(f.admin, {
-        personId: f.personId,
-        termId: f.termId,
-        kind: "OE_AWARD",
-        award: "BEST_NEW_MEMBER",
-        title: "",
-      }),
-    written: async (f: Scenario): Promise<number> =>
-      (
-        await db()
-          .select({ id: recognition.id })
-          .from(recognition)
-          .where(eq(recognition.personId, f.personId))
-      ).length,
-  },
-];
-
-const suspension = (f: Scenario, termId = f.termId): Promise<unknown> =>
-  suspendMember(f.admin, f.personId, termId);
+const suspension = (f: Scenario): Promise<unknown> => suspendMember(f.admin, f.personId, f.termId);
 
 /** Lo que le quita los beneficios a alguien activo, por su puerta: cada una toma el consultivo. */
 const BLOCKS = [
@@ -128,7 +106,7 @@ const BLOCKS = [
     block: "le fijan el periodo de prueba",
     run: (f: Scenario): Promise<unknown> => putOnProbation(f.admin, f.personId, f.termId),
   },
-  { block: "le registran una suspensión", run: (f: Scenario) => suspension(f) },
+  { block: "le registran una suspensión", run: suspension },
 ];
 
 /** Lo que llega con el beneficio a media lectura; todo toma el consultivo antes que ninguna fila. */
@@ -173,7 +151,23 @@ describe("un beneficio pedido mientras cambia la condición de la persona", () =
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
-  describe.each(BENEFITS)("$benefit", ({ request, written }) => {
+  describe("un reconocimiento", () => {
+    const request = (f: Scenario): Promise<unknown> =>
+      grantRecognitionAs(f.admin, {
+        personId: f.personId,
+        termId: f.termId,
+        kind: "OE_AWARD",
+        award: "BEST_NEW_MEMBER",
+        title: "",
+      });
+    const written = async (f: Scenario): Promise<number> =>
+      (
+        await db()
+          .select({ id: recognition.id })
+          .from(recognition)
+          .where(eq(recognition.personId, f.personId))
+      ).length;
+
     it("con el regreso de una licencia en prueba escrito y sin confirmar, hace cola y responde T-2331 con la prueba ya en el semestre", async () => {
       const f = await onLeaveOnProbation();
       const comeback = await holdCommand(f.admin, (ctx) =>
@@ -232,8 +226,8 @@ describe("un beneficio pedido mientras cambia la condición de la persona", () =
   });
 });
 
-// El aval de evento ya no es un beneficio (ADR-195): es del comité, así que la prueba no lo impide,
-// y lo impide una suspensión vigente, porque mientras dura la mesa asume las funciones de quien
+// El aval de evento es del comité y no un beneficio de la persona (ADR-195): el periodo de prueba no
+// lo impide, y una suspensión vigente sí, porque mientras dura la mesa asume las funciones de quien
 // está suspendido (Regl. art. 59.3). Toma el mismo consultivo del ciclo de membresía.
 describe("el aval de evento pedido mientras cambia la condición de la persona", () => {
   beforeEach(truncateAll);
@@ -302,7 +296,7 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
       occurredOn: todayKey(),
       suspendedUntil: todayKey(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)),
     });
-    expect((await getCurrentTerm()) ?? null).toBeNull();
+    expect(await getCurrentTerm()).toBeNull();
 
     await expect(requestApproval(f)).rejects.toThrow(t("T-5089"));
     expect(await approvals(f)).toBe(0);

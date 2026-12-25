@@ -28,31 +28,22 @@ export async function seedRecoveryGrant(personId: string, issuedById: string) {
 
 /** Primera liquidación del bono de dos semanas; no acredita el libro ni audita. */
 export async function seedPresenceBonus(personId: string, termId: string, weekKey: string) {
-  const [row] = await getDb()
-    .insert(presenceBonus)
-    .values({
-      personId,
-      termId,
-      weekKey,
-      version: 1,
-      streakWeeks: 2,
-      points: 2,
-    })
-    .returning({ id: presenceBonus.id });
-  if (!row) throw new Error("seed presence bonus");
-  return row.id;
+  await getDb().insert(presenceBonus).values({
+    personId,
+    termId,
+    weekKey,
+    version: 1,
+    streakWeeks: 2,
+    points: 2,
+  });
 }
 
 /** Llamado de atención con las fechas derivadas por el mismo cálculo que recordSanction. */
-export async function seedWarningSanction(
-  personId: string,
-  termId: string,
-  cause: string,
-  occurredOn = "2026-08-10",
-) {
+export async function seedWarningSanction(personId: string, termId: string, cause: string) {
+  const occurredOn = "2026-08-10";
   const dates = deriveDates("WARNING", occurredOn, null);
   if ("error" in dates) throw new Error("seed warning sanction: fecha inválida");
-  const [row] = await getDb()
+  await getDb()
     .insert(sanction)
     .values({
       personId,
@@ -61,27 +52,19 @@ export async function seedWarningSanction(
       cause,
       occurredOn,
       ...dates,
-    })
-    .returning({ id: sanction.id });
-  if (!row) throw new Error("seed warning sanction");
-  return row.id;
+    });
 }
 
 /** Confirmación de continuar en la OE; conserva la observación administrativa del cierre. */
 export async function seedContinuesDecision(personId: string, termId: string, reason: string) {
-  const [row] = await getDb()
-    .insert(permanenceDecision)
-    .values({
-      personId,
-      termId,
-      proposed: "CONTINUES",
-      decision: "CONTINUES",
-      proposalReason: 0,
-      reason,
-    })
-    .returning({ id: permanenceDecision.id });
-  if (!row) throw new Error("seed continues decision");
-  return row.id;
+  await getDb().insert(permanenceDecision).values({
+    personId,
+    termId,
+    proposed: "CONTINUES",
+    decision: "CONTINUES",
+    proposalReason: 0,
+    reason,
+  });
 }
 
 /** Resultado de un único push fallido y reintentable, con su recibo por dispositivo (ADR-144). */
@@ -124,27 +107,20 @@ export async function seedOtherRecognition(
   title: string,
   grantedById: string,
 ) {
-  const [row] = await getDb()
-    .insert(recognition)
-    .values({
-      personId,
-      termId,
-      kind: "OTHER",
-      title,
-      grantedById,
-    })
-    .returning({ id: recognition.id });
-  if (!row) throw new Error("seed other recognition");
-  return row.id;
+  await getDb().insert(recognition).values({
+    personId,
+    termId,
+    kind: "OTHER",
+    title,
+    grantedById,
+  });
 }
 
-/** Asociación de etiquetas existentes; igual que addPersonTags, sin sus efectos de comando. */
+/** Asociación de etiquetas existentes, sin los efectos de comando de addPersonTags. */
 export async function seedPersonTags(personId: string, tagIds: string[]) {
-  if (tagIds.length === 0) return;
   await getDb()
     .insert(personTag)
-    .values([...new Set(tagIds)].map((tagId) => ({ personId, tagId })))
-    .onConflictDoNothing();
+    .values(tagIds.map((tagId) => ({ personId, tagId })));
 }
 
 /** Ajuste individual a una asamblea ordinaria, sin elección ni segunda vuelta. */
@@ -153,34 +129,24 @@ export async function seedAssemblyRequirement(
   termId: string,
   adjustedReason: string,
 ) {
-  const [row] = await getDb()
-    .insert(assemblyRequirement)
-    .values({
-      personId,
-      termId,
-      requiredOrdinary: 1,
-      requiresBoardElection: false,
-      requiresRunoff: false,
-      adjustedReason,
-    })
-    .returning({ id: assemblyRequirement.id });
-  if (!row) throw new Error("seed assembly requirement");
-  return row.id;
+  await getDb().insert(assemblyRequirement).values({
+    personId,
+    termId,
+    requiredOrdinary: 1,
+    requiresBoardElection: false,
+    requiresRunoff: false,
+    adjustedReason,
+  });
 }
 
 /** Tarea general abierta sobre una persona, creada y asignada por el mismo operador. */
 export async function seedPersonTask(personId: string, title: string, operatorId: string) {
-  const [row] = await getDb()
-    .insert(task)
-    .values({
-      personId,
-      title,
-      kind: "GENERAL",
-      status: "OPEN",
-      createdById: operatorId,
-      assigneeId: operatorId,
-    })
-    .returning({ id: task.id });
-  if (!row) throw new Error("seed person task");
-  return row.id;
+  await getDb().insert(task).values({
+    personId,
+    title,
+    kind: "GENERAL",
+    status: "OPEN",
+    createdById: operatorId,
+    assigneeId: operatorId,
+  });
 }

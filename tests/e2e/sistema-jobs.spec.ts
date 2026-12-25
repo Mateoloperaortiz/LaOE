@@ -20,10 +20,9 @@ const LAST_ERROR = "e2e-no hoy";
 test("ADMIN reintenta un evento en dead letter y la fila vuelve a la cola sin intentos ni error", async ({
   page,
 }) => {
-  const db = getDb();
   const admin = await adminPerson();
   const failedAt = new Date(Date.now() - 60 * 60_000);
-  const [dead] = await db
+  const [dead] = await getDb()
     .insert(outbox)
     .values({
       eventType: EVENT_TYPE,
@@ -49,8 +48,6 @@ test("ADMIN reintenta un evento en dead letter y la fila vuelve a la cola sin in
   await expect(deadRow).toHaveCount(0);
   await expect(pendingRow).toHaveCount(1);
 
-  // Lo que quedó escrito: la misma fila, otra vez pendiente y lista para correr, y la auditoría del
-  // reintento a nombre de quien hizo clic.
   const [requeued] = await getDb().select().from(outbox).where(eq(outbox.id, dead.id));
   const audits = await getDb()
     .select({ actorId: auditLog.actorId, entityId: auditLog.entityId })

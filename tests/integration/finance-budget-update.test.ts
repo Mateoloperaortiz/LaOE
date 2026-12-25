@@ -3,11 +3,10 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { closeDb } from "@/db/client";
 import { approveBudgetAs, closeBudgetAs, openBudgetAs, setBudgetLinesAs } from "@/modules/finance";
 import { budgetsResource } from "@/modules/finance/admin";
-import { committeeBudget } from "@/modules/finance/schema";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { seedCommittee, seedMember } from "../factories";
+import { recordVpFinanceApprovalDate, seedCommittee, seedMember } from "../factories";
 import { actor } from "../factories/actor";
 import { pendingEvents } from "../helpers/records";
 import { db, truncateAll } from "./db";
@@ -16,8 +15,8 @@ import { db, truncateAll } from "./db";
 // (`budgetsResource.update`): en borrador se edita todo; abierto o cerrado, solo notas, actividad y
 // «presentado el», y si lleva actividad lo decide el tipo guardado, no el que llega (ADR-123). La
 // auditoría guarda en su antes todo lo que una edición puede cambiar (ADR-122). Una conducta queda
-// fijada como está hoy porque espera la decisión abierta 58 (DT-149 inciso d): un presupuesto
-// cerrado sigue aceptando cambios.
+// fijada como está hoy porque espera la decisión abierta 58: un presupuesto cerrado sigue aceptando
+// cambios.
 
 type BudgetInput = Parameters<NonNullable<typeof budgetsResource.update>>[2];
 
@@ -74,12 +73,8 @@ async function opened(f: Fixture, overrides: Partial<BudgetInput> = {}): Promise
     lines: [{ name: "Logística", assigned: 1000, sortOrder: 1 }],
   });
   await approveBudgetAs(actor(f.admin), id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
-  // Expediente anterior a A4 y a ADR-208: ya tenía registrada la aprobación de la VP cuando empezó a
-  // operar, y se conserva como registro.
-  await db()
-    .update(committeeBudget)
-    .set({ vpFinanceApprovedOn: "2026-01-10" })
-    .where(eq(committeeBudget.id, id));
+  // Un expediente de antes de ADR-208, que conserva registrada la aprobación de la VP.
+  await recordVpFinanceApprovalDate(id, "2026-01-10");
   await openBudgetAs(actor(f.admin), id);
   return id;
 }

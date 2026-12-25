@@ -20,7 +20,7 @@ test("el miembro pide el aval en Comités y la VP de Gestión Humana lo decide d
   const term = await currentTerm();
   const key = randomBytes(4).toString("hex");
   const name = `Comité de postulación ${key}`;
-  const committee = await seedCommittee(`candidatura-${key}`, name);
+  const committeeId = await seedCommittee(`candidatura-${key}`, name);
   const vp = await seedAccount(`vp.gh.a3.${key}@ensayo.example`, {
     firstName: "VP",
     lastName: `GH ${key}`,
@@ -30,7 +30,7 @@ test("el miembro pide el aval en Comités y la VP de Gestión Humana lo decide d
   await page.goto("/app/comites");
   const area = page.locator("#postulaciones");
   const [, , committeeLabel, roleLabel, submit] = tList("T-5154");
-  await area.getByLabel(committeeLabel, { exact: true }).selectOption(committee);
+  await area.getByLabel(committeeLabel, { exact: true }).selectOption(committeeId);
   await area.getByLabel(roleLabel, { exact: true }).selectOption("LOGISTICA");
   await area.getByRole("button", { name: submit }).click();
   await expect(area.getByRole("listitem").filter({ hasText: name })).toContainText("Pendiente");

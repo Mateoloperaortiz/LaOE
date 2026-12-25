@@ -25,11 +25,9 @@ import {
 import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (b), ADR-122: la página de un pipeline edita sus tarjetas, da de alta desde ellas y
-// mueve o borra sus etapas. Los cuatro comandos reciben el pipeline de la página y lo comprueban:
-// la tarjeta o la etapa de otro pipeline responde como una que no existe (T-032). La nota y la
-// tarea de una tarjeta van por sus propios comandos, que reciben la tarjeta y el pipeline: el
-// sujeto, que es en cuya ficha queda lo escrito, lo lee el comando de la tarjeta.
+// Los comandos de la página de un pipeline reciben ese pipeline y lo comprueban (ADR-122): la tarjeta
+// o la etapa de otro responde como una que no existe (T-032). El sujeto en cuya ficha quedan la nota y
+// la tarea lo lee el comando de la tarjeta, no quien llama.
 
 const admin = { personId: null, ip: null };
 const TITLE = "Tarjeta ajena";

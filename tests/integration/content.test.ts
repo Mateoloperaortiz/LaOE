@@ -16,10 +16,10 @@ import { auditLog } from "@/modules/system/schema";
 import { DomainError } from "@/shared/lib/errors";
 import { truncateAll } from "./db";
 
-describe("páginas", () => {
-  beforeEach(truncateAll);
-  afterAll(() => closeDb());
+beforeEach(truncateAll);
+afterAll(() => closeDb());
 
+describe("páginas", () => {
   it("crea con auditoría, rechaza el identificador repetido y no cambia el slug al editar", async () => {
     const created = await runCommand(SYSTEM_ACTOR, (ctx) =>
       createPage(ctx, {
@@ -95,8 +95,6 @@ describe("páginas", () => {
 });
 
 describe("cartelera", () => {
-  beforeEach(truncateAll);
-
   it("publica y despublica con auditoría, y al público salen los publicados con los fijados primero", async () => {
     const create = (title: string, audience: "PUBLIC" | "MEMBERS" = "PUBLIC", pinned = false) =>
       runCommand(SYSTEM_ACTOR, (ctx) =>

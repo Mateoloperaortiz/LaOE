@@ -93,7 +93,6 @@ describe("exportes de gamificación", () => {
       revocada: null,
     });
 
-    // Ambos exportes llevan datos personales: la interfaz los protege con step-up.
     expect(challengeParticipationsResource.personalData).toBe(true);
     expect(achievementsResource.personalData).toBe(true);
   });

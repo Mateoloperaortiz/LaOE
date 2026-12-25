@@ -21,7 +21,7 @@ import { truncateAll } from "./db";
 
 // Un exporte tiene un tope de filas (ADR-118). Lo que pasa del tope no viaja, y el archivo y la
 // auditoría lo dicen: la última fila avisa cuántas van de cuántas, y `export.csv` guarda las filas
-// exportadas y el total real. El exporte completo, por lotes, es otro trabajo.
+// exportadas y el total real.
 
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 

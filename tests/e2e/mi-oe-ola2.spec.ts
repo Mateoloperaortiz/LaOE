@@ -16,8 +16,8 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberIds, memberPerson } from "./identities";
 
-// Mi OE en la ola 2: la trayectoria verificable con su página pública (ADR-171), el empalme de un
-// cargo (ADR-172) y la encuesta pendiente que se abre desde «Te toca» (ADR-174).
+// La trayectoria verificable con su página pública (ADR-171), el empalme de un cargo (ADR-172) y la
+// encuesta pendiente que se abre desde «Te toca» (ADR-174).
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -47,17 +47,8 @@ test("la trayectoria publica un comité, su página lo verifica y se deja de pub
   const publicUrl = page.url();
 
   await page.goto("/app/yo/trayectoria");
-  await page
-    .locator("li")
-    .filter({ hasText: "Comité Trayectoria E2E" })
-    .getByRole("button", { name: unpublish, exact: true })
-    .click();
-  await expect(
-    page
-      .locator("li")
-      .filter({ hasText: "Comité Trayectoria E2E" })
-      .getByRole("button", { name: publish, exact: true }),
-  ).toBeVisible();
+  await item.getByRole("button", { name: unpublish, exact: true }).click();
+  await expect(item.getByRole("button", { name: publish, exact: true })).toBeVisible();
   await page.goto(publicUrl);
   await expect(page.getByText(t("T-4952"), { exact: true })).toBeVisible();
 });
@@ -75,13 +66,8 @@ test("el empalme de un cargo se escribe, se verifica y lo dice", async ({ page }
     .fill("Los contactos de la universidad y lo que quedó pendiente.");
   await section.getByRole("button", { name: save, exact: true }).click();
   await expect(page).toHaveURL(/guardado=1/);
-  await page
-    .getByRole("region", { name: /Comité Empalme E2E/ })
-    .getByRole("button", { name: verify, exact: true })
-    .click();
-  await expect(page.getByRole("region", { name: /Comité Empalme E2E/ })).toContainText(
-    /Verificado el/,
-  );
+  await section.getByRole("button", { name: verify, exact: true }).click();
+  await expect(section).toContainText(/Verificado el/);
   await expectNoViolations(page);
 });
 

@@ -15,7 +15,7 @@ test.use({ storageState: "tests/e2e/.auth/member.json" });
 const BODY = "Texto sintético de la política para la suite e2e.";
 let memberId: string;
 
-async function publish(status: "PUBLISHED" | "DRAFT"): Promise<void> {
+async function seedPolicy(status: "PUBLISHED" | "DRAFT"): Promise<void> {
   await seedPage("privacidad", "Tratamiento de datos personales", {
     body: BODY,
     status,
@@ -34,7 +34,7 @@ test.beforeEach(async () => {
 test("sin autorización, Mi OE lleva a la pantalla y aceptar la registra como propia", async ({
   page,
 }) => {
-  await publish("PUBLISHED");
+  await seedPolicy("PUBLISHED");
   await page.goto("/app");
   await expect(page).toHaveURL(/\/autorizacion$/);
   await expect(page.getByRole("heading", { level: 1, name: t("T-2085") })).toBeVisible();
@@ -58,7 +58,7 @@ test("sin autorización, Mi OE lleva a la pantalla y aceptar la registra como pr
 });
 
 test("con la política sin publicar avisa y no ofrece aceptar", async ({ page }) => {
-  await publish("DRAFT");
+  await seedPolicy("DRAFT");
   await page.goto("/app");
   await expect(page).toHaveURL(/\/autorizacion$/);
   await expect(page.getByText(t("T-2088"))).toBeVisible();

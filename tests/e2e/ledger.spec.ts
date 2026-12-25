@@ -9,17 +9,11 @@ import { memberPerson } from "./identities";
 // Ledger, rankings y Persona 360 (Participación) como ADMIN (ADR-035).
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
-let memberId = "";
-
-test.beforeEach(async () => {
-  const member = await memberPerson();
-  memberId = member.id;
-});
-
 test("GH ajusta puntos desde la 360, los ve en el ledger, los revierte y el ranking lista el término", async ({
   page,
 }) => {
-  await page.goto(`/admin/personas/${memberId}?pestana=participacion`);
+  const member = await memberPerson();
+  await page.goto(`/admin/personas/${member.id}?pestana=participacion`);
   await expect(page.getByRole("heading", { name: tList("T-668")[1] })).toBeVisible();
   await expectNoViolations(page);
   await page

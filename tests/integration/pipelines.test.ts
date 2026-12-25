@@ -46,6 +46,8 @@ import { truncateAll } from "./db";
 // patrocinio ganado con tarea y correo de bienvenida al drenar.
 
 const admin = { personId: null, ip: null };
+/** Dos etapas abiertas, sin marca de ganada ni de perdida. */
+const openStages = [{ name: "Contacto" }, { name: "Propuesta" }];
 
 /** El recurso del kit exige un actor con persona: un ADMIN sintético por prueba. */
 async function pipelineWithTemplate(kind: "ADMISSION" | "SPONSORSHIP" | "CUSTOM", name = "P") {
@@ -99,8 +101,7 @@ describe("pipelines y tarjetas", () => {
     ).rejects.toThrow(t("T-980"));
   });
 
-  // Las tarjetas que ya están en una etapa siguen su marca (ADR-118): hasta entonces `closedAt`
-  // solo se escribía al mover la tarjeta.
+  // Las tarjetas que ya están en una etapa siguen su marca (ADR-118).
   const closedAtOf = async (cardId: string) =>
     (await getDb().select({ closedAt: card.closedAt }).from(card).where(eq(card.id, cardId)))[0]
       ?.closedAt ?? null;
@@ -118,10 +119,7 @@ describe("pipelines y tarjetas", () => {
   };
 
   it("marcar como ganada o perdida una etapa cierra las tarjetas que ya están en ella, y desmarcarla las reabre", async () => {
-    const pipe = await seedPipeline("Alianzas", "CUSTOM", [
-      { name: "Contacto" },
-      { name: "Propuesta" },
-    ]);
+    const pipe = await seedPipeline("Alianzas", "CUSTOM", openStages);
     const adminId = await seedMember("admin-etapas@eafit.edu.co");
     const proposal = stageOf(pipe, 1);
     const inStage = await seedCard(pipe.id, proposal, {
@@ -153,7 +151,7 @@ describe("pipelines y tarjetas", () => {
       { name: "Firmada", isWon: true },
     ]);
     const signed = stageOf(pipe, 1);
-    // Como quedaban antes de la regla: abierta, en una etapa que ya era ganada.
+    // Descuadrada a propósito: abierta, en una etapa que ya es ganada.
     const stray = await seedCard(pipe.id, signed, {
       personId: await seedPerson("descuadrada@example.com"),
     });
@@ -206,10 +204,7 @@ describe("pipelines y tarjetas", () => {
   });
 
   it("una tarjeta que entra a la etapa mientras se guarda su marca queda con la marca nueva, llegue quien llegue primero", async () => {
-    const pipe = await seedPipeline("Alianzas", "CUSTOM", [
-      { name: "Contacto" },
-      { name: "Propuesta" },
-    ]);
+    const pipe = await seedPipeline("Alianzas", "CUSTOM", openStages);
     const proposal = stageOf(pipe, 1);
     const won = { name: "Propuesta", isWon: true, isLost: false };
     const arriving = await seedCard(pipe.id, stageOf(pipe, 0), {
@@ -235,8 +230,8 @@ describe("pipelines y tarjetas", () => {
     expect(await closedAtOf(arriving)).toBeNull();
   });
 
-  // DT-251 (c): crear una tarjeta elegía su etapa sin tomarla. Las tres pruebas dejan a uno de los dos
-  // escrito y sin confirmar y miran dónde y cómo queda la tarjeta: nunca abierta en una etapa ganada.
+  // Crear una tarjeta toma la etapa que elige. Las pruebas que siguen dejan a uno de los dos escrito y
+  // sin confirmar y miran dónde y cómo queda la tarjeta: nunca abierta en una etapa ganada.
   const cardsIn = (pipelineId: string) =>
     getDb()
       .select({ stageId: card.stageId, closedAt: card.closedAt })
@@ -244,10 +239,7 @@ describe("pipelines y tarjetas", () => {
       .where(eq(card.pipelineId, pipelineId));
 
   it("una tarjeta nueva espera a la marca sin confirmar de su primera etapa y entra a la siguiente abierta", async () => {
-    const pipe = await seedPipeline("Convenios", "CUSTOM", [
-      { name: "Contacto" },
-      { name: "Propuesta" },
-    ]);
+    const pipe = await seedPipeline("Convenios", "CUSTOM", openStages);
     const personId = await seedPerson("nueva.tarjeta@example.com");
     const marking = await holdCommand(admin, (ctx) =>
       saveStage(ctx, pipe.id, stageOf(pipe, 0), { name: "Contacto", isWon: true, isLost: false }),
@@ -260,10 +252,7 @@ describe("pipelines y tarjetas", () => {
   });
 
   it("la marca de una etapa espera a la tarjeta que se está creando en ella y la cierra también", async () => {
-    const pipe = await seedPipeline("Aliados", "CUSTOM", [
-      { name: "Contacto" },
-      { name: "Propuesta" },
-    ]);
+    const pipe = await seedPipeline("Aliados", "CUSTOM", openStages);
     const personId = await seedPerson("creando.tarjeta@example.com");
     const creating = await holdCommand(admin, (ctx) => createCard(ctx, pipe.id, { personId }));
 
@@ -281,12 +270,9 @@ describe("pipelines y tarjetas", () => {
     expect(how).toBe("hizo cola");
   });
 
-  // La rama «se borró» de ADR-122: la etapa elegida ya no está cuando la creación la toma.
+  // La etapa elegida ya no está cuando la creación la toma (ADR-122).
   it("una tarjeta nueva espera al borrado sin confirmar de su primera etapa y entra a la siguiente abierta", async () => {
-    const pipe = await seedPipeline("Depurado", "CUSTOM", [
-      { name: "Contacto" },
-      { name: "Propuesta" },
-    ]);
+    const pipe = await seedPipeline("Depurado", "CUSTOM", openStages);
     const personId = await seedPerson("tarjeta.borrado@example.com");
     const deleting = await holdCommand(admin, (ctx) =>
       deleteStage(ctx, stageOf(pipe, 0), { pipelineId: pipe.id }),
@@ -298,25 +284,19 @@ describe("pipelines y tarjetas", () => {
     expect(how).toBe("hizo cola");
   });
 
-  // El otro orden de llegada: el borrado contaba las tarjetas antes de esperar, no veía la que iba en
-  // vuelo y terminaba con el error de la llave foránea, sin traducir.
+  // El borrado cuenta las tarjetas después de esperar: si contara antes, no vería la que va en vuelo y
+  // terminaría con el error de la llave foránea, sin traducir.
   it("borrar una etapa espera a la tarjeta que se está creando en ella y responde que tiene tarjetas", async () => {
-    const pipe = await seedPipeline("Vigente", "CUSTOM", [
-      { name: "Contacto" },
-      { name: "Propuesta" },
-    ]);
+    const pipe = await seedPipeline("Vigente", "CUSTOM", openStages);
     const personId = await seedPerson("creando.borrado@example.com");
     const creating = await holdCommand(admin, (ctx) => createCard(ctx, pipe.id, { personId }));
-    const answer: { error: unknown } = { error: null };
 
-    const how = await whileHeld(creating, () =>
-      deleteStageAs(admin, stageOf(pipe, 0), { pipelineId: pipe.id }).catch((error: unknown) => {
-        answer.error = error;
-      }),
+    const { during, after } = await heldThenSettled(creating, () =>
+      deleteStageAs(admin, stageOf(pipe, 0), { pipelineId: pipe.id }),
     );
 
-    expect(how).toBe("hizo cola");
-    expect(answer.error).toEqual(new DomainError(t("T-980")));
+    expect(during).toBe("hizo cola");
+    expect(after).toEqual({ status: "rejected", reason: new DomainError(t("T-980")) });
     expect(await listStages(pipe.id)).toHaveLength(2);
     expect(await cardsIn(pipe.id)).toEqual([{ stageId: stageOf(pipe, 0), closedAt: null }]);
   });
@@ -356,8 +336,7 @@ describe("pipelines y tarjetas", () => {
       organizationId,
       title: "Postobón · Días EAFIT",
     });
-    let view = await getCard(created.id);
-    expect(view).toMatchObject({
+    expect(await getCard(created.id)).toMatchObject({
       stageName: tList("T-966")[0],
       closedAt: null,
       subjectName: "Postobón",
@@ -366,8 +345,7 @@ describe("pipelines y tarjetas", () => {
     const lost = stages.find((stage) => stage.isLost);
     if (!won || !lost) throw new Error("stages");
     await moveCardAs(admin, created.id, won.id);
-    view = await getCard(created.id);
-    expect(view?.closedAt).toBeInstanceOf(Date);
+    expect((await getCard(created.id))?.closedAt).toBeInstanceOf(Date);
     // El patrocinio ganado abre la tarea de seguimiento sobre la organización y la tarjeta.
     const [followUp] = await getDb().select().from(task).where(eq(task.cardId, created.id));
     expect(followUp).toMatchObject({
@@ -375,8 +353,7 @@ describe("pipelines y tarjetas", () => {
       title: t("T-994", { organización: "Postobón" }),
     });
     await moveCardAs(admin, created.id, stages[1]?.id ?? "");
-    view = await getCard(created.id);
-    expect(view?.closedAt).toBeNull();
+    expect((await getCard(created.id))?.closedAt).toBeNull();
     const board = await getBoard(id);
     expect(board.map((column) => column.cards.length)).toEqual([0, 1, 0, 0, 0]);
     await drainOutbox();
@@ -386,7 +363,7 @@ describe("pipelines y tarjetas", () => {
       .where(eq(interaction.organizationId, organizationId));
     expect(timeline.map((item) => item.kind)).toEqual(["PIPELINE", "PIPELINE", "PIPELINE"]);
     expect(timeline[0]?.summary).toBe(
-      (tList("T-1046")[2] ?? "").replace("{pipeline}", "P").replace("{etapa}", tList("T-966")[0]),
+      tList("T-1046")[2].replace("{pipeline}", "P").replace("{etapa}", tList("T-966")[0]),
     );
   });
 
@@ -458,7 +435,7 @@ describe("pipelines y tarjetas", () => {
     expect(
       (await getCurrentMembership(personId)).committees.map((row) => row.committeeSlug),
     ).toEqual(["a3"]);
-    // Una segunda alta se rechaza (ya tiene membresía) y un externo o un correo ajeno también.
+    // Una segunda alta se rechaza (ya tiene membresía) y la de un contacto externo también.
     await expect(
       admitFromCardAs(admin, created.id, { termId, committeeIds: [a3] }, { pipelineId: id }),
     ).rejects.toThrow(copyPattern("T-986"));

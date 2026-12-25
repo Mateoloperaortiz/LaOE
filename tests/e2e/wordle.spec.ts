@@ -137,7 +137,7 @@ test("recupera una victoria cuya respuesta de red se perdió sin duplicar el pre
 });
 
 test("el resumen de GH Points lleva a la biblioteca y al Wordle del día", async ({ page }) => {
-  // El tablero ya no vive en el resumen (ADR-075): quedan los dos caminos de ida.
+  // El tablero vive en la biblioteca (ADR-075): el resumen solo lleva los dos caminos de ida.
   await page.goto("/app/gh-points");
   await expect(page.locator("#wordle")).toHaveCount(0);
   await expect(page.getByRole("link", { name: t("T-2625") })).toBeVisible();

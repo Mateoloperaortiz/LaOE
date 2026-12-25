@@ -19,6 +19,7 @@ import {
   workGroupMembership,
 } from "@/modules/permanence/schema";
 import {
+  leaveUntilSoon,
   seedAppointment,
   seedCheckIn,
   seedCommittee,
@@ -115,62 +116,41 @@ describe("esquema de permanencia", () => {
     const termId = await seedTerm();
     const personId = await seedMember("d@eafit.edu.co");
     const committeeId = await seedCommittee("pixel");
-    await getDb().insert(permanenceDecision).values({
-      termId,
-      personId,
-      committeeId,
-      proposed: "PROBATION",
-      decision: "PROBATION",
-    });
+    const decide = (
+      values: Pick<
+        typeof permanenceDecision.$inferInsert,
+        "committeeId" | "proposed" | "decision" | "reason"
+      >,
+    ) =>
+      getDb()
+        .insert(permanenceDecision)
+        .values({ termId, personId, ...values });
+    await decide({ committeeId, proposed: "PROBATION", decision: "PROBATION" });
     await expect(
-      getDb().insert(permanenceDecision).values({
-        termId,
-        personId,
-        committeeId,
-        proposed: "PROBATION",
-        decision: "PROBATION",
-      }),
+      decide({ committeeId, proposed: "PROBATION", decision: "PROBATION" }),
     ).rejects.toSatisfy((error) =>
       isUniqueViolation(error, "permanence_decision_committee_unique"),
     );
     await expect(
-      getDb()
-        .insert(permanenceDecision)
-        .values({
-          termId,
-          personId,
-          committeeId: await seedCommittee("cigma"),
-          proposed: "PROBATION",
-          decision: "CONTINUES",
-        }),
+      decide({
+        committeeId: await seedCommittee("cigma"),
+        proposed: "PROBATION",
+        decision: "CONTINUES",
+      }),
     ).rejects.toSatisfy((error) =>
       isCheckViolation(error, "permanence_decision_reason_when_changed"),
     );
     await expect(
-      getDb().insert(permanenceDecision).values({
-        termId,
-        personId,
-        committeeId: null,
-        proposed: "PROBATION",
-        decision: "PROBATION",
-      }),
+      decide({ committeeId: null, proposed: "PROBATION", decision: "PROBATION" }),
     ).rejects.toSatisfy((error) => isCheckViolation(error, "permanence_decision_person_scope"));
-    await getDb().insert(permanenceDecision).values({
-      termId,
-      personId,
+    await decide({
       committeeId: null,
       proposed: "CONTINUES",
       decision: "EXIT_OE",
       reason: "GH lo decidió",
     });
     await expect(
-      getDb().insert(permanenceDecision).values({
-        termId,
-        personId,
-        committeeId: null,
-        proposed: "CONTINUES",
-        decision: "CONTINUES",
-      }),
+      decide({ committeeId: null, proposed: "CONTINUES", decision: "CONTINUES" }),
     ).rejects.toSatisfy((error) => isUniqueViolation(error, "permanence_decision_person_unique"));
   });
 
@@ -194,7 +174,6 @@ describe("esquema de permanencia", () => {
     }
     await decide("primero@eafit.edu.co", 0);
     await decide("ultimo@eafit.edu.co", 5);
-    // Sin motivo también entra: así quedaron las decisiones confirmadas antes de la columna.
     const stored = await getDb()
       .select({ proposalReason: permanenceDecision.proposalReason })
       .from(permanenceDecision)
@@ -260,15 +239,16 @@ describe("cargador de hechos", () => {
     expect(people.map((item) => item.personId).sort()).toEqual([probationId, veteranId].sort());
     const veteran = people.find((item) => item.personId === veteranId);
     const onProbation = people.find((item) => item.personId === probationId);
+    if (!veteran || !onProbation) throw new Error("falta una persona del roster");
     // seedMember deja firstTermId en el término actual: son "nuevos" para el cálculo.
     expect(veteran).toMatchObject({ status: "ACTIVE", isNew: true, probation: false });
-    expect(veteran?.attended.has(integration.id)).toBe(true);
-    expect(veteran?.groupMemberships).toHaveLength(1);
+    expect(veteran.attended.has(integration.id)).toBe(true);
+    expect(veteran.groupMemberships).toHaveLength(1);
     expect(onProbation).toMatchObject({ probation: true });
-    expect(onProbation?.attended.size).toBe(0);
-    expect(veteran?.assemblyRequirement.requiredOrdinary).toBe(1);
+    expect(onProbation.attended.size).toBe(0);
+    expect(veteran.assemblyRequirement.requiredOrdinary).toBe(1);
 
-    const result = computePerson(facts, veteran as NonNullable<typeof veteran>, new Date());
+    const result = computePerson(facts, veteran, new Date());
     expect(result.generalTotal).toBe(7); // 2 de integración + 5 del GAP
     expect(result.results[0]).toMatchObject({ committeeId, condition: "NEW", threshold: 80 });
 
@@ -277,6 +257,15 @@ describe("cargador de hechos", () => {
     expect(single[0]?.personId).toBe(probationId);
   });
 });
+
+/** Los hechos de una sola persona, como los piden Mi OE y el recálculo por persona. */
+async function personFacts(termId: string, personId: string) {
+  const facts = await loadTermFacts(termId);
+  if (!facts) throw new Error("sin hechos");
+  const [person] = await loadPeopleFacts(facts, [personId]);
+  if (!person) throw new Error("la persona no está en el roster");
+  return person;
+}
 
 // Lo que el cargador decide de cada persona antes de que el cálculo la vea. Nuevo es quien ingresó
 // en este término o retomó como nuevo, salvo que se reporte como activo (Est. art. 5 par. 1); el
@@ -293,11 +282,8 @@ describe("cargador de hechos: quién llega como nuevo, y con qué estado y prueb
   }
 
   async function standing(termId: string, personId: string) {
-    const facts = await loadTermFacts(termId);
-    if (!facts) throw new Error("sin hechos");
-    const [person] = await loadPeopleFacts(facts, [personId]);
-    if (!person) throw new Error("la persona no está en el roster");
-    return { status: person.status, isNew: person.isNew, probation: person.probation };
+    const { status, isNew, probation } = await personFacts(termId, personId);
+    return { status, isNew, probation };
   }
 
   it("quien ingresó en este término llega como nuevo, activo y sin prueba", async () => {
@@ -373,10 +359,8 @@ describe("cargador de hechos: quién llega como nuevo, y con qué estado y prueb
     });
     expect(await standing(termId, general)).toMatchObject({ isNew: false, probation: true });
     expect(await standing(termId, scoped)).toMatchObject({ isNew: false, probation: false });
-    const facts = await loadTermFacts(termId);
-    if (!facts) throw new Error("sin hechos");
-    const [person] = await loadPeopleFacts(facts, [scoped]);
-    expect(person?.committees.map((item) => [item.committeeId, item.probation]).sort()).toEqual(
+    const { committees } = await personFacts(termId, scoped);
+    expect(committees.map((item) => [item.committeeId, item.probation]).sort()).toEqual(
       [
         [committeeId, false],
         [other, true],
@@ -388,11 +372,10 @@ describe("cargador de hechos: quién llega como nuevo, y con qué estado y prueb
     const { termId, committeeId, actor } = await arrange();
     const personId = await seedVeteran("licencia@eafit.edu.co");
     await seedCommitteeMembership(personId, committeeId, termId);
-    const leaveUntil = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
     await changeMembershipStatusAs(actor, personId, {
       to: "ON_LEAVE",
       reason: "Licencia sintética",
-      leaveUntil,
+      leaveUntil: leaveUntilSoon(30),
     });
     expect(await standing(termId, personId)).toMatchObject({ status: "ON_LEAVE", isNew: false });
   });
@@ -447,14 +430,13 @@ describe("cargador de hechos: el requisito de asambleas de cada persona", () => 
       points: 0,
       status: "CANCELLED",
     });
-    await adjustRequirementAs(actor, { ...ADJUSTMENT, termId, personId: people.adjusted });
-    await adjustRequirementAs(actor, { ...ADJUSTMENT, termId, personId: people.onLeave });
-    await adjustRequirementAs(actor, { ...ADJUSTMENT, termId, personId: people.honorary });
-    await adjustRequirementAs(actor, { ...ADJUSTMENT, termId, personId: people.departed });
+    for (const personId of [people.adjusted, people.onLeave, people.honorary, people.departed]) {
+      await adjustRequirementAs(actor, { ...ADJUSTMENT, termId, personId });
+    }
     await changeMembershipStatusAs(actor, people.onLeave, {
       to: "ON_LEAVE",
       reason: "Licencia sintética",
-      leaveUntil: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
+      leaveUntil: leaveUntilSoon(30),
     });
     await changeMembershipStatusAs(actor, people.honorary, {
       to: "HONORARY",
@@ -468,27 +450,16 @@ describe("cargador de hechos: el requisito de asambleas de cada persona", () => 
     return { termId, people };
   }
 
-  /** Lo que llega al cálculo pidiendo solo a esa persona, como Mi OE y el recálculo por persona. */
   async function requirementOf(termId: string, personId: string) {
-    const facts = await loadTermFacts(termId);
-    if (!facts) throw new Error("sin hechos");
-    const [person] = await loadPeopleFacts(facts, [personId]);
-    if (!person) throw new Error("la persona no está en el roster");
-    return { status: person.status, requirement: person.assemblyRequirement };
+    const { status, assemblyRequirement } = await personFacts(termId, personId);
+    return { status, requirement: assemblyRequirement };
   }
 
   it("un activo con ajuste llega con su ajuste y no con el requisito del término", async () => {
     const { termId, people } = await arrange();
     expect(await requirementOf(termId, people.adjusted)).toEqual({
       status: "ACTIVE",
-      requirement: {
-        requiredOrdinary: ADJUSTMENT.requiredOrdinary,
-        requiresBoardElection: ADJUSTMENT.requiresBoardElection,
-        requiresRunoff: ADJUSTMENT.requiresRunoff,
-        requiredRunoffs: 1,
-        adjusted: true,
-        reason: ADJUSTMENT.reason,
-      },
+      requirement: { ...ADJUSTMENT, requiredRunoffs: 1, adjusted: true },
     });
   });
 

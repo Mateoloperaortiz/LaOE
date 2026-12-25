@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { shortAdvisoryLock } from "@/db/locks";
-import { runCommand } from "@/db/tx";
+import { type Actor, runCommand } from "@/db/tx";
 import { adjustPointsAs, balanceFor, cancelOccasionAs, myLeague } from "@/modules/participation";
 import { checkIn, pointEntry } from "@/modules/participation/schema";
 import { setSocialVisibleAs } from "@/modules/people";
@@ -26,7 +26,7 @@ import {
   seedTerm,
   seedWorkGroup,
 } from "../factories";
-import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
+import { firstThenSecond, holdTerm, holdTransaction, outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -52,24 +52,30 @@ async function setup() {
     category: "ATHLETIC_MATCH",
     startsAt: new Date(Date.now() + 2 * HOUR),
   });
-  const people = await Promise.all(
-    ["ana", "beto", "caro", "dani"].map(async (name) => {
-      const id = await seedMember(`${name}.pronostico@eafit.edu.co`);
-      await giveGh(id, termId, 50);
-      await seedCheckIn(match.id, id, "PENDING");
-      return { id, actor: { personId: id, ip: null } };
-    }),
-  );
+  const attendee = async (name: string) => {
+    const id = await seedMember(`${name}.pronostico@eafit.edu.co`);
+    await giveGh(id, termId, 50);
+    await seedCheckIn(match.id, id, "PENDING");
+    return { id, actor: { personId: id, ip: null } };
+  };
   return {
     termId,
     match: match.id,
     leader: { personId: leaderId, ip: null },
     gh: { personId: ghId, ip: null },
-    people,
+    people: await Promise.all([
+      attendee("ana"),
+      attendee("beto"),
+      attendee("caro"),
+      attendee("dani"),
+    ]),
   };
 }
 
-async function marketWithOptions(f: Awaited<ReturnType<typeof setup>>, title: string) {
+type Fixture = Awaited<ReturnType<typeof setup>>;
+type Market = Awaited<ReturnType<typeof marketWithOptions>>;
+
+async function marketWithOptions(f: Fixture, title: string) {
   const { id } = await createMarketAs(f.leader, {
     occasionId: f.match,
     title,
@@ -83,6 +89,27 @@ async function marketWithOptions(f: Awaited<ReturnType<typeof setup>>, title: st
   return { id, options: options.map((option) => option.id) };
 }
 
+/** Los dos pronósticos del partido, ya abiertos. */
+async function openResultAndGoals(f: Fixture) {
+  const result = await marketWithOptions(f, "Resultado");
+  const goals = await marketWithOptions(f, "Quién mete el primer gol");
+  await openMarketAs(f.leader, result.id);
+  await openMarketAs(f.leader, goals.id);
+  return { result, goals };
+}
+
+/** Una apuesta al partido: cada elección es un pronóstico y la posición de su opción. */
+function bet(f: Fixture, actor: Actor, stake: number, ...picks: [Market, number][]) {
+  return placePredictionAs(actor, {
+    occasionId: f.match,
+    stake,
+    picks: picks.map(([market, option]) => ({
+      marketId: market.id,
+      optionId: market.options[option] ?? "",
+    })),
+  });
+}
+
 /** Saldo GH para apostar, por el libro, como un ajuste de Gestión Humana. */
 async function giveGh(personId: string, termId: string, points: number) {
   const gh = await seedMember(`ajuste.${personId}@eafit.edu.co`);
@@ -92,10 +119,10 @@ async function giveGh(personId: string, termId: string, points: number) {
   );
 }
 
-/** El partido ya empezó: resolver se hace después del inicio. */
-async function resolveAfterKickoff(leaderId: string, marketId: string, optionId: string) {
-  await runCommand({ personId: leaderId, ip: null }, (ctx) =>
-    resolveMarket(ctx, marketId, optionId, new Date(Date.now() + 3 * HOUR)),
+/** Gana la primera opción, con el partido ya empezado: el resultado se registra después del inicio. */
+function resolveAfterKickoff(f: Fixture, market: Market) {
+  return runCommand(f.leader, (ctx) =>
+    resolveMarket(ctx, market.id, market.options[0] ?? "", new Date(Date.now() + 3 * HOUR)),
   );
 }
 
@@ -139,33 +166,23 @@ describe("pronosticar", () => {
     const market = await marketWithOptions(f, "Resultado");
     await openMarketAs(f.leader, market.id);
     const [ana] = f.people;
-    if (!ana) throw new Error("falta Ana");
-    const pick = { marketId: market.id, optionId: market.options[0] ?? "" };
 
-    await placePredictionAs(ana.actor, { occasionId: f.match, stake: 15, picks: [pick] });
+    await bet(f, ana.actor, 15, [market, 0]);
     expect(await balanceFor(ana.id, f.termId)).toBe(35);
-    await expect(
-      placePredictionAs(ana.actor, { occasionId: f.match, stake: 6, picks: [pick] }),
-    ).rejects.toThrow(t("T-5153", { n: 5 }));
+    await expect(bet(f, ana.actor, 6, [market, 0])).rejects.toThrow(t("T-5153", { n: 5 }));
 
     const withoutAttendance = await seedMember("sin.asistencia@eafit.edu.co");
     await giveGh(withoutAttendance, f.termId, 50);
-    await expect(
-      placePredictionAs(
-        { personId: withoutAttendance, ip: null },
-        { occasionId: f.match, stake: 5, picks: [pick] },
-      ),
-    ).rejects.toThrow(rejection(9));
+    await expect(bet(f, { personId: withoutAttendance, ip: null }, 5, [market, 0])).rejects.toThrow(
+      rejection(9),
+    );
 
     const broke = await seedMember("sin.saldo@eafit.edu.co");
     await giveGh(broke, f.termId, 3);
     await seedCheckIn(f.match, broke, "APPROVED");
-    await expect(
-      placePredictionAs(
-        { personId: broke, ip: null },
-        { occasionId: f.match, stake: 5, picks: [pick] },
-      ),
-    ).rejects.toThrow(rejection(12));
+    await expect(bet(f, { personId: broke, ip: null }, 5, [market, 0])).rejects.toThrow(
+      rejection(12),
+    );
   });
 
   it("reparte la bolsa al registrar el resultado, y devuelve a quien ya no figura como asistente", async () => {
@@ -174,25 +191,17 @@ describe("pronosticar", () => {
     const market = await marketWithOptions(f, "Resultado");
     await openMarketAs(f.leader, market.id);
     const [ana, beto, caro, dani] = f.people;
-    if (!ana || !beto || !caro || !dani) throw new Error("faltan personas");
-    const [win, draw] = market.options;
-    const bet = (who: typeof ana, optionId: string | undefined, stake: number) =>
-      placePredictionAs(who.actor, {
-        occasionId: f.match,
-        stake,
-        picks: [{ marketId: market.id, optionId: optionId ?? "" }],
-      });
-    await bet(ana, win, 10);
-    await bet(beto, win, 30);
-    await bet(caro, draw, 20);
-    await bet(dani, draw, 10);
+    await bet(f, ana.actor, 10, [market, 0]);
+    await bet(f, beto.actor, 30, [market, 0]);
+    await bet(f, caro.actor, 20, [market, 1]);
+    await bet(f, dani.actor, 10, [market, 1]);
     // A Dani le anularon la asistencia: no entra a la bolsa y se le devuelve.
     await getDb()
       .update(checkIn)
       .set({ status: "REJECTED" })
       .where(and(eq(checkIn.occasionId, f.match), eq(checkIn.personId, dani.id)));
 
-    await resolveAfterKickoff(f.leader.personId, market.id, win ?? "");
+    await resolveAfterKickoff(f, market);
 
     expect(await balanceFor(ana.id, f.termId)).toBe(50 - 10 + 15);
     expect(await balanceFor(beto.id, f.termId)).toBe(50 - 30 + 45);
@@ -214,14 +223,7 @@ describe("pronosticar", () => {
     await setMatchCapAs(f.gh, 30);
     const market = await marketWithOptions(f, "Resultado");
     const [ana] = f.people;
-    if (!ana) throw new Error("falta Ana");
-    await expect(
-      placePredictionAs(ana.actor, {
-        occasionId: f.match,
-        stake: 5,
-        picks: [{ marketId: market.id, optionId: market.options[0] ?? "" }],
-      }),
-    ).rejects.toThrow(rejection(11));
+    await expect(bet(f, ana.actor, 5, [market, 0])).rejects.toThrow(rejection(11));
   });
 });
 
@@ -232,43 +234,16 @@ describe("el parley", () => {
   it("tiene su propia bolsa, que se reparte cuando se resuelven todos sus pronósticos", async () => {
     const f = await setup();
     await setMatchCapAs(f.gh, 30);
-    const result = await marketWithOptions(f, "Resultado");
-    const goals = await marketWithOptions(f, "Quién mete el primer gol");
-    await openMarketAs(f.leader, result.id);
-    await openMarketAs(f.leader, goals.id);
+    const { result, goals } = await openResultAndGoals(f);
     const [ana, beto] = f.people;
-    if (!ana || !beto) throw new Error("faltan personas");
-    await placePredictionAs(ana.actor, {
-      occasionId: f.match,
-      stake: 10,
-      picks: [
-        { marketId: result.id, optionId: result.options[0] ?? "" },
-        { marketId: goals.id, optionId: goals.options[0] ?? "" },
-      ],
-    });
-    await placePredictionAs(beto.actor, {
-      occasionId: f.match,
-      stake: 20,
-      picks: [
-        { marketId: result.id, optionId: result.options[0] ?? "" },
-        { marketId: goals.id, optionId: goals.options[1] ?? "" },
-      ],
-    });
-    await expect(
-      placePredictionAs(ana.actor, {
-        occasionId: f.match,
-        stake: 1,
-        picks: [
-          { marketId: result.id, optionId: result.options[0] ?? "" },
-          { marketId: result.id, optionId: result.options[1] ?? "" },
-        ],
-      }),
-    ).rejects.toThrow(rejection(10));
+    await bet(f, ana.actor, 10, [result, 0], [goals, 0]);
+    await bet(f, beto.actor, 20, [result, 0], [goals, 1]);
+    await expect(bet(f, ana.actor, 1, [result, 0], [result, 1])).rejects.toThrow(rejection(10));
 
-    await resolveAfterKickoff(f.leader.personId, result.id, result.options[0] ?? "");
+    await resolveAfterKickoff(f, result);
     // Falta un pronóstico del parley: todavía nadie cobra.
     expect(await balanceFor(ana.id, f.termId)).toBe(40);
-    await resolveAfterKickoff(f.leader.personId, goals.id, goals.options[0] ?? "");
+    await resolveAfterKickoff(f, goals);
     expect(await balanceFor(ana.id, f.termId)).toBe(40 + 30);
     expect(await balanceFor(beto.id, f.termId)).toBe(30);
   });
@@ -276,28 +251,14 @@ describe("el parley", () => {
   it("un parley con un pronóstico cancelado se devuelve", async () => {
     const f = await setup();
     await setMatchCapAs(f.gh, 30);
-    const result = await marketWithOptions(f, "Resultado");
-    const goals = await marketWithOptions(f, "Quién mete el primer gol");
-    await openMarketAs(f.leader, result.id);
-    await openMarketAs(f.leader, goals.id);
+    const { result, goals } = await openResultAndGoals(f);
     const [ana] = f.people;
-    if (!ana) throw new Error("falta Ana");
-    await placePredictionAs(ana.actor, {
-      occasionId: f.match,
-      stake: 10,
-      picks: [
-        { marketId: result.id, optionId: result.options[0] ?? "" },
-        { marketId: goals.id, optionId: goals.options[0] ?? "" },
-      ],
-    });
+    await bet(f, ana.actor, 10, [result, 0], [goals, 0]);
 
     await cancelMarketAs(f.leader, goals.id);
-    await resolveAfterKickoff(f.leader.personId, result.id, result.options[0] ?? "");
+    await resolveAfterKickoff(f, result);
     expect(await balanceFor(ana.id, f.termId)).toBe(50);
-    const [ticket] = await getDb()
-      .select()
-      .from(predictionTicket)
-      .where(eq(predictionTicket.personId, ana.id));
+    const [ticket] = await ticketsOf(ana.id);
     expect(ticket).toMatchObject({ status: "REFUNDED", payout: 10 });
   });
 });
@@ -322,31 +283,12 @@ describe("cancelar el partido", () => {
   it("anula sus pronósticos abiertos y devuelve lo apostado, una sola vez", async () => {
     const f = await setup();
     await setMatchCapAs(f.gh, 30);
-    const result = await marketWithOptions(f, "Resultado");
-    const goals = await marketWithOptions(f, "Quién mete el primer gol");
+    const { result, goals } = await openResultAndGoals(f);
     const draft = await marketWithOptions(f, "Tarjetas amarillas");
-    await openMarketAs(f.leader, result.id);
-    await openMarketAs(f.leader, goals.id);
     const [ana, beto, caro] = f.people;
-    if (!ana || !beto || !caro) throw new Error("faltan personas");
-    await placePredictionAs(ana.actor, {
-      occasionId: f.match,
-      stake: 10,
-      picks: [{ marketId: result.id, optionId: result.options[0] ?? "" }],
-    });
-    await placePredictionAs(beto.actor, {
-      occasionId: f.match,
-      stake: 20,
-      picks: [
-        { marketId: result.id, optionId: result.options[1] ?? "" },
-        { marketId: goals.id, optionId: goals.options[0] ?? "" },
-      ],
-    });
-    await placePredictionAs(caro.actor, {
-      occasionId: f.match,
-      stake: 5,
-      picks: [{ marketId: goals.id, optionId: goals.options[2] ?? "" }],
-    });
+    await bet(f, ana.actor, 10, [result, 0]);
+    await bet(f, beto.actor, 20, [result, 1], [goals, 0]);
+    await bet(f, caro.actor, 5, [goals, 2]);
     const before = await ledgerTotal(f.termId);
 
     await cancelOccasionAs(f.gh, f.match, "Se suspendió por lluvia");
@@ -390,35 +332,17 @@ describe("el tope por partido", () => {
   it("lo devuelto no cuenta contra el tope", async () => {
     const f = await setup();
     await setMatchCapAs(f.gh, 20);
-    const result = await marketWithOptions(f, "Resultado");
-    const goals = await marketWithOptions(f, "Quién mete el primer gol");
-    await openMarketAs(f.leader, result.id);
-    await openMarketAs(f.leader, goals.id);
+    const { result, goals } = await openResultAndGoals(f);
     const [ana] = f.people;
-    if (!ana) throw new Error("falta Ana");
-    await placePredictionAs(ana.actor, {
-      occasionId: f.match,
-      stake: 20,
-      picks: [{ marketId: result.id, optionId: result.options[0] ?? "" }],
-    });
+    await bet(f, ana.actor, 20, [result, 0]);
     await cancelMarketAs(f.leader, result.id);
     expect(await balanceFor(ana.id, f.termId)).toBe(50);
     expect((await myPredictions(ana.id)).matches[0]?.spent).toBe(0);
 
-    await placePredictionAs(ana.actor, {
-      occasionId: f.match,
-      stake: 20,
-      picks: [{ marketId: goals.id, optionId: goals.options[0] ?? "" }],
-    });
+    await bet(f, ana.actor, 20, [goals, 0]);
     expect(await balanceFor(ana.id, f.termId)).toBe(30);
     expect((await myPredictions(ana.id)).matches[0]?.spent).toBe(20);
-    await expect(
-      placePredictionAs(ana.actor, {
-        occasionId: f.match,
-        stake: 1,
-        picks: [{ marketId: goals.id, optionId: goals.options[1] ?? "" }],
-      }),
-    ).rejects.toThrow(t("T-5153", { n: 0 }));
+    await expect(bet(f, ana.actor, 1, [goals, 1])).rejects.toThrow(t("T-5153", { n: 0 }));
   });
 });
 
@@ -428,9 +352,6 @@ describe("el tope por partido", () => {
 
 const retainPerson = (personId: string) =>
   holdTransaction((tx) => shortAdvisoryLock(tx, `prediction:${personId}`));
-
-const retainTerm = (termId: string) =>
-  holdTransaction((tx) => tx.execute(sql`select id from term where id = ${termId} for update`));
 
 describe("los pronósticos de un partido no se cruzan", () => {
   beforeEach(truncateAll);
@@ -443,30 +364,19 @@ describe("los pronósticos de un partido no se cruzan", () => {
       const result = await marketWithOptions(f, "Resultado");
       await openMarketAs(f.leader, result.id);
       const [ana, beto] = f.people;
-      if (!ana || !beto) throw new Error("faltan personas");
       const before = await ledgerTotal(f.termId);
-      await placePredictionAs(beto.actor, {
-        occasionId: f.match,
-        stake: 10,
-        picks: [{ marketId: result.id, optionId: result.options[1] ?? "" }],
-      });
-      const later = new Date(Date.now() + 3 * 3_600_000);
+      await bet(f, beto.actor, 10, [result, 1]);
 
       // La apuesta de Ana lee los pronósticos y espera su candado por persona; el cierre llega detrás.
       const [placed, closed] = await firstThenSecond(
         await retainPerson(ana.id),
+        () => bet(f, ana.actor, 10, [result, 0]),
         () =>
-          placePredictionAs(ana.actor, {
-            occasionId: f.match,
-            stake: 10,
-            picks: [{ marketId: result.id, optionId: result.options[0] ?? "" }],
-          }),
-        () =>
-          runCommand(f.leader, (ctx) =>
-            closing === "resolver"
-              ? resolveMarket(ctx, result.id, result.options[0] ?? "", later)
-              : cancelMarket(ctx, result.id, later),
-          ),
+          closing === "resolver"
+            ? resolveAfterKickoff(f, result)
+            : runCommand(f.leader, (ctx) =>
+                cancelMarket(ctx, result.id, new Date(Date.now() + 3 * HOUR)),
+              ),
       );
       expect(outcome(placed)).toBe("ok");
       expect(outcome(closed)).toBe("ok");
@@ -484,41 +394,19 @@ describe("los pronósticos de un partido no se cruzan", () => {
   it("dos resultados del mismo partido van de a uno, y el parley que incluye los dos se liquida", async () => {
     const f = await setup();
     await setMatchCapAs(f.gh, 30);
-    const result = await marketWithOptions(f, "Resultado");
-    const goals = await marketWithOptions(f, "Quién mete el primer gol");
-    await openMarketAs(f.leader, result.id);
-    await openMarketAs(f.leader, goals.id);
+    const { result, goals } = await openResultAndGoals(f);
     const [ana, beto, caro, dani] = f.people;
-    if (!ana || !beto || !caro || !dani) throw new Error("faltan personas");
     const before = await ledgerTotal(f.termId);
-    const single = (who: typeof ana, market: typeof result) =>
-      placePredictionAs(who.actor, {
-        occasionId: f.match,
-        stake: 10,
-        picks: [{ marketId: market.id, optionId: market.options[0] ?? "" }],
-      });
-    const parlay = (who: typeof ana, option: number) =>
-      placePredictionAs(who.actor, {
-        occasionId: f.match,
-        stake: 10,
-        picks: [
-          { marketId: result.id, optionId: result.options[0] ?? "" },
-          { marketId: goals.id, optionId: goals.options[option] ?? "" },
-        ],
-      });
-    await single(ana, result);
-    await single(beto, goals);
-    await parlay(caro, 0);
-    await parlay(dani, 1);
-    const later = new Date(Date.now() + 3 * 3_600_000);
-    const resolve = (market: typeof result) => () =>
-      runCommand(f.leader, (ctx) => resolveMarket(ctx, market.id, market.options[0] ?? "", later));
+    await bet(f, ana.actor, 10, [result, 0]);
+    await bet(f, beto.actor, 10, [goals, 0]);
+    await bet(f, caro.actor, 10, [result, 0], [goals, 0]);
+    await bet(f, dani.actor, 10, [result, 0], [goals, 1]);
 
     // El primer resultado espera la fila del semestre para pagar sus sencillos; el segundo, detrás.
     const results = await firstThenSecond(
-      await retainTerm(f.termId),
-      resolve(result),
-      resolve(goals),
+      await holdTerm(f.termId),
+      () => resolveAfterKickoff(f, result),
+      () => resolveAfterKickoff(f, goals),
     );
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
 
@@ -539,23 +427,13 @@ describe("la liga semanal", () => {
   it("una devolución no suma, y de un premio suma solo lo ganado de más", async () => {
     const f = await setup();
     await setMatchCapAs(f.gh, 30);
-    const result = await marketWithOptions(f, "Resultado");
-    const goals = await marketWithOptions(f, "Quién mete el primer gol");
-    await openMarketAs(f.leader, result.id);
-    await openMarketAs(f.leader, goals.id);
+    const { result, goals } = await openResultAndGoals(f);
     const [ana, beto, caro] = f.people;
-    if (!ana || !beto || !caro) throw new Error("faltan personas");
     for (const who of [ana, beto, caro]) await setSocialVisibleAs(who.actor, true);
-    const bet = (who: typeof ana, market: typeof result, option: number, stake: number) =>
-      placePredictionAs(who.actor, {
-        occasionId: f.match,
-        stake,
-        picks: [{ marketId: market.id, optionId: market.options[option] ?? "" }],
-      });
-    await bet(ana, result, 0, 10);
-    await bet(beto, result, 1, 30);
-    await bet(caro, goals, 0, 20);
-    await resolveAfterKickoff(f.leader.personId, result.id, result.options[0] ?? "");
+    await bet(f, ana.actor, 10, [result, 0]);
+    await bet(f, beto.actor, 30, [result, 1]);
+    await bet(f, caro.actor, 20, [goals, 0]);
+    await resolveAfterKickoff(f, result);
     await cancelMarketAs(f.leader, goals.id);
     // Ana cobró 40 por 10 apostados; a Caro le devolvieron sus 20.
     expect(await balanceFor(ana.id, f.termId)).toBe(80);

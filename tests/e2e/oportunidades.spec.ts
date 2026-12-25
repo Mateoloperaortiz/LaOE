@@ -36,14 +36,14 @@ test("ADMIN publica una oportunidad y un miembro la ve en Mi OE", async ({ page,
   await panel.getByLabel(statusField, { exact: true }).selectOption({ label: published });
   await panel.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
-  const own = await openAs(browser, "member");
-  await own.goto("/app/oportunidades");
-  await expect(own.getByRole("heading", { level: 1 })).toHaveText(pageTitle);
-  const card = own.getByRole("article", { name: title });
+  const memberPage = await openAs(browser, "member");
+  await memberPage.goto("/app/oportunidades");
+  await expect(memberPage.getByRole("heading", { level: 1 })).toHaveText(pageTitle);
+  const card = memberPage.getByRole("article", { name: title });
   await expect(card).toContainText(ally);
   await expect(card.getByRole("link", { name: view })).toHaveAttribute(
     "href",
     "https://example.com/practica",
   );
-  await expectNoViolations(own);
+  await expectNoViolations(memberPage);
 });

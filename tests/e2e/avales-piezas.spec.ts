@@ -31,7 +31,7 @@ for (const destination of ["cartelera", "externo"] as const) {
     const committeeId = await seedCommittee(slug, "Teatro de prueba");
     const term = await seedTerm();
     const vp = await memberPerson();
-    const position = await seedAppointment(vp.id, term, "VP_COMMUNICATIONS");
+    const appointmentId = await seedAppointment(vp.id, term, "VP_COMMUNICATIONS");
     const title = "Afiche del festival de teatro";
     const caption = "La función empieza a las seis.";
     const bytes = Buffer.from("%PDF-1.4\nCartel final del festival sintético\n%%EOF");
@@ -66,7 +66,7 @@ for (const destination of ["cartelera", "externo"] as const) {
       await member.getByRole("button", { name: tList("T-5086")[0], exact: true }).click();
       await expect(member).toHaveURL(/guardado=1/);
       expect(await listCommitteeAnnouncements(committeeId)).toHaveLength(0);
-      await getDb().delete(appointment).where(eq(appointment.id, position));
+      await getDb().delete(appointment).where(eq(appointment.id, appointmentId));
       expect((await member.request.get(url, { maxRedirects: 0 })).status()).toBe(404);
       await page.reload();
       await section

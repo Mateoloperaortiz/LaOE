@@ -39,7 +39,7 @@ it("solo Finanzas de la edición puede preparar, entregar y consultar sus tres P
   const vp = { personId: await seedMember("finanzas-vp@ensayo.example"), ip: null };
   await seedAppointment(vp.personId, term, "VP_FINANCE");
   const wrong = await seedMember("finanzas-otra@ensayo.example");
-  const officer = await seedMacroeventDirector(owner.personId, term, editionId, "FINANZAS");
+  const appointmentId = await seedMacroeventDirector(owner.personId, term, editionId, "FINANZAS");
   await seedMacroeventDirector(wrong, term, other, "FINANZAS");
   await seedMacroeventDirector(wrong, term, editionId, "MERCADEO");
   const id = createId();
@@ -80,10 +80,10 @@ it("solo Finanzas de la edición puede preparar, entregar y consultar sus tres P
     expect(await listContracts({ pendingOnly: true })).toMatchObject([
       { id, committeeId: null, editionId, scopeName: "INVENTIVA · Edición de junio" },
     ]);
-    const file = (personId: string) =>
+    const fileUrl = (personId: string) =>
       contractFileUrl(id, "coordinator", { all: false, committees: [committeeId], personId });
-    expect(await file(wrong)).toBeNull();
-    expect(await file(owner.personId)).toBeTruthy();
+    expect(await fileUrl(wrong)).toBeNull();
+    expect(await fileUrl(owner.personId)).toBeTruthy();
     await expect(decideContractAs(owner, id, { decision: "APPROVED" })).rejects.toThrow(
       t("T-5176"),
     );
@@ -99,9 +99,9 @@ it("solo Finanzas de la edición puede preparar, entregar y consultar sus tres P
         recipients: [{ personId: owner.personId }],
       }),
     );
-    await getDb().delete(appointment).where(eq(appointment.id, officer));
+    await getDb().delete(appointment).where(eq(appointment.id, appointmentId));
     await expect(requestContractAs(owner, input, scope)).rejects.toThrow(t("T-032"));
-    expect(await file(owner.personId)).toBeNull();
+    expect(await fileUrl(owner.personId)).toBeNull();
   } finally {
     await Promise.all(cleanup.map((key) => deleteObject(key)));
   }

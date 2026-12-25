@@ -8,19 +8,19 @@ import { seedAppointment, seedMember, seedTerm } from "../factories";
 import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (b), ADR-122: un cargo se quita desde la ficha de su persona o desde la mesa de su
-// edición. El comando recibe ese dueño y lo comprueba: el cargo de otra persona, o uno que no es de
-// esa mesa, responde como uno que no existe (T-032) y sigue en su sitio. El camino que sí quita
-// está en consents.test.ts (la persona) y macroevent-board.test.ts (la mesa).
+// Un cargo se quita desde la ficha de su persona o desde la mesa de su edición (ADR-122). El comando
+// recibe ese dueño y lo comprueba: el cargo de otra persona, o uno que no es de esa mesa, responde
+// como uno que no existe (T-032) y sigue en su sitio. Quitarlo desde su mesa está en
+// macroevent-board.test.ts.
 
 const admin = { personId: null, ip: null };
 
 async function setup() {
   const termId = await seedTerm();
-  const pageId = await seedMember("ficha.alcance@eafit.edu.co");
+  const otherPersonId = await seedMember("ficha.alcance@eafit.edu.co");
   const presidentId = await seedMember("presidencia.alcance@eafit.edu.co");
   const appointmentId = await seedAppointment(presidentId, termId, "PRESIDENT");
-  return { pageId, presidentId, appointmentId };
+  return { otherPersonId, presidentId, appointmentId };
 }
 
 async function stillThere(id: string): Promise<boolean> {
@@ -40,7 +40,7 @@ describe("quitar un cargo desde la página de su dueño", () => {
     const before = await writtenRows();
 
     await expect(
-      removeAppointmentAs(admin, f.appointmentId, { personId: f.pageId }),
+      removeAppointmentAs(admin, f.appointmentId, { personId: f.otherPersonId }),
     ).rejects.toThrow(t("T-032"));
 
     expect(await stillThere(f.appointmentId)).toBe(true);

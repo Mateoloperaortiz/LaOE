@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { form } from "@/modules/forms/schema";
@@ -10,7 +10,7 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
 /** Cada enlace con ese nombre en el contenido apunta a `href`: el titular y el cierre llevan la misma acción. */
-async function linksTo(page: import("@playwright/test").Page, name: string, href: string) {
+async function expectLinksTo(page: Page, name: string, href: string) {
   const links = page.getByRole("main").getByRole("link", { name, exact: true });
   await expect(links).not.toHaveCount(0);
   for (const link of await links.all()) {
@@ -102,7 +102,7 @@ test("el hero y Unirse reflejan convocatoria cerrada, prospecto y admisión vige
     .set({ status: "CLOSED" })
     .where(and(eq(form.status, "OPEN"), eq(form.audience, "PUBLIC")));
   await page.goto("/");
-  await linksTo(page, t("T-1543"), "/unirse");
+  await expectLinksTo(page, t("T-1543"), "/unirse");
   await expect(
     page.getByRole("main").getByRole("link", { name: t("T-027"), exact: true }),
   ).toHaveCount(0);
@@ -138,7 +138,7 @@ test("el hero y Unirse reflejan convocatoria cerrada, prospecto y admisión vige
   );
   await expect(page.getByRole("link", { name: t("T-868") })).toHaveCount(0);
   await page.goto("/");
-  await linksTo(page, t("T-027"), `/f/${admissionSlug}`);
+  await expectLinksTo(page, t("T-027"), `/f/${admissionSlug}`);
   // Con la convocatoria abierta, el titular es la invitación a postularse (ADR-189).
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     new RegExp(t("T-025").replace(/[?¿]/g, "\\$&").replace(/\s+/g, "\\s+"), "i"),
@@ -150,7 +150,7 @@ test("el hero y Unirse reflejan convocatoria cerrada, prospecto y admisión vige
     .set({ closesAt: new Date(Date.now() - 60_000) })
     .where(eq(form.id, admissionId));
   await page.reload();
-  await linksTo(page, t("T-1543"), "/unirse");
+  await expectLinksTo(page, t("T-1543"), "/unirse");
   await expectNoViolations(page);
 });
 

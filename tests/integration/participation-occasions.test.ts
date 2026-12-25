@@ -25,7 +25,7 @@ import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { currentTermCode, seedOccasion, seedTerm } from "../factories";
+import { seedOccasion, seedTerm } from "../factories";
 import { db, truncateAll } from "./db";
 
 // Una fecha dentro del término actual, escrita como la escribe el admin (datetime-local en Bogotá).
@@ -50,7 +50,7 @@ describe("ocasiones", () => {
   afterAll(() => closeDb());
 
   it("crea con publicId y ventana por defecto, deriva el término de la fecha y audita", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const created = await createOccasionAs(SYSTEM_ACTOR, parse());
     expect(created.publicId).toMatch(/^[0-9a-z]{10}$/);
     const row = await getOccasion(created.id);
@@ -67,7 +67,7 @@ describe("ocasiones", () => {
 
   it("rechaza una fecha sin término, una asamblea con puntos o sin tipo y una ventana invertida", async () => {
     await expect(createOccasionAs(SYSTEM_ACTOR, parse())).rejects.toThrow(t("T-675"));
-    await seedTerm(currentTermCode());
+    await seedTerm();
     const assembly = occasionInputSchema.safeParse({
       title: "Asamblea",
       kind: "ASSEMBLY",
@@ -96,7 +96,7 @@ describe("ocasiones", () => {
   });
 
   it("solo admite una elección de junta no cancelada por término", async () => {
-    await seedTerm(currentTermCode());
+    await seedTerm();
     const election = () =>
       createOccasionAs(
         SYSTEM_ACTOR,
@@ -114,7 +114,7 @@ describe("ocasiones", () => {
   });
 
   it("admite las vueltas necesarias para completar la junta en el mismo término", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const created = [];
     for (const title of ["Segunda vuelta", "Tercera vuelta", "Cuarta vuelta"]) {
       created.push(
@@ -145,7 +145,7 @@ describe("ocasiones", () => {
   });
 
   it("abre, cierra y cancela con auditoría; el cierre emite el recompute y bloquea el término cerrado", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const created = await createOccasionAs(SYSTEM_ACTOR, parse({ requireRotatingCode: true }));
     await openOccasionAs(SYSTEM_ACTOR, created.id, { isAdmin: true });
     let row = await getOccasion(created.id);
@@ -188,10 +188,9 @@ describe("ocasiones", () => {
     );
   });
 
-  // DT-146 inciso (c), ADR-122: la regla vivía solo en la action de la consola, sobre una ocasión
-  // leída antes de la transacción. El comando la decide con la fila ya tomada.
+  // El comando lo decide con la fila ya tomada (ADR-122).
   it("un líder abre por sí mismo solo la ocasión sin puntos; la que da GH Points la abre ADMIN, y lo decide el comando", async () => {
-    await seedTerm(currentTermCode());
+    await seedTerm();
     const withPoints = await createOccasionAs(SYSTEM_ACTOR, parse());
     const free = await createOccasionAs(SYSTEM_ACTOR, parse({ title: "Sin puntos", points: "0" }));
 
@@ -215,7 +214,7 @@ describe("ocasiones", () => {
   });
 
   it("fuera de borrador solo cambian título, descripción y lugar", async () => {
-    await seedTerm(currentTermCode());
+    await seedTerm();
     const created = await createOccasionAs(SYSTEM_ACTOR, parse());
     await openOccasionAs(SYSTEM_ACTOR, created.id, { isAdmin: true });
     const base = await getOccasion(created.id);
@@ -248,7 +247,7 @@ describe("ocasiones", () => {
   });
 
   it("el esquema exige asamblea con tipo y sin puntos, publicId con formato y ventana ordenada", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     await expect(
       seedOccasion(termId, { kind: "ASSEMBLY", assemblyKind: null, points: 0 }),
     ).rejects.toSatisfy((error) => isCheckViolation(error, "occasion_assembly_kind_consistent"));
@@ -270,7 +269,7 @@ describe("ocasiones", () => {
   });
 
   it("lista con filtros y busca por similitud", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     await seedOccasion(termId, { title: "Integración de nuevos", category: "INTEGRATION" });
     await seedOccasion(termId, {
       title: "Asamblea ordinaria",

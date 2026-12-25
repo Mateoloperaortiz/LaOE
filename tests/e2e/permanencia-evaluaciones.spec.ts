@@ -19,7 +19,7 @@ import { drainEvents } from "./outbox";
 // evalúa un GAP y el porcentaje del miembro cambia; el líder pone un puntaje con observación y nombra
 // al destacado; GH reconoce un crédito manual desde la Persona 360.
 
-async function ids() {
+async function scenario() {
   const admin = await adminPerson();
   const member = await memberPerson();
   const current = await currentTerm();
@@ -31,7 +31,7 @@ test.describe("director de GH", () => {
   test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
   test.beforeEach(async () => {
-    const { admin, member, current } = await ids();
+    const { admin, member, current } = await scenario();
     const groupId = await seedWorkGroup(current.id, "e2e-GAP evaluado", {
       kind: "GAP",
       evaluatorIds: [admin.id],
@@ -46,21 +46,17 @@ test.describe("director de GH", () => {
     await expect(group).toBeVisible();
     await group.getByRole("button", { name: tList("T-167")[0] }).click();
     await expect(page.getByText(t("T-259"))).toBeVisible();
-    await expect(page.getByRole("region", { name: "e2e-GAP evaluado" })).toContainText(
-      tList("T-750")[1],
-    );
+    await expect(group).toContainText(tList("T-750")[1]);
     await expectNoViolations(page);
   });
 
   test("reconoce un crédito manual desde la Persona 360", async ({ page }) => {
-    const { member, current, home } = await ids();
+    const { member, current, home } = await scenario();
     await seedRule(current.id, "e2e-manual", {
-      scope: "COMMITTEE",
       committeeId: home.id,
       label: "e2e-Apoyo especial",
       weight: 6,
       computation: "MANUAL",
-      params: {},
       sortOrder: 9,
     });
     await page.goto(`/admin/personas/${member.id}?pestana=permanencia&accion=credito`);
@@ -81,10 +77,9 @@ test.describe("miembro", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
 
   test.beforeEach(async () => {
-    const { admin, member, current, home } = await ids();
+    const { admin, member, current, home } = await scenario();
     const groupId = await seedWorkGroup(current.id, "e2e-GAP evaluado", { kind: "GAP" });
     const ruleId = await seedRule(current.id, "e2e-manual", {
-      scope: "COMMITTEE",
       committeeId: home.id,
       label: "e2e-Apoyo especial",
       weight: 6,
@@ -130,23 +125,20 @@ test.describe("miembro", () => {
 test.describe("líder", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
 
-  let slug = "";
-
   test.beforeEach(async () => {
-    const { member, home } = await ids();
-    slug = home.slug;
+    const { member, home } = await scenario();
     await seedPermission(member.id, "COMMITTEE_LEADER", home.id);
   });
 
   test("pone un puntaje con observación y nombra al destacado del mes", async ({ page }) => {
-    const { current, home } = await ids();
+    const { current, home } = await scenario();
     const director = await seedMember("e2e-puntajes-direccion@example.test", {
       firstName: "Óscar",
       lastName: "E2E",
     });
     await seedCommitteeMembership(director, home.id, current.id, "GESTION_HUMANA");
 
-    await page.goto(`/admin/comites/${slug}/permanencia`);
+    await page.goto(`/admin/comites/${home.slug}/permanencia`);
     const scores = page.getByRole("region", { name: tList("T-819")[1], exact: true });
     await expect(scores.getByRole("cell", { name: /^(Miembro|Óscar) E2E$/ })).toHaveText([
       "Miembro E2E",

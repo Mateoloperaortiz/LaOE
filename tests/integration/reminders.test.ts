@@ -11,7 +11,7 @@ import { membership } from "@/modules/people/schema";
 import { runNotices } from "@/modules/permanence";
 import { outbox } from "@/modules/system/schema";
 import { conventionalTermDates } from "@/modules/terms";
-import type { MailMessage, MailTransport } from "@/shared/adapters/mail";
+import type { MailMessage } from "@/shared/adapters/mail";
 import { tList } from "@/shared/copy";
 import {
   currentTermCode,
@@ -21,7 +21,7 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
-import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
+import { fcmEndpoint, mailInto, pushInto, subscribeDevice } from "../helpers/comms";
 import { itemPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
 import { messagesOf } from "../helpers/records";
@@ -66,14 +66,14 @@ describe("recordatorios de participación", () => {
     await seedCommitteeMembership(inside, committeeId, termId);
     await db()
       .update(membership)
-      .set({ firstTermId: (await seedTerm("2024-1")) as string })
+      .set({ firstTermId: await seedTerm("2024-1") })
       .where(eq(membership.personId, veteran));
-    for (const [person, endpoint] of [
+    for (const [personId, deviceName] of [
       [inside, "dentro"],
       [outside, "fuera"],
       [veteran, "veterano"],
     ] as const) {
-      await subscribeDevice(person, fcmEndpoint(endpoint));
+      await subscribeDevice(personId, fcmEndpoint(deviceName));
     }
     const tick = todayBogota(7);
     const committeeOnly = await seedOccasion(termId, {
@@ -107,7 +107,7 @@ describe("recordatorios de participación", () => {
       rows.find((row) => row.dedupeKey === `reminder:TODAY:${committeeOnly.id}`)?.subject,
     ).toContain("Reunión general de Pixel");
 
-    // El mismo tick otra vez: el outbox no duplica y comms no vuelve a mandar.
+    // El mismo tick otra vez: los avisos se vuelven a encolar, pero comms no los manda de nuevo.
     expect((await runReminders(tick)).enqueued).toBe(2);
     await drainOutbox();
     expect(await db().select().from(message)).toHaveLength(rows.length);
@@ -133,17 +133,10 @@ describe("recordatorios de participación", () => {
 
 describe("resultado de permanencia por correo (T-202)", () => {
   const sent: MailMessage[] = [];
-  const transport: MailTransport = {
-    name: "resend",
-    async send(mail) {
-      sent.push(mail);
-      return { id: `re_${sent.length}` };
-    },
-  };
   beforeEach(async () => {
     await truncateAll();
     sent.length = 0;
-    setMailTransportsForTests({ primary: transport, overflow: null });
+    setMailTransportsForTests({ primary: mailInto(sent), overflow: null });
   });
   afterAll(async () => {
     setMailTransportsForTests(undefined);

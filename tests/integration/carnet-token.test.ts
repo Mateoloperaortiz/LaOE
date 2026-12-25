@@ -28,7 +28,7 @@ import { person } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
 import { leaveUntilSoon, seedMember, seedPerson } from "../factories";
 import { adminActor, memberActor } from "../factories/actor";
-import { deferred } from "../helpers/locks";
+import { deferred, holdCommand } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -69,8 +69,8 @@ describe("credenciales del carnet de billetera", () => {
       Array.from({ length: 5 }, () => getOrCreateCarnetToken(personId)),
     );
     expect(new Set(tokens).size).toBe(1);
-    const [rows] = await getDb().select({ n: count() }).from(carnetToken);
-    expect(rows?.n).toBe(1);
+    const [row] = await getDb().select({ n: count() }).from(carnetToken);
+    expect(row?.n).toBe(1);
     expect(await getCarnetCredential(personId)).toMatchObject({
       token: tokens[0],
       walletEpoch: 0,
@@ -215,23 +215,16 @@ describe("credenciales del carnet de billetera", () => {
 
   it("una emisión que espera el commit de la baja no puede crear una credencial nueva", async () => {
     const personId = await seedMember("carrera-baja@eafit.edu.co");
-    const entered = deferred<void>();
-    const finish = deferred<void>();
-    const ending = runCommand(SYSTEM_ACTOR, async (ctx) => {
-      await endMembership(ctx, personId, endInput);
-      entered.resolve();
-      await finish.promise;
-    });
-    await entered.promise;
+    const held = await holdCommand(SYSTEM_ACTOR, (ctx) => endMembership(ctx, personId, endInput));
     const creation = expect(getOrCreateCarnetToken(personId)).rejects.toBeInstanceOf(
       ForbiddenError,
     );
     try {
       await waitForMemberLock(personId);
     } finally {
-      finish.resolve();
+      held.release();
     }
-    await ending;
+    await held.done;
     await creation;
     expect(await getCarnetCredential(personId)).toBeNull();
   });

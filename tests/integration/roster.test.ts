@@ -88,11 +88,11 @@ describe("importación del roster", () => {
     });
     const admin = { personId: adminId, ip: null };
     expect((await applyRosterImportAs(admin, first.jobId)).skipped).toBe(1);
-    const req = await requestCandidacyAs(
+    const request = await requestCandidacyAs(
       { personId: candidate, ip: null },
       { termId, committeeId, roleCode: "GENERAL" },
     );
-    await decideCandidacyAs(admin, req.id, { decision: "APPROVED" });
+    await decideCandidacyAs(admin, request.id, { decision: "APPROVED" });
     const second = await preview(adminId, termId, file);
     expect(second.counts.ERROR).toBe(0);
     expect((await applyRosterImportAs(admin, second.jobId)).proposals).toHaveLength(1);
@@ -518,23 +518,15 @@ describe("importación del roster", () => {
     ["como Retirado", "Retirado"],
   ] as const;
   type Listed = (typeof LISTED)[number][0];
-  const leaves = (
-    noColumn: Left,
-    active: Left,
-    onLeave: Left,
-    honorary: Left,
-    retired: Left,
-  ): Record<Listed, Left> => ({
-    "en un archivo sin ESTADO": noColumn,
-    "como Activo": active,
-    "en Licencia": onLeave,
-    "como Honorario": honorary,
-    "como Retirado": retired,
-  });
   // El estado que el archivo trae es el que queda, salvo para quien está de baja: sin ESTADO o como
   // retirado sigue de baja, y a quien fue expulsado no lo reactiva ningún estado.
-  const fileDecides = (noColumn: Left) =>
-    leaves(noColumn, "ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE");
+  const fileDecides = (noColumn: Left): Record<Listed, Left> => ({
+    "en un archivo sin ESTADO": noColumn,
+    "como Activo": "ACTIVE",
+    "en Licencia": "ON_LEAVE",
+    "como Honorario": "HONORARY",
+    "como Retirado": "INACTIVE",
+  });
   const LEFT_BY_ROW: Array<[who: string, today: Today, left: Record<Listed, Left>]> = [
     // Sin ESTADO el archivo no trae las columnas de una persona nueva: su fila queda en error.
     ["no existe", "NOBODY", fileDecides("ROW_IN_ERROR")],
@@ -550,7 +542,13 @@ describe("importación del roster", () => {
     [
       "fue expulsado",
       "EXPULSION",
-      leaves("INACTIVE", "INACTIVE", "INACTIVE", "INACTIVE", "INACTIVE"),
+      {
+        "en un archivo sin ESTADO": "INACTIVE",
+        "como Activo": "INACTIVE",
+        "en Licencia": "INACTIVE",
+        "como Honorario": "INACTIVE",
+        "como Retirado": "INACTIVE",
+      },
     ],
   ];
   const IN_FORCE: readonly Today[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
@@ -634,9 +632,8 @@ describe("importación del roster", () => {
       committees: written ? ["a3:GENERAL"] : [],
     });
     // La propuesta de líder sale de los comités que la fila deja escritos: la acción le concede el
-    // permiso, después del commit, a quien el resumen nombre. Quien queda en licencia o como
-    // honorario queda en el comité con su cargo y por eso se le propone, como siempre: si conserva
-    // esa dirección es la decisión abierta 7, y si sigue de representante, la 45.
+    // permiso, después del commit, a quien el resumen nombre. A quien queda en licencia o como
+    // honorario también se le propone, porque sigue en el comité con su cargo.
     const proposed = written ? [email] : [];
     expect(shown.proposals.map((proposal) => proposal.email)).toEqual(proposed);
     expect(applied.proposals.map((proposal) => proposal.email)).toEqual(proposed);
@@ -667,11 +664,8 @@ describe("importación del roster", () => {
       ]);
     const base = await preview(adminId, termId, rows("Derecho"));
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
-    const idOf = async (email: string) =>
-      (await db().select({ id: person.id }).from(person).where(eq(person.email, email)))[0]?.id ??
-      "";
-    const ana = await idOf("prueba.ana@eafit.edu.co");
-    const juan = await idOf("prueba.juan@eafit.edu.co");
+    const ana = await personOf("prueba.ana@eafit.edu.co");
+    const juan = await personOf("prueba.juan@eafit.edu.co");
     // Quien nace con la importación sí la lleva en su historial.
     expect(await importsOf(juan, base.jobId)).toEqual({
       audits: [expect.objectContaining({ outcome: "created" })],
@@ -690,7 +684,7 @@ describe("importación del roster", () => {
     });
   });
 
-  // ADR-120, la precisión: «sin cambios» es no haber escrito nada. A quien ya existe sin membresía
+  // ADR-120: «sin cambios» es no haber escrito nada. A quien ya existe sin membresía
   // el roster se la crea aunque el archivo no traiga ESTADO: esa fila cambia a la persona, así que
   // la vista previa la cuenta y la importación la audita y la emite.
   it("a quien existe sin membresía una fila sin ESTADO le crea la membresía, y eso cuenta como cambio, audita y emite", async () => {
@@ -776,9 +770,8 @@ describe("importación del roster", () => {
     expect((await statusAndCommittees(ana)).committees).toEqual(["a3", "pixel"]);
   });
 
-  // DT-297 sigue abierta: a quien tiene membresía el roster le reescribe el motivo de la fila del
-  // término aunque la prueba no cambie (qué se le escribe a quien vuelve es la decisión abierta
-  // 29). Lo que ADR-120 cierra es el rastro: la fila que escribe se cuenta, audita y emite.
+  // A quien tiene membresía el roster le reescribe el motivo de la fila del término aunque la prueba
+  // no cambie. Eso también es escribir: la fila se cuenta, audita y emite (ADR-120).
   it("la fila que le reescribe a alguien el motivo de su prueba cuenta como actualizada, audita y emite", async () => {
     const termId = await seedTerm();
     const code = currentTermCode();
@@ -868,7 +861,7 @@ describe("importación del roster", () => {
   }
 
   // ADR-120: a quien sigue de baja el roster no le toca la fila del término, igual que no le toca
-  // el estado ni los comités. Antes le escribía la prueba que decía el archivo.
+  // el estado ni los comités.
   it("a quien fue expulsado y figura en periodo de prueba no le escribe la prueba del término ni lo cuenta como actualizado", async () => {
     const { termId, code, adminId, juan } = await rosterWithDeparture("EXPULSION");
     const before = await termRow(juan, termId);
@@ -917,7 +910,7 @@ describe("importación del roster", () => {
   });
 
   // El límite de la regla: «sigue de baja» no es «queda de baja». A quien el roster da de baja en
-  // esta misma fila se le sigue escribiendo la fila del término, como antes de ADR-120.
+  // esta misma fila sí se le escribe la fila del término.
   it("a quien el roster da de baja en esa fila sí le escribe la fila del término: deja de figurar en prueba", async () => {
     const termId = await seedTerm();
     const code = currentTermCode();
@@ -927,23 +920,16 @@ describe("importación del roster", () => {
       rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};${status};`]);
     const base = await preview(adminId, termId, row("Periodo de prueba"));
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
-    const [juan] = await db()
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, "prueba.juan@eafit.edu.co"));
-    expect(await termRow(juan?.id ?? "", termId)).toEqual([
-      { probation: true, reason: `roster ${code}` },
-    ]);
+    const juan = await personOf("prueba.juan@eafit.edu.co");
+    expect(await termRow(juan, termId)).toEqual([{ probation: true, reason: `roster ${code}` }]);
 
     const retirement = await preview(adminId, termId, row("Retirado"));
     const applied = await applyRosterImportAs({ personId: adminId, ip: null }, retirement.jobId);
 
     expect(retirement.rows[0]).toMatchObject({ group: "CHANGED", changes: ["status"] });
     expect(applied).toMatchObject({ updated: 1, unchanged: 0 });
-    expect((await statusAndCommittees(juan?.id ?? "")).status).toBe("INACTIVE");
-    expect(await termRow(juan?.id ?? "", termId)).toEqual([
-      { probation: false, reason: `roster ${code}` },
-    ]);
+    expect((await statusAndCommittees(juan)).status).toBe("INACTIVE");
+    expect(await termRow(juan, termId)).toEqual([{ probation: false, reason: `roster ${code}` }]);
   });
 
   it("quien renunció y figura como activo sí vuelve, y su fila cuenta el estado como cambio", async () => {
@@ -966,11 +952,13 @@ describe("importación del roster", () => {
   // fila, con el nombre, y el resto del archivo se aplica.
   describe("la fila que pasa a honorario a quien no puede serlo", () => {
     /** Ana y Juan activos en A3 y PIXEL; después, un archivo que le suma PIXEL a Ana y trae a Juan como honorario. */
-    async function rosterWithHonorary(block: (juan: string, adminId: string) => Promise<void>) {
+    async function rosterWithHonorary(
+      block: (juan: string, adminId: string, termId: string) => Promise<void>,
+    ) {
       const termId = await seedTerm();
       const code = currentTermCode();
       const { adminId, ana, juan } = await importAnaAndJuan(termId, code);
-      await block(juan, adminId);
+      await block(juan, adminId, termId);
       const before = await statusAndCommittees(juan);
       const second = await preview(
         adminId,
@@ -982,7 +970,7 @@ describe("importación del roster", () => {
       );
       const applied = await applyRosterImportAs({ personId: adminId, ip: null }, second.jobId);
       const target = second.rows.find((row) => row.email === "prueba.juan@eafit.edu.co");
-      return { adminId, ana, juan, before, second, applied, target };
+      return { ana, juan, before, second, applied, target };
     }
 
     const expectRowError = async (result: Awaited<ReturnType<typeof rosterWithHonorary>>) => {
@@ -1001,8 +989,7 @@ describe("importación del roster", () => {
     };
 
     it("en periodo de prueba en el semestre vigente: es un error de esa fila y el resto del archivo se aplica", async () => {
-      const result = await rosterWithHonorary(async (juan, adminId) => {
-        const termId = await seedTerm();
+      const result = await rosterWithHonorary(async (juan, adminId, termId) => {
         await putOnProbation({ personId: adminId, ip: null }, juan, termId);
       });
 
@@ -1031,8 +1018,7 @@ describe("importación del roster", () => {
     });
 
     it("con los derechos suspendidos por una sanción: es un error de esa fila y el resto del archivo se aplica", async () => {
-      const result = await rosterWithHonorary(async (juan, adminId) => {
-        const termId = await seedTerm();
+      const result = await rosterWithHonorary(async (juan, adminId, termId) => {
         await seedAppointment(adminId, termId, "VP_GH");
         await suspendMember({ personId: adminId, ip: null }, juan, termId);
       });
@@ -1041,8 +1027,7 @@ describe("importación del roster", () => {
     });
 
     it("de baja por renuncia y en prueba en el semestre vigente: es un error de esa fila y el roster no la reactiva", async () => {
-      const result = await rosterWithHonorary(async (juan, adminId) => {
-        const termId = await seedTerm();
+      const result = await rosterWithHonorary(async (juan, adminId, termId) => {
         await putOnProbation({ personId: adminId, ip: null }, juan, termId);
         await endMembershipAs({ personId: adminId, ip: null }, juan, {
           endReason: "RESIGNATION",
@@ -1056,8 +1041,7 @@ describe("importación del roster", () => {
     });
 
     it("a quien fue expulsado y figura como honorario le sigue avisando que no vuelve, sin error: esa fila no pasa por el cambio de estado", async () => {
-      const result = await rosterWithHonorary(async (juan, adminId) => {
-        const termId = await seedTerm();
+      const result = await rosterWithHonorary(async (juan, adminId, termId) => {
         await putOnProbation({ personId: adminId, ip: null }, juan, termId);
         await endMembershipAs({ personId: adminId, ip: null }, juan, {
           endReason: "EXPULSION",

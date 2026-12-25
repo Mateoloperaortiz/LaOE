@@ -67,7 +67,6 @@ test("GH cambia una propuesta con motivo, aplica el cierre con step-up y la deci
     ]),
   );
 
-  // Aplicar: el panel resume las salidas y el cierre queda estampado; el job aplica las decisiones.
   await page.getByRole("link", { name: tList("T-803")[3] }).click();
   await expect(
     page.getByRole("dialog").getByText(copyPattern("T-809", { término: "2019-1" })),
@@ -84,7 +83,6 @@ test("GH cambia una propuesta con motivo, aplica el cierre con step-up y la deci
   await expect(page.getByRole("link", { name: tList("T-803")[3] })).toHaveCount(0);
   await expectNoViolations(page);
 
-  // La Persona 360 muestra la decisión confirmada y la baja por permanencia.
   await page.goto(`/admin/personas/${personId}?pestana=permanencia&semestre=${termId}`);
   await expect(page.getByRole("heading", { name: tList("T-829")[2] })).toBeVisible();
   await expect(

@@ -69,14 +69,14 @@ test("todos los destinos administrativos funcionan en móvil", async ({ page }) 
 test("el texto al 200 % conserva controles y contenido", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/admin/comites?nuevo=1");
-  await expect(page.getByRole("dialog", { name: copyPattern("T-251") })).toBeVisible();
+  const panel = page.getByRole("dialog", { name: copyPattern("T-251") });
+  await expect(panel).toBeVisible();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  const panel = page.getByRole("dialog", { name: copyPattern("T-251") });
   await panel.getByLabel(t("T-273"), { exact: true }).fill("Lectura ampliada");
   await panel.getByRole("button", { name: t("T-253"), exact: true }).scrollIntoViewIfNeeded();
   await expect(panel.getByRole("button", { name: t("T-253"), exact: true })).toBeInViewport();

@@ -47,15 +47,15 @@ import { db, truncateAll } from "./db";
 const at = (day: string) => new Date(`${day}T17:00:00Z`);
 const NOW = at("2026-09-30");
 
-async function setup(launch = "2026-09-01") {
+async function setup(launchDay = "2026-09-01") {
   const personId = await seedVeteran("presencia@example.test");
   await seedMembershipEvent(personId, { from: null, to: "ACTIVE", at: at("2026-07-01") });
   const termId = await seedTerm();
-  await seedConfig("gamification.launch", { at: at(launch).toISOString() });
+  await seedConfig("gamification.launch", { at: at(launchDay).toISOString() });
   return { personId, termId, actor: { personId, ip: null } };
 }
 
-async function activity(termId: string, day: string, points = 0) {
+function activity(termId: string, day: string, points = 0) {
   return seedOccasion(termId, {
     startsAt: at(day),
     openedAt: at("2026-08-01"),
@@ -64,10 +64,18 @@ async function activity(termId: string, day: string, points = 0) {
   });
 }
 
-async function attend(personId: string, occasionId: string) {
+function attend(personId: string, occasionId: string) {
   return hostCheckInAs(
     { personId, ip: null },
     { personId, personName: "Persona Sintética", occasionId, source: "ADMIN" },
+  );
+}
+
+/** Aprueba la excusa de esa persona en esa ocasión, con la configuración vigente. */
+async function approveExcuse(personId: string, occasionId: string, reason: string): Promise<void> {
+  const settings = await loadGamificationSettings();
+  await runCommand(SYSTEM_ACTOR, (ctx) =>
+    excuseCheckIn(ctx, { occasionId, personId, reason }, { settings }),
   );
 }
 
@@ -367,14 +375,7 @@ describe("bonos por constancia presencial", () => {
     const missed = await activity(termId, "2026-09-15");
     await attend(personId, (await activity(termId, "2026-09-22")).id);
     expect(await balanceFor(personId, termId)).toBe(0);
-    const settings = await loadGamificationSettings();
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      excuseCheckIn(
-        ctx,
-        { occasionId: missed.id, personId, reason: "Excusa sintética aprobada" },
-        { settings },
-      ),
-    );
+    await approveExcuse(personId, missed.id, "Excusa sintética aprobada");
     await drainOutbox();
     expect(await balanceFor(personId, termId)).toBe(2);
   });
@@ -387,14 +388,7 @@ describe("bonos por constancia presencial", () => {
     await closeTermPointsAs(actor, termId);
     const entries = await db().select().from(pointEntry);
     const standing = await getTermStanding(termId);
-    const settings = await loadGamificationSettings();
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      excuseCheckIn(
-        ctx,
-        { occasionId: missed.id, personId, reason: "Excusa sintética tardía" },
-        { settings },
-      ),
-    );
+    await approveExcuse(personId, missed.id, "Excusa sintética tardía");
     await drainOutbox();
     expect(await db().select().from(pointEntry)).toEqual(entries);
     expect(await getTermStanding(termId)).toEqual(standing);
@@ -413,14 +407,7 @@ describe("bonos por constancia presencial", () => {
     const entries = await db().select().from(pointEntry);
     const standing = await getTermStanding(termId);
     vi.setSystemTime(NOW);
-    const settings = await loadGamificationSettings();
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      excuseCheckIn(
-        ctx,
-        { occasionId: missed.id, personId, reason: "Excusa sintética posterior al cierre" },
-        { settings },
-      ),
-    );
+    await approveExcuse(personId, missed.id, "Excusa sintética posterior al cierre");
     await drainOutbox();
     expect(
       (await db().select().from(checkIn).where(eq(checkIn.occasionId, missed.id)))[0]?.status,
@@ -497,14 +484,7 @@ describe("bonos por constancia presencial", () => {
       weeks: [],
     });
     const standing = await getTermStanding(termId);
-    const settings = await loadGamificationSettings();
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      excuseCheckIn(
-        ctx,
-        { occasionId: missed.id, personId, reason: "Excusa sintética de cierre histórico" },
-        { settings },
-      ),
-    );
+    await approveExcuse(personId, missed.id, "Excusa sintética de cierre histórico");
     await drainOutbox();
     expect(await getPresenceStreak(personId, termId)).toEqual(recognition);
     expect(await getTermStanding(termId)).toEqual(standing);

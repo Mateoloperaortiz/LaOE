@@ -13,7 +13,7 @@ import {
 import { mentorship, person } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { seedMembership, seedPerson, seedTerm } from "../factories";
-import { outboxRows } from "../helpers/records";
+import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Padrinos (ADR-185): a un nuevo del semestre, un veterano que participa o un egresado con acceso; uno
@@ -41,12 +41,12 @@ async function setup() {
     firstTermId: string,
     status: "ACTIVE" | "HONORARY" = "ACTIVE",
   ) {
-    const id = await seedPerson(email, { firstName: email.split("@")[0] ?? "" });
+    const id = await seedPerson(email);
     await seedMembership(id, firstTermId, status);
     return id;
   }
   async function alumnus(email: string, endReason: "GRADUATION" | "RESIGNATION") {
-    const id = await seedPerson(email, { firstName: email.split("@")[0] ?? "", stage: "ALUMNI" });
+    const id = await seedPerson(email, { stage: "ALUMNI" });
     await seedMembership(id, previous, "INACTIVE", { endReason });
     return id;
   }
@@ -79,10 +79,7 @@ describe("padrinos", () => {
     expect(await getDb().select().from(mentorship)).toHaveLength(1);
 
     // Los dos reciben el aviso, que lleva a la página de padrinos.
-    const notices = await outboxRows("notification.requested");
-    const recipients = notices.flatMap(
-      (row) => (row.payload as { recipients: { personId: string }[] }).recipients,
-    );
+    const recipients = (await requestedNotices()).flatMap((notice) => notice.recipients);
     expect(recipients.map((item) => item.personId)).toEqual(
       expect.arrayContaining([newcomer, veteran, alumna]),
     );

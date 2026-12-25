@@ -34,15 +34,20 @@ afterAll(closeDb);
 const now = new Date("2026-09-13T15:00:00Z");
 const actor = (personId: string) => ({ personId, ip: "127.0.0.1" });
 async function fixture() {
-  const term = await seedTerm("2026-2");
+  const termId = await seedTerm("2026-2");
   const committeeId = await seedCommittee("marcas-uno", "Comité de pruebas");
-  const other = await seedCommittee("marcas-dos", "Otro comité");
+  const otherCommitteeId = await seedCommittee("marcas-dos", "Otro comité");
   const marketingId = await seedMember("mercadeo-rp@eafit.edu.co");
   const liaisonId = await seedMember("rp-prueba@eafit.edu.co");
   const outsider = await seedMember("otra-rp@eafit.edu.co");
-  await seedCommitteeMembership(marketingId, committeeId, term, "MERCADEO");
-  const seat = await seedCommitteeMembership(liaisonId, committeeId, term, "RELACIONES_PUBLICAS");
-  await seedCommitteeMembership(outsider, other, term, "RELACIONES_PUBLICAS");
+  await seedCommitteeMembership(marketingId, committeeId, termId, "MERCADEO");
+  const liaisonMembershipId = await seedCommitteeMembership(
+    liaisonId,
+    committeeId,
+    termId,
+    "RELACIONES_PUBLICAS",
+  );
+  await seedCommitteeMembership(outsider, otherCommitteeId, termId, "RELACIONES_PUBLICAS");
   const brief = {
     id: createId(),
     committeeId,
@@ -57,11 +62,11 @@ async function fixture() {
     requirements: "Mencionar a la marca",
     freeRein: false,
   };
-  return { term, brief, other, seat, marketingId, liaisonId, outsider };
+  return { termId, brief, otherCommitteeId, liaisonMembershipId, marketingId, liaisonId, outsider };
 }
 
 it("Mercadeo y RP coordinan la entrega, incluidos ajustes, historial, avisos y auditoría", async () => {
-  const { brief, marketingId, liaisonId, outsider, seat } = await fixture();
+  const { brief, marketingId, liaisonId, outsider, liaisonMembershipId } = await fixture();
   const options = await brandFormFor(marketingId, brief.committeeId, now);
   expect(options?.liaisons.map((row) => row.id)).toEqual([liaisonId]);
   expect(await brandFormFor(liaisonId, brief.committeeId, now)).toBeNull();
@@ -110,7 +115,7 @@ it("Mercadeo y RP coordinan la entrega, incluidos ajustes, historial, avisos y a
   await getDb()
     .update(committeeRoleAssignment)
     .set({ endedAt: now })
-    .where(eq(committeeRoleAssignment.membershipId, seat));
+    .where(eq(committeeRoleAssignment.membershipId, liaisonMembershipId));
   expect(await getBrandCommitment(liaisonId, id, now)).toBeNull();
   await expect(step(liaisonId, 5, "NOTE", { body: "Después del relevo" })).rejects.toThrow(
     t("T-5573"),
@@ -118,19 +123,22 @@ it("Mercadeo y RP coordinan la entrega, incluidos ajustes, historial, avisos y a
 });
 
 it("CCM y VP supervisan sin producir o confirmar por el comité, con suplencia efectiva de la Presidencia", async () => {
-  const { term, brief, marketingId } = await fixture();
+  const { termId, brief, marketingId } = await fixture();
   const id = await createBrandCommitmentAs(actor(marketingId), brief, now);
   const ccm = await seedMember("ccm-rp@eafit.edu.co");
   const president = await seedMember("pres-rp@eafit.edu.co");
   const vp = await seedMember("vp-rp@eafit.edu.co");
   const communications = await seedMember("vp-com-rp@eafit.edu.co");
   expect(await canAccessBrandCommitments(ccm, now)).toBe(false);
-  const group = await seedWorkGroup(term, "CCM de prueba", { kind: "WORK_COMMITTEE", code: "CCM" });
-  await seedWorkGroupMembership(group, ccm);
-  await seedAppointment(president, term, "PRESIDENT");
+  const groupId = await seedWorkGroup(termId, "CCM de prueba", {
+    kind: "WORK_COMMITTEE",
+    code: "CCM",
+  });
+  await seedWorkGroupMembership(groupId, ccm);
+  await seedAppointment(president, termId, "PRESIDENT");
   expect(await canAccessBrandCommitments(president, now)).toBe(true);
-  await seedAppointment(vp, term, "VP_PUBLIC_RELATIONS");
-  await seedAppointment(communications, term, "VP_COMMUNICATIONS");
+  await seedAppointment(vp, termId, "VP_PUBLIC_RELATIONS");
+  await seedAppointment(communications, termId, "VP_COMMUNICATIONS");
   expect(await canAccessBrandCommitments(president, now)).toBe(false);
   for (const reviewer of [ccm, vp, communications]) {
     expect((await getBrandCommitment(reviewer, id, now))?.allowed).toEqual({ NOTE: "PENDING" });
@@ -148,7 +156,7 @@ it("CCM y VP supervisan sin producir o confirmar por el comité, con suplencia e
 });
 
 it("el contrato debe estar firmado y la pieza aprobada y publicada, ambos del mismo comité", async () => {
-  const { brief, other, marketingId } = await fixture();
+  const { brief, otherCommitteeId, marketingId } = await fixture();
   const file = { name: "expediente.pdf", digest: "a".repeat(64) };
   const contractId = createId();
   await seedBrandContract({
@@ -197,7 +205,7 @@ it("el contrato debe estar firmado y la pieza aprobada y publicada, ambos del mi
       { id, revision: 1, kind: "DELIVER", creativeId },
       now,
     );
-  await expect(deliver(await piece(other, true))).rejects.toThrow(t("T-5578"));
+  await expect(deliver(await piece(otherCommitteeId, true))).rejects.toThrow(t("T-5578"));
   await expect(deliver(await piece(brief.committeeId, false))).rejects.toThrow(t("T-5578"));
   await deliver(await piece(brief.committeeId, true));
   const detail = await getBrandCommitment(marketingId, id, now);

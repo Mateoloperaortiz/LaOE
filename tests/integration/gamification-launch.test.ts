@@ -23,6 +23,19 @@ const launchMigration = readFileSync(
   "utf8",
 );
 
+/** Una ocasión de 0 puntos de ese día, ya cerrada. */
+const closedOccasion = (termId: string, day: string) =>
+  seedOccasion(termId, { status: "CLOSED", startsAt: at(day), points: 0 });
+
+/** El registro de la persona en una ocasión de ese día, por el comando, que recalcula su racha. */
+async function checkInOn(day: string, personId: string, termId: string) {
+  const occasion = await closedOccasion(termId, day);
+  await hostCheckInAs(
+    { personId, ip: null },
+    { occasionId: occasion.id, personId, personName: "Persona Sintética", source: "ADMIN" },
+  );
+}
+
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(at("2026-09-30"));
@@ -36,15 +49,7 @@ describe("primer lanzamiento efectivo de gamificación", () => {
     const personId = await seedVeteran("lanzamiento.pendiente@example.test");
     const termId = await seedTerm();
     for (const day of ["2026-09-08", "2026-09-15"]) {
-      const occasion = await seedOccasion(termId, {
-        status: "CLOSED",
-        startsAt: at(day),
-        points: 0,
-      });
-      await hostCheckInAs(
-        { personId, ip: null },
-        { occasionId: occasion.id, personId, personName: "Persona Sintética", source: "ADMIN" },
-      );
+      await checkInOn(day, personId, termId);
     }
     expect(await getGamificationLaunch()).toEqual({ launchedAt: null });
     expect(await getPresenceStreak(personId, termId)).toMatchObject({ launched: false, bonus: 0 });
@@ -57,10 +62,7 @@ describe("primer lanzamiento efectivo de gamificación", () => {
     const personId = await seedVeteran("lanzamiento.historia@example.test");
     const termId = await seedTerm();
     for (const day of ["2026-09-08", "2026-09-15", "2026-09-22"]) {
-      await seedCheckIn(
-        (await seedOccasion(termId, { status: "CLOSED", startsAt: at(day), points: 0 })).id,
-        personId,
-      );
+      await seedCheckIn((await closedOccasion(termId, day)).id, personId);
     }
     vi.setSystemTime(at("2026-09-25"));
     const held = await holdTransaction((tx) => advisoryLock(tx, "gamification-launch"));
@@ -76,15 +78,7 @@ describe("primer lanzamiento efectivo de gamificación", () => {
     expect(await getGamificationLaunch()).toEqual({ launchedAt: at("2026-09-25").toISOString() });
     expect(await balanceFor(personId, termId)).toBe(0);
     vi.setSystemTime(at("2026-09-30"));
-    const fourth = await seedOccasion(termId, {
-      status: "CLOSED",
-      startsAt: at("2026-09-29"),
-      points: 0,
-    });
-    await hostCheckInAs(
-      { personId, ip: null },
-      { occasionId: fourth.id, personId, personName: "Persona Sintética", source: "ADMIN" },
-    );
+    await checkInOn("2026-09-29", personId, termId);
     expect(await balanceFor(personId, termId)).toBe(5);
     expect(await getPresenceStreak(personId, termId)).toMatchObject({
       launched: true,
@@ -97,24 +91,13 @@ describe("primer lanzamiento efectivo de gamificación", () => {
     const personId = await seedVeteran("lanzamiento.reactivar@example.test");
     const termId = await seedTerm();
     const policy = await db().select().from(pointSeparationPolicy);
-    await seedCheckIn(
-      (await seedOccasion(termId, { status: "CLOSED", startsAt: at("2026-09-08"), points: 0 })).id,
-      personId,
-    );
+    await seedCheckIn((await closedOccasion(termId, "2026-09-08")).id, personId);
     vi.setSystemTime(at("2026-09-10"));
     await setGamificationEnabledAs(SYSTEM_ACTOR, true);
     const firstLaunch = await getGamificationLaunch();
     await setGamificationEnabledAs(SYSTEM_ACTOR, false);
     vi.setSystemTime(at("2026-09-16"));
-    const second = await seedOccasion(termId, {
-      status: "CLOSED",
-      startsAt: at("2026-09-15"),
-      points: 0,
-    });
-    await hostCheckInAs(
-      { personId, ip: null },
-      { occasionId: second.id, personId, personName: "Persona Sintética", source: "ADMIN" },
-    );
+    await checkInOn("2026-09-15", personId, termId);
     expect(await balanceFor(personId, termId)).toBe(2);
     expect((await getPresenceStreak(personId, termId)).launched).toBe(true);
     vi.setSystemTime(at("2027-01-15"));

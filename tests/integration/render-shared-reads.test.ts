@@ -5,7 +5,7 @@ import { getCurrentTerm } from "@/modules/terms";
 import { seedMember } from "../factories";
 import { truncateAll } from "./db";
 
-// Lo que se comparte dentro de un render de servidor (DT-226 incisos b y e, ADR-121). `cache` de
+// Lo que se comparte dentro de un render de servidor (ADR-121). `cache` de
 // React solo guarda mientras el servidor de componentes pinta un request, y el `react` que carga
 // Vitest no es el de servidor: ahí `cache` llama siempre a la función. Por eso la cuenta se hace en
 // otro proceso, con la condición `react-server` que usa Next, que pinta componentes async con el

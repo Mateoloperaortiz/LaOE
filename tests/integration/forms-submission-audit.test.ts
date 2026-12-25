@@ -37,7 +37,7 @@ describe("auditoría de una respuesta a un formulario", () => {
 
     await anonymize(personId);
     await drainOutbox();
-    // El par que volvía a identificar a la persona era su id junto a su correo: ya no se escribe.
+    // Su id junto a su correo la volvería a identificar: el correo no se escribe.
     const audits = await receivedAudits();
     expect(audits).toEqual([{ submissionId: result.submissionId, personId }]);
     expect(JSON.stringify(audits)).not.toContain(email);

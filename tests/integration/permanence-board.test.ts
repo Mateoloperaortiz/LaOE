@@ -108,7 +108,8 @@ describe("indicadores de la junta", () => {
       expect(serialized).not.toContain(forbidden);
     }
     const rows = boardExportRows(data);
-    const [attendance, retention] = [tList("T-828")[6] ?? "", tList("T-823")[2] ?? ""];
+    const attendance = tList("T-828")[6];
+    const retention = tList("T-823")[2];
     expect(rows).toContainEqual({
       id: `${attendance}:A3:2024-2`,
       indicator: attendance,
@@ -124,8 +125,8 @@ describe("indicadores de la junta", () => {
     ).toEqual([50, ""]);
   });
 
-  // DT-250: la ruta del exporte pide una página del tamaño del tope. La lista de la junta lo ignoraba y
-  // devolvía todas sus filas, así que el archivo no habría salido recortado aunque la pantalla avisara.
+  // La ruta del exporte pide una página del tamaño del tope: si la lista lo ignorara, el archivo no
+  // saldría recortado aunque la pantalla avisara.
   it("la lista del exporte de la junta lleva como mucho las filas que le piden y dice cuántas hay", async () => {
     const termId = await seedTerm("2024-2");
     const params = { q: "", page: 1, filters: { termId } };

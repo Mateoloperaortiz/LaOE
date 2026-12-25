@@ -5,14 +5,7 @@ import { closeDb } from "@/db/client";
 import { checkIn, occasion } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import {
-  currentTermCode,
-  seedCheckIn,
-  seedMembership,
-  seedOccasion,
-  seedPerson,
-  seedTerm,
-} from "../factories";
+import { seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
 import { memberActor } from "../factories/actor";
 import { elements } from "../helpers/react-tree";
 import { session } from "../helpers/session";
@@ -58,9 +51,8 @@ async function shown(publicId: string, result: string) {
 
 /** Una ocasión abierta con puntos, un miembro activo y, si se pide, su asistencia en ese estado. */
 async function seedClaim(existing: Existing): Promise<string> {
-  const termId = await seedTerm(currentTermCode());
-  const personId = await seedPerson("quien.registra@eafit.edu.co");
-  await seedMembership(personId, termId, "ACTIVE");
+  const termId = await seedTerm();
+  const personId = await seedMember("quien.registra@eafit.edu.co");
   const seeded = await seedOccasion(termId, { status: "OPEN", points: POINTS });
   const [row] = await db().select().from(occasion).where(eq(occasion.id, seeded.id));
   if (!row) throw new Error("sin ocasión");
@@ -74,13 +66,8 @@ async function seedClaim(existing: Existing): Promise<string> {
 
 const withPoints = () => t("T-092", { n: POINTS }).replace(/\s*¡OE OE OE!$/, "");
 
-beforeEach(async () => {
-  await truncateAll();
-});
-
-afterAll(async () => {
-  await closeDb();
-});
+beforeEach(truncateAll);
+afterAll(closeDb);
 
 describe("el resultado que trae la dirección de un check-in", () => {
   it.each([
@@ -92,9 +79,8 @@ describe("el resultado que trae la dirección de un check-in", () => {
     attendanceExtent,
     attendanceList,
   }) => {
-    const termId = await seedTerm(currentTermCode());
-    const personId = await seedPerson("parcial.pantalla@eafit.edu.co");
-    await seedMembership(personId, termId, "ACTIVE");
+    const termId = await seedTerm();
+    const personId = await seedMember("parcial.pantalla@eafit.edu.co");
     const assembly = await seedOccasion(termId, {
       kind: "ASSEMBLY",
       assemblyKind: "ORDINARY",

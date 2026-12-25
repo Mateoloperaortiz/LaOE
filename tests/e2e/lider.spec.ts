@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
+import { todayKey } from "@/shared/lib/dates";
 import { seedPermission } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
@@ -10,20 +11,13 @@ import { homeCommittee, memberPerson } from "./identities";
 // entra al admin recortado y crea la serie semanal.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
-let slug = "";
-let name = "";
-
-test.beforeEach(async () => {
-  const member = await memberPerson();
-  const home = await homeCommittee();
-  slug = home.slug;
-  name = home.name;
-  await seedPermission(member.id, "COMMITTEE_LEADER", home.id);
-});
-
 test("el líder entra a su comité, crea la serie semanal y no ve el resto del admin", async ({
   page,
 }) => {
+  const member = await memberPerson();
+  const { id: committeeId, slug, name } = await homeCommittee();
+  await seedPermission(member.id, "COMMITTEE_LEADER", committeeId);
+
   // La dirección entra al Panorama, con el bloque de su comité, y de ahí a su comité (ADR-169).
   await page.goto("/admin");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-4929"));
@@ -39,8 +33,7 @@ test("el líder entra a su comité, crea la serie semanal y no ve el resto del a
   await page.getByRole("link", { name: tList("T-652")[1] }).click();
   const panel = page.getByRole("dialog");
   await panel.getByLabel(tList("T-654")[0]).fill("e2e-Reunión semanal");
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
-  await panel.getByLabel(tList("T-654")[5]).fill(today);
+  await panel.getByLabel(tList("T-654")[5]).fill(todayKey());
   await panel.getByLabel(tList("T-654")[2]).fill("18:00");
   await panel.getByRole("button", { name: tList("T-652")[1] }).click();
   await expect(page.getByText(copyPattern("T-655"))).toBeVisible();

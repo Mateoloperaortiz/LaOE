@@ -3,7 +3,7 @@ import { t } from "@/shared/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
-// Portal público de la fase 1. La sesión de ADMIN viene de auth.setup.ts; las rutas públicas no la necesitan.
+// Editar y publicar pide la sesión de ADMIN; las rutas públicas no la necesitan.
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 const PAGES: Array<[string, string]> = [
@@ -50,16 +50,16 @@ test("un ADMIN edita y publica La OE desde el panel y el visitante la ve", async
   await expect(page.getByRole("heading", { name: t("T-321") })).toBeVisible();
   await expectNoViolations(page);
 
-  // Deja la página como estaba para no pisar el contenido de quien corre la suite en local.
+  // Deja la página como estaba.
   await page.goto("/admin/paginas?q=la-oe");
   await page
     .getByRole("link", { name: t("T-252") })
     .first()
     .click();
-  const other = page.getByRole("dialog");
-  await other.getByLabel(t("T-336")).fill(originalBody);
-  await other.getByLabel(t("T-279")).selectOption(originalStatus);
-  await other.getByRole("button", { name: t("T-253") }).click();
+  const reopened = page.getByRole("dialog");
+  await reopened.getByLabel(t("T-336")).fill(originalBody);
+  await reopened.getByLabel(t("T-279")).selectOption(originalStatus);
+  await reopened.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
 });
 

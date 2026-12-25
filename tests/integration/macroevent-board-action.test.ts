@@ -8,8 +8,8 @@ import { seedEdition, seedEvent, seedTerm, seedVeteran } from "../factories";
 import { formData, settle } from "../helpers/next";
 import { truncateAll } from "./db";
 
-// La mesa de una edición queda en el término que contiene su fecha (ADR-060; ADR-118 regla
-// 9). Acá van enteras, contra la base, las actions de las dos pantallas que la nombran:
+// La mesa de una edición queda en el término que contiene su fecha (ADR-060, ADR-118). Acá van
+// enteras, contra la base, las actions de las dos pantallas que la nombran:
 // `/admin/eventos/[id]/ediciones/[edicionId]/mesa` y `/admin/macroeventos/[slug]`.
 
 vi.mock("@/app/_lib/actor", () => ({
@@ -45,9 +45,9 @@ describe("mesa directiva desde la edición", () => {
     const ids = await edition2031();
     const personId = await seedVeteran("general.mesa@example.com");
 
-    const recipient = await settle(addDirectorAction(boardForm(ids, personId)));
+    const destination = await settle(addDirectorAction(boardForm(ids, personId)));
 
-    expect(recipient).toBe(
+    expect(destination).toBe(
       `redirect:/admin/eventos/${ids.eventId}/ediciones/${ids.editionId}/mesa?error=${encodeURIComponent(t("T-3244"))}`,
     );
     expect(await getDb().select().from(appointment)).toEqual([]);
@@ -59,9 +59,9 @@ describe("mesa directiva desde la edición", () => {
     const ids = await edition2031();
     const personId = await seedVeteran("general.mesa@example.com");
 
-    const recipient = await settle(addDirectorAction(boardForm(ids, personId)));
+    const destination = await settle(addDirectorAction(boardForm(ids, personId)));
 
-    expect(recipient).toBe(
+    expect(destination).toBe(
       `redirect:/admin/eventos/${ids.eventId}/ediciones/${ids.editionId}/mesa?guardado=1`,
     );
     expect(await getDb().select().from(appointment)).toEqual([
@@ -84,9 +84,9 @@ describe("mesa directiva desde el macroevento", () => {
     form.set("area", "mesa");
     form.set("operation", "add-director");
 
-    const recipient = await settle(macroeventAction(form));
+    const destination = await settle(macroeventAction(form));
 
-    expect(recipient).toBe(
+    expect(destination).toBe(
       `redirect:/admin/macroeventos/inventiva?termId=${current}&area=mesa&editionId=${ids.editionId}&error=${encodeURIComponent(t("T-3244"))}`,
     );
     expect(await getDb().select().from(appointment)).toEqual([]);

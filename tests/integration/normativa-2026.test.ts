@@ -53,7 +53,7 @@ async function setup() {
       minutes: "Acta del corte de prueba",
       afterElections: true,
     });
-  return { termId, eventId, editionId, add, review };
+  return { eventId, editionId, add, review };
 }
 describe("normativa actualizada en la base", () => {
   beforeEach(truncateAll);
@@ -126,14 +126,15 @@ describe("normativa actualizada en la base", () => {
     ).rejects.toThrow();
     const proposal = await proposeMacroeventReactivationAs(SYSTEM_ACTOR, input);
     await expect(proposeMacroeventReactivationAs(SYSTEM_ACTOR, input)).rejects.toThrow();
+    const approval = {
+      eventId,
+      proposalId: proposal.id,
+      approved: true,
+      decisionMinutes: "Acta de Junta",
+      assemblyNotice: "Comunicación a Asamblea",
+    };
     await expect(
-      decideMacroeventReactivationAs(SYSTEM_ACTOR, {
-        eventId,
-        proposalId: proposal.id,
-        approved: true,
-        decisionMinutes: "Acta de Junta",
-        assemblyNotice: "",
-      }),
+      decideMacroeventReactivationAs(SYSTEM_ACTOR, { ...approval, assemblyNotice: "" }),
     ).rejects.toThrow();
     const rosterPersonId = roster[0]?.personId;
     if (!rosterPersonId) throw new Error("Falta integrante de prueba");
@@ -141,33 +142,18 @@ describe("normativa actualizada en la base", () => {
       .update(membership)
       .set({ status: "ON_LEAVE" })
       .where(eq(membership.personId, rosterPersonId));
-    await expect(
-      decideMacroeventReactivationAs(SYSTEM_ACTOR, {
-        eventId,
-        proposalId: proposal.id,
-        approved: true,
-        decisionMinutes: "Acta de Junta",
-        assemblyNotice: "Comunicación a Asamblea",
-      }),
-    ).rejects.toThrow();
+    await expect(decideMacroeventReactivationAs(SYSTEM_ACTOR, approval)).rejects.toThrow();
     expect((await getMacroeventGovernance(eventId, 2027)).approved).toBe(false);
     await getDb()
       .update(membership)
       .set({ status: "ACTIVE" })
       .where(eq(membership.personId, rosterPersonId));
-    await decideMacroeventReactivationAs(SYSTEM_ACTOR, {
-      eventId,
-      proposalId: proposal.id,
-      approved: true,
-      decisionMinutes: "Acta de Junta",
-      assemblyNotice: "Comunicación a Asamblea",
-    });
+    await decideMacroeventReactivationAs(SYSTEM_ACTOR, approval);
     expect((await getMacroeventGovernance(eventId, 2027)).approved).toBe(true);
     expect(await auditRows("macroevent.reactivation_decided")).toHaveLength(1);
     await expect(
       decideMacroeventReactivationAs(SYSTEM_ACTOR, {
-        eventId,
-        proposalId: proposal.id,
+        ...approval,
         approved: false,
         decisionMinutes: "Otra acta de Junta",
         assemblyNotice: "Otra comunicación",

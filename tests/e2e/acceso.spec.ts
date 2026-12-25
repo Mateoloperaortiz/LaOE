@@ -24,7 +24,7 @@ test.use({ storageState: "tests/e2e/.auth/admin.json" });
 const stamp = randomBytes(4).toString("hex");
 const prefix = `e2e-acceso-${stamp}`;
 const PASSWORD = "caracol de tinta 91";
-const OTHER = "bulevar sin nombre 77";
+const NEW_PASSWORD = "bulevar sin nombre 77";
 let personId: string;
 let committeeId: string;
 
@@ -43,7 +43,7 @@ test.beforeEach(async () => {
 
   // Dos pertenencias del término que la lista del comité no muestra: quien se cambió de comité y
   // quien salió de la OE con la pertenencia abierta. Tampoco pueden contar en su chip.
-  const changeId = await seedMember(`${prefix}-cambio@eafit.edu.co`, {
+  const movedId = await seedMember(`${prefix}-cambio@eafit.edu.co`, {
     firstName: "Cambio",
     lastName: "Sintético",
     source: "E2E",
@@ -55,7 +55,7 @@ test.beforeEach(async () => {
     source: "E2E",
   });
   await seedMembership(departedId, current.id, "INACTIVE", { endReason: "RESIGNATION" });
-  await seedCommitteeMembership(changeId, committeeId, current.id, "MIEMBRO", {
+  await seedCommitteeMembership(movedId, committeeId, current.id, "MIEMBRO", {
     joinedAt: null,
     leftAt: new Date(),
   });
@@ -87,41 +87,41 @@ test("la junta emite el enlace, la persona elige su contraseña y después la ca
   expect(link).toContain("/activar/");
 
   // Contexto nuevo: quien recibe el enlace no tiene sesión.
-  const own = await openAs(browser, "visitor");
-  await own.goto(link);
-  await expect(own.getByRole("heading", { level: 1 })).toHaveText(t("T-2101"));
-  await expect(own.getByText(t("T-2102", { nombre: "Acceso" }))).toBeVisible();
-  await expectNoViolations(own);
+  const personPage = await openAs(browser, "visitor");
+  await personPage.goto(link);
+  await expect(personPage.getByRole("heading", { level: 1 })).toHaveText(t("T-2101"));
+  await expect(personPage.getByText(t("T-2102", { nombre: "Acceso" }))).toBeVisible();
+  await expectNoViolations(personPage);
 
   // Las reglas de contraseña se aplican antes de consumir el enlace.
-  await own.getByLabel(t("T-2103")).fill("corta");
-  await own.getByLabel(t("T-2104")).fill("corta");
-  await own.getByRole("button", { name: t("T-2106") }).click();
-  await expect(own.locator("#activar-error")).toContainText(t("T-2108"));
+  await personPage.getByLabel(t("T-2103")).fill("corta");
+  await personPage.getByLabel(t("T-2104")).fill("corta");
+  await personPage.getByRole("button", { name: t("T-2106") }).click();
+  await expect(personPage.locator("#activar-error")).toContainText(t("T-2108"));
 
-  await own.getByLabel(t("T-2103")).fill(PASSWORD);
-  await own.getByLabel(t("T-2104")).fill(PASSWORD);
-  await own.getByRole("button", { name: t("T-2106") }).click();
-  await expect(own).toHaveURL(/\/app$/);
-  await expect(own.getByRole("heading", { level: 1 })).toContainText(
+  await personPage.getByLabel(t("T-2103")).fill(PASSWORD);
+  await personPage.getByLabel(t("T-2104")).fill(PASSWORD);
+  await personPage.getByRole("button", { name: t("T-2106") }).click();
+  await expect(personPage).toHaveURL(/\/app$/);
+  await expect(personPage.getByRole("heading", { level: 1 })).toContainText(
     t("T-060", { "nombre preferido": "Acceso" }),
   );
 
   // El enlace ya no sirve.
-  const other = await own.context().newPage();
+  const other = await personPage.context().newPage();
   await other.goto(link);
   await expect(other.getByText(t("T-2107"))).toBeVisible();
   await other.close();
 
   // Y la contraseña se cambia desde Ajustes, que cierra las demás sesiones.
-  await own.goto("/app/ajustes#sesiones");
-  await own.getByLabel(t("T-2114")).fill(PASSWORD);
-  await own.getByLabel(t("T-2103")).fill(OTHER);
-  await own.getByLabel(t("T-2104")).fill(OTHER);
-  await own.getByRole("button", { name: t("T-253"), exact: true }).click();
-  await expect(own.getByText(t("T-2116"))).toBeVisible();
+  await personPage.goto("/app/ajustes#sesiones");
+  await personPage.getByLabel(t("T-2114")).fill(PASSWORD);
+  await personPage.getByLabel(t("T-2103")).fill(NEW_PASSWORD);
+  await personPage.getByLabel(t("T-2104")).fill(NEW_PASSWORD);
+  await personPage.getByRole("button", { name: t("T-253"), exact: true }).click();
+  await expect(personPage.getByText(t("T-2116"))).toBeVisible();
 
-  await own.context().close();
+  await personPage.context().close();
 
   // De vuelta en la jornada, la persona ya no lleva la insignia y su comité queda completo.
   await page.goto(`/admin/personas/activacion?comite=${prefix}`);

@@ -26,7 +26,7 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
 /** Una ocasión de ayer, ya cerrada: dentro del plazo de tres días hábiles para excusarse. */
-function yesterday(termId: string, title: string) {
+function seedYesterdayOccasion(termId: string, title: string) {
   const startsAt = Date.now() - DAY;
   return seedOccasion(termId, {
     title,
@@ -52,19 +52,24 @@ async function excuseTraces(occasionId: string, personId: string) {
   };
 }
 
+/** GH, quien se va a anonimizar y la asamblea de ayer de la que se excusa. */
+async function setup() {
+  const termId = await seedTerm();
+  const gh = await seedMember("gh@eafit.edu.co");
+  const leaving = await seedMember("se-va@eafit.edu.co");
+  const assembly = await seedYesterdayOccasion(termId, "Asamblea de mitad de semestre");
+  return { termId, gh, leaving, asGh: { personId: gh, ip: null }, assembly };
+}
+
 describe("anonimización en participación", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
 
   it("anonimizar a una persona borra el motivo de sus asistencias excusadas y conserva que fueron excusadas", async () => {
-    const termId = await seedTerm();
-    const gh = await seedMember("gh@eafit.edu.co");
-    const leaving = await seedMember("se-va@eafit.edu.co");
+    const { termId, gh, leaving, asGh, assembly } = await setup();
     const staying = await seedMember("se-queda@eafit.edu.co");
-    const asGh = { personId: gh, ip: null };
-    const assembly = await yesterday(termId, "Asamblea de mitad de semestre");
-    const workshop = await yesterday(termId, "Taller de vocería");
-    const fair = await yesterday(termId, "Feria de comités");
+    const workshop = await seedYesterdayOccasion(termId, "Taller de vocería");
+    const fair = await seedYesterdayOccasion(termId, "Feria de comités");
 
     // Las dos se excusan de la asamblea con una causal médica y GH acepta las dos.
     const excuses = [
@@ -131,24 +136,22 @@ describe("anonimización en participación", () => {
     );
 
     // Lo que escribió GH al rechazar y al anular no es texto de la persona: se conserva.
-    const mine = new Map((await listCheckInsForPerson(leaving)).map((row) => [row.id, row]));
-    expect(mine.get(rejected)).toMatchObject({
+    const checkInsById = new Map(
+      (await listCheckInsForPerson(leaving)).map((row) => [row.id, row]),
+    );
+    expect(checkInsById.get(rejected)).toMatchObject({
       status: "REJECTED",
       reason: "No estuvo en el taller",
     });
-    expect(mine.get(cancelled)).toMatchObject({
+    expect(checkInsById.get(cancelled)).toMatchObject({
       status: "CANCELLED",
       reason: "Registro duplicado por error del anfitrión",
     });
-    expect(mine.size).toBe(3);
+    expect(checkInsById.size).toBe(3);
   });
 
   it("un aviso de anonimización repetido no cambia nada más", async () => {
-    const termId = await seedTerm();
-    const gh = await seedMember("gh@eafit.edu.co");
-    const leaving = await seedMember("se-va@eafit.edu.co");
-    const asGh = { personId: gh, ip: null };
-    const assembly = await yesterday(termId, "Asamblea de mitad de semestre");
+    const { gh, leaving, asGh, assembly } = await setup();
     const created = await createRequestAs({ personId: leaving, ip: null }, "EXCUSE", {
       occasionId: assembly.id,
       cause: "MEDICAL_APPOINTMENT",
@@ -169,11 +172,7 @@ describe("anonimización en participación", () => {
   });
 
   it("una excusa pendiente que se acepta después de anonimizar deja la asistencia excusada sin el motivo, también en la auditoría y en el evento", async () => {
-    const termId = await seedTerm();
-    const gh = await seedMember("gh@eafit.edu.co");
-    const leaving = await seedMember("se-va@eafit.edu.co");
-    const asGh = { personId: gh, ip: null };
-    const assembly = await yesterday(termId, "Asamblea de mitad de semestre");
+    const { gh, leaving, asGh, assembly } = await setup();
     const created = await createRequestAs({ personId: leaving, ip: null }, "EXCUSE", {
       occasionId: assembly.id,
       cause: "MEDICAL_LEAVE",
@@ -203,11 +202,7 @@ describe("anonimización en participación", () => {
   });
 
   it("una excusa que se acepta mientras se anonimiza a la persona no deja el motivo: la anonimización espera a la aprobación", async () => {
-    const termId = await seedTerm();
-    const gh = await seedMember("gh@eafit.edu.co");
-    const leaving = await seedMember("se-va@eafit.edu.co");
-    const asGh = { personId: gh, ip: null };
-    const assembly = await yesterday(termId, "Asamblea de mitad de semestre");
+    const { gh, leaving, asGh, assembly } = await setup();
     // Ya tenía una asistencia por decidir: aceptar la excusa la actualiza.
     const pending = await seedCheckIn(assembly.id, leaving, "PENDING");
     const created = await createRequestAs({ personId: leaving, ip: null }, "EXCUSE", {

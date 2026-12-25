@@ -38,10 +38,10 @@ afterAll(closeDb);
 it("la misma autorización permite reservar solo el saldo y el rechazo no habilita materiales", async () => {
   const term = await seedTerm("2026-2");
   const vp = await seedMember("admin-bodega@eafit.edu.co");
-  const pres = await seedMember("pres-bodega@eafit.edu.co");
+  const president = await seedMember("pres-bodega@eafit.edu.co");
   const director = await seedMember("logistica-bodega@eafit.edu.co");
   await seedAppointment(vp, term, "VP_ADMIN");
-  await seedAppointment(pres, term, "PRESIDENT");
+  await seedAppointment(president, term, "PRESIDENT");
   const committee = await seedCommittee("almacen-prueba");
   await seedCommitteeMembership(director, committee, term, "LOGISTICA");
   const [source] = await listLogisticsSources(director);
@@ -87,7 +87,7 @@ it("la misma autorización permite reservar solo el saldo y el rechazo no habili
   };
   await expect(reserveAs(actor(director), confirmation)).rejects.toThrow(t("T-5192"));
   await expect(
-    decideLoanApprovalAs(actor(pres), loan.id, { decision: "APPROVED" }),
+    decideLoanApprovalAs(actor(president), loan.id, { decision: "APPROVED" }),
   ).rejects.toThrow(t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_ADMIN }));
   await decideLoanApprovalAs(actor(vp), loan.id, { decision: "APPROVED" });
   const reservation = await reserveAs(actor(director), confirmation);
@@ -173,7 +173,7 @@ it("la Presidencia suplente puede avalar un macroevento tardío con respaldo; el
     decidedAs: "PRESIDENCY",
     endsAt: new Date("2026-09-28T05:00:00Z"),
   });
-  const reserve = {
+  const confirmation = {
     ...ref,
     approvalId: loan.id,
     requestKey: createId(),
@@ -181,8 +181,8 @@ it("la Presidencia suplente puede avalar un macroevento tardío con respaldo; el
     endsAt: loan.endsAt.toISOString(),
     lines: request.lines,
   };
-  const confirmed = await reserveAs(actor(director), reserve);
-  expect(await reserveAs(actor(director), reserve)).toEqual(confirmed);
+  const confirmed = await reserveAs(actor(director), confirmation);
+  expect(await reserveAs(actor(director), confirmation)).toEqual(confirmed);
 });
 
 it("la reserva se abre al aprobar la lista incluso a más de 15 días del evento, y la solicitud tardía sigue pidiendo motivo", async () => {

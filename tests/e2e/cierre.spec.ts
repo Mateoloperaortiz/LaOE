@@ -40,9 +40,9 @@ test("GH ve las asambleas del término y cierra los puntos con el standing conge
   expect(occasions.headers()["content-type"]).toContain("text/csv");
   expect(await occasions.text()).toContain("titulo");
   for (const kind of ["check-ins", "ledger", "rankings", "asambleas"]) {
-    const csv = await page.request.get(`/api/export/${kind}`);
-    expect(csv.status()).toBe(200);
-    expect(csv.headers()["content-disposition"]).toContain(`${kind}-`);
+    const response = await page.request.get(`/api/export/${kind}`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-disposition"]).toContain(`${kind}-`);
   }
   await page.goto("/admin/sistema/alias");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(tList("T-658")[0]);

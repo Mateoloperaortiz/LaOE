@@ -25,14 +25,12 @@ describe("fotos del ranking de comités", () => {
   it("congela todos los componentes y la población, aunque luego la persona cambie de comité", async () => {
     const termId = await seedTerm();
     const personId = await seedMember("cierre-comite@example.test");
+    const actor = { personId, ip: null };
     const first = await seedCommittee("foto-uno");
     const second = await seedCommittee("foto-dos");
     await seedCommitteeMembership(personId, first, termId);
-    await adjustPointsAs(
-      { personId, ip: null },
-      { personId, termId, points: 12, reason: "GH sintético" },
-    );
-    await closeTermPointsAs({ personId, ip: null }, termId);
+    await adjustPointsAs(actor, { personId, termId, points: 12, reason: "GH sintético" });
+    await closeTermPointsAs(actor, termId);
     const snapshot = await getTermStanding(termId);
     const frozen = await rankCommittees(termId);
     expect(snapshot?.stats.committeeRankingMetric).toBe("COMBINED");
@@ -58,9 +56,7 @@ describe("fotos del ranking de comités", () => {
         }),
       }),
     ]);
-    await setCommitteeMembershipsAs({ personId, ip: null }, personId, termId, [
-      { committeeId: second },
-    ]);
+    await setCommitteeMembershipsAs(actor, personId, termId, [{ committeeId: second }]);
     expect(await rankCommittees(termId)).toEqual(frozen);
     expect(await getTermStanding(termId)).toEqual(snapshot);
   });

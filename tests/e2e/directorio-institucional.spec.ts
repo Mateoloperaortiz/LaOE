@@ -12,7 +12,7 @@ import { currentTerm, memberPerson } from "./identities";
 
 const stamp = randomBytes(3).toString("hex");
 const unit = `e2e-Dependencia ${stamp}`;
-const mail = `e2e-funcionaria-${stamp}@example.org`;
+const email = `e2e-funcionaria-${stamp}@example.org`;
 
 test.describe("la Presidencia", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -36,7 +36,7 @@ test.describe("la Presidencia", () => {
 
     await section.getByLabel(name, { exact: true }).fill("Ana");
     await section.getByLabel(lastName, { exact: true }).fill(`Sintética ${stamp}`);
-    await section.getByLabel(emailField, { exact: true }).fill(mail);
+    await section.getByLabel(emailField, { exact: true }).fill(email);
     await section.getByLabel(position, { exact: true }).fill("Coordinadora de grupos");
     await section.getByRole("button", { name: add, exact: true }).click();
     await expect(
@@ -53,7 +53,7 @@ test.describe("la Presidencia", () => {
     const inMiOe = page.getByRole("region", { name: unit });
     await expect(inMiOe.getByText(`Ana Sintética ${stamp}`)).toBeVisible();
     await expect(inMiOe.getByText("Acompaña a los grupos estudiantiles")).toBeVisible();
-    await expect(page.getByText(mail)).toHaveCount(0);
+    await expect(page.getByText(email)).toHaveCount(0);
     await expectNoViolations(page);
   });
 });

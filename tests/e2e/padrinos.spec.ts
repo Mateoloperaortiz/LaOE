@@ -50,12 +50,12 @@ test("ADMIN asigna un egresado como padrino y el egresado ve a su ahijada", asyn
   await expect(page.getByText(t("T-259"))).toBeVisible();
   await expect(page.getByRole("cell", { name: `Ahijada Sintética ${stamp}` })).toBeVisible();
 
-  const own = await activateAs(browser, alumnusId);
-  await expect(own).toHaveURL(/\/app\/egresados$/);
+  const alumnusPage = await activateAs(browser, alumnusId);
+  await expect(alumnusPage).toHaveURL(/\/app\/egresados$/);
 
-  await own.goto("/app/padrinos");
-  await expect(own.getByRole("heading", { level: 1 })).toHaveText(title);
-  const list = own.getByRole("region", { name: yourMentees });
+  await alumnusPage.goto("/app/padrinos");
+  await expect(alumnusPage.getByRole("heading", { level: 1 })).toHaveText(title);
+  const list = alumnusPage.getByRole("region", { name: yourMentees });
   await expect(list.getByText(`Ahijada Sintética ${stamp}`)).toBeVisible();
-  await expectNoViolations(own);
+  await expectNoViolations(alumnusPage);
 });

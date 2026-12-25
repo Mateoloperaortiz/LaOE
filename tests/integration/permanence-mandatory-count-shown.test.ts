@@ -34,10 +34,10 @@ import { truncateAll } from "./db";
 // abierto el Desglose calcula en vivo, y la mesa y su CSV leen el último snapshot guardado; con el
 // término cerrado las cuatro leen el snapshot congelado.
 
-const { default: PermanenciaPage } = await import("@/app/app/permanencia/page");
-const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
+const { default: PermanencePage } = await import("@/app/app/permanencia/page");
+const { default: PersonPage } = await import("@/app/admin/personas/[id]/page");
 const { PermanenceTab } = await import("@/app/admin/personas/[id]/_ui/PermanenceTab");
-const { default: CumplimientoPage } = await import("@/app/admin/permanencia/cumplimiento/page");
+const { default: CompliancePage } = await import("@/app/admin/permanencia/cumplimiento/page");
 const { PermanenceBreakdown } = await import("@/modules/permanence/components/PermanenceBreakdown");
 const { complianceResource } = await import("@/modules/permanence/admin");
 
@@ -68,7 +68,7 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
   /** Lo que lee el miembro en `/app/permanencia`. */
   async function memberReads(personId: string): Promise<string | null> {
     session.actor = memberActor(personId);
-    const page = await PermanenciaPage({
+    const page = await PermanencePage({
       params: Promise.resolve({}),
       searchParams: Promise.resolve({ semestre: w.termId }),
     });
@@ -78,7 +78,7 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
   /** Lo que lee GH en la pestaña Permanencia de la Persona 360. */
   async function ghReadsInTab(personId: string): Promise<string | null> {
     session.actor = adminActor(w.actor.personId);
-    const page = await PersonaPage({
+    const page = await PersonPage({
       params: Promise.resolve({ id: personId }),
       searchParams: Promise.resolve({ pestana: "permanencia", semestre: w.termId }),
     });
@@ -93,7 +93,7 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
   /** La última celda de la fila de la persona en la mesa de cumplimiento. */
   async function ghReadsInTable(personId: string): Promise<unknown> {
     session.actor = adminActor(w.actor.personId);
-    const page = await CumplimientoPage({
+    const page = await CompliancePage({
       params: Promise.resolve({}),
       searchParams: Promise.resolve({ termId: w.termId }),
     });
@@ -121,7 +121,7 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
       filters: { termId: w.termId },
     });
     const row = rows.find((item) => item.personId === personId);
-    if (!row || !complianceResource.exportRow) {
+    if (!row) {
       throw new Error("el exporte de cumplimiento no trae a la persona");
     }
     return complianceResource.exportRow(row)[mandatoryHeader];

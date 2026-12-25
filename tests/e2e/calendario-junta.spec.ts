@@ -54,18 +54,15 @@ test.describe("la Presidencia", () => {
       await expect(page.getByRole("listitem").filter({ hasText: name })).toBeVisible();
       await expect(page.getByText(done, { exact: true })).toBeVisible();
     };
-    await schedule(`e2e-Reunión de junta ${stamp}`, "BOARD", `${day}T18:00`, `${day}T20:00`);
-    await schedule(
-      `e2e-Cierre de presupuesto ${stamp}`,
-      "PRESIDENT",
-      `${day}T19:00`,
-      `${day}T21:00`,
-    );
+    const meeting = `e2e-Reunión de junta ${stamp}`;
+    const budgetClosing = `e2e-Cierre de presupuesto ${stamp}`;
+    await schedule(meeting, "BOARD", `${day}T18:00`, `${day}T20:00`);
+    await schedule(budgetClosing, "PRESIDENT", `${day}T19:00`, `${day}T21:00`);
 
     const [saved] = await getDb()
       .select()
       .from(boardCalendarEvent)
-      .where(eq(boardCalendarEvent.title, `e2e-Reunión de junta ${stamp}`));
+      .where(eq(boardCalendarEvent.title, meeting));
     expect(saved).toMatchObject({
       area: "BOARD",
       origin: "CASA",
@@ -76,7 +73,7 @@ test.describe("la Presidencia", () => {
     await page.goto(`/admin/calendario?vista=semana&fecha=${day}`);
     const region = page.getByRole("region", { name: new RegExp(visibleDay) });
     const [conflictLabel] = tList("T-5122");
-    for (const name of [`e2e-Reunión de junta ${stamp}`, `e2e-Cierre de presupuesto ${stamp}`]) {
+    for (const name of [meeting, budgetClosing]) {
       const link = region.getByRole("link", { name: new RegExp(name) });
       await expect(link).toBeVisible();
       await expect(link.getByText(conflictLabel, { exact: true })).toBeVisible();

@@ -31,21 +31,21 @@ describe("el directorio institucional", () => {
   afterAll(() => closeDb());
 
   it("solo la Presidencia crea dependencias y suma a su gente", async () => {
-    const f = await setup();
+    const { president, member } = await setup();
 
-    await expect(createUnitAs(f.member, { name: "Desarrollo Estudiantil" })).rejects.toThrow(
+    await expect(createUnitAs(member, { name: "Desarrollo Estudiantil" })).rejects.toThrow(
       rejection(0),
     );
-    const { id: unit } = await createUnitAs(f.president, { name: "Desarrollo Estudiantil" });
+    const { id: unit } = await createUnitAs(president, { name: "Desarrollo Estudiantil" });
     await expect(
-      addUnitContactAs(f.member, unit, {
+      addUnitContactAs(member, unit, {
         firstName: "Ana",
         lastName: "Sintética",
         email: "ana.sintetica@example.org",
         role: "Coordinadora de grupos estudiantiles",
       }),
     ).rejects.toThrow(rejection(0));
-    await addUnitContactAs(f.president, unit, {
+    await addUnitContactAs(president, unit, {
       firstName: "Ana",
       lastName: "Sintética",
       email: "ana.sintetica@example.org",
@@ -61,9 +61,9 @@ describe("el directorio institucional", () => {
   });
 
   it("publica funciones y qué atiende, sin el correo, y la foto solo con autorización", async () => {
-    const f = await setup();
-    const { id: unit } = await createUnitAs(f.president, { name: "Bienestar Universitario" });
-    const { id: contact } = await addUnitContactAs(f.president, unit, {
+    const { president } = await setup();
+    const { id: unit } = await createUnitAs(president, { name: "Bienestar Universitario" });
+    const { id: contact } = await addUnitContactAs(president, unit, {
       firstName: "Luis",
       lastName: "Sintético",
       email: "luis.sintetico@example.org",
@@ -75,7 +75,7 @@ describe("el directorio institucional", () => {
     });
 
     await expect(
-      saveDirectoryEntryAs(f.president, contact, {
+      saveDirectoryEntryAs(president, contact, {
         functions: "Acompaña a los grupos",
         handles: "Préstamo de espacios de bienestar",
         published: true,
@@ -83,7 +83,7 @@ describe("el directorio institucional", () => {
         photoAuthorized: false,
       }),
     ).rejects.toThrow(rejection(2));
-    await saveDirectoryEntryAs(f.president, contact, {
+    await saveDirectoryEntryAs(president, contact, {
       functions: "Acompaña a los grupos",
       handles: "Préstamo de espacios de bienestar",
       published: true,
@@ -105,8 +105,8 @@ describe("el directorio institucional", () => {
     });
     expect(JSON.stringify(published)).not.toContain("example.org");
 
-    // Quitar la autorización quita la foto.
-    await saveDirectoryEntryAs(f.president, contact, {
+    // Sin autorización, la ficha se guarda sin foto.
+    await saveDirectoryEntryAs(president, contact, {
       functions: "Acompaña a los grupos",
       handles: "Préstamo de espacios de bienestar",
       published: true,

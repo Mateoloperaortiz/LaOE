@@ -15,7 +15,7 @@ import {
   submitColorRoundAs,
 } from "@/modules/participation";
 import type { HslColor, SubmitColorRoundInput } from "@/modules/participation/color-types";
-import { seedMembership, seedPerson, seedTerm } from "../factories";
+import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
 // Aleatoriedad del sistema fijada: los tres objetivos son HSL(60,60,60).
@@ -45,13 +45,15 @@ async function completeColor(
       requestId: `${prefix}-submit-${round}`,
     };
     if (concurrentFinish && round === 3) {
-      const results: ColorResult[] = await Promise.all([
+      const [finished, repeated] = await Promise.all([
         submitColorRoundAs(actor, input),
         submitColorRoundAs(actor, input),
       ]);
-      expect(results[0]).toEqual(results[1]);
-      result = results[0] ?? result;
-    } else result = await submitColorRoundAs(actor, input);
+      expect(finished).toEqual(repeated);
+      result = finished;
+    } else {
+      result = await submitColorRoundAs(actor, input);
+    }
     if (!result.ok) throw new Error("No guardó la ronda");
     if (round < 3) {
       result = await nextColorRoundAs(actor, {
@@ -74,9 +76,7 @@ describe("Color de Juegos", () => {
   afterAll(closeDb);
 
   it("espera el gesto para observar y retoma una sola partida sin consumir el premio", async () => {
-    const termId = await seedTerm("2026-2");
-    const personId = await seedPerson("color@example.test");
-    await seedMembership(personId, termId, "ACTIVE");
+    const personId = await seedMember("color@example.test");
     expect(await getTodayColor(personId)).toMatchObject({
       availability: "AVAILABLE",
       open: null,
@@ -104,8 +104,7 @@ describe("Color de Juegos", () => {
 
   it("completa tres recuerdos perfectos y acredita seis puntos con una sola participación", async () => {
     const termId = await seedTerm("2026-2");
-    const personId = await seedPerson("color-perfecto@example.test");
-    await seedMembership(personId, termId, "ACTIVE");
+    const personId = await seedMember("color-perfecto@example.test");
     const actor = { personId, ip: null };
     let result = await startColorAs(actor, { requestId: "color-perfect-start" });
     if (!result.ok) throw new Error("No empezó Color");
@@ -159,8 +158,7 @@ describe("Color de Juegos", () => {
 
   it("paga uno por la primera completa aunque sea imprecisa y la práctica perfecta no mejora ese premio", async () => {
     const termId = await seedTerm("2026-2");
-    const personId = await seedPerson("color-practica@example.test");
-    await seedMembership(personId, termId, "ACTIVE");
+    const personId = await seedMember("color-practica@example.test");
     const first = await completeColor(personId, "color-first-low", { h: 0, s: 0, l: 0 }, true);
     expect(first).toMatchObject({ status: "FINISHED", average: 0, points: 1 });
     const practice = await completeColor(personId, "color-practice-perfect");
@@ -187,9 +185,7 @@ describe("Color de Juegos", () => {
     average,
     points,
   }) => {
-    const termId = await seedTerm("2026-2");
-    const personId = await seedPerson("color-corte@example.test");
-    await seedMembership(personId, termId, "ACTIVE");
+    const personId = await seedMember("color-corte@example.test");
     expect(await completeColor(personId, "color-cutoff-run", answer)).toMatchObject({
       average,
       points,
@@ -197,9 +193,7 @@ describe("Color de Juegos", () => {
   });
 
   it("no deja saltar la observación, puntuar por cliente ni obtener los objetivos de otra persona", async () => {
-    const termId = await seedTerm("2026-2");
-    const personId = await seedPerson("color-guard@example.test");
-    await seedMembership(personId, termId, "ACTIVE");
+    const personId = await seedMember("color-guard@example.test");
     const actor = { personId, ip: null };
     const start = await startColorAs(actor, { requestId: "color-guard-start" });
     if (!start.ok || !start.run.target) throw new Error("No empezó Color");
@@ -239,9 +233,7 @@ describe("Color de Juegos", () => {
   });
 
   it("promedia la precisión sin redondear las rondas antes de resolver el último corte", async () => {
-    const termId = await seedTerm("2026-2");
-    const personId = await seedPerson("color-promedio@example.test");
-    await seedMembership(personId, termId, "ACTIVE");
+    const personId = await seedMember("color-promedio@example.test");
     const actor = { personId, ip: null };
     let result = await startColorAs(actor, { requestId: "color-average-start" });
     if (!result.ok) throw new Error("No empezó Color");
@@ -288,8 +280,7 @@ describe("Color de Juegos", () => {
 
   it("no acredita al cruzar medianoche ni después del cierre del semestre", async () => {
     const termId = await seedTerm("2026-2");
-    const personId = await seedPerson("color-expired@example.test");
-    await seedMembership(personId, termId, "ACTIVE");
+    const personId = await seedMember("color-expired@example.test");
     const actor = { personId, ip: null };
     vi.setSystemTime(new Date("2026-10-16T04:59:59Z"));
     const old = await startColorAs(actor, { requestId: "color-yesterday-start" });

@@ -17,6 +17,14 @@ import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
+async function expectNoHorizontalScroll(page: Page): Promise<void> {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+}
+
 async function seedGamerCredits(personId: string, termId: string, days: number, answer = "PRUEB") {
   const today = dateKeyIn(APP_TIME_ZONE, new Date());
   for (let offset = 0; offset < days; offset += 1) {
@@ -95,11 +103,7 @@ test("la historia del semestre vive en gamer, muestra sus hitos y conserva GH se
   await expectNoViolations(page);
   await page.screenshot({ path: ".impeccable/review/podio-gamer/uno-desktop.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    ),
-  ).toBe(0);
+  await expectNoHorizontalScroll(page);
   await expectNoViolations(page);
   await page.screenshot({ path: ".impeccable/review/podio-gamer/uno-mobile.png", fullPage: true });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
@@ -131,11 +135,7 @@ test("las rachas esperan el lanzamiento y siguen activas después de apagar los 
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    ),
-  ).toBe(0);
+  await expectNoHorizontalScroll(page);
   await expectNoViolations(page);
   await page.screenshot({
     path: ".impeccable/review/podio-gamer/preparado-mobile.png",
@@ -176,11 +176,7 @@ async function capturePodium(
   await page.setViewportSize({ width, height: 900 });
   await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
   await page.evaluate(() => window.scrollTo(0, 0));
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    ),
-  ).toBe(0);
+  await expectNoHorizontalScroll(page);
   await expectNoViolations(page);
   await page.screenshot({ path: `.impeccable/review/podio-gamer/${name}.png`, fullPage: true });
   if (name === "tres-1280-light" || name === "tres-360-light") {
@@ -215,9 +211,8 @@ test("el podio conserva puestos reales, todos los empatados visibles y la clasif
   await expect(positions.nth(1)).toHaveAccessibleName(t("T-3407", { n: 2 }));
   await expect(positions.nth(2)).toHaveAccessibleName(t("T-3407", { n: 3 }));
   await expect(podium.locator('[aria-current="true"]')).toHaveCount(1);
-  const schemes: ("light" | "dark")[] = ["light", "dark"];
   for (const width of [1280, 360]) {
-    for (const scheme of schemes) {
+    for (const scheme of ["light", "dark"] as const) {
       await capturePodium(page, `tres-${width}-${scheme}`, width, scheme);
     }
   }

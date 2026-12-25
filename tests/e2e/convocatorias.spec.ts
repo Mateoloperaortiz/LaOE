@@ -8,10 +8,9 @@ import { E2E_LEAVE_EMAIL } from "./identities";
 import { drainEvents } from "./outbox";
 import { openAs, signInWithCode } from "./sessions";
 
-// "Listo cuando" de la fase 5 (ADR-037): una convocatoria interna a un GT sin Excel. ADMIN crea un
-// grupo e2e- y una convocatoria de un cupo por orden de llegada; el miembro se apunta y ve T-148;
-// la persona desechable, restaurada como activa al empezar este escenario, queda en lista de espera
-// con T-147; la prueba drena y el grupo lista al miembro.
+// Una convocatoria interna a un GT (ADR-037), de un cupo por orden de llegada: el miembro se apunta y
+// queda aceptado (T-148); la persona desechable, activa en la línea base, queda en lista de espera
+// (T-147).
 
 const GROUP = "e2e-GT Inventiva";
 const CALL = "e2e-Convocatoria GT Inventiva";

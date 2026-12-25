@@ -33,16 +33,16 @@ test("el comité adjunta el contrato y los dos respaldos y la VP registra su fir
   await appointVp();
   const committeeId = await seedCommittee("teatro-contratos", "Teatro de contratos");
   const fields = tList("T-5171");
-  const fileLabels = tList("T-5172");
   const slots = ["contract", "legal", "coordinator"] as const;
+  const fileLabels = tLabels("T-5172", slots);
   const title = "Contrato de escenario sintético";
   await page.goto("/admin/comites/teatro-contratos?area=finanzas");
   const section = page.getByRole("region", { name: fields[0], exact: true });
   await section.getByLabel(fields[1], { exact: true }).fill(title);
   await section.getByLabel(fields[2], { exact: true }).fill("Proveedor sintético");
   await section.getByLabel(fields[3], { exact: true }).fill("10800");
-  for (const [index, slot] of slots.entries()) {
-    await section.getByLabel(fileLabels[index] ?? "", { exact: true }).setInputFiles({
+  for (const slot of slots) {
+    await section.getByLabel(fileLabels[slot], { exact: true }).setInputFiles({
       name: `${slot}.pdf`,
       mimeType: "application/pdf",
       buffer: Buffer.from(`%PDF-1.4\nRespaldo sintético de ${slot}\n%%EOF`),
@@ -56,9 +56,9 @@ test("el comité adjunta el contrato y los dos respaldos y la VP registra su fir
     const visitor = await openAs(browser, "visitor");
     await vp.goto(new URL("/admin/mesa", page.url()).href);
     await vp.getByRole("link").filter({ hasText: title }).click();
-    for (const [index, slot] of slots.entries()) {
+    for (const slot of slots) {
       const href = await vp
-        .getByRole("link", { name: `${fileLabels[index]} · ${slot}.pdf`, exact: true })
+        .getByRole("link", { name: `${fileLabels[slot]} · ${slot}.pdf`, exact: true })
         .getAttribute("href");
       if (!href) throw new Error("Falta el enlace al archivo");
       const url = new URL(href, page.url()).href;
@@ -90,6 +90,8 @@ test("el comité adjunta el contrato y los dos respaldos y la VP registra su fir
 
 const year = Number(E2E_CALENDAR.day.slice(0, 4));
 const operator = { personId: null, ip: null };
+const vpLabel = tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE;
+
 async function appointVp() {
   const vp = await memberPerson();
   await seedAppointment(vp.id, await seedTerm(), "VP_FINANCE");
@@ -164,9 +166,7 @@ test("el comité solicita la reasignación y los saldos cambian cuando la VP la 
   const history = page.getByRole("region", { name: tList("T-5159")[0] });
   await expect(history).toContainText("Aprobado");
   // El expediente enseña quién decidió y en nombre de qué cargo (ADR-195).
-  await expect(history).toContainText(
-    `${vp.fullName} · ${tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE}`,
-  );
+  await expect(history).toContainText(`${vp.fullName} · ${vpLabel}`);
   expect((await getBudgetSummary(id))?.lines.map((line) => line.available)).toEqual([60, 65]);
 });
 
@@ -249,7 +249,6 @@ test("la compra aprobada aparta su saldo y la VP la anula desde Avales; ADMIN so
 
   // ADMIN ve la compra en Avales y no la anula: lo decide la VP Financiera.
   const [, , revoke, reason] = tList("T-5212");
-  const vpLabel = tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE;
   await page.goto(`/admin/avales?finanzas=${purchase.id}`);
   await expect(page.getByText(tList("T-5086")[3].replace("{cargo}", vpLabel))).toBeVisible();
   await expect(page.getByRole("button", { name: revoke, exact: true })).toHaveCount(0);
@@ -300,7 +299,7 @@ test("ADMIN prepara el presupuesto ordinario y la VP Financiera decide su aval; 
   });
   await setBudgetLinesAs(operator, id, { lines: [{ name: "Vestuario", assigned: 700 }] });
   await page.goto(`/admin/presupuestos/${id}`);
-  // ADMIN solo anota Desarrollo Estudiantil: la aprobación de la VP ya no se registra aquí.
+  // ADMIN solo anota Desarrollo Estudiantil: la aprobación de la VP no se registra aquí.
   const [register, open, close, , saveLines] = tList("T-2303");
   const [whoApproves] = tList("T-2312");
   const approvers = tLabels("T-2304", APPROVERS);
@@ -320,9 +319,7 @@ test("ADMIN prepara el presupuesto ordinario y la VP Financiera decide su aval; 
   await expect(history).toContainText("Pendiente");
   await approveFromDesk(await openAs(browser, "member"), page.url(), t("T-5216", { año: year }));
   await page.reload();
-  await expect(history).toContainText(
-    `${vp.fullName} · ${tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE}`,
-  );
+  await expect(history).toContainText(`${vp.fullName} · ${vpLabel}`);
   await page.getByRole("button", { name: open, exact: true }).click();
   await expect(page.getByRole("button", { name: close, exact: true })).toBeVisible();
   expect((await getBudgetSummary(id))?.budget).toMatchObject({

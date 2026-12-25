@@ -23,10 +23,10 @@ test("«Hoy» pide el carnet, Ajustes lo guarda normalizado y el pendiente desap
   expect(cleared).toHaveLength(1);
 
   const [, yourTurn] = tList("T-4890");
-  const carnet = tList("T-4891")[6];
+  const cardLabel = tList("T-4891")[6];
   await page.goto("/app");
   const pending = page.getByRole("region", { name: yourTurn, exact: true });
-  const link = pending.getByRole("link", { name: carnet, exact: true });
+  const link = pending.getByRole("link", { name: cardLabel, exact: true });
   await expect(link).toBeVisible();
   await link.click();
   await expect(page).toHaveURL(/\/app\/ajustes#cardUid$/);
@@ -50,10 +50,8 @@ test("«Hoy» pide el carnet, Ajustes lo guarda normalizado y el pendiente desap
   await expectNoViolations(page);
 
   const saved = await memberPerson();
-  expect(saved?.cardUid).toBe("0A 1B 2C 3D");
+  expect(saved.cardUid).toBe("0A 1B 2C 3D");
 
   await page.goto("/app");
-  await expect(
-    page.getByRole("region", { name: yourTurn, exact: true }).getByRole("link", { name: carnet }),
-  ).toHaveCount(0);
+  await expect(pending.getByRole("link", { name: cardLabel })).toHaveCount(0);
 });

@@ -27,13 +27,12 @@ import { ghActor } from "../helpers/gh";
 import { rosterCsv } from "../helpers/roster";
 import { truncateAll } from "./db";
 
-// «Reportar como activo» deja de eximir del aval de postulación (ADR-209, que enmienda la regla 1 de
-// ADR-198, la regla 11 de ADR-060 y la regla 4 de ADR-121): para un cargo de mesa es nuevo quien
-// ingresó en el semestre o retoma como nuevo, aunque GH lo reporte como activo. Para la permanencia
-// la marca sigue valiendo igual.
+// «Reportar como activo» no exime del aval de postulación (ADR-209): para un cargo de mesa es nuevo
+// quien ingresó en el semestre o retoma como nuevo, aunque GH lo reporte como activo. Para la
+// permanencia la marca sí vale.
 
 const admin = { personId: null, ip: null };
-const newMember = tList("T-2281")[2] ?? "";
+const newMemberReason = tList("T-2281")[2] ?? "";
 
 async function preview(actorId: string, termId: string, bytes: Uint8Array) {
   const { jobId } = await createRosterPreviewAs(
@@ -80,9 +79,9 @@ describe("«reportar como activo» frente al aval de postulación", () => {
     expect((await leadershipContext(getDb(), personId, termId)).isNew).toBe(true);
     expect(await permanenceIsNew(termId, personId)).toBe(false);
     // ADMIN no lo nombra, ni con motivo de excepción: el aval es de la VP de Gestión Humana.
-    await expect(appoint()).rejects.toThrow(t("T-2282", { motivos: newMember }));
+    await expect(appoint()).rejects.toThrow(t("T-2282", { motivos: newMemberReason }));
     await expect(appoint({ reason: "Mesa de un comité nuevo" })).rejects.toThrow(
-      t("T-2282", { motivos: newMember }),
+      t("T-2282", { motivos: newMemberReason }),
     );
     // Lo pide desde Mi OE y la VP de GH lo decide.
     const mine = await myCandidacies(personId);
@@ -121,7 +120,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
           ],
         },
       ]),
-    ).rejects.toThrow(t("T-2282", { motivos: newMember }));
+    ).rejects.toThrow(t("T-2282", { motivos: newMemberReason }));
   });
 
   it("quien vuelve de licencia con la condición guardada de nuevo reportado como activo queda en error en el roster hasta su aval", async () => {
@@ -129,7 +128,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
     const previous = previousTermCode();
     await seedCommittee("a3");
     const adminId = await seedMember("gh.vuelve@eafit.edu.co");
-    const back = await seedMember("vuelve.activo@eafit.edu.co", { entryTermCode: previous });
+    const returning = await seedMember("vuelve.activo@eafit.edu.co", { entryTermCode: previous });
     await getDb()
       .update(membership)
       .set({
@@ -139,7 +138,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
           { committeeId: null, probation: false, reportAsVeteran: true, resumedNew: true },
         ],
       })
-      .where(eq(membership.personId, back));
+      .where(eq(membership.personId, returning));
     const draft = await preview(
       adminId,
       termId,
@@ -171,7 +170,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
     expect(named?.warnings).toContainEqual(t("T-5218", { entrada: previous }));
     const plain = draft.rows.find((row) => row.email === "otra.casa@eafit.edu.co");
     expect(plain?.warnings ?? []).not.toContainEqual(t("T-5218", { entrada: previous }));
-    // La regla no cambia: la fila se aplica con su cargo.
+    // Es solo un aviso: la fila se aplica con su cargo.
     const summary = await applyRosterImportAs({ personId: adminId, ip: null }, draft.jobId);
     expect(summary).toMatchObject({ created: 2, skipped: 0 });
     const [created] = await getDb()

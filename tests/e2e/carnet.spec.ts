@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { verifyCarnet } from "@/modules/identity/domain/carnet-pure";
 import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
@@ -30,8 +30,12 @@ test("el carnet muestra un QR con un token firmado de 24 horas", async ({ page }
 
 interface CarnetExport {
   person: { id: string };
-  carnet: { revision: number; walletEpoch: number; createdAt: string; lastUsedAt: string | null };
-  walletPasses: Array<{ platform: "APPLE" | "GOOGLE"; lastIssuedAt: string | null }>;
+  carnet: { revision: number };
+  walletPasses: unknown[];
+}
+
+async function exportCarnet(page: Page): Promise<CarnetExport> {
+  return (await downloadOwnData(page)).json();
 }
 
 // El servidor de la suite siempre tiene Apple de juguete y Google apagado (ADR-040).
@@ -92,7 +96,7 @@ for (const standalone of [false, true]) {
 
 test("revoca el QR de billetera y conserva el carnet de Mi OE", async ({ page }) => {
   expect((await page.request.get("/api/wallet/apple")).status()).toBe(200);
-  const before = (await (await downloadOwnData(page)).json()) as CarnetExport;
+  const before = await exportCarnet(page);
   await page.goto("/app/carnet");
   await page
     .locator("summary")
@@ -105,7 +109,7 @@ test("revoca el QR de billetera y conserva el carnet de Mi OE", async ({ page })
   const token = (await page.locator("figure[data-token]").getAttribute("data-token")) ?? "";
   expect(token).toMatch(/^oe1\./);
   expect(verifyCarnet(token, { secret: process.env.SESSION_SECRET ?? "" }).ok).toBe(true);
-  const after = (await (await downloadOwnData(page)).json()) as CarnetExport;
+  const after = await exportCarnet(page);
   expect(after.carnet.revision).toBe(before.carnet.revision + 1);
   expect(after.carnet).not.toHaveProperty("token");
   expect(JSON.stringify(after.walletPasses)).not.toContain("oe2.");
@@ -123,7 +127,7 @@ test("ADMIN revoca desde Comunicaciones de la 360 y el miembro ve el aviso", asy
   browser,
 }) => {
   expect((await page.request.get("/api/wallet/apple")).status()).toBe(200);
-  const before = (await (await downloadOwnData(page)).json()) as CarnetExport;
+  const before = await exportCarnet(page);
   const adminPage = await openAs(browser, "admin");
   await adminPage.goto(`/admin/personas/${before.person.id}?pestana=comunicaciones`);
   await expect(adminPage.getByRole("heading", { name: t("T-1209"), exact: true })).toBeVisible();
@@ -139,7 +143,7 @@ test("ADMIN revoca desde Comunicaciones de la 360 y el miembro ve el aviso", asy
   await expect(adminPage).toHaveURL(/guardado=carnet/);
   await expect(adminPage.getByText(copyPattern("T-1213"))).toBeVisible();
   await expectNoViolations(adminPage);
-  const after = (await (await downloadOwnData(page)).json()) as CarnetExport;
+  const after = await exportCarnet(page);
   expect(after.carnet.revision).toBe(before.carnet.revision + 1);
   await page.goto("/app/carnet");
   await expect(page.getByText(copyPattern("T-1196"))).toBeVisible();

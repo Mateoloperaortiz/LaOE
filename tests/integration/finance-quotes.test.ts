@@ -61,8 +61,8 @@ async function organization(slug: string, termId: string) {
 }
 async function setup() {
   const termId = await seedTerm();
-  const a = await organization("unocomite", termId);
-  const b = await organization("otrocomite", termId);
+  const one = await organization("unocomite", termId);
+  const other = await organization("otrocomite", termId);
   const vp = await actor("vp");
   const caf = await actor("caf");
   const outsider = await actor("otro");
@@ -73,31 +73,31 @@ async function setup() {
   });
   const membershipId = await seedWorkGroupMembership(groupId, caf.personId);
   const review = {
-    quoteId: a.data.requestId,
-    committeeId: a.data.committeeId,
+    quoteId: one.data.requestId,
+    committeeId: one.data.committeeId,
     feedback: "REVIEWED" as const,
     note: "Los valores coinciden.",
   };
-  return { a, b, vp, caf, outsider, review, membershipId };
+  return { one, other, vp, caf, outsider, review, membershipId };
 }
 describe("cotizaciones por evento y rubro (ADR-220)", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
   it("mantiene el histórico de correcciones, las dos revisiones y deja intactos los avales y pagos", async () => {
-    const { a, caf, vp, review } = await setup();
-    await assignFinanceCompanionAs(vp, a.data.committeeId, caf.personId);
-    await sendQuoteAs(a.finance, a.data, noGrants);
+    const { one, caf, vp, review } = await setup();
+    await assignFinanceCompanionAs(vp, one.data.committeeId, caf.personId);
+    await sendQuoteAs(one.finance, one.data, noGrants);
     await reviewQuoteAs(caf, { ...review, feedback: "CHANGES", note: "Falta el transporte." });
-    expect((await workspace(a.finance.personId))?.quotes[0]?.state).toBe("CHANGES");
+    expect((await workspace(one.finance.personId))?.quotes[0]?.state).toBe("CHANGES");
     const replacement = await sendQuoteAs(
-      a.finance,
-      { ...a.data, requestId: createId(), previousId: review.quoteId, amount: 901.17 },
+      one.finance,
+      { ...one.data, requestId: createId(), previousId: review.quoteId, amount: 901.17 },
       noGrants,
     );
     await expect(reviewQuoteAs(vp, review)).rejects.toThrow(t("T-5681"));
     await reviewQuoteAs(caf, { ...review, quoteId: replacement.id });
     await reviewQuoteAs(vp, { ...review, quoteId: replacement.id });
-    const result = await workspace(a.finance.personId);
+    const result = await workspace(one.finance.personId);
     expect(result?.quotes).toHaveLength(1);
     expect(result?.quotes[0]).toMatchObject({
       version: 2,
@@ -113,32 +113,36 @@ describe("cotizaciones por evento y rubro (ADR-220)", () => {
     expect(JSON.stringify(await getDb().select().from(auditLog))).not.toContain("e=private");
   });
   it("aísla comités, rubros y soportes y retira acceso al salir del CAF", async () => {
-    const { a, b, caf, vp, outsider, review, membershipId } = await setup();
-    await expect(sendQuoteAs(b.finance, a.data, noGrants)).rejects.toThrow();
+    const { one, other, caf, vp, outsider, review, membershipId } = await setup();
+    await expect(sendQuoteAs(other.finance, one.data, noGrants)).rejects.toThrow();
     await expect(
-      sendQuoteAs(a.finance, { ...a.data, lineId: b.data.lineId }, noGrants),
+      sendQuoteAs(one.finance, { ...one.data, lineId: other.data.lineId }, noGrants),
     ).rejects.toThrow();
     await expect(
-      sendQuoteAs(a.finance, { ...a.data, eventId: b.data.eventId }, noGrants),
+      sendQuoteAs(one.finance, { ...one.data, eventId: other.data.eventId }, noGrants),
     ).rejects.toThrow();
     await expect(
-      sendQuoteAs(a.finance, { ...a.data, supportUrl: "https://example.invalid/x" }, noGrants),
+      sendQuoteAs(one.finance, { ...one.data, supportUrl: "https://example.invalid/x" }, noGrants),
     ).rejects.toThrow(t("T-5673"));
-    await expect(sendQuoteAs(a.finance, { ...a.data, amount: 0 }, noGrants)).rejects.toThrow();
-    await sendQuoteAs(a.finance, a.data, noGrants);
-    await sendQuoteAs(b.finance, b.data, noGrants);
+    await expect(sendQuoteAs(one.finance, { ...one.data, amount: 0 }, noGrants)).rejects.toThrow();
+    await sendQuoteAs(one.finance, one.data, noGrants);
+    await sendQuoteAs(other.finance, other.data, noGrants);
     expect(await workspace(outsider.personId)).toBeNull();
     expect((await workspace(caf.personId))?.quotes).toHaveLength(0);
-    expect((await workspace(a.finance.personId, b.data.committeeId))?.quotes).toHaveLength(0);
-    expect((await workspace(a.finance.personId, "", b.data.requestId))?.supplier).toBe("");
-    await expect(assignFinanceCompanionAs(caf, a.data.committeeId, caf.personId)).rejects.toThrow();
+    expect((await workspace(one.finance.personId, other.data.committeeId))?.quotes).toHaveLength(0);
+    expect((await workspace(one.finance.personId, "", other.data.requestId))?.supplier).toBe("");
     await expect(
-      assignFinanceCompanionAs(vp, a.data.committeeId, outsider.personId),
+      assignFinanceCompanionAs(caf, one.data.committeeId, caf.personId),
     ).rejects.toThrow();
-    await assignFinanceCompanionAs(vp, a.data.committeeId, caf.personId);
+    await expect(
+      assignFinanceCompanionAs(vp, one.data.committeeId, outsider.personId),
+    ).rejects.toThrow();
+    await assignFinanceCompanionAs(vp, one.data.committeeId, caf.personId);
     expect((await workspace(caf.personId))?.quotes).toHaveLength(1);
-    await expect(reviewQuoteAs(caf, { ...review, quoteId: b.data.requestId })).rejects.toThrow();
-    await expect(reviewQuoteAs(a.finance, review)).rejects.toThrow();
+    await expect(
+      reviewQuoteAs(caf, { ...review, quoteId: other.data.requestId }),
+    ).rejects.toThrow();
+    await expect(reviewQuoteAs(one.finance, review)).rejects.toThrow();
     await getDb()
       .update(workGroupMembership)
       .set({ leftAt: new Date() })
@@ -148,9 +152,9 @@ describe("cotizaciones por evento y rubro (ADR-220)", () => {
     expect(await getDb().select().from(financeQuoteReview)).toHaveLength(0);
   });
   it("evita dos revisiones por cargo, autorrevisión y dos correcciones de una versión", async () => {
-    const { a, caf, vp, review } = await setup();
-    await assignFinanceCompanionAs(vp, a.data.committeeId, caf.personId);
-    await sendQuoteAs(a.finance, a.data, noGrants);
+    const { one, caf, vp, review } = await setup();
+    await assignFinanceCompanionAs(vp, one.data.committeeId, caf.personId);
+    await sendQuoteAs(one.finance, one.data, noGrants);
     const reviews = await Promise.allSettled([
       reviewQuoteAs(caf, review),
       reviewQuoteAs(caf, review),
@@ -158,8 +162,8 @@ describe("cotizaciones por evento y rubro (ADR-220)", () => {
     expect(reviews.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     const submit = () =>
       sendQuoteAs(
-        a.finance,
-        { ...a.data, previousId: review.quoteId, requestId: createId() },
+        one.finance,
+        { ...one.data, previousId: review.quoteId, requestId: createId() },
         noGrants,
       );
     const attempts = await Promise.allSettled([submit(), submit()]);
@@ -167,23 +171,23 @@ describe("cotizaciones por evento y rubro (ADR-220)", () => {
     expect(await getDb().select().from(financeQuote)).toHaveLength(2);
     const own = await sendQuoteAs(
       vp,
-      { ...a.data, requestId: createId() },
+      { ...one.data, requestId: createId() },
       { isAdmin: true, ledCommitteeIds: [] },
     );
     await expect(reviewQuoteAs(vp, { ...review, quoteId: own.id })).rejects.toThrow(t("T-5682"));
   });
   it("comparte orientación del CAF y VP sin revelar los soportes privados", async () => {
-    const { a, b, caf, vp } = await setup();
+    const { one, other, caf, vp } = await setup();
     const note = {
       requestId: createId(),
       service: "Sonido",
-      supplier: a.data.supplier,
+      supplier: one.data.supplier,
       occurredOn: "2025-12-01",
       aspect: "DELIVERY" as const,
       experience: "CAUTION" as const,
       note: "La entrega llegó tarde.",
     };
-    await expect(recordSupplierNoteAs(a.finance, note)).rejects.toThrow();
+    await expect(recordSupplierNoteAs(one.finance, note)).rejects.toThrow();
     await expect(recordSupplierNoteAs(vp, { ...note, occurredOn: "2099-01-01" })).rejects.toThrow(
       t("T-5699"),
     );
@@ -194,8 +198,8 @@ describe("cotizaciones por evento y rubro (ADR-220)", () => {
       experience: "RECOMMEND",
       note: "Segunda entrega puntual.",
     });
-    await sendQuoteAs(a.finance, a.data, noGrants);
-    const data = await workspace(b.finance.personId, "", a.data.requestId);
+    await sendQuoteAs(one.finance, one.data, noGrants);
+    const data = await workspace(other.finance.personId, "", one.data.requestId);
     expect(data?.notes).toHaveLength(2);
     expect(data?.notes[0]?.supplierKey).toBe("musica sintetica");
     expect(data?.supplier).toBe("");

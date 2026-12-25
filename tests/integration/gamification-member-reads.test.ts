@@ -41,11 +41,6 @@ async function seenBy(personId: string, termId: string, now: Date) {
   };
 }
 
-/** El detalle de un reto como lo pide su página: el reto y la persona, sin contexto armado afuera. */
-function detailFor(challengeId: string, personId: string, now: Date) {
-  return getChallengeForMember(challengeId, personId, now);
-}
-
 describe("retos: lo que ve un miembro en el término vigente", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
@@ -97,9 +92,9 @@ describe("retos: lo que ve un miembro en el término vigente", () => {
       targets: ["Para nuevos", "Para todos", "Programado"],
     });
 
-    expect((await detailFor(forGh, veteran, now))?.title).toBe("Para GH");
-    expect(await detailFor(forMarketing, veteran, now)).toBeNull();
-    expect(await detailFor(forGh, newcomer, now)).toBeNull();
+    expect((await getChallengeForMember(forGh, veteran, now))?.title).toBe("Para GH");
+    expect(await getChallengeForMember(forMarketing, veteran, now)).toBeNull();
+    expect(await getChallengeForMember(forGh, newcomer, now)).toBeNull();
   });
 
   it("sin membresía, o con la membresía de baja, no hay retos, ni siguiente, ni destinos, ni detalle", async () => {
@@ -113,8 +108,8 @@ describe("retos: lo que ve un miembro en el término vigente", () => {
     const nothing = { list: [], next: null, targets: [] };
     expect(await seenBy(withoutMembership, termId, now)).toEqual(nothing);
     expect(await seenBy(departed, termId, now)).toEqual(nothing);
-    expect(await detailFor(forEveryone, withoutMembership, now)).toBeNull();
-    expect(await detailFor(forEveryone, departed, now)).toBeNull();
+    expect(await getChallengeForMember(forEveryone, withoutMembership, now)).toBeNull();
+    expect(await getChallengeForMember(forEveryone, departed, now)).toBeNull();
   });
 });
 
@@ -155,9 +150,9 @@ describe("retos: el detalle de un reto por comités de un término anterior (DT-
   }
 
   it("quien era de su público y participó lo sigue viendo aunque haya cambiado de comité", async () => {
-    const f = await closedCommitteeChallenge();
+    const { now, challengeId, participant } = await closedCommitteeChallenge();
 
-    const detail = await detailFor(f.challengeId, f.participant, f.now);
+    const detail = await getChallengeForMember(challengeId, participant, now);
 
     expect(detail?.title).toBe("Trivia de GH del término anterior");
     expect(detail?.state).toBe("CLOSED");
@@ -165,9 +160,9 @@ describe("retos: el detalle de un reto por comités de un término anterior (DT-
   });
 
   it("quien entró a ese comité después no lo ve, ni sus respuestas: no era su público", async () => {
-    const f = await closedCommitteeChallenge();
+    const { now, challengeId, newcomer } = await closedCommitteeChallenge();
 
-    const detail = await detailFor(f.challengeId, f.newcomer, f.now);
+    const detail = await getChallengeForMember(challengeId, newcomer, now);
 
     expect(detail?.questions.map((question) => question.correctIndex)).toBeUndefined();
     expect(detail).toBeNull();
@@ -185,15 +180,17 @@ describe("retos: el detalle de un reto por comités de un término anterior (DT-
       audienceCommitteeIds: [gh],
     });
     await seedParticipation(challengeId, personId, { status: "COMPLETED" });
-    expect((await detailFor(challengeId, personId, now))?.participation?.status).toBe("COMPLETED");
+    expect((await getChallengeForMember(challengeId, personId, now))?.participation?.status).toBe(
+      "COMPLETED",
+    );
 
     await getDb()
       .update(committeeMembership)
       .set({ leftAt: now })
       .where(eq(committeeMembership.id, membershipId));
 
-    // Conducta de hoy, que el ciclo 10 conservó: el público se evalúa en vivo también para mirar.
-    expect(await detailFor(challengeId, personId, now)).toBeNull();
+    // El público se evalúa en vivo, también para mirar.
+    expect(await getChallengeForMember(challengeId, personId, now)).toBeNull();
     expect((await seenBy(personId, termId, now)).list).toEqual([]);
   });
 });

@@ -115,7 +115,6 @@ describe("campañas", () => {
     const messages = await db().select().from(message).where(eq(message.campaignId, id));
     expect(messages).toHaveLength(2);
     expect(messages.every((row) => row.kind === "CAMPAIGN" && row.provider === "ses")).toBe(true);
-    void termId;
   });
 
   it("respeta el lote por minuto, la baja por token omite en la siguiente y cancelar deja lo pendiente omitido", async () => {
@@ -130,12 +129,14 @@ describe("campañas", () => {
     await scheduleCampaignAs(SYSTEM_ACTOR, id, new Date(Date.now() - 1000));
     expect(await startDueCampaigns()).toBe(1);
     expect(await processCampaignBatch(2)).toBe(2);
-    let campaign = await getCampaign(id);
-    expect(campaign).toMatchObject({ status: "SENDING", sentCount: 2, totalCount: 5 });
+    expect(await getCampaign(id)).toMatchObject({
+      status: "SENDING",
+      sentCount: 2,
+      totalCount: 5,
+    });
     expect(await processCampaignBatch(2)).toBe(2);
     expect(await processCampaignBatch(2)).toBe(1);
-    campaign = await getCampaign(id);
-    expect(campaign).toMatchObject({ status: "SENT", sentCount: 5 });
+    expect(await getCampaign(id)).toMatchObject({ status: "SENT", sentCount: 5 });
     expect(await processCampaignBatch(2)).toBe(0);
 
     // La baja por el token del pie: la siguiente campaña la omite.
@@ -157,13 +158,12 @@ describe("campañas", () => {
     });
     expect(await processCampaignBatch(2)).toBe(2);
     await cancelCampaignAs(SYSTEM_ACTOR, second.id);
-    const cancelled = await getCampaign(second.id);
-    expect(cancelled?.status).toBe("CANCELLED");
-    const [pending] = await db()
+    expect((await getCampaign(second.id))?.status).toBe("CANCELLED");
+    const [recipient] = await db()
       .select()
       .from(campaignRecipient)
       .where(eq(campaignRecipient.campaignId, second.id));
-    expect(pending).toBeDefined();
+    expect(recipient).toBeDefined();
     const left = await listRecipients(second.id);
     expect(left.rows.filter((row) => row.status === "PENDING")).toHaveLength(0);
     expect(left.rows.filter((row) => row.skipReason === "CANCELLED")).toHaveLength(2);

@@ -20,17 +20,12 @@ import {
 import { type CountedQuery, countQueries } from "../helpers/queries";
 import { db, truncateAll } from "./db";
 
-// DT-343 inciso (d), ADR-127: quién no puede pasar a honorario lo responden el comando, la ficha y
-// la vista previa del roster con la misma regla (ADR-061, ADR-120, ADR-123). Con semestre vigente
-// la prueba guardada al salir a licencia se leía dos veces, una dentro de `blockedBenefits` y otra
-// por cuenta de quien pregunta; ahora responde `blockedBenefits` sola, y sin semestre, cuando a
-// ella no se le pregunta, la sigue mirando quien pregunta. Para una licencia anterior a la
-// migración de la condición guardada cada lectura es reconstruirla desde la salida registrada: acá
-// se fija qué responde cada camino, con y sin semestre vigente, y cuántas veces la reconstruye.
-// Antes eran 17 consultas y dos reconstrucciones en el paso rechazado, 25 y tres en el que procede,
-// 17 y dos en la ficha y 21 y cuatro en la vista previa de dos personas. El paso que procede la
-// pedía además para dejarla escrita (`conditionToKeep`): el comando la lee una vez y con esa misma
-// decide y escribe, haya o no semestre vigente.
+// Quién no puede pasar a honorario lo responden el comando, la ficha y la vista previa del roster con
+// la misma regla (ADR-061, ADR-120, ADR-123, ADR-127). Con semestre vigente la prueba guardada al
+// salir a licencia la cuenta `blockedBenefits`; sin semestre, cuando a ella no se le pregunta, la mira
+// quien pregunta. Para una licencia anterior a la migración de la condición guardada cada lectura es
+// reconstruirla desde la salida registrada: acá se fija qué responde cada camino, con y sin semestre
+// vigente, y cuántas veces la reconstruye. El paso que procede decide y escribe con una sola lectura.
 
 interface Departure {
   /** Salió en prueba. */
@@ -228,7 +223,6 @@ describe("la prueba con la que alguien salió a licencia y el paso a honorario",
       expect(measure(queries)).toEqual({ queries: 13, rebuilds: 1 });
     });
 
-    // Eran 21 y dos: la segunda era de `conditionToKeep`, que la volvía a leer para dejarla escrita.
     it("el que procede la reconstruye una sola vez: con la que decide es la que deja escrita", async () => {
       await seedTerm();
       const clean = await onLeave("sin.prueba@eafit.edu.co", { probation: false, ...earlier });
@@ -275,9 +269,7 @@ describe("la prueba con la que alguien salió a licencia y el paso a honorario",
     });
   });
 
-  // Un día sin semestre decide quien pregunta y no `blockedBenefits`, así que la cuenta es otra; la
-  // repetición era la misma del día con semestre, 18 consultas y dos reconstrucciones, y se va
-  // igual. Que haya días así es la decisión abierta 27.
+  // Un día sin semestre decide quien pregunta y no `blockedBenefits`, así que la cuenta es otra.
   describe("lo que le manda a PostgreSQL una licencia anterior a la migración, sin semestre vigente (decisión abierta 27)", () => {
     it("el paso a honorario que procede la reconstruye una sola vez y deja escrita la de su salida", async () => {
       const clean = await onLeave("sin.prueba@eafit.edu.co", {

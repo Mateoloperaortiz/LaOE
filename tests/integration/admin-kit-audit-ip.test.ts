@@ -12,10 +12,9 @@ import { kitForm, settle } from "../helpers/next";
 import { auditActors } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Lo que se escribe por el admin kit se audita con la IP del request (ADR-082; ADR-116 regla
-// 10). Acá va el camino entero, con el registro y la base de verdad: la action del kit, el recurso de
-// permisos y la fila de `audit_log`. Conceder y revocar permisos es lo más sensible que hace el kit;
-// un permiso no se edita, así que editar va con una etiqueta.
+// Lo que se escribe por el admin kit se audita con la IP del request (ADR-082). Acá va el
+// camino entero, con el registro y la base de verdad. Conceder y revocar permisos es lo más sensible
+// que hace el kit; un permiso no se edita, así que editar va con una etiqueta.
 
 vi.mock("next/headers", () => import("../helpers/admin-session"));
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));

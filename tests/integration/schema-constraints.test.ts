@@ -1,5 +1,5 @@
 import { count, eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { isCheckViolation, isUniqueViolation } from "@/db/errors";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
@@ -14,11 +14,13 @@ import {
   membershipTerm,
   person,
 } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { outbox } from "@/modules/system/schema";
 import { seedCommittee, seedMembership, seedPermission, seedPerson, seedTerm } from "../factories";
+import { writtenRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-const createPerson = (email: string) => seedPerson(email);
+afterAll(closeDb);
+
 const createTerm = () => seedTerm("2026-2", { startsOn: "2026-07-13", endsOn: "2026-12-05" });
 
 /** Un comité sin publicar, que es como nace una fila de `committee`. */
@@ -30,17 +32,17 @@ describe("restricciones que no negocia el esquema", () => {
   beforeEach(truncateAll);
 
   it("exige el correo en minúsculas y único", async () => {
-    await expect(createPerson("Mayusculas@eafit.edu.co")).rejects.toSatisfy((error) =>
+    await expect(seedPerson("Mayusculas@eafit.edu.co")).rejects.toSatisfy((error) =>
       isCheckViolation(error, "person_email_lowercase"),
     );
-    await createPerson("una@eafit.edu.co");
-    await expect(createPerson("una@eafit.edu.co")).rejects.toSatisfy((error) =>
+    await seedPerson("una@eafit.edu.co");
+    await expect(seedPerson("una@eafit.edu.co")).rejects.toSatisfy((error) =>
       isUniqueViolation(error, "person_email_unique"),
     );
   });
 
   it("permite una sola membresía por persona", async () => {
-    const personId = await createPerson("m@eafit.edu.co");
+    const personId = await seedPerson("m@eafit.edu.co");
     const termId = await createTerm();
     await seedMembership(personId, termId);
     await expect(
@@ -49,7 +51,7 @@ describe("restricciones que no negocia el esquema", () => {
   });
 
   it("no duplica permisos globales ni por comité, y exige comité solo al líder", async () => {
-    const personId = await createPerson("p@eafit.edu.co");
+    const personId = await seedPerson("p@eafit.edu.co");
     const committeeId = await createCommittee("a3");
     await seedPermission(personId, "ADMIN");
     await expect(db().insert(permission).values({ personId, code: "ADMIN" })).rejects.toSatisfy(
@@ -70,9 +72,9 @@ describe("restricciones que no negocia el esquema", () => {
   it("admite un General titular y una codirección vivos por comité y término", async () => {
     const termId = await createTerm();
     const committeeId = await createCommittee("pixel");
-    const first = await createPerson("g1@eafit.edu.co");
-    const second = await createPerson("g2@eafit.edu.co");
-    const third = await createPerson("g3@eafit.edu.co");
+    const first = await seedPerson("g1@eafit.edu.co");
+    const second = await seedPerson("g2@eafit.edu.co");
+    const third = await seedPerson("g3@eafit.edu.co");
     // La pertenencia se conserva entre intentos: solo el cargo asignado choca con los índices.
     const assign = async (personId: string, coDirector: boolean) => {
       await db()
@@ -172,7 +174,7 @@ describe("restricciones que no negocia el esquema", () => {
   it("rechaza un cargo que no está en el catálogo", async () => {
     const termId = await createTerm();
     const committeeId = await createCommittee("cigma");
-    const personId = await createPerson("c@eafit.edu.co");
+    const personId = await seedPerson("c@eafit.edu.co");
     await expect(
       db().insert(committeeMembership).values({ personId, committeeId, termId, roleCode: "REY" }),
     ).rejects.toThrow();
@@ -183,7 +185,7 @@ describe("runCommand", () => {
   beforeEach(truncateAll);
 
   it("la condición del semestre es única por persona y término, y una por comité (ADR-060 regla 2)", async () => {
-    const personId = await createPerson("condicion@eafit.edu.co");
+    const personId = await seedPerson("condicion@eafit.edu.co");
     const termId = await createTerm();
     const a3 = await createCommittee("a3");
     await db().insert(membershipTerm).values({ personId, termId, probation: true });
@@ -209,10 +211,9 @@ describe("runCommand", () => {
       await ctx.emit({ type: "person.created", payload: { personId: row.id } });
       return row.id;
     });
-    const [audits] = await db().select({ n: count() }).from(auditLog);
-    const [events] = await db().select({ n: count() }).from(outbox);
-    expect(audits?.n).toBe(1);
-    expect(events?.n).toBe(1);
+    const { audits, events } = await writtenRows();
+    expect(audits).toBe(1);
+    expect(events).toBe(1);
     const [stored] = await db().select().from(person).where(eq(person.id, personId));
     expect(stored?.fullName).toBe("Ana Pérez");
   });
@@ -230,9 +231,8 @@ describe("runCommand", () => {
       }),
     ).rejects.toThrow(/algo salió mal/);
     const [people] = await db().select({ n: count() }).from(person);
-    const [audits] = await db().select({ n: count() }).from(auditLog);
     expect(people?.n).toBe(0);
-    expect(audits?.n).toBe(0);
+    expect((await writtenRows()).audits).toBe(0);
   });
 
   it("colapsa eventos pendientes con la misma clave y admite otro cuando el anterior se procesó", async () => {
@@ -242,17 +242,10 @@ describe("runCommand", () => {
         await ctx.emit(eventOf(scoreRecompute, { occasionId: "o1" }, { dedupeKey: "score:o1" }));
       });
     await emitTwice();
-    let [pending] = await db().select({ n: count() }).from(outbox);
-    expect(pending?.n).toBe(1);
+    expect((await writtenRows()).events).toBe(1);
 
     await db().update(outbox).set({ processedAt: new Date() });
     await emitTwice();
-    [pending] = await db().select({ n: count() }).from(outbox);
-    expect(pending?.n).toBe(2);
+    expect((await writtenRows()).events).toBe(2);
   });
-});
-
-// Vitest reutiliza el proceso: cerrar el pool evita que el runner se quede colgado.
-process.on("beforeExit", () => {
-  void closeDb();
 });

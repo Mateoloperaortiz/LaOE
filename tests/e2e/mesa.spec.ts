@@ -9,9 +9,7 @@ import { adminPerson, currentTerm, memberPerson } from "./identities";
 // La Mesa (ADR-159): junta lo que le toca a cada actor, lleva cada elemento a su pantalla de origen
 // y suma sus pendientes en el contador de la barra superior.
 
-// Por valor y no por posición (ADR-126): la Mesa suma grupos, como «Avales por decidir» (ADR-195).
-const sections = tLabels("T-5046", DESK_SECTIONS);
-const [yourTasks, evaluationsTitle] = [sections.tasks, sections.evaluations];
+const { tasks: yourTasks, evaluations: evaluationsTitle } = tLabels("T-5046", DESK_SECTIONS);
 const [, overdue] = tList("T-5051");
 const counter = /^Mesa: \d+ pendientes?$/;
 
@@ -31,7 +29,7 @@ test.describe("ADMIN", () => {
     await expect(page.locator(".admin-topbar a[href='/admin/mesa']")).toHaveAccessibleName(counter);
     const tasks = page.getByRole("region", { name: new RegExp(`^${yourTasks}`) });
     const row = tasks.getByRole("link", { name: /e2e-Mesa: tarea vencida/ });
-    await expect(row).toContainText(overdue?.split(" {fecha}")[0] ?? "");
+    await expect(row).toContainText(overdue.replace(" {fecha}", ""));
     await expectNoViolations(page);
     await row.click();
     await expect(page).toHaveURL(/\/admin\/tareas$/);

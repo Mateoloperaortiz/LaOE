@@ -4,6 +4,7 @@ import { getDb } from "@/db/client";
 import { createSurveyInvites } from "@/modules/participation";
 import { occasion } from "@/modules/participation/schema";
 import { t, tList } from "@/shared/copy";
+import { utcToBogotaInput } from "@/shared/lib/dates";
 import { copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
@@ -11,20 +12,12 @@ import { addFormField } from "./form-fields";
 import { drainEvents } from "./outbox";
 import { openAs } from "./sessions";
 
-// Encuesta tras la ocasión (ADR-038, "listo cuando" de la fase 6): ADMIN arma un formulario e2e-
-// con calificación y texto y una ocasión con encuesta; el miembro registra asistencia; ADMIN
-// cierra; la prueba crea la invitación con el token en claro y drena el outbox; el miembro responde
-// y la consola muestra el agregado. El miembro usa su sesión guardada en un contexto aparte para no
-// gastar códigos de ingreso que otras pruebas necesitan.
+// Encuesta tras la ocasión (ADR-038): la prueba crea la invitación para tener el token en claro, que
+// la base solo guarda como hash.
 
 const stamp = Date.now().toString(36);
 const FORM_SLUG = `e2e-encuesta-${stamp}`;
 const OCCASION = `e2e-encuesta-${stamp}`;
-
-function oneHourAgo(): string {
-  const local = new Date(Date.now() - 5 * 60 * 60_000 - 60 * 60_000);
-  return local.toISOString().slice(0, 16);
-}
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -32,7 +25,7 @@ test("la encuesta de una ocasión cerrada llega a su asistente y el agregado apa
   page,
   browser,
 }) => {
-  // 1. ADMIN: el formulario de miembros con calificación y comentario.
+  // ADMIN: el formulario de miembros con calificación y comentario.
   await page.goto("/admin/formularios");
   await page.getByRole("link", { name: t("T-251") }).click();
   const panel = page.getByRole("dialog");
@@ -50,12 +43,14 @@ test("la encuesta de una ocasión cerrada llega a su asistente y el agregado apa
   });
   await addFormField(page, { key: "comentario", label: "Comentario", type: "TEXTAREA" });
 
-  // 2. ADMIN: la ocasión con esa encuesta, abierta y con el registro en ventana.
+  // ADMIN: la ocasión con esa encuesta, abierta y con el registro en ventana.
   await page.goto("/admin/ocasiones");
   await page.getByRole("link", { name: t("T-251") }).click();
   const occasionDialog = page.getByRole("dialog");
   await occasionDialog.getByLabel(tList("T-563")[0]).fill(OCCASION);
-  await occasionDialog.getByLabel(tList("T-563")[7]).fill(oneHourAgo());
+  await occasionDialog
+    .getByLabel(tList("T-563")[7])
+    .fill(utcToBogotaInput(new Date(Date.now() - 3_600_000)));
   await occasionDialog
     .getByLabel(t("T-1158"))
     .selectOption({ label: `e2e Encuesta ${stamp} (${FORM_SLUG})` });
@@ -88,17 +83,16 @@ test("la encuesta de una ocasión cerrada llega a su asistente y el agregado apa
       .first(),
   ).toBeVisible();
 
-  // 4. ADMIN cierra; la invitación con token en claro sale de la prueba; el outbox manda el push.
+  // ADMIN cierra; la invitación con token en claro sale de la prueba; el outbox manda el push.
   await page.goto("/admin/ocasiones");
-  const close = page.getByRole("row", { name: new RegExp(OCCASION) });
-  await close.getByRole("button", { name: tList("T-569")[1], exact: true }).click();
-  await expect(close.getByText(tList("T-568")[2])).toBeVisible();
+  await adminRow.getByRole("button", { name: tList("T-569")[1], exact: true }).click();
+  await expect(adminRow.getByText(tList("T-568")[2])).toBeVisible();
   const invites = await createSurveyInvites(row?.id ?? "");
   const token = invites.created[0]?.token ?? "";
   expect(token).not.toBe("");
   await drainEvents();
 
-  // 5. El miembro responde: 5 y un comentario; una segunda visita dice que ya respondió.
+  // El miembro responde: 5 y un comentario; una segunda visita dice que ya respondió.
   await member.goto(`/app/encuesta/${token}`);
   await expect(member.getByRole("heading", { level: 1 })).toHaveText(
     t("T-1095", { actividad: OCCASION }),
@@ -111,7 +105,7 @@ test("la encuesta de una ocasión cerrada llega a su asistente y el agregado apa
   await member.goto(`/app/encuesta/${token}`);
   await expect(member.getByText(t("T-1099"))).toBeVisible();
 
-  // 6. ADMIN: la consola muestra el agregado y esconde el comentario por pocas respuestas.
+  // ADMIN: la consola muestra el agregado y esconde el comentario por pocas respuestas.
   await page.goto(`/admin/ocasiones/${row?.id}`);
   const survey = page.getByRole("region", { name: t("T-1161") });
   await survey.locator("summary").click();

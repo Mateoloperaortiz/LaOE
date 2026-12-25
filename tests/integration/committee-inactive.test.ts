@@ -65,40 +65,28 @@ describe("comité desactivado", () => {
     const staying = await seedVeteran("queda@eafit.edu.co");
     await seedCommitteeMembership(staying, sos, termId);
     await seedCommitteeMembership(staying, a3, termId);
+    const inA3 = { committeeId: a3, roleCode: "MIEMBRO", transferredIn: false };
+    const inSos = { committeeId: sos, roleCode: "MIEMBRO", transferredIn: false };
 
     // Conservarla no es entrar: la lista repite lo que ya estaba abierto.
     await runCommand(SYSTEM_ACTOR, (ctx) =>
-      setCommitteeMemberships(ctx, staying, termId, [
-        { committeeId: a3, roleCode: "MIEMBRO", transferredIn: false },
-        { committeeId: sos, roleCode: "MIEMBRO", transferredIn: false },
-      ]),
+      setCommitteeMemberships(ctx, staying, termId, [inA3, inSos]),
     );
 
     // Salir nunca se bloquea.
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      setCommitteeMemberships(ctx, staying, termId, [
-        { committeeId: a3, roleCode: "MIEMBRO", transferredIn: false },
-      ]),
-    );
+    await runCommand(SYSTEM_ACTOR, (ctx) => setCommitteeMemberships(ctx, staying, termId, [inA3]));
 
     // Reabrir la misma pertenencia ya no se puede.
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
-        setCommitteeMemberships(ctx, staying, termId, [
-          { committeeId: a3, roleCode: "MIEMBRO", transferredIn: false },
-          { committeeId: sos, roleCode: "MIEMBRO", transferredIn: false },
-        ]),
+        setCommitteeMemberships(ctx, staying, termId, [inA3, inSos]),
       ),
     ).rejects.toMatchObject({ message: expect.stringContaining(t("T-2618", { comité: "SOS" })) });
 
     // Y nadie nuevo entra.
     const other = await seedVeteran("otra@eafit.edu.co");
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        setCommitteeMemberships(ctx, other, termId, [
-          { committeeId: sos, roleCode: "MIEMBRO", transferredIn: false },
-        ]),
-      ),
+      runCommand(SYSTEM_ACTOR, (ctx) => setCommitteeMemberships(ctx, other, termId, [inSos])),
     ).rejects.toBeInstanceOf(DomainError);
   });
 
@@ -112,7 +100,7 @@ describe("comité desactivado", () => {
     const three = await seedMember("tres@eafit.edu.co");
     await seedCommitteeMembership(one, a3, termId);
     await seedCommitteeMembership(two, pixel, termId);
-    // Quedó activo en el comité desactivado, como pasó en producción antes del arreglo.
+    // Una pertenencia viva en el comité desactivado: sin ella no habría a quién dejar afuera.
     await seedCommitteeMembership(three, sos, termId);
     const occasion = await seedOccasion(termId, { points: 10 });
     await checkInSelfAs({ personId: one, ip: null }, { publicId: occasion.publicId });

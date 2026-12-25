@@ -4,11 +4,9 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { subscribeDevice } from "./push-device";
 
-// PWA y notificaciones (ADR-038): manifest e iconos, service worker, suscripción de un dispositivo
-// (ficticio: el navegador de pruebas no llega a un servicio de push), preferencias y baja del
-// dispositivo. Como miembro sin permisos.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
+// Un dispositivo ficticio: el navegador de pruebas no llega a un servicio de push.
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/e2e-dispositivo";
 
 // El aviso T-1082 del guardado anterior sigue en pantalla mientras corre el siguiente, así que no
@@ -63,7 +61,7 @@ test("un dispositivo se registra, se ve en Ajustes, las preferencias se guardan 
   await expect(page.getByRole("heading", { name: tList("T-1092")[0] })).toBeVisible();
 
   const saved = await subscribeDevice(page, ENDPOINT);
-  expect((await saved.json()) as { created: boolean }).toMatchObject({ created: true });
+  expect(await saved.json()).toMatchObject({ created: true });
 
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: tList("T-1092")[0] })).toHaveCount(0);
@@ -78,26 +76,23 @@ test("un dispositivo se registra, se ve en Ajustes, las preferencias se guardan 
   await expect(announcements).toBeChecked();
   await announcements.uncheck();
   await savePreferences(page);
-  await expect(page.locator("#notificaciones").getByLabel(tList("T-1080")[0])).not.toBeChecked();
-  await page.locator("#notificaciones").getByLabel(tList("T-1080")[0]).check();
+  await expect(announcements).not.toBeChecked();
+  await announcements.check();
   await savePreferences(page);
-  await expect(page.locator("#notificaciones").getByLabel(tList("T-1080")[0])).toBeChecked();
+  await expect(announcements).toBeChecked();
 
   // El Wordle tiene su propia casilla y se apaga sin tocar las demás (ADR-074).
-  const wordle = page.locator("#notificaciones").getByLabel(tList("T-1080")[4]);
+  const wordle = notifications.getByLabel(tList("T-1080")[4]);
   await expect(wordle).toBeChecked();
   await wordle.uncheck();
   await savePreferences(page);
   await page.reload();
-  await expect(page.locator("#notificaciones").getByLabel(tList("T-1080")[4])).not.toBeChecked();
+  await expect(wordle).not.toBeChecked();
   for (const other of tList("T-1080").slice(0, 4)) {
-    await expect(page.locator("#notificaciones").getByLabel(other)).toBeChecked();
+    await expect(notifications.getByLabel(other)).toBeChecked();
   }
 
-  await page
-    .locator("#notificaciones")
-    .getByRole("button", { name: t("T-1077") })
-    .click();
+  await notifications.getByRole("button", { name: t("T-1077") }).click();
   await expect(page.getByText(t("T-1110"))).toBeVisible();
-  await expect(page.locator("#notificaciones").locator("tbody")).toHaveCount(0);
+  await expect(notifications.locator("tbody")).toHaveCount(0);
 });

@@ -42,13 +42,20 @@ import { db, truncateAll } from "./db";
 
 // ADR-127: después de tomar los consultivos de las personas de su archivo, la importación del
 // roster vuelve a validar por el camino de la vista previa y aplica, resume y guarda lo de esa
-// segunda pasada. Antes validaba una sola vez, sin candados: la prueba o la suspensión que se
-// confirmaba entre esa lectura y la fila llegaba a `changeMembershipStatus`, que rechaza con
-// T-2331, y la importación entera se deshacía.
+// segunda pasada. Con una sola, sin candados, la prueba o la suspensión que se confirma entre esa
+// lectura y la fila llegaría a `changeMembershipStatus`, que rechaza con T-2331, y la importación
+// entera se desharía.
+
+/** El término por el que entraron los veteranos del archivo. */
+const ENTRY_TERM = "2024-2";
 
 interface Admin {
   personId: string;
   ip: null;
+}
+
+async function seedVeteranWithEmail(email: string) {
+  return { email, id: await seedMember(email, { entryTermCode: ENTRY_TERM }) };
 }
 
 /**
@@ -57,25 +64,18 @@ interface Admin {
  */
 async function scenario() {
   const termId = await seedTerm();
-  const code = "2024-2";
-  await seedTerm(code);
+  await seedTerm(ENTRY_TERM);
   await seedCommittee("a3");
   const admin: Admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
   await seedAppointment(admin.personId, termId, "VP_GH");
-  const one = {
-    email: "prueba.una@eafit.edu.co",
-    id: await seedMember("prueba.una@eafit.edu.co", { entryTermCode: code }),
-  };
-  const other = {
-    email: "prueba.otra@eafit.edu.co",
-    id: await seedMember("prueba.otra@eafit.edu.co", { entryTermCode: code }),
-  };
+  const one = await seedVeteranWithEmail("prueba.una@eafit.edu.co");
+  const other = await seedVeteranWithEmail("prueba.otra@eafit.edu.co");
   // La importación toma los consultivos de menor a mayor `id` (ADR-122). En el de la de menor `id`
   // la prueba la detiene, cuando ya validó y todavía no tomó el de quien pasa a honoraria.
   const [first, honorary] = one.id < other.id ? [one, other] : [other, one];
   const bytes = rosterCsv([
-    `Ana;Pérez;${first.email};;Derecho;A3;${code};Activo;`,
-    `Juan;Gómez;${honorary.email};;Economía;A3;${code};Honorario;General de A3, Cronista de A3`,
+    `Ana;Pérez;${first.email};;Derecho;A3;${ENTRY_TERM};Activo;`,
+    `Juan;Gómez;${honorary.email};;Economía;A3;${ENTRY_TERM};Honorario;General de A3, Cronista de A3`,
   ]);
   const { jobId } = await createRosterPreviewAs(admin, {
     filename: "roster.csv",
@@ -127,15 +127,11 @@ async function expectRowSkipped(scene: Scenario, imported: PromiseSettledResult<
  */
 async function newGeneralScenario() {
   const termId = await seedTerm();
-  const code = "2024-2";
-  await seedTerm(code);
+  await seedTerm(ENTRY_TERM);
   const committeeId = await seedCommittee("a3");
   const admin: Admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
   await seedAppointment(admin.personId, termId, "VP_GH");
-  const member = {
-    email: "prueba.una@eafit.edu.co",
-    id: await seedMember("prueba.una@eafit.edu.co", { entryTermCode: code }),
-  };
+  const member = await seedVeteranWithEmail("prueba.una@eafit.edu.co");
   const expelledId = await seedMember("prueba.vieja@eafit.edu.co");
   await endMembershipAs(admin, expelledId, {
     endReason: "EXPULSION",
@@ -144,8 +140,8 @@ async function newGeneralScenario() {
   });
   const incoming = "prueba.nueva@eafit.edu.co";
   const bytes = rosterCsv([
-    `Ana;Pérez;${member.email};;Derecho;A3;${code};Activo;`,
-    `Juan;Gómez;${incoming};;Economía;A3;${code};Activo;General de A3`,
+    `Ana;Pérez;${member.email};;Derecho;A3;${ENTRY_TERM};Activo;`,
+    `Juan;Gómez;${incoming};;Economía;A3;${ENTRY_TERM};Activo;General de A3`,
   ]);
   const { jobId } = await createRosterPreviewAs(admin, {
     filename: "roster.csv",

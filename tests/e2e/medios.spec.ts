@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { desc, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { getDb } from "@/db/client";
@@ -9,8 +9,7 @@ import { expectNoViolations } from "./axe";
 import { failConfirmations, rejectBucketUploads } from "./bucket-helper";
 import { test } from "./fixtures";
 
-// Criterio de la fase 1 (09-roadmap.md): una portada de 5 MB sube directo al bucket y se sirve por
-// redirección prefirmada. El outbox se drena desde la prueba porque en CI el poller está apagado.
+// En CI el poller está apagado: la prueba que necesita las variantes las genera ella misma.
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -36,7 +35,7 @@ test("un ADMIN sube una portada de 5 MB directo al bucket y se sirve con 302 al 
   await page
     .getByRole("dialog")
     .getByLabel(t("T-356"))
-    .setInputFiles({ name: name, mimeType: "image/png", buffer });
+    .setInputFiles({ name, mimeType: "image/png", buffer });
   await page
     .getByRole("dialog")
     .locator('button[type="submit"]', { hasText: t("T-356") })
@@ -44,20 +43,19 @@ test("un ADMIN sube una portada de 5 MB directo al bucket y se sirve con 302 al 
   await uploads;
   await expect(page.getByText(t("T-360"))).toBeVisible();
 
-  // Genera las variantes aquí mismo (en local el poller también puede haberlo hecho ya).
-  const search = () =>
+  const latestAsset = () =>
     getDb()
       .select()
       .from(mediaAsset)
       .where(eq(mediaAsset.originalFilename, name))
       .orderBy(desc(mediaAsset.createdAt))
       .limit(1);
-  const [pending] = await search();
+  const [pending] = await latestAsset();
   expect(pending).toBeTruthy();
   // Idempotente: si el poller del dev server ya la procesó, no repite el trabajo.
   const { processMedia } = await import("@/modules/content/domain/media-process");
   await processMedia(pending?.id ?? "");
-  const [asset] = await search();
+  const [asset] = await latestAsset();
   expect(asset?.status).toBe("READY");
   // `full` es la variante completa, la que se entrega en lugar del original (ADR-114).
   expect(Object.keys(asset?.variants ?? {}).sort()).toEqual(["full", "w480", "w960"]);
@@ -79,15 +77,20 @@ test("un ADMIN sube una portada de 5 MB directo al bucket y se sirve con 302 al 
   expect(image.headers()["content-type"]).toBe("image/webp");
 });
 
+async function openUpload(page: Page) {
+  await page.goto("/admin/medios");
+  await page.getByRole("link", { name: t("T-356"), exact: true }).click();
+  const panel = page.getByRole("dialog");
+  return { panel, submit: panel.locator('button[type="submit"]', { hasText: t("T-356") }) };
+}
+
 test("la imagen y su visibilidad se conservan después de un fallo", async ({ page }) => {
   let attempts = 0;
   await page.route("**/api/media/presign", async (route) => {
     attempts += 1;
     await route.fulfill({ status: 503, json: { error: "Subida de prueba interrumpida." } });
   });
-  await page.goto("/admin/medios");
-  await page.getByRole("link", { name: t("T-356"), exact: true }).click();
-  const panel = page.getByRole("dialog");
+  const { panel, submit } = await openUpload(page);
   const image = await sharp({
     create: { width: 800, height: 800, channels: 3, background: "#94b6f0" },
   })
@@ -98,7 +101,6 @@ test("la imagen y su visibilidad se conservan después de un fallo", async ({ pa
     .setInputFiles({ name: "conservar.png", mimeType: "image/png", buffer: image });
   expect(attempts).toBe(0);
   await panel.getByLabel(t("T-365")).selectOption("PRIVATE");
-  const submit = panel.locator('button[type="submit"]', { hasText: t("T-356") });
   await submit.click();
   await expect(panel.getByRole("alert")).toHaveText("Subida de prueba interrumpida.");
   await expect(panel.getByLabel(t("T-365"))).toHaveValue("PRIVATE");
@@ -125,10 +127,7 @@ test("sin archivo, con uno que no es imagen o con uno que no pesa lo debido, la 
   page.on("request", (request) => {
     if (request.url().includes("/api/media/presign")) presigns += 1;
   });
-  await page.goto("/admin/medios");
-  await page.getByRole("link", { name: t("T-356"), exact: true }).click();
-  const panel = page.getByRole("dialog");
-  const submit = panel.locator('button[type="submit"]', { hasText: t("T-356") });
+  const { panel, submit } = await openUpload(page);
   await submit.click();
   await expect(panel.getByRole("alert")).toHaveText(t("T-1466"));
   await panel.getByLabel(t("T-356")).setInputFiles({
@@ -157,16 +156,14 @@ test("si el bucket rechaza la imagen se avisa con el texto de siempre, no se con
     if (request.url().includes("/api/media/confirm")) confirmations += 1;
   });
   const bucket = await rejectBucketUploads(page, "/api/media/presign");
-  await page.goto("/admin/medios");
-  await page.getByRole("link", { name: t("T-356"), exact: true }).click();
-  const panel = page.getByRole("dialog");
+  const { panel, submit } = await openUpload(page);
   await panel.getByLabel(t("T-356")).setInputFiles({
     name: "e2e-rechazada.png",
     mimeType: "image/png",
     buffer: await smallImage(0),
   });
   await panel.getByLabel(t("T-365")).selectOption("PRIVATE");
-  await panel.locator('button[type="submit"]', { hasText: t("T-356") }).click();
+  await submit.click();
   await expect(panel.getByRole("alert")).toHaveText(t("T-363"));
   expect(bucket.uploads).toBe(1);
   expect(confirmations).toBe(0);
@@ -186,15 +183,12 @@ test("si la confirmación de la imagen falla se muestra lo que dijo el servidor 
     "/api/media/confirm",
     "Confirmación de prueba rechazada.",
   );
-  await page.goto("/admin/medios");
-  await page.getByRole("link", { name: t("T-356"), exact: true }).click();
-  const panel = page.getByRole("dialog");
+  const { panel, submit } = await openUpload(page);
   await panel.getByLabel(t("T-356")).setInputFiles({
     name: "e2e-sin-confirmar.png",
     mimeType: "image/png",
     buffer: await smallImage(0),
   });
-  const submit = panel.locator('button[type="submit"]', { hasText: t("T-356") });
   await submit.click();
   await expect(panel.getByRole("alert")).toHaveText("Confirmación de prueba rechazada.");
   await submit.click();

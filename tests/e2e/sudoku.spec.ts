@@ -67,7 +67,7 @@ async function start(page: Page, difficulty: Difficulty, mode: Mode) {
 }
 
 /** Escribe con el teclado físico las casillas vacías, menos las que se pidan dejar. */
-async function resolver(
+async function solve(
   page: Page,
   run: { givens: string; solution: string },
   leaveOut: number[] = [],
@@ -75,7 +75,7 @@ async function resolver(
   for (let cell = 0; cell < 81; cell += 1) {
     if (run.givens[cell] !== "0" || leaveOut.includes(cell)) continue;
     await cellInput(page, cell).click();
-    await page.keyboard.press(run.solution[cell] as string);
+    await page.keyboard.press(run.solution.charAt(cell));
   }
 }
 
@@ -101,8 +101,7 @@ test("un Difícil sin ayudas acredita 6 sin que la solución llegue al navegador
   page,
 }) => {
   // Los cuerpos se leen desde Node con `route.fetch`: `response.text()` depende del búfer del
-  // navegador y en el runner de CI devolvió vacío para las acciones, lo que dejaba esta prueba
-  // comprobando nada. Por eso también se exige abajo que el inicio haya traído las dadas.
+  // navegador y puede volver vacío. Por eso también se exige abajo que el inicio haya traído las dadas.
   const bodies: string[] = [];
   // Solo los POST de las acciones del juego. La página y sus refrescos siguen su camino: retenerlos
   // retrasa la hidratación y confunde al cliente de Next; lo que mandan se lee aparte, más abajo.
@@ -131,8 +130,10 @@ test("un Difícil sin ayudas acredita 6 sin que la solución llegue al navegador
   // Un repetido se marca solo: son las reglas, no la solución.
   const [first] = emptyCells(run.givens);
   if (first === undefined) throw new Error("Tablero sin casillas vacías");
-  const row = Math.floor(first / 9) * 9;
-  const repeated = Array.from({ length: 9 }, (_, i) => run.givens[row + i]).find((d) => d !== "0");
+  const rowStart = Math.floor(first / 9) * 9;
+  const repeated = Array.from({ length: 9 }, (_, i) => run.givens[rowStart + i]).find(
+    (d) => d !== "0",
+  );
   await cellInput(page, first).click();
   await page.keyboard.press(repeated as string);
   await expect(cellInput(page, first)).toHaveAccessibleName(new RegExp(`${tList("T-2698")[2]}$`));
@@ -148,7 +149,7 @@ test("un Difícil sin ayudas acredita 6 sin que la solución llegue al navegador
   expect(content).not.toContain(run.seed);
   await game.getByRole("button", { name: t("T-2692") }).click();
 
-  await resolver(page, run);
+  await solve(page, run);
   await expect(game.getByText(t("T-2708", { premio: t("T-3479", { n: 6 }) }))).toBeVisible({
     timeout: 15_000,
   });
@@ -168,7 +169,7 @@ test("un Difícil sin ayudas acredita 6 sin que la solución llegue al navegador
 
   // El segundo tablero del día se resuelve igual y se guarda, pero no acredita otra vez.
   const second = await start(page, EASY, UNASSISTED);
-  await resolver(page, second);
+  await solve(page, second);
   await expect(game.getByText(t("T-2709"))).toBeVisible({
     timeout: 15_000,
   });
@@ -209,7 +210,7 @@ test("con ayudas marca el error al instante, da pistas y paga la mitad", async (
     new RegExp(`: ${run.solution[other]}, pista$`),
   );
 
-  await resolver(page, run, [other]);
+  await solve(page, run, [other]);
   await expect(game.getByText(t("T-2708", { premio: t("T-3478", { n: 1 }) }))).toBeVisible({
     timeout: 15_000,
   });
@@ -225,7 +226,7 @@ test("recargar conserva dígitos y notas, y abandonar deja elegir otra dificulta
   const [one, other] = emptyCells(run.givens);
   if (one === undefined || other === undefined) throw new Error("Tablero sin casillas vacías");
   await cellInput(page, one).click();
-  await page.keyboard.press(run.solution[one] as string);
+  await page.keyboard.press(run.solution.charAt(one));
   // Notas a lápiz con la tecla N; después deshacer quita la última.
   await cellInput(page, other).click();
   await page.keyboard.press("n");
@@ -258,8 +259,8 @@ test("recargar conserva dígitos y notas, y abandonar deja elegir otra dificulta
   await game.getByRole("button", { name: tList("T-2695")[0] }).click();
   await expect(game.getByRole("button", { name: t("T-2687") })).toBeVisible();
   expect((await runs())[0]?.status).toBe("ABANDONED");
-  const newcomer = await start(page, EASY, UNASSISTED);
-  expect(newcomer.id).not.toBe(run.id);
+  const nextRun = await start(page, EASY, UNASSISTED);
+  expect(nextRun.id).not.toBe(run.id);
   expect(await credits()).toHaveLength(0);
 });
 
@@ -275,7 +276,7 @@ test("en móvil se juega con el teclado en pantalla y sin desbordar", async ({ p
   }
   const keypad = game.getByRole("group", { name: t("T-2700") });
   await cellInput(page, one).click();
-  await keypad.getByRole("button", { name: run.solution[one] as string, exact: true }).click();
+  await keypad.getByRole("button", { name: run.solution.charAt(one), exact: true }).click();
   await expect(cellInput(page, one)).toHaveAccessibleName(new RegExp(`: ${run.solution[one]}$`));
   // Un error, una nota y una pista: los tres estados que llevan marca propia, para que axe los vea.
   await cellInput(page, other).click();

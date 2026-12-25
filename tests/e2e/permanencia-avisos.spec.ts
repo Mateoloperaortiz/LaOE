@@ -15,7 +15,6 @@ test.beforeEach(async () => {
   const current = await currentTerm();
   const now = Date.now();
   await seedOccasion(current.id, {
-    publicId: `e2ea${String(now % 1_000_000).padStart(6, "0")}`,
     title: "e2e-Asamblea ordinaria de aviso",
     kind: "ASSEMBLY",
     assemblyKind: "ORDINARY",
@@ -35,8 +34,8 @@ test("el miembro ve el aviso de la asamblea obligatoria en el inicio y en su per
   // En Mi OE el aviso une título y cuerpo con un punto (noticeText en src/app/_lib/notices.ts).
   const notice = itemPattern(t("T-183", { lugar: "Auditorio e2e" }).replace(" · ", ". "));
   await page.goto("/app");
-  const barra = page.getByRole("region", { name: t("T-110") });
-  await expect(barra.getByText(notice)).toBeVisible();
+  const permanenceRegion = page.getByRole("region", { name: t("T-110") });
+  await expect(permanenceRegion.getByText(notice)).toBeVisible();
   await expectNoViolations(page);
 
   await page.goto("/app/permanencia");

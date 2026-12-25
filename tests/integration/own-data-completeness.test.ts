@@ -562,12 +562,8 @@ describe("Mis datos incluye las categorías de la política con aislamiento por 
     const termId = await seedTerm();
     personId = await seedMember("titular.auditoria@example.test");
     const other = await seedMember("otra.auditoria@example.test");
-    const committees = [
-      await seedCommittee("export-auditoria-a"),
-      await seedCommittee("export-auditoria-b"),
-    ];
-    const committeeId = committees[0];
-    if (!committeeId) throw new Error("Falta el comité sintético");
+    const committeeId = await seedCommittee("export-auditoria-a");
+    const committees = [committeeId, await seedCommittee("export-auditoria-b")];
     const leaderRuleId = await seedRule(termId, "lider-auditoria", {
       committeeId,
       computation: "LEADER_SCORE",

@@ -18,29 +18,6 @@ const REFERENCE = "Anexo 1, numeral 3";
 /** Una falta leve suspende derechos y beneficios 20 días (Regl. art. 70.2). */
 const MINOR_SUSPENSION_DAYS = 20;
 
-interface Scenario {
-  slug: string;
-  committeeId: string;
-  committeeName: string;
-  termId: string;
-  directorId: string;
-  memberId: string;
-}
-
-/** Da al miembro de pruebas el cargo de Gestión Humana de su comité base y ubica a quien va a sancionar. */
-async function seedDirector(): Promise<Scenario> {
-  const { home, termId, memberId: directorId } = await seedHomeRole("GESTION_HUMANA");
-  const member = await personByEmail(E2E_LEAVE_EMAIL);
-  return {
-    slug: home.slug,
-    committeeId: home.id,
-    committeeName: home.name,
-    termId,
-    directorId,
-    memberId: member.id,
-  };
-}
-
 function daysAfter(day: string, days: number): string {
   const date = new Date(`${day}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
@@ -50,30 +27,22 @@ function daysAfter(day: string, days: number): string {
 test("la dirección registra una falta leve a un miembro de su comité y queda a nombre del comité", async ({
   page,
 }) => {
-  const scenario = await seedDirector();
+  const { home, termId, memberId: directorId } = await seedHomeRole("GESTION_HUMANA");
+  const { id: memberId } = await personByEmail(E2E_LEAVE_EMAIL);
   const today = E2E_CALENDAR.day;
 
-  await page.goto(`/admin/comites/${scenario.slug}/permanencia`);
+  await page.goto(`/admin/comites/${home.slug}/permanencia`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    t("T-818", { comité: scenario.committeeName }),
+    t("T-818", { comité: home.name }),
   );
   const form = page.getByRole("region", { name: t("T-2242") });
-  const [
-    kindField = "",
-    causeField = "",
-    referenceField = "",
-    dateField = "",
-    ,
-    ,
-    memberField = "",
-  ] = tList("T-2230");
-  const [recordLabel = ""] = tList("T-2232");
-  await form.getByLabel(memberField).selectOption(scenario.memberId);
+  const [kindField, causeField, referenceField, dateField, , , memberField] = tList("T-2230");
+  await form.getByLabel(memberField).selectOption(memberId);
   await form.getByLabel(kindField).selectOption("MINOR");
   await form.getByLabel(causeField).fill(CAUSE);
   await form.getByLabel(referenceField).fill(REFERENCE);
   await form.getByLabel(dateField).fill(today);
-  await form.getByRole("button", { name: recordLabel, exact: true }).click();
+  await form.getByRole("button", { name: tList("T-2232")[0], exact: true }).click();
 
   await expect(page).toHaveURL(/[?&]sancion=1/);
   // La falta queda por avalar: la VP de Gestión Humana la revisa (ADR-196).
@@ -81,22 +50,19 @@ test("la dirección registra una falta leve a un miembro de su comité y queda a
 
   // Lo que quedó escrito: una sola falta, de esa persona, a nombre del comité y del término de la
   // ruta (el formulario no los manda: los pone la action, ADR-112), con quien la registró.
-  const rows = await getDb()
-    .select()
-    .from(sanction)
-    .where(eq(sanction.personId, scenario.memberId));
+  const rows = await getDb().select().from(sanction).where(eq(sanction.personId, memberId));
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({
-    personId: scenario.memberId,
-    termId: scenario.termId,
-    committeeId: scenario.committeeId,
+    personId: memberId,
+    termId,
+    committeeId: home.id,
     kind: "MINOR",
     cause: CAUSE,
     reference: REFERENCE,
     occurredOn: today,
     suspendedFrom: today,
     suspendedUntil: daysAfter(today, MINOR_SUSPENSION_DAYS),
-    issuedById: scenario.directorId,
+    issuedById: directorId,
     status: "PENDING",
     decidedAt: null,
     revokedAt: null,

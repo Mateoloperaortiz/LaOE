@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { task } from "@/modules/crm/schema";
@@ -19,28 +19,29 @@ test.use({ storageState: "tests/e2e/.auth/member.json" });
 const NEW_EMAIL = "e2e-director-nuevo@eafit.edu.co";
 const [people, activities, communication, allies, finances] = tList("T-2174");
 
-let slug = "";
-
-/** Da al miembro de pruebas un cargo en su comité base y siembra una persona activa sin comités. */
-async function direct(roleCode: string, coDirector = false): Promise<void> {
-  const { home } = await seedHomeRole(roleCode, coDirector);
-  slug = home.slug;
+/**
+ * Da al miembro de pruebas un cargo en su comité base y siembra una persona activa sin comités. La
+ * dirección entra al Panorama, con el bloque de su comité, y de ahí a su comité (ADR-169).
+ */
+async function enterAsDirector(page: Page, roleCode: string, coDirector = false): Promise<void> {
+  const {
+    home: { slug },
+  } = await seedHomeRole(roleCode, coDirector);
   await seedMember(NEW_EMAIL, {
     firstName: "Director",
     lastName: "Nuevo",
     source: "E2E",
   });
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-4929"));
+  await page.locator(`.panorama a[href="/admin/comites/${slug}"]`).first().click();
+  await expect(page).toHaveURL(new RegExp(`/admin/comites/${slug}$`));
 }
 
 test("Gestión Humana ve solo Personas, agrega un miembro y pide un retiro a GH", async ({
   page,
 }) => {
-  await direct("GESTION_HUMANA");
-  // La dirección entra al Panorama, con el bloque de su comité, y de ahí a su comité (ADR-169).
-  await page.goto("/admin");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-4929"));
-  await page.locator(`.panorama a[href="/admin/comites/${slug}"]`).first().click();
-  await expect(page).toHaveURL(new RegExp(`/admin/comites/${slug}$`));
+  await enterAsDirector(page, "GESTION_HUMANA");
   await expect(page.getByText(tList("T-651")[0])).toBeVisible();
   const nav = page.locator(".admin-sidebar nav");
   await expect(nav.locator("a:not(.admin-pinned a)")).toHaveCount(5);
@@ -61,11 +62,8 @@ test("Gestión Humana ve solo Personas, agrega un miembro y pide un retiro a GH"
   const panel = page.getByRole("dialog");
   await panel.getByLabel(t("T-2148")).fill("Director Nuevo");
   await panel.getByRole("button", { name: t("T-2149") }).click();
-  await expect(page.getByRole("dialog").getByText("Director Nuevo")).toBeVisible();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: t("T-2147") })
-    .click();
+  await expect(panel.getByText("Director Nuevo")).toBeVisible();
+  await panel.getByRole("button", { name: t("T-2147") }).click();
   await expect(page.getByText(t("T-2161", { nombre: "Director Nuevo" }))).toBeVisible();
   await expect(page.getByRole("row", { name: /Director Nuevo/ })).toBeVisible();
 
@@ -73,11 +71,8 @@ test("Gestión Humana ve solo Personas, agrega un miembro y pide un retiro a GH"
     .getByRole("row", { name: /Licencia E2E/ })
     .getByRole("link", { name: t("T-2155") })
     .click();
-  await page.getByRole("dialog").getByLabel(t("T-2158")).fill("e2e: no volvió a las reuniones");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: t("T-2159") })
-    .click();
+  await panel.getByLabel(t("T-2158")).fill("e2e: no volvió a las reuniones");
+  await panel.getByRole("button", { name: t("T-2159") }).click();
   await expect(page.getByText(t("T-2160"))).toBeVisible();
   await drainEvents();
   const leaver = await personByEmail(E2E_LEAVE_EMAIL);
@@ -91,12 +86,7 @@ test("Gestión Humana ve solo Personas, agrega un miembro y pide un retiro a GH"
 });
 
 test("Logística ve Personas y Actividades, sin las otras áreas", async ({ page }) => {
-  await direct("LOGISTICA");
-  // La dirección entra al Panorama, con el bloque de su comité, y de ahí a su comité.
-  await page.goto("/admin");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-4929"));
-  await page.locator(`.panorama a[href="/admin/comites/${slug}"]`).first().click();
-  await expect(page).toHaveURL(new RegExp(`/admin/comites/${slug}$`));
+  await enterAsDirector(page, "LOGISTICA");
   const nav = page.locator(".admin-sidebar nav");
   await expect(nav.locator("a:not(.admin-pinned a)")).toHaveCount(4);
   const tabs = page.getByRole("navigation", { name: t("T-1502") });
@@ -115,12 +105,7 @@ test("Logística ve Personas y Actividades, sin las otras áreas", async ({ page
 test("la codirección del General ve las cinco áreas y no deja un cargo obligatorio vacío", async ({
   page,
 }) => {
-  await direct("GENERAL", true);
-  // La dirección entra al Panorama, con el bloque de su comité, y de ahí a su comité.
-  await page.goto("/admin");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-4929"));
-  await page.locator(`.panorama a[href="/admin/comites/${slug}"]`).first().click();
-  await expect(page).toHaveURL(new RegExp(`/admin/comites/${slug}$`));
+  await enterAsDirector(page, "GENERAL", true);
   const tabs = page.getByRole("navigation", { name: t("T-1502") });
   for (const name of tList("T-2174")) {
     await expect(tabs.getByRole("link", { name })).toBeVisible();
@@ -132,28 +117,19 @@ test("la codirección del General ve las cinco áreas y no deja un cargo obligat
   await panel.getByRole("button", { name: t("T-253") }).click();
   await expect(panel.getByRole("alert")).toContainText(tList("T-2281")[2]);
   // La guarda sigue vigente. Para el camino permitido, la misma identidad sintética es veterana.
-  const db = getDb();
   const previous = await termByCode(E2E_CALENDAR.previous.code);
   const target = await personByEmail(E2E_LEAVE_EMAIL);
-  await db
+  await getDb()
     .update(membership)
     .set({ firstTermId: previous.id })
     .where(eq(membership.personId, target.id));
   await panel.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
-  await expect(page.getByRole("row", { name: /Licencia E2E/ })).toContainText("Financiero");
+  await expect(row).toContainText("Financiero");
 
-  await page
-    .getByRole("row", { name: /Licencia E2E/ })
-    .getByRole("link", { name: tList("T-2152")[1] })
-    .click();
-  await page.getByRole("dialog").getByLabel("Financiero", { exact: true }).uncheck();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: t("T-253") })
-    .click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
-    t("T-2168", { cargo: "Financiero" }),
-  );
+  await row.getByRole("link", { name: tList("T-2152")[1] }).click();
+  await panel.getByLabel("Financiero", { exact: true }).uncheck();
+  await panel.getByRole("button", { name: t("T-253") }).click();
+  await expect(panel.getByRole("alert")).toContainText(t("T-2168", { cargo: "Financiero" }));
   await expectNoViolations(page);
 });

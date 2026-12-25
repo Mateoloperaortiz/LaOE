@@ -7,17 +7,13 @@ import { currentTerm } from "./identities";
 
 // La pantalla de error de cada área (ADR-122): un error en una página de /admin o de /app se
 // muestra dentro del área, con su navegación. No hay una ruta de prueba que lance al renderizar: el
-// error se provoca con lo que hoy sí cae a la pantalla de error, un formulario directo cuya acción
-// no llega a la casa (DT-256, inciso a, que espera la decisión abierta 47). Cuando esos formularios
-// aguanten el rechazo, este spec necesita otro disparador.
+// error se provoca con un formulario directo cuya acción no llega a la casa. Si esos formularios
+// llegan a aguantar el rechazo, este spec necesita otro disparador.
 //
-// Cada área lleva dos casos de «Intentar de nuevo». Con la red de vuelta, la página vuelve. Con la red
-// todavía caída, también: el botón llama `reset`, que vuelve a pintar lo que el navegador ya tenía y no
-// le pide nada a la casa. Ese segundo caso es una caracterización de lo que pasa hoy, no una regla
-// (DT-333, inciso c): qué tiene que hacer el botón sin red no lo decidió nadie y roza las decisiones
-// abiertas 42 y 47. El `retry` de Next sí le pide la página a la casa, y sin red eso termina en una
-// navegación del navegador: cambiar a `retry` pone en rojo ese caso, y así tiene que ser hasta que
-// alguien lo decida.
+// Con la red todavía caída, «Intentar de nuevo» también devuelve la página: el botón llama `reset`, que
+// vuelve a pintar lo que el navegador ya tenía y no le pide nada a la casa. Ese caso fija lo que pasa
+// hoy, no una regla. El `retry` de Next sí le pide la página a la casa, y sin red eso termina en una
+// navegación del navegador: cambiar a `retry` lo pone en rojo.
 
 const [headline] = t("T-033").split(". ");
 const TITLE = "e2e-Error por área";

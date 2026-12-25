@@ -41,15 +41,15 @@ describe("el CSV de presupuestos", () => {
   it("lleva en cada fila la etiqueta de su tipo y la de su estado, y no el código", async () => {
     const adminId = await seedMember("admin.presupuestos@eafit.edu.co");
     session.actor = adminActor(adminId);
-    const [draft, openTerm, closedBudget] = await Promise.all([
+    const [draftCommittee, openCommittee, closedCommittee] = await Promise.all([
       seedCommittee("borrador", "Comité Borrador"),
       seedCommittee("abierto", "Comité Abierto"),
       seedCommittee("cerrado", "Comité Cerrado"),
     ]);
     // Uno por estado: en borrador, abierto con sus dos aprobaciones y cerrado. El cerrado es además
     // el extraordinario, para que las dos piezas de los tipos salgan en el archivo.
-    await createBudgetAs(admin, { committeeId: draft, year: 2026 });
-    const open = await createBudgetAs(admin, { committeeId: openTerm, year: 2026 });
+    await createBudgetAs(admin, { committeeId: draftCommittee, year: 2026 });
+    const open = await createBudgetAs(admin, { committeeId: openCommittee, year: 2026 });
     await setBudgetLinesAs(admin, open.id, {
       lines: [{ name: "Logística", assigned: 1000, sortOrder: 1 }],
     });
@@ -57,7 +57,7 @@ describe("el CSV de presupuestos", () => {
     await recordVpFinanceApprovalDate(open.id, "2026-01-10");
     await openBudgetAs(admin, open.id);
     const closed = await createBudgetAs(admin, {
-      committeeId: closedBudget,
+      committeeId: closedCommittee,
       year: 2026,
       kind: "EXTRAORDINARY",
       title: "Semana de la carrera",

@@ -20,13 +20,9 @@ import { auditActors } from "../helpers/records";
 import { seedWorkCommittees } from "../helpers/work-committees";
 import { truncateAll } from "./db";
 
-// La IP del actor de un comando, puerta por puerta (ADR-121): una action y una ruta la leen del
-// request y la entregan con el actor; un trabajo del poller no tiene request, así que su auditoría
-// conserva a quien originó el evento y va sin IP. Casi todo lo que acá se afirma es lo que ya
-// quedaba escrito en `audit_log` antes de que el tipo `Actor` exigiera la IP: el cambio de tipo no
-// movió ninguna fila. Lo que sí cambió después: la baja de campañas por el token del correo y la
-// evidencia automática del onboarding que agenda una puerta, que tienen request y salían sin IP,
-// ahora la reciben de sus puertas (ADR-123).
+// La IP del actor de un comando, puerta por puerta (ADR-121, ADR-123): una action y una ruta la leen
+// del request y la entregan con el actor, también a lo que agendan; un trabajo del poller no tiene
+// request, así que su auditoría conserva a quien originó el evento y va sin IP.
 
 const IP = "203.0.113.7";
 
@@ -60,7 +56,7 @@ vi.mock("@/modules/content/components/DocumentReader", () => ({ DocumentReader: 
 /** Una persona con el token de baja del pie de sus correos: se lo da guardar sus preferencias. */
 async function seedUnsubscribeToken(email: string): Promise<{ personId: string; token: string }> {
   const personId = await seedMember(email);
-  await updatePreferencesAs({ personId, ip: null }, { ...DEFAULT_PREFERENCES });
+  await updatePreferencesAs({ personId, ip: null }, DEFAULT_PREFERENCES);
   const token = (await getPreferences(personId)).unsubscribeToken;
   if (!token) throw new Error("la persona quedó sin token de baja");
   return { personId, token };
@@ -159,7 +155,7 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
 
   it("la baja de campañas confirmada en su página audita a nombre del dueño del token y con la IP del request", async () => {
     const { personId, token } = await seedUnsubscribeToken("baja.pagina@eafit.edu.co");
-    const confirmed = unsubscribeAction(formData({ token: token }));
+    const confirmed = unsubscribeAction(formData({ token }));
 
     expect(await settle(confirmed)).toBe(`redirect:/baja/${token}?estado=listo`);
     expect(await auditActors("notification-preference.unsubscribed")).toEqual([

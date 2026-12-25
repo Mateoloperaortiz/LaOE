@@ -9,14 +9,14 @@ export async function rejectBucketUploads(
   presignPath: string,
 ): Promise<{ uploads: number }> {
   const seen = { uploads: 0 };
-  let bucket: string | null = null;
+  let bucketUrl: string | null = null;
   await page.route(`**${presignPath}`, async (route) => {
     const response = await route.fetch();
-    if (response.ok()) bucket = ((await response.json()) as { url: string }).url;
+    if (response.ok()) bucketUrl = ((await response.json()) as { url: string }).url;
     await route.fulfill({ response });
   });
   await page.route(
-    (url) => bucket !== null && url.href.startsWith(bucket),
+    (url) => bucketUrl !== null && url.href.startsWith(bucketUrl),
     async (route) => {
       if (route.request().method() !== "POST") {
         await route.fallback();

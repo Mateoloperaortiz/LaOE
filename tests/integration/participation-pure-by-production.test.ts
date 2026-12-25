@@ -4,11 +4,6 @@ import { adjustPointsAs, balanceFor, collectionFor } from "@/modules/participati
 import { seedCheckIn, seedMember, seedOccasion, seedTerm, seedVeteran } from "../factories";
 import { truncateAll } from "./db";
 
-// Lo que describían las pruebas de `balance`, `unlockedLevel` y `badgeProgress`, tres funciones
-// puras que producción nunca llamó: el saldo y el progreso de una familia de insignias los calcula
-// la casa por otro camino, `balanceFor` en SQL y `collectionFor` en línea. Acá queda fijado por ese
-// camino, con los mismos valores que traían las pruebas unitarias, antes de borrarlas.
-
 describe("el saldo y el progreso de la colección, por el camino que usa la casa", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
@@ -18,10 +13,10 @@ describe("el saldo y el progreso de la colección, por el camino que usa la casa
     const otherTermId = await seedTerm("2031-1");
     const admin = await seedVeteran("admin.saldo@test.dev");
     const personId = await seedMember("miembro.saldo@test.dev");
-    const give = (points: number, term = termId) =>
+    const give = (points: number, targetTermId = termId) =>
       adjustPointsAs(
         { personId: admin, ip: null },
-        { personId, termId: term, points, reason: "ajuste de prueba" },
+        { personId, termId: targetTermId, points, reason: "ajuste de prueba" },
       );
 
     expect(await balanceFor(personId, termId)).toBe(0);

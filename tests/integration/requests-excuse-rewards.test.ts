@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { challengeRejected } from "@/domain-events/participation";
@@ -14,13 +14,14 @@ import {
   listParticipationsForPerson,
   setBoosterTargetAs,
 } from "@/modules/participation";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import { seedChallenge, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import { enableGamification } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Una excusa aceptada (ADR-060) cierra una asistencia pendiente sin aprobarla. Con el premio que
@@ -72,13 +73,6 @@ async function approveExcuse(f: Fixture, occasionId: string): Promise<void> {
   await decideRequestAs(f.admin, created.id, { decision: "APPROVED" });
 }
 
-async function auditOf(actions: string[]) {
-  return getDb()
-    .select({ action: auditLog.action, before: auditLog.before, after: auditLog.after })
-    .from(auditLog)
-    .where(inArray(auditLog.action, actions));
-}
-
 /** Nada bloquea el cierre y el booster volvió a quedar disponible, sin apuntar a nada. */
 async function expectNothingHeld(
   f: Awaited<ReturnType<typeof pendingAttendanceWithBooster>>,
@@ -124,8 +118,8 @@ describe("excusa sobre una asistencia pendiente con premio reservado", () => {
     const f = await pendingAttendanceWithBooster();
     await approveExcuse(f, f.occasion.id);
 
-    const released = await auditOf(["reward.released"]);
-    expect(released).toEqual([
+    const released = await auditRows("reward.released");
+    expect(released.map(({ action, before, after }) => ({ action, before, after }))).toEqual([
       {
         action: "reward.released",
         before: { status: "RESERVED" },
@@ -139,7 +133,7 @@ describe("excusa sobre una asistencia pendiente con premio reservado", () => {
     await approveExcuse(f, f.occasion.id);
     await drainOutbox();
 
-    const [excused] = await auditOf(["checkin.excused"]);
+    const [excused] = await auditRows("checkin.excused");
     expect(excused?.before).toEqual({ status: "PENDING" });
     expect(excused?.after).toMatchObject({ status: "EXCUSED" });
     expect(JSON.stringify(excused?.after)).toContain(EXCUSE_REASON);
@@ -161,7 +155,7 @@ describe("excusa sobre una asistencia pendiente con premio reservado", () => {
 
     expect((await findCheckIn(f.occasion.id, f.personId))?.status).toBe("EXCUSED");
     await expectNothingHeld(f);
-    expect(await auditOf(["reward.released"])).toHaveLength(1);
+    expect(await auditRows("reward.released")).toHaveLength(1);
   });
 
   it("con un reto presencial, rechaza la entrega pendiente, libera su reserva y deja cerrar el semestre", async () => {

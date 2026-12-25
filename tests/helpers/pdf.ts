@@ -47,7 +47,7 @@ export function minimalPdf(pages: string[][]): Buffer {
 }
 
 /** Dos páginas con un capítulo y tres artículos, como un estatuto sintético. */
-export function sampleNormativaPdf(): Buffer {
+export function sampleDocumentPdf(): Buffer {
   return minimalPdf([
     [
       "ESTATUTOS DE PRUEBA DE LA ORGANIZACION ESTUDIANTIL",
@@ -110,7 +110,7 @@ export function sampleArticlesJson(): string {
 }
 
 /** Corpus v2 completamente sintético, con presentación, tabla, organigrama y anexo. */
-export function sampleNormativaV2Pdf(): Buffer {
+export function sampleDocumentV2Pdf(): Buffer {
   return minimalPdf([
     [
       "ESTATUTOS SINTETICOS PARA VERIFICACION",
@@ -145,12 +145,12 @@ export function sampleNormativaV2Pdf(): Buffer {
 export const SAMPLE_LONG_ARTICLE_TITLE =
   "ASAMBLEA Y PARTICIPACIÓN ESTUDIANTIL EN LAS DECISIONES DE LA ORGANIZACIÓN DE PRUEBA DURANTE EL SEMESTRE ACADÉMICO";
 
-export function sampleNormativaV2Json(assetId: string): string {
+export function sampleDocumentV2Json(assetId: string): string {
   return JSON.stringify({
     format: "oe-normativa/2",
     kind: "ESTATUTOS",
     source: "estatutos-v2-prueba.pdf",
-    sha256: createHash("sha256").update(sampleNormativaV2Pdf()).digest("hex"),
+    sha256: createHash("sha256").update(sampleDocumentV2Pdf()).digest("hex"),
     pages: 2,
     units: [
       {

@@ -246,7 +246,7 @@ it("la cartelera conserva los avisos de texto y pide aval para imágenes en Mark
       audience: "MEMBERS",
     }),
   );
-  // Borrador redactado antes de que existiera A6.
+  // Se escribe directo en la base: un borrador puede traer una imagen de antes de pedir aval.
   await getDb()
     .update(announcement)
     .set({ body: "![Afiche](/api/media/archivo)" })

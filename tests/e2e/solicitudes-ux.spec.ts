@@ -32,9 +32,9 @@ const prefix = `e2e-solicitud-ux-${randomBytes(4).toString("hex")}`;
 async function expireSession(context: BrowserContext, missingCookie: boolean): Promise<void> {
   await context.clearCookies();
   if (missingCookie) return;
-  const session = cookies.find((cookie) => cookie.name === "oe_sesion");
-  if (!session) throw new Error("No se creó la sesión sintética");
-  await context.addCookies([{ ...session, value: "sesion-sintetica-vencida" }]);
+  const sessionCookie = cookies.find((cookie) => cookie.name === "oe_sesion");
+  if (!sessionCookie) throw new Error("No se creó la sesión sintética");
+  await context.addCookies([{ ...sessionCookie, value: "sesion-sintetica-vencida" }]);
 }
 
 test.beforeEach(async ({ browser }) => {
@@ -93,15 +93,17 @@ test("elegís un trámite y el historial conserva su contexto", async ({ page })
 test("el error de motivo conserva el texto y las casillas del cambio", async ({ page }) => {
   await page.goto("/app/solicitudes?tipo=cambio");
   const form = page.getByRole("form", { name: t("T-1593") });
+  const reason = form.getByLabel(t("T-880"), { exact: true });
+  const send = form.getByRole("button", { name: t("T-893"), exact: true });
   const join = form.getByRole("group", { name: t("T-885") });
   await join.getByRole("searchbox", { name: t("T-1589") }).fill(`${prefix} comité 01`);
   const chosen = join.getByRole("checkbox", { name: `${prefix} comité 01`, exact: true });
   await chosen.check();
-  await form.getByLabel(t("T-880"), { exact: true }).fill("x");
-  await form.getByRole("button", { name: t("T-893"), exact: true }).click();
+  await reason.fill("x");
+  await send.click();
   await expect(form.getByRole("alert")).toHaveText(t("T-1584"));
-  await expect(form.getByLabel(t("T-880"), { exact: true })).toBeFocused();
-  await expect(form.getByLabel(t("T-880"), { exact: true })).toHaveValue("x");
+  await expect(reason).toBeFocused();
+  await expect(reason).toHaveValue("x");
   await expect(chosen).toBeChecked();
   await expect(join.getByRole("searchbox")).toHaveValue(`${prefix} comité 01`);
   // ADR-073: un comité desactivado no se ofrece para entrar, ni buscándolo por su nombre.
@@ -112,8 +114,8 @@ test("el error de motivo conserva el texto y las casillas del cambio", async ({ 
   await expect(join.getByText(t("T-1590", { n: 1 }))).toBeVisible();
   await expect(join.getByText(t("T-1591"))).toBeVisible();
   await expectNoViolations(page);
-  await form.getByLabel(t("T-880"), { exact: true }).fill(`${prefix} motivo del cambio`);
-  await form.getByRole("button", { name: t("T-893"), exact: true }).click();
+  await reason.fill(`${prefix} motivo del cambio`);
+  await send.click();
   await expect(page).toHaveURL(/enviada=1#solicitudes$/);
   const item = page.getByRole("listitem").filter({ hasText: `${prefix} motivo del cambio` });
   await expect(item.getByText(tList("T-876")[0], { exact: true })).toBeVisible();
@@ -142,35 +144,35 @@ test("el retiro conserva consentimiento y correo al corregir un campo", async ({
 test("un fallo de red conserva los datos y permite reintentar", async ({ page }) => {
   await page.goto("/app/solicitudes?tipo=licencia");
   const form = page.getByRole("form", { name: t("T-1593") });
-  await form.getByLabel(t("T-880"), { exact: true }).fill("x");
-  await form.getByLabel(t("T-881")).fill(E2E_TERM.endsOn);
+  const reason = form.getByLabel(t("T-880"), { exact: true });
+  const until = form.getByLabel(t("T-881"));
+  const send = form.getByRole("button", { name: t("T-893"), exact: true });
+  await reason.fill("x");
+  await until.fill(E2E_TERM.endsOn);
   await page.route("**/app/solicitudes**", async (route) => {
     if (route.request().method() === "POST") await route.abort("failed");
     else await route.continue();
   });
-  await form.getByRole("button", { name: t("T-893"), exact: true }).click();
+  await send.click();
   await expect(form.getByRole("alert")).toHaveText(t("T-1588"));
   await expect(form.getByRole("alert")).toBeFocused();
-  await expect(form.getByLabel(t("T-880"), { exact: true })).toHaveValue("x");
-  await expect(form.getByLabel(t("T-881"))).toHaveValue(E2E_TERM.endsOn);
+  await expect(reason).toHaveValue("x");
+  await expect(until).toHaveValue(E2E_TERM.endsOn);
   await page.unroute("**/app/solicitudes**");
-  await form.getByRole("button", { name: t("T-893"), exact: true }).click();
+  await send.click();
   await expect(form.getByRole("alert")).toHaveText(t("T-1584"));
-  await expect(form.getByLabel(t("T-880"), { exact: true })).toBeFocused();
-  await expect(form.getByLabel(t("T-881"))).toHaveValue(E2E_TERM.endsOn);
+  await expect(reason).toBeFocused();
+  await expect(until).toHaveValue(E2E_TERM.endsOn);
 });
 
-// Las dos listas de la excusa: son controladas y React reinicia el formulario cuando su acción
-// termina. Con los dos rechazos, el envío que no responde y el que responde un error, lo elegido
-// sigue a la vista, y el reintento lo manda: la solicitud queda con esa ocasión y esa causal.
+// Las dos listas de la excusa son controladas, y React reinicia el formulario cuando su acción
+// termina.
 test("la excusa conserva la ocasión y la causal cuando el envío falla o se rechaza, y el reintento las manda", async ({
   page,
 }) => {
-  const db = getDb();
   const current = await currentTerm();
   const startsAt = Date.now() + 12 * 3_600_000;
   const activity = await seedOccasion(current.id, {
-    publicId: `e2ex${randomBytes(3).toString("hex")}`,
     title: `${prefix} actividad`,
     category: "OTHER",
     location: "Bloque 38",
@@ -211,7 +213,7 @@ test("la excusa conserva la ocasión y la causal cuando el envío falla o se rec
   await reason.fill(`${prefix} motivo de la excusa`);
   await send.click();
   await expect(page).toHaveURL(/enviada=1/);
-  const [saved] = await db
+  const [saved] = await getDb()
     .select({ occasionId: request.occasionId, payload: request.payload })
     .from(request)
     .where(and(eq(request.personId, personId), eq(request.kind, "EXCUSE")));

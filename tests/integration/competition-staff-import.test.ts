@@ -41,15 +41,15 @@ import { truncateAll } from "./db";
  *  «Base 16» a «Base 30» el viernes, como en producción. */
 async function seedGames() {
   const termId = await seedTerm();
-  const adminId = await seedMember("admin-personal@example.com");
-  const { id, editionId } = await seedTheGames(gamesAdmin(adminId));
+  const admin = gamesAdmin(await seedMember("admin-personal@example.com"));
+  const { id, editionId } = await seedTheGames(admin);
   for (let n = 1; n <= 30; n++) {
-    await createTeamAs(gamesAdmin(adminId), id, { number: n, name: `Equipo ${n}` });
+    await createTeamAs(admin, id, { number: n, name: `Equipo ${n}` });
   }
   const bases: Record<1 | 2, string[]> = { 1: [], 2: [] };
   for (const day of [1, 2] as const) {
     for (let i = 0; i < 15; i++) {
-      const { id: baseId } = await saveBaseAs(gamesAdmin(adminId), id, null, {
+      const { id: baseId } = await saveBaseAs(admin, id, null, {
         day,
         orderIndex: i,
         name: `Base ${(day - 1) * 15 + i + 1}`,
@@ -81,7 +81,7 @@ async function seedGames() {
       lastName: "Muestra Ríos",
     }),
   };
-  return { id, editionId, termId, adminId, bases, people };
+  return { id, editionId, termId, admin, bases, people };
 }
 
 const THURSDAY = [
@@ -104,22 +104,18 @@ async function load(
   return importStaffSheetAs(actor, id, { day, text, fingerprint: preview.fingerprint });
 }
 
-async function importAudits() {
-  return auditRows("competition.staff.import");
-}
+const importAudits = () => auditRows("competition.staff.import");
 
 describe("personal desde la hoja del GAP", () => {
-  beforeEach(async () => {
-    await truncateAll();
-  });
+  beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("revisa sin guardar, guarda con la huella y reemplaza solo esa jornada", async () => {
-    const { id, adminId, bases, people } = await seedGames();
+    const { id, admin, bases, people } = await seedGames();
     const operatorId = await seedMember("operador-personal@example.com");
-    await assignStaffAs(gamesAdmin(adminId), id, { personId: operatorId, role: "OPERATOR" });
+    await assignStaffAs(admin, id, { personId: operatorId, role: "OPERATOR" });
 
-    const preview = await importStaffSheetAs(gamesAdmin(adminId), id, { day: 1, text: THURSDAY });
+    const preview = await importStaffSheetAs(admin, id, { day: 1, text: THURSDAY });
     expect(preview.saved).toBe(false);
     expect(preview.fingerprint).toMatch(/^[0-9a-f]{64}$/);
     expect(preview.summary).toMatchObject({
@@ -145,7 +141,7 @@ describe("personal desde la hoja del GAP", () => {
     expect(preview.preview?.warnings).toContain(t("T-3136", { base: "Base 3" }));
     expect(await listSupport(id)).toEqual([]);
 
-    const saved = await importStaffSheetAs(gamesAdmin(adminId), id, {
+    const saved = await importStaffSheetAs(admin, id, {
       day: 1,
       text: THURSDAY,
       fingerprint: preview.fingerprint,
@@ -181,22 +177,16 @@ describe("personal desde la hoja del GAP", () => {
     expect(logged).not.toContain("Prueba");
 
     // El viernes va aparte y no toca el jueves.
-    await load(
-      gamesAdmin(adminId),
-      id,
-      2,
-      "NICOLÁS MUESTRA RÍOS;16;LIDER\nSARA ENSAYO SANCHEZ;;VAR",
-    );
+    await load(admin, id, 2, "NICOLÁS MUESTRA RÍOS;16;LIDER\nSARA ENSAYO SANCHEZ;;VAR");
     expect((await listSupport(id)).length).toBe(4);
 
     // Otra hoja del jueves: Tomás sale, Nicolás entra a la base 2 y lo demás sigue con su fila.
-    const before = await listSupport(id);
-    const graderRow = before.find((row) => row.personId === people.luis)?.id;
+    const graderRowId = (await listSupport(id)).find((row) => row.personId === people.luis)?.id;
     const changed = THURSDAY.replace(
       "TOMÁS PRUEBA\t2\tLIDER DE BASE ",
       "NICOLAS MUESTRA RIOS\t2\tLIDER",
     );
-    const second = await load(gamesAdmin(adminId), id, 1, changed);
+    const second = await load(admin, id, 1, changed);
     expect(second.summary).toMatchObject({ added: 1, removed: 1, kept: 4 });
     const after = await listStaff(id);
     expect(after.some((row) => row.personId === people.tomas)).toBe(false);
@@ -206,25 +196,27 @@ describe("personal desde la hoja del GAP", () => {
         .map((row) => row.baseId)
         .sort(),
     ).toEqual([bases[1][1], bases[2][0]].sort());
-    expect((await listSupport(id)).find((row) => row.personId === people.luis)?.id).toBe(graderRow);
+    expect((await listSupport(id)).find((row) => row.personId === people.luis)?.id).toBe(
+      graderRowId,
+    );
     expect(after.some((row) => row.role === "OPERATOR")).toBe(true);
 
     // La misma hoja otra vez no cambia nada ni se audita.
     const audits = (await importAudits()).length;
-    const again = await load(gamesAdmin(adminId), id, 1, changed);
+    const again = await load(admin, id, 1, changed);
     expect(again).toMatchObject({ saved: true, unchanged: true });
     expect((await importAudits()).length).toBe(audits);
   });
 
   it("una revisión vieja no guarda y devuelve la nueva", async () => {
-    const { id, adminId, bases, people } = await seedGames();
-    const preview = await importStaffSheetAs(gamesAdmin(adminId), id, { day: 1, text: THURSDAY });
-    await assignStaffAs(gamesAdmin(adminId), id, {
+    const { id, admin, bases, people } = await seedGames();
+    const preview = await importStaffSheetAs(admin, id, { day: 1, text: THURSDAY });
+    await assignStaffAs(admin, id, {
       personId: people.nico,
       role: "JUDGE",
       baseId: bases[1][4],
     });
-    const stale = await importStaffSheetAs(gamesAdmin(adminId), id, {
+    const stale = await importStaffSheetAs(admin, id, {
       day: 1,
       text: THURSDAY,
       fingerprint: preview.fingerprint,
@@ -236,9 +228,9 @@ describe("personal desde la hoja del GAP", () => {
   });
 
   it("con un error no guarda nada y dice la línea", async () => {
-    const { id, adminId } = await seedGames();
+    const { id, admin } = await seedGames();
     const text = `${THURSDAY}\nNADIE DE NINGUNA PARTE\t\tVAR\nSARA ENSAYO SANCHEZ\t20\tVEEDOR`;
-    const result = await importStaffSheetAs(gamesAdmin(adminId), id, { day: 1, text });
+    const result = await importStaffSheetAs(admin, id, { day: 1, text });
     expect(result.saved).toBe(false);
     expect(result.errors).toEqual([
       t("T-3147", { linea: 7, nombre: "NADIE DE NINGUNA PARTE" }),
@@ -249,9 +241,9 @@ describe("personal desde la hoja del GAP", () => {
   });
 
   it("cargan ADMIN y la Dirección; un operador no, ni con la competencia cerrada", async () => {
-    const { id, editionId, termId, adminId } = await seedGames();
+    const { id, editionId, termId, admin } = await seedGames();
     const operatorId = await seedMember("operador-sin-carga@example.com");
-    await assignStaffAs(gamesAdmin(adminId), id, { personId: operatorId, role: "OPERATOR" });
+    await assignStaffAs(admin, id, { personId: operatorId, role: "OPERATOR" });
     await expect(
       importStaffSheetAs(gamesMember(operatorId), id, { day: 1, text: THURSDAY }),
     ).rejects.toThrow(t("T-2765"));
@@ -273,24 +265,24 @@ describe("personal desde la hoja del GAP", () => {
       importStaffSheetAs(gamesMember(outsiderId), id, { day: 1, text: THURSDAY }),
     ).rejects.toThrow(t("T-2764"));
 
-    await setCompetitionStatusAs(gamesAdmin(adminId), id, "LIVE");
-    await setCompetitionStatusAs(gamesAdmin(adminId), id, "FINISHED");
-    await expect(
-      importStaffSheetAs(gamesAdmin(adminId), id, { day: 1, text: THURSDAY }),
-    ).rejects.toThrow(t("T-2793"));
+    await setCompetitionStatusAs(admin, id, "LIVE");
+    await setCompetitionStatusAs(admin, id, "FINISHED");
+    await expect(importStaffSheetAs(admin, id, { day: 1, text: THURSDAY })).rejects.toThrow(
+      t("T-2793"),
+    );
   });
 
   it("el apoyo no da ningún acceso; el líder registra y ve a su equipo", async () => {
-    const { id, adminId, bases, people } = await seedGames();
-    await load(gamesAdmin(adminId), id, 1, THURSDAY);
-    await generateDayScheduleAs(gamesAdmin(adminId), id, {
+    const { id, admin, bases, people } = await seedGames();
+    await load(admin, id, 1, THURSDAY);
+    await generateDayScheduleAs(admin, id, {
       day: 1,
       rotations: 15,
       plannedMinutes: 20,
     });
     const pending = await getLiveRotations(id);
     if (!pending.next) throw new Error("sin calendario");
-    await startRotationAs(gamesAdmin(adminId), id, pending.next.id);
+    await startRotationAs(admin, id, pending.next.id);
     const matchup = pending.next.matchups.find((item) => item.base.id === bases[1][0]);
     if (!matchup) throw new Error("sin enfrentamiento en la base 1");
 
@@ -336,11 +328,11 @@ describe("personal desde la hoja del GAP", () => {
       "ANA MARIA DE ENSAYO PEREZ\t1\tLIDER DE BASE",
       "NICOLAS MUESTRA RIOS\t1\tLIDER",
     );
-    const preview = await importStaffSheetAs(gamesAdmin(adminId), id, { day: 1, text: swap });
+    const preview = await importStaffSheetAs(admin, id, { day: 1, text: swap });
     expect(preview.preview?.warnings).toContain(
       t("T-3135", { base: "Base 1", nombre: "Ana María de Ensayo Pérez" }),
     );
-    await importStaffSheetAs(gamesAdmin(adminId), id, {
+    await importStaffSheetAs(admin, id, {
       day: 1,
       text: swap,
       fingerprint: preview.fingerprint,
@@ -362,13 +354,13 @@ describe("personal desde la hoja del GAP", () => {
   });
 
   it("el apoyo puede estar en licencia, sin acceso; un líder en licencia no pasa", async () => {
-    const { id, adminId, people } = await seedGames();
+    const { id, admin, people } = await seedGames();
     await getDb()
       .update(membership)
       .set({ status: "ON_LEAVE" })
       .where(eq(membership.personId, people.sara));
     // Sara, en licencia, es veedora de la base 1: se guarda y no gana ningún acceso.
-    await load(gamesAdmin(adminId), id, 1, THURSDAY);
+    await load(admin, id, 1, THURSDAY);
     expect((await listSupport(id)).find((row) => row.personId === people.sara)?.role).toBe(
       "OVERSEER",
     );
@@ -379,21 +371,21 @@ describe("personal desde la hoja del GAP", () => {
       "TOMÁS PRUEBA\t2\tLIDER DE BASE ",
       "SARA ENSAYO SANCHEZ\t2\tLIDER",
     ).replace("SARA ENSAYO SANCHEZ\t\tVEEDORES\n", "");
-    const result = await importStaffSheetAs(gamesAdmin(adminId), id, { day: 1, text: asLeader });
+    const result = await importStaffSheetAs(admin, id, { day: 1, text: asLeader });
     expect(result.saved).toBe(false);
     expect(result.errors).toEqual([t("T-3162", { linea: 4, nombre: "Sara Ensayo Sánchez" })]);
     expect((await listStaff(id)).some((row) => row.personId === people.sara)).toBe(false);
   });
 
   it("Mis datos incluye el apoyo, y cualquier operador quita a alguien del apoyo", async () => {
-    const { id, adminId, people } = await seedGames();
-    await load(gamesAdmin(adminId), id, 1, THURSDAY);
+    const { id, admin, people } = await seedGames();
+    await load(admin, id, 1, THURSDAY);
     expect(await listStaffFor(people.luis)).toEqual([
       expect.objectContaining({ competition: "The Games 2026", role: "GRADER", base: "Base 1" }),
     ]);
 
     const operatorId = await seedMember("operador-quita@example.com");
-    await assignStaffAs(gamesAdmin(adminId), id, { personId: operatorId, role: "OPERATOR" });
+    await assignStaffAs(admin, id, { personId: operatorId, role: "OPERATOR" });
     const row = (await listSupport(id)).find((item) => item.personId === people.sara);
     if (!row) throw new Error("sin veedora");
     await removeSupportAs(gamesMember(operatorId), id, row.id);

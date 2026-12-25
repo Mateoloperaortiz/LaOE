@@ -40,9 +40,7 @@ test("registrar dispositivo, publicar con push y leer el anuncio", async ({ brow
     await drainEvents();
     await page.reload();
     await expect(
-      page
-        .getByRole("row", { name: new RegExp(TITLE) })
-        .getByText(new RegExp(tList("T-1114")[2].replace("{n}", "\\d+"))),
+      row.getByText(new RegExp(tList("T-1114")[2].replace("{n}", "\\d+"))),
     ).toBeVisible();
 
     await page.goto("/admin/mensajes?kind=ANNOUNCEMENT");
@@ -57,9 +55,9 @@ test("registrar dispositivo, publicar con push y leer el anuncio", async ({ brow
     const page = await openAs(browser, "member");
 
     await page.goto("/app");
-    const board = page.getByRole("region", { name: t("T-301"), exact: true });
-    await expect(board.getByRole("link", { name: TITLE })).toBeVisible();
-    await board.getByRole("link", { name: t("T-1041") }).click();
+    const announcements = page.getByRole("region", { name: t("T-301"), exact: true });
+    await expect(announcements.getByRole("link", { name: TITLE })).toBeVisible();
+    await announcements.getByRole("link", { name: t("T-1041") }).click();
     await expect(page).toHaveURL(/\/app\/cartelera$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-301"));
     await page.getByRole("link", { name: TITLE }).click();

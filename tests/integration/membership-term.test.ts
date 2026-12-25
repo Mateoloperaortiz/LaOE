@@ -27,7 +27,16 @@ async function condition(personId: string, termId: string) {
     .select()
     .from(membershipTerm)
     .where(and(eq(membershipTerm.personId, personId), eq(membershipTerm.termId, termId)));
-  return row ?? null;
+  return row;
+}
+
+/** Lo que quedó sobre la permanencia en la línea de tiempo de la persona. */
+async function permanenceSummaries(personId: string): Promise<string[]> {
+  const rows = await db()
+    .select({ summary: interaction.summary })
+    .from(interaction)
+    .where(and(eq(interaction.personId, personId), eq(interaction.kind, "PERMANENCE")));
+  return rows.map((row) => row.summary);
 }
 
 describe("condición del semestre (ADR-056)", () => {
@@ -92,14 +101,7 @@ describe("condición del semestre (ADR-056)", () => {
       .from(permanenceSnapshot)
       .where(and(eq(permanenceSnapshot.personId, personId), eq(permanenceSnapshot.termId, termId)));
     expect(snapshot).toEqual({ probation: true });
-    const summaries = async () =>
-      (
-        await db()
-          .select({ summary: interaction.summary })
-          .from(interaction)
-          .where(and(eq(interaction.personId, personId), eq(interaction.kind, "PERMANENCE")))
-      ).map((row) => row.summary);
-    expect(await summaries()).toEqual([
+    expect(await permanenceSummaries(personId)).toEqual([
       fillCopy(tList("T-832")[7], { término: currentTermCode(), motivo: "Roster mal cargado" }),
     ]);
 
@@ -118,7 +120,7 @@ describe("condición del semestre (ADR-056)", () => {
       .from(permanenceSnapshot)
       .where(and(eq(permanenceSnapshot.personId, personId), eq(permanenceSnapshot.termId, termId)));
     expect(cleared).toEqual({ probation: false });
-    expect(await summaries()).toEqual([
+    expect(await permanenceSummaries(personId)).toEqual([
       fillCopy(tList("T-832")[7], { término: currentTermCode(), motivo: "Roster mal cargado" }),
       fillCopy(tList("T-832")[8], { término: currentTermCode(), motivo: "GH la levantó" }),
     ]);
@@ -156,12 +158,7 @@ describe("condición del semestre (ADR-056)", () => {
     expect(all.every((row) => row.probation)).toBe(true);
 
     await drainOutbox();
-    const summaries = (
-      await db()
-        .select({ summary: interaction.summary })
-        .from(interaction)
-        .where(and(eq(interaction.personId, personId), eq(interaction.kind, "PERMANENCE")))
-    ).map((row) => row.summary);
+    const summaries = await permanenceSummaries(personId);
     expect(summaries).toContain(
       fillCopy(tList("T-832")[9], {
         comité: "A3",

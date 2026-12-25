@@ -54,8 +54,8 @@ import { messagesOf } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // El lote de una campaña (ADR-038, ADR-115), por el tick que exporta `comms` y con el transporte de
-// pruebas: qué se envía y qué queda escrito; después, las carreras y las caídas que alguna vez
-// dejaron correos repetidos o perdidos; y al final, el orden, los contadores y el cierre.
+// pruebas: qué se envía y qué queda escrito; después, las carreras y las caídas que pueden
+// dejar correos repetidos o perdidos; y al final, el orden, los contadores y el cierre.
 
 // La hora programada queda en el futuro del reloj real: así programar no encola el arranque inmediato
 // y cada tick corre con el instante que le pasa la prueba.
@@ -379,7 +379,7 @@ describe("el lote de una campaña, tal como es hoy", () => {
     expect((await getCampaign(id))?.totalCount).toBe(6);
     expect(await recipientStatuses(id)).toEqual({ SENT: 6 });
     expect(addresses(delivered.overflow)).toEqual(emails(roster));
-    // Los contadores y el cierre no se afirman acá: con dos lotes a la vez quedan a medias.
+    // Los contadores y el cierre con dos lotes a la vez los mira otra prueba, más abajo.
   });
 
   it("la cancelación que llega antes que el arranque gana: el tick espera la fila de la campaña, la vuelve a leer cancelada y no arranca ni le manda a nadie", async () => {
@@ -492,10 +492,7 @@ describe("los defectos que la caracterización le encontró al lote", () => {
       await seedRecipients(4);
       const id = await scheduleCampaign(2);
       const gate = mailGate();
-      // Un transporte lento: el primer correo del lote no sale hasta que la prueba lo suelta.
-      setTransports({
-        overflow: heldFirst(gate),
-      });
+      setTransports({ overflow: heldFirst(gate) });
 
       const tick = settle(runCampaignTick(minute(0)));
       await untilHeld(gate, tick);
@@ -571,8 +568,8 @@ describe("los defectos que la caracterización le encontró al lote", () => {
       await runCampaignTick(minute(0));
 
       // Suelta, la carrera es de milisegundos y se da unas veces sí y otras no. Acá la prueba sostiene
-      // la fila de la campaña, sin estorbar el registro de los mensajes, hasta que los dos lotes ya
-      // recontaron y esperan para escribir; cuando la suelta, cada uno escribe lo que contó.
+      // la fila de la campaña, sin estorbar el registro de los mensajes, hasta que los dos lotes la
+      // esperan.
       const row = await holdTransaction((tx) =>
         tx.execute(sql`select id from campaign where id = ${id} for no key update`),
       );
@@ -582,7 +579,7 @@ describe("los defectos que la caracterización le encontró al lote", () => {
         () => runCampaignTick(minute(1)),
       );
       expect(ticks.map(outcome)).toEqual(["ok", "ok"]);
-      // Un tick posterior no lo arregla: sin pendientes, el lote sale antes de recontar.
+      // Un tick posterior ya no encuentra a quién escribirle.
       await runCampaignTick(minute(2));
 
       expect(await getCampaign(id)).toMatchObject({ status: "SENT", sentCount: 6 });
@@ -1009,9 +1006,8 @@ describe("el lote reclama, envía sin transacción abierta y marca a cada destin
     const interrupted = interruptionBeforeMarking(id, (call) => `ses_${call}`);
     setTransports({ overflow: interrupted.accept });
 
-    const interruption = await interrupted.run();
+    expect(await interrupted.run()).toEqual(expect.any(String));
 
-    expect(interruption).toEqual(expect.any(String));
     expect(await recipientStatuses(id)).toEqual({ PENDING: 3 });
     expect(delivered.overflow).toHaveLength(1);
     const [record] = await db().select().from(message).where(eq(message.campaignId, id));
@@ -1041,9 +1037,8 @@ describe("el lote reclama, envía sin transacción abierta y marca a cada destin
     });
     setTransports({ overflow: interrupted.accept });
 
-    const interruption = await interrupted.run();
+    expect(await interrupted.run()).toEqual(expect.any(String));
 
-    expect(interruption).toEqual(expect.any(String));
     expect(await recipientStatuses(id)).toEqual({ PENDING: 3 });
     expect(delivered.overflow).toEqual([]);
     const [record] = await db().select().from(message).where(eq(message.campaignId, id));
@@ -1071,36 +1066,36 @@ describe("el lote reclama, envía sin transacción abierta y marca a cada destin
     // El poller deja de esperar a un lote lento, pero no lo detiene (ADR-079). Acá el lote viejo queda
     // con su primer correo en vuelo y el nuevo, que al vencer el reclamo los reclama a los tres, con su
     // segundo: los dos reciben a sus destinatarios en el mismo orden.
-    const oldLot = mailGate();
-    const newLot = mailGate();
+    const oldGate = mailGate();
+    const newGate = mailGate();
     setTransports({
       overflow: async (_mail, call) => {
         if (call === 1) {
-          await oldLot.hold();
+          await oldGate.hold();
         }
         if (call === 3) {
-          await newLot.hold();
+          await newGate.hold();
         }
         return `ses_${call}`;
       },
     });
 
     const oldTick = runCampaignTick(minute(0));
-    await untilHeld(oldLot, oldTick);
+    await untilHeld(oldGate, oldTick);
     const newTick = runCampaignTick(minute(CLAIM_MINUTES));
-    await untilHeld(newLot, newTick);
+    await untilHeld(newGate, newTick);
     // El lote nuevo ya le mandó y le marcó a uno; a los otros dos los tiene reclamados y pendientes.
     expect(delivered.overflow).toHaveLength(1);
     expect(await recipientStatuses(id)).toEqual({ SENT: 1, PENDING: 2 });
 
-    oldLot.release();
+    oldGate.release();
     expect(await oldTick).toEqual({ started: 1, sent: 0 });
     // Del lote viejo solo llegó el correo que ya iba en vuelo, para quien el nuevo ya había atendido.
     expect(delivered.overflow).toHaveLength(2);
     const repeatedTo = delivered.overflow[0]?.to;
     expect(delivered.overflow[1]?.to).toBe(repeatedTo);
 
-    newLot.release();
+    newGate.release();
     expect(await newTick).toEqual({ started: 0, sent: 3 });
 
     expect(await getCampaign(id)).toMatchObject({
@@ -1380,17 +1375,32 @@ async function waitingMembers(campaignId: string, roster: Recipient[]): Promise<
   return roster.filter((member) => pending.has(member.id));
 }
 
+/** Una campaña a `size` personas después de su primer lote, y la primera que quedó pendiente. */
+async function afterFirstBatch(size: number, perMinute: number) {
+  const roster = await seedRecipients(size);
+  const id = await scheduleCampaign(perMinute);
+  await runCampaignTick(minute(0));
+  const [waiting] = await waitingMembers(id, roster);
+  if (!waiting) throw new Error("Tras el primer lote tenía que quedar alguien pendiente");
+  return { roster, id, waiting };
+}
+
+/** La persona renuncia sin dejar ningún consentimiento. */
+function resign(personId: string) {
+  return endMembershipAs(SYSTEM_ACTOR, personId, {
+    endReason: "RESIGNATION",
+    memorialConsent: false,
+    contactConsent: false,
+  });
+}
+
 async function recipientOf(campaignId: string, personId: string) {
   return (await listRecipients(campaignId)).rows.find((row) => row.personId === personId);
 }
 
 describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regla 7)", () => {
   it("a quien se anonimizó después de congelar la audiencia lo omite con su motivo y no le escribe", async () => {
-    const roster = await seedRecipients(4);
-    const id = await scheduleCampaign(2);
-    await runCampaignTick(minute(0));
-    const [gone] = await waitingMembers(id, roster);
-    if (!gone) throw new Error("Tras el primer lote tenía que quedar alguien pendiente");
+    const { roster, id, waiting: gone } = await afterFirstBatch(4, 2);
 
     await anonymize(gone.id);
 
@@ -1414,17 +1424,9 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
   });
 
   it("a quien salió sin dejar consentimiento lo omite por eso y no le escribe", async () => {
-    const roster = await seedRecipients(3);
-    const id = await scheduleCampaign(2);
-    await runCampaignTick(minute(0));
-    const [left] = await waitingMembers(id, roster);
-    if (!left) throw new Error("Tras el primer lote tenía que quedar alguien pendiente");
+    const { id, waiting: left } = await afterFirstBatch(3, 2);
 
-    await endMembershipAs(SYSTEM_ACTOR, left.id, {
-      endReason: "RESIGNATION",
-      memorialConsent: false,
-      contactConsent: false,
-    });
+    await resign(left.id);
 
     expect(await runCampaignTick(minute(1))).toEqual({ started: 0, sent: 0 });
     expect(await recipientOf(id, left.id)).toMatchObject({
@@ -1442,16 +1444,10 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
     expect(delivered.overflow.map((mail) => mail.to)).not.toContain(left.email);
   });
 
-  // Esta conducta NO está decidida: #146 y la historia 9 de su spec dicen que quien salió no recibe
-  // la campaña en curso, sin excepción. La prueba fija lo que el lote hace mientras tanto, que para
-  // esta persona es lo mismo que hacía antes de ADR-115. Si se decide que no reciba, esta es la
-  // prueba que se reescribe.
+  // Esta conducta NO está decidida: la prueba fija lo que el lote hace mientras tanto. Si se decide
+  // que quien salió no reciba la campaña en curso, sin excepción, esta es la prueba que se reescribe.
   it("mientras no se decida otra cosa, a quien salió pidiendo seguir en contacto le sigue llegando la campaña en curso, a su correo personal", async () => {
-    const roster = await seedRecipients(3);
-    const id = await scheduleCampaign(2);
-    await runCampaignTick(minute(0));
-    const [keeps] = await waitingMembers(id, roster);
-    if (!keeps) throw new Error("Tras el primer lote tenía que quedar alguien pendiente");
+    const { id, waiting: keeps } = await afterFirstBatch(3, 2);
 
     await endMembershipAs(SYSTEM_ACTOR, keeps.id, {
       endReason: "GRADUATION",
@@ -1480,11 +1476,7 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
     const [gone, left] = await waitingMembers(id, roster);
     if (!gone || !left) throw new Error("Tras el primer lote tenían que quedar dos pendientes");
     await anonymize(gone.id);
-    await endMembershipAs(SYSTEM_ACTOR, left.id, {
-      endReason: "RESIGNATION",
-      memorialConsent: false,
-      contactConsent: false,
-    });
+    await resign(left.id);
     // Los handlers de comms ya corrieron y les borraron las preferencias (ADR-030).
     await drainOutbox();
 
@@ -1498,16 +1490,10 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
     expect(kept).toEqual([]);
   });
 
-  // Esta conducta NO está decidida: la historia 8 de la spec #143 habla de quien «pidió el
-  // borrado», y el criterio de #146 y la regla 7, de quien ya fue anonimizado. Entre el pedido y la
-  // anonimización, que hace GH en días hábiles, la persona sigue siendo miembro. Si se decide que
-  // no reciba, esta es la prueba que se reescribe.
+  // Esta conducta NO está decidida: entre el pedido y la anonimización, que hace GH en días hábiles,
+  // la persona sigue siendo miembro. Si se decide que no reciba, esta es la prueba que se reescribe.
   it("mientras no se decida otra cosa, a quien pidió el borrado de sus datos y todavía no fue anonimizado le sigue llegando la campaña en curso", async () => {
-    const roster = await seedRecipients(3);
-    const id = await scheduleCampaign(2);
-    await runCampaignTick(minute(0));
-    const [asked] = await waitingMembers(id, roster);
-    if (!asked) throw new Error("Tras el primer lote tenía que quedar alguien pendiente");
+    const { id, waiting: asked } = await afterFirstBatch(3, 2);
 
     await requestDeletionAs({ personId: asked.id, ip: null });
 
@@ -1600,11 +1586,7 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
   it("si su correo ya había salido y quedado registrado, cuenta como enviado aunque después haya salido sin dejar consentimiento", async () => {
     const { id, record } = await interruptedAfterFirst();
 
-    await endMembershipAs(SYSTEM_ACTOR, record.personId, {
-      endReason: "RESIGNATION",
-      memorialConsent: false,
-      contactConsent: false,
-    });
+    await resign(record.personId);
     await drainOutbox();
 
     expect(await runCampaignTick(minute(CLAIM_MINUTES))).toEqual({ started: 0, sent: 2 });
@@ -1647,16 +1629,8 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
   });
 
   it("si cancelan la campaña mientras el lote decide omitir a alguien, queda omitido por la cancelación y no por el motivo del lote", async () => {
-    const roster = await seedRecipients(2);
-    const id = await scheduleCampaign(1);
-    await runCampaignTick(minute(0));
-    const [left] = await waitingMembers(id, roster);
-    if (!left) throw new Error("Tras el primer lote tenía que quedar alguien pendiente");
-    await endMembershipAs(SYSTEM_ACTOR, left.id, {
-      endReason: "RESIGNATION",
-      memorialConsent: false,
-      contactConsent: false,
-    });
+    const { id, waiting: left } = await afterFirstBatch(2, 1);
+    await resign(left.id);
 
     // El lote ya comprobó su reclamo y está leyendo el consentimiento de la persona: queda quieto ahí,
     // porque la prueba retiene esa tabla, y mientras tanto llega la cancelación.
@@ -1818,7 +1792,7 @@ describe("una campaña en curso que se quedó sin pendientes (ADR-116 regla 16)"
   });
 
   // El cierre del reclamo corre con la fila de la campaña tomada: varios ticks a la vez la visitan
-  // uno después del otro. Lo dejó la revisión de #170 como sonda; acá queda fijo.
+  // uno después del otro.
   it("seis ticks a la vez sobre la que se quedó sin pendientes la cierran sin mandar nada, y un tick posterior no la vuelve a cerrar", async () => {
     await seedRecipients(2);
     const id = await scheduleCampaign(1);
@@ -1878,8 +1852,8 @@ describe("una campaña en curso que se quedó sin pendientes (ADR-116 regla 16)"
   });
 });
 
-// La clave de idempotencia del proveedor (ADR-116). El lote sigue entregando «al menos una vez»: lo
-// que cambia es que el correo repetido lleva la misma clave.
+// La clave de idempotencia del proveedor (ADR-116). El lote entrega «al menos una vez»: el
+// correo repetido lleva la misma clave.
 describe("la clave con la que un correo de campaña llega al proveedor (ADR-116 regla 18)", () => {
   it("es por campaña y persona, y el correo que salió sin poderse registrar vuelve a salir con la misma", async () => {
     const roster = await seedRecipients(3);

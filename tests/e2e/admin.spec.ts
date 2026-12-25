@@ -218,10 +218,10 @@ test("otorgar un permiso exige step-up y queda en la lista", async ({ page }) =>
   await passStepUp(page);
   await expect(page).toHaveURL(/\/admin\/permisos/);
 
-  const again = page.getByRole("dialog");
-  await again.getByLabel(t("T-269")).fill(E2E_EMAIL);
-  await again.getByLabel(t("T-270"), { exact: true }).selectOption("BOARD");
-  await again.getByRole("button", { name: t("T-253") }).click();
+  const panel = page.getByRole("dialog");
+  await panel.getByLabel(t("T-269")).fill(E2E_EMAIL);
+  await panel.getByLabel(t("T-270"), { exact: true }).selectOption("BOARD");
+  await panel.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
   await expect(page.getByRole("cell", { name: tList("T-289")[2] })).toBeVisible();
 

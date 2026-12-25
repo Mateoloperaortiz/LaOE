@@ -18,7 +18,7 @@ import { truncateAll } from "./db";
 
 const { default: AppLayout } = await import("@/app/app/layout");
 const { default: AppHome } = await import("@/app/app/page");
-const { default: PermanenciaPage } = await import("@/app/app/permanencia/page");
+const { default: PermanencePage } = await import("@/app/app/permanencia/page");
 
 /** Las lecturas de `term` de una cuenta, en orden: la del día de hoy, la de un término por su id o la lista. */
 function termReads(queries: CountedQuery[]): string[] {
@@ -56,7 +56,7 @@ describe("las lecturas del término en el inicio de Mi OE", () => {
 
   it("Mi permanencia trae la lista y el de hoy, y la permanencia no lo vuelve a leer por su id", async () => {
     const { queries } = await countQueries(() =>
-      PermanenciaPage({ params: Promise.resolve({}), searchParams: Promise.resolve({}) }),
+      PermanencePage({ params: Promise.resolve({}), searchParams: Promise.resolve({}) }),
     );
     expect(termReads(queries)).toEqual(["todos", "por fecha"]);
   });

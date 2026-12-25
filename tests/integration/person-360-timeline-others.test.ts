@@ -12,15 +12,11 @@ import { truncateAll } from "./db";
 // cargo o una permanencia de más atrás. La pantalla se monta entera contra Postgres; solo se
 // reemplaza quién tiene la sesión.
 
-const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
+const { default: PersonPage } = await import("@/app/admin/personas/[id]/page");
 const { TimelineTab } = await import("@/app/admin/personas/[id]/_ui/Tabs");
 
 /** El primer instante de la siembra; cada fila que sigue ocurre un minuto después. */
 const START = new Date("2031-03-02T15:00:00.000Z");
-
-function minutesAfterStart(minutes: number): Date {
-  return new Date(START.getTime() + minutes * 60_000);
-}
 
 async function seedInteractions(
   personId: string,
@@ -33,14 +29,14 @@ async function seedInteractions(
     Array.from({ length: amount }, (_, index) => ({
       kind,
       summary: `${kind} ${index + 1}`,
-      occurredAt: minutesAfterStart(firstMinute + index),
+      occurredAt: new Date(START.getTime() + (firstMinute + index) * 60_000),
     })),
   );
 }
 
 /** Lo que la pestaña «Línea de tiempo» recibe para pintar con ese filtro en la URL. */
 async function timelineShown(personId: string, kind?: string): Promise<InteractionView[]> {
-  const tree = await PersonaPage({
+  const tree = await PersonPage({
     params: Promise.resolve({ id: personId }),
     searchParams: Promise.resolve({ pestana: "linea", ...(kind ? { tipo: kind } : {}) }),
   });
@@ -87,7 +83,7 @@ describe("la línea de tiempo de la Persona 360 con más de 200 filas de partici
     ]);
   });
 
-  // La paginación de «Todos» no es de este arreglo (DT-226 inciso a, segunda parte): sigue cortando.
+  // «Todos» no pagina: corta en las 200 más recientes.
   it("«Todos» sigue trayendo las 200 más recientes, de todos los tipos", async () => {
     const shown = await timelineShown(personId);
     expect(shown).toHaveLength(200);

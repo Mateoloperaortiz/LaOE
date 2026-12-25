@@ -37,14 +37,14 @@ import { truncateAll } from "./db";
 // y excusa) en cada cambio de estado (ADR-109, ADR-119).
 // Cada celda mira lo mismo: la fila (con quién la decidió y si quedó con fecha de decisión), el
 // ledger, la auditoría de la asistencia, sus eventos con nombre, clave y payload, el premio reservado
-// y el reto presencial. El lote de la consola tiene sus dos celdas: decide con el mismo `decide` que
-// la decisión suelta, y lo que le pasa (el motivo) llega por otro camino. Toda ocasión de la matriz
-// lleva un booster de la persona apuntado y un reto presencial, para que los dos ganchos del premio
-// (ADR-067) tengan algo que decidir en cada transición.
+// y el reto presencial. El lote de la consola tiene sus propias celdas: decide con el mismo `decide`
+// que la decisión suelta, y lo que le pasa (el motivo) llega por otro camino. Toda ocasión de la
+// matriz lleva un booster de la persona apuntado y un reto presencial, para que los dos ganchos del
+// premio (ADR-067) tengan algo que decidir en cada transición.
 //
-// Lo que ya estaba cubierto y esta matriz no repite:
-// - participation-checkin.test.ts: el orden de las validaciones del registro propio, los errores de
-//   transición (T-676, T-609, T-601, T-673) y los 500 registros simultáneos con un solo recálculo.
+// Lo que cubren otras pruebas y esta matriz no repite:
+// - participation-checkin.test.ts: por qué se niega el registro propio, los errores de transición
+//   (T-676, T-609, T-601, T-673) y los 500 registros simultáneos con un solo recálculo.
 // - participation-checkin-decision-concurrency.test.ts: dos decisiones a la vez (ADR-116) y el lote.
 // - requests-excuse-rewards.test.ts: la excusa deja cerrar el semestre y no copia el motivo de la
 //   persona a la auditoría del premio.
@@ -63,13 +63,13 @@ const CANCEL_REASON = "Registro duplicado";
 const OCCASION_CANCEL_REASON = "Se canceló el evento";
 const EXCUSE_REASON = "Turno que no se puede mover";
 
-const CHECK_IN_EVENTS = [
+const CHECK_IN_EVENTS: readonly string[] = [
   checkinApproved.type,
   checkinPending.type,
   checkinCancelled.type,
   checkinExcused.type,
   scoreRecompute.type,
-] as readonly string[];
+];
 
 async function setup(approval: "AUTO" | "MANUAL", targeted = true) {
   const termId = await seedTerm();
@@ -178,14 +178,13 @@ interface PersonState {
 
 interface Effects {
   audit: { action: string; entityId: string; before: unknown; after: unknown }[];
-  events: { type: string; dedupeKey: string | null; payload: unknown }[];
+  events: { type: string; dedupeKey: string | null; payload: Record<string, unknown> }[];
 }
 
 const byText = (a: unknown, b: unknown) => JSON.stringify(a).localeCompare(JSON.stringify(b));
 /** Los eventos se ordenan por tipo y persona: el payload vuelve de la base con otro orden de claves. */
 const byEvent = (a: Effects["events"][number], b: Effects["events"][number]) => {
-  const key = (item: Effects["events"][number]) =>
-    `${item.type}|${(item.payload as { personId?: string }).personId ?? ""}`;
+  const key = (item: Effects["events"][number]) => `${item.type}|${item.payload.personId ?? ""}`;
   return key(a).localeCompare(key(b));
 };
 
@@ -197,6 +196,11 @@ async function mark() {
     getDb().select({ id: pointEntry.id }).from(pointEntry),
   ]);
   return new Set([...audits, ...events, ...entries].map((item) => item.id));
+}
+
+function deciderOf(f: Fixture, decidedById: string | null): string {
+  if (decidedById === null) return "nadie";
+  return decidedById === f.admin.personId ? "gh" : "otro";
 }
 
 async function personState(f: Fixture, personId: string, seen: Set<string>): Promise<PersonState> {
@@ -214,8 +218,7 @@ async function personState(f: Fixture, personId: string, seen: Set<string>): Pro
     row: row && {
       status: row.status,
       source: row.source,
-      decidedBy:
-        row.decidedById === null ? "nadie" : row.decidedById === f.admin.personId ? "gh" : "otro",
+      decidedBy: deciderOf(f, row.decidedById),
       decidedAt: row.decidedAt === null ? "nulo" : "escrito",
       reason: row.reason,
     },
@@ -271,18 +274,18 @@ function facts(f: Fixture, personId: string, source: string) {
   };
 }
 
-const recompute = (f: Fixture) => ({
+const recomputeEvent = (f: Fixture) => ({
   type: scoreRecompute.type,
   dedupeKey: `score:${f.occasion.id}`,
   payload: { occasionId: f.occasion.id },
 });
 
-const approved = (c: Cell, source: string) => [
+const approvedEvents = (c: Cell, source: string) => [
   { type: checkinApproved.type, dedupeKey: null, payload: facts(c.f, c.f.personId, source) },
-  recompute(c.f),
+  recomputeEvent(c.f),
 ];
 
-const created = (c: Cell, status: string, source: string) => ({
+const createdAudit = (c: Cell, status: string, source: string) => ({
   action: "checkin.created",
   entityId: c.checkInId,
   before: null,
@@ -296,7 +299,7 @@ const created = (c: Cell, status: string, source: string) => ({
   },
 });
 
-const decided = (
+const decidedAudit = (
   c: Cell,
   action: string,
   from: string,
@@ -317,16 +320,16 @@ const prize = (source: "CHALLENGE" | "CHECKIN", status: string, reason: string |
 });
 
 /** Motivos automáticos con que el reto presencial cierra su entrega (ADR-111). */
-const notApproved = t("T-2579", { actividad: TITLE });
-const annulled = (reason: string) => t("T-2580", { actividad: TITLE, motivo: reason });
-const excusedDelivery = t("T-3205", { actividad: TITLE });
+const notApprovedReason = t("T-2579", { actividad: TITLE });
+const annulledReason = (reason: string) => t("T-2580", { actividad: TITLE, motivo: reason });
+const excusedChallengeReason = t("T-3205", { actividad: TITLE });
 /** El premio de la asistencia excusada se libera con el estado, no con el texto de la persona. */
 const excusedLabel = tList("T-597")[4] ?? "";
 
 type Expected = { person: PersonState } & Effects;
 
 /** La fila de un registro propio que decidió GH, salvo lo que diga la celda. */
-const row = (
+const expectedRow = (
   status: CheckInStatus,
   changes: Partial<NonNullable<PersonState["row"]>> = {},
 ): PersonState["row"] => ({
@@ -364,48 +367,51 @@ const WON_AFTER_REJECTION: Omit<PersonState, "row"> = {
 const lost = (reason: string): Omit<PersonState, "row"> => ({
   ledger: [],
   balance: 0,
-  rewards: [prize("CHALLENGE", "RELEASED", notApproved), prize("CHECKIN", "RELEASED", reason)],
-  challenge: [{ status: "REJECTED", reason: notApproved }],
+  rewards: [
+    prize("CHALLENGE", "RELEASED", notApprovedReason),
+    prize("CHECKIN", "RELEASED", reason),
+  ],
+  challenge: [{ status: "REJECTED", reason: notApprovedReason }],
 });
 
 /** Los premios de una asistencia aprobada que GH anuló. */
 const ANNULLED: Pick<PersonState, "balance" | "rewards" | "challenge"> = {
   balance: 0,
   rewards: [
-    prize("CHALLENGE", "REVERSED", annulled(CANCEL_REASON)),
+    prize("CHALLENGE", "REVERSED", annulledReason(CANCEL_REASON)),
     prize("CHECKIN", "REVERSED", CANCEL_REASON),
   ],
-  challenge: [{ status: "ANNULLED", reason: annulled(CANCEL_REASON) }],
+  challenge: [{ status: "ANNULLED", reason: annulledReason(CANCEL_REASON) }],
 };
 
 const bornApproved = (c: Cell): Expected => ({
-  person: { row: row("APPROVED", { decidedBy: "nadie" }), ...WON },
-  audit: [created(c, "APPROVED", "SELF_QR")],
-  events: approved(c, "SELF_QR"),
+  person: { row: expectedRow("APPROVED", { decidedBy: "nadie" }), ...WON },
+  audit: [createdAudit(c, "APPROVED", "SELF_QR")],
+  events: approvedEvents(c, "SELF_QR"),
 });
 
 const pendingApproved = (c: Cell): Expected => ({
-  person: { row: row("APPROVED"), ...WON },
-  audit: [decided(c, "checkin.approve", "PENDING", "APPROVED", null, 0)],
-  events: approved(c, "SELF_QR"),
+  person: { row: expectedRow("APPROVED"), ...WON },
+  audit: [decidedAudit(c, "checkin.approve", "PENDING", "APPROVED", null, 0)],
+  events: approvedEvents(c, "SELF_QR"),
 });
 
 const rejectedApproved = (c: Cell): Expected => ({
-  person: { row: row("APPROVED"), ...WON_AFTER_REJECTION },
-  audit: [decided(c, "checkin.approve", "REJECTED", "APPROVED", null, 0)],
-  events: approved(c, "SELF_QR"),
+  person: { row: expectedRow("APPROVED"), ...WON_AFTER_REJECTION },
+  audit: [decidedAudit(c, "checkin.approve", "REJECTED", "APPROVED", null, 0)],
+  events: approvedEvents(c, "SELF_QR"),
 });
 
 const pendingRejected = (c: Cell): Expected => ({
-  person: { row: row("REJECTED", { reason: REJECT_REASON }), ...lost(REJECT_REASON) },
-  audit: [decided(c, "checkin.reject", "PENDING", "REJECTED", REJECT_REASON, 0)],
+  person: { row: expectedRow("REJECTED", { reason: REJECT_REASON }), ...lost(REJECT_REASON) },
+  audit: [decidedAudit(c, "checkin.reject", "PENDING", "REJECTED", REJECT_REASON, 0)],
   events: [],
 });
 
 /** Sin motivo de GH, los dos premios se liberan con el de la asistencia no aprobada. */
 const pendingRejectedWithoutReason = (c: Cell): Expected => ({
-  person: { row: row("REJECTED"), ...lost(notApproved) },
-  audit: [decided(c, "checkin.reject", "PENDING", "REJECTED", null, 0)],
+  person: { row: expectedRow("REJECTED"), ...lost(notApprovedReason) },
+  audit: [decidedAudit(c, "checkin.reject", "PENDING", "REJECTED", null, 0)],
   events: [],
 });
 
@@ -416,7 +422,7 @@ const excused = (
   rest: Omit<PersonState, "row">,
 ): Expected => ({
   person: {
-    row: row("EXCUSED", { source: from === null ? "ADMIN" : "SELF_QR", reason: c.reason }),
+    row: expectedRow("EXCUSED", { source: from === null ? "ADMIN" : "SELF_QR", reason: c.reason }),
     ...rest,
   },
   audit: [
@@ -466,13 +472,13 @@ const CASES: Case[] = [
     act: registerSelf,
     expected: (c) => ({
       person: {
-        row: row("PENDING", { decidedBy: "nadie", decidedAt: "nulo" }),
+        row: expectedRow("PENDING", { decidedBy: "nadie", decidedAt: "nulo" }),
         ledger: [],
         balance: 0,
         rewards: [prize("CHALLENGE", "RESERVED"), prize("CHECKIN", "RESERVED")],
         challenge: [{ status: "PENDING", reason: null }],
       },
-      audit: [created(c, "PENDING", "SELF_QR")],
+      audit: [createdAudit(c, "PENDING", "SELF_QR")],
       events: [
         {
           type: checkinPending.type,
@@ -487,9 +493,9 @@ const CASES: Case[] = [
     approval: "MANUAL",
     act: registerByHost,
     expected: (c) => ({
-      person: { row: row("APPROVED", { source: "HOST" }), ...WON },
-      audit: [created(c, "APPROVED", "HOST")],
-      events: approved(c, "HOST"),
+      person: { row: expectedRow("APPROVED", { source: "HOST" }), ...WON },
+      audit: [createdAudit(c, "APPROVED", "HOST")],
+      events: approvedEvents(c, "HOST"),
     }),
   },
   {
@@ -562,7 +568,7 @@ const CASES: Case[] = [
     act: (f) => decide(f, "CANCEL", CANCEL_REASON),
     expected: (c) => ({
       person: {
-        row: row("CANCELLED", { reason: CANCEL_REASON }),
+        row: expectedRow("CANCELLED", { reason: CANCEL_REASON }),
         ledger: [
           ["REVERSAL", -POINTS],
           ["REVERSAL", -BOOST],
@@ -570,14 +576,14 @@ const CASES: Case[] = [
         ],
         ...ANNULLED,
       },
-      audit: [decided(c, "checkin.cancel", "APPROVED", "CANCELLED", CANCEL_REASON, POINTS)],
+      audit: [decidedAudit(c, "checkin.cancel", "APPROVED", "CANCELLED", CANCEL_REASON, POINTS)],
       events: [
         {
           type: checkinCancelled.type,
           dedupeKey: null,
           payload: { ...facts(c.f, c.f.personId, "SELF_QR"), reason: CANCEL_REASON },
         },
-        recompute(c.f),
+        recomputeEvent(c.f),
       ],
     }),
   },
@@ -597,10 +603,10 @@ const CASES: Case[] = [
         ledger: [],
         balance: 0,
         rewards: [
-          prize("CHALLENGE", "RELEASED", excusedDelivery),
+          prize("CHALLENGE", "RELEASED", excusedChallengeReason),
           prize("CHECKIN", "RELEASED", excusedLabel),
         ],
-        challenge: [{ status: "REJECTED", reason: excusedDelivery }],
+        challenge: [{ status: "REJECTED", reason: excusedChallengeReason }],
       }),
   },
   {
@@ -623,15 +629,15 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
 
-  it.each(CASES)("$name", async (cell) => {
-    const f = await setup(cell.approval, cell.targeted ?? true);
-    await cell.arrange?.(f);
+  it.each(CASES)("$name", async (testCase) => {
+    const f = await setup(testCase.approval, testCase.targeted);
+    await testCase.arrange?.(f);
     // El recálculo del puntaje admite un solo pendiente por ocasión: con el outbox en reposo, el
     // que pida el paso se ve.
     await drainOutbox();
     const seen = await mark();
 
-    await cell.act(f);
+    await testCase.act(f);
 
     const row = await findCheckIn(f.occasion.id, f.personId);
     if (!row) throw new Error("el paso no dejó asistencia");
@@ -640,7 +646,7 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
       // auditoría y el evento.
       expect(row.reason).toContain(EXCUSE_REASON);
     }
-    const expected = cell.expected({ f, checkInId: row.id, reason: row.reason });
+    const expected = testCase.expected({ f, checkInId: row.id, reason: row.reason });
     expect({ person: await personState(f, f.personId, seen), ...(await effects(seen)) }).toEqual(
       expected,
     );
@@ -658,9 +664,9 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
       cancelledCheckIns: 2,
     });
 
-    const reason = annulled(OCCASION_CANCEL_REASON);
+    const reason = annulledReason(OCCASION_CANCEL_REASON);
     expect(await personState(f, f.personId, seen)).toEqual({
-      row: row("CANCELLED", { reason: OCCASION_CANCEL_REASON }),
+      row: expectedRow("CANCELLED", { reason: OCCASION_CANCEL_REASON }),
       ledger: [],
       balance: 0,
       rewards: [
@@ -670,7 +676,7 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
       challenge: [{ status: "REJECTED", reason }],
     });
     expect(await personState(f, otherId, seen)).toEqual({
-      row: row("CANCELLED", { reason: OCCASION_CANCEL_REASON, source: "HOST" }),
+      row: expectedRow("CANCELLED", { reason: OCCASION_CANCEL_REASON, source: "HOST" }),
       ledger: [
         ["REVERSAL", -POINTS],
         ["REVERSAL", -CHALLENGE_POINTS],
@@ -679,7 +685,7 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
       rewards: [prize("CHALLENGE", "REVERSED", reason)],
       challenge: [{ status: "ANNULLED", reason }],
     });
-    const cancelled = (personId: string, source: string) => ({
+    const cancelledEvent = (personId: string, source: string) => ({
       type: checkinCancelled.type,
       dedupeKey: null,
       payload: { ...facts(f, personId, source), reason: OCCASION_CANCEL_REASON },
@@ -700,9 +706,11 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
           after: { status: "CANCELLED", reason: OCCASION_CANCEL_REASON, reversed: POINTS },
         },
       ].sort(byText),
-      events: [cancelled(f.personId, "SELF_QR"), cancelled(otherId, "HOST"), recompute(f)].sort(
-        byEvent,
-      ),
+      events: [
+        cancelledEvent(f.personId, "SELF_QR"),
+        cancelledEvent(otherId, "HOST"),
+        recomputeEvent(f),
+      ].sort(byEvent),
     });
   });
 
@@ -761,8 +769,11 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
       const seen = await mark();
       const before = await personState(f, f.personId, seen);
       const current = await findCheckIn(f.occasion.id, f.personId);
-      const [row] = await getDb().select().from(occasion).where(eq(occasion.id, f.occasion.id));
-      if (!current || !row) throw new Error("falta la asistencia o la ocasión de la celda");
+      const [occasionRow] = await getDb()
+        .select()
+        .from(occasion)
+        .where(eq(occasion.id, f.occasion.id));
+      if (!current || !occasionRow) throw new Error("falta la asistencia o la ocasión de la celda");
       const settings = await loadGamificationSettings();
 
       await expect(
@@ -770,7 +781,7 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
           transitionCheckIn(
             ctx,
             {
-              occasion: row,
+              occasion: occasionRow,
               personId: f.personId,
               current,
               to: refused.to,

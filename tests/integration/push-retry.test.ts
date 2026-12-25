@@ -365,18 +365,18 @@ describe("reintentos de push por dispositivo (ADR-144)", () => {
     setPushSenderForTests(async (subscription) => {
       if (subscription.endpoint.endsWith("vencido"))
         return { ok: false, gone: true, statusCode: 410, error: "vencido" };
-      await db().execute(sql`create function h4_fail_checkpoint() returns trigger language plpgsql as $$
+      await db().execute(sql`create function fail_checkpoint() returns trigger language plpgsql as $$
         begin raise exception 'checkpoint sintético fallido'; end; $$`);
       await db().execute(
-        sql`create trigger h4_fail_checkpoint before update on message for each row execute function h4_fail_checkpoint()`,
+        sql`create trigger fail_checkpoint before update on message for each row execute function fail_checkpoint()`,
       );
       return { ok: true, statusCode: 201 };
     });
     try {
       await expect(deliverNotification(request(personId))).rejects.toThrow();
     } finally {
-      await db().execute(sql`drop trigger if exists h4_fail_checkpoint on message`);
-      await db().execute(sql`drop function if exists h4_fail_checkpoint()`);
+      await db().execute(sql`drop trigger if exists fail_checkpoint on message`);
+      await db().execute(sql`drop function if exists fail_checkpoint()`);
     }
     setPushSenderForTests(async () => ({ ok: true, statusCode: 201 }));
     await deliverNotification(request(personId));
@@ -509,13 +509,13 @@ describe("reintentos de push por dispositivo (ADR-144)", () => {
   it("dos entregas simultáneas con la misma clave esperan el resultado confirmado y no duplican el push", async () => {
     const personId = await seedMember("simultanea.reintento@eafit.edu.co");
     await subscribe(personId, "simultaneo");
-    const held = deferred<void>();
+    const hold = deferred<void>();
     const entered = deferred<void>();
     let attempts = 0;
     setPushSenderForTests(async () => {
       attempts += 1;
       entered.resolve();
-      await held.promise;
+      await hold.promise;
       return { ok: true, statusCode: 201 };
     });
     const first = deliverNotification(request(personId));
@@ -524,7 +524,7 @@ describe("reintentos de push por dispositivo (ADR-144)", () => {
     try {
       await expect.poll(waitingForLock).toBeGreaterThan(0);
     } finally {
-      held.resolve();
+      hold.resolve();
     }
     const results = await Promise.all([first, second]);
     expect(attempts).toBe(1);

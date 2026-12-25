@@ -16,9 +16,10 @@ const HOUSE: SnapshotSchemas = { source: "public", baseline: "e2e_probe_public" 
 let client: Client;
 let other: Client;
 
-function connect(): Promise<Client> {
+async function connect(): Promise<Client> {
   const opened = new Client({ connectionString: process.env.DATABASE_URL });
-  return opened.connect().then(() => opened);
+  await opened.connect();
+  return opened;
 }
 
 /** Las filas de cada tabla del esquema, como texto y ordenadas: lo que se compara con la foto. */

@@ -11,6 +11,7 @@ import {
   setBudgetLinesAs,
   submitPrerequestAs,
 } from "@/modules/finance/domain/commands";
+import type { MovementScope } from "@/modules/finance/domain/movements";
 import {
   budgetApproval,
   budgetExpense,
@@ -30,10 +31,10 @@ import {
 import { holdTransaction, whileHeld } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (c), ADR-122: quien tiene FINANCE lo tiene en un comité, y desde la página de
-// finanzas de ese comité registra la presolicitud, el gasto y el traslado. Los tres comandos
-// reciben el comité de la página y lo comprueban: el presupuesto de otro comité responde como uno
-// que no existe (T-032), no se toma y no deja movimiento ni auditoría.
+// Quien tiene FINANCE lo tiene en un comité, y desde la página de finanzas de ese comité registra la
+// presolicitud, el gasto y el traslado (ADR-122). Los tres comandos reciben el comité de la página y
+// lo comprueban: el presupuesto de otro comité responde como uno que no existe (T-032), no se toma y
+// no deja movimiento ni auditoría.
 
 const admin = { personId: null, ip: null };
 
@@ -75,9 +76,9 @@ async function setup() {
     riskJustification: "Actividad de rutina, sin publicaciones sensibles",
   });
   // El aval lo decide la Presidencia por su cargo (ADR-195).
-  const presidency = await seedMember("presidencia.movimientos@eafit.edu.co");
-  await seedAppointment(presidency, await seedTerm(), "PRESIDENT");
-  await decideEventApprovalAs({ personId: presidency, ip: null }, approvalId, {
+  const presidentId = await seedMember("presidencia.movimientos@eafit.edu.co");
+  await seedAppointment(presidentId, await seedTerm(), "PRESIDENT");
+  await decideEventApprovalAs({ personId: presidentId, ip: null }, approvalId, {
     decision: "APPROVED",
   });
   await submitPrerequestAs(actor, { budgetId: other.id, month: "2026-09" }, { committeeId: pixel });
@@ -87,7 +88,7 @@ async function setup() {
 type Fixture = Awaited<ReturnType<typeof setup>>;
 
 /** Los tres movimientos sobre el presupuesto de PIXEL, cada uno válido si viniera de su página. */
-function movementsOn(f: Fixture, scope: never) {
+function movementsOn(f: Fixture, scope: MovementScope) {
   return [
     () => submitPrerequestAs(f.actor, { budgetId: f.other.id, month: "2026-10" }, scope),
     () =>
@@ -143,7 +144,7 @@ describe("los movimientos de un presupuesto desde la página de finanzas de su c
     const f = await setup();
     const before = await written();
 
-    for (const movement of movementsOn(f, { committeeId: f.a3 } as never)) {
+    for (const movement of movementsOn(f, { committeeId: f.a3 })) {
       await expect(movement()).rejects.toThrow(t("T-032"));
     }
 
@@ -155,7 +156,7 @@ describe("los movimientos de un presupuesto desde la página de finanzas de su c
     const before = await written();
 
     for (const scope of [undefined, null, {}, { committeeId: "" }, { committeeId: "no-existe" }]) {
-      for (const movement of movementsOn(f, scope as never)) {
+      for (const movement of movementsOn(f, scope as MovementScope)) {
         await expect(movement()).rejects.toThrow(t("T-032"));
       }
     }
@@ -166,7 +167,7 @@ describe("los movimientos de un presupuesto desde la página de finanzas de su c
   it("un movimiento sobre el presupuesto de otro comité no lo toma: responde sin esperar a quien lo retiene", async () => {
     const f = await setup();
 
-    for (const movement of movementsOn(f, { committeeId: f.a3 } as never)) {
+    for (const movement of movementsOn(f, { committeeId: f.a3 })) {
       const held = await holdTransaction((tx) =>
         tx.select().from(committeeBudget).where(eq(committeeBudget.id, f.other.id)).for("update"),
       );
@@ -178,7 +179,7 @@ describe("los movimientos de un presupuesto desde la página de finanzas de su c
     const f = await setup();
     const before = await written();
 
-    for (const movement of movementsOn(f, { committeeId: f.pixel } as never)) {
+    for (const movement of movementsOn(f, { committeeId: f.pixel })) {
       await movement();
     }
 

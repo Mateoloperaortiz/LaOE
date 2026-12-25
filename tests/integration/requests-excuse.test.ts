@@ -34,45 +34,48 @@ import { db, truncateAll } from "./db";
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
+/** Empieza a esa hora, con el check-in abierto desde una hora antes hasta una después. */
+function startingAt(startsAt: Date) {
+  return {
+    startsAt,
+    checkInOpensAt: new Date(startsAt.getTime() - HOUR),
+    checkInClosesAt: new Date(startsAt.getTime() + HOUR),
+  };
+}
+
 async function setup() {
+  const now = Date.now();
   const termId = await seedTerm();
   const a3 = await seedCommittee("a3", "A3");
   const pixel = await seedCommittee("pixel", "PIXEL");
   const gh = await seedMember("gh@eafit.edu.co");
   const personId = await seedMember("miembro@eafit.edu.co");
   await seedCommitteeMembership(personId, a3, termId, "MIEMBRO", {
-    joinedAt: new Date(Date.now() - 30 * DAY),
+    joinedAt: new Date(now - 30 * DAY),
   });
-  const now = new Date();
-  // Elección de junta celebrada ayer: obligatoria en un término de segundo semestre.
+  // Elección de junta celebrada ayer: obligatoria en el término que la celebra.
   const election = await seedOccasion(termId, {
     title: "Elección de junta",
     kind: "ASSEMBLY",
     assemblyKind: "BOARD_ELECTION",
     points: 0,
     status: "CLOSED",
-    startsAt: new Date(now.getTime() - DAY),
-    checkInOpensAt: new Date(now.getTime() - DAY - HOUR),
-    checkInClosesAt: new Date(now.getTime() - DAY + HOUR),
+    ...startingAt(new Date(now - DAY)),
   });
-  // Reunión del comité A3 hace dos días y otra dentro de una semana.
+  // Reunión del comité A3 de hace dos días.
   const meeting = await seedOccasion(termId, {
     category: "COMMITTEE_MEETING",
     committeeId: a3,
     points: 0,
     status: "CLOSED",
-    startsAt: new Date(now.getTime() - 2 * DAY),
-    checkInOpensAt: new Date(now.getTime() - 2 * DAY - HOUR),
-    checkInClosesAt: new Date(now.getTime() - 2 * DAY + HOUR),
+    ...startingAt(new Date(now - 2 * DAY)),
   });
   // Una integración de hace tres semanas: fuera del plazo.
   const old = await seedOccasion(termId, {
     category: "INTEGRATION",
     points: 10,
     status: "CLOSED",
-    startsAt: new Date(now.getTime() - 21 * DAY),
-    checkInOpensAt: new Date(now.getTime() - 21 * DAY - HOUR),
-    checkInClosesAt: new Date(now.getTime() - 21 * DAY + HOUR),
+    ...startingAt(new Date(now - 21 * DAY)),
   });
   return { termId, a3, pixel, gh, personId, election, meeting, old, actor: { personId, ip: null } };
 }
@@ -125,13 +128,11 @@ describe("excusas válidas", () => {
     try {
       const termId = await seedTerm();
       const personId = await seedMember("viernes@eafit.edu.co");
-      const startsAt = new Date("2026-10-10T00:00:00Z"); // viernes 9 a las 19:00 de Colombia
       const friday = await seedOccasion(termId, {
         category: "INTEGRATION",
         status: "CLOSED",
-        startsAt,
-        checkInOpensAt: new Date(startsAt.getTime() - HOUR),
-        checkInClosesAt: new Date(startsAt.getTime() + HOUR),
+        // Viernes 9 a las 19:00 de Colombia.
+        ...startingAt(new Date("2026-10-10T00:00:00Z")),
       });
       const created = await createRequestAs({ personId, ip: null }, "EXCUSE", {
         occasionId: friday.id,

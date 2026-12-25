@@ -25,8 +25,6 @@ import { truncateAll } from "./db";
 // Menores de la normativa (ADR-060): verificación académica, hechos de la elegibilidad a honorario,
 // Premios OE y horario preferencial.
 
-const admin = { personId: null, ip: null };
-
 describe("menores de la normativa 2026", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -89,15 +87,15 @@ describe("menores de la normativa 2026", () => {
   it("registra un Premio OE con su categoría y lo lista en la persona", async () => {
     const termId = await seedTerm();
     const personId = await seedVeteran("premiada@eafit.edu.co");
-    await grantRecognitionAs(admin, {
+    await grantRecognitionAs(SYSTEM_ACTOR, {
       personId,
       kind: "OE_AWARD",
       termId,
       award: "BEST_NEW_MEMBER",
       title: "",
     });
-    const [reward] = await listRecognitionsFor(personId);
-    expect(reward).toMatchObject({
+    const [recognition] = await listRecognitionsFor(personId);
+    expect(recognition).toMatchObject({
       kind: "OE_AWARD",
       award: "BEST_NEW_MEMBER",
       title: "Mejor Miembro Nuevo",
@@ -108,11 +106,11 @@ describe("menores de la normativa 2026", () => {
   it("el horario preferencial lista junta, mesa (máximo seis por comité) y macroevento", async () => {
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3", "A3");
-    const presidency = await seedVeteran("presi@eafit.edu.co", {
+    const president = await seedVeteran("presi@eafit.edu.co", {
       firstName: "Pía",
       lastName: "Presi",
     });
-    await seedAppointment(presidency, termId, "PRESIDENT");
+    await seedAppointment(president, termId, "PRESIDENT");
     const roles = [
       "GENERAL",
       "FINANCIERO",

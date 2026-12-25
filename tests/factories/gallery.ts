@@ -97,5 +97,5 @@ export async function seedSyntheticGallery(
       .insert(galleryFeaturedPhoto)
       .values({ collectionId: collection.id, photoId: first });
   }
-  return { collectionId: collection.id, albumId: album.id, albumSlug: "momentos", photoIds, keys };
+  return { collectionId: collection.id, albumId: album.id, photoIds, keys };
 }

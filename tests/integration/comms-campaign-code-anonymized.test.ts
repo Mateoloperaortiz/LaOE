@@ -55,27 +55,23 @@ async function scheduleCampaign(): Promise<string> {
   return scheduleCampaignAt(DUE, await seedCampaignParts());
 }
 
-/**
- * Lo que hace GH desde otra llamada con el correo ya en vuelo: el pedido de borrado, la
- * anonimización y el poller que procesa `person.anonymized`. El pedido llega recién acá para que la
- * prueba no dependa de si a quien pidió el borrado le sigue saliendo el correo.
- */
-async function anonymizeAndClean(personId: string): Promise<void> {
-  await anonymize(personId);
-  await drainOutbox();
-}
-
 /** Espera al correo retenido, o falla si el envío termina sin llegar al proveedor. */
 async function waitForHeldMail(sending: Promise<unknown>): Promise<void> {
   await untilHeld(gate, sending);
   expect(held).toHaveLength(1);
 }
 
-/** Anonimiza y limpia mientras `sending` tiene su correo retenido en el proveedor, y después lo suelta. */
+/**
+ * Lo que hace GH desde otra llamada mientras `sending` tiene su correo retenido en el proveedor: el
+ * pedido de borrado, la anonimización y el poller que procesa `person.anonymized`. Después suelta el
+ * correo. El pedido llega recién acá para que la prueba no dependa de si a quien pidió el borrado le
+ * sigue saliendo el correo.
+ */
 async function anonymizeWhileInFlight(personId: string, sending: Promise<unknown>): Promise<void> {
-  await whileMailHeld(gate, sending, () => {
+  await whileMailHeld(gate, sending, async () => {
     expect(held).toHaveLength(1);
-    return anonymizeAndClean(personId);
+    await anonymize(personId);
+    await drainOutbox();
   });
   await drainOutbox();
 }

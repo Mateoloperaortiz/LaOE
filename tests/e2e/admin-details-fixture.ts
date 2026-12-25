@@ -22,26 +22,20 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { adminPerson, currentTerm } from "./identities";
 
-// Los 16 detalles que completan las rutas estáticas de admin-responsive, compartidos por los
-// escenarios de anchos móviles y amplios. Datos independientes de otras suites; no se publican
-// documentos, se envían campañas ni se alteran personas existentes.
-function first<T>(rows: T[]): T {
-  const row = rows[0];
-  if (!row) throw new Error("No se creó el dato sintético");
-  return row;
-}
-
 export interface AdminDetails {
   routes: string[];
   pipelineId: string;
 }
 
+/**
+ * Los 16 detalles que completan las rutas estáticas de admin-responsive, para los anchos móviles y
+ * los amplios. No publica documentos, no envía campañas ni altera personas existentes.
+ */
 export async function seedAdminDetails(): Promise<AdminDetails> {
-  const db = getDb();
   const prefix = `e2e-ui-${randomBytes(4).toString("hex")}`;
   const current = await currentTerm();
   const admin = await adminPerson();
-  const [pixel] = await db.select().from(committee).where(eq(committee.slug, "pixel"));
+  const [pixel] = await getDb().select().from(committee).where(eq(committee.slug, "pixel"));
   if (!pixel) throw new Error("Faltan las referencias sintéticas del E2E");
   const templateId = await seedEmailTemplate(prefix, {
     name: prefix,
@@ -58,9 +52,11 @@ export async function seedAdminDetails(): Promise<AdminDetails> {
       name,
     })),
   );
+  const [stage] = flow.stages;
+  if (!stage) throw new Error("No se creó el dato sintético");
   await seedCard(
     flow.id,
-    first(flow.stages).id,
+    stage.id,
     { organizationId },
     { title: "Tarjeta de prueba con un título largo para revisar el ajuste de líneas" },
   );

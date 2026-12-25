@@ -51,7 +51,7 @@ async function setup() {
     params: { category: "INTEGRATION", perUnit: 2, expectedCount: 5 },
   });
   await seedRule(termId, "eventos", { committeeId, weight: 60 });
-  return { termId, committeeId, personId };
+  return { termId, personId };
 }
 
 describe("snapshot de permanencia", () => {

@@ -54,19 +54,19 @@ describe("un fallo al conectar que nombra el host configurado sin comillas", () 
     vi.resetModules();
     vi.stubEnv("DATABASE_URL", url());
     house.__casaDigitalDb = undefined;
-    const [{ getDb, closeDb }, { logger }, { captureLogs }] = await Promise.all([
+    const [{ getDb, closeDb }, { logger }, { errOf, written }] = await Promise.all([
       import("@/db/client"),
       import("@/shared/log"),
       import("../helpers/logs"),
     ]);
-    return { getDb, closeDb, logger, captureLogs };
+    return { getDb, closeDb, logger, errOf, written };
   }
 
   it.each([
     "transacción",
     "consulta",
   ] as const)("por una %s del pool de la casa, el registro no deja el host ni el puerto", async (how) => {
-    const { getDb, closeDb, logger, captureLogs } = await houseAgainstFakeServer();
+    const { getDb, closeDb, logger, errOf, written } = await houseAgainstFakeServer();
     let failure: unknown;
     try {
       if (how === "consulta") {
@@ -86,19 +86,17 @@ describe("un fallo al conectar que nombra el host configurado sin comillas", () 
     const raw = how === "consulta" ? (failure as Error).cause : failure;
     expect(raw).toMatchObject({ code: "08004", message: refusal() });
 
-    const { lines } = await captureLogs(async () => {
-      logger.error({ err: failure }, "el poller falló");
-    });
+    const lines = await written(() => logger.error({ err: failure }, "el poller falló"));
 
     expect(lines).toHaveLength(1);
     expect(lines[0]?.line).not.toContain("localhost");
     expect(lines[0]?.line).not.toContain(String(port));
     expect(lines[0]?.line).toContain("el balanceador no encontró un servidor para [oculto]");
-    expect((lines[0]?.record.err as { code?: unknown }).code).toBe("08004");
+    expect(errOf(lines[0]).code).toBe("08004");
   });
 
   it("el mismo error de un pool que no es el de la casa conserva su mensaje: sin la marca no se sabe que es de una conexión", async () => {
-    const { logger, captureLogs } = await houseAgainstFakeServer();
+    const { logger, errOf, written } = await houseAgainstFakeServer();
     const pool = new Pool({ connectionString: url(), connectionTimeoutMillis: 5_000 });
     let failure: unknown;
     try {
@@ -111,10 +109,8 @@ describe("un fallo al conectar que nombra el host configurado sin comillas", () 
       await pool.end();
     }
 
-    const { lines } = await captureLogs(async () => {
-      logger.error({ err: failure }, "falló");
-    });
+    const lines = await written(() => logger.error({ err: failure }, "falló"));
 
-    expect((lines[0]?.record.err as { message?: unknown }).message).toBe(refusal());
+    expect(errOf(lines[0]).message).toBe(refusal());
   });
 });

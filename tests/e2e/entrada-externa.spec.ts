@@ -16,7 +16,7 @@ test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 const stamp = Math.random().toString(36).slice(2, 8);
 const slug = `e2e-entrada-${stamp}`;
-const mail = `e2e-visitante-${stamp}@example.com`;
+const visitorEmail = `e2e-visitante-${stamp}@example.com`;
 const [viewEntry] = tList("T-5032");
 const [entryTitle] = tList("T-5024");
 let eventId: string;
@@ -46,7 +46,7 @@ test("alguien de afuera se inscribe, recibe su entrada y la puerta la lee una ve
   await visitor.goto(`/f/${slug}`);
   await visitor.getByLabel(name).fill("Visitante");
   await visitor.getByLabel(lastName).fill(`Externa ${stamp}`);
-  await visitor.getByLabel(email).fill(mail);
+  await visitor.getByLabel(email).fill(visitorEmail);
   await visitor.getByRole("button", { name: t("T-852") }).click();
   await expect(visitor.getByText(t("T-859"))).toBeVisible();
   await visitor.getByRole("link", { name: viewEntry }).click();

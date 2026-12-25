@@ -102,13 +102,13 @@ interface Uploaded {
   objects: string[];
 }
 
-/** Sube como hace el navegador y confirma. Con `process`, además corre el outbox que arma las variantes. */
-async function upload(
+/** Sube la imagen como hace el navegador y no la confirma: devuelve lo que recibiría la confirmación. */
+async function uploadUnconfirmed(
   personId: string,
-  purpose: "media" | "photo",
-  options: { process: boolean; width?: number } = { process: true },
-): Promise<Uploaded> {
-  const bytes = await noisePng(options.width ?? 520, 400);
+  purpose: "media" | "photo" = "photo",
+  width = 520,
+) {
+  const bytes = await noisePng(width, 400);
   const visibility = purpose === "photo" ? "PRIVATE" : "PUBLIC";
   const contentType = "image/png";
   const prepared = await prepareUpload(
@@ -117,45 +117,31 @@ async function upload(
   );
   keys.push(prepared.key);
   await uploadAsBrowser(prepared, { bytes, contentType, filename: "retrato" });
+  return { key: prepared.key, filename: "retrato", visibility, purpose } as const;
+}
+
+/** Sube como hace el navegador y confirma. Con `process`, además corre el outbox que arma las variantes. */
+async function upload(
+  personId: string,
+  purpose: "media" | "photo",
+  options: { process: boolean; width?: number } = { process: true },
+): Promise<Uploaded> {
+  const input = await uploadUnconfirmed(personId, purpose, options.width);
   const { id } = await confirmUploadAs(
     { personId, ip: null },
-    { key: prepared.key, filename: "retrato", visibility, purpose },
+    input,
     purpose === "photo" ? { by: "SELF" } : { by: "ADMIN" },
     ownerCheck,
   );
   if (!options.process) {
-    return { id, objects: [prepared.key] };
+    return { id, objects: [input.key] };
   }
   await drainOutbox();
   const variants = Object.values((await getMedia(id))?.variants ?? {}).map(
     (variant) => variant.key,
   );
   keys.push(...variants);
-  return { id, objects: [prepared.key, ...variants] };
-}
-
-/** Sube la foto como hace el navegador y no la confirma: devuelve lo que recibiría la confirmación. */
-async function uploadUnconfirmed(personId: string) {
-  const bytes = await noisePng(520, 400);
-  const contentType = "image/png";
-  const prepared = await prepareUpload(
-    {
-      filename: "retrato",
-      contentType,
-      byteSize: bytes.byteLength,
-      visibility: "PRIVATE",
-      purpose: "photo",
-    },
-    { personId },
-  );
-  keys.push(prepared.key);
-  await uploadAsBrowser(prepared, { bytes, contentType, filename: "retrato" });
-  return {
-    key: prepared.key,
-    filename: "retrato",
-    visibility: "PRIVATE" as const,
-    purpose: "photo" as const,
-  };
+  return { id, objects: [input.key, ...variants] };
 }
 
 /** Cuántos medios hay registrados con esa clave. */
@@ -384,10 +370,9 @@ describe("la foto propia al anonimizar", () => {
     expect(await stillStored([...photo.objects, ...written])).toEqual([]);
   });
 
-  // DT-173 (ADR-119). El proceso descartaba lo escrito solo si llegaba al final y no encontraba
-  // fila. Si la foto se borraba entre dos escrituras y después algo fallaba, lo que alcanzó a
-  // escribir tras el borrado quedaba sin fila, y el reintento, que ya no encuentra el medio, no
-  // hacía nada. La foto de 1000 de ancho da tres escrituras: 480, 960 y la completa.
+  // Lo que el proceso escribe después de que otro worker borró la foto no puede quedar en el bucket sin
+  // fila, aunque falle a la mitad y el reintento ya no encuentre el medio (ADR-119). La foto de 1000 de
+  // ancho da tres escrituras: 480, 960 y la completa.
 
   /** Una foto en proceso que se borra, por la anonimización de otro worker, justo después de su primera escritura. */
   async function photoRemovedAfterFirstWrite(email: string, then?: (photoId: string) => void) {
@@ -471,8 +456,8 @@ describe("la foto propia al anonimizar", () => {
     expect(await stillStored([...photo.objects, ...variants])).toEqual([]);
   });
 
-  // Esto sí está decidido: ADR-030 conserva la foto en el perfil de egresado si hay consentimiento
-  // (el de galería para aparecer y el de directorio para la foto). Anonimizar la borra; la baja no.
+  // ADR-030 conserva la foto en el perfil de egresado si hay consentimiento: el de galería para
+  // aparecer y el de directorio para la foto. Anonimizar la borra; la baja no.
   it("a la baja con consentimiento el perfil de egresado conserva la foto: la galería la muestra y la ruta la entrega", async () => {
     const leaving = await seedMember("egresa.foto@eafit.edu.co");
     const other = await seedMember("mira.galeria@eafit.edu.co");
@@ -494,9 +479,8 @@ describe("la foto propia al anonimizar", () => {
     expect(await statusFor(other, photo.id)).toBe(302);
   });
 
-  // Lo que el código hace mientras la decisión abierta 20 no diga otra cosa. ADR-030 conserva la
-  // foto del egresado si hay consentimiento; qué pasa con ella cuando no lo hay es la misma
-  // pregunta que revocar el consentimiento, y esa no se elige aquí.
+  // ADR-030 conserva la foto del egresado si hay consentimiento; qué pasa cuando no lo hay es la
+  // decisión abierta 20, y esta prueba fija lo que el código hace mientras tanto.
   it("mientras la decisión 20 siga abierta, a la baja sin consentimiento la foto se queda como estaba: su fila, sus objetos y la entrega con sesión", async () => {
     const leaving = await seedMember("baja.foto@eafit.edu.co");
     const other = await seedMember("mira.foto@eafit.edu.co");

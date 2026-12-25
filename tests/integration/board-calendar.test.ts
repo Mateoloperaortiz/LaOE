@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { boardCalendarChanged, boardCalendarPush } from "@/domain-events/people";
-import { type Env, getEnv } from "@/env";
+import { getEnv } from "@/env";
 import {
   boardCalendarStatus,
   cancelBoardEventAs,
@@ -69,6 +69,12 @@ class FakeCalendar {
   put(event: GoogleCalendarEvent) {
     this.events.set(event.id, { ...event, updated: new Date().toISOString() });
   }
+  /** Lo que alguien le cambia allá a un evento que ya está. */
+  change(id: string, changes: Partial<GoogleCalendarEvent>) {
+    const event = this.events.get(id);
+    if (!event) throw new Error(`Google Calendar no tiene el evento ${id}`);
+    this.put({ ...event, ...changes });
+  }
 }
 
 const week = {
@@ -91,7 +97,6 @@ async function setup() {
     president: { personId: presidentId, ip: null },
     gh: { personId: ghId, ip: null },
     member: { personId: memberId, ip: null },
-    ghId,
   };
 }
 
@@ -103,28 +108,21 @@ async function rowOf(id: string) {
   return row;
 }
 
-async function pushes(): Promise<string[]> {
-  return (await outboxRows(boardCalendarPush.type)).map(
-    (row) => (row.payload as { eventId: string }).eventId,
-  );
+async function byGoogleId(googleEventId: string) {
+  const [row] = await getDb()
+    .select()
+    .from(boardCalendarEvent)
+    .where(eq(boardCalendarEvent.googleEventId, googleEventId));
+  return row;
 }
 
-async function changedEvents(): Promise<string[]> {
-  return (await outboxRows(boardCalendarChanged.type)).map(
-    (row) => (row.payload as { eventId: string }).eventId,
-  );
+/** Las reuniones que nombran los eventos de ese tipo que hay en el outbox. */
+async function queuedEventIds(type: string): Promise<string[]> {
+  return (await outboxRows(type)).map((row) => (row.payload as { eventId: string }).eventId);
 }
 
 describe("agendar en el calendario de la junta", () => {
-  let original: Env;
-  beforeEach(async () => {
-    original = { ...getEnv() };
-    await truncateAll();
-  });
-  afterEach(() => {
-    Object.assign(getEnv(), original);
-    setGoogleCalendarTransport(null);
-  });
+  beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("agenda quien tiene un cargo, por su área o por la junta en pleno, y pide escribirlo en Google", async () => {
@@ -143,8 +141,12 @@ describe("agendar en el calendario de la junta", () => {
       area: "VP_GH",
       title: "Cierre de GH",
     });
-    expect(await rowOf(id)).toMatchObject({ area: "VP_GH", origin: "CASA", createdById: f.ghId });
-    expect(await pushes()).toEqual([id]);
+    expect(await rowOf(id)).toMatchObject({
+      area: "VP_GH",
+      origin: "CASA",
+      createdById: f.gh.personId,
+    });
+    expect(await queuedEventIds(boardCalendarPush.type)).toEqual([id]);
   });
 
   it("lo edita quien lo agregó o quien decide por su área, y quitarlo no lo borra de la casa", async () => {
@@ -178,17 +180,15 @@ describe("agendar en el calendario de la junta", () => {
 });
 
 describe("la sincronización con Google Calendar", () => {
-  let original: Env;
   let google: FakeCalendar;
   beforeEach(async () => {
-    original = { ...getEnv() };
     getEnv().GOOGLE_CALENDAR_JUNTA_ID = "junta-sintetica@group.calendar.google.com";
     google = new FakeCalendar();
     setGoogleCalendarTransport(google.transport);
     await truncateAll();
   });
   afterEach(() => {
-    Object.assign(getEnv(), original);
+    delete getEnv().GOOGLE_CALENDAR_JUNTA_ID;
     setGoogleCalendarTransport(null);
   });
   afterAll(() => closeDb());
@@ -241,10 +241,7 @@ describe("la sincronización con Google Calendar", () => {
     });
 
     expect(await pullBoardCalendar()).toEqual({ read: 1, queued: 0 });
-    const [arrived] = await getDb()
-      .select()
-      .from(boardCalendarEvent)
-      .where(eq(boardCalendarEvent.googleEventId, "externo1"));
+    const arrived = await byGoogleId("externo1");
     expect(arrived).toMatchObject({
       origin: "GOOGLE",
       area: "BOARD",
@@ -255,14 +252,11 @@ describe("la sincronización con Google Calendar", () => {
       rejection(2),
     );
 
-    google.put({
-      ...(google.events.get("externo1") as GoogleCalendarEvent),
-      summary: "Visita aplazada",
-    });
+    google.change("externo1", { summary: "Visita aplazada" });
     await pullBoardCalendar();
     expect((await rowOf(arrived?.id ?? ""))?.title).toBe("Visita aplazada");
 
-    google.put({ ...(google.events.get("externo1") as GoogleCalendarEvent), status: "cancelled" });
+    google.change("externo1", { status: "cancelled" });
     await pullBoardCalendar();
     expect((await rowOf(arrived?.id ?? ""))?.cancelledAt).toBeInstanceOf(Date);
   });
@@ -271,21 +265,18 @@ describe("la sincronización con Google Calendar", () => {
     const f = await setup();
     const { id } = await createBoardEventAs(f.president, week);
     await pushBoardEvent(id);
-    const before = (await pushes()).length;
+    const before = (await queuedEventIds(boardCalendarPush.type)).length;
 
     // Sin cambios allá, leer no vuelve a escribir.
     expect((await pullBoardCalendar()).queued).toBe(0);
 
-    google.put({
-      ...(google.events.get("g1") as GoogleCalendarEvent),
-      summary: "Cambiado en Google",
-    });
+    google.change("g1", { summary: "Cambiado en Google" });
     expect((await pullBoardCalendar()).queued).toBe(1);
-    expect((await pushes()).length).toBe(before + 1);
+    expect((await queuedEventIds(boardCalendarPush.type)).length).toBe(before + 1);
     await pushBoardEvent(id);
     expect(google.events.get("g1")?.summary).toBe("Reunión de junta");
 
-    google.put({ ...(google.events.get("g1") as GoogleCalendarEvent), status: "cancelled" });
+    google.change("g1", { status: "cancelled" });
     expect((await pullBoardCalendar()).queued).toBe(1);
     await pushBoardEvent(id);
     // Se crea otra vez, con otro identificador de Google.
@@ -343,13 +334,6 @@ describe("la sincronización con Google Calendar", () => {
     expect(await pullBoardCalendar(t0)).toEqual({ read: 4, queued: 0 });
     expect(await boardCalendarStatus()).toMatchObject({ lastPulledAt: t0, lastError: "" });
 
-    const byGoogleId = async (googleEventId: string) => {
-      const [row] = await getDb()
-        .select()
-        .from(boardCalendarEvent)
-        .where(eq(boardCalendarEvent.googleEventId, googleEventId));
-      return row;
-    };
     const pastRow = await byGoogleId("ext-pasada");
     const movedRow = await byGoogleId("ext-movida");
     const cancelledRow = await byGoogleId("ext-cancelada");
@@ -357,15 +341,11 @@ describe("la sincronización con Google Calendar", () => {
     expect(pastRow && movedRow && cancelledRow && purgedRow).toBeTruthy();
 
     // Durante la pausa larga: una cambia de hora, una queda cancelada, una desaparece y nace una nueva.
-    google.put({
-      ...(google.events.get("ext-movida") as GoogleCalendarEvent),
+    google.change("ext-movida", {
       start: { dateTime: "2099-03-03T16:00:00-05:00" },
       end: { dateTime: "2099-03-03T17:00:00-05:00" },
     });
-    google.put({
-      ...(google.events.get("ext-cancelada") as GoogleCalendarEvent),
-      status: "cancelled",
-    });
+    google.change("ext-cancelada", { status: "cancelled" });
     google.events.delete("ext-purgada");
     google.events.delete("ext-pasada");
     google.put({
@@ -394,7 +374,6 @@ describe("la sincronización con Google Calendar", () => {
       return google.transport(url, init);
     });
 
-    // Se recupera en la misma llamada: primero 410 con updatedMin viejo, luego lectura completa sin updatedMin.
     expect(await pullBoardCalendar(t1)).toEqual({ read: 3, queued: 0 });
     expect(listQueries).toEqual([
       { updatedMin: new Date(t0.getTime() - 2 * 60 * 1000).toISOString(), status: 410 },
@@ -402,18 +381,17 @@ describe("la sincronización con Google Calendar", () => {
     ]);
     expect(await boardCalendarStatus()).toMatchObject({ lastPulledAt: t1, lastError: "" });
 
-    // Se actualizó la movida, se cancelaron la cancelada y la purgada, la histórica fuera de ventana sigue viva y entró la nueva.
+    // La histórica tampoco está ya en Google, pero queda fuera de la ventana leída: no se cancela.
     expect((await byGoogleId("ext-movida"))?.startsAt).toEqual(new Date("2099-03-03T21:00:00Z"));
     expect((await byGoogleId("ext-cancelada"))?.cancelledAt).toBeInstanceOf(Date);
     expect((await byGoogleId("ext-purgada"))?.cancelledAt).toBeInstanceOf(Date);
     expect((await byGoogleId("ext-pasada"))?.cancelledAt).toBeNull();
     expect((await byGoogleId("ext-nueva"))?.title).toBe("Reunión nueva tras la pausa");
 
-    // El aviso `board-calendar.changed` se emitió para las tres que cambiaron o se quitaron (y no para la histórica ni la nueva).
-    const emitted = await changedEvents();
+    // Ni la histórica ni la nueva emiten `board-calendar.changed`.
+    const emitted = await queuedEventIds(boardCalendarChanged.type);
     expect(emitted.sort()).toEqual([movedRow?.id, cancelledRow?.id, purgedRow?.id].sort());
 
-    // La lectura siguiente ya manda el marcador nuevo (t1) y entra sin 410.
     expect(await pullBoardCalendar(t2)).toEqual({ read: 3, queued: 0 });
     expect(listQueries.at(-1)).toEqual({
       updatedMin: new Date(t1.getTime() - 2 * 60 * 1000).toISOString(),
@@ -430,25 +408,16 @@ describe("la sincronización con Google Calendar", () => {
     await pullBoardCalendar(t0);
     expect(await boardCalendarStatus()).toMatchObject({ lastPulledAt: t0, lastError: "" });
 
-    // Primer 410 (updatedMin viejo) seguido de un fallo transitorio 503 en la lectura completa.
+    // Un 410 por el marcador viejo, un 503 pasajero en la lectura completa y después normal.
     const seen: Array<{ updatedMin: string | null; status: number }> = [];
-    let attempt = 0;
     setGoogleCalendarTransport(async (url, init) => {
       if (url.startsWith("https://oauth2.googleapis.com/token")) {
         return Response.json({ access_token: "token-sintetico", expires_in: 3600 });
       }
       const updatedMin = new URL(url).searchParams.get("updatedMin");
-      attempt += 1;
-      if (attempt === 1) {
-        seen.push({ updatedMin, status: 410 });
-        return new Response(null, { status: 410 });
-      }
-      if (attempt === 2) {
-        seen.push({ updatedMin, status: 503 });
-        return new Response(null, { status: 503 });
-      }
-      seen.push({ updatedMin, status: 200 });
-      return google.transport(url, init);
+      const status = [410, 503][seen.length] ?? 200;
+      seen.push({ updatedMin, status });
+      return status === 200 ? google.transport(url, init) : new Response(null, { status });
     });
 
     await expect(pullBoardCalendar(t1)).rejects.toThrow("Google Calendar rechazó la lectura");

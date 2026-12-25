@@ -359,7 +359,7 @@ describe("The Games", () => {
 
     it("editar una rotación: los errores bloquean, también repetir base en la jornada", async () => {
       const { id, adminId } = await seedCompetition();
-      const { teams, bases } = await seedField(id, adminId);
+      await seedField(id, adminId);
       await generateDayScheduleAs(gamesAdmin(adminId), id, {
         day: 1,
         rotations: 2,
@@ -392,20 +392,12 @@ describe("The Games", () => {
       expect(blocked.saved).toBe(false);
       expect(blocked.report.errors.map((e) => e.kind)).toContain("BASE_REPEATED_IN_DAY");
       // Las bases 1 y 3 sí se pueden intercambiar: nadie repite.
-      const swapped = rows.map((row, index) =>
-        index === 0
-          ? { ...row, baseId: c.baseId }
-          : index === 2
-            ? { ...row, baseId: a.baseId }
-            : row,
-      );
+      const swapped = [{ ...a, baseId: c.baseId }, b, { ...c, baseId: a.baseId }, ...rows.slice(3)];
       const saved = await saveRotationMatchupsAs(gamesAdmin(adminId), id, next.id, {
         matchups: swapped,
       });
       expect(saved.saved).toBe(true);
       expect(saved.report.errors).toEqual([]);
-      void teams;
-      void bases;
     });
   });
 
@@ -582,13 +574,12 @@ describe("The Games", () => {
       expect((await grantStartingCreditsAs(actor, base.id)).granted).toBe(0);
       const codes = await issueTeamCodesAs(actor, base.id, false);
       const code = (teamId: string) => codes.find((c) => c.teamId === teamId)?.code ?? "";
-      const market = await createMarketAs(actor, base.id, {
-        title: "¿Quién gana la base de inflables?",
-        teamIds: [teamIds[0] ?? "", teamIds[1] ?? ""],
-      });
-      await setMarketOpenAs(actor, base.id, market.id, true);
-      const marketId = market.id;
       const [t1 = "", t2 = "", t3 = ""] = teamIds;
+      const { id: marketId } = await createMarketAs(actor, base.id, {
+        title: "¿Quién gana la base de inflables?",
+        teamIds: [t1, t2],
+      });
+      await setMarketOpenAs(actor, base.id, marketId, true);
       /** El equipo 3 apuesta 300 por el 1, y el 1 apuesta 200 por el 2. */
       const crossBets = async () => {
         const bets = [
@@ -599,12 +590,11 @@ describe("The Games", () => {
           await placeBetAs(actor, base.id, { marketId, ...bet, code: code(bet.teamId) });
         }
       };
-      return { ...base, actor, teamIds, code, marketId, crossBets };
+      return { ...base, actor, t1, t2, t3, code, marketId, crossBets };
     }
 
     it("apuesta con código, descuenta el saldo, no duplica y paga una sola vez", async () => {
-      const { id, actor, teamIds, code, marketId } = await seedBetting();
-      const [t1 = "", t2 = "", t3 = ""] = teamIds;
+      const { id, actor, t1, t2, t3, code, marketId } = await seedBetting();
       const first = await placeBetAs(actor, id, {
         marketId,
         teamId: t3,
@@ -660,8 +650,7 @@ describe("The Games", () => {
     // ADR-118. Cómo se corrige una apuesta mal resuelta es la decisión abierta 41: hoy no hay
     // comando. Esta prueba fija lo que no cambia: nada se mueve y cancelar una resuelta se rechaza.
     it("resolver otra vez con otro ganador responde que ya está resuelta; con el mismo no hace nada (decisión abierta 41)", async () => {
-      const { id, actor, teamIds, marketId, crossBets } = await seedBetting();
-      const [t1 = "", t2 = ""] = teamIds;
+      const { id, actor, t1, t2, marketId, crossBets } = await seedBetting();
       await crossBets();
       expect(await resolveMarketAs(actor, id, marketId, t1)).toEqual({ paid: 500 });
       const state = async () => {
@@ -674,10 +663,7 @@ describe("The Games", () => {
           .select({ id: competitionCreditEntry.id })
           .from(competitionCreditEntry)
           .where(eq(competitionCreditEntry.competitionId, id));
-        const audits = await db
-          .select({ id: auditLog.id })
-          .from(auditLog)
-          .where(eq(auditLog.action, "competition.market.resolve"));
+        const audits = await auditRows("competition.market.resolve");
         return {
           status: market?.status,
           winnerTeamId: market?.winnerTeamId,
@@ -699,8 +685,7 @@ describe("The Games", () => {
     });
 
     it("dos operadores resuelven a la vez con ganadores distintos: uno queda y el otro recibe que ya está resuelta", async () => {
-      const { id, actor, teamIds, marketId, crossBets } = await seedBetting();
-      const [t1 = "", t2 = ""] = teamIds;
+      const { id, actor, t1, t2, marketId, crossBets } = await seedBetting();
       await crossBets();
       await warmPool();
       const results = await Promise.allSettled([
@@ -719,9 +704,7 @@ describe("The Games", () => {
     });
 
     it("una apuesta que encuentra el mercado tomado por otro escritor lo espera y lo vuelve a leer: cerrado, no entra", async () => {
-      const { id, actor, teamIds, code, marketId } = await seedBetting();
-      const t1 = teamIds[0] ?? "";
-      const t3 = teamIds[2] ?? "";
+      const { id, actor, t1, t3, code, marketId } = await seedBetting();
       // El otro escritor es sintético: cierra la apuesta sin tomar la fila de la competencia, que
       // hoy toman todos los comandos del módulo y por eso cubre a la prueba de arriba. Así lo único
       // que hace esperar a quien apuesta es el `for update` del mercado en `lockedMarket`.
@@ -748,8 +731,7 @@ describe("The Games", () => {
     });
 
     it("un código errado queda contado y a los cinco se bloquea", async () => {
-      const { id, actor, teamIds, marketId } = await seedBetting();
-      const [t1 = "", t2 = ""] = teamIds;
+      const { id, actor, t1, t2, marketId } = await seedBetting();
       for (let i = 0; i < 4; i++) {
         const result = await placeBetAs(actor, id, {
           marketId,
@@ -773,12 +755,11 @@ describe("The Games", () => {
     });
 
     it("dos apuestas simultáneas del mismo equipo no gastan más que el saldo", async () => {
-      const { id, actor, teamIds, code } = await seedBetting();
-      const [t1 = "", t2 = "", t3 = ""] = teamIds;
+      const { id, actor, t1, t2, t3, code } = await seedBetting();
       const other = await createMarketAs(actor, id, { title: "Otra", teamIds: [t1, t2] });
       await setMarketOpenAs(actor, id, other.id, true);
-      const markets = await createMarketAs(actor, id, { title: "Tercera", teamIds: [t1, t2] });
-      await setMarketOpenAs(actor, id, markets.id, true);
+      const third = await createMarketAs(actor, id, { title: "Tercera", teamIds: [t1, t2] });
+      await setMarketOpenAs(actor, id, third.id, true);
       await warmPool();
       const results = await Promise.allSettled([
         placeBetAs(actor, id, {
@@ -789,7 +770,7 @@ describe("The Games", () => {
           code: code(t3),
         }),
         placeBetAs(actor, id, {
-          marketId: markets.id,
+          marketId: third.id,
           teamId: t3,
           pickTeamId: t1,
           stake: 700,
@@ -801,9 +782,7 @@ describe("The Games", () => {
     });
 
     it("una apuesta que encuentra al equipo tomado por otro escritor lo espera y lo vuelve a leer: retirado, no apuesta", async () => {
-      const { id, actor, teamIds, code, marketId } = await seedBetting();
-      const t1 = teamIds[0] ?? "";
-      const t3 = teamIds[2] ?? "";
+      const { id, actor, t1, t3, code, marketId } = await seedBetting();
       // El otro escritor es sintético: retira al equipo sin tomar la fila de la competencia ni el
       // consultivo de su saldo, que hoy cubren a la prueba de arriba. Así lo único que hace esperar
       // a quien apuesta es el `for update` del equipo en `placeBet`.
@@ -828,8 +807,7 @@ describe("The Games", () => {
     });
 
     it("cancelar devuelve todo y una apuesta cerrada no recibe más", async () => {
-      const { id, actor, teamIds, code, marketId } = await seedBetting();
-      const [t1 = "", t2 = "", t3 = ""] = teamIds;
+      const { id, actor, t1, t2, t3, code, marketId } = await seedBetting();
       await placeBetAs(actor, id, {
         marketId,
         teamId: t3,
@@ -852,8 +830,7 @@ describe("The Games", () => {
     });
 
     it("la general suma los puntos de apuestas sin descontar las que siguen abiertas (ADR-104)", async () => {
-      const { id, actor, teamIds, marketId, crossBets } = await seedBetting();
-      const [t1 = "", t2 = "", t3 = ""] = teamIds;
+      const { id, actor, t1, t2, t3, marketId, crossBets } = await seedBetting();
       const overall = async (teamId: string) =>
         (await listStandings(id)).overall.find((row) => row.teamId === teamId)?.points;
       expect(await overall(t1)).toBe(1000);
@@ -882,16 +859,15 @@ describe("The Games", () => {
       const hub = (ip = "10.1.2.3") => ({ personId: null, ip });
 
       it("entra con el código del equipo y apuesta con el mismo núcleo del operador", async () => {
-        const { id, actor, teamIds, code, marketId } = await seedBetting();
-        const [e1 = "", e2 = "", e3 = ""] = teamIds;
+        const { id, actor, t1, t2, t3, code, marketId } = await seedBetting();
         // Mientras la competencia no esté en vivo, el código no abre el hub.
-        expect(await enterHubAs(hub(), code(e1))).toEqual({
+        expect(await enterHubAs(hub(), code(t1))).toEqual({
           ok: false,
           reason: "INVALID",
           message: t("T-3036"),
         });
         await setCompetitionStatusAs(actor, id, "LIVE");
-        const raw = code(e1);
+        const raw = code(t1);
         // La primera vez, el equipo tiene que aceptar las instrucciones (ADR-099): sin aceptarlas no
         // hay sesión, y no cuenta como fallo.
         expect(await enterHubAs(hub(), raw)).toEqual({
@@ -912,14 +888,14 @@ describe("The Games", () => {
             at: competitionTeam.hubTermsAcceptedAt,
           })
           .from(competitionTeam)
-          .where(eq(competitionTeam.id, e1));
+          .where(eq(competitionTeam.id, t1));
         expect(accepted?.version).toBe(HUB_TERMS_VERSION);
         expect(accepted?.at).toBeInstanceOf(Date);
         const [terms] = await auditRows("competition.hub.terms");
-        expect(terms).toMatchObject({ entityId: e1, ip: "10.1.2.3" });
-        expect(entered.session).toMatchObject({ competitionId: id, teamId: e1 });
+        expect(terms).toMatchObject({ entityId: t1, ip: "10.1.2.3" });
+        expect(entered.session).toMatchObject({ competitionId: id, teamId: t1 });
         expect(await getHubTeam(entered.session)).toMatchObject({
-          teamId: e1,
+          teamId: t1,
           number: 1,
           name: "E1",
         });
@@ -941,16 +917,16 @@ describe("The Games", () => {
           markets: [{ id: marketId, myBet: { pick: 2, stake: 300 } }],
           bets: [{ marketId, pick: { number: 2 }, stake: 300, result: "PENDING", amount: 0 }],
         });
-        expect(JSON.stringify(state)).not.toContain(e1);
-        expect(JSON.stringify(state)).not.toContain(e3);
+        expect(JSON.stringify(state)).not.toContain(t1);
+        expect(JSON.stringify(state)).not.toContain(t3);
         // El operador ve la misma apuesta: el equipo ya apostó en esta.
         await expect(
-          placeBetAs(actor, id, { marketId, teamId: e1, pickTeamId: e2, stake: 100, code: raw }),
+          placeBetAs(actor, id, { marketId, teamId: t1, pickTeamId: t2, stake: 100, code: raw }),
         ).rejects.toThrow(t("T-2783"));
         const [placed] = await getDb()
           .select()
           .from(competitionBet)
-          .where(eq(competitionBet.teamId, e1));
+          .where(eq(competitionBet.teamId, t1));
         expect(placed?.createdById).toBeNull();
         const [audit] = await auditRows("competition.bet.place");
         expect(audit).toMatchObject({ ip: "10.1.2.3", actorId: null, after: { via: "HUB" } });
@@ -959,7 +935,7 @@ describe("The Games", () => {
 
         // Una apuesta cerrada ya no recibe apuestas desde el hub.
         await setMarketOpenAs(actor, id, marketId, false);
-        const other = await enterHubAs(hub(), code(e2), HUB_TERMS_VERSION);
+        const other = await enterHubAs(hub(), code(t2), HUB_TERMS_VERSION);
         if (!other.ok) throw new Error(other.message);
         await expect(
           placeHubBetAs(hub(), other.session, { marketId, pick: 1, stake: 50 }),
@@ -968,31 +944,29 @@ describe("The Games", () => {
       });
 
       it("las instrucciones se aceptan una vez por equipo y la sesión exige la versión vigente", async () => {
-        const { id, actor, teamIds, code, marketId } = await seedBetting();
-        const [e1 = ""] = teamIds;
+        const { id, actor, t1, code, marketId } = await seedBetting();
         await setCompetitionStatusAs(actor, id, "LIVE");
-        const first = await enterHubAs(hub(), code(e1), HUB_TERMS_VERSION);
+        const first = await enterHubAs(hub(), code(t1), HUB_TERMS_VERSION);
         if (!first.ok) throw new Error(first.message);
         // El otro capitán entra con el mismo código sin volver a aceptar.
-        const second = await enterHubAs(hub("10.7.7.7"), code(e1));
+        const second = await enterHubAs(hub("10.7.7.7"), code(t1));
         if (!second.ok) throw new Error(second.message);
         // Si la versión vigente sube, las sesiones abiertas dejan de valer y el hub vuelve a pedirla.
         await getDb()
           .update(competitionTeam)
           .set({ hubTermsVersion: 0 })
-          .where(eq(competitionTeam.id, e1));
+          .where(eq(competitionTeam.id, t1));
         expect(await getHubTeam(second.session)).toBeNull();
         await expect(
           placeHubBetAs(hub(), second.session, { marketId, pick: 2, stake: 50 }),
         ).rejects.toThrow(t("T-3038"));
-        expect(await enterHubAs(hub(), code(e1))).toMatchObject({ ok: false, reason: "TERMS" });
+        expect(await enterHubAs(hub(), code(t1))).toMatchObject({ ok: false, reason: "TERMS" });
       });
 
       it("los fallos cuentan por IP, respeta el bloqueo y volver a emitir cierra las sesiones", async () => {
-        const { id, actor, teamIds, code, marketId } = await seedBetting();
-        const [e1 = ""] = teamIds;
+        const { id, actor, t1, code, marketId } = await seedBetting();
         await setCompetitionStatusAs(actor, id, "LIVE");
-        const entered = await enterHubAs(hub(), code(e1), HUB_TERMS_VERSION);
+        const entered = await enterHubAs(hub(), code(t1), HUB_TERMS_VERSION);
         if (!entered.ok) throw new Error(entered.message);
         for (let i = 0; i < HUB_MAX_FAILURES_PER_IP; i++) {
           expect(await enterHubAs(hub("10.9.9.9"), "ZZZZ-ZZZZ")).toEqual({
@@ -1001,12 +975,12 @@ describe("The Games", () => {
             message: t("T-3036"),
           });
         }
-        expect(await enterHubAs(hub("10.9.9.9"), code(e1))).toEqual({
+        expect(await enterHubAs(hub("10.9.9.9"), code(t1))).toEqual({
           ok: false,
           reason: "RATE_LIMITED",
           message: t("T-3037"),
         });
-        expect((await enterHubAs(hub("10.8.8.8"), code(e1))).ok).toBe(true);
+        expect((await enterHubAs(hub("10.8.8.8"), code(t1))).ok).toBe(true);
         const failed = await auditRows("competition.hub.code-failed");
         expect(failed).toHaveLength(HUB_MAX_FAILURES_PER_IP);
         expect(JSON.stringify(failed)).not.toContain("ZZZZ");
@@ -1015,12 +989,12 @@ describe("The Games", () => {
         await getDb()
           .update(competitionTeam)
           .set({ codeLockedUntil: new Date(Date.now() + 60_000) })
-          .where(eq(competitionTeam.id, e1));
-        expect(await enterHubAs(hub(), code(e1))).toMatchObject({ ok: false, reason: "LOCKED" });
+          .where(eq(competitionTeam.id, t1));
+        expect(await enterHubAs(hub(), code(t1))).toMatchObject({ ok: false, reason: "LOCKED" });
         await getDb()
           .update(competitionTeam)
           .set({ codeLockedUntil: null })
-          .where(eq(competitionTeam.id, e1));
+          .where(eq(competitionTeam.id, t1));
 
         // Volver a emitir los códigos deja sin valor la sesión abierta.
         await issueTeamCodesAs(actor, id, false);
@@ -1032,16 +1006,15 @@ describe("The Games", () => {
       });
 
       it("una sesión que ya no vale rechaza la apuesta con la razón SESSION; una apuesta mal hecha no la lleva (ADR-114)", async () => {
-        const { id, actor, teamIds, code, marketId } = await seedBetting();
-        const [e1 = ""] = teamIds;
+        const { id, actor, t1, code, marketId } = await seedBetting();
         await setCompetitionStatusAs(actor, id, "LIVE");
-        const entered = await enterHubAs(hub(), code(e1), HUB_TERMS_VERSION);
+        const entered = await enterHubAs(hub(), code(t1), HUB_TERMS_VERSION);
         if (!entered.ok) throw new Error(entered.message);
         const bet = (pick: number) =>
           placeHubBetAs(hub(), entered.session, { marketId, pick, stake: 50 });
         const sessionGone = { reason: "SESSION", message: t("T-3038") };
         const setTeam = (values: { status?: "ACTIVE" | "WITHDRAWN"; hubTermsVersion?: number }) =>
-          getDb().update(competitionTeam).set(values).where(eq(competitionTeam.id, e1));
+          getDb().update(competitionTeam).set(values).where(eq(competitionTeam.id, t1));
 
         // Apostar por el propio equipo es una regla de la apuesta: error de dominio, sin razón.
         const selfBet = await bet(1).catch((error: unknown) => error);
@@ -1450,15 +1423,7 @@ describe("The Games", () => {
         plannedMinutes: 20,
       });
       await setCompetitionStatusAs(gamesAdmin(adminId), id, "LIVE");
-      const directorId = await seedVeteran("direccion-tabla@example.com");
-      await runCommand(SYSTEM_ACTOR, (ctx) =>
-        addMacroeventDirector(ctx, {
-          editionId,
-          termId,
-          personId: directorId,
-          roleCode: "THE_GAMES",
-        }),
-      );
+      const directorId = await seedDirector("direccion-tabla@example.com", editionId, termId);
       clearShowcaseMemo();
       const shown = await getShowcase("the-games-2026");
       expect(shown?.standingsHidden).toBe(false);

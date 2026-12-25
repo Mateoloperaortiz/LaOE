@@ -3,12 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { getPanalPuzzle, panalPuzzleView } from "@/modules/participation/domain/panal-dictionary";
-import {
-  hasPanalCheckpoints,
-  isPanalPangram,
-  PANAL_REWARD,
-  panalWordScore,
-} from "@/modules/participation/panal-engine";
+import { isPanalPangram, panalWordScore } from "@/modules/participation/panal-engine";
 import { panalGame, pointEntry } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
 import { expectNoViolations } from "./axe";
@@ -68,31 +63,27 @@ test("biblioteca, teclado, guardado, pangrama y premio único hasta completar", 
   await page.getByLabel(t("T-2726"), { exact: true }).fill(first);
   await page.keyboard.press("Enter");
   await expect(page.locator("#panal output")).toHaveText(t("T-2745"));
+  const { geniusScore, maxScore } = panalPuzzleView(puzzle);
   let score = panalWordScore(first);
   let found = 1;
   for (const word of puzzle.words.filter((word) => word !== first)) {
     await send(page, word);
     score += panalWordScore(word);
     found += 1;
-    if (
-      hasPanalCheckpoints(new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString().slice(0, 10)) &&
-      found === 5
-    ) {
+    if (found === 5) {
       await expect(page.getByText(t("T-3434"), { exact: true })).toBeVisible();
       await page.getByRole("link", { name: t("T-3007"), exact: true }).click();
       await expect(page).toHaveURL(/\/app\/juegos$/);
       await page.goto("/app/juegos/panal");
       await expect(page.getByText(t("T-3434"), { exact: true })).toBeVisible();
     }
-    if (score >= panalPuzzleView(puzzle).geniusScore && score < panalPuzzleView(puzzle).maxScore) {
+    if (score >= geniusScore && score < maxScore) {
       await expect(page.getByText(t("T-2741"))).toBeVisible();
     }
   }
   await expect(page.getByText(t("T-2742"))).toBeVisible();
   const credits = await getDb().select().from(pointEntry).where(eq(pointEntry.kind, "PANAL"));
-  const [game] = await getDb().select().from(panalGame);
-  const checkpointsEnabled = hasPanalCheckpoints(game?.day ?? "");
-  expect(credits).toHaveLength(checkpointsEnabled ? 3 : 1);
+  expect(credits).toHaveLength(3);
   expect(credits.reduce((sum, entry) => sum + entry.points, 0)).toBe(6);
 });
 
@@ -118,17 +109,9 @@ test("celular, botones, mezclar sin cambiar la central y temas accesibles", asyn
   await expect(page.getByLabel(t("T-2726"), { exact: true })).toHaveValue(word);
   await page.getByRole("button", { name: t("T-2727"), exact: true }).click();
   await expect(page.getByText(t("T-2733", { n: 1, total: puzzle.words.length }))).toBeVisible();
-  const [game] = await getDb().select().from(panalGame);
-  if (hasPanalCheckpoints(game?.day ?? "")) {
-    for (const additional of puzzle.words.filter((item) => item !== word).slice(0, 4))
-      await send(page, additional);
-    await expect(page.getByText(t("T-3434"), { exact: true })).toBeVisible();
-  } else {
-    await expect(page.getByText(t("T-3000"))).toBeVisible();
-    await expect(
-      page.getByText(t("T-2738", { premio: t("T-3479", { n: PANAL_REWARD }) })),
-    ).toBeVisible();
-  }
+  for (const additional of puzzle.words.filter((item) => item !== word).slice(0, 4))
+    await send(page, additional);
+  await expect(page.getByText(t("T-3434"), { exact: true })).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

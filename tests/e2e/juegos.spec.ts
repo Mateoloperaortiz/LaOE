@@ -25,7 +25,7 @@ const KEYS: Record<Game2048Move, string> = {
 };
 
 /** Lee las dieciséis casillas del tablero tal como las muestra la página. */
-async function board(page: Page): Promise<number[]> {
+async function readBoard(page: Page): Promise<number[]> {
   return page
     .locator("#game2048 ol li span[aria-hidden='true']")
     .evaluateAll((cells) => cells.map((cell) => Number.parseInt(cell.textContent, 10) || 0));
@@ -45,7 +45,6 @@ function pairs(board: readonly number[]): number {
 /**
  * Elige dirección con el motor: `good` deja más casillas libres, y su contrario busca el tablero
  * sin jugadas, que es uno sin parejas que juntar y lleno.
- * La partida del test juega bien hasta cruzar el primer umbral y después se apura a terminar.
  */
 function choose(board: number[], good: boolean): Game2048Move | null {
   let best: { move: Game2048Move; value: number } | null = null;
@@ -71,21 +70,20 @@ async function visibleScore(page: Page): Promise<number> {
  * Juega bien hasta pasar `threshold` y después se apura a dejar el tablero sin jugadas; con `threshold`
  * 0 lo busca desde el principio. Cuando ya no hay jugada, el tablero se cierra solo y se guarda.
  *
- * Ninguna de las dos maneras asegura el resultado, porque la semilla la reparte el servidor: en
- * 100.000 semillas (2026-10-09) jugar bien se quedó bajo el primer umbral de premio en el 2,4 %, y
- * jugar a cerrar no lo pasó en ninguna (844 puntos la más alta), que tampoco es una garantía. Lo
- * que salió se le pregunta a `closingForScore`.
+ * Ninguna de las dos maneras asegura el resultado, porque la semilla la reparte el servidor: jugar
+ * bien se queda bajo el primer umbral de premio en el 2,4 % de las semillas. Lo que salió se le
+ * pregunta a `closingForScore`.
  */
-async function playToTheEnd(page: Page, threshold = 1_500, limit = 1_500): Promise<void> {
+async function playToTheEnd(page: Page, threshold: number): Promise<void> {
   const game = page.locator("#game2048");
   const start = game.getByRole("button", { name: t("T-2633") });
   // La partida nace en una transición: sin esperar los controles se leería un tablero vacío.
   await expect(game.getByRole("button", { name: tList("T-2639")[0] })).toBeVisible();
   let good = true;
-  for (let step = 0; step < limit; step += 1) {
+  for (let step = 0; step < 1_500; step += 1) {
     if (await start.isVisible()) return;
     if (good && (await visibleScore(page)) >= threshold) good = false;
-    const move = choose(await board(page), good);
+    const move = choose(await readBoard(page), good);
     if (!move) break;
     await page.keyboard.press(KEYS[move]);
   }
@@ -104,10 +102,6 @@ async function startRun(page: Page): Promise<void> {
 
 async function runs() {
   return getDb().select().from(game2048Run);
-}
-
-async function credits() {
-  return getDb().select().from(pointEntry).where(eq(pointEntry.kind, "GAME2048"));
 }
 
 /** La partida que la página acaba de cerrar. */
@@ -132,35 +126,30 @@ async function closingForScore(page: Page, alreadyCredited: number): Promise<num
   const reward = game2048Reward(score);
   // Con el crédito del día tomado, ningún puntaje vuelve a sumar.
   const gained = alreadyCredited > 0 ? 0 : reward;
-  const caseOf =
-    gained > 0
-      ? `${score} puntos: suma ${gained}`
-      : alreadyCredited > 0
-        ? `${score} puntos, que pagarían ${reward}: hoy ya sumó ${alreadyCredited} y no suma otra vez`
-        : `${score} puntos: no llega al primer umbral y el crédito del día sigue libre`;
-  test.info().annotations.push({ type: "2048", description: caseOf });
+  let caseNote = `${score} puntos: no llega al primer umbral y el crédito del día sigue libre`;
+  let notice: string = t("T-2652");
+  if (gained > 0) {
+    caseNote = `${score} puntos: suma ${gained}`;
+    notice = t("T-2651", { premio: t(gained === 1 ? "T-3478" : "T-3479", { n: gained }) });
+  } else if (alreadyCredited > 0) {
+    caseNote = `${score} puntos, que pagarían ${reward}: hoy ya sumó ${alreadyCredited} y no suma otra vez`;
+    notice = t("T-2653");
+  }
+  test.info().annotations.push({ type: "2048", description: caseNote });
 
   const last = await lastRun();
-  expect(last.status, caseOf).toBe("FINISHED");
-  expect(last.moveCount, caseOf).toBe(last.moves?.length);
+  expect(last.status, caseNote).toBe("FINISHED");
+  expect(last.moveCount, caseNote).toBe(last.moves?.length);
   // El puntaje que muestra la página es el que el servidor calculó al rejugar, y el que guardó.
-  expect(last.score, caseOf).toBe(score);
-  expect(last.creditedPoints, caseOf).toBe(gained > 0 ? gained : null);
+  expect(last.score, caseNote).toBe(score);
+  expect(last.creditedPoints, caseNote).toBe(gained > 0 ? gained : null);
   const total = alreadyCredited + gained;
+  const credits = await getDb().select().from(pointEntry).where(eq(pointEntry.kind, "GAME2048"));
   expect(
-    (await credits()).map((credit) => credit.points),
-    caseOf,
+    credits.map((credit) => credit.points),
+    caseNote,
   ).toEqual(total > 0 ? [total] : []);
-  await expect(
-    page.locator("#game2048").getByText(
-      gained > 0
-        ? t("T-2651", {
-            premio: t(gained === 1 ? "T-3478" : "T-3479", { n: gained }),
-          })
-        : t(alreadyCredited > 0 ? "T-2653" : "T-2652"),
-    ),
-    caseOf,
-  ).toBeVisible();
+  await expect(page.locator("#game2048").getByText(notice), caseNote).toBeVisible();
   return gained;
 }
 
@@ -183,11 +172,8 @@ test("la biblioteca muestra los juegos y se llega desde GH Points", async ({ pag
 test("cada partida real muestra el premio de su puntaje y el día acredita una sola vez", async ({
   page,
 }) => {
-  // Tres partidas de verdad son unas 360 jugadas (hasta 443 en 20.000 semillas simuladas con esta
-  // misma estrategia), y cada una cuesta tres o cuatro idas al navegador. En local son 3 s; en el CI,
-  // entre 19 y 25 s en seis corridas, y en la séptima (2026-10-12) cada ida tardó un tercio más y
-  // se quedó sin los 30 s de siempre cuando todavía jugaba la tercera. El límite sale de esa cuenta
-  // con un corredor el doble de lento, que da 69 s en el peor caso.
+  // Tres partidas son unas 360 jugadas (hasta 443), y cada una cuesta tres o cuatro idas al
+  // navegador: en el CI son entre 19 y 25 s, y con un corredor el doble de lento, 69 s en el peor caso.
   test.setTimeout(90_000);
   await page.goto("/app/juegos/2048");
   // Leer no reparte semillas: la partida nace al pulsar.
@@ -213,19 +199,19 @@ test("recargar a mitad de partida la retoma donde iba", async ({ page }) => {
   await startRun(page);
   let moves = 0;
   for (let step = 0; step < 12; step += 1) {
-    const move = choose(await board(page), true);
+    const move = choose(await readBoard(page), true);
     if (!move) break;
     await page.keyboard.press(KEYS[move]);
     moves += 1;
   }
   // Sin jugadas la comparación de abajo no probaría la retoma: un tablero vacío contra otro.
   expect(moves).toBe(12);
-  const before = await board(page);
+  const before = await readBoard(page);
   const score = await game.getByText(copyExact("T-2640")).innerText();
 
   await page.reload();
   await game.getByRole("button", { name: t("T-2647") }).click();
-  expect(await board(page)).toEqual(before);
+  expect(await readBoard(page)).toEqual(before);
   await expect(game.getByText(score, { exact: true })).toBeVisible();
   // Sigue siendo la misma partida: nunca hay dos abiertas.
   expect(await runs()).toHaveLength(1);
@@ -291,7 +277,7 @@ test("un cierre que la casa responde «ya terminó» suelta el tablero y deja em
   expect((await lastRun()).status).toBe("FINISHED");
 
   // «Seguir» en la primera pestaña manda el cierre de su tablero terminado y la casa responde que
-  // esa partida ya terminó. Qué responde la casa no cambia.
+  // esa partida ya terminó.
   await game.getByRole("button", { name: t("T-2647") }).click();
   await expect(game.getByText(t("T-2656"))).toBeVisible();
   // La salida: el tablero suelta la partida, deja de estar en juego y se puede empezar otra.
@@ -306,13 +292,13 @@ test("en móvil se juega con los botones de dirección y sin desbordar", async (
   await page.goto("/app/juegos/2048");
   const game = page.locator("#game2048");
   await startRun(page);
-  const before = await board(page);
+  const before = await readBoard(page);
   const [up, down, left, right] = tList("T-2639");
   for (const name of [left, up, right, down]) {
-    await game.getByRole("button", { name: name }).click();
-    if ((await board(page)).join() !== before.join()) break;
+    await game.getByRole("button", { name }).click();
+    if ((await readBoard(page)).join() !== before.join()) break;
   }
-  expect((await board(page)).join()).not.toBe(before.join());
+  expect((await readBoard(page)).join()).not.toBe(before.join());
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

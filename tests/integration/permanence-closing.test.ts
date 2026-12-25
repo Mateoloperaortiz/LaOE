@@ -228,8 +228,7 @@ describe("cierre de permanencia", () => {
       committees: [{ committeeId: a3, decision: "PROBATION" }],
       reason: "Justificó la falta a la asamblea",
     });
-    const confirmed = await confirmAllProposedAs(GH, termId);
-    expect(confirmed).toBe(2);
+    expect(await confirmAllProposedAs(GH, termId)).toBe(2);
     expect(await confirmAllProposedAs(GH, termId)).toBe(0);
     const { rows, summary } = await listClosingRows(termId);
     expect(rows.every((row) => row.decided)).toBe(true);
@@ -250,8 +249,7 @@ describe("cierre de permanencia", () => {
     await expect(closeTermPermanenceAs(GH, termId)).resolves.toMatchObject({
       nextTermId: expect.any(String),
     });
-    const next = await findTermByCode("2025-1");
-    expect(next).not.toBeNull();
+    expect(await findTermByCode("2025-1")).not.toBeNull();
     expect((await getTerm(termId))?.permanenceClosedAt).toBeInstanceOf(Date);
     const snapshots = await listSnapshots(termId);
     expect(snapshots).toHaveLength(3);
@@ -267,9 +265,8 @@ describe("cierre de permanencia", () => {
     await confirmAllProposedAs(GH, termId);
     await confirmLeaving(closing);
     const { nextTermId } = await closeTermPermanenceAs(GH, termId);
-    // Primera pasada parcial: aplica todo lo pendiente y una segunda no repite nada.
-    const applied = await applyDecisions(termId, nextTermId);
-    expect(applied).toBe(7);
+    // La primera pasada aplica todo lo pendiente y la segunda no repite nada.
+    expect(await applyDecisions(termId, nextTermId)).toBe(7);
     expect(await applyDecisions(termId, nextTermId)).toBe(0);
     const db = getDb();
     const [meets] = await db
@@ -315,9 +312,11 @@ describe("cierre de permanencia", () => {
     expect(await applyDecisions(termId, nextTermId)).toBe(0);
     const decisions = await decisionsOf(people.sale, termId);
     expect(decisions.every((row) => row.appliedAt !== null)).toBe(true);
-    expect(decisions.map((row) => row.decision).sort()).toEqual(
-      ["CONTINUES", "EXIT_COMMITTEE", "PROBATION"].sort(),
-    );
+    expect(decisions.map((row) => row.decision).sort()).toEqual([
+      "CONTINUES",
+      "EXIT_COMMITTEE",
+      "PROBATION",
+    ]);
     const timeline = await db
       .select({ summary: interaction.summary })
       .from(interaction)
@@ -419,7 +418,7 @@ describe("cierre de permanencia", () => {
     expect(await stateOf("prueba")).toEqual([[people.prueba, "PRUEBA"]]);
     // Y el exporte lleva la etiqueta del estado final (T-791: Cumple, Prueba, No cumple).
     const [, , , meets, probation, doesNotMeet] = tList("T-791");
-    const stateHeader = tList("T-836")[9] ?? "";
+    const stateHeader = tList("T-836")[9];
     const exported = await complianceResource.list({
       q: "",
       filters: { termId },
@@ -701,14 +700,14 @@ describe("cierre de permanencia", () => {
     expect(await outboxRows(permanenceClosed.type)).toHaveLength(1);
   });
 
-  // DT-025: `applyDecisions` aplica cada consecuencia en su transacción y marca la decisión en otra.
-  // Dice ser reanudable porque los comandos de `people` toleran repetirse; acá se mata entre las dos.
+  // `applyDecisions` aplica cada consecuencia en su transacción y marca la decisión en otra. Reanudar
+  // depende de que los comandos de `people` toleren repetirse: acá se mata entre las dos.
 
   /** Cuántas filas de cada tipo dejó el cierre aplicado, sin identificadores. */
   async function footprint() {
     const tally = (keys: string[]) => {
       const out: Record<string, number> = {};
-      for (const key of [...keys].sort()) out[key] = (out[key] ?? 0) + 1;
+      for (const key of keys) out[key] = (out[key] ?? 0) + 1;
       return out;
     };
     const db = getDb();

@@ -46,16 +46,12 @@ it("solo la VP acredita los cinco talleres del año, cada participante ve su pro
     [member, director, marketing].sort(),
   );
   const entry = { personId: director, workshop: 1, day: "2026-09-11" };
+  const actor = { personId: vp, ip: null };
   await expect(recordTrainingAs({ personId: member, ip: null }, entry, now)).rejects.toThrow();
-  await expect(
-    recordTrainingAs({ personId: vp, ip: null }, { ...entry, workshop: 6 }, now),
-  ).rejects.toThrow();
-  await expect(
-    recordTrainingAs({ personId: vp, ip: null }, { ...entry, day: "2026-09-14" }, now),
-  ).rejects.toThrow();
-  for (let i = 1; i <= 5; i++)
-    await recordTrainingAs({ personId: vp, ip: null }, { ...entry, workshop: i }, now);
-  await recordTrainingAs({ personId: vp, ip: null }, entry, now);
+  await expect(recordTrainingAs(actor, { ...entry, workshop: 6 }, now)).rejects.toThrow();
+  await expect(recordTrainingAs(actor, { ...entry, day: "2026-09-14" }, now)).rejects.toThrow();
+  for (let i = 1; i <= 5; i++) await recordTrainingAs(actor, { ...entry, workshop: i }, now);
+  await recordTrainingAs(actor, entry, now);
   const mine = await communicationsTrainingFor(director, now);
   expect(mine?.participants).toHaveLength(1);
   expect(mine?.participants[0]?.completed).toHaveLength(5);

@@ -25,8 +25,8 @@ const POINTS = 10;
 const NAME = "Persona Sintética";
 
 /** La ocasión cancelada como la nombra el error de transición (T-578). */
-const cancelled = t("T-578", {
-  estado: (tLabels("T-568", OCCASION_STATUSES).CANCELLED ?? "").toLowerCase(),
+const cancelledMessage = t("T-578", {
+  estado: tLabels("T-568", OCCASION_STATUSES).CANCELLED.toLowerCase(),
 });
 
 async function setup(approval: "AUTO" | "MANUAL") {
@@ -120,7 +120,6 @@ describe("una asistencia en una ocasión cancelada", () => {
     expect(await balanceFor(personId, f.termId)).toBe(0);
   });
 
-  // DT-269: la consola respondía T-578 con el valor del enum («la ocasión está CANCELLED»).
   it("la consola que registra en una ocasión cancelada recibe su estado como lo nombra la interfaz", async () => {
     const f = await setup("AUTO");
     const personId = await seedMember("miembro.consola.cancelada@eafit.edu.co");
@@ -133,41 +132,41 @@ describe("una asistencia en una ocasión cancelada", () => {
         personName: NAME,
         source: "ADMIN",
       }),
-    ).rejects.toThrow(cancelled);
+    ).rejects.toThrow(cancelledMessage);
     expect(await findCheckIn(f.occasion.id, personId)).toBeNull();
   });
 
   it("un rechazo de una ocasión ya cancelada no se reaprueba ni acredita", async () => {
     const f = await setup("MANUAL");
-    const a = await rejectedAttendance(f, "miembro.rechazo.cancelada@eafit.edu.co");
+    const attendance = await rejectedAttendance(f, "miembro.rechazo.cancelada@eafit.edu.co");
     await cancelOccasionAs(f.other, f.occasion.id, "Cancelación sintética");
 
     await expect(
       decideInOwnOccasion(f.admin, {
-        checkInId: a.checkInId,
+        checkInId: attendance.checkInId,
         decision: "APPROVE",
         seenStatus: "REJECTED",
       }),
-    ).rejects.toThrow(cancelled);
+    ).rejects.toThrow(cancelledMessage);
 
-    expect((await findCheckIn(f.occasion.id, a.personId))?.status).toBe("REJECTED");
-    expect(await balanceFor(a.personId, f.termId)).toBe(0);
+    expect((await findCheckIn(f.occasion.id, attendance.personId))?.status).toBe("REJECTED");
+    expect(await balanceFor(attendance.personId, f.termId)).toBe(0);
   });
 
   it("reaprobar un rechazo mientras la ocasión se cancela espera y recibe que está cancelada", async () => {
     const f = await setup("MANUAL");
-    const a = await rejectedAttendance(f, "miembro.vuelve.cancelada@eafit.edu.co");
+    const attendance = await rejectedAttendance(f, "miembro.vuelve.cancelada@eafit.edu.co");
     const approved = await whileCancelling(f, () =>
       decideInOwnOccasion(f.admin, {
-        checkInId: a.checkInId,
+        checkInId: attendance.checkInId,
         decision: "APPROVE",
         seenStatus: "REJECTED",
       }),
     );
 
-    expect(outcome(approved)).toBe(cancelled);
-    expect((await findCheckIn(f.occasion.id, a.personId))?.status).toBe("REJECTED");
-    expect(await balanceFor(a.personId, f.termId)).toBe(0);
+    expect(outcome(approved)).toBe(cancelledMessage);
+    expect((await findCheckIn(f.occasion.id, attendance.personId))?.status).toBe("REJECTED");
+    expect(await balanceFor(attendance.personId, f.termId)).toBe(0);
   });
 
   it("una pendiente de una ocasión cerrada se sigue aprobando: la regla es de la cancelada", async () => {

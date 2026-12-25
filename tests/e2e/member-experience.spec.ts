@@ -9,6 +9,7 @@ import { copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, E2E_MEMBER_EMAIL } from "./identities";
+import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -42,6 +43,7 @@ test.beforeEach(async () => {
 
 test("la agenda da detalles de miembros y de una actividad antes de abrir el registro", async ({
   page,
+  browser,
 }) => {
   await page.goto(`/app/agenda?actividad=edicion-${editionId}`);
   await expect(page.getByText("Detalle reservado para miembros de prueba.")).toBeVisible();
@@ -53,32 +55,20 @@ test("la agenda da detalles de miembros y de una actividad antes de abrir el reg
   await expect(details.getByText(copyPattern("T-1671"))).toBeVisible();
   await expect(details.getByRole("link", { name: t("T-1670") })).toHaveCount(0);
   await expectNoViolations(page);
-  // El runner hereda test.use en contextos manuales; sobrescribirlo garantiza una visita anónima.
-  const anonymous = await page
-    .context()
-    .browser()
-    ?.newContext({
-      storageState: { cookies: [], origins: [] },
-    });
-  if (!anonymous) throw new Error("Falta el navegador");
-  expect(await anonymous.cookies()).toEqual([]);
-  const stranger = await anonymous.newPage();
+  const stranger = await openAs(browser, "visitor");
+  expect(await stranger.context().cookies()).toEqual([]);
   await stranger.goto(`${new URL(page.url()).origin}/app/agenda?actividad=edicion-${editionId}`);
   await expect(stranger).toHaveURL(/\/ingresar/);
   await expect(stranger.getByText("Detalle reservado para miembros de prueba.")).toHaveCount(0);
 });
 
 test("el directorio corrige páginas inexistentes y conserva filtros", async ({ page }) => {
-  for (const value of ["Infinity", "900719925474099100", "-1", "1.5"]) {
+  for (const value of ["Infinity", "900719925474099100", "-1", "1.5", "999"]) {
     await page.goto(`/app/personas?q=Miembro&pagina=${value}`);
     await expect(page).toHaveURL(
       (url) => url.searchParams.get("q") === "Miembro" && !url.searchParams.has("pagina"),
     );
   }
-  await page.goto("/app/personas?q=Miembro&pagina=999");
-  await expect(page).toHaveURL(
-    (url) => url.searchParams.get("q") === "Miembro" && !url.searchParams.has("pagina"),
-  );
   await expect(page.getByRole("heading", { name: "Miembro E2E", exact: true })).toBeVisible();
   await page.getByRole("link", { name: t("T-1680"), exact: true }).click();
   await expect(page).toHaveURL(/\/app\/personas$/);
@@ -105,10 +95,10 @@ for (const width of [360, 390, 768, 1440])
       expect(
         await page.locator(".member-topbar").evaluate((el) => el.getBoundingClientRect().height),
       ).toBeLessThanOrEqual(80);
-      const week = page.getByRole("heading", { name: tList("T-4890")[0], exact: true });
-      expect((await week.boundingBox())?.y).toBeLessThan(300);
+      const whatsNext = page.getByRole("heading", { name: tList("T-4890")[0], exact: true });
+      expect((await whatsNext.boundingBox())?.y).toBeLessThan(300);
       await page.screenshot({ path: testInfo.outputPath(`inicio-${width}-${theme}.png`) });
-      // «Más» se fue (ADR-160): lo suyo vive en «Yo», que queda activa en sus destinos.
+      // El directorio cuelga de «Yo» (ADR-160), que queda activa en sus destinos.
       const nav = page.getByRole("navigation", { name: t("T-1663"), exact: true });
       await expect(nav.getByRole("link")).toHaveCount(5);
       await nav.getByRole("link", { name: tList("T-5052")[4], exact: true }).click();

@@ -15,10 +15,7 @@ import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
 // Los rankings del término para GH (ADR-008, ADR-024): la pantalla del admin con los tableros de
-// nuevos, veteranos y comités, y el exporte de los tableros de personas. Lo que muestran y lo que
-// traen se fija primero, y después cuánto leen para armarlo.
-
-let adminId = "";
+// nuevos, veteranos y comités, y el exporte de los tableros de personas.
 
 const { default: RankingsPage } = await import("@/app/admin/rankings/page");
 
@@ -62,19 +59,13 @@ function shown(tree: Awaited<ReturnType<typeof render>>) {
   );
 }
 
-interface Cast {
-  termId: string;
-  newcomers: [string, string, string];
-  veteran: string;
-}
-
 /**
  * Tres nuevas (dos empatadas con puntos y una sin puntos) y tres veteranos: una con puntos, una con
  * puntos y los datos ya anonimizados, y el admin sin puntos.
  */
-async function seedBoards(): Promise<Cast> {
+async function seedBoards() {
   const termId = await seedTerm(currentTermCode());
-  adminId = await seedVeteran("admin@test.dev", { firstName: "Admin", lastName: "Veterano" });
+  const adminId = await seedVeteran("admin@test.dev", { firstName: "Admin", lastName: "Veterano" });
   session.actor = adminActor(adminId);
   const give = (personId: string, points: number) =>
     adjustPointsAs(
@@ -97,7 +88,7 @@ async function seedBoards(): Promise<Cast> {
   await give(veteran, 80);
   await give(anonymous, 20);
   await getDb().update(person).set({ anonymizedAt: new Date() }).where(eq(person.id, anonymous));
-  return { termId, newcomers: [newcomerA, newcomerB, newcomerC], veteran };
+  return { termId, adminId, newcomers: [newcomerA, newcomerB, newcomerC], veteran };
 }
 
 const [newcomersTab = "", veteransTab = "", committeesTab = ""] = tList("T-083");
@@ -108,7 +99,7 @@ describe("rankings del admin: lo que muestra la pantalla y lo que trae el export
   afterAll(closeDb);
 
   it("la pantalla muestra el tablero de nuevos y el de veteranos completos: puesto, nombre con su enlace, semestre de ingreso y puntos", async () => {
-    const { termId, newcomers, veteran } = await seedBoards();
+    const { termId, adminId, newcomers, veteran } = await seedBoards();
     const code = currentTermCode();
 
     const boards = shown(await render({ termId }));
@@ -222,7 +213,7 @@ describe("rankings del admin: cuánto leen para armar los dos tableros (DT-309)"
 
     expect(Object.values(shown(result)).map((rows) => rows.length)).toEqual([3, 3, 0]);
     expect(queries.filter((query) => query.text === activeRead)).toHaveLength(1);
-    // Eran 8: los términos, el vigente, los activos dos veces, los puntos de cada tablero y los comités.
+    // Los términos, el vigente, los activos, los puntos de cada tablero y los comités.
     expect(queries.length).toBeLessThanOrEqual(7);
   });
 
@@ -236,7 +227,7 @@ describe("rankings del admin: cuánto leen para armar los dos tableros (DT-309)"
 
     expect(result.total).toBe(6);
     expect(queries.filter((query) => query.text === activeRead)).toHaveLength(1);
-    // Eran 5: los términos, los activos dos veces y los puntos de cada tablero.
+    // Los términos, los activos y los puntos de cada tablero.
     expect(queries.length).toBeLessThanOrEqual(4);
   });
 });

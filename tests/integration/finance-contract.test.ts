@@ -12,20 +12,23 @@ import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { sha256 } from "../../scripts/lib/sha256";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import { actor } from "../factories/actor";
 import { truncateAll } from "./db";
 
 beforeEach(truncateAll);
 afterEach(() => vi.restoreAllMocks());
 afterAll(closeDb);
 
+const SLOTS = ["contract", "legal", "coordinator"] as const;
+
 it("la Presidencia puede registrar la firma con la VP titular presente, solo después de adjuntar los tres archivos", async () => {
   const now = new Date("2026-09-13T15:00:00Z");
   const id = createId();
   const committeeId = await seedCommittee("musica", "Música");
   const scope = { committeeId };
-  const committee = { personId: await seedMember("fin-contrato@eafit.edu.co"), ip: null };
-  const president = { personId: await seedMember("presi-contrato@eafit.edu.co"), ip: null };
-  const vp = { personId: await seedMember("vp-contrato@eafit.edu.co"), ip: null };
+  const requester = actor(await seedMember("fin-contrato@eafit.edu.co"));
+  const president = actor(await seedMember("presi-contrato@eafit.edu.co"));
+  const vp = actor(await seedMember("vp-contrato@eafit.edu.co"));
   const termId = await seedTerm("2026-2");
   await seedAppointment(president.personId, termId, "PRESIDENT");
   await seedAppointment(vp.personId, termId, "VP_FINANCE");
@@ -46,30 +49,32 @@ it("la Presidencia puede registrar la firma con la VP titular presente, solo des
     amount: 32000,
     files,
   };
-  const send = () => requestContractAs(committee, input, scope, now);
-  const cleanup: string[] = [];
+  const send = () => requestContractAs(requester, input, scope, now);
+  const cleanup: string[] = SLOTS.map(
+    (slot) => `contracts/files/${id}/${slot}/${files[slot].digest}`,
+  );
   try {
-    for (const slot of ["contract", "legal", "coordinator"] as const) {
-      const f = files[slot];
-      const up = await prepareContractUpload(committee.personId, scope, {
+    for (const slot of SLOTS) {
+      const attachment = files[slot];
+      const { key } = await prepareContractUpload(requester.personId, scope, {
         id,
         slot,
-        digest: f.digest,
-        byteSize: Buffer.byteLength(f.name),
+        digest: attachment.digest,
+        byteSize: Buffer.byteLength(attachment.name),
       });
-      f.key = up.key;
-      cleanup.push(up.key);
+      attachment.key = key;
+      cleanup.push(key);
       if (slot === "coordinator") {
         await expect(send()).rejects.toThrow(t("T-5174"));
         expect(await listContracts(scope)).toHaveLength(0);
       }
-      await putObject(up.key, f.name, "application/octet-stream");
+      await putObject(key, attachment.name, "application/octet-stream");
     }
     await putObject(files.legal.key, "Cambio posterior", "application/octet-stream");
     await expect(send()).rejects.toThrow(t("T-5174"));
     await putObject(files.legal.key, files.legal.name, "application/octet-stream");
-    const req = await send();
-    expect(await send()).toEqual(req);
+    const sent = await send();
+    expect(await send()).toEqual(sent);
     expect(
       await contractFileUrl(id, "legal", { all: false, committees: ["otro-comite"] }),
     ).toBeNull();
@@ -77,7 +82,7 @@ it("la Presidencia puede registrar la firma con la VP titular presente, solo des
     if (!signedUrl) throw new Error("Falta el respaldo jurídico");
     await putObject(files.legal.key, "Copia temporal nueva", "application/octet-stream");
     expect(await (await fetch(signedUrl)).text()).toBe(files.legal.name);
-    await expect(decideContractAs(committee, id, { decision: "APPROVED" }, now)).rejects.toThrow(
+    await expect(decideContractAs(requester, id, { decision: "APPROVED" }, now)).rejects.toThrow(
       t("T-5176"),
     );
     await decideContractAs(president, id, { decision: "APPROVED" }, now);
@@ -93,8 +98,6 @@ it("la Presidencia puede registrar la firma con la VP titular presente, solo des
       files: { legal: { name: "concepto.pdf", digest: files.legal.digest } },
     });
   } finally {
-    for (const slot of ["contract", "legal", "coordinator"] as const)
-      cleanup.push(`contracts/files/${id}/${slot}/${files[slot].digest}`);
     await Promise.all(cleanup.map((key) => deleteObject(key)));
   }
 });
@@ -104,18 +107,17 @@ it("si el cierre de la transacción falla, el expediente no deja archivos sin fi
   const id = createId();
   const committeeId = await seedCommittee("teatro", "Teatro");
   const scope = { committeeId };
-  const committee = { personId: await seedMember("fin-cierre@eafit.edu.co"), ip: null };
+  const requester = actor(await seedMember("fin-cierre@eafit.edu.co"));
   const vp = await seedMember("vp-cierre@eafit.edu.co");
   await seedAppointment(vp, await seedTerm("2026-2"), "VP_FINANCE");
-  const slots = ["contract", "legal", "coordinator"] as const;
   const files = Object.fromEntries(
-    slots.map((slot) => [slot, { name: `${slot}.pdf`, digest: sha256(slot), key: "" }]),
-  ) as Record<(typeof slots)[number], { name: string; digest: string; key: string }>;
-  const archived = slots.map((slot) => `contracts/files/${id}/${slot}/${files[slot].digest}`);
+    SLOTS.map((slot) => [slot, { name: `${slot}.pdf`, digest: sha256(slot), key: "" }]),
+  ) as Record<(typeof SLOTS)[number], { name: string; digest: string; key: string }>;
+  const archived = SLOTS.map((slot) => `contracts/files/${id}/${slot}/${files[slot].digest}`);
   const cleanup = [...archived];
   try {
-    for (const slot of slots) {
-      const up = await prepareContractUpload(committee.personId, scope, {
+    for (const slot of SLOTS) {
+      const up = await prepareContractUpload(requester.personId, scope, {
         id,
         slot,
         digest: files[slot].digest,
@@ -135,7 +137,7 @@ it("si el cierre de la transacción falla, el expediente no deja archivos sin fi
       }, config)) as typeof db.transaction);
     await expect(
       requestContractAs(
-        committee,
+        requester,
         { id, title: "Sonido del montaje", supplier: "Proveedor de prueba", amount: 1000, files },
         scope,
         now,

@@ -4,11 +4,12 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { checkInSelfAs } from "@/modules/participation";
 import { occasion } from "@/modules/participation/schema";
+import type { MembershipStatus } from "@/modules/people";
 import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import { formatDate, formatTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { currentTermCode, seedMembership, seedOccasion, seedPerson, seedTerm } from "../factories";
+import { seedMembership, seedOccasion, seedPerson, seedTerm } from "../factories";
 import { memberActor } from "../factories/actor";
 import { elements } from "../helpers/react-tree";
 import { session } from "../helpers/session";
@@ -19,8 +20,6 @@ import { db, truncateAll } from "./db";
 // que la persona toque nada. Esta matriz fija, por cada motivo de rechazo y por el caso que pasa,
 // las dos respuestas juntas. La pantalla se monta entera contra Postgres; solo se reemplaza quién
 // tiene la sesión.
-
-type Status = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
 
 const { default: CheckInPage } = await import("@/app/a/[publicId]/page");
 
@@ -44,7 +43,7 @@ const HOUR = 3_600_000;
 
 interface Case {
   /** Quién abre el QR: su membresía (o ninguna) y si entró a la OE en el término de la ocasión. */
-  who: { status: Status | null; isNew: boolean };
+  who: { status: MembershipStatus | null; isNew: boolean };
   occasion: {
     status?: "DRAFT" | "OPEN" | "CLOSED" | "CANCELLED";
     termClosed?: boolean;
@@ -72,8 +71,8 @@ const notOpenUntil = (opensAt: Date) =>
 const form = () => FORM;
 const notActive = () => t("T-3269");
 
-async function seedCase(item: Case) {
-  const termId = await seedTerm(currentTermCode());
+async function seedCase(item: Pick<Case, "who" | "occasion">) {
+  const termId = await seedTerm();
   const previousTermId = await seedTerm("2019-1");
   // Quien salió queda como lo deja la baja de hoy: exalumno y con el término vigente de último
   // semestre, también cuando entró en uno anterior.
@@ -90,18 +89,19 @@ async function seedCase(item: Case) {
     );
   }
   const now = Date.now();
-  const window =
-    item.occasion.window === "sin abrir"
-      ? { checkInOpensAt: new Date(now + HOUR), checkInClosesAt: new Date(now + 2 * HOUR) }
-      : item.occasion.window === "cerrada"
-        ? { checkInOpensAt: new Date(now - 2 * HOUR), checkInClosesAt: new Date(now - HOUR) }
-        : {};
+  const windows = {
+    "sin abrir": {
+      checkInOpensAt: new Date(now + HOUR),
+      checkInClosesAt: new Date(now + 2 * HOUR),
+    },
+    cerrada: { checkInOpensAt: new Date(now - 2 * HOUR), checkInClosesAt: new Date(now - HOUR) },
+  };
   const seeded = await seedOccasion(termId, {
     status: item.occasion.status ?? "OPEN",
     newMembersOnly: item.occasion.newMembersOnly ?? false,
     requireRotatingCode: item.occasion.codeRequired ?? false,
     rotatingSecret: item.occasion.codeRequired ? "secreto-de-prueba" : null,
-    ...window,
+    ...(item.occasion.window ? windows[item.occasion.window] : {}),
   });
   if (item.occasion.termClosed) {
     await db().update(term).set({ pointsClosedAt: new Date() }).where(eq(term.id, termId));
@@ -289,7 +289,7 @@ describe("registro propio: lo que responde el comando y lo que muestra la pantal
   });
 
   it("un enlace que no es de ninguna ocasión responde lo mismo en los dos lados", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const personId = await seedPerson("quien.registra@eafit.edu.co");
     await seedMembership(personId, termId);
     session.actor = memberActor(personId);
@@ -302,12 +302,7 @@ describe("registro propio: lo que responde el comando y lo que muestra la pantal
   });
 
   it("quien ya se registró lo sabe aunque la ocasión haya cerrado después", async () => {
-    const { personId, row } = await seedCase({
-      who: active,
-      occasion: {},
-      command: "ok",
-      screen: form,
-    });
+    const { personId, row } = await seedCase({ who: active, occasion: {} });
     expect((await checkInSelfAs({ personId, ip: null }, { publicId: row.publicId })).ok).toBe(true);
     await db().update(occasion).set({ status: "CLOSED" }).where(eq(occasion.id, row.id));
 
@@ -317,12 +312,7 @@ describe("registro propio: lo que responde el comando y lo que muestra la pantal
   });
 
   it("el `r=inactivo` de la dirección sigue eligiendo su texto (ADR-120 regla 6)", async () => {
-    const { row } = await seedCase({
-      who: active,
-      occasion: {},
-      command: "ok",
-      screen: form,
-    });
+    const { row } = await seedCase({ who: active, occasion: {} });
 
     expect(await shown(row.publicId, { r: "inactivo" })).toBe(notActive());
   });

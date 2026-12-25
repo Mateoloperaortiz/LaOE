@@ -27,7 +27,7 @@ export async function uploadCover(page: Page, name: string): Promise<string> {
     fields: Record<string, string>;
   };
   const stored = await page.request.post(prepared.url, {
-    multipart: { ...prepared.fields, file: { name: name, mimeType: "image/png", buffer } },
+    multipart: { ...prepared.fields, file: { name, mimeType: "image/png", buffer } },
   });
   if (!stored.ok()) {
     throw new Error(`bucket ${stored.status()}: ${await stored.text()}`);

@@ -6,7 +6,7 @@ import { lockPersonAnonymization } from "@/modules/people";
 import { drainOutbox } from "./outbox";
 
 /** Un PNG de ruido sin comprimir: pesa lo que mide, así pasa el mínimo de bytes de un medio. */
-export async function noisePng(width: number, height: number): Promise<Buffer> {
+export function noisePng(width: number, height: number): Promise<Buffer> {
   return sharp(randomBytes(width * height * 3), { raw: { width, height, channels: 3 } })
     .png({ compressionLevel: 0 })
     .toBuffer();

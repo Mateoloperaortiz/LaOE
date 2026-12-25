@@ -16,10 +16,10 @@ import {
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { captureLogs, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
-import { outboxRows } from "../helpers/records";
+import { outboxRows, requestedNotices } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Un aviso puede traer su vencimiento y, vencido, no se entrega (ADR-122; DT-216, inciso c). El
+// Un aviso puede traer su vencimiento y, vencido, no se entrega (ADR-122). El
 // reloj es el del poller: `drainOutbox` lo adelanta con `now` y nada espera de verdad. La fecha del
 // proceso queda quieta en el tick para que lo encolado nazca ahí y no a la hora en que corre la
 // prueba.
@@ -45,18 +45,25 @@ async function subscribed(email: string): Promise<string> {
   return personId;
 }
 
+/** Una ocasión que empieza a esa hora, con el registro abierto desde media hora antes. */
+function startingAt(startsAt: Date) {
+  return {
+    startsAt,
+    checkInOpensAt: new Date(startsAt.getTime() - 30 * MINUTE),
+    checkInClosesAt: new Date(startsAt.getTime() + 3 * HOUR),
+  };
+}
+
 /** El recordatorio «hoy» de una actividad de las 18:00, ya en la cola desde el tick de las 07:00. */
 async function reminderQueued() {
   const termId = await seedTerm();
   const personId = await subscribed("ana@eafit.edu.co");
   const occasion = await seedOccasion(termId, {
     title: "Taller de marca",
-    startsAt: STARTS_AT,
-    checkInOpensAt: new Date(STARTS_AT.getTime() - 30 * MINUTE),
-    checkInClosesAt: new Date(STARTS_AT.getTime() + 3 * HOUR),
+    ...startingAt(STARTS_AT),
   });
   expect(await runReminders(MORNING_TICK)).toEqual({ due: 1, enqueued: 1 });
-  return { termId, personId, occasion };
+  return { personId, occasion };
 }
 
 function notice(personId: string, dedupeKey: string, expiresAt?: string) {
@@ -69,10 +76,6 @@ function notice(personId: string, dedupeKey: string, expiresAt?: string) {
     dedupeKey,
     ...(expiresAt === undefined ? {} : { expiresAt }),
   };
-}
-
-function notificationRows() {
-  return outboxRows(notificationRequested.type);
 }
 
 describe("el vencimiento de un aviso", () => {
@@ -114,7 +117,7 @@ describe("el vencimiento de un aviso", () => {
     expect(trace.join("\n")).not.toContain(personId);
     expect(trace.join("\n")).not.toContain(occasion.id);
     // Descartado no es fallido: el evento queda procesado y no vuelve.
-    const [row, ...rest] = await notificationRows();
+    const [row, ...rest] = await outboxRows(notificationRequested.type);
     expect(rest).toEqual([]);
     expect(row).toMatchObject({ lastError: null, deadLetterAt: null });
     expect(row?.processedAt).not.toBeNull();
@@ -201,30 +204,22 @@ describe("el vencimiento de un aviso", () => {
     const committeeId = await seedCommittee("c10-pixel", "Pixel");
     const personId = await subscribed("ana@eafit.edu.co");
     await seedCommitteeMembership(personId, committeeId, termId);
-    const at = (iso: string) => {
-      const startsAt = new Date(iso);
-      return {
-        startsAt,
-        checkInOpensAt: new Date(startsAt.getTime() - 30 * MINUTE),
-        checkInClosesAt: new Date(startsAt.getTime() + 3 * HOUR),
-      };
-    };
     // Hoy a las 18:00; mañana a las 10:00 y a las 17:00; y hoy a las 20:30, dos horas y media después
     // del tick de la víspera.
-    const today = await seedOccasion(termId, at(STARTS_AT.toISOString()));
+    const today = await seedOccasion(termId, startingAt(STARTS_AT));
     const meeting = await seedOccasion(termId, {
-      ...at("2026-09-15T15:00:00Z"),
+      ...startingAt(new Date("2026-09-15T15:00:00Z")),
       category: "COMMITTEE_MEETING",
       committeeId,
     });
     const assemblyTomorrow = await seedOccasion(termId, {
-      ...at("2026-09-15T22:00:00Z"),
+      ...startingAt(new Date("2026-09-15T22:00:00Z")),
       kind: "ASSEMBLY",
       assemblyKind: "ORDINARY",
       points: 0,
     });
     const assemblySoon = await seedOccasion(termId, {
-      ...at("2026-09-15T01:30:00Z"),
+      ...startingAt(new Date("2026-09-15T01:30:00Z")),
       kind: "ASSEMBLY",
       assemblyKind: "ORDINARY",
       points: 0,
@@ -234,10 +229,7 @@ describe("el vencimiento de un aviso", () => {
     expect(await runReminders(EVE_TICK)).toEqual({ due: 3, enqueued: 3 });
 
     const expiry = Object.fromEntries(
-      (await notificationRows()).map((row) => {
-        const payload = row.payload as { dedupeKey: string; expiresAt?: string };
-        return [payload.dedupeKey, payload.expiresAt];
-      }),
+      (await requestedNotices()).map((requested) => [requested.dedupeKey, requested.expiresAt]),
     );
     expect(expiry).toEqual({
       [`reminder:TODAY:${today.id}`]: "2026-09-14T23:00:00.000Z",
@@ -255,9 +247,7 @@ describe("el vencimiento de un aviso", () => {
     const personId = await subscribed("ana@eafit.edu.co");
     const occasion = await seedOccasion(termId, {
       title: "Taller de marca",
-      startsAt: STARTS_AT,
-      checkInOpensAt: new Date(STARTS_AT.getTime() - 30 * MINUTE),
-      checkInClosesAt: new Date(STARTS_AT.getTime() + 3 * HOUR),
+      ...startingAt(STARTS_AT),
     });
     // El proceso va una hora antes del tick de las 07:00: con su hora no hay nada que recordar.
     vi.setSystemTime(new Date(MORNING_TICK.getTime() - HOUR));

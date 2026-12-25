@@ -73,14 +73,14 @@ describe("organizaciones", () => {
     await expect(
       addContactAs(admin, organizationId, { personId: external, isPrimary: false }),
     ).rejects.toThrow(t("T-957"));
-    let contacts = await listContacts(organizationId);
+    const contacts = await listContacts(organizationId);
     expect(contacts.map((item) => [item.personId, item.isPrimary])).toEqual([
       [external, true],
       [first.personId, false],
     ]);
     await setPrimaryContactAs(admin, organizationId, first.personId);
-    contacts = await listContacts(organizationId);
-    expect(contacts.find((item) => item.isPrimary)?.personId).toBe(first.personId);
+    const updated = await listContacts(organizationId);
+    expect(updated.find((item) => item.isPrimary)?.personId).toBe(first.personId);
     expect((await listOrganizationsOfPerson(first.personId))[0]).toMatchObject({
       name: "Bancolombia",
       isPrimary: true,
@@ -92,8 +92,8 @@ describe("organizaciones", () => {
 
   it("guarda notas y tareas sobre la organización y etiquetas", async () => {
     const organizationId = await seedOrganization("Postobón");
-    const admin2 = await seedMember("admin@eafit.edu.co");
-    const actor = { personId: admin2, ip: null };
+    const adminId = await seedMember("admin@eafit.edu.co");
+    const actor = { personId: adminId, ip: null };
     await addOrganizationNoteAs(actor, organizationId, "Reunión el martes con la gerencia.");
     const timeline = await listOrganizationInteractions(organizationId);
     expect(timeline).toHaveLength(1);
@@ -104,8 +104,8 @@ describe("organizaciones", () => {
     await createTaskAs(actor, { title: "Enviar propuesta", kind: "GENERAL", organizationId });
     const tasks = await listTasks({ q: "", organizationId, page: 1, pageSize: 10 });
     expect(tasks.rows[0]).toMatchObject({ organizationId, organizationName: "Postobón" });
-    const a = await seedTag("Patrocinador");
-    await setOrganizationTagsAs(actor, organizationId, [a]);
+    const tagId = await seedTag("Patrocinador");
+    await setOrganizationTagsAs(actor, organizationId, [tagId]);
     expect((await getOrganization(organizationId))?.tagNames).toEqual(["Patrocinador"]);
     await setOrganizationTagsAs(actor, organizationId, []);
     expect((await getOrganization(organizationId))?.tagNames).toEqual([]);

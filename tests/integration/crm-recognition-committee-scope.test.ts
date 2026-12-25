@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { type Actor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { listCommitteeAnnouncements } from "@/modules/content";
 import { grantRecognitionAs } from "@/modules/crm";
 import { recognition } from "@/modules/crm/schema";
@@ -16,9 +16,9 @@ import {
 import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (c), ADR-122: un reconocimiento que llega con comité es de alguien que está vivo en
-// ese comité en ese término. Antes lo comprobaba solo la pantalla del líder; un llamador nuevo con
-// el comité A y una persona del comité B publicaba un anuncio con su nombre en la cartelera de A.
+// Un reconocimiento que llega con comité es de alguien que está vivo en ese comité en ese término
+// (ADR-122). Lo comprueba el comando y no solo la pantalla del líder: si no, quien lo llame con el
+// comité A y una persona del B publica un anuncio con su nombre en la cartelera de A.
 
 const leader = { personId: null, ip: null };
 
@@ -37,8 +37,8 @@ async function memberWithConsent(email: string): Promise<string> {
 }
 
 /** A3 pide el destacado de agosto para esa persona. */
-function memberOfMonth(actor: Actor, f: Awaited<ReturnType<typeof setup>>, personId: string) {
-  return grantRecognitionAs(actor, {
+function memberOfMonth(f: Awaited<ReturnType<typeof setup>>, personId: string) {
+  return grantRecognitionAs(leader, {
     personId,
     kind: "MEMBER_OF_MONTH",
     committeeId: f.a3,
@@ -74,7 +74,7 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     await seedCommitteeMembership(outsider, f.pixel, f.termId);
     const before = await written();
 
-    await expect(memberOfMonth(leader, f, outsider)).rejects.toThrow(t("T-032"));
+    await expect(memberOfMonth(f, outsider)).rejects.toThrow(t("T-032"));
 
     expect(await listCommitteeAnnouncements(f.a3)).toEqual([]);
     expect(await written()).toEqual(before);
@@ -89,7 +89,7 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     await onProbationIn(outsider, f.pixel, f.termId);
     const before = await written();
 
-    await expect(memberOfMonth(leader, f, outsider)).rejects.toThrow(t("T-032"));
+    await expect(memberOfMonth(f, outsider)).rejects.toThrow(t("T-032"));
 
     expect(await written()).toEqual(before);
   });
@@ -100,7 +100,7 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     await seedCommitteeMembership(member, f.a3, f.termId);
     await onProbationIn(member, f.a3, f.termId);
 
-    await expect(memberOfMonth(leader, f, member)).rejects.toThrow(t("T-2331"));
+    await expect(memberOfMonth(f, member)).rejects.toThrow(t("T-2331"));
   });
 
   it("con alguien que está vivo en el comité, el destacado se publica en su cartelera", async () => {
@@ -108,7 +108,7 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     const member = await memberWithConsent("miembro.comite@eafit.edu.co");
     await seedCommitteeMembership(member, f.a3, f.termId);
 
-    const granted = await memberOfMonth(leader, f, member);
+    const granted = await memberOfMonth(f, member);
 
     expect(granted.published).toBe(true);
     expect(await listCommitteeAnnouncements(f.a3)).toHaveLength(1);

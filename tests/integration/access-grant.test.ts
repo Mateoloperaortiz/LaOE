@@ -20,7 +20,7 @@ import {
   endMembershipAs,
 } from "@/modules/people";
 import { endMembership } from "@/modules/people/domain/membership";
-import { membership, person } from "@/modules/people/schema";
+import { membership } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -48,6 +48,10 @@ const PASSWORD = "trapecio verde 41";
 /** El nombre sale en el enlace y en su auditoría. */
 const seedMember = (email: string, status?: "ACTIVE" | "INACTIVE") =>
   seedAccount(email, status, "Camila");
+
+/** `issuerId` le emite un enlace a `recipientId`. */
+const issue = (issuerId: string, recipientId: string, kind: "ACTIVATION" | "RECOVERY") =>
+  issueAccessGrantAs({ personId: issuerId, ip: null }, { personId: recipientId, kind });
 
 const DEPARTURE = {
   endReason: "RESIGNATION",
@@ -100,10 +104,7 @@ async function putOnLeave(personId: string): Promise<void> {
 
 /** El comando rechazó por la regla de privilegio y no dejó enlace, auditoría ni evento. */
 async function expectNoPrivilegeGain(issuerId: string, recipientId: string): Promise<void> {
-  const attempt = issueAccessGrantAs(
-    { personId: issuerId, ip: null },
-    { personId: recipientId, kind: "RECOVERY" },
-  );
+  const attempt = issue(issuerId, recipientId, "RECOVERY");
   await expect(attempt).rejects.toBeInstanceOf(DomainError);
   await expect(attempt).rejects.toThrow(t("T-3206"));
   expect(await db().select().from(accessGrant)).toHaveLength(0);
@@ -119,14 +120,8 @@ describe("enlace de acceso", () => {
     const issuer = await seedMember("junta@eafit.edu.co");
     const recipient = await seedMember("destino@eafit.edu.co");
 
-    const first = await issueAccessGrantAs(
-      { personId: issuer, ip: null },
-      { personId: recipient, kind: "ACTIVATION" },
-    );
-    const second = await issueAccessGrantAs(
-      { personId: issuer, ip: null },
-      { personId: recipient, kind: "RECOVERY" },
-    );
+    const first = await issue(issuer, recipient, "ACTIVATION");
+    const second = await issue(issuer, recipient, "RECOVERY");
 
     expect(await resolveAccessGrant(first.token)).toBeNull();
     expect(await resolveAccessGrant(second.token)).toMatchObject({
@@ -141,10 +136,7 @@ describe("enlace de acceso", () => {
     const issuer = await seedMember("junta@eafit.edu.co");
     const recipient = await seedMember("destino@eafit.edu.co");
 
-    const { token } = await issueAccessGrantAs(
-      { personId: issuer, ip: null },
-      { personId: recipient, kind: "ACTIVATION" },
-    );
+    const { token } = await issue(issuer, recipient, "ACTIVATION");
 
     const rows = await db().select().from(accessGrant);
     expect(rows).toHaveLength(1);
@@ -156,12 +148,8 @@ describe("enlace de acceso", () => {
     const issuer = await seedMember("junta@eafit.edu.co");
     const retired = await seedMember("retirada@eafit.edu.co", "INACTIVE");
 
-    await expect(
-      issueAccessGrantAs({ personId: issuer, ip: null }, { personId: issuer, kind: "RECOVERY" }),
-    ).rejects.toThrow();
-    await expect(
-      issueAccessGrantAs({ personId: issuer, ip: null }, { personId: retired, kind: "ACTIVATION" }),
-    ).rejects.toThrow();
+    await expect(issue(issuer, issuer, "RECOVERY")).rejects.toThrow();
+    await expect(issue(issuer, retired, "ACTIVATION")).rejects.toThrow();
     expect(await db().select().from(accessGrant)).toHaveLength(0);
   });
 
@@ -175,10 +163,7 @@ describe("enlace de acceso", () => {
       userAgent: "viejo",
       ip: null,
     });
-    const { token } = await issueAccessGrantAs(
-      { personId: issuer, ip: null },
-      { personId: recipient, kind: "RECOVERY" },
-    );
+    const { token } = await issue(issuer, recipient, "RECOVERY");
 
     const result = await consumeAccessGrant({
       token,
@@ -189,7 +174,7 @@ describe("enlace de acceso", () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    // La regresión que motivó la corrección de la regla 5: la sesión nueva tiene que resolver.
+    // Cerrar las sesiones viejas no puede llevarse la que nace en el mismo instante.
     expect((await resolveActor(result.token))?.personId).toBe(recipient);
     expect(await resolveActor(old.token)).toBeNull();
     const sessions = await db().select().from(session).where(eq(session.personId, recipient));
@@ -204,15 +189,8 @@ describe("enlace de acceso", () => {
 
   it("la contraseña nueva sirve para entrar por el ingreso normal", async () => {
     const issuer = await seedMember("junta@eafit.edu.co");
-    await seedMember("destino@eafit.edu.co");
-    const [recipient] = await db()
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, "destino@eafit.edu.co"));
-    const { token } = await issueAccessGrantAs(
-      { personId: issuer, ip: null },
-      { personId: recipient?.id ?? "", kind: "ACTIVATION" },
-    );
+    const recipient = await seedMember("destino@eafit.edu.co");
+    const { token } = await issue(issuer, recipient, "ACTIVATION");
     await consumeAccessGrant({ token, password: PASSWORD, ip: null, userAgent: null });
 
     const signIn = await signInWithPassword({
@@ -229,10 +207,7 @@ describe("enlace de acceso", () => {
   it("sirve una sola vez", async () => {
     const issuer = await seedMember("junta@eafit.edu.co");
     const recipient = await seedMember("destino@eafit.edu.co");
-    const { token } = await issueAccessGrantAs(
-      { personId: issuer, ip: null },
-      { personId: recipient, kind: "ACTIVATION" },
-    );
+    const { token } = await issue(issuer, recipient, "ACTIVATION");
     await consumeAccessGrant({ token, password: PASSWORD, ip: null, userAgent: null });
 
     const again = await consumeAccessGrant({
@@ -250,10 +225,7 @@ describe("enlace de acceso", () => {
   it("una contraseña que no pasa las reglas deja el enlace vivo", async () => {
     const issuer = await seedMember("junta@eafit.edu.co");
     const recipient = await seedMember("destino@eafit.edu.co");
-    const { token } = await issueAccessGrantAs(
-      { personId: issuer, ip: null },
-      { personId: recipient, kind: "ACTIVATION" },
-    );
+    const { token } = await issue(issuer, recipient, "ACTIVATION");
 
     expect(
       await consumeAccessGrant({ token, password: "corta", ip: null, userAgent: null }),
@@ -273,10 +245,7 @@ describe("enlace de acceso", () => {
   it("un enlace vencido, desconocido o de persona retirada no resuelve", async () => {
     const issuer = await seedMember("junta@eafit.edu.co");
     const recipient = await seedMember("destino@eafit.edu.co");
-    const { token } = await issueAccessGrantAs(
-      { personId: issuer, ip: null },
-      { personId: recipient, kind: "ACTIVATION" },
-    );
+    const { token } = await issue(issuer, recipient, "ACTIVATION");
 
     const inTwoHours = new Date(Date.now() + 2 * 60 * 60_000);
     expect(await resolveAccessGrant(token, inTwoHours)).toBeNull();
@@ -296,10 +265,7 @@ describe("enlace de acceso", () => {
     const issuer = await seedMember("junta@eafit.edu.co");
     const recipient = await seedMember("destino@eafit.edu.co");
     await seedCredential(recipient, "la vieja larga");
-    const { token } = await issueAccessGrantAs(
-      { personId: issuer, ip: null },
-      { personId: recipient, kind: "RECOVERY" },
-    );
+    const { token } = await issue(issuer, recipient, "RECOVERY");
 
     await consumeAccessGrant({ token, password: PASSWORD, ip: null, userAgent: null });
 
@@ -329,7 +295,7 @@ describe("enlace de acceso", () => {
     });
 
     // Basta un permiso de más: que quien emite cubra alguno de los del destinatario no alcanza, los
-    // tiene que cubrir todos. Una persona de la junta que además es ADMIN es el caso de DT-055.
+    // tiene que cubrir todos.
     it("la junta no emite para quien además de ser de la junta es ADMIN", async () => {
       const board = await seedMemberWith("junta@eafit.edu.co", "BOARD");
       const boardAndAdmin = await seedMemberWith("admin@eafit.edu.co", "BOARD", "ADMIN");
@@ -365,10 +331,7 @@ describe("enlace de acceso", () => {
       const leader = await seedMemberWith("lider@eafit.edu.co", { leaderOf: gemis });
 
       for (const recipient of [member, colleague, leader]) {
-        const { token } = await issueAccessGrantAs(
-          { personId: board, ip: null },
-          { personId: recipient, kind: "RECOVERY" },
-        );
+        const { token } = await issue(board, recipient, "RECOVERY");
         expect(await resolveAccessGrant(token)).toMatchObject({ personId: recipient });
       }
     });
@@ -380,15 +343,10 @@ describe("enlace de acceso", () => {
         leaderOf: gemis,
       });
 
-      const { token } = await issueAccessGrantAs(
-        { personId: admin, ip: null },
-        { personId: other, kind: "RECOVERY" },
-      );
+      const { token } = await issue(admin, other, "RECOVERY");
 
       expect(await resolveAccessGrant(token)).toMatchObject({ personId: other });
-      await expect(
-        issueAccessGrantAs({ personId: admin, ip: null }, { personId: admin, kind: "RECOVERY" }),
-      ).rejects.toThrow(t("T-2126"));
+      await expect(issue(admin, admin, "RECOVERY")).rejects.toThrow(t("T-2126"));
     });
 
     it("los permisos de quien emite no cuentan mientras está en licencia", async () => {
@@ -407,7 +365,7 @@ describe("enlace de acceso", () => {
       await expectNoPrivilegeGain(board, adminOnLeave);
     });
 
-    // DT-292, ADR-120: el estado de quien emite se lee con el candado de su ciclo de membresía
+    // ADR-120: el estado de quien emite se lee con el candado de su ciclo de membresía
     // tomado. Leído por otra conexión, la licencia que todavía no confirma no se ve y el enlace
     // nace con los permisos de alguien que ya no los opera.
     describe("mientras cambia el estado de quien emite", () => {
@@ -431,10 +389,7 @@ describe("enlace de acceso", () => {
 
         const held = await leavingOnHold(board);
         const { during, after } = await heldThenSettled(held, () =>
-          issueAccessGrantAs(
-            { personId: board, ip: null },
-            { personId: colleague, kind: "RECOVERY" },
-          ),
+          issue(board, colleague, "RECOVERY"),
         );
 
         expect(during).toBe("hizo cola");
@@ -466,10 +421,7 @@ describe("enlace de acceso", () => {
           done: leave.catch(() => undefined),
         };
         const { during, after } = await heldThenSettled(held, () =>
-          issueAccessGrantAs(
-            { personId: board, ip: null },
-            { personId: colleague, kind: "RECOVERY" },
-          ),
+          issue(board, colleague, "RECOVERY"),
         );
 
         expect(during).toBe("hizo cola");
@@ -483,10 +435,7 @@ describe("enlace de acceso", () => {
 
         const held = await leavingOnHold(board);
         try {
-          await issueAccessGrantAs(
-            { personId: board, ip: null },
-            { personId: member, kind: "RECOVERY" },
-          );
+          await issue(board, member, "RECOVERY");
         } finally {
           held.release();
           await held.done;
@@ -505,10 +454,7 @@ describe("enlace de acceso", () => {
     it("el enlace que la junta emitió antes de la concesión ya no abre ni fija contraseña", async () => {
       const board = await seedMemberWith("junta@eafit.edu.co", "BOARD");
       const recipient = await seedMember(RECIPIENT);
-      const { token } = await issueAccessGrantAs(
-        { personId: board, ip: null },
-        { personId: recipient, kind: "RECOVERY" },
-      );
+      const { token } = await issue(board, recipient, "RECOVERY");
       expect(await resolveAccessGrant(token)).toMatchObject({ personId: recipient });
 
       await grantPermissionAs(SYSTEM_ACTOR, { email: RECIPIENT, code: "ADMIN" });
@@ -525,10 +471,7 @@ describe("enlace de acceso", () => {
       const board = await seedMemberWith("junta@eafit.edu.co", "BOARD");
       const recipient = await seedMember(RECIPIENT);
       const other = await seedMember("otra@eafit.edu.co");
-      const foreign = await issueAccessGrantAs(
-        { personId: board, ip: null },
-        { personId: other, kind: "ACTIVATION" },
-      );
+      const foreign = await issue(board, other, "ACTIVATION");
 
       await grantPermissionAs(SYSTEM_ACTOR, { email: RECIPIENT, code: "BOARD" });
 
@@ -539,10 +482,7 @@ describe("enlace de acceso", () => {
     it("una concesión que no entra, porque ya tenía ese permiso, deja el enlace como estaba", async () => {
       const admin = await seedMemberWith("admin@eafit.edu.co", "ADMIN");
       const recipient = await seedMemberWith(RECIPIENT, "BOARD");
-      const { token } = await issueAccessGrantAs(
-        { personId: admin, ip: null },
-        { personId: recipient, kind: "RECOVERY" },
-      );
+      const { token } = await issue(admin, recipient, "RECOVERY");
 
       await expect(
         grantPermissionAs(SYSTEM_ACTOR, { email: RECIPIENT, code: "BOARD" }),
@@ -561,10 +501,7 @@ describe("enlace de acceso", () => {
         grantPermission(ctx, { email: RECIPIENT, code: "ADMIN" }),
       );
       const { during, after } = await heldThenSettled(held, () =>
-        issueAccessGrantAs(
-          { personId: board, ip: null },
-          { personId: recipient, kind: "RECOVERY" },
-        ),
+        issue(board, recipient, "RECOVERY"),
       );
 
       expect(during).toBe("hizo cola");
@@ -597,28 +534,6 @@ describe("enlace de acceso", () => {
   // dos comandos escrito y sin confirmar.
   describe("mientras dan de baja al destinatario o le revocan un permiso a quien emite", () => {
     const RECIPIENT = "destino.carrera@eafit.edu.co";
-    async function statusOf(personId: string) {
-      const [row] = await db()
-        .select({ status: membership.status })
-        .from(membership)
-        .where(eq(membership.personId, personId));
-      return row?.status;
-    }
-
-    /** La emisión de la junta para esa persona: «emitió» o el error con que se rechazó. */
-    function issuing(issuerId: string, recipientId: string) {
-      const answer: { value: unknown } = { value: null };
-      const run = async () => {
-        answer.value = await issueAccessGrantAs(
-          { personId: issuerId, ip: null },
-          { personId: recipientId, kind: "RECOVERY" },
-        ).then(
-          () => "emitió",
-          (error: unknown) => error,
-        );
-      };
-      return { answer, run };
-    }
 
     it("la emisión que llega mientras dan de baja al destinatario espera, y se rechaza con la baja ya puesta", async () => {
       const board = await seedMemberWith("junta@eafit.edu.co", "BOARD");
@@ -626,13 +541,14 @@ describe("enlace de acceso", () => {
       const held = await holdCommand(SYSTEM_ACTOR, (ctx) =>
         endMembership(ctx, recipient, DEPARTURE),
       );
-      const issuance = issuing(board, recipient);
 
-      const how = await whileHeld(held, issuance.run);
+      const { during, after } = await heldThenSettled(held, () =>
+        issue(board, recipient, "RECOVERY"),
+      );
 
-      expect(issuance.answer.value).toEqual(new DomainError(t("T-2127")));
+      expect(after).toEqual({ status: "rejected", reason: new DomainError(t("T-2127")) });
       expect(await linksOf(recipient)).toBe(0);
-      expect(how).toBe("hizo cola");
+      expect(during).toBe("hizo cola");
     });
 
     it("la baja que llega mientras se emite espera, y lo que depura borra el enlace recién emitido", async () => {
@@ -647,7 +563,11 @@ describe("enlace de acceso", () => {
         await drainOutbox();
       });
 
-      expect(await statusOf(recipient)).toBe("INACTIVE");
+      const [departed] = await db()
+        .select({ status: membership.status })
+        .from(membership)
+        .where(eq(membership.personId, recipient));
+      expect(departed?.status).toBe("INACTIVE");
       expect(await linksOf(recipient)).toBe(0);
       expect(how).toBe("hizo cola");
     });
@@ -657,13 +577,14 @@ describe("enlace de acceso", () => {
       const colleague = await seedMemberWith("colega@eafit.edu.co", "BOARD");
       const permissionId = await permissionOf(board);
       const held = await holdCommand(SYSTEM_ACTOR, (ctx) => revokePermission(ctx, permissionId));
-      const issuance = issuing(board, colleague);
 
-      const how = await whileHeld(held, issuance.run);
+      const { during, after } = await heldThenSettled(held, () =>
+        issue(board, colleague, "RECOVERY"),
+      );
 
-      expect(issuance.answer.value).toEqual(new DomainError(t("T-3206")));
+      expect(after).toEqual({ status: "rejected", reason: new DomainError(t("T-3206")) });
       expect(await linksOf(colleague)).toBe(0);
-      expect(how).toBe("hizo cola");
+      expect(during).toBe("hizo cola");
     });
 
     it("la revocación que llega mientras quien pierde el permiso emite espera, y el enlace que ya había emitido sigue (decisión abierta 68)", async () => {
@@ -683,7 +604,6 @@ describe("enlace de acceso", () => {
         [],
       );
       // Es lo que queda si la revocación llega un instante después de emitir: no borra lo emitido.
-      // Si debe borrarlo es la decisión abierta 68; acá se conserva la conducta de hoy.
       expect(await linksOf(colleague)).toBe(1);
     });
 
@@ -693,22 +613,16 @@ describe("enlace de acceso", () => {
       for (let round = 0; round < 10; round += 1) {
         await warmPool();
         const [a, b] = await Promise.allSettled([
-          issueAccessGrantAs(
-            { personId: board, ip: null },
-            { personId: colleague, kind: "RECOVERY" },
-          ),
-          issueAccessGrantAs(
-            { personId: colleague, ip: null },
-            { personId: board, kind: "RECOVERY" },
-          ),
+          issue(board, colleague, "RECOVERY"),
+          issue(colleague, board, "RECOVERY"),
         ]);
         expect([a.status, b.status]).toEqual(["fulfilled", "fulfilled"]);
       }
     });
 
     // La importación del roster retiene el consultivo de cada persona de su archivo hasta el final.
-    // Si los tomaba en el orden de las filas, con la de `id` mayor primero, una emisión entre esas
-    // dos personas que cayera en medio tenía el que la importación esperaba, y al revés.
+    // Tomados en el orden de las filas, con la de `id` mayor primero, una emisión entre esas dos
+    // personas que cayera en medio tendría el que la importación espera, y al revés.
     it("la emisión entre dos personas del archivo que cae en medio de una importación del roster termina, y la importación también", async () => {
       const admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
       const emails = new Map([
@@ -731,7 +645,7 @@ describe("enlace de acceso", () => {
       const results = await firstThenSecond(
         await holdPerson(high),
         () => applyRosterImportAs(admin, jobId),
-        () => issueAccessGrantAs({ personId: low, ip: null }, { personId: high, kind: "RECOVERY" }),
+        () => issue(low, high, "RECOVERY"),
       );
 
       expect(results.map(outcome)).toEqual(["ok", "ok"]);
@@ -787,16 +701,13 @@ describe("enlace de acceso", () => {
       const first = await permissionOf(one);
       const second = await permissionOf(two);
       const held = await holdCommand(SYSTEM_ACTOR, (ctx) => revokePermission(ctx, first));
-      const answer: { error: unknown } = { error: null };
 
-      const how = await whileHeld(held, () =>
-        runCommand(SYSTEM_ACTOR, (ctx) => revokePermission(ctx, second)).catch((error: unknown) => {
-          answer.error = error;
-        }),
+      const { during, after } = await heldThenSettled(held, () =>
+        runCommand(SYSTEM_ACTOR, (ctx) => revokePermission(ctx, second)),
       );
 
-      expect(how).toBe("hizo cola");
-      expect(answer.error).toEqual(new DomainError(t("T-266")));
+      expect(during).toBe("hizo cola");
+      expect(after).toEqual({ status: "rejected", reason: new DomainError(t("T-266")) });
       expect(await admins()).toEqual([{ id: second }]);
     });
 

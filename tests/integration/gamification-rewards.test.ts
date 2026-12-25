@@ -61,6 +61,15 @@ async function reserve(
   );
 }
 
+const grant = (personId: string, rewardId: string) =>
+  runCommand({ personId, ip: null }, (ctx) => grantReward(ctx, rewardId, REASONS));
+
+const release = (personId: string, rewardId: string) =>
+  runCommand({ personId, ip: null }, (ctx) => releaseReward(ctx, rewardId, "Liberación sintética"));
+
+const reverse = (personId: string, rewardId: string) =>
+  runCommand({ personId, ip: null }, (ctx) => reverseReward(ctx, rewardId, "Anulación sintética"));
+
 async function boosterStatus(boosterId: string) {
   const [row] = await db().select().from(boosterItem).where(eq(boosterItem.id, boosterId));
   return row;
@@ -155,7 +164,7 @@ describe("premios de la gamificación", () => {
     });
     expect(held.breakdown.personalConsumed).toBe(true);
     expect((await boosterStatus(boosterId))?.status).toBe("RESERVED");
-    await runCommand({ personId, ip: null }, (ctx) => grantReward(ctx, held.reward.id, REASONS));
+    await grant(personId, held.reward.id);
     const consumed = await boosterStatus(boosterId);
     expect(consumed?.status).toBe("CONSUMED");
     expect(consumed?.consumedRewardId).toBe(held.reward.id);
@@ -186,17 +195,13 @@ describe("premios de la gamificación", () => {
     expect(third.breakdown).toMatchObject({ baseGranted: 0, extraGranted: 0, capped: true });
 
     // Liberar la primera reserva reabre su cupo: la cuarta entra completa.
-    await runCommand({ personId, ip: null }, (ctx) =>
-      releaseReward(ctx, first.reward.id, "Liberación sintética"),
-    );
+    await release(personId, first.reward.id);
     const fourth = await reserve(personId, termId);
     expect(fourth.breakdown.baseGranted).toBe(10);
 
     // Una entrega revertida sigue contando en el día: no queda cupo para una quinta.
-    await runCommand({ personId, ip: null }, (ctx) => grantReward(ctx, second.reward.id, REASONS));
-    await runCommand({ personId, ip: null }, (ctx) =>
-      reverseReward(ctx, second.reward.id, "Anulación sintética"),
-    );
+    await grant(personId, second.reward.id);
+    await reverse(personId, second.reward.id);
     const fifth = await reserve(personId, termId);
     expect(fifth.breakdown).toMatchObject({ baseGranted: 0, extraGranted: 0, capped: true });
   });
@@ -213,9 +218,7 @@ describe("premios de la gamificación", () => {
       personalPercent: 50,
       boosterItemId: boosterId,
     });
-    const released = await runCommand({ personId, ip: null }, (ctx) =>
-      releaseReward(ctx, held.reward.id, "Liberación sintética"),
-    );
+    const released = await release(personId, held.reward.id);
     expect(released.status).toBe("RELEASED");
     const freed = await boosterStatus(boosterId);
     expect(freed).toMatchObject({
@@ -231,11 +234,9 @@ describe("premios de la gamificación", () => {
       personalPercent: 50,
       boosterItemId: validId,
     });
-    await runCommand({ personId, ip: null }, (ctx) => grantReward(ctx, kept.reward.id, REASONS));
+    await grant(personId, kept.reward.id);
     expect(await balanceFor(personId, termId)).toBe(15);
-    const { reversed } = await runCommand({ personId, ip: null }, (ctx) =>
-      reverseReward(ctx, kept.reward.id, "Anulación sintética"),
-    );
+    const { reversed } = await reverse(personId, kept.reward.id);
     expect(reversed).toBe(15);
     const reversals = await db().select().from(pointEntry).where(eq(pointEntry.personId, personId));
     expect(reversals.filter((entry) => entry.kind === "REVERSAL")).toHaveLength(2);
@@ -253,16 +254,12 @@ describe("premios de la gamificación", () => {
       personalPercent: 50,
       boosterItemId: expiredId,
     });
-    await runCommand({ personId: otherId, ip: null }, (ctx) =>
-      grantReward(ctx, doomed.reward.id, REASONS),
-    );
+    await grant(otherId, doomed.reward.id);
     await db()
       .update(boosterItem)
       .set({ expiresAt: new Date(Date.now() - 3_600_000) })
       .where(eq(boosterItem.id, expiredId));
-    await runCommand({ personId: otherId, ip: null }, (ctx) =>
-      reverseReward(ctx, doomed.reward.id, "Anulación sintética"),
-    );
+    await reverse(otherId, doomed.reward.id);
     expect((await boosterStatus(expiredId))?.status).toBe("CONSUMED");
     expect(await balanceFor(otherId, termId)).toBe(0);
   });
@@ -271,22 +268,14 @@ describe("premios de la gamificación", () => {
     const termId = await seedTerm();
     const personId = await seedMember("gamificacion.idempotente@eafit.edu.co");
     const held = await reserve(personId, termId, { base: 10, personalPercent: 0 });
-    const first = await runCommand({ personId, ip: null }, (ctx) =>
-      grantReward(ctx, held.reward.id, REASONS),
-    );
-    const again = await runCommand({ personId, ip: null }, (ctx) =>
-      grantReward(ctx, held.reward.id, REASONS),
-    );
+    const first = await grant(personId, held.reward.id);
+    const again = await grant(personId, held.reward.id);
     expect(again.status).toBe("GRANTED");
     expect(again.decidedAt).toEqual(first.decidedAt);
     expect(await db().select().from(pointEntry)).toHaveLength(1);
 
-    await runCommand({ personId, ip: null }, (ctx) =>
-      reverseReward(ctx, held.reward.id, "Anulación sintética"),
-    );
-    const second = await runCommand({ personId, ip: null }, (ctx) =>
-      reverseReward(ctx, held.reward.id, "Anulación sintética"),
-    );
+    await reverse(personId, held.reward.id);
+    const second = await reverse(personId, held.reward.id);
     expect(second).toEqual({ reversed: 0 });
     const entries = await db().select().from(pointEntry);
     expect(entries.filter((entry) => entry.kind === "REVERSAL")).toHaveLength(1);
@@ -306,9 +295,7 @@ describe("premios de la gamificación", () => {
     await expect(closeTermPointsAs({ personId, ip: null }, termId)).rejects.toThrow(
       t("T-2562", { n: 1, m: 1 }),
     );
-    await runCommand({ personId, ip: null }, (ctx) =>
-      releaseReward(ctx, held.reward.id, "Liberación sintética"),
-    );
+    await release(personId, held.reward.id);
     await expect(closeTermPointsAs({ personId, ip: null }, termId)).rejects.toThrow(
       t("T-2562", { n: 1, m: 0 }),
     );
@@ -343,7 +330,7 @@ describe("premios de la gamificación", () => {
     const termId = await seedTerm();
     const personId = await seedMember("gamificacion.manual@eafit.edu.co");
     const held = await reserve(personId, termId);
-    await runCommand({ personId, ip: null }, (ctx) => grantReward(ctx, held.reward.id, REASONS));
+    await grant(personId, held.reward.id);
     const [entry] = await db()
       .select()
       .from(pointEntry)

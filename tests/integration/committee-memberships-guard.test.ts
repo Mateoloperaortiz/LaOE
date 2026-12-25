@@ -18,7 +18,7 @@ import {
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// Solo quien tiene una membresía vigente cambia de comités (ADR-118; DT-209 b): una baja cierra
+// Solo quien tiene una membresía vigente cambia de comités (ADR-118): una baja cierra
 // pertenencias y cargos, y un editor de comités que quedó abierto no los vuelve a abrir.
 
 const LEAVING = {

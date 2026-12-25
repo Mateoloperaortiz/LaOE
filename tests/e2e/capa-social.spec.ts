@@ -14,13 +14,13 @@ import { memberIds } from "./identities";
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 test.describe.configure({ mode: "serial" });
 
-const [, cell, , saveCommunity] = tList("T-4965");
+const [, showActivity, , saveCommunity] = tList("T-4965");
 const [applaud, toWhom, message] = tList("T-4972");
 const [, claim, claimed] = tList("T-4978");
 
 test("prender la actividad abre la liga, que empieza en Bronce", async ({ page }) => {
   await page.goto("/app/ajustes#notificaciones");
-  await page.getByRole("checkbox", { name: cell, exact: true }).check();
+  await page.getByRole("checkbox", { name: showActivity, exact: true }).check();
   await page.getByRole("button", { name: saveCommunity, exact: true }).click();
   await expect(page.getByText(tList("T-4966")[0], { exact: true })).toBeVisible();
 
@@ -32,9 +32,9 @@ test("prender la actividad abre la liga, que empieza en Bronce", async ({ page }
 test("se aplaude en el muro del comité y un aplauso recibido sale en «Yo»", async ({ page }) => {
   const { termId, memberId } = await memberIds();
   const committeeId = await seedCommittee("e2e-social-muro", "Comité Social E2E");
-  const mate = await seedMember("companera.social@eafit.edu.co");
+  const mateId = await seedMember("companera.social@eafit.edu.co");
   await seedCommitteeMembership(memberId, committeeId, termId);
-  await seedCommitteeMembership(mate, committeeId, termId);
+  await seedCommitteeMembership(mateId, committeeId, termId);
 
   await page.goto("/app/comites/e2e-social-muro/muro");
   await page.getByLabel(toWhom, { exact: true }).selectOption({ index: 0 });
@@ -44,7 +44,7 @@ test("se aplaude en el muro del comité y un aplauso recibido sale en «Yo»", a
   await expectNoViolations(page);
 
   await giveApplauseAs(
-    { personId: mate, ip: null },
+    { personId: mateId, ip: null },
     { toPersonId: memberId, committeeId, message: "Qué berraca la presentación" },
   );
   await page.goto("/app/yo");
@@ -53,7 +53,8 @@ test("se aplaude en el muro del comité y un aplauso recibido sale en «Yo»", a
 
 test("la meta del parche sale en «Hoy» y una recompensa alcanzada se reclama", async ({ page }) => {
   const { termId, memberId } = await memberIds();
-  await runCommand({ personId: memberId, ip: null }, (ctx) =>
+  const actor = { personId: memberId, ip: null };
+  await runCommand(actor, (ctx) =>
     createGoal(ctx, {
       title: "e2e-Social cien asistencias",
       metric: "CHECKINS",
@@ -62,13 +63,15 @@ test("la meta del parche sale en «Hoy» y una recompensa alcanzada se reclama",
       endsOn: "2099-12-31",
     }),
   );
-  await runCommand({ personId: memberId, ip: null }, (ctx) =>
+  await runCommand(actor, (ctx) =>
     createReward(ctx, { termId, points: 1, title: "e2e-Social sticker" }),
   );
-  await adjustPointsAs(
-    { personId: memberId, ip: null },
-    { personId: memberId, termId, points: 1, reason: "E2E capa social" },
-  );
+  await adjustPointsAs(actor, {
+    personId: memberId,
+    termId,
+    points: 1,
+    reason: "E2E capa social",
+  });
 
   await page.goto("/app");
   await expect(page.getByRole("region", { name: tList("T-4975")[0], exact: true })).toContainText(
@@ -78,7 +81,5 @@ test("la meta del parche sale en «Hoy» y una recompensa alcanzada se reclama",
   await page.goto("/app/gh-points");
   const reward = page.locator("#recompensas li").filter({ hasText: "e2e-Social sticker" });
   await reward.getByRole("button", { name: claim, exact: true }).click();
-  await expect(
-    page.locator("#recompensas li").filter({ hasText: "e2e-Social sticker" }),
-  ).toContainText(claimed);
+  await expect(reward).toContainText(claimed);
 });

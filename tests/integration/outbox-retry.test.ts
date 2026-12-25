@@ -6,7 +6,7 @@ import { registerHandler } from "@/jobs/registry";
 import { listOutbox, retryDeadLetterAs } from "@/modules/system";
 import { auditLog } from "@/modules/system/schema";
 import { seedPerson } from "../factories";
-import { type Held, holdTransaction, waitingOn } from "../helpers/locks";
+import { holdTransaction, waitingOn } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -39,7 +39,7 @@ async function seedDeadLetter(dedupeKey?: string): Promise<string> {
   return dead.id;
 }
 
-/** Lo que cada reintento dejó en la auditoría. La auditoría no tiene lectura pública en `system`. */
+/** Lo que cada reintento dejó en la auditoría; la lectura pública de `system` no trae la persona ni la IP. */
 async function retryAudits() {
   return getDb()
     .select({
@@ -51,14 +51,6 @@ async function retryAudits() {
     })
     .from(auditLog)
     .where(eq(auditLog.action, "outbox.retried"));
-}
-
-/**
- * Otra transacción encola el mismo trabajo y todavía no confirma: ocupa la clave, y nadie más ve ese
- * evento hasta que se suelte.
- */
-function holdEnqueue(dedupeKey: string): Promise<Held> {
-  return holdTransaction((tx) => enqueueEvent(tx, { type: FLAKY, payload: {}, dedupeKey }));
 }
 
 describe("reintento de un evento en dead letter", () => {
@@ -100,11 +92,11 @@ describe("reintento de un evento en dead letter", () => {
 
     await retryDeadLetterAs({ personId: admin, ip: "203.0.113.7" }, id);
 
-    // La auditoría no tiene lectura pública en `system`: se mira su tabla.
-    const entries = await getDb()
-      .select({ actorId: auditLog.actorId, ip: auditLog.ip, entityId: auditLog.entityId })
-      .from(auditLog)
-      .where(eq(auditLog.action, "outbox.retried"));
+    const entries = (await retryAudits()).map(({ actorId, ip, entityId }) => ({
+      actorId,
+      ip,
+      entityId,
+    }));
     expect(entries).toEqual([{ actorId: admin, ip: "203.0.113.7", entityId: id }]);
   });
 
@@ -183,7 +175,11 @@ describe("reintento de un evento en dead letter", () => {
   it("si el mismo trabajo se encola mientras corre el reintento, tampoco falla: queda atendido", async () => {
     const admin = await seedPerson("jobs.admin@eafit.edu.co");
     const id = await seedDeadLetter(KEY);
-    const held = await holdEnqueue(KEY);
+    // Otra transacción encola el mismo trabajo y todavía no confirma: ocupa la clave, y nadie más ve
+    // ese evento hasta que se suelte.
+    const held = await holdTransaction((tx) =>
+      enqueueEvent(tx, { type: FLAKY, payload: {}, dedupeKey: KEY }),
+    );
     const retrying = retryDeadLetterAs({ personId: admin, ip: null }, id).then(
       (retried) => ({ retried }),
       (error: unknown) => ({ error }),

@@ -11,7 +11,7 @@ import { membership } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedMember, seedTerm } from "../factories";
-import { firstThenSecond, holdPerson, outcome } from "../helpers/locks";
+import { firstThenSecond, holdPerson, outcome, rejectionsOf } from "../helpers/locks";
 import { truncateAll } from "./db";
 
 // ADR-120, los otros dos caminos del ciclo de membresía: cambiar el estado y reactivar hacen cola
@@ -67,9 +67,9 @@ describe("cambiar el estado o reactivar a quien el roster acaba de dar de baja",
     );
 
     expect(results.map((result) => result.status)).toEqual(["fulfilled", "rejected"]);
-    const [, rejected] = results as [unknown, PromiseRejectedResult];
-    expect(rejected.reason).toBeInstanceOf(DomainError);
-    expect((rejected.reason as Error).message).toBe(t("T-3258"));
+    const [error] = rejectionsOf(results);
+    expect(error).toBeInstanceOf(DomainError);
+    expect(error).toMatchObject({ message: t("T-3258") });
     expect(await statusOf(leaving)).toBe("INACTIVE");
   });
 

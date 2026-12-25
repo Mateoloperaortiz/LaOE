@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { t, tList } from "@/shared/copy";
 import { deferred } from "../helpers/locks";
@@ -16,6 +16,20 @@ const sample = async (name = "e2e-foto-seleccionada.png") => ({
     .toBuffer(),
 });
 
+/** Abre Ajustes y ubica el formulario de la foto, con su campo de archivo y su botón de guardar. */
+async function openPhotoForm(page: Page) {
+  await page.goto("/app/ajustes");
+  const photo = page.locator("form").filter({ has: page.locator('input[type="file"]') });
+  return {
+    photo,
+    picker: photo.locator('input[type="file"]'),
+    save: photo.getByRole("button", { name: t("T-1620"), exact: true }),
+  };
+}
+
+const pickedName = (picker: Locator) =>
+  picker.evaluate((input: HTMLInputElement) => input.files?.[0]?.name);
+
 test("la foto se revisa antes de subir, bloquea dobles envíos y conserva el archivo para reintentar", async ({
   page,
 }) => {
@@ -30,9 +44,7 @@ test("la foto se revisa antes de subir, bloquea dobles envíos y conserva el arc
       body: JSON.stringify({ error: "Fallo temporal de prueba" }),
     });
   });
-  await page.goto("/app/ajustes");
-  const photo = page.locator("form").filter({ has: page.locator('input[type="file"]') });
-  const picker = photo.locator('input[type="file"]');
+  const { photo, picker, save } = await openPhotoForm(page);
   const selected = await sample();
   expect(selected.buffer.byteLength).toBeGreaterThanOrEqual(5 * 1024);
   expect(selected.buffer.byteLength).toBeLessThanOrEqual(5 * 1024 * 1024);
@@ -41,55 +53,52 @@ test("la foto se revisa antes de subir, bloquea dobles envíos y conserva el arc
   await expect(photo.getByText(/e2e-foto-seleccionada\.png · .* KB/)).toBeVisible();
   expect(presigns).toBe(0);
   await photo.getByRole("button", { name: t("T-1623"), exact: true }).click();
-  await expect(photo.getByRole("button", { name: t("T-1620"), exact: true })).toBeDisabled();
+  await expect(save).toBeDisabled();
   await picker.setInputFiles(await sample("e2e-foto-reemplazada.png"));
-  await photo.getByRole("button", { name: t("T-1620"), exact: true }).click();
+  await save.click();
   await expect.poll(() => presigns).toBe(1);
   await expect(picker).toBeDisabled();
   await expect(photo.getByRole("button", { name: t("T-1622"), exact: true })).toBeDisabled();
   await expect(photo.getByRole("button", { name: t("T-1623"), exact: true })).toBeDisabled();
-  await expect(photo.getByRole("button", { name: t("T-1620"), exact: true })).toBeDisabled();
-  await photo.evaluate((form) => (form as HTMLFormElement).requestSubmit());
+  await expect(save).toBeDisabled();
+  await photo.evaluate((form: HTMLFormElement) => form.requestSubmit());
   held.resolve();
   await expect(photo.getByRole("alert")).toHaveText("Fallo temporal de prueba");
   expect(presigns).toBe(1);
   await expect(photo.getByText(/e2e-foto-reemplazada\.png/)).toBeVisible();
-  expect(await picker.evaluate((input) => (input as HTMLInputElement).files?.[0]?.name)).toBe(
-    "e2e-foto-reemplazada.png",
-  );
+  expect(await pickedName(picker)).toBe("e2e-foto-reemplazada.png");
   await page.unroute("**/api/media/presign");
   const confirmed = page.waitForResponse(
     (response) => response.url().includes("/api/media/confirm") && response.status() === 201,
   );
-  await photo.getByRole("button", { name: t("T-1620"), exact: true }).click();
+  await save.click();
   await confirmed;
   await expect(photo.getByText(t("T-360"))).toBeVisible();
-  await expect(photo.getByRole("button", { name: t("T-1620"), exact: true })).toBeDisabled();
+  await expect(save).toBeDisabled();
   await photo.getByRole("button", { name: t("T-409"), exact: true }).click();
   await expect(photo.getByText(t("T-1627"))).toBeVisible();
 });
 
 test("una foto inválida no puede enviarse", async ({ page }) => {
-  let uploads = 0;
+  let presigns = 0;
   page.on("request", (request) => {
-    if (request.url().includes("/api/media/presign")) uploads += 1;
+    if (request.url().includes("/api/media/presign")) presigns += 1;
   });
-  await page.goto("/app/ajustes");
-  const photo = page.locator("form").filter({ has: page.locator('input[type="file"]') });
-  await photo.locator('input[type="file"]').setInputFiles({
+  const { photo, picker, save } = await openPhotoForm(page);
+  await picker.setInputFiles({
     name: "e2e-invalido.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("No es una imagen"),
   });
   await expect(photo.getByRole("alert")).toHaveText(t("T-419"));
-  await expect(photo.getByRole("button", { name: t("T-1620"), exact: true })).toBeDisabled();
-  expect(uploads).toBe(0);
+  await expect(save).toBeDisabled();
+  expect(presigns).toBe(0);
 });
 
 test("una foto de menos de 5 KB se valida antes de transferir", async ({ page }) => {
-  let uploads = 0;
+  let presigns = 0;
   page.on("request", (request) => {
-    if (request.url().includes("/api/media/presign")) uploads += 1;
+    if (request.url().includes("/api/media/presign")) presigns += 1;
   });
   const buffer = await sharp({
     create: { width: 80, height: 80, channels: 3, background: "#001f3e" },
@@ -97,14 +106,11 @@ test("una foto de menos de 5 KB se valida antes de transferir", async ({ page })
     .png()
     .toBuffer();
   expect(buffer.byteLength).toBeLessThan(5 * 1024);
-  await page.goto("/app/ajustes");
-  const photo = page.locator("form").filter({ has: page.locator('input[type="file"]') });
-  await photo
-    .locator('input[type="file"]')
-    .setInputFiles({ name: "e2e-foto-pequena.png", mimeType: "image/png", buffer });
+  const { photo, picker, save } = await openPhotoForm(page);
+  await picker.setInputFiles({ name: "e2e-foto-pequena.png", mimeType: "image/png", buffer });
   await expect(photo.getByRole("alert")).toHaveText(t("T-419"));
-  await expect(photo.getByRole("button", { name: t("T-1620"), exact: true })).toBeDisabled();
-  expect(uploads).toBe(0);
+  await expect(save).toBeDisabled();
+  expect(presigns).toBe(0);
 });
 
 test("si el bucket rechaza la foto se avisa con el texto de siempre, no se confirma y el archivo queda para reintentar", async ({
@@ -115,18 +121,14 @@ test("si el bucket rechaza la foto se avisa con el texto de siempre, no se confi
     if (request.url().includes("/api/media/confirm")) confirmations += 1;
   });
   const bucket = await rejectBucketUploads(page, "/api/media/presign");
-  await page.goto("/app/ajustes");
-  const photo = page.locator("form").filter({ has: page.locator('input[type="file"]') });
-  const picker = photo.locator('input[type="file"]');
+  const { photo, picker, save } = await openPhotoForm(page);
   await picker.setInputFiles(await sample("e2e-foto-rechazada.png"));
-  await photo.getByRole("button", { name: t("T-1620"), exact: true }).click();
+  await save.click();
   await expect(photo.getByRole("alert")).toHaveText(t("T-363"));
   expect(bucket.uploads).toBe(1);
   expect(confirmations).toBe(0);
-  expect(await picker.evaluate((input) => (input as HTMLInputElement).files?.[0]?.name)).toBe(
-    "e2e-foto-rechazada.png",
-  );
-  await expect(photo.getByRole("button", { name: t("T-1620"), exact: true })).toBeEnabled();
+  expect(await pickedName(picker)).toBe("e2e-foto-rechazada.png");
+  await expect(save).toBeEnabled();
 });
 
 test("si la confirmación de la foto falla se muestra lo que dijo el servidor y, si no dijo nada, el texto de siempre", async ({
@@ -137,16 +139,12 @@ test("si la confirmación de la foto falla se muestra lo que dijo el servidor y,
     "/api/media/confirm",
     "Confirmación de prueba rechazada.",
   );
-  await page.goto("/app/ajustes");
-  const photo = page.locator("form").filter({ has: page.locator('input[type="file"]') });
-  const picker = photo.locator('input[type="file"]');
+  const { photo, picker, save } = await openPhotoForm(page);
   await picker.setInputFiles(await sample("e2e-foto-sin-confirmar.png"));
-  await photo.getByRole("button", { name: t("T-1620"), exact: true }).click();
+  await save.click();
   await expect(photo.getByRole("alert")).toHaveText("Confirmación de prueba rechazada.");
-  expect(await picker.evaluate((input) => (input as HTMLInputElement).files?.[0]?.name)).toBe(
-    "e2e-foto-sin-confirmar.png",
-  );
-  await photo.getByRole("button", { name: t("T-1620"), exact: true }).click();
+  expect(await pickedName(picker)).toBe("e2e-foto-sin-confirmar.png");
+  await save.click();
   await expect(photo.getByRole("alert")).toHaveText(t("T-363"));
   expect(confirm.confirmations).toBe(2);
   await expect(photo.getByText(t("T-360"))).toHaveCount(0);

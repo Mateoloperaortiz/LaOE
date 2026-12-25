@@ -3,9 +3,8 @@ import { t, tList } from "@/shared/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
-// La barra nueva de Mi OE (ADR-160): Hoy · Agenda · Asistencia · Juegos · Yo, con Asistencia en el
-// centro, «Yo» con lo que estaba en «Más» y una bienvenida en «Hoy» que sale una sola vez y no tapa
-// la barra.
+// La barra de Mi OE (ADR-160): Hoy · Agenda · Asistencia · Juegos · Yo, y una bienvenida en «Hoy» que
+// sale una sola vez y no la tapa.
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 

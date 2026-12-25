@@ -34,7 +34,7 @@ const keys: string[] = [];
 const PHONE = "Telefono-de-prueba-XZ";
 
 /** Una foto como sale de un teléfono: JPEG con marca, modelo y ubicación en el EXIF. */
-async function phonePhoto(width: number, height: number): Promise<Buffer> {
+function phonePhoto(width: number, height: number): Promise<Buffer> {
   return sharp(randomBytes(width * height * 3), { raw: { width, height, channels: 3 } })
     .withExif({
       IFD0: { Make: "Marca de prueba", Model: PHONE },
@@ -47,6 +47,11 @@ async function phonePhoto(width: number, height: number): Promise<Buffer> {
     })
     .jpeg({ quality: 80 })
     .toBuffer();
+}
+
+/** Sube y procesa ese JPEG como la foto de la persona. */
+function uploadPhoto(personId: string, bytes: Buffer): Promise<{ id: string }> {
+  return uploadMedia(personId, "photo", { bytes, contentType: "image/jpeg" }, keys);
 }
 
 async function assetOf(id: string) {
@@ -159,12 +164,7 @@ describe("lo que se entrega de un medio", () => {
     const photo = await phonePhoto(1200, 800);
     // La foto que se sube sí los trae: si no, la prueba no dice nada.
     expect(await metadataOf(photo)).toEqual({ exif: true, xmp: false, phone: true });
-    const { id } = await uploadMedia(
-      member,
-      "photo",
-      { bytes: photo, contentType: "image/jpeg" },
-      keys,
-    );
+    const { id } = await uploadPhoto(member, photo);
     const asset = await assetOf(id);
 
     const { url, body } = await delivered(id, null);
@@ -175,12 +175,7 @@ describe("lo que se entrega de un medio", () => {
 
   it("una foto de menos de 480 píxeles de ancho tampoco, se pida con el ancho que se pida", async () => {
     const member = await seedMember("foto.chica@eafit.edu.co");
-    const { id } = await uploadMedia(
-      member,
-      "photo",
-      { bytes: await phonePhoto(300, 400), contentType: "image/jpeg" },
-      keys,
-    );
+    const { id } = await uploadPhoto(member, await phonePhoto(300, 400));
     const asset = await assetOf(id);
 
     // 480 es el ancho con el que la piden el directorio, la tarjeta de la persona y Mi OE.
@@ -220,7 +215,7 @@ describe("lo que se entrega de un medio", () => {
     for (const width of WIDTHS) {
       expect(await signed(id, width)).not.toContain(asset.objectKey);
     }
-    const body = (await delivered(id, null)).body;
+    const { body } = await delivered(id, null);
     expect(await sharp(body).metadata()).toMatchObject({
       format: "webp",
       width: 1200,
@@ -239,12 +234,7 @@ describe("lo que se entrega de un medio", () => {
       .jpeg({ quality: 80 })
       .toBuffer();
     expect((await sharp(sideways).metadata()).orientation).toBe(6);
-    const { id } = await uploadMedia(
-      member,
-      "photo",
-      { bytes: sideways, contentType: "image/jpeg" },
-      keys,
-    );
+    const { id } = await uploadPhoto(member, sideways);
 
     expect((await assetOf(id)).variants.full).toMatchObject({ width: 600, height: 400 });
     const metadata = await sharp((await delivered(id, null)).body).metadata();
@@ -261,12 +251,7 @@ describe("lo que se entrega de un medio", () => {
     })
       .jpeg()
       .toBuffer();
-    const { id } = await uploadMedia(
-      member,
-      "photo",
-      { bytes: big, contentType: "image/jpeg" },
-      keys,
-    );
+    const { id } = await uploadPhoto(member, big);
     const asset = await assetOf(id);
 
     expect(asset).toMatchObject({ status: "READY", error: null, width: 3000, height: 4000 });
@@ -311,12 +296,7 @@ describe("el relleno de los medios procesados antes", () => {
 
   it("un medio de antes se sirve como antes hasta que el relleno le escribe su variante completa, y desde ahí su original no se entrega", async () => {
     const member = await seedMember("foto.de.antes@eafit.edu.co");
-    const { id } = await uploadMedia(
-      member,
-      "photo",
-      { bytes: await phonePhoto(1200, 800), contentType: "image/jpeg" },
-      keys,
-    );
+    const { id } = await uploadPhoto(member, await phonePhoto(1200, 800));
     await asProcessedBefore(id);
     const { objectKey } = await assetOf(id);
 
@@ -345,12 +325,7 @@ describe("el relleno de los medios procesados antes", () => {
 
   it("un medio de antes con la variante completa anotada en nulo cuenta como sin ella: el relleno se la escribe y su original deja de entregarse", async () => {
     const member = await seedMember("foto.con.nulo@eafit.edu.co");
-    const { id } = await uploadMedia(
-      member,
-      "photo",
-      { bytes: await phonePhoto(600, 400), contentType: "image/jpeg" },
-      keys,
-    );
+    const { id } = await uploadPhoto(member, await phonePhoto(600, 400));
     await asProcessedBefore(id);
     // Ningún comando escribe ese nulo: es un estado del JSON guardado, no del tipo.
     await getDb()
@@ -371,12 +346,7 @@ describe("el relleno de los medios procesados antes", () => {
 
   it("repetir el relleno no vuelve a trabajar sobre un medio que ya tiene su variante", async () => {
     const member = await seedMember("foto.repetida@eafit.edu.co");
-    const { id } = await uploadMedia(
-      member,
-      "photo",
-      { bytes: await phonePhoto(600, 400), contentType: "image/jpeg" },
-      keys,
-    );
+    const { id } = await uploadPhoto(member, await phonePhoto(600, 400));
     await asProcessedBefore(id);
     await startBackfill();
     await drainOutbox();

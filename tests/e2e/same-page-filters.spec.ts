@@ -124,10 +124,9 @@ for (const width of [390, 1440]) {
     await expectSameDocument(page, marker);
 
     const filters = toolbar.locator("details.admin-filter-disclosure");
-    if (
-      !(await filters.evaluate((element) => element instanceof HTMLDetailsElement && element.open))
-    )
+    if (!(await filters.evaluate((details: HTMLDetailsElement) => details.open))) {
       await filters.locator("summary").click();
+    }
     // La columna «Estado» del selector de columnas también se llama así: el filtro va en su panel.
     const status = filters.getByLabel(tList("T-570")[2], { exact: true });
     await status.selectOption("CLOSED");
@@ -142,15 +141,15 @@ for (const width of [390, 1440]) {
     await toolbar.getByRole("link", { name: t("T-1422"), exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/ocasiones$/);
     await expect(toolbar.getByRole("searchbox")).toHaveValue("");
-    await expect(filters.getByLabel(tList("T-570")[2], { exact: true })).toHaveValue("");
+    await expect(status).toHaveValue("");
     await expectSameDocument(page, marker);
 
     // El CSV conserva el transporte de descarga, sin convertirlo en una ruta del cliente.
-    const screen = page.url();
+    const listingUrl = page.url();
     const download = page.waitForEvent("download");
     await toolbar.getByRole("link", { name: t("T-255"), exact: true }).click();
     expect((await download).suggestedFilename()).toMatch(/^ocasiones-\d{4}-\d{2}-\d{2}\.csv$/);
-    expect(page.url()).toBe(screen);
+    expect(page.url()).toBe(listingUrl);
     await expectSameDocument(page, marker);
   });
 

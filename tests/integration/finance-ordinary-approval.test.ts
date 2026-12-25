@@ -26,10 +26,10 @@ import {
 import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// ADMIN prepara el presupuesto ordinario y la VP Financiera decide (ADR-208, que enmienda ADR-059 y
-// ADR-199): ADMIN crea el borrador, carga sus rubros y anota la aprobación de Desarrollo Estudiantil;
-// la aprobación de la VP se pide como aval, con la misma acción que el extraordinario, y la decide
-// quien ejerce el cargo. Abierto, el ordinario conserva los montos aprobados.
+// ADMIN prepara el presupuesto ordinario y la VP Financiera decide (ADR-208): ADMIN crea el borrador,
+// carga sus rubros y anota la aprobación de Desarrollo Estudiantil; la aprobación de la VP se pide
+// como aval, con la misma acción que el extraordinario, y la decide quien ejerce el cargo. Abierto,
+// el ordinario conserva los montos aprobados.
 
 const now = new Date("2026-09-13T15:00:00Z");
 const admin: { personId: string | null; ip: null } = { personId: null, ip: null };
@@ -45,7 +45,7 @@ async function fixture({ withVp = true } = {}) {
   const scope = { committeeId };
   const values = { committeeId, year: 2026, submittedOn: "2025-12-10", notes: "Base cero" };
   const { id } = await createBudgetAs(admin, values);
-  return { termId, committeeId, vp, president, finance, scope, values, id };
+  return { committeeId, vp, president, finance, scope, values, id };
 }
 
 const lines = [
@@ -54,7 +54,8 @@ const lines = [
 ];
 
 async function rawLines(id: string) {
-  return (await getBudgetSummary(id))?.rawLines ?? [];
+  const saved = (await getBudgetSummary(id))?.rawLines ?? [];
+  return saved.map(({ id, name, assigned, sortOrder }) => ({ id, name, assigned, sortOrder }));
 }
 
 describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
@@ -157,13 +158,7 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
     await setBudgetLinesAs(admin, f.id, { lines });
     const { id } = await requestBudgetApprovalAs(admin, f.id, f.scope, now);
     await decideFinancialApprovalAs(f.vp, id, { decision: "APPROVED" }, now);
-    const current = await rawLines(f.id);
-    const same = current.map(({ id, name, assigned, sortOrder }) => ({
-      id,
-      name,
-      assigned,
-      sortOrder,
-    }));
+    const same = await rawLines(f.id);
     await setBudgetLinesAs(admin, f.id, { lines: same });
     expect((await getBudgetSummary(f.id))?.budget.vpFinanceApprovedOn).toBe("2026-09-13");
     await setBudgetLinesAs(admin, f.id, {
@@ -188,13 +183,7 @@ describe("el ordinario abierto conserva los montos aprobados", () => {
     await recordVpFinanceApprovalDate(f.id, "2026-01-10");
     await openBudgetAs(admin, f.id);
     expect((await getBudgetSummary(f.id))?.budget.vpFinanceApprovedOn).toBe("2026-01-10");
-    const current = (await rawLines(f.id)).map(({ id, name, assigned, sortOrder }) => ({
-      id,
-      name,
-      assigned,
-      sortOrder,
-    }));
-    return { ...f, current };
+    return { ...f, current: await rawLines(f.id) };
   }
 
   it("no cambia el monto de un rubro, no borra uno ni crea uno con monto, y remite a la reasignación o a un extraordinario", async () => {

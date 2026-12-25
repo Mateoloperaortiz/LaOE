@@ -45,9 +45,7 @@ async function acceptedThenOverbooked() {
   await addMembersAs(admin, cap, [personId]);
   const callId = await seedCall(termId, cml, { selection: "MANUAL", title: "Logística 2026" });
   const entryId = await seedCallEntry(callId, personId, "APPLIED");
-  // Al aceptar la persona está en un solo comité de trabajo: el grupo la admite.
   await decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, admission);
-  // Antes de que corra el trabajo entra a otro comité: ya son dos.
   await addMembersAs(admin, cgh, [personId]);
   return { cml, personId, callId };
 }
@@ -209,7 +207,7 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
     // Otra convocatoria, con cupo y sin inscripción suya: lo único que la frena es que falta la
     // comprobación, no que ya esté inscrita.
     const openCallId = await seedCall(termId, cgh, { selection: "FIRST_COME", capacity: 5 });
-    const missing = {} as unknown as typeof admission;
+    const missing = {} as typeof admission;
 
     await expect(
       decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, missing),

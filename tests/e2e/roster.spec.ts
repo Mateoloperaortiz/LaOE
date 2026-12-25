@@ -14,7 +14,6 @@ import { passStepUp } from "./stepup";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
-// "Listo cuando" de la fase 2: un miembro importado entra por OTP y ve su ficha.
 test("el asistente importa un roster con step-up y el nuevo miembro entra por OTP", async ({
   page,
 }) => {
@@ -52,11 +51,10 @@ test("el asistente importa un roster con step-up y el nuevo miembro entra por OT
     page.getByRole("heading", { level: 2, name: tList("T-1487")[3], exact: true }),
   ).toBeVisible();
 
-  // Aplicar exige un código nuevo: se envejece el OTP del ingreso y se limpia el límite por correo.
+  // Aplicar exige un step-up reciente y el ingreso cuenta como uno: se envejece.
   await getDb().execute(
     sql`update session set otp_verified_at = now() - interval '20 minutes' where person_id = (select id from person where email = ${E2E_EMAIL})`,
   );
-  await getDb().execute(sql`delete from otp_challenge where email = ${E2E_EMAIL}`);
   await page.getByRole("button", { name: tList("T-479")[2] }).click();
   await expect(page).toHaveURL(/\/ingresar\/paso/);
   await passStepUp(page);
@@ -122,7 +120,6 @@ test("la reautenticación conserva una propuesta de líder desmarcada", async ({
   await getDb().execute(
     sql`update session set otp_verified_at = now() - interval '20 minutes' where person_id = (select id from person where email = ${E2E_EMAIL})`,
   );
-  await getDb().execute(sql`delete from otp_challenge where email = ${E2E_EMAIL}`);
   await page.getByRole("button", { name: tList("T-479")[2] }).click();
   await expect(page).toHaveURL(/\/ingresar\/paso/);
   expect(decodeURIComponent(page.url())).not.toContain(email);

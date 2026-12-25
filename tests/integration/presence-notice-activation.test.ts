@@ -26,6 +26,13 @@ import { truncateAll } from "./db";
 
 const NOW = new Date("2026-11-02T15:00:00Z");
 
+const auditOccasion = (
+  entityId: string,
+  action: string,
+  at: Date,
+  after: Record<string, unknown>,
+) => seedAuditFact({ entityType: "occasion", entityId, action, at, after });
+
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
@@ -41,44 +48,14 @@ describe("activación única del aviso presencial de 24 horas", () => {
     const old = new Date("2026-10-20T15:00:00Z");
     const latest = new Date("2026-11-02T14:00:00Z");
     const reopened = await seedOccasion(termId, { startsAt, openedAt: old });
-    await seedAuditFact({
-      entityType: "occasion",
-      entityId: reopened.id,
-      action: "occasion.opened",
-      at: old,
-      after: { status: "OPEN" },
-    });
-    await seedAuditFact({
-      entityType: "occasion",
-      entityId: reopened.id,
-      action: "occasion.opened",
-      at: latest,
-      after: { status: "OPEN" },
-    });
+    await auditOccasion(reopened.id, "occasion.opened", old, { status: "OPEN" });
+    await auditOccasion(reopened.id, "occasion.opened", latest, { status: "OPEN" });
     const series = await seedOccasion(termId, { startsAt, openedAt: old, status: "CLOSED" });
-    await seedAuditFact({
-      entityType: "occasion",
-      entityId: series.id,
-      action: "occasion.created",
-      at: latest,
-      after: { series: true },
-    });
+    await auditOccasion(series.id, "occasion.created", latest, { series: true });
     const unknown = await seedOccasion(termId, { startsAt, openedAt: old });
-    await seedAuditFact({
-      entityType: "occasion",
-      entityId: unknown.id,
-      action: "occasion.created",
-      at: old,
-      after: { status: "OPEN" },
-    });
+    await auditOccasion(unknown.id, "occasion.created", old, { status: "OPEN" });
     const conservative = await seedOccasion(termId, { startsAt, openedAt: latest });
-    await seedAuditFact({
-      entityType: "occasion",
-      entityId: conservative.id,
-      action: "occasion.opened",
-      at: old,
-      after: { status: "OPEN" },
-    });
+    await auditOccasion(conservative.id, "occasion.opened", old, { status: "OPEN" });
     const past = await seedOccasion(termId, {
       startsAt: new Date("2026-11-01T15:00:00Z"),
       openedAt: old,

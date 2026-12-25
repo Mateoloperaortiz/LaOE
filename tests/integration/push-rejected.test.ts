@@ -11,10 +11,9 @@ import { drainOutbox } from "../helpers/outbox";
 import { messagesOf } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Lo que queda de un push que el servicio rechaza (ADR-118). Antes, un 401 por una clave VAPID mala
-// y un 500 del servicio dejaban la misma frase en el registro del mensaje, y el handler escribía
-// una línea de información «… entregado» con `sent: 0`. El envío va simulado con lo que devuelve el
-// adaptador; el bus, el outbox, el handler y el logger son los de verdad.
+// Lo que queda de un push que el servicio rechaza (ADR-118): el código con que respondió, en el registro
+// del mensaje, y una advertencia en lugar de la línea «entregada». El envío va simulado con lo que
+// devuelve el adaptador; el bus, el outbox, el handler y el logger son los de verdad.
 
 type PushSender = NonNullable<Parameters<typeof setPushSenderForTests>[0]>;
 
@@ -25,14 +24,14 @@ const device = (name: string) => fcmEndpoint(`credencial-${name}`);
 const subscribe = (personId: string, name: string) =>
   subscribeDevice(personId, device(name), "Chrome/140 Android");
 
-function request(personIds: string[], dedupeKey = "announcement:rechazo"): NotificationRequested {
+function request(personIds: string[]): NotificationRequested {
   return {
     kind: "ANNOUNCEMENT",
     recipients: personIds.map((personId) => ({ personId })),
     title: "Anuncio nuevo",
     body: "Primera línea",
     url: "/cartelera/x",
-    dedupeKey,
+    dedupeKey: "announcement:rechazo",
   };
 }
 

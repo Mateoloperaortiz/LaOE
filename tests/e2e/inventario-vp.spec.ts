@@ -41,8 +41,8 @@ test("la VP crea un material, ve sus etiquetas y no entra a Personas", async ({ 
   await page.getByLabel(t("T-4312"), { exact: true }).fill("Caja E2E");
   await page.getByRole("button", { name: t("T-4338"), exact: true }).click();
   await expect(page.getByText(t("T-4302"), { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: name })).toBeVisible();
-  await expect(page.getByRole("link", { name: name })).toBeVisible();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByRole("link", { name })).toBeVisible();
   await expectNoViolations(page);
 
   await page.setViewportSize({ width: 390, height: 844 });

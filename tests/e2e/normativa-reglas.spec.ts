@@ -5,7 +5,6 @@ import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { event } from "@/modules/events/schema";
 import { getMacroeventGovernance } from "@/modules/people/domain/macroevent-governance";
 import { addMacroeventDirector } from "@/modules/people/domain/macroevent-seats";
-import { person } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { seedEdition, seedMember, seedTerm } from "../factories";
@@ -19,21 +18,25 @@ test("verifica los cargos y conserva el corte anual desde la ficha de normativa"
   page,
   browser,
 }) => {
-  const [macro] = await getDb().select().from(event).where(eq(event.slug, "inventiva"));
-  if (!macro) throw new Error("Falta el evento sintético");
+  const [macroevent] = await getDb().select().from(event).where(eq(event.slug, "inventiva"));
+  if (!macroevent) throw new Error("Falta el evento sintético");
   const day = todayKey();
   const year = Number(day.slice(0, 4));
   const termId = await seedTerm();
-  const editionId = await seedEdition(macro.id, "normativa-prueba", "Edición normativa de prueba", {
-    startsAt: new Date(`${day}T15:00:00Z`),
-  });
-  const ids = [];
+  const editionId = await seedEdition(
+    macroevent.id,
+    "normativa-prueba",
+    "Edición normativa de prueba",
+    {
+      startsAt: new Date(`${day}T15:00:00Z`),
+    },
+  );
+  const appointmentIds = [];
   for (const [index, roleCode] of (["GENERAL", "LOGISTICA"] as const).entries()) {
-    const personId = await seedMember(`normativa-cargo-${index}@example.com`);
-    await getDb()
-      .update(person)
-      .set({ firstName: "Integrante", lastName: `normativo ${index}` })
-      .where(eq(person.id, personId));
+    const personId = await seedMember(`normativa-cargo-${index}@example.com`, {
+      firstName: "Integrante",
+      lastName: `normativo ${index}`,
+    });
     const appointment = await runCommand(SYSTEM_ACTOR, (ctx) =>
       addMacroeventDirector(
         ctx,
@@ -41,12 +44,12 @@ test("verifica los cargos y conserva el corte anual desde la ficha de normativa"
         { reason: "Aval sintético para la prueba" },
       ),
     );
-    ids.push(appointment.id);
+    appointmentIds.push(appointment.id);
   }
   await page.goto(`/admin/macroeventos/inventiva/normativa?year=${year}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-4800"));
   await expect(page.getByText(t("T-4817", { n: 2 }))).toBeVisible();
-  for (const [index, id] of ids.entries()) {
+  for (const [index, id] of appointmentIds.entries()) {
     const details = page.locator("details").filter({
       has: page.locator("summary").filter({ hasText: `Integrante normativo ${index}` }),
     });
@@ -104,7 +107,7 @@ test("verifica los cargos y conserva el corte anual desde la ficha de normativa"
   await page.getByLabel(t("T-4832"), { exact: true }).check();
   await page.getByRole("button", { name: t("T-4830"), exact: true }).click();
   await expect(page.getByRole("heading", { name: "Habilitado", exact: true })).toBeVisible();
-  expect((await getMacroeventGovernance(macro.id, year)).review?.electedRoles).toEqual([
+  expect((await getMacroeventGovernance(macroevent.id, year)).review?.electedRoles).toEqual([
     "GENERAL",
     "LOGISTICA",
   ]);

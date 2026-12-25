@@ -31,15 +31,18 @@ vi.mock("next/headers", () => ({
 
 const email = "prueba.nativa@example.org";
 const password = "credencial sintética 24";
-const url = "http://localhost/api/mobile/session";
-function post(body: object, headers: Record<string, string> = {}) {
-  return POST(
-    new Request(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify(body),
-    }),
-  );
+const API = "http://localhost/api/mobile";
+
+function jsonRequest(path: string, body: object, headers: Record<string, string> = {}) {
+  return new Request(`${API}/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+function post(body: object, headers?: Record<string, string>) {
+  return POST(jsonRequest("session", body, headers));
 }
 
 describe("sesión del cliente nativo", () => {
@@ -68,7 +71,7 @@ describe("sesión del cliente nativo", () => {
     await seedConsent(member);
     expect(await mobileActor("/app")).toHaveProperty("personId", member);
     expect(await (await myReturns()).json()).toEqual({ personId: member, loans: [] });
-    const closed = await DELETE(new Request(url, { method: "DELETE" }));
+    const closed = await DELETE(new Request(`${API}/session`, { method: "DELETE" }));
     expect(closed.status).toBe(204);
     expect(jar.has("oe_sesion")).toBe(false);
     if (!issued) throw new Error("La sesión no emitió cookie.");
@@ -77,9 +80,9 @@ describe("sesión del cliente nativo", () => {
   });
 
   it("acepta el OTP por una vez y conserva las restricciones de la red de egresados", async () => {
-    const alumni = await seedPerson(email, { stage: "ALUMNI" });
-    await seedMembership(alumni, await seedTerm(), "INACTIVE", { endReason: "GRADUATION" });
-    await seedConsent(alumni);
+    const alumnus = await seedPerson(email, { stage: "ALUMNI" });
+    await seedMembership(alumnus, await seedTerm(), "INACTIVE", { endReason: "GRADUATION" });
+    await seedConsent(alumnus);
     expect((await post({ method: "requestCode", email })).status).toBe(202);
     const input = { method: "code", email, code: "123456", remember: false };
     expect((await post(input)).status).toBe(200);
@@ -89,7 +92,7 @@ describe("sesión del cliente nativo", () => {
       hasConsent: true,
       isAdmin: false,
     });
-    expect(await mobileActor("/app/oportunidades")).toHaveProperty("personId", alumni);
+    expect(await mobileActor("/app/oportunidades")).toHaveProperty("personId", alumnus);
     expect(await mobileActor("/app/juegos")).toHaveProperty("status", 403);
     expect((await myReturns()).status).toBe(403);
     expect((await post(input)).status).toBe(401);
@@ -106,13 +109,7 @@ describe("sesión del cliente nativo", () => {
       { personId: person, kind },
     );
     const sendGrant = (method: string, extra: Record<string, string> = {}) =>
-      grantRequest(
-        new Request("http://localhost/api/mobile/activation", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ method, token, ...extra }),
-        }),
-      );
+      grantRequest(jsonRequest("activation", { method, token, ...extra }));
     const inspection = await sendGrant("inspect");
     expect(inspection.headers.get("cache-control")).toContain("no-store");
     expect(await inspection.json()).toEqual({ kind, name: expect.any(String) });
@@ -134,13 +131,7 @@ describe("sesión del cliente nativo", () => {
     await post(login);
     const current = jar.get("oe_sesion");
     const apply = (id: string, values: Record<string, string>) =>
-      command(
-        new Request("http://localhost/api/mobile/action", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ id, values }),
-        }),
-      );
+      command(jsonRequest("action", { id, values }));
     const choices = {
       pushAnnouncements: "true",
       pushPoints: "false",

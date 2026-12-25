@@ -16,31 +16,23 @@ test.describe("miembro", () => {
 
   test.beforeEach(async () => {
     const current = await currentTerm();
-    const now = Date.now();
     const row = await seedOccasion(current.id, {
-      publicId: `e2ei${String(now % 1_000_000).padStart(6, "0")}`,
       title: "e2e-Integración de permanencia",
-      kind: "ACTIVITY",
       category: "INTEGRATION",
       points: 0,
-      status: "OPEN",
-      startsAt: new Date(now),
-      checkInOpensAt: new Date(now - 3_600_000),
-      checkInClosesAt: new Date(now + 3_600_000),
     });
     publicId = row.publicId;
   });
 
   test("ve su permanencia y el criterio sube tras un check-in de integración", async ({ page }) => {
     await page.goto("/app");
-    const barra = page.getByRole("region", { name: t("T-110") });
-    await expect(barra).toBeVisible();
-    await expect(barra.getByRole("progressbar").first()).toBeVisible();
-    await expect(barra.getByRole("link", { name: t("T-699") })).toBeVisible();
+    const permanenceRegion = page.getByRole("region", { name: t("T-110") });
+    await expect(permanenceRegion).toBeVisible();
+    await expect(permanenceRegion.getByRole("progressbar").first()).toBeVisible();
+    await expect(permanenceRegion.getByRole("link", { name: t("T-699") })).toBeVisible();
 
     await page.goto("/app/permanencia");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-110"));
-    // Otras suites ya pudieron registrar al miembro en integraciones e2e: se compara contra lo que había.
     const integrations = page
       .getByRole("listitem")
       .filter({ hasText: tList("T-125")[0] })
@@ -59,12 +51,9 @@ test.describe("miembro", () => {
     await expect(page.getByText(t("T-093"))).toBeVisible();
 
     await page.goto("/app/permanencia");
-    await expect(
-      page
-        .getByRole("listitem")
-        .filter({ hasText: tList("T-125")[0] })
-        .first(),
-    ).toContainText(t("T-682", { logrado: Math.min(10, before + 2), peso: 10 }));
+    await expect(integrations).toContainText(
+      t("T-682", { logrado: Math.min(10, before + 2), peso: 10 }),
+    );
   });
 
   test("un GT de macroevento acreditado cumple su GAP y el desglose lo explica", async ({

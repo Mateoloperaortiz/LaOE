@@ -21,6 +21,11 @@ async function login(request: APIRequestContext, email: string) {
 const read = (request: APIRequestContext, path: string) =>
   request.get("/api/mobile/screen", { params: { path } });
 
+async function readRows(request: APIRequestContext, path: string) {
+  const screen: MobileScreen = await (await read(request, path)).json();
+  return screen.sections.flatMap((section) => section.rows);
+}
+
 test("la sesión móvil comparte Hoy, agenda y asistencia con la casa y registra una sola vez", async ({
   request,
 }) => {
@@ -40,17 +45,10 @@ test("la sesión móvil comparte Hoy, agenda y asistencia con la casa y registra
     sections: expect.any(Array),
   });
 
-  const agenda = await read(request, `/app/agenda?actividad=ocasion-${activity.id}`);
-  const agendaScreen: MobileScreen = await agenda.json();
-  const attendance = agendaScreen.sections
-    .flatMap((section) => section.rows)
-    .find((row) => row.primary);
-  expect(attendance?.href).toBe(`/a/${activity.publicId}`);
-  const scan = await read(request, `/a/${activity.publicId}`);
-  const detail: MobileScreen = await scan.json();
-  const registration = detail.sections
-    .flatMap((section) => section.rows)
-    .find((row) => row.action?.id === "checkIn")?.action;
+  const agenda = await readRows(request, `/app/agenda?actividad=ocasion-${activity.id}`);
+  expect(agenda.find((row) => row.primary)?.href).toBe(`/a/${activity.publicId}`);
+  const detail = await readRows(request, `/a/${activity.publicId}`);
+  const registration = detail.find((row) => row.action?.id === "checkIn")?.action;
   expect(registration?.values?.publicId).toBe(activity.publicId);
   const data = { id: registration?.id, values: registration?.values };
   const response = await request.post("/api/mobile/action", { data });
@@ -92,23 +90,16 @@ test("los destinos del socio y de operación aplican sus permisos a la misma ses
   expect(game.headers()["cache-control"]).toContain("no-store");
   await request.delete("/api/mobile/session");
   await login(request, E2E_EMAIL);
-  const admin = await read(request, "/admin");
-  const navigation: MobileScreen = await admin.json();
-  expect(
-    navigation.sections
-      .flatMap((section) => section.rows)
-      .some((row) => row.href === "/admin/campo"),
-  ).toBe(true);
+  const navigation = await readRows(request, "/admin");
+  expect(navigation.some((row) => row.href === "/admin/campo")).toBe(true);
 });
 
 test("una solicitud de licencia creada en el teléfono puede retirarse desde su ficha", async ({
   request,
 }) => {
   await login(request, E2E_MEMBER_EMAIL);
-  const leave: MobileScreen = await (await read(request, "/app/solicitudes?tipo=licencia")).json();
-  const create = leave.sections
-    .flatMap((section) => section.rows)
-    .find((row) => row.action?.id === "request.create")?.action;
+  const leave = await readRows(request, "/app/solicitudes?tipo=licencia");
+  const create = leave.find((row) => row.action?.id === "request.create")?.action;
   expect(create?.fields).toEqual(
     expect.arrayContaining([expect.objectContaining({ name: "until", type: "date" })]),
   );
@@ -117,19 +108,15 @@ test("una solicitud de licencia creada en el teléfono puede retirarse desde su 
     data: { id: create?.id, values: { ...create?.values, reason, until: E2E_TERM.endsOn } },
   });
   expect(await result.json()).toMatchObject({ href: expect.stringContaining("enviada=1") });
-  const history: MobileScreen = await (await read(request, "/app/solicitudes")).json();
-  const cancel = history.sections
-    .flatMap((section) => section.rows)
-    .find((row) => row.detail?.includes(reason))?.action;
+  const history = await readRows(request, "/app/solicitudes");
+  const cancel = history.find((row) => row.detail?.includes(reason))?.action;
   expect(cancel?.id).toBe("request.withdraw");
   const withdrawn = await request.post("/api/mobile/action", {
     data: { id: cancel?.id, values: cancel?.values },
   });
   expect(await withdrawn.json()).toMatchObject({ href: expect.stringContaining("retirada=1") });
-  const after: MobileScreen = await (await read(request, "/app/solicitudes")).json();
-  const record = after.sections
-    .flatMap((section) => section.rows)
-    .find((row) => row.detail?.includes(reason));
+  const after = await readRows(request, "/app/solicitudes");
+  const record = after.find((row) => row.detail?.includes(reason));
   expect(record).toBeDefined();
   expect(record?.action).toBeUndefined();
 });

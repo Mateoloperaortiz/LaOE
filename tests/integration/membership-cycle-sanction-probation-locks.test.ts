@@ -22,10 +22,9 @@ import {
 import { db, truncateAll } from "./db";
 
 // ADR-127: registrar una sanción y fijar el periodo de prueba toman el consultivo del ciclo de
-// membresía (`wallet-member:<persona>`) al empezar, antes de cualquier fila. Sin él, los dos
-// confirmaban al instante sobre alguien que una importación del roster ya había validado y tenía
-// tomada, y la importación entera caía con T-2331 al llegar a su fila. Cada prueba cae al quitar el
-// candado de su comando.
+// membresía (`wallet-member:<persona>`) al empezar, antes de cualquier fila. Sin él confirmarían al
+// instante sobre alguien que una importación del roster ya validó y tiene tomada, y la importación
+// entera caería con T-2331 al llegar a su fila.
 
 const STAYS = "prueba.sigue@eafit.edu.co";
 const HONORARY = "prueba.honoraria@eafit.edu.co";

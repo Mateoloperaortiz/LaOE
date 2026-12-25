@@ -19,10 +19,10 @@ test("«Hoy» abre con lo que sigue y lo que te toca, y un pendiente lleva a su 
 
   const pending = page.getByRole("region", { name: yourTurn, exact: true });
   const [, availability] = tList("T-4891");
-  const markLink = pending.getByRole("link", { name: availability, exact: true });
-  await expect(markLink).toBeVisible();
+  const availabilityLink = pending.getByRole("link", { name: availability, exact: true });
+  await expect(availabilityLink).toBeVisible();
   await expectNoViolations(page);
-  await markLink.click();
+  await availabilityLink.click();
   await expect(page).toHaveURL(/\/app\/disponibilidad$/);
   expect(t("T-4892", { fecha: "x" })).toContain("x");
 });

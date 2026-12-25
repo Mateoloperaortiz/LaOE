@@ -43,11 +43,11 @@ test("crear actividad y suscribirse, descargar y regenerar el calendario", async
 
     await calendar.getByRole("button", { name: t("T-1089") }).click();
     await expect(page.getByText(t("T-1090"))).toBeVisible();
-    const newcomer = await page.locator("#calendario").getByLabel(t("T-1085")).inputValue();
-    expect(newcomer).not.toBe(url);
+    const renewedUrl = await calendar.getByLabel(t("T-1085")).inputValue();
+    expect(renewedUrl).not.toBe(url);
     const old = await page.request.get(url);
     expect(old.status()).toBe(404);
-    const current = await page.request.get(newcomer);
+    const current = await page.request.get(renewedUrl);
     expect(current.status()).toBe(200);
   });
 });

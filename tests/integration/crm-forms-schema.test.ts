@@ -38,14 +38,12 @@ import { copyPattern } from "../helpers/copy";
 import { outboxRows, pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Fase 5, tramo 1 (ADR-037): restricciones del esquema 0007, "dar de alta" y el vínculo por correo.
-
 const admin = { personId: null, ip: null };
 
-describe("restricciones del esquema 0007", () => {
-  beforeEach(truncateAll);
-  afterAll(() => closeDb());
+beforeEach(truncateAll);
+afterAll(closeDb);
 
+describe("restricciones del esquema 0007", () => {
   it("una tarjeta tiene exactamente un sujeto", async () => {
     const { id, stages } = await seedPipeline("Admisión");
     const stage = stages[0]?.id ?? "";
@@ -107,9 +105,6 @@ describe("restricciones del esquema 0007", () => {
 });
 
 describe("dar de alta", () => {
-  beforeEach(truncateAll);
-  afterAll(() => closeDb());
-
   it("crea la membresía activa, los comités, el consentimiento y los eventos en una transacción", async () => {
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3", "A3");
@@ -166,9 +161,6 @@ describe("dar de alta", () => {
 });
 
 describe("vínculo por correo y etiquetas aditivas", () => {
-  beforeEach(truncateAll);
-  afterAll(() => closeDb());
-
   it("crea la persona como prospecto con fuente FORM una sola vez y no toca a la existente", async () => {
     const first = await runCommand(admin, (ctx) =>
       findOrCreatePersonFromForm(ctx, {
@@ -230,9 +222,6 @@ describe("vínculo por correo y etiquetas aditivas", () => {
 });
 
 describe("término siguiente", () => {
-  beforeEach(truncateAll);
-  afterAll(() => closeDb());
-
   it("ensureNextTerm crea el siguiente con fechas convencionales una sola vez", async () => {
     const termId = await seedTerm("2030-1");
     const current = await getTerm(termId);

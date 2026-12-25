@@ -17,11 +17,8 @@ import { actor } from "../factories/actor";
 import { pendingEvents } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Caracterización de `createCommitteeRole` y `updateCommitteeRole` por su única puerta, el recurso
-// Cargos del kit (`rolesResource.create` y `.update`). Una conducta queda fijada como está hoy
-// porque espera la decisión abierta 58 (DT-149 inciso a): marcar «es de dirección» en un cargo que
-// ya tiene gente la pone a dirigir sin pasar las inhabilidades, sin auditoría por persona y sin
-// evento.
+// `createCommitteeRole` y `updateCommitteeRole` por su única puerta, el recurso Cargos del kit
+// (`rolesResource.create` y `.update`).
 
 type RoleInput = Parameters<NonNullable<typeof rolesResource.update>>[2];
 

@@ -85,6 +85,12 @@ interface Reading {
 const NO_HELPERS: Helpers = new Map();
 const RESPONSES = new Set(["Response", "NextResponse"]);
 
+/** La expresión que da el valor de una propiedad: la escrita o, en la abreviada, su propio nombre. */
+function propertyValue(property: ts.ObjectLiteralElementLike): ts.Expression | undefined {
+  if (ts.isPropertyAssignment(property)) return property.initializer;
+  return ts.isShorthandPropertyAssignment(property) ? property.name : undefined;
+}
+
 /** El status escrito en el `init` de una respuesta: sin `init` o sin la clave es 200, y detrás de un `...` no se sabe. */
 function statusIn(init: ts.Expression | undefined): Status {
   if (!init) return 200;
@@ -93,12 +99,8 @@ function statusIn(init: ts.Expression | undefined): Status {
   let unwritten: Status = 200;
   for (const property of node.properties) {
     if (ts.isSpreadAssignment(property)) unwritten = null;
-    if (ts.isPropertyAssignment(property) && property.name.getText() === "status") {
-      return property.initializer;
-    }
-    if (ts.isShorthandPropertyAssignment(property) && property.name.text === "status") {
-      return property.name;
-    }
+    const value = propertyValue(property);
+    if (value && property.name?.getText() === "status") return value;
   }
   return unwritten;
 }
@@ -271,15 +273,12 @@ function fromValue(
 function fromObject(body: ts.ObjectLiteralExpression, status: Status, reading: Reading): Found[] {
   reading.read.add(body);
   return body.properties.flatMap((property) => {
-    if (ts.isPropertyAssignment(property)) {
+    const value = propertyValue(property);
+    if (value && property.name) {
       const key = ts.isStringLiteralLike(property.name)
         ? property.name.text
         : property.name.getText();
-      return fromValue(key, property.initializer, status, key === "error", reading);
-    }
-    if (ts.isShorthandPropertyAssignment(property)) {
-      const key = property.name.text;
-      return fromValue(key, property.name, status, key === "error", reading);
+      return fromValue(key, value, status, key === "error", reading);
     }
     if (ts.isSpreadAssignment(property)) {
       // `...(mal ? { error: "…" }: {})`: las claves del objeto que se esparce son claves del
@@ -318,11 +317,8 @@ function carried(
   }
   if (site.via !== null || !ts.isObjectLiteralExpression(body)) return null;
   for (const property of body.properties) {
-    const value = ts.isPropertyAssignment(property)
-      ? unwrap(property.initializer)
-      : ts.isShorthandPropertyAssignment(property)
-        ? property.name
-        : null;
+    const written = propertyValue(property);
+    const value = written && unwrap(written);
     const name = value && ts.isIdentifier(value) ? value.text : "";
     const at = parameters.indexOf(name);
     if (at >= 0 && property.name) return { at, name, via: property.name.getText() };
@@ -396,13 +392,12 @@ export function apiErrorTexts(files: readonly TextFile[]): ErrorText[] {
   return sources.flatMap(({ path, source }) => textsIn(path, source, helpersAs(source, helpers)));
 }
 
+function sourceKey(source: ErrorSource): string {
+  if (source.kind === "literal") return JSON.stringify(source.text);
+  return source.kind === "catalog" ? `t(${source.code})` : source.expression;
+}
+
 /** La clave de un texto: dónde está, con qué status sale, por dónde viaja y qué es. */
 export function errorTextKey(text: ErrorText): string {
-  const what =
-    text.source.kind === "literal"
-      ? JSON.stringify(text.source.text)
-      : text.source.kind === "catalog"
-        ? `t(${text.source.code})`
-        : text.source.expression;
-  return `${text.file} › ${text.status ?? "?"} › ${text.via} › ${what}`;
+  return `${text.file} › ${text.status ?? "?"} › ${text.via} › ${sourceKey(text.source)}`;
 }

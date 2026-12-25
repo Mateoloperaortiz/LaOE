@@ -30,6 +30,7 @@ import { membership } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import {
+  leaveUntilSoon,
   seedCommittee,
   seedCommitteeMembership,
   seedMember,
@@ -102,7 +103,6 @@ describe("push por evento", () => {
   });
 
   it("un anuncio general llega a activos y honorarios, no a quien está en licencia", async () => {
-    const termId = await seedTerm();
     const active = await seedMember("activo@eafit.edu.co");
     const honorary = await seedMember("honorario@eafit.edu.co");
     const leave = await seedMember("licencia@eafit.edu.co");
@@ -129,7 +129,6 @@ describe("push por evento", () => {
     await runCommand(SYSTEM_ACTOR, (ctx) => publishAndPushAnnouncement(ctx, id));
     await drainOutbox();
     expect(delivered.sort()).toEqual([fcmEndpoint("activo"), fcmEndpoint("honorario")]);
-    void termId;
   });
 
   it("los puntos acreditados mandan T-181 con el saldo, y una ocasión sin puntos no manda nada", async () => {
@@ -152,8 +151,8 @@ describe("push por evento", () => {
   });
 
   it("abrir una convocatoria desde el formulario de edición manda el mismo aviso que el botón, una sola vez", async () => {
-    // ADR-037, enmienda a la regla 10, y ADR-118: crear abierta, abrir con el botón o abrir
-    // cambiando el Estado en el formulario emiten `call.opened`.
+    // Crear abierta, abrir con el botón o abrir cambiando el Estado en el formulario emiten `call.opened`
+    // (ADR-037 y ADR-118).
     const termId = await seedTerm();
     const gh = await seedMember("gh.convocatorias@eafit.edu.co");
     const member = await seedMember("a3@eafit.edu.co");
@@ -226,12 +225,14 @@ describe("push por evento", () => {
     );
     await setCallStatusAs(SYSTEM_ACTOR, callId, "OPEN");
     await drainOutbox();
-    const call = await db()
+    const callMessages = await db()
       .select()
       .from(message)
       .where(eq(message.dedupeKey, `call:${callId}`));
-    expect(call).toHaveLength(2);
-    expect(call[0]?.subject).toBe(t("T-190", { convocatoria: "GT de pruebas" }).split(" · ")[0]);
+    expect(callMessages).toHaveLength(2);
+    expect(callMessages[0]?.subject).toBe(
+      t("T-190", { convocatoria: "GT de pruebas" }).split(" · ")[0],
+    );
 
     await recordConsentAs(SYSTEM_ACTOR, member, "DIRECTORY_PHOTO", "SELF");
     const result = await grantRecognitionAs(SYSTEM_ACTOR, {
@@ -244,21 +245,20 @@ describe("push por evento", () => {
     });
     expect(result.published).toBe(true);
     await drainOutbox();
-    const recog = await db()
+    const recognitionMessages = await db()
       .select()
       .from(message)
       .where(eq(message.dedupeKey, `recognition:${result.id}`));
-    expect(recog).toHaveLength(1);
-    expect(recog[0]?.personId).toBe(member);
-    expect(recog[0]?.subject).toBe(tList("T-192")[0]);
+    expect(recognitionMessages).toHaveLength(1);
+    expect(recognitionMessages[0]?.personId).toBe(member);
+    expect(recognitionMessages[0]?.subject).toBe(tList("T-192")[0]);
   });
 
   // La respuesta a una solicitud (T-189, ADR-038) tal como le llega al dispositivo: el título y el
   // cuerpo completos, con la decisión escrita donde iba su marcador.
   describe("la respuesta a una solicitud", () => {
     const DEVICE = fcmEndpoint("solicitud");
-    // Regreso previsto dentro de la ventana de una licencia (ADR-060): en dos meses.
-    const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
+    const until = leaveUntilSoon(60);
     const leaveKind = tList("T-894")[0];
     const pushed: Array<{ endpoint: string; title: string; body: string }> = [];
 
@@ -307,8 +307,11 @@ describe("push por evento", () => {
       return { personId, requestId: created.id };
     }
 
-    async function pushesOf(personId: string) {
-      return (await listMessagesFor(personId)).filter((row) => row.channel === "PUSH");
+    /** GH responde la solicitud y el poller entrega el aviso. */
+    async function decide(requestId: string, decision: Parameters<typeof decideRequestAs>[2]) {
+      const gh = await seedMember("gh@eafit.edu.co");
+      await decideRequestAs({ personId: gh, ip: null }, requestId, decision);
+      await drainOutbox();
     }
 
     /**
@@ -323,7 +326,7 @@ describe("push por evento", () => {
       expect(received).toContain(kind);
       const expected = splitPush(t("T-189", { tipo: kind, decisión: decision }));
       expect(pushed).toEqual([{ endpoint: DEVICE, ...expected }]);
-      const records = await pushesOf(personId);
+      const records = (await listMessagesFor(personId)).filter((row) => row.channel === "PUSH");
       expect(records).toHaveLength(1);
       expect(records[0]).toMatchObject({
         status: "SENT",
@@ -334,45 +337,30 @@ describe("push por evento", () => {
 
     it("una licencia aprobada avisa con T-189 entero: el título dice la decisión y no queda ningún marcador a la vista", async () => {
       const { personId, requestId } = await memberWithLeaveRequest();
-      const gh = await seedMember("gh@eafit.edu.co");
-      await decideRequestAs({ personId: gh, ip: null }, requestId, { decision: "APPROVED" });
-      await drainOutbox();
+      await decide(requestId, { decision: "APPROVED" });
 
       await expectAnswer(personId, tList("T-195")[0]);
     });
 
     it("una licencia rechazada avisa con T-189 entero: el título dice que fue rechazada", async () => {
       const { personId, requestId } = await memberWithLeaveRequest();
-      const gh = await seedMember("gh@eafit.edu.co");
-      await decideRequestAs({ personId: gh, ip: null }, requestId, {
-        decision: "REJECTED",
-        reason: "Todavía no",
-      });
-      await drainOutbox();
+      await decide(requestId, { decision: "REJECTED", reason: "Todavía no" });
 
       await expectAnswer(personId, tList("T-195")[1]);
     });
 
-    // El título tiene 40 caracteres (`buildPushPayload`): con el tipo adentro, el de un cambio de
-    // comité llegaba como «Tu solicitud de cambio de comité fue ap…» y «… fue re…», sin la
-    // decisión.
+    // El título admite 40 caracteres (`buildPushPayload`): con el nombre de este tipo adentro, que es
+    // el más largo, el recorte se llevaría la decisión.
     it("un cambio de comité aprobado avisa con la decisión entera en el título, sin recortar", async () => {
       const { personId, requestId } = await memberWithTransferRequest();
-      const gh = await seedMember("gh@eafit.edu.co");
-      await decideRequestAs({ personId: gh, ip: null }, requestId, { decision: "APPROVED" });
-      await drainOutbox();
+      await decide(requestId, { decision: "APPROVED" });
 
       await expectAnswer(personId, tList("T-195")[0], tList("T-894")[2]);
     });
 
     it("un cambio de comité rechazado avisa con la decisión entera en el título, sin recortar", async () => {
       const { personId, requestId } = await memberWithTransferRequest();
-      const gh = await seedMember("gh@eafit.edu.co");
-      await decideRequestAs({ personId: gh, ip: null }, requestId, {
-        decision: "REJECTED",
-        reason: "Todavía no",
-      });
-      await drainOutbox();
+      await decide(requestId, { decision: "REJECTED", reason: "Todavía no" });
 
       await expectAnswer(personId, tList("T-195")[1], tList("T-894")[2]);
     });

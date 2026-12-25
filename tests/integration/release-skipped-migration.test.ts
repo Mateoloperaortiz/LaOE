@@ -37,6 +37,13 @@ describe("db:release y la migración que el migrador se salta (ADR-117)", () => 
     return result.rows.map((row) => Number(row.created_at));
   }
 
+  /** El error con que cae el release, como texto, o que terminó bien. */
+  const releaseOutcome = () =>
+    applyMigrationsAndVerify(target()).then(
+      () => "db:release terminó bien",
+      (error: unknown) => String(error),
+    );
+
   beforeEach(async () => {
     await dropSchema(SCHEMA);
     folder = copyMigrations();
@@ -67,10 +74,7 @@ describe("db:release y la migración que el migrador se salta (ADR-117)", () => 
     await applyMigrationsAndVerify(target());
 
     writeJournal(folder, 3);
-    const outcome = await applyMigrationsAndVerify(target()).then(
-      () => "db:release terminó bien",
-      (error: unknown) => String(error),
-    );
+    const outcome = await releaseOutcome();
 
     expect(await tablesIn(SCHEMA)).not.toContain("tardia");
     expect(outcome).toContain("0002_tardia");
@@ -86,10 +90,7 @@ describe("db:release y la migración que el migrador se salta (ADR-117)", () => 
     await applyMigrationsAndVerify(target());
 
     writeJournal(folder, 4);
-    const outcome = await applyMigrationsAndVerify(target()).then(
-      () => "db:release terminó bien",
-      (error: unknown) => String(error),
-    );
+    const outcome = await releaseOutcome();
 
     expect(outcome).toContain("0002_tardia");
     expect(outcome).not.toContain("0003_nueva");
@@ -104,10 +105,7 @@ describe("db:release y la migración que el migrador se salta (ADR-117)", () => 
     // Solo una pendiente más nueva que la última aplicada: la primera comprobación no tiene nada que decir.
     writeJournal(folder, 4, "0002_tardia");
     vi.mocked(migrate).mockResolvedValueOnce(undefined);
-    const outcome = await applyMigrationsAndVerify(target()).then(
-      () => "db:release terminó bien",
-      (error: unknown) => String(error),
-    );
+    const outcome = await releaseOutcome();
 
     expect(outcome).toContain("siguen sin registro después de migrar: 0003_nueva.");
     expect(outcome).toContain("última aplicada: 300.");

@@ -11,11 +11,11 @@ import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// DT-148: dar de alta toma la fila de la persona con candado antes de mirar si ya tiene membresía, y
-// dar de baja toma el candado de la persona y la fila de su membresía antes de mirar su estado.
-// Estas pruebas llaman a cada comando dos veces a la vez sobre la misma persona. Entre dos bajas, el
-// consultivo de la persona y la fila de la membresía se cubren uno al otro: la tercera prueba deja a
-// la fila sola, contra un escritor que no toma el consultivo.
+// Dar de alta toma la fila de la persona con candado antes de mirar si ya tiene membresía, y dar de
+// baja toma el candado de la persona y la fila de su membresía antes de mirar su estado. Las dos
+// primeras pruebas llaman a cada comando dos veces a la vez sobre la misma persona. Entre dos bajas, el
+// consultivo de la persona y la fila de la membresía se cubren uno al otro: la tercera deja a la fila
+// sola, contra un escritor que no toma el consultivo.
 
 const admin = { personId: null, ip: null };
 

@@ -10,7 +10,6 @@ import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
 import { adminPerson, currentTerm, memberPerson } from "./identities";
 
-// GH Points en Mi OE como miembro (ADR-035): saldo, nivel, movimientos y rankings.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 test.beforeEach(async () => {
@@ -52,9 +51,7 @@ test("el semestre histórico conserva Pilar con 500 GH y distingue un cierre sin
     { personId: member.id, termId: historicalId, points: 500, reason: "Saldo histórico sintético" },
   );
   await page.goto(`/app/gh-points?semestre=${historicalId}`);
-  await expect(
-    page.getByText(t("T-535", { nivel: tList("T-082")[3] }), { exact: false }),
-  ).toBeVisible();
+  await expect(page.getByText(t("T-535", { nivel: tList("T-082")[3] }))).toBeVisible();
   await page.getByText(t("T-3435"), { exact: true }).click();
   await expect(page.getByText(t("T-3436", { n: 1000 }), { exact: true })).toBeVisible();
   await expect(page.getByText(t("T-3436", { n: 75 }), { exact: true })).toHaveCount(0);

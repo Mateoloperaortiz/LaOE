@@ -325,20 +325,30 @@ describe("puntajes del líder y créditos manuales", () => {
     const termId = await seedTerm();
     const member = await seedMember("m@eafit.edu.co");
     await seedCommitteeMembership(member, await seedCommittee("a3"), termId);
-    const manual = await seedRule(termId, "extra", { weight: 6 });
-    const count = await seedRule(termId, "integraciones", {
+    const manualRuleId = await seedRule(termId, "extra", { weight: 6 });
+    const countedRuleId = await seedRule(termId, "integraciones", {
       computation: "CHECKIN_COUNT",
       params: { category: "INTEGRATION", perUnit: 2 },
     });
     const admin = { personId: null, ip: null };
     await expect(
-      grantManualCreditAs(admin, { ruleId: count, personId: member, value: 2, reason: "Apoyo" }),
+      grantManualCreditAs(admin, {
+        ruleId: countedRuleId,
+        personId: member,
+        value: 2,
+        reason: "Apoyo",
+      }),
     ).rejects.toThrow(t("T-787"));
     await expect(
-      grantManualCreditAs(admin, { ruleId: manual, personId: member, value: 7, reason: "Apoyo" }),
+      grantManualCreditAs(admin, {
+        ruleId: manualRuleId,
+        personId: member,
+        value: 7,
+        reason: "Apoyo",
+      }),
     ).rejects.toThrow(t("T-774", { peso: 6 }));
     await grantManualCreditAs(admin, {
-      ruleId: manual,
+      ruleId: manualRuleId,
       personId: member,
       value: 4,
       reason: "Apoyo",
@@ -356,7 +366,12 @@ describe("puntajes del líder y créditos manuales", () => {
       await closeTermPermanence(ctx, termId);
     });
     await expect(
-      grantManualCreditAs(admin, { ruleId: manual, personId: member, value: 5, reason: "Tarde" }),
+      grantManualCreditAs(admin, {
+        ruleId: manualRuleId,
+        personId: member,
+        value: 5,
+        reason: "Tarde",
+      }),
     ).rejects.toThrow(t("T-834"));
   });
 });
@@ -369,10 +384,10 @@ describe("reconocimientos", () => {
     const termId = await seedTerm();
     const committeeId = await seedCommittee("a3");
     const withConsent = await seedMember("c@eafit.edu.co");
-    const without = await seedMember("s@eafit.edu.co");
+    const withoutConsent = await seedMember("s@eafit.edu.co");
     // El destacado de un comité es de alguien de su roster.
     await seedCommitteeMembership(withConsent, committeeId, termId);
-    await seedCommitteeMembership(without, committeeId, termId);
+    await seedCommitteeMembership(withoutConsent, committeeId, termId);
     await seedConsent(withConsent, "DIRECTORY_PHOTO");
     const leader = { personId: null, ip: null };
     const published = await grantRecognitionAs(leader, {
@@ -389,7 +404,7 @@ describe("reconocimientos", () => {
     expect(board[0]?.title).toBe(t("T-783", { mes: "agosto", nombre: "Persona Sintética" }));
     expect(await listMemberAnnouncements(12)).toHaveLength(0);
     const registered = await grantRecognitionAs(leader, {
-      personId: without,
+      personId: withoutConsent,
       kind: "MEMBER_OF_MONTH",
       committeeId,
       termId,
@@ -399,7 +414,7 @@ describe("reconocimientos", () => {
     expect(registered.published).toBe(false);
     await expect(
       grantRecognitionAs(leader, {
-        personId: without,
+        personId: withoutConsent,
         kind: "MEMBER_OF_MONTH",
         committeeId,
         termId,
@@ -407,13 +422,13 @@ describe("reconocimientos", () => {
         title: "",
       }),
     ).rejects.toThrow(t("T-780", { comité: "A3", mes: "agosto" }));
-    const byPerson = await listRecognitionsByPeople([withConsent, without], termId);
+    const byPerson = await listRecognitionsByPeople([withConsent, withoutConsent], termId);
     expect(byPerson.get(withConsent)?.[0]?.announcementId).toEqual(expect.any(String));
-    expect(byPerson.get(without)?.[0]?.announcementId).toBeNull();
+    expect(byPerson.get(withoutConsent)?.[0]?.announcementId).toBeNull();
     expect((await interactionsOf(withConsent))[0]).toBe(
       t("T-833", { mes: "agosto", comité: "A3" }),
     );
-    const [rows] = await getDb().select({ n: count() }).from(announcement);
-    expect(rows?.n).toBe(1);
+    const [row] = await getDb().select({ n: count() }).from(announcement);
+    expect(row?.n).toBe(1);
   });
 });

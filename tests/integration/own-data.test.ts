@@ -2,8 +2,6 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
-import { drainOutbox } from "../helpers/outbox";
-import "@/modules/crm/jobs";
 import { listInteractions } from "@/modules/crm/domain/interactions";
 import { task } from "@/modules/crm/schema";
 import { recordConsent } from "@/modules/people/domain/consents";
@@ -31,6 +29,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { drainOutbox } from "../helpers/outbox";
 import { db, truncateAll } from "./db";
 
 describe("datos propios desde Ajustes", () => {

@@ -72,10 +72,9 @@ describe("grupos de trabajo", () => {
     await seedMembership(onLeave, termId, "ON_LEAVE");
     const evaluator = await seedMember("e@eafit.edu.co");
     const { id } = await createGroupAs(admin, { termId, kind: "GAP", name: "GAP Días EAFIT" });
+    await createGroupAs(admin, { termId, kind: "WORK_COMMITTEE", name: "CAP", code: "CAP" });
     await expect(
-      createGroupAs(admin, { termId, kind: "WORK_COMMITTEE", name: "CAP", code: "CAP" }).then(() =>
-        createGroupAs(admin, { termId, kind: "WORK_COMMITTEE", name: "Otro", code: "CAP" }),
-      ),
+      createGroupAs(admin, { termId, kind: "WORK_COMMITTEE", name: "Otro", code: "CAP" }),
     ).rejects.toThrow(t("T-758"));
     expect((await addMembersAs(admin, id, [active])).added).toBe(1);
     expect((await addMembersAs(admin, id, [active])).added).toBe(0);

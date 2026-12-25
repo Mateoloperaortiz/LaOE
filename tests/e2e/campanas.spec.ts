@@ -12,7 +12,7 @@ import { drainEvents } from "./outbox";
 import { openAs } from "./sessions";
 import { passStepUpIfNeeded } from "./stepup";
 
-// Campañas (ADR-038-verificacion): plantilla y campaña e2e- a un segmento que solo contiene al
+// Campañas (ADR-038): plantilla y campaña e2e- a un segmento que solo contiene al
 // miembro (por su programa e2e-campana), envío con step-up al mailer de consola, el miembro se da
 // de baja por su enlace y una segunda campaña lo omite.
 
@@ -21,10 +21,6 @@ test.use({ storageState: "tests/e2e/.auth/admin.json" });
 const stamp = Date.now().toString(36);
 const TEMPLATE = `e2e-plantilla-${stamp}`;
 const SEGMENT = `e2e-segmento-${stamp}`;
-
-async function stepUpIfNeeded(page: Page): Promise<void> {
-  await passStepUpIfNeeded(page);
-}
 
 async function createCampaign(page: Page, name: string): Promise<void> {
   await page.goto("/admin/campanas");
@@ -41,10 +37,10 @@ async function createCampaign(page: Page, name: string): Promise<void> {
 
 async function sendNow(page: Page): Promise<void> {
   await page.getByRole("link", { name: t("T-1130") }).click();
-  await stepUpIfNeeded(page);
+  await passStepUpIfNeeded(page);
   await expect(page.getByText(copyPattern("T-1131"))).toBeVisible();
   await page.getByRole("button", { name: t("T-1130") }).click();
-  await stepUpIfNeeded(page);
+  await passStepUpIfNeeded(page);
   await expect(page.getByText(t("T-1140"))).toBeVisible();
   await drainEvents();
   await page.reload();
@@ -121,10 +117,10 @@ test("crear campaña, darse de baja y comprobar la exclusión de la siguiente", 
     await expect(page.getByText(copyPattern("T-1128", { n: 0, m: 1, a: 0, b: 1 }))).toBeVisible();
     await expect(page.getByText(t("T-1138"))).toBeVisible();
     await page.getByRole("link", { name: t("T-1130") }).click();
-    await stepUpIfNeeded(page);
+    await passStepUpIfNeeded(page);
     await expect(page.getByRole("button", { name: t("T-1130") })).toBeDisabled();
     await page.getByRole("button", { name: tList("T-1129")[1] }).click();
-    await stepUpIfNeeded(page);
+    await passStepUpIfNeeded(page);
     await expect(page.getByText(copyPattern("T-1139"))).toBeVisible();
     await page.getByRole("button", { name: t("T-1132") }).click();
     await expect(page.getByText(t("T-1141"))).toBeVisible();

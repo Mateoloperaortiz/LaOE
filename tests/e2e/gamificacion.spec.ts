@@ -70,16 +70,23 @@ async function createChallenge(
 }
 
 async function memberBalance(): Promise<number> {
-  const member = (await memberPerson()).id;
+  const memberId = (await memberPerson()).id;
   const entries = await getDb()
     .select({ points: pointEntry.points })
     .from(pointEntry)
-    .where(eq(pointEntry.personId, member));
+    .where(eq(pointEntry.personId, memberId));
   return entries.reduce((total, entry) => total + entry.points, 0);
 }
 
 function openWindow(): { opensAt: Date; closesAt: Date } {
   return { opensAt: new Date(Date.now() - 3_600_000), closesAt: new Date(Date.now() + 86_400_000) };
+}
+
+/** Un PNG de ruido sin comprimir: pesa lo que mide, así pasa el mínimo de bytes de una evidencia. */
+function noisePng(width: number, height: number): Promise<Buffer> {
+  return sharp(randomBytes(width * height * 3), { raw: { width, height, channels: 3 } })
+    .png({ compressionLevel: 0 })
+    .toBuffer();
 }
 
 test.beforeEach(async ({ browser }) => {
@@ -111,22 +118,16 @@ test("trivia: el admin la crea por la interfaz y el miembro la responde por tecl
     { prompt: "e2e-¿Cuánto es 3 + 3?", options: ["6", "7"] },
   ];
   for (const [index, question] of questions.entries()) {
-    const block = blocks.nth(index);
-    await block.locator("input:not([type])").nth(0).fill(question.prompt);
-    await block
-      .locator("input:not([type])")
-      .nth(1)
-      .fill(question.options[0] ?? "");
-    await block
-      .locator("input:not([type])")
-      .nth(2)
-      .fill(question.options[1] ?? "");
+    const fields = blocks.nth(index).locator("input:not([type])");
+    for (const [position, text] of [question.prompt, ...question.options].entries()) {
+      await fields.nth(position).fill(text);
+    }
   }
   await admin.getByRole("button", { name: tList("T-2510")[0] }).click();
   await expect(admin).toHaveURL(/\/admin\/gamificacion\/retos\/[a-z0-9]+\?guardado=1$/);
   await admin.getByRole("button", { name: tList("T-2510")[1], exact: true }).click();
   // La URL ya traía `guardado=1` del borrador: no prueba que se publicó. El botón solo existe en
-  // borrador, así que su ausencia sí; cerrar antes el contexto abortaba la publicación en vuelo.
+  // borrador, así que su ausencia sí; cerrar el contexto antes abortaría la publicación en vuelo.
   await expect(admin.getByRole("button", { name: tList("T-2510")[1], exact: true })).toHaveCount(0);
   await admin.context().close();
 
@@ -223,11 +224,7 @@ test("evidencia: el miembro entrega texto e imagen y el admin la aprueba", async
   await page
     .getByLabel(t("T-2428"))
     .fill("e2e-Organicé el puesto de bienvenida con dos compañeros del comité.");
-  const png = await sharp(randomBytes(640 * 360 * 3), {
-    raw: { width: 640, height: 360, channels: 3 },
-  })
-    .png({ compressionLevel: 0 })
-    .toBuffer();
+  const png = await noisePng(640, 360);
   await page
     .getByLabel(t("T-2429"))
     .setInputFiles({ name: "e2e-evidencia.png", mimeType: "image/png", buffer: png });
@@ -299,11 +296,7 @@ test("evidencia: un archivo rechazado o una subida fallida se avisan con su text
   expect(await pickedFiles()).toBe(0);
   expect(presigns).toBe(0);
 
-  const png = await sharp(randomBytes(320 * 180 * 3), {
-    raw: { width: 320, height: 180, channels: 3 },
-  })
-    .png({ compressionLevel: 0 })
-    .toBuffer();
+  const png = await noisePng(320, 180);
   const evidence = { name: "e2e-evidencia-fallida.png", mimeType: "image/png", buffer: png };
   // La evidencia no repite lo que diga el servidor: cualquier fallo lleva su propio texto.
   await page.route("**/api/retos/evidencia/presign", (route) =>
@@ -312,14 +305,14 @@ test("evidencia: un archivo rechazado o una subida fallida se avisan con su text
   await picker.setInputFiles(evidence);
   await expect(form.getByRole("alert")).toHaveText(tList("T-2430")[3]);
   expect(presigns).toBe(1);
-  expect(await picker.evaluate((input: HTMLInputElement) => input.files?.length)).toBe(0);
+  expect(await pickedFiles()).toBe(0);
   await page.unroute("**/api/retos/evidencia/presign");
 
   const bucket = await rejectBucketUploads(page, "/api/retos/evidencia/presign");
   await picker.setInputFiles(evidence);
   await expect.poll(() => bucket.uploads).toBe(1);
   await expect(form.getByRole("alert")).toHaveText(tList("T-2430")[3]);
-  expect(await picker.evaluate((input: HTMLInputElement) => input.files?.length)).toBe(0);
+  expect(await pickedFiles()).toBe(0);
   await expect(page.getByRole("img", { name: evidence.name })).toHaveCount(0);
   await expect(picker).toBeEnabled();
 });
@@ -333,11 +326,7 @@ test("evidencia: quitar de la lista una imagen ya subida la borra del bucket", a
     basePoints: 10,
   });
   await page.goto(`/app/gh-points/retos/${id}`);
-  const png = await sharp(randomBytes(640 * 360 * 3), {
-    raw: { width: 640, height: 360, channels: 3 },
-  })
-    .png({ compressionLevel: 0 })
-    .toBuffer();
+  const png = await noisePng(640, 360);
   const presigned = page.waitForResponse(
     (response) => response.url().includes("/api/retos/evidencia/presign") && response.ok(),
   );
@@ -425,7 +414,7 @@ test("booster: el admin lo otorga, el miembro lo apunta a una trivia y suma el e
     basePoints: 5,
   });
 
-  // Alta manual desde el bloque de boosters de la página de insignias (se mudó en G-T5).
+  // Alta manual desde el bloque de boosters de la página de insignias.
   const admin = await openAs(browser, "admin");
   await admin.goto("/admin/gamificacion/insignias");
   const block = admin.locator("section[aria-labelledby='otorgar-booster-titulo']");
@@ -626,8 +615,7 @@ test("colección: la insignia abre el diálogo una vez, se destaca y sale en el 
   await expectNoViolations(page);
   await page.screenshot({ path: "test-results/coleccion-desktop.png", fullPage: true });
 
-  // Destacarla la lleva a la tarjeta del directorio (el botón de la familia Relámpago:
-  // otras familias también pueden estar desbloqueadas por pruebas anteriores).
+  // Destacarla la lleva a la tarjeta del directorio.
   const family = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: tList("T-2473")[2], exact: true }) });
@@ -648,10 +636,10 @@ test("colección: la insignia abre el diálogo una vez, se destaca y sale en el 
 test("colección en móvil y movimiento reducido: alternativa estática sin animación", async ({
   page,
 }) => {
-  const { termId, memberId: member } = await memberIds();
+  const { termId, memberId } = await memberIds();
 
   // Palabra a palabra 1: un Wordle ganado en base + el evento que lo publica.
-  const gameId = await seedWordleGame(member, termId, "2026-01-15", {
+  const gameId = await seedWordleGame(memberId, termId, "2026-01-15", {
     answer: "PRUEB",
     dictionaryVersion: "e2e",
     rulesVersion: "e2e",
@@ -661,7 +649,7 @@ test("colección en móvil y movimiento reducido: alternativa estática sin anim
   await runCommand(SYSTEM_ACTOR, (ctx) =>
     ctx.emit(
       eventOf(wordleCompleted, {
-        personId: member,
+        personId: memberId,
         termId,
         gameId,
         day: "2026-01-15",
@@ -691,8 +679,8 @@ test("conciliación: el admin simula y aplica, y la insignia histórica aparece 
 }) => {
   // Un hecho viejo del miembro: un Wordle ganado en el término. La conciliación lo recoge como
   // Palabra a palabra 1 histórica (sin booster ni aviso, ADR-067).
-  const { termId, memberId: member } = await memberIds();
-  await seedWordleGame(member, termId, "2024-11-05", {
+  const { termId, memberId } = await memberIds();
+  await seedWordleGame(memberId, termId, "2024-11-05", {
     answer: "TESTO",
     dictionaryVersion: "e2e",
     rulesVersion: "e2e",
@@ -728,8 +716,8 @@ test("conciliación: el admin simula y aplica, y la insignia histórica aparece 
   const achievements = await getDb()
     .select({ historical: achievement.historical })
     .from(achievement)
-    .where(eq(achievement.personId, member));
-  expect(achievements.some((achievement) => achievement.historical)).toBe(true);
+    .where(eq(achievement.personId, memberId));
+  expect(achievements.some(({ historical }) => historical)).toBe(true);
 
   await page.reload();
   await expect(page.getByText(tList("T-2473")[3]).first()).toBeVisible();

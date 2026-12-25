@@ -30,10 +30,10 @@ import { DomainError } from "@/shared/lib/errors";
 import { leaveUntilSoon, seedCommittee, seedMember, seedTerm } from "../factories";
 import { db, truncateAll } from "./db";
 
-describe("línea de tiempo por outbox", () => {
-  beforeEach(truncateAll);
-  afterAll(() => closeDb());
+beforeEach(truncateAll);
+afterAll(closeDb);
 
+describe("línea de tiempo por outbox", () => {
   it("un cambio de estado produce exactamente una interacción aunque el evento se procese dos veces", async () => {
     const adminId = await seedMember("admin@eafit.edu.co", { firstName: "Ada", lastName: "Admin" });
     const personId = await seedMember("miembro@eafit.edu.co");
@@ -75,27 +75,24 @@ describe("línea de tiempo por outbox", () => {
 
   it("las notas las edita solo su autor y las tareas se cierran; salir borra las tareas", async () => {
     const adaId = await seedMember("ada@eafit.edu.co", { firstName: "Ada", lastName: "Admin" });
+    const ada = { personId: adaId, ip: null };
     const benId = await seedMember("ben@eafit.edu.co", { firstName: "Ben", lastName: "Admin" });
     const personId = await seedMember("persona@eafit.edu.co");
-    const note = await runCommand({ personId: adaId, ip: null }, (ctx) =>
-      addNote(ctx, personId, "Primera línea\n\nDetalle"),
-    );
+    const note = await runCommand(ada, (ctx) => addNote(ctx, personId, "Primera línea\n\nDetalle"));
     await expect(
       runCommand({ personId: benId, ip: null }, (ctx) =>
         editNote(ctx, note.id, "Otra", { personId }),
       ),
     ).rejects.toBeInstanceOf(DomainError);
-    await runCommand({ personId: adaId, ip: null }, (ctx) =>
-      editNote(ctx, note.id, "Corregida", { personId }),
-    );
+    await runCommand(ada, (ctx) => editNote(ctx, note.id, "Corregida", { personId }));
     const notes = await listInteractions(personId, "NOTE");
     expect(notes[0]).toMatchObject({ summary: "Corregida", body: "Corregida" });
     expect(notes[0]?.editedAt).toBeInstanceOf(Date);
 
-    const created = await runCommand({ personId: adaId, ip: null }, (ctx) =>
+    const created = await runCommand(ada, (ctx) =>
       createTask(ctx, { title: "Llamar", kind: "GENERAL", assigneeId: adaId, personId }),
     );
-    await runCommand({ personId: adaId, ip: null }, (ctx) =>
+    await runCommand(ada, (ctx) =>
       createTask(ctx, { title: "Sin dueño", kind: "GENERAL", personId }),
     );
     expect(
@@ -108,13 +105,13 @@ describe("línea de tiempo por outbox", () => {
       1,
     );
     expect(await countOpenTasksFor(personId)).toBe(2);
-    await runCommand({ personId: adaId, ip: null }, (ctx) => completeTask(ctx, created.id));
+    await runCommand(ada, (ctx) => completeTask(ctx, created.id));
     expect(await countOpenTasksFor(personId)).toBe(1);
     expect(
       (await listTasks({ q: "", status: "DONE", page: 1, pageSize: 10 })).rows[0]?.assigneeName,
     ).toBe("Ada Admin");
 
-    await runCommand({ personId: adaId, ip: null }, (ctx) =>
+    await runCommand(ada, (ctx) =>
       endMembership(ctx, personId, {
         endReason: "RESIGNATION",
         memorialConsent: true,
@@ -134,8 +131,6 @@ describe("línea de tiempo por outbox", () => {
 });
 
 describe("etiquetas y segmentos", () => {
-  beforeEach(truncateAll);
-
   it("un segmento devuelve las personas esperadas y el listado lo usa como filtro", async () => {
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3");
@@ -153,22 +148,18 @@ describe("etiquetas y segmentos", () => {
       firstName: "Camila",
       lastName: "Cadavid",
     });
-    // Los tres son nuevos: el cargo de mesa de Ana entra con el aval registrado (ADR-060).
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      setCommitteeMemberships(ctx, ana, termId, [
-        { committeeId: a3, roleCode: "GENERAL", transferredIn: false },
-      ]),
-    );
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      setCommitteeMemberships(ctx, bruno, termId, [
-        { committeeId: a3, roleCode: "MIEMBRO", transferredIn: false },
-      ]),
-    );
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      setCommitteeMemberships(ctx, cami, termId, [
-        { committeeId: pixel, roleCode: "MIEMBRO", transferredIn: false },
-      ]),
-    );
+    // Ana es veterana: a alguien nuevo un cargo de mesa le pide aval (ADR-060).
+    for (const [personId, committeeId, roleCode] of [
+      [ana, a3, "GENERAL"],
+      [bruno, a3, "MIEMBRO"],
+      [cami, pixel, "MIEMBRO"],
+    ] as const) {
+      await runCommand(SYSTEM_ACTOR, (ctx) =>
+        setCommitteeMemberships(ctx, personId, termId, [
+          { committeeId, roleCode, transferredIn: false },
+        ]),
+      );
+    }
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       recordConsent(ctx, bruno, { purpose: "COMMUNICATIONS", source: "SELF" }),
     );

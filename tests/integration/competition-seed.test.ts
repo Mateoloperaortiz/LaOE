@@ -89,8 +89,7 @@ describe("ensayo sintético de The Games", () => {
     await seedEvent("dias-eafit", "Días EAFIT", { publicationStatus: "PUBLISHED" });
     const adminId = await seedMember("admin.real@eafit.edu.co");
     await seedPermission(adminId, "ADMIN");
-    const plainId = await seedMember("sin.permiso@eafit.edu.co");
-    void plainId;
+    await seedMember("sin.permiso@eafit.edu.co");
     await expect(
       prepareTheGamesRehearsal({ adminEmail: "sin.permiso@eafit.edu.co", slug: "ensayo-2026" }),
     ).rejects.toThrow(RehearsalError);

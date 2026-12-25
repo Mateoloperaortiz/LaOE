@@ -5,7 +5,7 @@ import { type CommandContext, enqueueEvent, runCommand, SYSTEM_ACTOR } from "@/d
 import { BACKOFF_MS } from "@/jobs/backoff";
 import { drain, processOne, restoreTakenKeys, startPoller } from "@/jobs/poller";
 import { getHandlers, registerHandler, resetHandlersForTests } from "@/jobs/registry";
-import type { ScheduleEntry } from "@/jobs/schedule";
+import { SCHEDULE, type ScheduleEntry } from "@/jobs/schedule";
 import { enqueueScheduled } from "@/jobs/scheduler";
 import { listOutbox, retryDeadLetter } from "@/modules/system/domain/outbox";
 import { auditLog, outbox } from "@/modules/system/schema";
@@ -274,10 +274,10 @@ describe("poller del outbox", () => {
     }
 
     /** Un comando como los de la casa: cambia el estado y emite el recálculo con su clave. */
-    const change = (ctx: CommandContext) =>
-      ctx
-        .audit({ action: "test.changed", entityType: "test", entityId: "1" })
-        .then(() => ctx.emit({ type: TYPE, payload: {}, dedupeKey: KEY }));
+    const change = async (ctx: CommandContext) => {
+      await ctx.audit({ action: "test.changed", entityType: "test", entityId: "1" });
+      await ctx.emit({ type: TYPE, payload: {}, dedupeKey: KEY });
+    };
 
     /** Deja al poller detenido en el handler, que ya leyó el estado; `fail` lo hace fallar al soltarlo. */
     async function holdAfterReading(options: { fail?: boolean } = {}) {
@@ -446,7 +446,7 @@ describe("poller del outbox", () => {
       held.release();
       expect(await held.running).toBe("processed");
       expect(taken?.attempts).toBe(1);
-      // El poller anterior al ciclo 6 solo mira filas vencidas (`nextAttemptAt <= ahora`): la toma
+      // Un poller de la versión anterior solo mira filas vencidas (`nextAttemptAt <= ahora`): la toma
       // confirmada la deja sin vencer lo que esperaría un fallo de ese intento.
       expect(taken?.nextAttemptAt.getTime()).toBeGreaterThanOrEqual(before + 60_000);
       const [done] = await db().select().from(outbox);
@@ -469,7 +469,7 @@ describe("poller del outbox", () => {
     const DAY = 24 * 60 * 60_000;
 
     // La conexión que estas pruebas cierran está prestada: su `error` lo oye el oyente por conexión
-    // de `db/client.ts`. Sin él, cada una dejaba una excepción sin atrapar.
+    // de `db/client.ts`. Sin él, cada una dejaría una excepción sin atrapar.
 
     /**
      * Lo que le pasa a la fila cuando el proceso muere a mitad de un handler: PostgreSQL cierra la
@@ -816,8 +816,8 @@ describe("poller del outbox", () => {
 
   it("el scheduler encola una sola vez por minuto aunque se dispare dos veces", async () => {
     const entry = { name: "prueba", cron: "* * * * *", events: ["a.uno", "b.dos"] };
-    const at = new Date("2026-09-03T08:00:10Z");
-    await enqueueScheduled(entry, at);
+    const firstTick = new Date("2026-09-03T08:00:10Z");
+    await enqueueScheduled(entry, firstTick);
     await enqueueScheduled(entry, new Date("2026-09-03T08:00:40Z"));
     const [rows] = await db().select({ n: count() }).from(outbox);
     expect(rows?.n).toBe(2);
@@ -826,8 +826,7 @@ describe("poller del outbox", () => {
     expect(afterRows?.n).toBe(4);
   });
 
-  it("la depuración diaria encola la de identidad, la de personas, la del sistema y la de los avisos", async () => {
-    const { SCHEDULE } = await import("@/jobs/schedule");
+  it("la depuración diaria encola la de identidad, la de personas, la del sistema y la de los avisos", () => {
     expect(SCHEDULE.find((entry) => entry.name === "prune")?.events).toEqual([
       "identity.prune",
       "people.prune",
@@ -837,7 +836,6 @@ describe("poller del outbox", () => {
   });
 
   it("cada programado del calendario tiene su handler al cargar handlers.ts", async () => {
-    const { SCHEDULE } = await import("@/jobs/schedule");
     resetHandlersForTests();
     await import("@/jobs/handlers");
     /** Los programados que nadie atiende, con su entrada del calendario. */

@@ -16,9 +16,8 @@ import {
   seedTerm,
 } from "../factories";
 
-// El mundo del cierre de permanencia que comparten las pruebas del motivo de una decisión, las de la
-// causal de la baja y las de las pantallas que los muestran: un término vencido, un comité con su tabla y una asamblea celebrada, y los
-// comandos de verdad con que GH cambia los hechos de una persona después de confirmar.
+// El mundo del cierre de permanencia: un término vencido, un comité con su tabla y una asamblea
+// celebrada, y los comandos de verdad con que GH cambia los hechos de una persona después de confirmar.
 
 /** GH sanciona por su cargo de la VP de Gestión Humana en el término vigente (ADR-196). */
 const asGh = { by: "GH" } as const;
@@ -84,20 +83,16 @@ export async function closingWorld() {
 
   /** Una falta grave más un llamado de atención: la advertencia de expulsión. Devuelve la falta grave. */
   async function sanction(personId: string): Promise<string> {
-    const recorded: string[] = [];
-    for (const [kind, occurredOn] of [
-      ["MAJOR", "2024-10-01"],
-      ["WARNING", "2024-10-20"],
-    ] as const) {
-      const { id } = await recordSanctionAs(
+    const record = (kind: "MAJOR" | "WARNING", occurredOn: string) =>
+      recordSanctionAs(
         actor,
         personId,
         { termId, kind, cause: "Sanción sembrada para el cierre de permanencia", occurredOn },
         asGh,
       );
-      recorded.push(id);
-    }
-    return recorded[0] as string;
+    const major = await record("MAJOR", "2024-10-01");
+    await record("WARNING", "2024-10-20");
+    return major.id;
   }
 
   async function member(email: string, profile: Profile): Promise<string> {

@@ -153,16 +153,16 @@ export async function firstThenSecond<A, B>(
 ): Promise<[PromiseSettledResult<A>, PromiseSettledResult<B>]> {
   const running: Promise<unknown>[] = [];
   try {
-    const a = launch(first());
-    running.push(a);
+    const firstRun = launch(first());
+    running.push(firstRun);
     await until(
       async () => (await waitingOn(held.pid)) === 1,
       "El primer comando no llegó a esperar lo retenido",
     );
-    const b = launch(second());
-    running.push(b);
+    const secondRun = launch(second());
+    running.push(secondRun);
     const early: { outcome: string | null } = { outcome: null };
-    void b.then(
+    void secondRun.then(
       () => {
         early.outcome = "ok";
       },
@@ -179,7 +179,7 @@ export async function firstThenSecond<A, B>(
     }
     held.release();
     await held.done;
-    return await Promise.allSettled([a, b]);
+    return await Promise.allSettled([firstRun, secondRun]);
   } finally {
     held.release();
     await Promise.allSettled([held.done, ...running]);
@@ -189,8 +189,8 @@ export async function firstThenSecond<A, B>(
 /**
  * Cómo termina `command` mientras `held` sigue retenido: «ok» o el mensaje de su error si no
  * necesitó nada de lo retenido, y «hizo cola» si PostgreSQL lo ve esperándolo. No espera tiempo: cada
- * vuelta es una consulta, y sale cuando el comando termina o cuando hace cola. Quien llama suelta
- * `held` después.
+ * vuelta es una consulta, y sale cuando el comando termina o cuando hace cola. Antes de volver suelta
+ * `held` y espera a los dos.
  */
 export async function whileHeld(held: Held, command: () => Promise<unknown>): Promise<string> {
   const settled: { outcome: string | null } = { outcome: null };

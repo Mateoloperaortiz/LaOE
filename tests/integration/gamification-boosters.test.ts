@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import type { z } from "zod";
 import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import {
@@ -47,41 +48,39 @@ import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { auditRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Boosters y campañas (ADR-067): apuntado, economía del impulso en retos y asistencias,
-// concurrencia, administración manual y ciclo de vida de campañas.
+// Boosters y campañas de puntos (ADR-067).
 
 async function boosterOf(id: string) {
   const [row] = await db().select().from(boosterItem).where(eq(boosterItem.id, id));
   return row ?? null;
 }
 
-async function rewardsFor(checkInId: string) {
+function rewardsFor(checkInId: string) {
   return db().select().from(reward).where(eq(reward.checkInId, checkInId));
 }
 
 async function rewardOfParticipation(challengeId: string, personId: string) {
-  const [participation] = await db()
-    .select()
+  const [row] = await db()
+    .select({ reward })
     .from(challengeParticipation)
+    .innerJoin(reward, eq(reward.id, challengeParticipation.rewardId))
     .where(
       and(
         eq(challengeParticipation.challengeId, challengeId),
         eq(challengeParticipation.personId, personId),
       ),
     );
-  if (!participation?.rewardId) return { participation, reward: null };
-  const [row] = await db().select().from(reward).where(eq(reward.id, participation.rewardId));
-  return { participation, reward: row ?? null };
+  return row?.reward ?? null;
 }
 
-async function entriesOf(personId: string, termId: string) {
+function entriesOf(personId: string, termId: string) {
   return db()
     .select()
     .from(pointEntry)
     .where(and(eq(pointEntry.personId, personId), eq(pointEntry.termId, termId)));
 }
 
-async function answerTrivia(personId: string, challengeId: string) {
+function answerTrivia(personId: string, challengeId: string) {
   return submitTriviaAs(
     { personId, ip: null },
     { challengeId, requestId: randomUUID(), answers: [0] },
@@ -95,19 +94,21 @@ function aim(personId: string, boosterId: string, target: BoosterTarget) {
   return setBoosterTargetAs({ personId, ip: null }, { boosterId, target });
 }
 
+/** Crea las campañas como las manda el formulario: pasadas por su esquema. */
+function createCampaigns(adminId: string, input: z.input<typeof campaignInputSchema>) {
+  return createCampaignsAs({ personId: adminId, ip: null }, campaignInputSchema.parse(input));
+}
+
 /** Una campaña ya corriendo que impulsa ese reto. */
 function seedRunningCampaign(adminId: string, challengeId: string, percent: number) {
-  return createCampaignsAs(
-    { personId: adminId, ip: null },
-    campaignInputSchema.parse({
-      name: "Campaña sintética",
-      percent,
-      challengeIds: [challengeId],
-      occasionIds: [],
-      startsAt: new Date(Date.now() - 3_600_000),
-      endsAt: new Date(Date.now() + 86_400_000),
-    }),
-  );
+  return createCampaigns(adminId, {
+    name: "Campaña sintética",
+    percent,
+    challengeIds: [challengeId],
+    occasionIds: [],
+    startsAt: new Date(Date.now() - 3_600_000),
+    endsAt: new Date(Date.now() + 86_400_000),
+  });
 }
 
 /** Dos trivias y un booster de +50 apuntado a la primera. */
@@ -168,13 +169,13 @@ describe("boosters: apuntado (setBoosterTarget)", () => {
   });
 
   it("rechaza booster ajeno, vencido, usado, objetivo inelegible o ya participado", async () => {
+    const errors = tList("T-2466");
     const termId = await seedTerm();
     const personId = await seedMember("boost.reglas@eafit.edu.co");
     const otherId = await seedMember("boost.otro@eafit.edu.co");
     await enableGamification(personId);
     const challengeId = await seedChallenge(termId);
 
-    // Booster ajeno.
     const foreign = await seedBooster(otherId, termId);
     await expect(aim(personId, foreign, { challengeId })).rejects.toThrow(t("T-032"));
 
@@ -182,41 +183,29 @@ describe("boosters: apuntado (setBoosterTarget)", () => {
     const expired = await seedBooster(personId, termId, "PLUS_50", {
       expiresAt: new Date(Date.now() - 3_600_000),
     });
-    await expect(aim(personId, expired, { challengeId })).rejects.toThrow(tList("T-2466")[1] ?? "");
+    await expect(aim(personId, expired, { challengeId })).rejects.toThrow(errors[1]);
 
-    // Usado (CONSUMED).
     const used = await seedBooster(personId, termId, "PLUS_50", { status: "CONSUMED" });
-    await expect(aim(personId, used, { challengeId })).rejects.toThrow(tList("T-2466")[2] ?? "");
+    await expect(aim(personId, used, { challengeId })).rejects.toThrow(errors[2]);
 
-    // Reto sin puntos.
     const noPoints = await seedChallenge(termId, { basePoints: 0 });
     const own = await seedBooster(personId, termId);
-    await expect(aim(personId, own, { challengeId: noPoints })).rejects.toThrow(
-      tList("T-2466")[3] ?? "",
-    );
+    await expect(aim(personId, own, { challengeId: noPoints })).rejects.toThrow(errors[3]);
 
-    // Ya participó del reto.
     const answered = await seedTrivia(termId);
     await answerTrivia(personId, answered);
-    await expect(aim(personId, own, { challengeId: answered })).rejects.toThrow(
-      tList("T-2466")[4] ?? "",
-    );
+    await expect(aim(personId, own, { challengeId: answered })).rejects.toThrow(errors[4]);
 
-    // Ya hizo check-in en la ocasión.
     const occasion = await seedOccasion(termId);
     await seedCheckIn(occasion.id, personId);
-    await expect(aim(personId, own, { occasionId: occasion.id })).rejects.toThrow(
-      tList("T-2466")[4] ?? "",
-    );
+    await expect(aim(personId, own, { occasionId: occasion.id })).rejects.toThrow(errors[4]);
 
     // Ocasión no voluntaria (reunión de comité) o sin puntos.
     const meeting = await seedOccasion(termId, { category: "COMMITTEE_MEETING" });
-    await expect(aim(personId, own, { occasionId: meeting.id })).rejects.toThrow(
-      tList("T-2466")[3] ?? "",
-    );
+    await expect(aim(personId, own, { occasionId: meeting.id })).rejects.toThrow(errors[3]);
     const noPointsOccasion = await seedOccasion(termId, { points: 0 });
     await expect(aim(personId, own, { occasionId: noPointsOccasion.id })).rejects.toThrow(
-      tList("T-2466")[3] ?? "",
+      errors[3],
     );
   });
 
@@ -234,7 +223,7 @@ describe("boosters: apuntado (setBoosterTarget)", () => {
 
     // Un segundo booster al mismo objetivo viola el único (persona, objetivo).
     const second = await seedBooster(personId, termId);
-    await expect(aim(personId, second, { challengeId })).rejects.toThrow(tList("T-2466")[0] ?? "");
+    await expect(aim(personId, second, { challengeId })).rejects.toThrow(tList("T-2466")[0]);
   });
 });
 
@@ -253,7 +242,7 @@ describe("boosters: economía del impulso en retos", () => {
     const result = await answerTrivia(personId, challengeId);
     expect(result.ok).toBe(true);
 
-    const { reward: row } = await rewardOfParticipation(challengeId, personId);
+    const row = await rewardOfParticipation(challengeId, personId);
     expect(row).toMatchObject({
       source: "CHALLENGE",
       personalPercent: 50,
@@ -269,7 +258,6 @@ describe("boosters: economía del impulso en retos", () => {
     expect(consumed?.status).toBe("CONSUMED");
     expect(consumed?.consumedRewardId).toBe(row?.id);
 
-    // Ledger: CHALLENGE 5 + BOOST 2.
     const entries = await entriesOf(personId, termId);
     expect(entries.find((e) => e.kind === "CHALLENGE")?.points).toBe(5);
     expect(entries.find((e) => e.kind === "BOOST")?.points).toBe(2);
@@ -287,7 +275,7 @@ describe("boosters: economía del impulso en retos", () => {
     await aim(personId, boosterId, { challengeId });
 
     await answerTrivia(personId, challengeId);
-    const { reward: row } = await rewardOfParticipation(challengeId, personId);
+    const row = await rewardOfParticipation(challengeId, personId);
     // floor(5 × 100 %) = 5; la campaña sola daba 2, así que el booster aporta y se consume.
     expect(row).toMatchObject({
       campaignPercent: 50,
@@ -311,7 +299,7 @@ describe("boosters: economía del impulso en retos", () => {
     await aim(personId, boosterId, { challengeId });
 
     await answerTrivia(personId, challengeId);
-    const { reward: row } = await rewardOfParticipation(challengeId, personId);
+    const row = await rewardOfParticipation(challengeId, personId);
     expect(row).toMatchObject({
       campaignPercent: 100,
       personalPercent: 0,
@@ -319,7 +307,6 @@ describe("boosters: economía del impulso en retos", () => {
       extraPoints: 5,
       boosterItemId: null,
     });
-    // El booster sigue disponible y apuntado.
     const kept = await boosterOf(boosterId);
     expect(kept?.status).toBe("AVAILABLE");
     expect(kept?.consumedRewardId).toBeNull();
@@ -388,7 +375,7 @@ describe("boosters: economía del impulso en retos", () => {
       targetChallengeId: challengeB,
       consumedRewardId: null,
     });
-    const { reward: row } = await rewardOfParticipation(challengeA, personId);
+    const row = await rewardOfParticipation(challengeA, personId);
     expect(row).toMatchObject({ personalPercent: 0, boosterItemId: null });
     expect(
       await db().select().from(reward).where(eq(reward.boosterItemId, boosterId)),
@@ -491,7 +478,7 @@ describe("boosters: asistencia impulsada (check-in)", () => {
     // Como no cuenta (5 usados), la base del reto entra completa.
     const challengeId = await seedTrivia(termId, { basePoints: 10 });
     await answerTrivia(personId, challengeId);
-    const { reward: challengeReward } = await rewardOfParticipation(challengeId, personId);
+    const challengeReward = await rewardOfParticipation(challengeId, personId);
     expect(challengeReward?.baseGranted).toBe(10);
   });
 
@@ -502,7 +489,6 @@ describe("boosters: asistencia impulsada (check-in)", () => {
     const person2 = await seedMember("boost.manual2@eafit.edu.co");
     await enableGamification(adminId);
 
-    // Camino feliz: PENDING → APPROVED.
     const pending = await boostedManualCheckIn(personId, termId);
     const [reserved] = await rewardsFor(pending.checkInId);
     expect(reserved?.status).toBe("RESERVED");
@@ -518,7 +504,6 @@ describe("boosters: asistencia impulsada (check-in)", () => {
     const entries = await entriesOf(personId, termId);
     expect(entries.find((e) => e.kind === "BOOST")?.points).toBe(5);
 
-    // Rechazo: RELEASED y el booster vuelve a AVAILABLE.
     const rejected = await boostedManualCheckIn(person2, termId);
     await decideInOwnOccasion(
       { personId: adminId, ip: null },
@@ -548,7 +533,6 @@ describe("boosters: asistencia impulsada (check-in)", () => {
     );
     const [reversed] = await rewardsFor(done.checkInId);
     expect(reversed?.status).toBe("REVERSED");
-    // Reversión en el ledger y booster devuelto (sigue vigente).
     const entries = await entriesOf(personId, termId);
     expect(entries.some((e) => e.kind === "REVERSAL")).toBe(true);
     expect((await boosterOf(boosterId))?.status).toBe("AVAILABLE");
@@ -653,6 +637,7 @@ describe("campañas de impulso", () => {
   afterAll(closeDb);
 
   it("createCampaigns valida objetivos, ventana y término; una fila por objetivo", async () => {
+    const errors = tList("T-2539");
     const termId = await seedTerm();
     const adminId = await seedMember("camp.valida@eafit.edu.co");
     await enableGamification(adminId);
@@ -664,61 +649,46 @@ describe("campañas de impulso", () => {
       endsAt: new Date(now + 86_400_000),
     };
 
-    // Sin objetivos.
     await expect(
-      createCampaignsAs(
-        { personId: adminId, ip: null },
-        campaignInputSchema.parse({
-          name: "Vacía",
-          percent: 50,
-          challengeIds: [],
-          occasionIds: [],
-          ...window,
-        }),
-      ),
-    ).rejects.toThrow(tList("T-2539")[0] ?? "");
+      createCampaigns(adminId, {
+        name: "Vacía",
+        percent: 50,
+        challengeIds: [],
+        occasionIds: [],
+        ...window,
+      }),
+    ).rejects.toThrow(errors[0]);
 
-    // Ventana invertida.
     await expect(
-      createCampaignsAs(
-        { personId: adminId, ip: null },
-        campaignInputSchema.parse({
-          name: "Invertida",
-          percent: 50,
-          challengeIds: [challengeId],
-          occasionIds: [],
-          startsAt: window.endsAt,
-          endsAt: window.startsAt,
-        }),
-      ),
-    ).rejects.toThrow(tList("T-2539")[1] ?? "");
+      createCampaigns(adminId, {
+        name: "Invertida",
+        percent: 50,
+        challengeIds: [challengeId],
+        occasionIds: [],
+        startsAt: window.endsAt,
+        endsAt: window.startsAt,
+      }),
+    ).rejects.toThrow(errors[1]);
 
-    // Objetivo de otro término.
     const otherTerm = await seedTerm("2099-1");
     const foreign = await seedChallenge(otherTerm);
     await expect(
-      createCampaignsAs(
-        { personId: adminId, ip: null },
-        campaignInputSchema.parse({
-          name: "Ajena",
-          percent: 50,
-          challengeIds: [foreign],
-          occasionIds: [],
-          ...window,
-        }),
-      ),
-    ).rejects.toThrow(tList("T-2539")[2] ?? "");
-
-    const { ids } = await createCampaignsAs(
-      { personId: adminId, ip: null },
-      campaignInputSchema.parse({
-        name: "Doble objetivo",
-        percent: 25,
-        challengeIds: [challengeId],
-        occasionIds: [occasion.id],
+      createCampaigns(adminId, {
+        name: "Ajena",
+        percent: 50,
+        challengeIds: [foreign],
+        occasionIds: [],
         ...window,
       }),
-    );
+    ).rejects.toThrow(errors[2]);
+
+    const { ids } = await createCampaigns(adminId, {
+      name: "Doble objetivo",
+      percent: 25,
+      challengeIds: [challengeId],
+      occasionIds: [occasion.id],
+      ...window,
+    });
     expect(ids).toHaveLength(2);
     const rows = await db().select().from(boostCampaign);
     expect(rows).toHaveLength(2);
@@ -735,58 +705,45 @@ describe("campañas de impulso", () => {
     const now = Date.now();
 
     // Campaña pasada (+100) no aplica; la vigente +50 sí; una futura +25 espera.
-    const base = { challengeIds: [challengeId], occasionIds: [], percent: 50 };
-    await createCampaignsAs(
-      { personId: adminId, ip: null },
-      campaignInputSchema.parse({
-        ...base,
-        name: "Pasada",
-        percent: 100,
-        startsAt: new Date(now - 172_800_000),
-        endsAt: new Date(now - 86_400_000),
-      }),
-    );
-    const { ids } = await createCampaignsAs(
-      { personId: adminId, ip: null },
-      campaignInputSchema.parse({
-        ...base,
-        name: "Vigente",
-        percent: 50,
-        startsAt: new Date(now - 3_600_000),
-        endsAt: new Date(now + 86_400_000),
-      }),
-    );
-    await createCampaignsAs(
-      { personId: adminId, ip: null },
-      campaignInputSchema.parse({
-        ...base,
-        name: "Futura",
-        percent: 25,
-        startsAt: new Date(now + 86_400_000),
-        endsAt: new Date(now + 172_800_000),
-      }),
-    );
+    const base = { challengeIds: [challengeId], occasionIds: [] };
+    await createCampaigns(adminId, {
+      ...base,
+      name: "Pasada",
+      percent: 100,
+      startsAt: new Date(now - 172_800_000),
+      endsAt: new Date(now - 86_400_000),
+    });
+    const { ids } = await createCampaigns(adminId, {
+      ...base,
+      name: "Vigente",
+      percent: 50,
+      startsAt: new Date(now - 3_600_000),
+      endsAt: new Date(now + 86_400_000),
+    });
+    await createCampaigns(adminId, {
+      ...base,
+      name: "Futura",
+      percent: 25,
+      startsAt: new Date(now + 86_400_000),
+      endsAt: new Date(now + 172_800_000),
+    });
 
     // Vigente +25 y +50 solapadas → gana la mayor.
-    await createCampaignsAs(
-      { personId: adminId, ip: null },
-      campaignInputSchema.parse({
-        ...base,
-        name: "Vigente menor",
-        percent: 25,
-        startsAt: new Date(now - 3_600_000),
-        endsAt: new Date(now + 86_400_000),
-      }),
-    );
+    await createCampaigns(adminId, {
+      ...base,
+      name: "Vigente menor",
+      percent: 25,
+      startsAt: new Date(now - 3_600_000),
+      endsAt: new Date(now + 86_400_000),
+    });
 
     await answerTrivia(personId, challengeId);
-    const { reward: row } = await rewardOfParticipation(challengeId, personId);
+    const row = await rewardOfParticipation(challengeId, personId);
     const campaignId = ids[0];
     if (!campaignId) throw new Error("sin campaña");
     expect(row?.campaignPercent).toBe(50);
     expect(row?.campaignId).toBe(campaignId);
 
-    // Cancelación: pasa a CANCELLED y deja de aplicar.
     await cancelCampaignAs({ personId: adminId, ip: null }, campaignId);
     const [cancelled] = await db()
       .select()
@@ -828,9 +785,7 @@ describe("boosters: administración", () => {
       { personId, termId, kind: "PLUS_100", reason: "Reconocimiento sintético" },
     );
     expect(granted.status).toBe("AVAILABLE");
-    expect(granted.expiresAt.toISOString()).toBe(
-      boosterExpiresAt({ endsOn: termRow.endsOn }).toISOString(),
-    );
+    expect(granted.expiresAt.toISOString()).toBe(boosterExpiresAt(termRow).toISOString());
     expect(granted.grantedById).toBe(adminId);
 
     const audits = await auditRows("booster.granted");
@@ -845,28 +800,17 @@ describe("boosters: administración", () => {
     // Las insignias canónicas ya vienen sembradas por la migración: se reutiliza una.
     const [badge] = await db().select({ id: badgeDefinition.id }).from(badgeDefinition).limit(1);
     if (!badge) throw new Error("sin insignias sembradas");
-    const unlocked = { id: await seedAchievement(personId, badge.id, termId) };
+    const achievementId = await seedAchievement(personId, badge.id, termId);
+    const grant = () =>
+      runCommand({ personId, ip: null }, (ctx) =>
+        grantBoosterForAchievement(ctx, { personId, termId, achievementId, level: 2 }),
+      );
 
-    const first = await runCommand({ personId, ip: null }, (ctx) =>
-      grantBoosterForAchievement(ctx, {
-        personId,
-        termId,
-        achievementId: unlocked.id,
-        level: 2,
-      }),
-    );
+    const first = await grant();
     expect(first?.kind).toBe("PLUS_50");
-    expect(first?.sourceAchievementId).toBe(unlocked.id);
+    expect(first?.sourceAchievementId).toBe(achievementId);
 
-    const second = await runCommand({ personId, ip: null }, (ctx) =>
-      grantBoosterForAchievement(ctx, {
-        personId,
-        termId,
-        achievementId: unlocked.id,
-        level: 2,
-      }),
-    );
-    expect(second).toBeNull();
+    expect(await grant()).toBeNull();
     const rows = await db().select().from(boosterItem).where(eq(boosterItem.personId, personId));
     expect(rows).toHaveLength(1);
   });
@@ -893,7 +837,7 @@ describe("boosters: administración", () => {
   });
 
   // El error nombra el estado con la palabra de T-2455, por su posición literal en la lista (el
-  // orden lo fija tests/unit/enum-label-pairs.test.ts). Fijado antes de leerla por valor.
+  // orden lo fija tests/unit/enum-label-pairs.test.ts).
   it("revocar un booster consumido responde con su estado como lo nombra T-2455", async () => {
     const termId = await seedTerm();
     const adminId = await seedMember("boost.revoca.estado@eafit.edu.co");
@@ -902,6 +846,6 @@ describe("boosters: administración", () => {
 
     await expect(
       revokeBoosterAs({ personId: adminId, ip: null }, { boosterId: consumed, reason: "Prueba" }),
-    ).rejects.toThrow(t("T-676", { estado: (tList("T-2455")[2] ?? "").toLowerCase() }));
+    ).rejects.toThrow(t("T-676", { estado: tList("T-2455")[2].toLowerCase() }));
   });
 });

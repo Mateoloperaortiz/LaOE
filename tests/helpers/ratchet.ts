@@ -4,10 +4,8 @@ import type { TextFile } from "../../scripts/lib/ts-source";
 
 // El andamio que comparten los trinquetes de `tests/unit`: las pruebas que leen el código, cuentan
 // lo que una regla no admite y lo comparan con una lista de excepciones, donde una excepción que
-// sobra también las pone en rojo (ADR-124, ADR-129). Acá vive lo que repetían: el lector de una
-// carpeta, la cuenta y la diferencia por clave, y la aserción de la razón. Cada trinquete se queda
-// con lo suyo: qué busca, la forma de su excepción y su lista, que sigue escrita en su archivo,
-// junto a la regla que vigila.
+// sobra también las pone en rojo (ADR-124, ADR-129). Cada trinquete se queda con lo suyo: qué busca,
+// la forma de su excepción y su lista, escrita en su archivo junto a la regla que vigila.
 
 export type { TextFile };
 

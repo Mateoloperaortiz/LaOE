@@ -41,29 +41,31 @@ test("Logística pide un espacio y las direcciones elevan a GH un cruce de macro
   const day = addDays(dateKeyIn(APP_TIME_ZONE, new Date()), 2);
   const start = atHourIn(APP_TIME_ZONE, day, 10);
   const end = atHourIn(APP_TIME_ZONE, day, 11);
-  const c = tList("T-5195");
-  const s = tList("T-5196");
-  const b = tList("T-5197");
+  const prompts = tList("T-5195");
+  const catalog = tList("T-5196");
+  const booking = tList("T-5197");
   const vp = await openAs(browser, "admin");
   await seedAppointment(admin.id, term, "VP_ADMIN");
   const committee = await seedCommittee(`log-espacio-${stamp}`);
   await seedCommitteeMembership(member.id, committee, term, "LOGISTICA");
   await page.goto("/app/yo");
-  await page.getByRole("link", { name: c[0], exact: true }).click();
+  await page.getByRole("link", { name: prompts[0], exact: true }).click();
   const origin = new URL(page.url()).origin;
   await vp.goto(`${origin}/app/coordinacion`);
-  await vp.getByLabel(s[1], { exact: true }).fill(space);
-  await vp.getByRole("button", { name: s[2] }).click();
-  await expect(vp.getByText(`${space} · ${s[5]}`, { exact: true })).toBeVisible();
+  await vp.getByLabel(catalog[1], { exact: true }).fill(space);
+  await vp.getByRole("button", { name: catalog[2] }).click();
+  await expect(vp.getByText(`${space} · ${catalog[5]}`, { exact: true })).toBeVisible();
   await page.reload();
   const request = page
     .locator("form")
-    .filter({ has: page.getByRole("heading", { name: b[0], exact: true }) });
-  await request.getByRole("combobox", { name: b[1], exact: true }).selectOption({ label: space });
-  await request.getByLabel(b[3], { exact: true }).fill(utcToZonedInput(start, APP_TIME_ZONE));
-  await request.getByLabel(b[4], { exact: true }).fill(utcToZonedInput(end, APP_TIME_ZONE));
-  await request.getByLabel(b[5], { exact: true }).fill("Ensayo de coordinación");
-  await request.getByRole("button", { name: b[6] }).click();
+    .filter({ has: page.getByRole("heading", { name: booking[0], exact: true }) });
+  await request
+    .getByRole("combobox", { name: booking[1], exact: true })
+    .selectOption({ label: space });
+  await request.getByLabel(booking[3], { exact: true }).fill(utcToZonedInput(start, APP_TIME_ZONE));
+  await request.getByLabel(booking[4], { exact: true }).fill(utcToZonedInput(end, APP_TIME_ZONE));
+  await request.getByLabel(booking[5], { exact: true }).fill("Ensayo de coordinación");
+  await request.getByRole("button", { name: booking[6] }).click();
   await expect(
     page.getByRole("heading", { name: `${space} · ${tList("T-5157")[0]}` }),
   ).toBeVisible();
@@ -71,7 +73,7 @@ test("Logística pide un espacio y las direcciones elevan a GH un cruce de macro
   await vp
     .locator("article")
     .filter({ hasText: space })
-    .getByRole("button", { name: b[10] })
+    .getByRole("button", { name: booking[10] })
     .click();
   await expect(vp.getByRole("heading", { name: `${space} · ${tList("T-5157")[1]}` })).toBeVisible();
   await page.reload();
@@ -81,7 +83,7 @@ test("Logística pide un espacio y las direcciones elevan a GH un cruce de macro
   await seedAppointment(admin.id, term, "VP_GH");
   for (const slug of ["inventiva", "dias-eafit"]) {
     const [known] = await getDb().select({ id: event.id }).from(event).where(eq(event.slug, slug));
-    const ed = await seedEdition(
+    const editionId = await seedEdition(
       known?.id ?? (await seedEvent(slug, slug)),
       `${slug}-${stamp}`,
       `Edición ${stamp}`,
@@ -89,30 +91,31 @@ test("Logística pide un espacio y las direcciones elevan a GH un cruce de macro
     await seedOccasion(term, {
       title: `${slug} ${stamp}`,
       kind: "EDITION_SESSION",
-      editionId: ed,
+      editionId: editionId,
       status: "DRAFT",
       startsAt: start,
       endsAt: end,
     });
-    if (slug === "inventiva") await seedMacroeventDirector(member.id, term, ed, "GESTION_HUMANA");
+    if (slug === "inventiva")
+      await seedMacroeventDirector(member.id, term, editionId, "GESTION_HUMANA");
   }
   await page.goto(`/app/coordinacion?fecha=${day}`);
   const pair = page
     .locator("form")
     .filter({ hasText: `inventiva ${stamp}` })
     .filter({ hasText: `dias-eafit ${stamp}` });
-  await pair.getByLabel(c[4]).fill("Las dos direcciones siguieron sin acordar una hora");
-  await pair.getByRole("button", { name: c[5] }).click();
+  await pair.getByLabel(prompts[4]).fill("Las dos direcciones siguieron sin acordar una hora");
+  await pair.getByRole("button", { name: prompts[5] }).click();
   const caseTitle = `dias-eafit ${stamp}`;
   const decision = "DÍAS cambia el ensayo a las once";
-  await expect(page.locator("article").filter({ hasText: caseTitle })).toContainText(c[9]);
+  await expect(page.locator("article").filter({ hasText: caseTitle })).toContainText(prompts[9]);
   await vp.goto(`${origin}/app/coordinacion?fecha=${day}`);
   const reported = vp
     .locator("article")
     .filter({ hasText: caseTitle })
     .filter({ hasText: `inventiva ${stamp}` });
-  await reported.getByLabel(c[7], { exact: true }).fill(decision);
-  await reported.getByRole("button", { name: c[8] }).click();
+  await reported.getByLabel(prompts[7], { exact: true }).fill(decision);
+  await reported.getByRole("button", { name: prompts[8] }).click();
   await expect(reported).toContainText(decision);
   await page.reload();
   await expect(page.locator("article").filter({ hasText: caseTitle })).toContainText(decision);
@@ -137,8 +140,9 @@ test("Logística cancela un espacio aprobado y la VP revoca otro con motivo desd
   const [source] = await listLogisticsSources(member.id);
   if (!source) throw new Error("Falta Logística");
   const vpActor = { personId: admin.id, ip: null };
-  const names = [`Sala cancelada ${stamp}`, `Sala revocada ${stamp}`];
-  for (const name of names) {
+  const toCancel = `Sala cancelada ${stamp}`;
+  const toRevoke = `Sala revocada ${stamp}`;
+  for (const name of [toCancel, toRevoke]) {
     const spaceId = await addSpaceAs(vpActor, name);
     const id = await requestSpaceAs(
       { personId: member.id, ip: null },
@@ -154,7 +158,6 @@ test("Logística cancela un espacio aprobado y la VP revoca otro con motivo desd
     );
     await decideSpaceAs(vpActor, id, { decision: "APPROVED" });
   }
-  const [toCancel = "", toRevoke = ""] = names;
   await page.goto("/app/coordinacion");
   await page
     .locator("article")

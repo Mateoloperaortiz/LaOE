@@ -23,14 +23,14 @@ test.describe("la Presidencia y la mesa de un macroevento", () => {
     const member = await memberPerson();
     await seedAppointment(member.id, current.id, "PRESIDENT");
     const eventId = await seedEvent(`e2e-macro-${stamp}`, `Macroevento ${stamp}`);
-    const edition = await seedEdition(eventId, `e2e-edicion-${stamp}`, "Edición de prueba", {
+    const editionId = await seedEdition(eventId, `e2e-edicion-${stamp}`, "Edición de prueba", {
       startsAt: new Date(Date.now() - 20 * 86_400_000),
       endsAt: new Date(Date.now() - 18 * 86_400_000),
     });
-    await seedMacroeventDirector(member.id, current.id, edition, "GENERAL");
+    await seedMacroeventDirector(member.id, current.id, editionId, "GENERAL");
 
     const [title] = tList("T-5135");
-    const [, , , , , , , , close] = tList("T-5137");
+    const [, , , , , , , , close, closedOn] = tList("T-5137");
     await page.goto("/admin/cap/ediciones");
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await page.getByRole("link", { name: `Macroevento ${stamp} · Edición de prueba` }).click();
@@ -49,9 +49,8 @@ test.describe("la Presidencia y la mesa de un macroevento", () => {
     await expect(page.getByText(delivered, { exact: true })).toBeVisible();
     await expectNoViolations(page);
 
-    await page.goto(`/admin/cap/ediciones/${edition}`);
+    await page.goto(`/admin/cap/ediciones/${editionId}`);
     await page.getByRole("button", { name: close, exact: true }).click();
-    const [, , , , , , , , , closedOn] = tList("T-5137");
     await expect(page.getByText(new RegExp(closedOn.split("{fecha}")[0] ?? ""))).toBeVisible();
   });
 });

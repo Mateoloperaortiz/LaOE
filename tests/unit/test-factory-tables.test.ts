@@ -154,13 +154,6 @@ const EXCEPTIONS: Exception[] = [
       "Es un logro retirado que todavía ocupa su posición destacada, como quedaban antes de la migración 0032, que la prueba vuelve a correr para verla soltar esa posición: retirar un logro hoy ya la suelta.",
   },
   {
-    path: "tests/integration/gamification-regressions.test.ts",
-    target: "challengeEvidenceFile",
-    inserts: 1,
-    reason:
-      "Es una evidencia lista que todavía sirve el archivo original, como quedaban antes de la migración 0032, que la prueba vuelve a correr para verla devolverla a la cola: hoy una evidencia solo queda lista después de procesada.",
-  },
-  {
     path: "tests/integration/gamification-rewards.test.ts",
     target: "pointEntry",
     inserts: 3,
@@ -254,7 +247,7 @@ const EXCEPTIONS: Exception[] = [
   {
     path: "tests/integration/permanence-facts.test.ts",
     target: "permanenceDecision",
-    inserts: 7,
+    inserts: 2,
     reason:
       "Son las decisiones que la prueba escribe una por una para ver chocar la repetida de un comité y la de la persona con sus índices únicos, y las que espera ver rechazadas por `permanence_decision_reason_when_changed`, `permanence_decision_person_scope` y `permanence_decision_proposal_reason_range`: las que entran están para que las demás choquen o para fijar los bordes del rango, con un motivo de la propuesta que `confirmDecisions` nunca escribiría.",
   },

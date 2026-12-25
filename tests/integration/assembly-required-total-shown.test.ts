@@ -4,7 +4,7 @@ import { adjustRequirementAs } from "@/modules/participation";
 import { t } from "@/shared/copy";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
 import { adminActor, memberActor } from "../factories/actor";
-import { type AnyElement, elements } from "../helpers/react-tree";
+import { elements } from "../helpers/react-tree";
 import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
@@ -30,7 +30,7 @@ async function memberReads(personId: string): Promise<unknown> {
   if (!section) {
     throw new Error("GH Points no montó la sección de asambleas");
   }
-  const line = elements(section.props.children as AnyElement).find((item) => item.type === "p");
+  const line = elements(section).find((item) => item.type === "p");
   return line?.props.children;
 }
 
@@ -131,20 +131,14 @@ describe("las asambleas obligatorias que muestran GH Points y la Persona 360: cu
   });
 
   it("las ordinarias firmadas cuentan hasta las que exige el requisito: una firmada de más no suma", async () => {
-    const ordinaries = [
-      await seedAssembly("ORDINARY"),
-      await seedAssembly("ORDINARY"),
-      await seedAssembly("ORDINARY"),
-    ];
-    const [first, ...rest] = ordinaries;
-    if (!first) {
-      throw new Error("sin asambleas ordinarias sembradas");
-    }
+    const first = await seedAssembly("ORDINARY");
+    const second = await seedAssembly("ORDINARY");
+    const third = await seedAssembly("ORDINARY");
     await seedCheckIn(first.id, personId);
     await expectBoth(personId, 1, 1);
 
     // El semestre exige una: con las tres firmadas sigue llevando una de una.
-    for (const assembly of rest) {
+    for (const assembly of [second, third]) {
       await seedCheckIn(assembly.id, personId);
     }
     await expectBoth(personId, 1, 1);

@@ -17,7 +17,7 @@ import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// DT-148: revisar y anular una entrega toman su fila con candado y recién después miran su estado.
+// Revisar y anular una entrega toman su fila con candado y recién después miran su estado.
 // Estas pruebas los llaman a la vez: sin esa espera, dos revisiones de la misma entrega valdrían
 // las dos y una anulación leería «pendiente» de una entrega que ya se estaba aprobando.
 
@@ -28,10 +28,10 @@ const STATUSES = ["PENDING", "COMPLETED", "REJECTED", "ANNULLED"] as const;
 
 /** El estado como lo nombra el error: T-676 con la palabra de T-3266 (ADR-123). */
 function notApplicable(status: "COMPLETED" | "ANNULLED"): string {
-  return t("T-676", { estado: (tLabels("T-3266", STATUSES)[status] ?? "").toLowerCase() });
+  return t("T-676", { estado: tLabels("T-3266", STATUSES)[status].toLowerCase() });
 }
 
-async function pendingDelivery() {
+async function pendingSubmission() {
   const termId = await seedTerm();
   const reviewer = { personId: await seedMember("retos.revisora@eafit.edu.co"), ip: null };
   const second = { personId: await seedMember("retos.revisor.dos@eafit.edu.co"), ip: null };
@@ -62,18 +62,18 @@ async function pendingDelivery() {
   };
 }
 
-type Fixture = Awaited<ReturnType<typeof pendingDelivery>>;
+type Fixture = Awaited<ReturnType<typeof pendingSubmission>>;
 
 async function stateOf(participationId: string) {
   const [row] = await db()
     .select()
     .from(challengeParticipation)
     .where(eq(challengeParticipation.id, participationId));
-  const [prize] = await db()
+  const [rewardRow] = await db()
     .select()
     .from(reward)
     .where(eq(reward.id, row?.rewardId ?? ""));
-  return { status: row?.status, reward: prize?.status };
+  return { status: row?.status, reward: rewardRow?.status };
 }
 
 /** Quien revisa se detiene al leer el reto de la entrega, ya con la fila de la entrega tomada. */
@@ -111,7 +111,7 @@ describe("revisar y anular la misma entrega de un reto a la vez", () => {
   afterAll(closeDb);
 
   it("dos aprobaciones a la vez de la misma entrega: vale una, la otra recibe que ya no está pendiente y el premio se entrega una vez", async () => {
-    const f = await pendingDelivery();
+    const f = await pendingSubmission();
 
     await warmPool();
     const outcomes = await Promise.allSettled([approve(f), approve(f, f.second)]);
@@ -123,7 +123,7 @@ describe("revisar y anular la misma entrega de un reto a la vez", () => {
   });
 
   it("un rechazo que llega mientras otra persona aprueba la entrega: espera, recibe que ya no está pendiente y el premio queda entregado", async () => {
-    const f = await pendingDelivery();
+    const f = await pendingSubmission();
     const held = await holdChallenge(f.challengeId);
 
     const [approved, rejected] = await firstThenSecond(
@@ -145,7 +145,7 @@ describe("revisar y anular la misma entrega de un reto a la vez", () => {
   });
 
   it("una anulación que llega mientras se aprueba la entrega: espera a la aprobación y anula el premio recién entregado", async () => {
-    const f = await pendingDelivery();
+    const f = await pendingSubmission();
     const held = await holdChallenge(f.challengeId);
 
     const [approved, annulled] = await firstThenSecond(
@@ -161,7 +161,7 @@ describe("revisar y anular la misma entrega de un reto a la vez", () => {
   });
 
   it("dos anulaciones a la vez de la misma entrega: vale una, la otra recibe que ya está anulada y el premio se revierte una vez", async () => {
-    const f = await pendingDelivery();
+    const f = await pendingSubmission();
     await approve(f);
     expect(await balanceFor(f.personId, f.termId)).toBe(POINTS);
 

@@ -70,9 +70,9 @@ describe("mis datos: gamificación", () => {
     const serialized = JSON.stringify(body);
 
     expect(Array.isArray(body.challengeParticipations)).toBe(true);
-    const deliveries = body.challengeParticipations as Array<Record<string, unknown>>;
-    expect(deliveries).toHaveLength(1);
-    expect(deliveries[0]).toMatchObject({
+    const participations = body.challengeParticipations as Array<Record<string, unknown>>;
+    expect(participations).toHaveLength(1);
+    expect(participations[0]).toMatchObject({
       challengeId,
       status: "COMPLETED",
       answers: [1, 0, 2],

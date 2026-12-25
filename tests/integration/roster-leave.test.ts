@@ -39,21 +39,27 @@ async function seedTermEnding(endsOn: string): Promise<string> {
   return termId;
 }
 
+/** Un admin carga y aplica un roster con esas filas. */
+async function applyRoster(termId: string, lines: string[]): Promise<void> {
+  const admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
+  const { jobId } = await createRosterPreviewAs(admin, {
+    filename: "roster.csv",
+    contentType: "text/csv",
+    bytes: rosterCsv(lines),
+    termId,
+  });
+  await applyRosterImportAs(admin, jobId);
+}
+
 /** Aplica un roster con dos personas en licencia: una nueva y una que existía sin membresía. */
 async function applyRosterWithLeaves(termId: string): Promise<void> {
   const code = currentTermCode();
   await seedCommittee("a3");
-  const adminId = await seedMember("admin.roster@eafit.edu.co");
   await seedPerson(EXISTING_EMAIL, { firstName: "Sara", lastName: "Sola" });
-  const bytes = rosterCsv([
+  await applyRoster(termId, [
     `Nora;Nueva;${NEW_EMAIL};;Derecho;A3;${code};Licencia;`,
     `Sara;Sola;${EXISTING_EMAIL};;Derecho;A3;${code};Licencia;`,
   ]);
-  const { jobId } = await createRosterPreviewAs(
-    { personId: adminId, ip: null },
-    { filename: "roster.csv", contentType: "text/csv", bytes, termId },
-  );
-  await applyRosterImportAs({ personId: adminId, ip: null }, jobId);
 }
 
 function leaves() {
@@ -128,31 +134,21 @@ describe("licencias que nacen del roster", () => {
 
   it("una licencia que ya estaba sin fecha se queda como está al volver a aplicar el roster (decisión abierta 24)", async () => {
     const termId = await seedTerm();
-    const code = currentTermCode();
     await seedCommittee("a3");
-    const adminId = await seedMember("admin.roster@eafit.edu.co");
     const oldEmail = "licencia.vieja@eafit.edu.co";
     const oldId = await seedMember(oldEmail, { firstName: "Vera", lastName: "Vieja" });
     await db()
       .update(membership)
       .set({ status: "ON_LEAVE", leaveUntil: null })
       .where(eq(membership.personId, oldId));
-    const { jobId } = await createRosterPreviewAs(
-      { personId: adminId, ip: null },
-      {
-        filename: "roster.csv",
-        contentType: "text/csv",
-        bytes: rosterCsv([`Vera;Vieja;${oldEmail};;Derecho;A3;${code};Licencia;`]),
-        termId,
-      },
-    );
 
-    await applyRosterImportAs({ personId: adminId, ip: null }, jobId);
+    await applyRoster(termId, [
+      `Vera;Vieja;${oldEmail};;Derecho;A3;${currentTermCode()};Licencia;`,
+    ]);
 
     // Qué fecha se les pone a las licencias que ya existen sin ella es la decisión abierta 24: el
     // roster no la elige. Mientras tanto no vencen, ni pasado el tope de un año.
     expect(await leaves()).toEqual([{ email: oldEmail, status: "ON_LEAVE", leaveUntil: null }]);
-    const afterTheLimit = new Date(Date.now() + 400 * DAY).toISOString().slice(0, 10);
-    expect(await listExpiredLeaves(afterTheLimit)).toEqual([]);
+    expect(await listExpiredLeaves(dayIn(400))).toEqual([]);
   });
 });

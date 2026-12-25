@@ -20,6 +20,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { actor } from "../factories/actor";
 import { truncateAll } from "./db";
 
 // El seguimiento de un macroevento (ADR-197): la Presidencia guarda el plan del mes y las reuniones
@@ -51,9 +52,9 @@ async function setup() {
   return {
     past,
     next,
-    president: { personId: presidentId, ip: null },
-    general: { personId: generalId, ip: null },
-    logistics: { personId: logisticsId, ip: null },
+    president: actor(presidentId),
+    general: actor(generalId),
+    logistics: actor(logisticsId),
     newcomerId,
   };
 }
@@ -101,13 +102,10 @@ describe("el seguimiento de un macroevento", () => {
       }),
     ).rejects.toThrow(rejection(1));
 
-    const generals = tList("T-5128");
-    const responses = generals.map(() => "");
-    responses[generals.length] = "El de siempre, con contrato firmado";
     await saveEditionHandoverAs(f.logistics, {
       editionId: f.past,
       roleCode: "LOGISTICA",
-      answers: responses,
+      answers: [...tList("T-5128").map(() => ""), "El de siempre, con contrato firmado"],
     });
     const logistics = (await editionHandovers(f.past)).find(
       (item) => item.roleCode === "LOGISTICA",

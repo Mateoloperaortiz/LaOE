@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { tag } from "@/modules/people/schema";
+import type { PinnedPage } from "@/shared/admin-kit/pinned-pages";
 import { t, tList } from "@/shared/copy";
 import { seedTag } from "../factories";
 import { expectNoViolations } from "./axe";
@@ -121,12 +122,10 @@ test("Recientes no guarda la pantalla nueva con el nombre de la pantalla anterio
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("oe.operacion.recientes")))
     .toContain("/admin/etiquetas");
-  const stored = await page.evaluate(() =>
+  const stored: PinnedPage[] = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("oe.operacion.recientes") ?? "[]"),
   );
-  const entry = (stored as { href: string; label: string }[]).find(
-    (item) => item.href === "/admin/etiquetas",
-  );
+  const entry = stored.find((item) => item.href === "/admin/etiquetas");
   expect(entry).toEqual({ href: "/admin/etiquetas", label: name });
 });
 
