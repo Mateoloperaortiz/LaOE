@@ -1,5 +1,5 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import { formatBirthDate, type Person360 } from "@/modules/people";
+import { consentText, formatBirthDate, type Person360 } from "@/modules/people";
 import { getConfig } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { Bloque, Dato } from "@/shared/admin-kit/AdminFields";
@@ -13,14 +13,6 @@ import { PanelLink } from "./PanelLink";
 import { type Person, personHref } from "./person";
 
 type ConsentState = Person360["consents"][number];
-
-const CONSENT_TEXTS = {
-  MEMBERSHIP: "T-150",
-  COMMUNICATIONS: "T-151",
-  DIRECTORY_PHOTO: "T-152",
-  MEMORIAL: "T-153",
-  DATA_PROCESSING: "T-154",
-} as const satisfies Record<ConsentState["purpose"], string>;
 
 export function TabDatos({ data, policyReady }: { data: Person360; policyReady: boolean }) {
   const { person } = data;
@@ -89,7 +81,7 @@ function Consent({
   const [registrar, retirar] = tList("T-503");
   return (
     <li className="flex flex-col gap-2 border-t border-borde pt-3 first:border-t-0 first:pt-0">
-      <p className="text-sm">{t(CONSENT_TEXTS[purpose], { v: live?.policyVersion ?? "—" })}</p>
+      <p className="text-sm">{consentText(purpose, live?.policyVersion)}</p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {live ? (
           <Insignia fondo="amarillo">

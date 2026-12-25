@@ -1,7 +1,8 @@
 import { tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
+import { LabeledField } from "@/shared/ui/LabeledField";
 import { ErrorNotice } from "@/shared/ui/Notice";
-import { LabeledField, ReasonField } from "../../_kit/fields";
+import { ReasonField } from "../../_kit/fields";
 import { PanelForm } from "../../_kit/PanelForm";
 import { adjustRequirementAction } from "../actions";
 import type { AssemblyRequirement } from "./Compliance";

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { RecordLink } from "@/app/admin/_kit/RecordLink";
 import { listEditionFollowUps } from "@/modules/permanence";
 import { tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
@@ -39,12 +40,7 @@ export default async function Page() {
           cells: {
             edicion: (
               <span className="flex flex-col">
-                <Link
-                  href={`/admin/cap/ediciones/${row.id}`}
-                  className="font-semibold text-tinta no-underline hover:underline"
-                >
-                  {row.label}
-                </Link>
+                <RecordLink href={`/admin/cap/ediciones/${row.id}`}>{row.label}</RecordLink>
                 <span className="text-sm text-tinta-secundaria">{formatDate(row.startsAt)}</span>
               </span>
             ),

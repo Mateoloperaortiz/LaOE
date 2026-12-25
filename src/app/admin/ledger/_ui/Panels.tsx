@@ -1,6 +1,7 @@
 import { t, tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
-import { LabeledField, ReasonField } from "../../_kit/fields";
+import { LabeledField } from "@/shared/ui/LabeledField";
+import { ReasonField } from "../../_kit/fields";
 import { PanelForm } from "../../_kit/PanelForm";
 import { adjustAction, reverseAction } from "../actions";
 import type { Entry } from "./EntriesTable";

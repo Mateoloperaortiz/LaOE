@@ -1,7 +1,7 @@
 import type { ClosingPersonRow } from "@/modules/permanence";
 import type { TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
-import { LabeledControl } from "../../../_kit/fields";
+import { LabeledControl } from "@/shared/ui/LabeledField";
 import { PanelForm } from "../../../_kit/PanelForm";
 import { applyAction, confirmAction, confirmAllAction } from "../actions";
 import { type Decision, decisionLabel } from "./decisions";

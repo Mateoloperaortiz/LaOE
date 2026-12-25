@@ -165,6 +165,20 @@ export async function listMyEntries(
     .orderBy(desc(internalCallEntry.createdAt));
 }
 
+/** Lo que se le dice a quien se acaba de apuntar, según cómo quedó. */
+export function callEntryMessage(status: string, groupName: string): string | null {
+  switch (status) {
+    case "ACCEPTED":
+      return t("T-148", { grupo: groupName });
+    case "WAITLISTED":
+      return t("T-147");
+    case "APPLIED":
+      return t("T-901", { grupo: groupName });
+    default:
+      return null;
+  }
+}
+
 function toValues(input: CallInput) {
   return { ...input, formId: input.formId ?? null, capacity: input.capacity ?? null };
 }

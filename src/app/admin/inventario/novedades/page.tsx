@@ -1,5 +1,6 @@
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { single, withQuery } from "@/app/_lib/search";
+import { RecordLink } from "@/app/admin/_kit/RecordLink";
 import { listIncidents } from "@/modules/inventory";
 import { t, tLabels } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -11,7 +12,6 @@ import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 import { InventoryFrame } from "../_ui/InventoryFrame";
-import { RecordLink } from "../_ui/RecordLink";
 import { INVENTORY_PATHS } from "../_ui/tabs";
 import { manageIncidentAction, referIncidentAction } from "../actions";
 

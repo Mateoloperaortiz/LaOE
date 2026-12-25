@@ -1,9 +1,9 @@
-import { LabeledField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { inputClass } from "@/shared/ui/field-class";
+import { LabeledField } from "@/shared/ui/LabeledField";
 import { defaultWindow } from "../../_ui/default-window";
 import { createCampaignAction } from "../actions";
 

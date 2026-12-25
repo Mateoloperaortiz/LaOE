@@ -11,6 +11,7 @@ import {
 import {
   CONSENT_PURPOSES,
   canParticipate,
+  consentText,
   formatBirthDate,
   getPersonRecord,
   getSocialVisible,
@@ -327,23 +328,17 @@ async function consentScreen(actor: Actor): Promise<MobileScreen> {
   ]);
   const [grant, revoke] = tList("T-413");
   const names = tLabels("T-516", CONSENT_PURPOSES);
-  const purposes = {
-    MEMBERSHIP: "T-150",
-    COMMUNICATIONS: "T-151",
-    DIRECTORY_PHOTO: "T-152",
-    MEMORIAL: "T-153",
-  } as const;
   const rows: MobileRow[] = [];
   if (!policy.ready) rows.push(link("/privacidad", t("T-865"), t("T-1178")));
   for (const state of states) {
     const key = state.purpose;
-    if (key === "DATA_PROCESSING" || !SELF_MANAGED_PURPOSES.includes(key)) continue;
+    if (!SELF_MANAGED_PURPOSES.includes(key)) continue;
     const value = policy.version ?? "—";
     const label = state.live ? revoke : grant;
     rows.push({
       id: key,
       title: names[key] ?? key,
-      detail: t(purposes[key], { v: value, versión: value }),
+      detail: consentText(key, policy.version),
       meta: state.live
         ? t("T-411", { fecha: formatDate(state.live.acceptedAt), v: state.live.policyVersion })
         : t("T-412"),

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getActor, hasRecentStepUp, loginUrl, safeNextPath } from "@/modules/identity";
 import { initialStepUpState } from "@/modules/identity/actions";
 import { StepUpForm } from "@/modules/identity/components/StepUpForm";
-import { t, tList } from "@/shared/copy";
+import { t } from "@/shared/copy";
 
 import { SignIn } from "../_ui/SignIn";
 
@@ -24,20 +24,7 @@ export default async function PasoPage({ searchParams }: PageProps<"/ingresar/pa
   }
   return (
     <SignIn title={t("T-2141")}>
-      <StepUpForm
-        initialState={await initialStepUpState(next)}
-        labels={{
-          intro: t("T-2117"),
-          passwordLabel: t("T-2094"),
-          visibility: tList("T-5555"),
-          confirm: t("T-2095"),
-          useCode: t("T-2099"),
-          codeIntro: t("T-055"),
-          codeLabel: t("T-238"),
-          verify: t("T-046"),
-          usePassword: t("T-2133"),
-        }}
-      />
+      <StepUpForm initialState={await initialStepUpState(next)} />
     </SignIn>
   );
 }

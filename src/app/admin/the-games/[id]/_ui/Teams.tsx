@@ -5,7 +5,7 @@ import {
   type RegistrationCandidate,
   type TeamRow,
 } from "@/modules/competition";
-import { ImportarCapitanes } from "@/modules/competition/components/ImportarCapitanes";
+import { ImportarHoja } from "@/modules/competition/components/ImportarHoja";
 import { TarjetasCodigo } from "@/modules/competition/components/TarjetasCodigo";
 import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
@@ -155,7 +155,8 @@ function CaptainsAdmin({
           </OperationForm>
         ) : null}
       </div>
-      <ImportarCapitanes
+      <ImportarHoja
+        id="capitanes"
         competitionId={context.competitionId}
         action={importCaptainsAction}
         labels={{

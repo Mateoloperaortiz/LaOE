@@ -1,16 +1,17 @@
 "use client";
 
 import { type FocusEvent, useState } from "react";
+import { t, tList } from "@/shared/copy/client";
 
-type Props = {
+export function CurrentPassword({
+  id,
+  errorId,
+  error,
+}: {
   id: string;
   errorId: string;
   error: string | null;
-  label: string;
-  visibility: [string, string];
-};
-
-export function CurrentPassword({ id, errorId, error, label, visibility }: Props) {
+}) {
   const [visible, setVisible] = useState(false);
   function hideOnExit(event: FocusEvent<HTMLInputElement | HTMLButtonElement>) {
     if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) setVisible(false);
@@ -18,7 +19,7 @@ export function CurrentPassword({ id, errorId, error, label, visibility }: Props
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={id} className="eyebrow">
-        {label}
+        {t("T-2094")}
       </label>
       <div className="relative">
         <input
@@ -41,7 +42,7 @@ export function CurrentPassword({ id, errorId, error, label, visibility }: Props
           className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg px-2 text-sm font-semibold text-enlace underline-offset-4 hover:underline"
           onClick={() => setVisible(!visible)}
         >
-          {visibility[visible ? 1 : 0]}
+          {tList("T-5555")[visible ? 1 : 0]}
         </button>
       </div>
       {error ? (

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { personNames } from "@/app/admin/_kit/person-names";
+import { RecordLink } from "@/app/admin/_kit/RecordLink";
 import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
 import { currentSeatAuthority, listCommitteesForSelection } from "@/modules/people";
 import { listCapMembers, listCompanions } from "@/modules/permanence";
@@ -55,14 +56,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap">) {
         rows={committees.map((committee) => ({
           id: committee.id,
           cells: {
-            comite: (
-              <Link
-                href={`/admin/cap/${committee.slug}`}
-                className="font-semibold text-tinta no-underline hover:underline"
-              >
-                {committee.name}
-              </Link>
-            ),
+            comite: <RecordLink href={`/admin/cap/${committee.slug}`}>{committee.name}</RecordLink>,
             acompanante: presidency ? (
               <form action={assignCompanionAction} className="flex flex-wrap items-center gap-2">
                 <input type="hidden" name="committeeId" value={committee.id} />

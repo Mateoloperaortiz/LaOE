@@ -6,6 +6,7 @@ import { preservePageScroll } from "@/shared/lib/navigation-scroll";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { FilePicker, type FilePickerLabels } from "@/shared/ui/FilePicker";
 import { controlClass } from "@/shared/ui/field-class";
+import { LabeledControl } from "@/shared/ui/LabeledField";
 import { UploadError, uploadErrorMessage } from "@/shared/ui/upload-error";
 
 // Paso 1 del asistente del roster (ADR-034): el archivo va al servidor, que lo guarda en el bucket y
@@ -80,10 +81,7 @@ export function RosterUploader({ endpoint, terms, defaultTermId, labels }: Props
         disabled={uploading}
         className="flex min-w-0 flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end"
       >
-        <div className="flex flex-col gap-1">
-          <label htmlFor={termId} className="eyebrow text-xs">
-            {labels.term}
-          </label>
+        <LabeledControl id={termId} label={labels.term}>
           <select id={termId} name="termId" defaultValue={defaultTermId} className={controlClass}>
             {terms.map((term) => (
               <option key={term.id} value={term.id}>
@@ -91,7 +89,7 @@ export function RosterUploader({ endpoint, terms, defaultTermId, labels }: Props
               </option>
             ))}
           </select>
-        </div>
+        </LabeledControl>
         <div className="flex min-w-0 flex-col gap-1">
           <FilePicker
             id={fileId}

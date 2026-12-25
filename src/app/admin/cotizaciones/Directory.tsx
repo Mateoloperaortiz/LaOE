@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { withQuery } from "@/app/_lib/search";
 import { TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
+import { RequiredSelect } from "@/app/admin/_kit/RequiredSelect";
 import {
   QUOTE_REVIEWERS,
   type QuoteWorkspace,
@@ -18,7 +19,6 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { base } from "./access";
 import { assignCompanionAction, supplierNoteAction } from "./actions";
-import { RequiredSelect } from "./RequiredSelect";
 
 export function Companions({ team }: { team: NonNullable<QuoteWorkspace["team"]> }) {
   const [label, none, save] = tList("T-5694");

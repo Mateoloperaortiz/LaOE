@@ -3,6 +3,7 @@ import { findPublicPage, getMemberAnnouncement } from "@/modules/content";
 import { listOpenOpportunitiesFor, OPPORTUNITY_KINDS } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import {
+  consentText,
   groupRoleHistory,
   listAlumniByYear,
   type MentorshipPerson,
@@ -145,7 +146,7 @@ export async function consentScreen(): Promise<MobileScreen> {
               title: page.title,
               rows: [
                 { id: "body", title: "", markdown: page.body },
-                actionRow("consent", t("T-150", { v: policy.version ?? "—" }), {
+                actionRow("consent", consentText("MEMBERSHIP", policy.version), {
                   id: "consent",
                   label: t("T-2087"),
                   values: { version: policy.version ?? "" },

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { decidesAs } from "@/app/_authz/seats";
 import { single, withQuery } from "@/app/_lib/search";
+import { RecordLink } from "@/app/admin/_kit/RecordLink";
 import { listSanctionsOfTerm } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
@@ -73,13 +74,9 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
               current: row.id === selected?.id,
               cells: {
                 persona: (
-                  <Link
-                    href={withQuery(PATH, { sancion: row.id })}
-                    scroll={false}
-                    className="font-semibold text-tinta no-underline hover:underline"
-                  >
+                  <RecordLink href={withQuery(PATH, { sancion: row.id })}>
                     {row.personName}
-                  </Link>
+                  </RecordLink>
                 ),
                 tipo: row.kindLabel,
                 comite: row.committeeName ?? "—",

@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
+import { APPROVAL_TONE } from "@/app/admin/_kit/aval";
 import { ContractDetails } from "@/app/admin/_kit/ContractDetails";
 import { ContractForm } from "@/app/admin/comites/[slug]/_ui/ContractForm";
 import { getMacroeventEdition } from "@/modules/events";
@@ -20,7 +21,6 @@ import { Banner } from "@/shared/ui/Banner";
 import { buttonClass } from "@/shared/ui/Button";
 import { notFoundOnRefusal } from "../../../_ui/not-found-on-refusal";
 import { EditionHeader } from "../_ui/EditionHeader";
-import { STATUS_TONE } from "../_ui/status-tone";
 import { submitEditionContractAction } from "./actions";
 
 export const metadata: Metadata = { title: t("T-5970") };
@@ -98,7 +98,7 @@ export default async function EditionContractsPage({
             >
               <summary className="cursor-pointer font-semibold">
                 {row.title}{" "}
-                <Badge tone={STATUS_TONE[row.status]}>{contractStatusLabel(row.status)}</Badge>
+                <Badge tone={APPROVAL_TONE[row.status]}>{contractStatusLabel(row.status)}</Badge>
               </summary>
               <ContractDetails row={row} />
               {row.status === "REJECTED" && <p className="mt-2 text-sm">{t("T-5978")}</p>}

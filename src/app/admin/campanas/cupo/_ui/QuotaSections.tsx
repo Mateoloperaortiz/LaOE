@@ -1,4 +1,3 @@
-import { LabeledControl } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { getCampaignQuotaStatus } from "@/modules/comms";
 import { quotaProviderLabel, quotaReasonLabel } from "@/modules/comms/admin";
@@ -6,6 +5,7 @@ import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { LabeledControl } from "@/shared/ui/LabeledField";
 import { CampaignCard } from "../../_ui/CampaignCard";
 import { liftCutAction, resetReserveAction, saveReserveAction } from "../actions";
 

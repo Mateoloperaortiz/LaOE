@@ -8,6 +8,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { LabeledControl } from "@/shared/ui/LabeledField";
 import { ErrorNotice } from "@/shared/ui/Notice";
 
 // Formulario de un criterio (ADR-036): los campos de parámetros cambian con el cálculo. Recibe
@@ -82,17 +83,14 @@ function FieldShell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="eyebrow text-xs">
-        {label}
-      </label>
+    <LabeledControl id={id} label={label}>
       {children}
       {help ? (
         <p id={`${id}-help`} className="text-sm text-tinta-suave">
           {help}
         </p>
       ) : null}
-    </div>
+    </LabeledControl>
   );
 }
 

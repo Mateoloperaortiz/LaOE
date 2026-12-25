@@ -2,7 +2,7 @@ import { OCCASION_CATEGORIES } from "@/modules/participation";
 import { sportScoreModeOptions } from "@/modules/participation/admin";
 import { tLabels, tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
-import { LabeledField } from "../../../_kit/fields";
+import { LabeledField } from "@/shared/ui/LabeledField";
 import { createSeriesAction, proposeOccasionAction } from "../actions";
 import { CommitteePanel, type PanelFrame } from "./CommitteePanel";
 

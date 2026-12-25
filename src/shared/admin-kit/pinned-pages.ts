@@ -2,6 +2,8 @@
 // Son una comodidad de cada persona en su navegador (`localStorage`), como recoger la barra: no
 // viajan a la casa ni a otro equipo. Las vistas guardadas, que sí se comparten, van en la base.
 
+import { parseStoredList } from "@/shared/lib/stored-list";
+
 export type PinnedPage = { href: string; label: string };
 
 export const FAVORITES_KEY = "oe.operacion.favoritos";
@@ -51,25 +53,12 @@ export function resolvePageLabel({
   return href;
 }
 
-/** Lee una lista guardada; lo que no tenga la forma esperada se descarta. */
 export function parsePinned(raw: string | null): PinnedPage[] {
-  if (!raw) return [];
-  try {
-    const value: unknown = JSON.parse(raw);
-    if (!Array.isArray(value)) return [];
-    return value
-      .filter(
-        (item): item is PinnedPage =>
-          typeof item === "object" &&
-          item !== null &&
-          typeof (item as PinnedPage).href === "string" &&
-          (item as PinnedPage).href.startsWith("/admin") &&
-          typeof (item as PinnedPage).label === "string",
-      )
-      .map(({ href, label }) => ({ href, label: label.trim() || href }));
-  } catch {
-    return [];
-  }
+  return parseStoredList<PinnedPage>(
+    raw,
+    ({ href, label }) =>
+      typeof href === "string" && href.startsWith("/admin") && typeof label === "string",
+  ).map(({ href, label }) => ({ href, label: label.trim() || href }));
 }
 
 /** Fija o suelta una pantalla. Fijar la pone primera; la lista no pasa de `MAX_FAVORITES`. */

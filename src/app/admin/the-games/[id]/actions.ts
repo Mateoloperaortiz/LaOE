@@ -11,6 +11,7 @@ import {
   type CompetitionActor,
   dayName,
   declarePowerAs,
+  formatTeamCode,
   type IssuedCode,
   importCaptainsAs,
   importDayScheduleAs,
@@ -24,14 +25,13 @@ import {
   revertPowerUseAs,
   startMatchupAs,
 } from "@/modules/competition";
-import type { ImportCaptainsState } from "@/modules/competition/components/ImportarCapitanes";
+import type { ImportSheetState } from "@/modules/competition/components/ImportarHoja";
 import type { ImportDayState } from "@/modules/competition/components/ImportarJornada";
 import type { ImportJuryState } from "@/modules/competition/components/ImportarJurado";
 import type {
   ImportStaffState,
   StaffPreviewState,
 } from "@/modules/competition/components/ImportarPersonal";
-import type { ImportPowersState } from "@/modules/competition/components/ImportarPoderes";
 import { t, tList } from "@/shared/copy";
 import { generatedIdSchema, isGeneratedId } from "@/shared/lib/record-id";
 import { OPERATIONS, type OperationName, outcomeSchema } from "./operations";
@@ -170,7 +170,10 @@ export async function issueCodesAction(
       formText(form, "scope") !== "all",
     );
     revalidatePath(operator.base);
-    return { codes, error: null };
+    return {
+      codes: codes.map((item) => ({ ...item, code: formatTeamCode(item.code) })),
+      error: null,
+    };
   } catch (error) {
     return { codes: [], error: rejectionMessage(error) };
   }
@@ -215,7 +218,7 @@ export async function importDayAction(
 
 /** Una carga que solo lleva la hoja pegada. `save` devuelve el resumen o, si no guardó, los problemas. */
 async function importSheet(
-  previous: ImportCaptainsState,
+  previous: ImportSheetState,
   form: FormData,
   area: Area,
   save: (
@@ -223,7 +226,7 @@ async function importSheet(
     id: string,
     input: { text: string },
   ) => Promise<{ notice: string } | { errors: string[] }>,
-): Promise<ImportCaptainsState> {
+): Promise<ImportSheetState> {
   const operator = await operatorOf(form, area);
   if (!operator) return { ...previous, errors: [t("T-2764")] };
   const state = { text: formRaw(form, "text"), attempt: previous.attempt + 1 };
@@ -238,9 +241,9 @@ async function importSheet(
 
 /** Carga los capitanes pegando tres columnas de la hoja de la OE (ADR-095). */
 export async function importCaptainsAction(
-  previous: ImportCaptainsState,
+  previous: ImportSheetState,
   form: FormData,
-): Promise<ImportCaptainsState> {
+): Promise<ImportSheetState> {
   return importSheet(previous, form, "equipos", async (actor, id, input) => {
     const result = await importCaptainsAs(actor, id, input);
     if (!result.saved) return { errors: result.errors };
@@ -250,9 +253,9 @@ export async function importCaptainsAction(
 
 /** Carga el reparto de poderes pegando tres columnas. */
 export async function importPowersAction(
-  previous: ImportPowersState,
+  previous: ImportSheetState,
   form: FormData,
-): Promise<ImportPowersState> {
+): Promise<ImportSheetState> {
   return importSheet(previous, form, "poderes", async (actor, id, input) => {
     const result = await importPowerGrantsAs(actor, id, input);
     if (!result.saved) return { errors: result.errors };

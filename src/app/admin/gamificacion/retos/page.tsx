@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { single, withQuery } from "@/app/_lib/search";
-import { LabeledField } from "@/app/admin/_kit/fields";
 import { pageOf } from "@/app/admin/_kit/list-view";
 import { PlainTableHead } from "@/app/admin/_kit/table";
 import { resolveTerm } from "@/app/admin/_kit/terms";
@@ -16,6 +15,7 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { controlClass } from "@/shared/ui/field-class";
+import { LabeledField } from "@/shared/ui/LabeledField";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 
 // Lista de retos del admin (ADR-067): filtros por semestre, estado y formato.

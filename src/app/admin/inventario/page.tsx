@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { single, withQuery } from "@/app/_lib/search";
+import { RecordLink } from "@/app/admin/_kit/RecordLink";
 import { requireAdminActor } from "@/modules/identity";
 import { getIncidentForReview, readCatalog } from "@/modules/inventory";
 import { t } from "@/shared/copy";
@@ -12,7 +13,6 @@ import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 import { InventoryFrame } from "./_ui/InventoryFrame";
 import { ItemPanel, modeLabel, NewItemPanel } from "./_ui/ItemPanels";
-import { RecordLink } from "./_ui/RecordLink";
 import { ReferredIncident } from "./_ui/ReferredIncident";
 import { INVENTORY_PATHS } from "./_ui/tabs";
 

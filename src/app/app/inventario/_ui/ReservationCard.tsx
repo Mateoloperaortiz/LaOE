@@ -1,7 +1,6 @@
-import { reservationTone, statusLabel } from "@/app/admin/inventario/_ui/estado";
+import { ReservationBadge } from "@/app/admin/inventario/_ui/estado";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { Badge } from "@/shared/ui/Badge";
 import { cancelReservationAction } from "../actions";
 import type { Reservation } from "../member-inventory";
 
@@ -10,7 +9,7 @@ export function ReservationCard({ row, own }: { row: Reservation; own: boolean }
     <li className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4 sombra-flota">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="font-semibold">{row.scopeLabel}</p>
-        <Badge tone={reservationTone(row)}>{statusLabel(row)}</Badge>
+        <ReservationBadge row={row} />
       </div>
       <p className="text-sm text-tinta-secundaria">
         {formatDateTime(row.startsAt)} · {formatDateTime(row.endsAt)}

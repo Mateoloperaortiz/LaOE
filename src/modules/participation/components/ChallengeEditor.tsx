@@ -1,11 +1,12 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAdminFormState } from "@/shared/admin-kit/AdminFormDrafts";
 import { t, tLabels, tList } from "@/shared/copy/client";
 import { inputClass as baseInputClass } from "@/shared/ui/field-class";
 import { PlusIcon } from "@/shared/ui/icons/PlusIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
+import { LabeledField } from "@/shared/ui/LabeledField";
 import { CHALLENGE_KINDS, type ChallengeAudience, type ChallengeKind } from "../gamification-types";
 
 // Editor del admin para retos (ADR-067): serializa las preguntas como JSON en un input oculto y
@@ -70,17 +71,6 @@ const [
 ] = tList("T-2504");
 const [, , , addQuestionLabel, removeQuestionLabel, addOptionLabel] = tList("T-2508");
 
-/** Un campo con su rótulo encima. */
-function Labeled({ label, children }: { label: string | undefined; children: ReactNode }) {
-  return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: el control llega como hijo.
-    <label className="flex flex-col gap-1">
-      <span className="eyebrow text-xs">{label}</span>
-      {children}
-    </label>
-  );
-}
-
 /** Un control deshabilitado no viaja en el formulario: lo congelado va también oculto. */
 function FrozenFields({ initial }: { initial: ChallengeEditorInitial }) {
   return (
@@ -105,7 +95,7 @@ function Schedule({
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Labeled label={opensLabel}>
+        <LabeledField label={opensLabel}>
           <input
             name="opensAt"
             type="datetime-local"
@@ -114,8 +104,8 @@ function Schedule({
             defaultValue={initial.opensAt}
             className={inputClass}
           />
-        </Labeled>
-        <Labeled label={closesLabel}>
+        </LabeledField>
+        <LabeledField label={closesLabel}>
           <input
             name="closesAt"
             type="datetime-local"
@@ -124,10 +114,10 @@ function Schedule({
             defaultValue={initial.closesAt}
             className={inputClass}
           />
-        </Labeled>
+        </LabeledField>
       </div>
 
-      <Labeled label={pointsLabel}>
+      <LabeledField label={pointsLabel}>
         <input
           name="basePoints"
           type="number"
@@ -146,7 +136,7 @@ function Schedule({
             evidencia: defaults.evidence,
           })}
         </span>
-      </Labeled>
+      </LabeledField>
     </>
   );
 }
@@ -161,7 +151,7 @@ function KindFields({
 }: Omit<ChallengeEditorProps, "committees"> & { kind: ChallengeKind }) {
   if (kind === "TRIVIA") {
     return (
-      <Labeled label={passLabel}>
+      <LabeledField label={passLabel}>
         <input
           name="passPercent"
           type="number"
@@ -173,12 +163,12 @@ function KindFields({
           className={inputClass}
         />
         <span className="text-xs text-tinta-suave">{t("T-2506", { n: defaults.passPercent })}</span>
-      </Labeled>
+      </LabeledField>
     );
   }
   if (kind === "PRESENTIAL") {
     return (
-      <Labeled label={occasionLabel}>
+      <LabeledField label={occasionLabel}>
         <select
           name="occasionId"
           required
@@ -194,7 +184,7 @@ function KindFields({
           ))}
         </select>
         <span className="text-xs text-tinta-suave">{t("T-2584")}</span>
-      </Labeled>
+      </LabeledField>
     );
   }
   return null;
@@ -404,7 +394,7 @@ export function ChallengeEditor({
       ))}
       {locked ? <FrozenFields initial={initial} /> : null}
 
-      <Labeled label={kindLabel}>
+      <LabeledField label={kindLabel}>
         <select
           name="kind"
           required
@@ -419,9 +409,9 @@ export function ChallengeEditor({
             </option>
           ))}
         </select>
-      </Labeled>
+      </LabeledField>
 
-      <Labeled label={titleLabel}>
+      <LabeledField label={titleLabel}>
         <input
           name="title"
           required
@@ -429,9 +419,9 @@ export function ChallengeEditor({
           defaultValue={initial.title}
           className={inputClass}
         />
-      </Labeled>
+      </LabeledField>
 
-      <Labeled label={descriptionLabel}>
+      <LabeledField label={descriptionLabel}>
         <textarea
           name="description"
           rows={4}
@@ -439,9 +429,9 @@ export function ChallengeEditor({
           defaultValue={initial.description}
           className={inputClass}
         />
-      </Labeled>
+      </LabeledField>
 
-      <Labeled label={audienceLabel}>
+      <LabeledField label={audienceLabel}>
         <select
           name="audience"
           required
@@ -456,7 +446,7 @@ export function ChallengeEditor({
             </option>
           ))}
         </select>
-      </Labeled>
+      </LabeledField>
 
       {audience === "COMMITTEES" ? (
         <Committees

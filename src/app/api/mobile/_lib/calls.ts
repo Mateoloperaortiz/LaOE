@@ -2,6 +2,7 @@ import { actorContext } from "@/app/_lib/actor";
 import {
   applyToCallAs,
   CALL_ENTRY_STATUSES,
+  callEntryMessage,
   getCall,
   listMyEntries,
   listOpenCalls,
@@ -37,14 +38,6 @@ function summary(call: { capacity: number | null; closesAt: Date; selection: str
   ].join(" · ");
 }
 
-type EntryStatus = (typeof CALL_ENTRY_STATUSES)[number];
-
-function confirmationText(status: EntryStatus, grupo: string): string {
-  if (status === "ACCEPTED") return t("T-148", { grupo });
-  if (status === "WAITLISTED") return t("T-147");
-  return status === "APPLIED" ? t("T-901", { grupo }) : "";
-}
-
 export async function callsScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const [term, mine, ownGroups] = await Promise.all([
     getCurrentTerm(),
@@ -57,7 +50,7 @@ export async function callsScreen(actor: Actor, url: URL): Promise<MobileScreen>
   const applied = new Set(mine.map((entry) => entry.callId));
   const labels = tLabels("T-899", CALL_ENTRY_STATUSES);
   const sent = mine.find((entry) => entry.callId === url.searchParams.get("convocatoria"));
-  const confirmation = sent && confirmationText(sent.status, groupName(sent.groupId));
+  const confirmation = sent && callEntryMessage(sent.status, groupName(sent.groupId));
   function blockedReason(call: { id: string; groupId: string }): string {
     if (actor.membershipStatus === "ON_LEAVE") return t("T-2041");
     if (ownGroups.includes(call.groupId)) return t("T-900", { grupo: groupName(call.groupId) });

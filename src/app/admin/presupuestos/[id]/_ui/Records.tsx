@@ -1,17 +1,10 @@
+import { EventApprovalBadge } from "@/app/admin/_kit/aval";
 import { Section } from "@/app/admin/_kit/Section";
-import { approvalStatusLabel, type BudgetSummary } from "@/modules/finance";
+import type { BudgetSummary } from "@/modules/finance";
 import { APPOINTMENT_KINDS } from "@/modules/people";
-import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
-
-const APPROVAL_COLORS = {
-  PENDING: "paper",
-  APPROVED: "azul",
-  REJECTED: "naranja",
-  RETURNED: "paper",
-} as const;
 
 export function Prerequests({ prerequests }: { prerequests: BudgetSummary["prerequests"] }) {
   return (
@@ -52,9 +45,7 @@ export function EventApprovals({ approvals }: { approvals: BudgetSummary["approv
             >
               <p>
                 <span className="font-semibold">{item.title}</span> · {formatDay(item.eventOn)}{" "}
-                <Insignia fondo={APPROVAL_COLORS[item.status]}>
-                  {approvalStatusLabel(item.status)}
-                </Insignia>
+                <EventApprovalBadge status={item.status} />
                 <span className="text-tinta-suave"> · {formatDateTime(item.requestedAt)}</span>
               </p>
               {item.description ? <p className="text-tinta-suave">{item.description}</p> : null}

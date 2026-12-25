@@ -1,17 +1,10 @@
+import { RequestBadge } from "@/app/_ui/status-badges";
 import type { listRequestsByPerson } from "@/modules/crm";
-import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { WithdrawRequest } from "./WithdrawRequest";
 
 type Request = Awaited<ReturnType<typeof listRequestsByPerson>>[number];
-
-const STATUS_BACKGROUND = {
-  APPROVED: "amarillo",
-  REJECTED: "naranja",
-  PENDING: "sky",
-  WITHDRAWN: "paper",
-} as const satisfies Record<Request["status"], string>;
 
 export function RequestCard({
   request,
@@ -24,7 +17,7 @@ export function RequestCard({
     <li className="flex flex-col gap-3 rounded-2xl border border-borde bg-fondo p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold">{request.kindLabel}</span>
-        <Insignia fondo={STATUS_BACKGROUND[request.status]}>{request.statusLabel}</Insignia>
+        <RequestBadge request={request} />
         <time dateTime={request.createdAt.toISOString()} className="text-sm text-tinta-suave">
           {formatDateTime(request.createdAt)}
         </time>

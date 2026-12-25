@@ -11,6 +11,7 @@ export const FALLBACKS_BY_FILE: Record<
   string,
   readonly [raw: number, empty: number, other: number, none: number]
 > = {
+  "src/app/_ui/status-badges.tsx": [1, 0, 0, 0],
   "src/app/a/[publicId]/view.ts": [1, 0, 0, 1],
   "src/app/admin/inventario/novedades/page.tsx": [0, 0, 0, 1],
   "src/app/admin/junta/composicion/page.tsx": [0, 0, 0, 2],
@@ -33,8 +34,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/admin/comites/[slug]/permanencia/_ui/RecordFault.tsx": [1, 0, 0, 0],
   "src/app/admin/comites/[slug]/_ui/CommitteeHeader.tsx": [1, 0, 0, 0],
   "src/app/admin/comites/[slug]/_ui/OccasionPanels.tsx": [1, 0, 0, 0],
-  "src/app/admin/convocatorias/[id]/_ui/CallHeading.tsx": [2, 0, 0, 0],
-  "src/app/admin/convocatorias/[id]/_ui/Entries.tsx": [1, 0, 0, 0],
+  "src/app/admin/convocatorias/[id]/_ui/CallHeading.tsx": [1, 0, 0, 0],
   "src/app/admin/convocatorias/[id]/page.tsx": [0, 1, 0, 0],
   "src/app/admin/cotizaciones/Directory.tsx": [0, 0, 0, 3],
   "src/app/admin/cotizaciones/Review.tsx": [0, 0, 0, 5],
@@ -109,7 +109,6 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/app/marcas/CommitmentDetail.tsx": [0, 0, 0, 1],
   "src/app/app/marcas/page.tsx": [0, 0, 0, 2],
   "src/app/app/avisos/page.tsx": [0, 0, 0, 2],
-  "src/app/app/convocatorias/page.tsx": [1, 0, 0, 0],
   "src/app/app/coordinacion/_ui/SpaceBooking.tsx": [0, 0, 0, 2],
   "src/app/app/coordinacion/_ui/Conflicts.tsx": [0, 0, 0, 3],
   "src/app/app/gh-points/_ui/PointsNav.tsx": [1, 0, 0, 0],

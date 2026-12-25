@@ -1,5 +1,6 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import { CALL_SELECTIONS, CALL_STATUSES, type getCall } from "@/modules/crm";
+import { CALL_SELECTIONS, type getCall } from "@/modules/crm";
+import { callStatusCell } from "@/modules/crm/admin";
 import type { getGroup } from "@/modules/permanence";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
@@ -10,12 +11,6 @@ import { Markdown } from "@/shared/ui/Markdown";
 import { setStatusAction } from "../actions";
 
 type Call = NonNullable<Awaited<ReturnType<typeof getCall>>>;
-
-const TONE = {
-  DRAFT: "sky",
-  OPEN: "amarillo",
-  CLOSED: "paper",
-} as const satisfies Record<Call["status"], string>;
 
 export function CallHeading({
   call,
@@ -28,15 +23,14 @@ export function CallHeading({
   accepted: number;
   isAdmin: boolean;
 }) {
+  const status = callStatusCell(call.status);
   const [open, close] = tList("T-1020");
   const [firstCome, manual] = tList("T-905");
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-display-lg">{call.title}</h1>
-        <Insignia fondo={TONE[call.status]}>
-          {tLabels("T-1019", CALL_STATUSES)[call.status] ?? call.status}
-        </Insignia>
+        <Insignia fondo={status.badge}>{status.text}</Insignia>
         <Insignia fondo="sky">
           {tLabels("T-1018", CALL_SELECTIONS)[call.selection] ?? call.selection}
         </Insignia>

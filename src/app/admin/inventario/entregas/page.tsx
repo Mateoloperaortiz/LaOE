@@ -4,11 +4,10 @@ import { listReservations, readCatalog } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { Badge } from "@/shared/ui/Badge";
 import { buttonClass } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/States";
 import { ResultBanner } from "../../_kit/ResultBanner";
-import { reservationTone, statusLabel } from "../_ui/estado";
+import { ReservationBadge } from "../_ui/estado";
 import { HandoverConsole } from "./_ui/HandoverConsole";
 import { checkoutAction, recordIncidentAction, returnAction } from "./actions";
 
@@ -78,7 +77,7 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
     <section className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4 sombra-flota">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 className="text-lg font-semibold">{reservation.scopeLabel}</h2>
-        <Badge tone={reservationTone(reservation)}>{statusLabel(reservation)}</Badge>
+        <ReservationBadge row={reservation} />
       </div>
       <p className="text-sm text-tinta-secundaria">
         {formatDateTime(reservation.startsAt)} · {formatDateTime(reservation.endsAt)}
@@ -128,7 +127,7 @@ function OperableList({ reservations }: { reservations: Reservation[] }) {
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <p className="font-semibold">{row.scopeLabel}</p>
-            <Badge tone={reservationTone(row)}>{statusLabel(row)}</Badge>
+            <ReservationBadge row={row} />
           </div>
           <p className="text-sm text-tinta-secundaria">
             {t("T-4324")}: {row.collectorName} · {formatDateTime(row.startsAt)}

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getActor, safeNextPath } from "@/modules/identity";
 import { initialLoginState } from "@/modules/identity/actions";
 import { LoginForm } from "@/modules/identity/components/LoginForm";
-import { t, tList } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 
 import { SignIn } from "./_ui/SignIn";
@@ -22,16 +22,7 @@ export default async function IngresarPage({ searchParams }: PageProps<"/ingresa
         <p className="sign-in-notice">{next.startsWith("/a/") ? t("T-100") : t("T-864")}</p>
       ) : null}
       <p>{t("T-2093")}</p>
-      <LoginForm
-        initialState={await initialLoginState(next)}
-        labels={{
-          emailLabel: t("T-042"),
-          passwordLabel: t("T-2094"),
-          visibility: tList("T-5555"),
-          rememberLabel: t("T-047"),
-          submitButton: t("T-2095"),
-        }}
-      />
+      <LoginForm initialState={await initialLoginState(next)} />
       <Link href={`/ingresar/codigo?next=${encodeURIComponent(next)}`} className="boton-secundario">
         {t("T-2099")}
       </Link>

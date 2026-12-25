@@ -4,7 +4,7 @@ import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
-import { LabeledControl } from "../../../../_kit/fields";
+import { LabeledControl } from "@/shared/ui/LabeledField";
 import { PanelForm } from "../../../../_kit/PanelForm";
 import { Section } from "../../../../_kit/Section";
 import { scoreAction } from "../actions";

@@ -1,22 +1,15 @@
+import { CallEntryBadge } from "@/app/_ui/status-badges";
 import { answerText } from "@/app/admin/_kit/answers";
 import { TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import { CALL_ENTRY_STATUSES, type listCallEntries } from "@/modules/crm";
+import type { listCallEntries } from "@/modules/crm";
 import type { FormView } from "@/modules/forms";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { Insignia } from "@/shared/brand";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { decideEntryAction } from "../actions";
 
 type Entry = Awaited<ReturnType<typeof listCallEntries>>[number];
-
-const TONE = {
-  APPLIED: "sky",
-  ACCEPTED: "amarillo",
-  WAITLISTED: "paper",
-  REJECTED: "naranja",
-} as const satisfies Record<Entry["status"], string>;
 
 /** Los inscritos por estado, primero los que esperan decisión. */
 export function Entries({
@@ -106,9 +99,7 @@ function EntrySummary({ entry, isAdmin }: { entry: Entry; isAdmin: boolean }) {
           {entry.note ? ` · ${entry.note}` : ""}
         </span>
       </div>
-      <Insignia fondo={TONE[entry.status]}>
-        {tLabels("T-899", CALL_ENTRY_STATUSES)[entry.status] ?? entry.status}
-      </Insignia>
+      <CallEntryBadge status={entry.status} />
     </div>
   );
 }

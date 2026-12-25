@@ -10,7 +10,7 @@ import {
   type PowerBoardUse,
   powerName,
 } from "@/modules/competition";
-import { ImportarPoderes } from "@/modules/competition/components/ImportarPoderes";
+import { ImportarHoja } from "@/modules/competition/components/ImportarHoja";
 import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatTime } from "@/shared/lib/dates";
@@ -248,7 +248,8 @@ export function Poderes({ context, board }: { context: PanelContext; board: Powe
               })
             : t("T-3094")}
         </p>
-        <ImportarPoderes
+        <ImportarHoja
+          id="poderes"
           competitionId={context.competitionId}
           action={importPowersAction}
           open={totals.grants === 0}
