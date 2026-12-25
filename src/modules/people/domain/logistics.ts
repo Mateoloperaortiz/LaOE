@@ -22,6 +22,7 @@ import { seatAuthorityInTerm } from "./board-seats";
 import { changeRoles, requireLiveMembership } from "./committee-memberships";
 import { listLiveRolesByMembership } from "./committee-role-assignments";
 import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
+import { getMembershipRef } from "./people-reads";
 import { lockMembershipCycles } from "./wallet-member";
 
 type LogisticsSource = {
@@ -316,14 +317,9 @@ async function setDirector(
   now: Date,
 ): Promise<{ changed: boolean }> {
   await lockMembershipCycles(ctx.tx, [actor.personId, input.personId]);
-  const [operator] = await ctx.tx
-    .select({ status: membership.status })
-    .from(membership)
-    .where(eq(membership.personId, actor.personId))
-    .limit(1);
+  const operator = await getMembershipRef(actor.personId, ctx.tx);
   if (
-    !operator ||
-    !canParticipate(operator.status) ||
+    !canParticipate(operator?.status) ||
     (!actor.isAdmin && !(await currentInventoryManagerRole(actor.personId, ctx.tx, now)))
   )
     throw new DomainError(t("T-4106"));

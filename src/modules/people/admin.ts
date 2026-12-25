@@ -3,6 +3,11 @@ import { z } from "zod";
 import { runCommand } from "@/db/tx";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { exportLimitWarning } from "@/shared/admin-kit/export-limit";
+import { optionsOf } from "@/shared/admin-kit/options";
+import {
+  statusCell as publicationCell,
+  statusOptions as publicationOptions,
+} from "@/shared/admin-kit/publication";
 import type {
   Badge,
   FieldDefinition,
@@ -84,27 +89,15 @@ import {
 const [plural, singular] = tList("T-261");
 const [activo, inactivo, enPrueba] = tList("T-287");
 const [pruebaDesde, pruebaHasta, desactivadoEl] = tList("T-2259");
-const [borrador, publicado] = tList("T-288");
 
 const statusOptions: FilterOption[] = [
   { value: "ACTIVE", label: activo },
   { value: "INACTIVE", label: inactivo },
   { value: "ON_TRIAL", label: enPrueba },
 ];
-const publicationOptions: FilterOption[] = [
-  { value: "DRAFT", label: borrador },
-  { value: "PUBLISHED", label: publicado },
-];
 
 function namedOptions(items: ReadonlyArray<{ id: string; name: string }>): FilterOption[] {
   return items.map((item) => ({ value: item.id, label: item.name }));
-}
-
-function codeOptions<Code extends string>(
-  codes: readonly Code[],
-  labelOf: (code: Code) => string,
-): FilterOption[] {
-  return codes.map((value) => ({ value, label: labelOf(value) }));
 }
 
 const checkboxValue = (on: boolean) => (on ? "true" : "");
@@ -188,10 +181,7 @@ export const committeesResource: ResourceDefinition<CommitteeRow, CommitteeInput
     {
       key: "publicationStatus",
       label: t("T-279"),
-      render: (row) =>
-        row.publicationStatus === "PUBLISHED"
-          ? { text: publicado, badge: "azul" }
-          : { text: borrador, badge: "sky" },
+      render: (row) => publicationCell(row.publicationStatus),
     },
   ],
   filters: [
@@ -254,6 +244,8 @@ export const STAGE_CODES = ["PROSPECT", "APPLICANT", "MEMBER", "ALUMNI"] as cons
 export const STATUS_CODES = ["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"] as const;
 const etapas: Readonly<Record<string, string>> = tLabels("T-429", STAGE_CODES);
 const estados: Readonly<Record<string, string>> = tLabels("T-381", STATUS_CODES);
+const stageOptions = optionsOf<string>(STAGE_CODES, etapas);
+const personStatusOptions = optionsOf<string>(STATUS_CODES, estados);
 
 export function stageLabel(stage: string): string {
   return etapas[stage] ?? stage;
@@ -338,12 +330,12 @@ export const peopleResource: ResourceDefinition<PersonRow, PersonInput> = {
     {
       key: "stage",
       label: filtroEtapa,
-      options: codeOptions(STAGE_CODES, stageLabel),
+      options: stageOptions,
     },
     {
       key: "status",
       label: filtroEstado,
-      options: codeOptions(STATUS_CODES, statusLabel),
+      options: personStatusOptions,
     },
     {
       key: "committeeId",
@@ -398,10 +390,9 @@ export const peopleResource: ResourceDefinition<PersonRow, PersonInput> = {
 
 const [cargosPlural, cargoSingular] = tList("T-421");
 const [codigo, nombreCargo, esDireccion, obligatorio, capacidades, orden] = tList("T-473");
-const capacidadLabels = tLabels("T-2179", COMMITTEE_CAPABILITIES);
-const capabilityOptions = codeOptions(
+const capabilityOptions = optionsOf(
   COMMITTEE_CAPABILITIES,
-  (value) => capacidadLabels[value] ?? value,
+  tLabels("T-2179", COMMITTEE_CAPABILITIES),
 );
 
 function capabilityLabels(codes: string[]): string {
@@ -524,8 +515,8 @@ const [segmentosPlural, segmentoSingular] = tList("T-424");
 const segmentoCampos = tList("T-468");
 const ENTRY_CODES = ["ANY", "NEW", "VETERAN"] as const;
 const CONSENT_CODES = ["ANY", "COMMS_YES", "COMMS_NO", "PHOTO_YES", "MEMORIAL_YES"] as const;
-const ingresoOpciones = tLabels("T-469", ENTRY_CODES);
-const consentimientoOpciones = tLabels("T-470", CONSENT_CODES);
+const entryOptions = optionsOf(ENTRY_CODES, tLabels("T-469", ENTRY_CODES));
+const consentOptions = optionsOf(CONSENT_CODES, tLabels("T-470", CONSENT_CODES));
 
 async function segmentFields(): Promise<FieldDefinition[]> {
   const [committees, roles, tags] = await Promise.all([
@@ -539,19 +530,19 @@ async function segmentFields(): Promise<FieldDefinition[]> {
       name: "stages",
       label: segmentoCampos[1],
       type: "multiselect",
-      options: codeOptions(STAGE_CODES, stageLabel),
+      options: stageOptions,
     },
     {
       name: "statuses",
       label: segmentoCampos[2],
       type: "multiselect",
-      options: codeOptions(STATUS_CODES, statusLabel),
+      options: personStatusOptions,
     },
     {
       name: "entry",
       label: segmentoCampos[3],
       type: "select",
-      options: codeOptions(ENTRY_CODES, (value) => ingresoOpciones[value] ?? value),
+      options: entryOptions,
     },
     {
       name: "committeeIds",
@@ -575,7 +566,7 @@ async function segmentFields(): Promise<FieldDefinition[]> {
       name: "consent",
       label: segmentoCampos[7],
       type: "select",
-      options: codeOptions(CONSENT_CODES, (value) => consentimientoOpciones[value] ?? value),
+      options: consentOptions,
     },
     { name: "program", label: segmentoCampos[8], type: "text" },
   ];

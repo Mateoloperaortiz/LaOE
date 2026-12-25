@@ -16,7 +16,7 @@ import {
 } from "./board-approval";
 import { seatDeciders } from "./board-seats";
 import { isNewForLeadership } from "./inhabilities";
-import { getPeopleByIds } from "./people-reads";
+import { getMembershipRef, getPeopleByIds } from "./people-reads";
 import { lockMembershipCycle } from "./wallet-member";
 
 async function candidacies(
@@ -53,10 +53,7 @@ export async function pendingCandidacies(now = new Date()) {
 export async function myCandidacies(personId: string, now = new Date()) {
   const term = await getCurrentTerm(now);
   const db = getDb();
-  const [member] = await db
-    .select({ status: membership.status })
-    .from(membership)
-    .where(eq(membership.personId, personId));
+  const member = await getMembershipRef(personId);
   const canRequest =
     term && member?.status === "ACTIVE" && (await isNewForLeadership(db, personId, term.id));
   const [rows, roles] = await Promise.all([
@@ -175,10 +172,7 @@ export function decideCandidacyAs(actor: Actor, id: string, raw: BoardDecision, 
     if (row.termId !== term.id) throw new DomainError(tList("T-5205")[1]);
     if (input.decision === "APPROVED") {
       await assertBenefitsAvailable(ctx.tx, row.personId, term.id, now);
-      const [member] = await ctx.tx
-        .select({ status: membership.status })
-        .from(membership)
-        .where(eq(membership.personId, row.personId));
+      const member = await getMembershipRef(row.personId, ctx.tx);
       if (member?.status !== "ACTIVE") throw new DomainError(t("T-5155"));
     }
     await ctx.tx

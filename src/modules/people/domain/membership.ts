@@ -114,12 +114,7 @@ async function closeOpenCommitteeMemberships(
   now: Date,
 ): Promise<void> {
   const live = await ctx.tx
-    .select({
-      id: committeeMembership.id,
-      personId: committeeMembership.personId,
-      committeeId: committeeMembership.committeeId,
-      termId: committeeMembership.termId,
-    })
+    .select()
     .from(committeeMembership)
     .where(and(eq(committeeMembership.personId, personId), isNull(committeeMembership.leftAt)));
   for (const row of live) {

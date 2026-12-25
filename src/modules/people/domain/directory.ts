@@ -12,7 +12,7 @@ import {
   membership,
   person,
 } from "../schema";
-import { type AppointmentLabelInput, editionLabelsFor } from "./appointments";
+import { type AppointmentLabelInput, labelInput, withEditionLabels } from "./appointments";
 import type { RoleView } from "./committee-direction-pure";
 import { listLiveCommitteesOf, rolesOf } from "./committee-memberships";
 import { listLiveRolesByMembership } from "./committee-role-assignments";
@@ -109,23 +109,14 @@ async function decorate(rows: BaseRow[], term: TermRow | null): Promise<Director
   const ids = rows.map((row) => row.personId);
   const [committees, appointments] = await Promise.all([
     term ? listLiveCommitteesOf(ids, term.id) : [],
-    term ? appointmentsOf(ids, term.id) : [],
+    term ? withEditionLabels(await appointmentsOf(ids, term.id)) : [],
   ]);
-  const editions = await editionLabelsFor(appointments.map((item) => item.editionId));
   return rows.map((row) => ({
     ...publicProfile(row),
     committees: committees
       .filter((item) => item.personId === row.personId)
       .map(({ personId: _personId, ...item }) => item),
-    appointments: appointments
-      .filter((item) => item.personId === row.personId)
-      .map((item) => ({
-        kind: item.kind,
-        title: item.title,
-        roleLabel: item.roleLabel,
-        editionLabel: item.editionId ? (editions.get(item.editionId) ?? null) : null,
-        coDirector: item.coDirector,
-      })),
+    appointments: appointments.filter((item) => item.personId === row.personId).map(labelInput),
   }));
 }
 

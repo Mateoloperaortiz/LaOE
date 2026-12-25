@@ -11,7 +11,7 @@ import {
   membership,
   person,
 } from "../schema";
-import { type AppointmentLabelInput, editionLabelsFor } from "./appointments";
+import { type AppointmentLabelInput, labelInput, withEditionLabels } from "./appointments";
 import { liveConsentExists } from "./consents";
 import { termCodesById } from "./persons";
 import { appointmentHistoryEntry, type RoleHistoryEntry } from "./role-history";
@@ -112,11 +112,9 @@ export async function listAlumniByYear(): Promise<AlumniYear[]> {
       .leftJoin(committee, eq(committee.id, appointment.committeeId))
       .where(inArray(appointment.personId, ids)),
   ]);
-  const editions = await editionLabelsFor(appointments.map((item) => item.editionId));
-  const held = appointments.map((item) => ({
+  const held = (await withEditionLabels(appointments)).map((item) => ({
     ...item,
     termCode: termCodes.get(item.termId) ?? "",
-    editionLabel: editions.get(item.editionId ?? "") ?? null,
   }));
   const years = new Map<number, AlumniEntry[]>();
   for (const row of people) {
@@ -128,15 +126,8 @@ export async function listAlumniByYear(): Promise<AlumniYear[]> {
       fullName: row.fullName?.trim() ?? "",
       photoAssetId: row.photoAllowed ? row.photoAssetId : null,
       committees: committeeLines(committees.filter((item) => item.personId === row.id)),
-      appointments: own.map((item) => ({
-        kind: item.kind,
-        title: item.title,
-        roleLabel: item.roleLabel,
-        editionLabel: item.editionLabel,
-        coDirector: item.coDirector,
-        termCode: item.termCode,
-      })),
-      roleHistory: own.map((item) => appointmentHistoryEntry(item)),
+      appointments: own.map((item) => ({ ...labelInput(item), termCode: item.termCode })),
+      roleHistory: own.map(appointmentHistoryEntry),
       fromTermCode: termCodes.get(row.firstTermId) ?? null,
       toTermCode,
     };

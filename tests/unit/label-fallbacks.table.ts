@@ -154,7 +154,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/modules/participation/domain/reconciliation.ts": [1, 0, 0, 0],
   "src/modules/participation/domain/rewards.ts": [1, 0, 0, 0],
   "src/modules/participation/domain/sudoku.ts": [0, 1, 0, 0],
-  "src/modules/people/admin.ts": [5, 0, 0, 0],
+  "src/modules/people/admin.ts": [2, 0, 0, 0],
   "src/modules/people/domain/appointments.ts": [1, 0, 0, 0],
   "src/modules/people/domain/preferential-schedule.ts": [1, 0, 0, 0],
   "src/modules/people/domain/board-approval.ts": [0, 0, 0, 2],

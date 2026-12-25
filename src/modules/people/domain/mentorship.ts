@@ -45,6 +45,13 @@ export interface MentorshipRow {
   createdAt: Date;
 }
 
+const standingColumns = {
+  status: membership.status,
+  endReason: membership.endReason,
+  firstTermId: membership.firstTermId,
+  anonymizedAt: person.anonymizedAt,
+};
+
 type Standing = {
   status: MembershipStatus;
   endReason: string | null;
@@ -54,12 +61,7 @@ type Standing = {
 
 async function standingOf(exec: Executor, personId: string): Promise<Standing | null> {
   const [row] = await exec
-    .select({
-      status: membership.status,
-      endReason: membership.endReason,
-      firstTermId: membership.firstTermId,
-      anonymizedAt: person.anonymizedAt,
-    })
+    .select(standingColumns)
     .from(membership)
     .innerJoin(person, eq(person.id, membership.personId))
     .where(eq(membership.personId, personId));
@@ -270,14 +272,7 @@ export async function listMentorshipOptions(): Promise<{
   const current = await getCurrentTerm();
   if (!current) return { mentees: [], mentors: [] };
   const rows = await getDb()
-    .select({
-      id: person.id,
-      name: person.fullName,
-      status: membership.status,
-      endReason: membership.endReason,
-      firstTermId: membership.firstTermId,
-      anonymizedAt: person.anonymizedAt,
-    })
+    .select({ id: person.id, name: person.fullName, ...standingColumns })
     .from(membership)
     .innerJoin(person, eq(person.id, membership.personId))
     .where(
@@ -315,14 +310,7 @@ async function peopleViews(personIds: string[], termId: string): Promise<Mentors
   const db = getDb();
   const [people, committees] = await Promise.all([
     db
-      .select({
-        id: person.id,
-        preferred: person.preferredName,
-        fullName: person.fullName,
-        status: membership.status,
-        endReason: membership.endReason,
-        anonymizedAt: person.anonymizedAt,
-      })
+      .select({ id: person.id, name: person.fullName, ...standingColumns })
       .from(person)
       .innerJoin(membership, eq(membership.personId, person.id))
       .where(inArray(person.id, personIds)),
@@ -339,7 +327,7 @@ async function peopleViews(personIds: string[], termId: string): Promise<Mentors
     return [
       {
         personId: id,
-        name: row.fullName ?? "",
+        name: row.name ?? "",
         alumni: signInAccess(row) === "ALUMNI",
         committees: committees.filter((item) => item.personId === id).map((item) => item.name),
       },

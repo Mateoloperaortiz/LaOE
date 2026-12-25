@@ -95,9 +95,13 @@ export function presenceCommitteeIntervals(
       (ACTION_ORDER[a.action] ?? 2) - (ACTION_ORDER[b.action] ?? 2),
   );
 
-  function close(committeeId: string, at: Date) {
+  function add(committeeId: string, joinedAt: Date, leftAt: Date | null) {
+    if (!leftAt || leftAt > joinedAt) intervals.push({ committeeId, joinedAt, leftAt });
+  }
+
+  function close(committeeId: string, leftAt: Date | null) {
     const joinedAt = open.get(committeeId);
-    if (joinedAt && at > joinedAt) intervals.push({ committeeId, joinedAt, leftAt: at });
+    if (joinedAt) add(committeeId, joinedAt, leftAt);
     open.delete(committeeId);
   }
 
@@ -122,16 +126,12 @@ export function presenceCommitteeIntervals(
   }
 
   for (const row of rows) {
-    const joinedAt = open.get(row.committeeId);
-    if (joinedAt) {
-      if (row.leftAt) close(row.committeeId, row.leftAt);
-      else intervals.push({ committeeId: row.committeeId, joinedAt, leftAt: null });
-      open.delete(row.committeeId);
+    if (open.has(row.committeeId)) {
+      close(row.committeeId, row.leftAt);
     } else if (!touched.has(row.committeeId) && !incomplete) {
       // Sin ningún cambio auditado, la fila demuestra su estado desde que existe, nunca antes.
       const joinedAt = new Date(Math.max(row.createdAt.getTime(), row.joinedAt?.getTime() ?? 0));
-      if (!row.leftAt || row.leftAt > joinedAt)
-        intervals.push({ committeeId: row.committeeId, joinedAt, leftAt: row.leftAt });
+      add(row.committeeId, joinedAt, row.leftAt);
     }
   }
   return intervals.sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime());
