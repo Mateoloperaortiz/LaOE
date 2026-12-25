@@ -8,7 +8,7 @@ const now = new Date("2026-03-10T15:00:00Z"); // martes 10 de marzo, 10:00 a. m.
 const admission = { slug: "admision-sintetica", closesAt: null };
 const editionAt = (start: string) => ({ startsAt: new Date(start) }) as PublicEdition;
 
-describe("portadaMomento", () => {
+describe("homeMoment", () => {
   it("la convocatoria abierta manda, aunque haya un evento esta semana", () => {
     expect(
       homeMoment({

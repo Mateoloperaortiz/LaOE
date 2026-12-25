@@ -46,7 +46,7 @@ function text(html: string, opening: string): string {
     .trim();
 }
 
-describe("PortadaTitular", () => {
+describe("HomeHero", () => {
   it("con la convocatoria abierta invita a postularse y dice hasta cuándo", () => {
     const html = draw({
       moment: {
