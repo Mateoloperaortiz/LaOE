@@ -40,7 +40,7 @@ describe("quién decide el aval de evento", () => {
     const f = await setup();
     const adminId = await seedMember("admin.avales@eafit.edu.co");
     await seedPermission(adminId, "ADMIN");
-    const before = (await writtenRows()).audits;
+    const before = await writtenRows();
 
     for (const who of [SYSTEM_ACTOR, ...[adminId, f.financeId, f.requesterId].map(actor)]) {
       for (const decision of ["APPROVED", "REJECTED"] as const) {
@@ -51,7 +51,7 @@ describe("quién decide el aval de evento", () => {
     }
 
     expect(await approvalOf(f.approvalId)).toMatchObject({ status: "PENDING", decidedById: null });
-    expect((await writtenRows()).audits).toBe(before);
+    expect(await writtenRows()).toEqual(before);
   });
 
   it("la Presidencia decide el aval de cualquier comité, sin pasar por su presupuesto", async () => {
