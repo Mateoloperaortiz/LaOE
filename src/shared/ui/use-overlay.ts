@@ -36,11 +36,11 @@ function openModal(dialog: HTMLDialogElement): () => void {
   };
 }
 
-/** Un `<dialog>` abierto como modal mientras el componente vive. */
-export function useModalDialog(dialog: RefObject<HTMLDialogElement | null>, active = true) {
+/** Un `<dialog>` abierto como modal mientras `open`; el foco lo devuelve quien lo usa. */
+export function useModalDialog(dialog: RefObject<HTMLDialogElement | null>, open: boolean) {
   useEffect(() => {
-    if (active && dialog.current) return openModal(dialog.current);
-  }, [dialog, active]);
+    if (open && dialog.current) return openModal(dialog.current);
+  }, [dialog, open]);
 }
 
 function findLink(href: string) {
