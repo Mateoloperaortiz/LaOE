@@ -70,6 +70,27 @@ function shuffled(letters: string[]): string[] {
   return next;
 }
 
+/** Un refresh desde otra pestaña puede traer más palabras, jamás retroceder el progreso. */
+function latestGame(ours: PanalGameView | null, house: PanalGameView | null) {
+  const ahead =
+    house && (!ours || house.words.length > ours.words.length || house.points > ours.points);
+  return ahead ? house : ours;
+}
+
+type DayBarProps = { day: string; puzzle: PanalPuzzleView | null; score: number };
+
+function DayBar({ day, puzzle, score }: DayBarProps) {
+  const rank = puzzle ? (tList("T-2739")[panalRank(score, puzzle.maxScore)] ?? "") : "";
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borde pb-4">
+      <time dateTime={day} className="text-sm text-tinta-suave">
+        {dayLabel(atHourIn(APP_TIME_ZONE, day, 12))}
+      </time>
+      <span className="font-semibold">{t("T-2762", { rango: rank })}</span>
+    </div>
+  );
+}
+
 type BoardProps = { puzzle: PanalPuzzleView; game: PanalGameView | null };
 
 function Progress({ puzzle, game }: BoardProps) {
@@ -288,18 +309,11 @@ export function Panal({ initial, onStart, onWord }: Props) {
   const [outer, setOuter] = useState(() =>
     [...(puzzle?.letters ?? "")].filter((letter) => letter !== puzzle?.center),
   );
-  // Un refresh desde otra pestaña puede traer más palabras, jamás retroceder el progreso.
-  const current =
-    initial.game &&
-    (!game || initial.game.words.length > game.words.length || initial.game.points > game.points)
-      ? initial.game
-      : game;
+  const current = latestGame(game, initial.game);
   const words = current?.words ?? [];
   const canPlay = initial.availability === "AVAILABLE" && !blocked && !newDay;
   const active = canPlay && current !== null && !current.complete;
   const editable = active && !pending && !retry;
-  const score = current?.score ?? 0;
-  const rank = puzzle ? (tList("T-2739")[panalRank(score, puzzle.maxScore)] ?? "") : "";
 
   function act(request?: SubmitPanalInput) {
     ask(async () => {
@@ -333,12 +347,7 @@ export function Panal({ initial, onStart, onWord }: Props) {
 
   return (
     <section id="panal" data-capa="juego" aria-label={t("T-2722")} className={styles.game}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borde pb-4">
-        <time dateTime={initial.day} className="text-sm text-tinta-suave">
-          {dayLabel(atHourIn(APP_TIME_ZONE, initial.day, 12))}
-        </time>
-        <span className="font-semibold">{t("T-2762", { rango: rank })}</span>
-      </div>
+      <DayBar day={initial.day} puzzle={puzzle} score={current?.score ?? 0} />
       {puzzle ? (
         <>
           <Progress puzzle={puzzle} game={current} />

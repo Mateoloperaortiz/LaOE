@@ -17,8 +17,8 @@ import type {
   WordleLetterState,
   WordleResult,
 } from "../wordle-types";
+import { RewardTable } from "./GameParts";
 import { dayLabel, prizeLabel } from "./game-copy";
-import { RewardTable } from "./RewardTable";
 import { useGameRequest, useNewDay } from "./use-game";
 
 const KEYS = ["QWERTYUIOP", "ASDFGHJKLÑ", "ZXCVBNM"];

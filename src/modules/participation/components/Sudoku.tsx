@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { type ClientCopyCode, t, tLabels, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { looksSolved, SUDOKU_DIFFICULTIES, SUDOKU_REWARDS, sudokuReward } from "../sudoku-engine";
@@ -19,11 +19,11 @@ import type {
   SudokuStartResult,
   TodaySudoku,
 } from "../sudoku-types";
+import { GameHeader, GameQuestion, GameRules } from "./GameParts";
 import { prizeLabel } from "./game-copy";
-import { RewardTable } from "./RewardTable";
 import { SudokuBoard } from "./SudokuBoard";
 import { clearStoredRun, readStoredRun, writeStoredRun } from "./stored-run";
-import { useGameRequest } from "./use-game";
+import { useGameRequest, useLiveRun } from "./use-game";
 
 // Sudoku de la biblioteca de juegos (ADR-078). El navegador solo conoce las dadas —y la solución si
 // la partida es con ayudas—: sabe cuándo enviar porque una cuadrícula completa, sin repetidos y con
@@ -146,6 +146,42 @@ function Setup({ choice, onChoice, creditedToday, submitLabel, pending, onSubmit
   );
 }
 
+function Summary({ live: { run, play } }: { live: Live }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm font-semibold">
+      <p>
+        {difficultyName(run.difficulty)} · {modeName(run.assisted)}
+      </p>
+      <p className="text-tinta-suave">{t("T-2702", { n: sudokuEmptyCells(play.values) })}</p>
+    </div>
+  );
+}
+
+type AbandonProps = {
+  confirming: boolean;
+  onConfirming: (confirming: boolean) => void;
+  pending: boolean;
+  onAbandon: () => void;
+};
+
+function Abandon({ confirming, onConfirming, pending, onAbandon }: AbandonProps) {
+  const [confirmar, seguir] = tList("T-2695");
+  if (confirming) {
+    return (
+      <GameQuestion
+        text={t("T-2694")}
+        primary={{ label: confirmar, onClick: onAbandon, disabled: pending }}
+        secondary={{ label: seguir, onClick: () => onConfirming(false) }}
+      />
+    );
+  }
+  return (
+    <button type="button" onClick={() => onConfirming(true)} className="boton-secundario">
+      {t("T-2693")}
+    </button>
+  );
+}
+
 function Solved({ solved }: { solved: TodaySudoku["solved"] }) {
   if (SUDOKU_DIFFICULTIES.every((value) => solved[value] === 0)) return null;
   return (
@@ -163,22 +199,6 @@ function Solved({ solved }: { solved: TodaySudoku["solved"] }) {
   );
 }
 
-function Rules() {
-  return (
-    <details className="text-sm">
-      <summary className="cursor-pointer font-semibold">{t("T-2689")}</summary>
-      <p className="mt-2 max-w-prose text-tinta-suave">{t("T-2679")}</p>
-      <p className="mt-3 max-w-prose font-semibold">{t("T-3432")}</p>
-      <RewardTable
-        caption={t("T-2689")}
-        headings={tList("T-2690")}
-        rows={SUDOKU_DIFFICULTIES.map((value) => [difficultyName(value), ...SUDOKU_REWARDS[value]])}
-        className="mt-3 w-full max-w-prose"
-      />
-    </details>
-  );
-}
-
 type Props = {
   initial: TodaySudoku;
   onStart: (input: StartSudokuInput) => Promise<SudokuStartResult>;
@@ -190,9 +210,7 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
   const router = useRouter();
   const { message, setMessage, retry, setRetry, sending, pending, ask } =
     useGameRequest<FinishSudokuInput>("T-2662");
-  const adopted = useRef<string | null>(null);
-  const [live, setLive] = useState<Live | null>(null);
-  const [resuming, setResuming] = useState(false);
+  const { live, setLive, resuming, setResuming, startRun } = useLiveRun(initial.open, openRun);
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<SudokuRunView | null>(null);
   const [choice, setChoice] = useState<Choice>({ difficulty: "EASY", assisted: false });
@@ -200,16 +218,6 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
   const [creditedToday, setCreditedToday] = useState(initial.credited !== null);
   const available = initial.availability === "AVAILABLE";
   const playing = live !== null && !resuming && !confirming && !done;
-  const [confirmar, seguir] = tList("T-2695");
-
-  // `adopted` evita que un refresco del servidor reabra el aviso sobre la partida que se está jugando.
-  useEffect(() => {
-    const open = initial.open;
-    if (!open || adopted.current === open.id) return;
-    adopted.current = open.id;
-    setLive(openRun(open));
-    setResuming(true);
-  }, [initial.open]);
 
   function leave() {
     setLive(null);
@@ -245,9 +253,7 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
     ask(async () => {
       const result = await onStart({ requestId: crypto.randomUUID(), ...choice });
       if (!result.ok) return fail(result.reason);
-      adopted.current = result.run.id;
-      setLive(openRun(result.run));
-      setResuming(false);
+      startRun(result.run);
     });
   }
 
@@ -283,23 +289,9 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
       aria-labelledby="sudoku-title"
       className="flex flex-col gap-5 rounded-[var(--radius-cartel)] border-2 border-borde bg-fondo-alterno p-3 sm:p-6"
     >
-      <header className="flex flex-col gap-2">
-        <h2 id="sudoku-title" className="text-display-md">
-          {t("T-2677")}
-        </h2>
-        <p className="max-w-prose text-sm text-tinta-suave">{t("T-2678")}</p>
-      </header>
+      <GameHeader titleId="sudoku-title" title={t("T-2677")} description={t("T-2678")} />
 
-      {live && !done ? (
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm font-semibold">
-          <p>
-            {difficultyName(live.run.difficulty)} · {modeName(live.run.assisted)}
-          </p>
-          <p className="text-tinta-suave">
-            {t("T-2702", { n: sudokuEmptyCells(live.play.values) })}
-          </p>
-        </div>
-      ) : null}
+      {live && !done ? <Summary live={live} /> : null}
 
       {live && !resuming && !done ? (
         <SudokuBoard
@@ -341,36 +333,22 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
           </button>
         ) : null}
         {resuming && live ? (
-          <>
-            <p className="w-full text-sm">
-              {t("T-2691", {
-                dificultad: difficultyName(live.run.difficulty),
-                modo: modeName(live.run.assisted),
-              })}
-            </p>
-            <button type="button" onClick={() => setResuming(false)} className="boton-primario">
-              {t("T-2692")}
-            </button>
-            <button type="button" onClick={abandon} disabled={pending} className="boton-secundario">
-              {t("T-2693")}
-            </button>
-          </>
+          <GameQuestion
+            text={t("T-2691", {
+              dificultad: difficultyName(live.run.difficulty),
+              modo: modeName(live.run.assisted),
+            })}
+            primary={{ label: t("T-2692"), onClick: () => setResuming(false) }}
+            secondary={{ label: t("T-2693"), onClick: abandon, disabled: pending }}
+          />
         ) : null}
-        {playing && !retry ? (
-          <button type="button" onClick={() => setConfirming(true)} className="boton-secundario">
-            {t("T-2693")}
-          </button>
-        ) : null}
-        {confirming && live ? (
-          <>
-            <p className="w-full text-sm">{t("T-2694")}</p>
-            <button type="button" onClick={abandon} disabled={pending} className="boton-primario">
-              {confirmar}
-            </button>
-            <button type="button" onClick={() => setConfirming(false)} className="boton-secundario">
-              {seguir}
-            </button>
-          </>
+        {live && (confirming || (playing && !retry)) ? (
+          <Abandon
+            confirming={confirming}
+            onConfirming={setConfirming}
+            pending={pending}
+            onAbandon={abandon}
+          />
         ) : null}
       </div>
 
@@ -382,7 +360,13 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
 
       <Solved solved={initial.solved} />
 
-      <Rules />
+      <GameRules
+        title={t("T-2689")}
+        howTo={t("T-2679")}
+        prize={t("T-3432")}
+        headings={tList("T-2690")}
+        rows={SUDOKU_DIFFICULTIES.map((value) => [difficultyName(value), ...SUDOKU_REWARDS[value]])}
+      />
     </section>
   );
 }

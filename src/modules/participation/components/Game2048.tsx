@@ -25,11 +25,11 @@ import type {
   Game2048State,
   TodayGame2048,
 } from "../game2048-types";
+import { GameHeader, GameQuestion, GameRules } from "./GameParts";
 import { prizeLabel } from "./game-copy";
 import { game2048Finished, game2048ReleasedBy } from "./game2048-resume";
-import { RewardTable } from "./RewardTable";
 import { clearStoredRun, readStoredRun, writeStoredRun } from "./stored-run";
-import { useGameRequest } from "./use-game";
+import { useGameRequest, useLiveRun } from "./use-game";
 
 // Tablero del 2048 (ADR-075). El juego corre entero en el navegador con el motor puro; al terminar
 // manda solo la lista de movimientos y el servidor la rejuega. Cada ficha lleva su número, así que
@@ -180,22 +180,6 @@ function ArrowPad({ onMove }: { onMove: (move: Game2048Move) => void }) {
   );
 }
 
-function Rules() {
-  return (
-    <details className="text-sm">
-      <summary className="cursor-pointer font-semibold">{t("T-2649")}</summary>
-      <p className="mt-2 max-w-prose text-tinta-suave">{t("T-2632")}</p>
-      <p className="mt-3 max-w-prose font-semibold">{t("T-3431")}</p>
-      <RewardTable
-        caption={t("T-2649")}
-        headings={tList("T-2650")}
-        rows={GAME2048_REWARDS.toReversed()}
-        className="mt-3 w-full max-w-prose"
-      />
-    </details>
-  );
-}
-
 type Props = {
   initial: TodayGame2048;
   onStart: (input: { requestId: string }) => Promise<Game2048StartResult>;
@@ -206,24 +190,13 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
   const router = useRouter();
   const { message, setMessage, retry, setRetry, pending, ask } =
     useGameRequest<FinishGame2048Input>("T-2662");
-  const adopted = useRef<string | null>(null);
-  const [live, setLive] = useState<Live | null>(null);
-  const [resuming, setResuming] = useState(false);
+  const { live, setLive, resuming, setResuming, startRun } = useLiveRun(initial.open, openRun);
   const [done, setDone] = useState<Game2048RunView | null>(null);
   const [announce, setAnnounce] = useState("");
   const [creditedToday, setCreditedToday] = useState(initial.credited !== null);
   const available = initial.availability === "AVAILABLE";
   const playing = live !== null && !resuming && !done;
   const shown = live?.state ?? done;
-
-  // `adopted` evita que un refresco del servidor reabra el aviso sobre la partida que se está jugando.
-  useEffect(() => {
-    const open = initial.open;
-    if (!open || adopted.current === open.id) return;
-    adopted.current = open.id;
-    setLive(openRun(open));
-    setResuming(true);
-  }, [initial.open]);
 
   function fail(reason: Game2048Denial) {
     setMessage(t(ERROR_COPY[reason]));
@@ -256,9 +229,7 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
     ask(async () => {
       const result = await onStart({ requestId: crypto.randomUUID() });
       if (!result.ok) return fail(result.reason);
-      adopted.current = result.run.id;
-      setLive(openRun(result.run));
-      setResuming(false);
+      startRun(result.run);
     });
   }
 
@@ -303,12 +274,7 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
       aria-labelledby="game2048-title"
       className="flex flex-col gap-5 rounded-[var(--radius-cartel)] border-2 border-borde bg-fondo-alterno p-4 sm:p-6"
     >
-      <header className="flex flex-col gap-2">
-        <h2 id="game2048-title" className="text-display-md">
-          {t("T-2630")}
-        </h2>
-        <p className="max-w-prose text-sm text-tinta-suave">{t("T-2631")}</p>
-      </header>
+      <GameHeader titleId="game2048-title" title={t("T-2630")} description={t("T-2631")} />
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm font-semibold">
         <p>{t("T-2640", { puntaje: shown?.score ?? 0 })}</p>
@@ -343,15 +309,11 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
           </button>
         ) : null}
         {resuming && live ? (
-          <>
-            <p className="w-full text-sm">{t("T-2646")}</p>
-            <button type="button" onClick={keepGoing} className="boton-primario">
-              {t("T-2647")}
-            </button>
-            <button type="button" onClick={() => finish(live)} className="boton-secundario">
-              {t("T-2648")}
-            </button>
-          </>
+          <GameQuestion
+            text={t("T-2646")}
+            primary={{ label: t("T-2647"), onClick: keepGoing }}
+            secondary={{ label: t("T-2648"), onClick: () => finish(live) }}
+          />
         ) : null}
         {!live && available && !retry ? (
           <button type="button" onClick={begin} disabled={pending} className="boton-primario">
@@ -366,7 +328,13 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
         </p>
       ) : null}
 
-      <Rules />
+      <GameRules
+        title={t("T-2649")}
+        howTo={t("T-2632")}
+        prize={t("T-3431")}
+        headings={tList("T-2650")}
+        rows={GAME2048_REWARDS.toReversed()}
+      />
     </section>
   );
 }

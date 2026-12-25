@@ -57,3 +57,32 @@ export function useNewDay(nextAvailableAt: string, busy: RefObject<boolean>): bo
   }, [nextAvailableAt, router, busy]);
   return newDay;
 }
+
+/**
+ * La partida del tablero. Retoma la que quedó abierta en la casa y pregunta antes de seguirla
+ * (`resuming`). `restore` va fuera del componente: es dependencia del efecto.
+ */
+export function useLiveRun<Run extends { id: string }, Live extends { run: Run }>(
+  open: Run | null,
+  restore: (run: Run) => Live,
+) {
+  // Evita que un refresco del servidor reabra el aviso sobre la partida que se está jugando.
+  const adopted = useRef<string | null>(null);
+  const [live, setLive] = useState<Live | null>(null);
+  const [resuming, setResuming] = useState(false);
+
+  useEffect(() => {
+    if (!open || adopted.current === open.id) return;
+    adopted.current = open.id;
+    setLive(restore(open));
+    setResuming(true);
+  }, [open, restore]);
+
+  function startRun(run: Run) {
+    adopted.current = run.id;
+    setLive(restore(run));
+    setResuming(false);
+  }
+
+  return { live, setLive, resuming, setResuming, startRun };
+}
