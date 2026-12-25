@@ -38,7 +38,7 @@ export async function committeeCapabilities(
   return { capabilities: new Set(mine?.capabilities ?? []), isLeader: false };
 }
 
-interface CommitteeAccess extends CommitteeCapabilities {
+export interface CommitteeAccess extends CommitteeCapabilities {
   actor: Actor;
   roster: InternalRoster;
   isAdmin: boolean;

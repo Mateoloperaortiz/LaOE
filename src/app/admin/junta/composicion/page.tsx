@@ -112,14 +112,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/junta/com
       <ScreenHeader
         title={heading}
         description={intro}
-        actions={
-          <TermFilter
-            action="/admin/junta/composicion"
-            label={tList("T-570")[0]}
-            term={term}
-            terms={terms}
-          />
-        }
+        actions={<TermFilter action="/admin/junta/composicion" term={term} terms={terms} />}
       />
       {issues === 0 ? (
         <Banner tone="exito" title={alDia} />

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { pageOf } from "@/app/admin/_kit/list-view";
 import {
   getRequest,
   getRequestByTask,
@@ -42,7 +43,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
   const search: SearchParams = await searchParams;
   const estado = single(search.estado) || "PENDING";
   const tipo = single(search.tipo);
-  const page = Math.max(1, Number.parseInt(single(search.pagina) || "1", 10) || 1);
+  const page = pageOf(search);
   const solicitudId = single(search.solicitud);
   const tareaId = single(search.tarea);
   const error = single(search.error);

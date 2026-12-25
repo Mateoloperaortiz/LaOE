@@ -151,7 +151,7 @@ export default async function JuntaPage({ searchParams }: PageProps<"/admin/junt
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <TermFilter action="/admin/junta" label={tList("T-570")[0]} term={term} terms={terms} />
+          <TermFilter action="/admin/junta" term={term} terms={terms} />
           <a
             href={`/api/export/junta?termId=${term.id}`}
             className="boton-secundario min-h-8 px-3 py-1 text-sm"
