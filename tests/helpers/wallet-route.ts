@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { safeNextPath } from "@/modules/identity/domain/pure";
 import { captureLogs, type LoggedLine } from "./logs";
+import { redirectTarget } from "./redirects";
 
 // El arnés de las dos rutas que emiten el carnet de Wallet. `@/env` se enchufa a este archivo; los mocks
 // de los módulos nombran en cada prueba lo que reemplazan, que es lo que lee
@@ -54,9 +55,7 @@ export function describeWalletRoute(
       getActor.mockResolvedValue(null);
       const response = await GET();
       expect(response.status).toBe(302);
-      const location = new URL(
-        response.headers.get("location") ?? "http://sin-redireccion.invalid",
-      );
+      const location = redirectTarget(response);
       expect(`${location.origin}${location.pathname}`).toBe(
         "https://oe-sintetica.example/ingresar",
       );

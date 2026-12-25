@@ -17,6 +17,7 @@ import { EXPORT_ROW_LIMIT } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice } from "@/shared/ui/Notice";
 import { type AnyElement, elements } from "../helpers/react-tree";
+import { redirectTarget } from "../helpers/redirects";
 
 // Las pantallas que originan una descarga (ADR-113), con sus módulos simulados y sin sesión en las
 // rutas: qué enlace arman, a dónde vuelve ese enlace y si avisan al volver.
@@ -288,7 +289,7 @@ function downloadRequest(tree: AnyElement[], route: string): Request {
 
 /** La pantalla y la búsqueda con las que vuelve del ingreso quien pidió una descarga sin sesión. */
 function comeBack(response: Response): { path: string; search: Search } {
-  const location = new URL(response.headers.get("location") ?? "http://sin-redireccion.invalid");
+  const location = redirectTarget(response);
   expect(response.status).toBe(302);
   expect(`${location.origin}${location.pathname}`).toBe("https://oe-sintetica.example/ingresar");
   const next = new URL(location.searchParams.get("next") ?? "", "http://local");
