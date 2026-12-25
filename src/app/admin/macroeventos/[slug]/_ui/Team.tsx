@@ -1,10 +1,9 @@
 import { namedOptions, SelectField, TextAreaField } from "@/app/admin/_kit/fields";
 import { memberOptions } from "@/app/admin/_kit/members";
+import { EvaluationBadge, evaluatedBy } from "@/app/admin/permanencia/_ui/groups";
 import { type getGroupDetail, teamAreaLabel } from "@/modules/permanence";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
-import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Areas } from "./Areas";
 import { type MacroContext, MacroForm, MemberSelect } from "./Fields";
@@ -16,8 +15,6 @@ type Detail = NonNullable<Awaited<ReturnType<typeof getGroupDetail>>>;
 type Member = Detail["members"][number];
 type MemberRef = { personId: string; fullName: string };
 type Edition = { id: string; name: string };
-
-const EVALUATION_COLORS = { PENDING: "paper", GOOD: "amarillo", INSUFFICIENT: "naranja" } as const;
 
 function evaluationLabel(value: (typeof EVALUATIONS)[number]): string {
   return tLabels("T-750", EVALUATIONS)[value] ?? value;
@@ -130,9 +127,7 @@ function MemberItem({
         <Link className="font-semibold underline" href={`/admin/personas/${member.personId}`}>
           {member.name}
         </Link>
-        <Insignia fondo={EVALUATION_COLORS[member.evaluation]}>
-          {evaluationLabel(member.evaluation)}
-        </Insignia>
+        <EvaluationBadge evaluation={member.evaluation} />
       </div>
       <p className="text-sm text-tinta-suave">{member.committees.join(" · ")}</p>
       <p className="text-sm font-semibold">
@@ -140,10 +135,7 @@ function MemberItem({
       </p>
       {member.evaluatedAt ? (
         <p className="text-sm text-tinta-suave">
-          {t("T-770", {
-            evaluador: member.evaluatedByName,
-            fecha: formatDateTime(member.evaluatedAt),
-          })}
+          {evaluatedBy(member.evaluatedByName, member.evaluatedAt)}
         </p>
       ) : null}
       {member.note ? <p className="max-w-prose text-sm">{member.note}</p> : null}

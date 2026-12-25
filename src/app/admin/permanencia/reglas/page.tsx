@@ -11,14 +11,13 @@ import {
 } from "@/modules/permanence";
 import { TablaReglas } from "@/modules/permanence/components/TablaReglas";
 import { t, tList } from "@/shared/copy";
-import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { PanelForm } from "../../_kit/PanelForm";
 import { RuleEditorPanel } from "../_ui/RuleEditorPanel";
+import { CommentPanel } from "./_ui/CommentPanel";
 import { CommitteeTables } from "./_ui/CommitteeTables";
 import { ImpactPanel } from "./_ui/ImpactPanel";
 import { TableActions } from "./_ui/TableActions";
-import { commentTableAction, deleteRuleAction, saveRuleAction } from "./actions";
+import { deleteRuleAction, saveRuleAction } from "./actions";
 
 // Tablas de permanencia (ADR-036): la general de GH y las 27 de comité en una vista, con sumas
 // frente al nominal, copia, referencia, comentario, bloqueo y vista previa del impacto.
@@ -118,24 +117,7 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
       ) : null}
 
       {accion === "comentar" && committee ? (
-        <PanelForm
-          title={tList("T-715")[6]}
-          action={commentTableAction}
-          hidden={fields}
-          closeHref={base}
-          warm
-        >
-          <label htmlFor="comment" className="eyebrow text-xs">
-            {t("T-736")}
-          </label>
-          <textarea
-            id="comment"
-            name="comment"
-            defaultValue={view.comment ?? ""}
-            rows={4}
-            className={inputClass}
-          />
-        </PanelForm>
+        <CommentPanel comment={view.comment} fields={fields} closeHref={base} />
       ) : null}
 
       {impact ? <ImpactPanel impact={impact} closeHref={base} /> : null}

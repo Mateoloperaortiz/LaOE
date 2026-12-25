@@ -7,6 +7,11 @@ import {
   visibleColumnKeys,
 } from "@/shared/admin-kit";
 
+/** La página que pide una tabla propia; lo que no se entienda es la primera. */
+export function pageOf(searchParams: SearchParams): number {
+  return Math.max(1, Number.parseInt(single(searchParams.pagina) || "1", 10) || 1);
+}
+
 /** Lo que la dirección pide de un listado del kit, ya leído. */
 export async function readListView({
   resource,

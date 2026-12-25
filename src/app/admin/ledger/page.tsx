@@ -1,16 +1,22 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { single } from "@/app/_lib/search";
+import { single, withQuery } from "@/app/_lib/search";
+import { pageOf } from "@/app/admin/_kit/list-view";
 import { requireAdminActor } from "@/modules/identity";
 import { listLedger } from "@/modules/participation";
 import { getPeopleByIds, searchPeople } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
-import { Pagination } from "@/shared/admin-kit";
-import { t, tList } from "@/shared/copy";
-import { AppLink as Link } from "@/shared/ui/AppLink";
+import { buildHref, Pagination } from "@/shared/admin-kit";
+import { t } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { EntriesTable } from "./_ui/EntriesTable";
-import { Filters, FoundPeople } from "./_ui/Filters";
+import {
+  Filters,
+  FoundPeople,
+  type HrefFor,
+  type LedgerQuery,
+  SelectedPerson,
+} from "./_ui/Filters";
 import { AdjustPanel, ReversePanel } from "./_ui/Panels";
 
 // Ledger de GH Points para GH (ADR-007, ADR-035): filtros, ajustes con motivo y reversiones.
@@ -18,6 +24,13 @@ import { AdjustPanel, ReversePanel } from "./_ui/Panels";
 export const metadata: Metadata = { title: t("T-622") };
 
 const PAGE_SIZE = 50;
+
+/** Los enlaces de la pantalla: conservan los filtros y la página, y cambian solo lo que se pide. */
+function ledgerLinks({ personId, termId, kind, q }: LedgerQuery, page: number): HrefFor {
+  const current = { personId, termId, kind, pagina: page > 1 ? String(page) : "", q };
+  const base = buildHref("/admin/ledger", current);
+  return (extra) => withQuery(base, extra);
+}
 
 export default async function LedgerPage({ searchParams }: PageProps<"/admin/ledger">) {
   await requireAdminActor("/admin/ledger");
@@ -31,7 +44,7 @@ export default async function LedgerPage({ searchParams }: PageProps<"/admin/led
   const { personId, termId, kind, q } = query;
   const accion = single(search.accion);
   const entrada = single(search.entrada);
-  const page = Math.max(1, Number.parseInt(single(search.pagina) || "1", 10) || 1);
+  const page = pageOf(search);
 
   const [terms, found, ledger] = await Promise.all([
     listAllTerms(),
@@ -53,18 +66,7 @@ export default async function LedgerPage({ searchParams }: PageProps<"/admin/led
   ]);
   const nameOf = (id: string) => people.get(id)?.fullName.trim() ?? "";
   const totalPages = Math.max(1, Math.ceil(ledger.total / PAGE_SIZE));
-  const current = new URLSearchParams();
-  if (personId) current.set("personId", personId);
-  if (termId) current.set("termId", termId);
-  if (kind) current.set("kind", kind);
-  if (page > 1) current.set("pagina", String(page));
-  if (q) current.set("q", q);
-  const hrefFor = (extra: Record<string, string>) => {
-    const params = new URLSearchParams(current);
-    for (const [key, value] of Object.entries(extra)) params.set(key, value);
-    const text = params.toString();
-    return text ? `/admin/ledger?${text}` : "/admin/ledger";
-  };
+  const hrefFor = ledgerLinks(query, page);
   const backHref = hrefFor({});
   if (page > totalPages) redirect(hrefFor({ pagina: String(totalPages), accion, entrada }));
   const toReverse = entrada ? ledger.rows.find((row) => row.id === entrada) : undefined;
@@ -79,23 +81,7 @@ export default async function LedgerPage({ searchParams }: PageProps<"/admin/led
       </header>
       <Filters query={query} terms={terms} />
       {q ? <FoundPeople people={found} hrefFor={hrefFor} /> : null}
-      {personId ? (
-        <p className="flex flex-wrap items-center gap-3">
-          <span className="font-semibold">{nameOf(personId)}</span>
-          <Link
-            href={hrefFor({ accion: "ajustar" })}
-            className="boton-primario min-h-9 px-4 py-1 text-sm"
-          >
-            {t("T-625")}
-          </Link>
-          <Link
-            href={`/admin/personas/${personId}?pestana=participacion`}
-            className="text-sm underline"
-          >
-            {tList("T-432")[3]}
-          </Link>
-        </p>
-      ) : null}
+      {personId ? <SelectedPerson id={personId} name={nameOf(personId)} hrefFor={hrefFor} /> : null}
       <EntriesTable entries={ledger.rows} terms={terms} nameOf={nameOf} hrefFor={hrefFor} />
       <Pagination
         page={page}

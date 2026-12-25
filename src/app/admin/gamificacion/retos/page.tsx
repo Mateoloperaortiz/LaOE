@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { single, withQuery } from "@/app/_lib/search";
 import { LabeledField } from "@/app/admin/_kit/fields";
+import { pageOf } from "@/app/admin/_kit/list-view";
 import { PlainTableHead } from "@/app/admin/_kit/table";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
@@ -115,7 +116,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
   const search = await searchParams;
   const estado = single(search.estado);
   const formato = single(search.formato);
-  const page = Math.max(1, Number.parseInt(single(search.pagina) || "1", 10) || 1);
+  const page = pageOf(search);
   const { terms, term } = await resolveTerm(search.termId);
   const filters = tList("T-2565");
   const kindLabels = tLabels("T-2409", CHALLENGE_KINDS);

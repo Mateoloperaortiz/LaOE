@@ -8,7 +8,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { FilterNav } from "../_ui/FilterNav";
-import { ApplyPanel, ChangePanel, ConfirmAllPanel } from "./_ui/Panels";
+import { ClosingPanels } from "./_ui/Panels";
 import { DecisionButtons, PersonDecision } from "./_ui/PersonDecision";
 import { ClosingStatus, SummaryCards } from "./_ui/Summary";
 
@@ -16,6 +16,32 @@ import { ClosingStatus, SummaryCards } from "./_ui/Summary";
 // por persona (cambiar exige motivo), en bloque y aplicación con step-up.
 
 export const metadata: Metadata = { title: t("T-798") };
+
+/** Confirmar en bloque lo que falta y aplicar el cierre. */
+function TermActions({
+  base,
+  undecided,
+  people,
+}: {
+  base: string;
+  undecided: number;
+  people: number;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {undecided > 0 ? (
+        <Link href={`${base}&accion=bloque`} className="boton-secundario">
+          {tList("T-803")[2]}
+        </Link>
+      ) : null}
+      {people > 0 ? (
+        <Link href={`${base}&accion=aplicar`} className="boton-calido">
+          {tList("T-803")[3]}
+        </Link>
+      ) : null}
+    </div>
+  );
+}
 
 export default async function CierrePermanenciaPage({
   searchParams,
@@ -64,18 +90,7 @@ export default async function CierrePermanenciaPage({
       <SummaryCards summary={summary} />
 
       {closable ? (
-        <div className="flex flex-wrap items-center gap-3">
-          {summary.undecided > 0 ? (
-            <Link href={`${base}&accion=bloque`} className="boton-secundario">
-              {tList("T-803")[2]}
-            </Link>
-          ) : null}
-          {rows.length > 0 ? (
-            <Link href={`${base}&accion=aplicar`} className="boton-calido">
-              {tList("T-803")[3]}
-            </Link>
-          ) : null}
-        </div>
+        <TermActions base={base} undecided={summary.undecided} people={rows.length} />
       ) : null}
 
       <FilterNav
@@ -108,14 +123,15 @@ export default async function CierrePermanenciaPage({
         </ul>
       )}
 
-      {closable && editing ? (
-        <ChangePanel row={editing} fields={fields} closeHref={hrefOf(filter)} />
-      ) : null}
-      {closable && accion === "bloque" ? (
-        <ConfirmAllPanel term={term} summary={summary} closeHref={base} />
-      ) : null}
-      {closable && accion === "aplicar" ? (
-        <ApplyPanel term={term} summary={summary} closeHref={base} />
+      {closable ? (
+        <ClosingPanels
+          action={accion}
+          editing={editing}
+          fields={fields}
+          term={term}
+          summary={summary}
+          links={{ list: hrefOf(filter), base }}
+        />
       ) : null}
     </div>
   );
