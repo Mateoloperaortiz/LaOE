@@ -6,10 +6,10 @@ import { type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { panalCheckpointReached, panalCompleted } from "@/domain-events/participation";
 import { t } from "@/shared/copy";
+import { normalizeGameWord } from "../game-word";
 import {
   hasPanalCheckpoints,
   isSupportedPanalRules,
-  normalizePanalWord,
   PANAL_REWARD,
   PANAL_RULES_VERSION,
   panalWordError,
@@ -259,7 +259,7 @@ export async function submitPanalWordAs(actor: MemberActor, raw: unknown): Promi
   const parsed = submitSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, reason: "INVALID_INPUT" };
   const { gameId } = parsed.data;
-  const word = normalizePanalWord(parsed.data.word);
+  const word = normalizeGameWord(parsed.data.word);
   const own = and(eq(panalGame.id, gameId), eq(panalGame.personId, actor.personId));
   const [ref] = await getDb()
     .select({ termId: panalGame.termId })
@@ -278,12 +278,7 @@ export async function submitPanalWordAs(actor: MemberActor, raw: unknown): Promi
     // La palabra es la clave idempotente: también reconoce una respuesta de red perdida.
     if (game.words.includes(word)) return { ok: true, game, added: false };
     const now = new Date();
-    const refusal = await refusalToContinue(ctx, DAILY_RULES, {
-      personId: actor.personId,
-      game: row,
-      open,
-      now,
-    });
+    const refusal = await refusalToContinue(ctx, DAILY_RULES, { game: row, open, now });
     if (refusal) return { ok: false, reason: refusal, game };
     const puzzle = playablePuzzle(row);
     if (!puzzle) return { ok: false, reason: "DICTIONARY_UNAVAILABLE", game };

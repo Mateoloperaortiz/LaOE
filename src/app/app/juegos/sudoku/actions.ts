@@ -16,14 +16,12 @@ import { revalidateGame } from "../revalidate";
 
 const PAGE = "/app/juegos/sudoku";
 
-const ownActor = () => requireActorContext(PAGE);
-
 export async function startSudokuAction(input: unknown): Promise<SudokuStartResult> {
-  return startSudokuAs(await ownActor(), input);
+  return startSudokuAs(await requireActorContext(PAGE), input);
 }
 
 export async function finishSudokuAction(input: unknown): Promise<SudokuResult> {
-  const result = await finishSudokuAs(await ownActor(), input);
+  const result = await finishSudokuAs(await requireActorContext(PAGE), input);
   if (result.ok) {
     revalidateGame(PAGE, result.run.points);
   }
@@ -31,7 +29,7 @@ export async function finishSudokuAction(input: unknown): Promise<SudokuResult> 
 }
 
 export async function abandonSudokuAction(input: unknown): Promise<SudokuResult> {
-  const result = await abandonSudokuAs(await ownActor(), input);
+  const result = await abandonSudokuAs(await requireActorContext(PAGE), input);
   if (result.ok) {
     revalidatePath(PAGE);
   }

@@ -4,6 +4,7 @@ import { getDb } from "@/db/client";
 import type { Actor, CommandContext, Executor } from "@/db/tx";
 import { getMembershipRef } from "@/modules/people";
 import { findTermContaining } from "@/modules/terms";
+import type { DailyGameRefusal, DailyGameToday } from "../daily-game-types";
 import type { colorRun, game2048Run, sudokuRun } from "../schema";
 import { dayKeyFor, nextDayAt } from "./gamification-pure";
 import { lockTermIfOpen } from "./locks";
@@ -19,8 +20,6 @@ export const gameRequestId = z.string().regex(/^[A-Za-z0-9_-]{8,80}$/);
 
 type TermRow = NonNullable<Awaited<ReturnType<typeof findTermContaining>>>;
 
-/** Las razones con que la guardia rechaza. Se llaman igual en todos los juegos. */
-type DailyGameRefusal = "NO_TERM" | "EXPIRED" | "NOT_ELIGIBLE" | "TERM_CLOSED";
 type ContinueRefusal = Exclude<DailyGameRefusal, "NO_TERM">;
 
 /**
@@ -61,13 +60,7 @@ interface TodayInGame {
   now: Date;
   day: string;
   term: TermRow | null;
-  /** Lo que la pantalla de hoy dice en todos los juegos. */
-  header: {
-    day: string;
-    nextAvailableAt: string;
-    termId: string | null;
-    availability: "NOT_ELIGIBLE" | "NO_TERM" | "TERM_CLOSED" | "AVAILABLE";
-  };
+  header: DailyGameToday;
 }
 
 /** Varias lecturas sobre el mismo snapshot, aunque otro dispositivo termine la partida al leer. */
@@ -98,10 +91,7 @@ export function readToday<T>(
   });
 }
 
-function availabilityOf(
-  term: TermRow | null,
-  eligible: boolean,
-): TodayInGame["header"]["availability"] {
+function availabilityOf(term: TermRow | null, eligible: boolean): DailyGameToday["availability"] {
   if (!eligible) return "NOT_ELIGIBLE";
   if (!term) return "NO_TERM";
   return term.pointsClosedAt ? "TERM_CLOSED" : "AVAILABLE";
@@ -128,6 +118,22 @@ export async function runsOf<T extends RunTable>(
     .from(table as RunTable)
     .where(eq(table.personId, personId))
     .orderBy(desc(table.day), desc(table.createdAt));
+}
+
+/** Lo que la pantalla de hoy muestra de esas partidas: la abierta, la que premió y las del semestre. */
+export async function todayRunsOf<T extends RunTable>(
+  db: Executor,
+  table: T,
+  personId: string,
+  { day, termId }: DailyGameToday,
+) {
+  const runs = await runsOf(db, table, personId);
+  const today = runs.filter((row) => row.day === day);
+  return {
+    open: today.find((row) => row.status === "IN_PROGRESS"),
+    credited: today.find((row) => row.creditedAt !== null),
+    ofTerm: runs.filter((row) => row.termId === termId),
+  };
 }
 
 /** La partida en curso de la persona, de cualquier día, con su fila tomada. */
@@ -224,11 +230,11 @@ export async function startDailyGame(
 export async function lockDailyGame(
   ctx: CommandContext,
   rules: DailyGameRules,
-  input: { personId: string; termId: string },
+  game: { personId: string; termId: string },
 ): Promise<boolean> {
-  const open = await lockTermIfOpen(ctx.tx, input.termId);
+  const open = await lockTermIfOpen(ctx.tx, game.termId);
   if (rules.lock.per === "PERSON") {
-    await lockOwn(ctx, rules.lock.key, input.personId);
+    await lockOwn(ctx, rules.lock.key, game.personId);
   }
   return open;
 }
@@ -249,20 +255,24 @@ export async function lockDailyGamePerson(
 export async function refusalToContinue(
   ctx: CommandContext,
   rules: DailyGameRules,
-  input: { personId: string; game: { day: string; termId: string }; open: boolean; now: Date },
+  {
+    game,
+    open,
+    now,
+  }: { game: { personId: string; day: string; termId: string }; open: boolean; now: Date },
 ): Promise<ContinueRefusal | null> {
-  const today = dayKeyFor(input.now);
-  const closedWins = !input.open && rules.expiredAndClosed === "TERM_CLOSED";
-  if (input.game.day !== today && !closedWins) {
+  const today = dayKeyFor(now);
+  const closedWins = !open && rules.expiredAndClosed === "TERM_CLOSED";
+  if (game.day !== today && !closedWins) {
     return "EXPIRED";
   }
-  if (!input.open) {
+  if (!open) {
     return "TERM_CLOSED";
   }
-  if ((await findTermContaining(today, ctx.tx))?.id !== input.game.termId) {
+  if ((await findTermContaining(today, ctx.tx))?.id !== game.termId) {
     return rules.movedTerm;
   }
-  if (!(await isEligibleToPlay(input.personId, ctx.tx))) {
+  if (!(await isEligibleToPlay(game.personId, ctx.tx))) {
     return "NOT_ELIGIBLE";
   }
   return null;

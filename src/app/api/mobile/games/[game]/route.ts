@@ -40,24 +40,14 @@ export async function GET(_request: Request, context: Context) {
   return mobileJson(await reads[game.data](actor.personId));
 }
 
-const guess = z.object({
-  gameId: z.string().min(1).max(128),
-  guess: z.string().min(1).max(32),
-  requestId: z.uuid(),
-  expectedAttempt: z.number().int().min(1).max(6),
-});
 const message = z.object({ command: z.string(), input: z.record(z.string(), z.unknown()) });
 
-const invalidInput = { ok: false, reason: "INVALID_INPUT" };
 type GameCommand = (who: CommandActor, input: Record<string, unknown>) => unknown;
 const commands: Record<string, GameCommand> = {
   "wordle/start": (who) => startWordleAs(who),
-  "wordle/guess": (who, input) => {
-    const attempt = guess.safeParse(input);
-    return attempt.success ? submitWordleGuessAs(who, attempt.data) : invalidInput;
-  },
+  "wordle/guess": submitWordleGuessAs,
   "panal/start": (who, { day }) =>
-    typeof day === "string" ? startPanalAs(who, day) : invalidInput,
+    typeof day === "string" ? startPanalAs(who, day) : { ok: false, reason: "INVALID_INPUT" },
   "panal/word": submitPanalWordAs,
   "2048/start": startGame2048As,
   "2048/finish": finishGame2048As,

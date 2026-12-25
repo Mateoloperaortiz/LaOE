@@ -28,17 +28,6 @@ export function reachedPanalCheckpoints(words: number, score: number, geniusScor
   );
 }
 
-export function normalizePanalWord(value: string): string {
-  return value
-    .trim()
-    .normalize("NFC")
-    .toUpperCase()
-    .replace(
-      /[ÁÉÍÓÚÜ]/g,
-      (letter) => ({ Á: "A", É: "E", Í: "I", Ó: "O", Ú: "U", Ü: "U" })[letter] ?? letter,
-    );
-}
-
 export function panalWordError(word: string, letters: string, center: string) {
   if (word.length < 4) return "TOO_SHORT";
   if (!/^[A-ZÑ]{4,32}$/.test(word)) return "INVALID_INPUT";

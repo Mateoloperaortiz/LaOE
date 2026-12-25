@@ -1,19 +1,16 @@
 import { describe, expect, it } from "vitest";
-import {
-  isWordleWord,
-  normalizeWordleGuess,
-  scoreWordleGuess,
-  wordleReward,
-} from "@/modules/participation/domain/wordle-pure";
+import { scoreWordleGuess } from "@/modules/participation/domain/wordle-pure";
+import { normalizeGameWord } from "@/modules/participation/game-word";
+import { isWordleWord, wordleReward } from "@/modules/participation/wordle-rules";
 
 describe("reglas de Wordle", () => {
   it("acepta vocales con tilde y diéresis, y preserva la Ñ compuesta o descompuesta", () => {
-    expect(normalizeWordleGuess("  árbol  ")).toBe("ARBOL");
-    expect(normalizeWordleGuess("agüés")).toBe("AGUES");
-    expect(normalizeWordleGuess("nin\u0303os")).toBe("NIÑOS");
-    expect(normalizeWordleGuess("niños")).not.toBe(normalizeWordleGuess("ninos"));
-    expect(isWordleWord(normalizeWordleGuess("niños"))).toBe(true);
-    expect(isWordleWord(normalizeWordleGuess("ca-sa"))).toBe(false);
+    expect(normalizeGameWord("  árbol  ")).toBe("ARBOL");
+    expect(normalizeGameWord("agüés")).toBe("AGUES");
+    expect(normalizeGameWord("nin\u0303os")).toBe("NIÑOS");
+    expect(normalizeGameWord("niños")).not.toBe(normalizeGameWord("ninos"));
+    expect(isWordleWord(normalizeGameWord("niños"))).toBe(true);
+    expect(isWordleWord(normalizeGameWord("ca-sa"))).toBe(false);
     expect(isWordleWord("ABC1D")).toBe(false);
     expect(isWordleWord("ABCDEF")).toBe(false);
   });

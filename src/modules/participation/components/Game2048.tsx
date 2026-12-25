@@ -25,7 +25,7 @@ import type {
   Game2048State,
   TodayGame2048,
 } from "../game2048-types";
-import { GameHeader, GameQuestion, GameRules } from "./GameParts";
+import { GameHeader, GameQuestion, GameRules, Unavailable } from "./GameParts";
 import { prizeLabel } from "./game-copy";
 import { game2048Finished, game2048ReleasedBy } from "./game2048-resume";
 import { clearStoredRun, readStoredRun, writeStoredRun } from "./stored-run";
@@ -203,7 +203,6 @@ function useGame2048({ initial, onStart, onFinish }: Props) {
   const router = useRouter();
   const board = useBoardGame<FinishGame2048Input, Live, Game2048RunView>(initial, openRun);
   const { ask, setMessage, live, setLive, setDone, setAnnounce } = board;
-  const playing = live !== null && !board.resuming && !board.done;
 
   function fail(reason: Game2048Denial) {
     setMessage(t(ERROR_COPY[reason]));
@@ -239,7 +238,7 @@ function useGame2048({ initial, onStart, onFinish }: Props) {
   }
 
   function move(direction: Game2048Move) {
-    if (!live || !playing || board.pending || board.retry) return;
+    if (!live || !board.playing || board.pending || board.retry) return;
     const state = applyGame2048Move(live.state, direction);
     if (!state) return;
     const next = { ...live, state, moves: live.moves + direction };
@@ -260,13 +259,40 @@ function useGame2048({ initial, onStart, onFinish }: Props) {
     }
   }
 
-  return { ...board, playing, send, finish, begin, move, keepGoing };
+  return { ...board, send, finish, begin, move, keepGoing };
+}
+
+type ActionsProps = { game: ReturnType<typeof useGame2048>; available: boolean };
+
+function Actions({ game, available }: ActionsProps) {
+  const { live, pending, retry } = game;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {retry ? (
+        <button type="button" onClick={() => game.send(retry)} className="boton-primario">
+          {t("T-2663")}
+        </button>
+      ) : null}
+      {game.resuming && live ? (
+        <GameQuestion
+          text={t("T-2646")}
+          primary={{ label: t("T-2647"), onClick: game.keepGoing }}
+          secondary={{ label: t("T-2648"), onClick: () => game.finish(live) }}
+        />
+      ) : null}
+      {!live && available && !retry ? (
+        <button type="button" onClick={game.begin} disabled={pending} className="boton-primario">
+          {pending ? t("T-2634") : t("T-2633")}
+        </button>
+      ) : null}
+    </div>
+  );
 }
 
 export function Game2048(props: Props) {
   const { initial } = props;
   const game = useGame2048(props);
-  const { live, done, pending, retry, move } = game;
+  const { live, done, move } = game;
   const shown = live?.state ?? done;
 
   return (
@@ -304,29 +330,9 @@ export function Game2048(props: Props) {
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
-        {retry ? (
-          <button type="button" onClick={() => game.send(retry)} className="boton-primario">
-            {t("T-2663")}
-          </button>
-        ) : null}
-        {game.resuming && live ? (
-          <GameQuestion
-            text={t("T-2646")}
-            primary={{ label: t("T-2647"), onClick: game.keepGoing }}
-            secondary={{ label: t("T-2648"), onClick: () => game.finish(live) }}
-          />
-        ) : null}
-        {!live && initial.availability === "AVAILABLE" && !retry ? (
-          <button type="button" onClick={game.begin} disabled={pending} className="boton-primario">
-            {pending ? t("T-2634") : t("T-2633")}
-          </button>
-        ) : null}
-      </div>
+      <Actions game={game} available={initial.availability === "AVAILABLE"} />
 
-      {initial.availability !== "AVAILABLE" ? (
-        <p className="text-sm">{t(ERROR_COPY[initial.availability])}</p>
-      ) : null}
+      <Unavailable availability={initial.availability} copy={ERROR_COPY} />
 
       <GameRules
         title={t("T-2649")}

@@ -82,11 +82,9 @@ function Cell({
 
 export function SudokuGrid({
   board,
-  selected,
   select,
 }: {
   board: SudokuBoard;
-  selected: number;
   select: (cell: number) => void;
 }) {
   const colors = useColors();
@@ -109,7 +107,7 @@ export function SudokuGrid({
                 content={describeCell(board, marks, cell)}
                 row={row}
                 column={column}
-                selected={cell === selected}
+                selected={cell === board.selected}
                 select={() => select(cell)}
               />
             );

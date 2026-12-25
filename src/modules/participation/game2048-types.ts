@@ -1,5 +1,7 @@
 // Contrato serializable del 2048 (ADR-075); los componentes no importan dominio ni base de datos.
 
+import type { DailyGameDenial, DailyGameToday } from "./daily-game-types";
+
 export type Game2048Move = "U" | "D" | "L" | "R";
 export type Game2048Status = "IN_PROGRESS" | "FINISHED" | "EXPIRED";
 
@@ -32,11 +34,7 @@ export interface Game2048StartedView extends Game2048RunView {
   rulesVersion: string;
 }
 
-export interface TodayGame2048 {
-  day: string;
-  nextAvailableAt: string;
-  termId: string | null;
-  availability: "AVAILABLE" | "NO_TERM" | "TERM_CLOSED" | "NOT_ELIGIBLE";
+export interface TodayGame2048 extends DailyGameToday {
   /** La partida abierta de hoy, si quedó una a medias. */
   open: Game2048StartedView | null;
   /** La partida de hoy que acreditó, si ya hay una. */
@@ -51,16 +49,7 @@ export interface FinishGame2048Input {
   requestId: string;
 }
 
-export type Game2048Denial =
-  | "INVALID_INPUT"
-  | "INVALID_MOVES"
-  | "NOT_FOUND"
-  | "NOT_ELIGIBLE"
-  | "NO_TERM"
-  | "TERM_CLOSED"
-  | "EXPIRED"
-  | "FINISHED"
-  | "REQUEST_CONFLICT";
+export type Game2048Denial = DailyGameDenial | "INVALID_MOVES" | "FINISHED" | "REQUEST_CONFLICT";
 
 export type Game2048Result =
   | { ok: true; run: Game2048RunView }

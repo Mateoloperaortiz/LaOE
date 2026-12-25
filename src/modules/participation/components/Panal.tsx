@@ -6,9 +6,9 @@ import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
 import { APP_TIME_ZONE, atHourIn } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { normalizeGameWord } from "../game-word";
 import {
   isPanalPangram,
-  normalizePanalWord,
   PANAL_REWARD,
   panalCheckpoints,
   panalRank,
@@ -24,6 +24,7 @@ import type {
   SubmitPanalInput,
   TodayPanal,
 } from "../panal-types";
+import { Unavailable } from "./GameParts";
 import { dayLabel, prizeLabel } from "./game-copy";
 import styles from "./Panal.module.css";
 import { useDailyGame } from "./use-game";
@@ -178,9 +179,7 @@ function Notices({ availability, newDay, canRefresh, pending }: NoticesProps) {
   const router = useRouter();
   return (
     <>
-      {availability !== "AVAILABLE" ? (
-        <p className="text-sm">{t(ERROR_COPY[availability])}</p>
-      ) : null}
+      <Unavailable availability={availability} copy={ERROR_COPY} />
       {newDay ? <p className="text-sm">{t("T-2753")}</p> : null}
       {canRefresh ? (
         <button
@@ -327,7 +326,7 @@ function usePanalGame({ initial, onStart, onWord }: Props) {
   function submit() {
     if (retry) return act(retry);
     if (!active || !game || !puzzle || busy.current) return;
-    const word = normalizePanalWord(draft);
+    const word = normalizeGameWord(draft);
     const error = panalWordError(word, puzzle.letters, puzzle.center);
     if (error) return setMessage(t(ERROR_COPY[error]));
     if (words.includes(word)) return setMessage(t("T-2745"));
@@ -337,16 +336,78 @@ function usePanalGame({ initial, onStart, onWord }: Props) {
   return { ...today, game, words, active, act, submit };
 }
 
+type WordFormProps = { play: ReturnType<typeof usePanalGame>; puzzle: PanalPuzzleView };
+
+/** La palabra que se va armando, con el teclado o tocando las letras. */
+function WordForm({ play, puzzle }: WordFormProps) {
+  const inputId = useId();
+  const { message, retry, pending, game, canPlay, active, setDraft } = play;
+  const [outer, setOuter] = useState(() =>
+    [...puzzle.letters].filter((letter) => letter !== puzzle.center),
+  );
+  const editable = active && !pending && !retry;
+  return (
+    <ActionForm
+      onSubmit={(event) => {
+        event.preventDefault();
+        play.submit();
+      }}
+      className="flex flex-col gap-2 sm:gap-4"
+    >
+      <label htmlFor={inputId} className="sr-only">
+        {t("T-2726")}
+      </label>
+      <output
+        className="min-h-6 text-center text-sm font-semibold"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {pending ? t("T-2750") : message || t("T-2726")}
+      </output>
+      <input
+        id={inputId}
+        value={play.draft}
+        disabled={!editable}
+        onChange={(event) => setDraft(normalizeGameWord(event.target.value).slice(0, MAX_DRAFT))}
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        maxLength={64}
+        className={styles.input}
+      />
+      <Hive
+        letters={[puzzle.center, ...outer]}
+        disabled={!editable}
+        onLetter={(letter) => setDraft((value) => (value + letter).slice(0, MAX_DRAFT))}
+      />
+      <p className="text-center text-sm font-semibold">{t("T-2760", { letra: puzzle.center })}</p>
+      {game ? (
+        <Controls
+          editable={editable}
+          canSubmit={!pending && (active || retry !== null)}
+          submitLabel={t(retry ? "T-2757" : "T-2727")}
+          onErase={() => setDraft((value) => value.slice(0, -1))}
+          onShuffle={() => setOuter(shuffled(outer))}
+        />
+      ) : canPlay ? (
+        <button
+          type="button"
+          className="boton-primario self-center"
+          disabled={pending}
+          onClick={() => play.act()}
+        >
+          {t("T-2725")}
+        </button>
+      ) : null}
+    </ActionForm>
+  );
+}
+
 export function Panal(props: Props) {
   const { initial } = props;
   const { puzzle, checkpointsEnabled } = initial;
-  const inputId = useId();
   const play = usePanalGame(props);
-  const { message, retry, pending, newDay, game, canPlay, active, setDraft } = play;
-  const [outer, setOuter] = useState(() =>
-    [...(puzzle?.letters ?? "")].filter((letter) => letter !== puzzle?.center),
-  );
-  const editable = active && !pending && !retry;
+  const { message, pending, newDay, game, canPlay } = play;
 
   return (
     <section id="panal" data-capa="juego" aria-label={t("T-2722")} className={styles.game}>
@@ -356,63 +417,7 @@ export function Panal(props: Props) {
           <Progress puzzle={puzzle} game={game} />
           <div className={styles.columns}>
             <div className="flex min-w-0 flex-col gap-4">
-              <ActionForm
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  play.submit();
-                }}
-                className="flex flex-col gap-2 sm:gap-4"
-              >
-                <label htmlFor={inputId} className="sr-only">
-                  {t("T-2726")}
-                </label>
-                <output
-                  className="min-h-6 text-center text-sm font-semibold"
-                  aria-live="polite"
-                  aria-atomic="true"
-                >
-                  {pending ? t("T-2750") : message || t("T-2726")}
-                </output>
-                <input
-                  id={inputId}
-                  value={play.draft}
-                  disabled={!editable}
-                  onChange={(event) =>
-                    setDraft(normalizePanalWord(event.target.value).slice(0, MAX_DRAFT))
-                  }
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  maxLength={64}
-                  className={styles.input}
-                />
-                <Hive
-                  letters={[puzzle.center, ...outer]}
-                  disabled={!editable}
-                  onLetter={(letter) => setDraft((value) => (value + letter).slice(0, MAX_DRAFT))}
-                />
-                <p className="text-center text-sm font-semibold">
-                  {t("T-2760", { letra: puzzle.center })}
-                </p>
-                {game ? (
-                  <Controls
-                    editable={editable}
-                    canSubmit={!pending && (active || retry !== null)}
-                    submitLabel={t(retry ? "T-2757" : "T-2727")}
-                    onErase={() => setDraft((value) => value.slice(0, -1))}
-                    onShuffle={() => setOuter(shuffled(outer))}
-                  />
-                ) : canPlay ? (
-                  <button
-                    type="button"
-                    className="boton-primario self-center"
-                    disabled={pending}
-                    onClick={() => play.act()}
-                  >
-                    {t("T-2725")}
-                  </button>
-                ) : null}
-              </ActionForm>
+              <WordForm play={play} puzzle={puzzle} />
               {checkpointsEnabled ? (
                 <Link
                   href="/app/juegos"

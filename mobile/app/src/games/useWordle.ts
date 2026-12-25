@@ -1,4 +1,4 @@
-import { normalizePanalWord } from "@domain/participation/panal-engine";
+import { normalizeGameWord } from "@domain/participation/game-word";
 import type { WordleResult } from "@domain/participation/wordle-types";
 import { randomUUID } from "expo-crypto";
 import { useState } from "react";
@@ -34,7 +34,7 @@ export function useWordle(onSessionExpired: () => void) {
     attempts,
     active,
     draft,
-    write: (value: string) => edit(() => normalizePanalWord(value).replace(/[^A-ZÑ]/g, "")),
+    write: (value: string) => edit(() => normalizeGameWord(value).replace(/[^A-ZÑ]/g, "")),
     add: (letter: string) => edit((word) => word + letter),
     erase: () => edit((word) => word.slice(0, -1)),
     start: () => c.send("start", {}, apply),

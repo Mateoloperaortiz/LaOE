@@ -8,7 +8,8 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { ArrowsHorizontalIcon } from "@/shared/ui/icons/ArrowsHorizontalIcon";
 import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
-import { WORDLE_MAX_ATTEMPTS, wordleReward } from "../wordle-rules";
+import { normalizeGameWord } from "../game-word";
+import { isWordleWord, WORDLE_MAX_ATTEMPTS, wordleReward } from "../wordle-rules";
 import type {
   SubmitWordleInput,
   TodayWordle,
@@ -17,7 +18,7 @@ import type {
   WordleLetterState,
   WordleResult,
 } from "../wordle-types";
-import { RewardTable } from "./GameParts";
+import { RewardTable, Unavailable } from "./GameParts";
 import { dayLabel, prizeLabel } from "./game-copy";
 import { useDailyGame } from "./use-game";
 
@@ -64,13 +65,7 @@ const ERROR_COPY: Record<WordleDenial, ClientCopyCode> = {
 };
 
 function keyboardWord(value: string): string {
-  return value
-    .normalize("NFC")
-    .toUpperCase()
-    .replace(
-      /[ÁÉÍÓÚÜ]/g,
-      (letter) => ({ Á: "A", É: "E", Í: "I", Ó: "O", Ú: "U", Ü: "U" })[letter] ?? letter,
-    )
+  return normalizeGameWord(value)
     .replace(/[^A-ZÑ]/g, "")
     .slice(0, 5);
 }
@@ -327,7 +322,7 @@ function useWordleGame({ initial, onStart, onGuess }: Props) {
   function submit() {
     if (retry) return act(retry);
     if (!active || !game || busy.current) return;
-    if (!/^[A-ZÑ]{5}$/.test(draft)) return setMessage(t("T-1243"));
+    if (!isWordleWord(draft)) return setMessage(t("T-1243"));
     act({
       gameId: game.id,
       guess: draft,
@@ -339,11 +334,57 @@ function useWordleGame({ initial, onStart, onGuess }: Props) {
   return { ...today, active, act, submit };
 }
 
+type ActionsProps = {
+  play: ReturnType<typeof useWordleGame>;
+  availability: TodayWordle["availability"];
+};
+
+/** Empezar, repetir el envío que se perdió o pedir el estado, y por qué hoy no se puede. */
+function Actions({ play, availability }: ActionsProps) {
+  const router = useRouter();
+  const { message, retry, pending, newDay, game, act } = play;
+  return (
+    <>
+      {!game && play.canPlay ? (
+        <button
+          type="button"
+          className="boton-primario self-center disabled:opacity-60"
+          disabled={pending}
+          onClick={() => act()}
+        >
+          {t("T-1232")}
+        </button>
+      ) : null}
+      <Unavailable availability={availability} copy={ERROR_COPY} />
+      {newDay ? <p className="text-sm font-semibold">{t("T-1266")}</p> : null}
+      {!play.active && retry ? (
+        <button
+          type="button"
+          className="boton-primario"
+          disabled={pending}
+          onClick={() => act(retry)}
+        >
+          {t("T-1268")}
+        </button>
+      ) : null}
+      {game || newDay || message ? (
+        <button
+          type="button"
+          className="self-start text-sm font-semibold underline underline-offset-4"
+          disabled={pending}
+          onClick={() => router.refresh()}
+        >
+          {t("T-1256")}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 export function Wordle(props: Props) {
   const { initial } = props;
-  const router = useRouter();
   const play = useWordleGame(props);
-  const { message, retry, pending, newDay, game, active, act } = play;
+  const { message, retry, pending, game, active } = play;
   const attempts = game?.attempts ?? [];
   const available = initial.availability === "AVAILABLE";
 
@@ -389,40 +430,7 @@ export function Wordle(props: Props) {
               onSubmit={play.submit}
             />
           ) : null}
-          {!game && play.canPlay ? (
-            <button
-              type="button"
-              className="boton-primario self-center disabled:opacity-60"
-              disabled={pending}
-              onClick={() => act()}
-            >
-              {t("T-1232")}
-            </button>
-          ) : null}
-          {initial.availability !== "AVAILABLE" ? (
-            <p className="text-sm">{t(ERROR_COPY[initial.availability])}</p>
-          ) : null}
-          {newDay ? <p className="text-sm font-semibold">{t("T-1266")}</p> : null}
-          {!active && retry ? (
-            <button
-              type="button"
-              className="boton-primario"
-              disabled={pending}
-              onClick={() => act(retry)}
-            >
-              {t("T-1268")}
-            </button>
-          ) : null}
-          {game || newDay || message ? (
-            <button
-              type="button"
-              className="self-start text-sm font-semibold underline underline-offset-4"
-              disabled={pending}
-              onClick={() => router.refresh()}
-            >
-              {t("T-1256")}
-            </button>
-          ) : null}
+          <Actions play={play} availability={initial.availability} />
         </div>
         <Guide nextAvailableAt={available && !play.blocked ? initial.nextAvailableAt : null} />
       </div>

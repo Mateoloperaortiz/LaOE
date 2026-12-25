@@ -1,7 +1,7 @@
 import "server-only";
 import allowedV1 from "../data/wordle/versions/rla-es-2.9-oe-v1/allowed.json" with { type: "json" };
 import answersV1 from "../data/wordle/versions/rla-es-2.9-oe-v1/answers.json" with { type: "json" };
-import { normalizeWordleGuess } from "./wordle-pure";
+import { normalizeGameWord } from "../game-word";
 
 export const WORDLE_DICTIONARY_VERSION = "rla-es-2.9-oe-v1";
 
@@ -17,5 +17,5 @@ export function hasWordleDictionary(version: string): boolean {
 }
 
 export function isWordleGuess(word: string, version = WORDLE_DICTIONARY_VERSION): boolean {
-  return dictionaries.get(version)?.has(normalizeWordleGuess(word)) ?? false;
+  return dictionaries.get(version)?.has(normalizeGameWord(word)) ?? false;
 }

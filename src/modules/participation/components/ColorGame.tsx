@@ -86,7 +86,7 @@ function Rules() {
   );
 }
 
-type UnavailableProps = {
+type NoticesProps = {
   availability: TodayColor["availability"];
   /** La casa negó el último pedido: hay que traer el estado guardado para seguir. */
   blocked: boolean;
@@ -94,7 +94,7 @@ type UnavailableProps = {
   onRefresh: () => void;
 };
 
-function Unavailable({ availability, blocked, pending, onRefresh }: UnavailableProps) {
+function Notices({ availability, blocked, pending, onRefresh }: NoticesProps) {
   return (
     <>
       {blocked ? (
@@ -289,7 +289,7 @@ export function ColorGame(props: Props) {
           {t("T-2663")}
         </button>
       ) : null}
-      <Unavailable
+      <Notices
         availability={props.initial.availability}
         blocked={game.blocked}
         pending={pending}
