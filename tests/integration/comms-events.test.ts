@@ -38,7 +38,7 @@ import {
   seedTerm,
   seedWorkGroup,
 } from "../factories";
-import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
+import { acceptPushes, fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
 import { messagesOf } from "../helpers/records";
 import { db, truncateAll } from "./db";
@@ -264,10 +264,11 @@ describe("push por evento", () => {
 
     beforeEach(() => {
       pushed.length = 0;
-      setPushSenderForTests(async (subscription, payload) => {
-        pushed.push({ endpoint: subscription.endpoint, title: payload.title, body: payload.body });
-        return { ok: true, statusCode: 201 };
-      });
+      setPushSenderForTests(
+        acceptPushes((endpoint, { title, body }) => {
+          pushed.push({ endpoint, title, body });
+        }),
+      );
       // El correo T-205 que acompaña al push no es de estas pruebas: sale por un transporte mudo.
       setMailTransportsForTests({
         primary: { name: "console", send: async () => ({ id: null }) },

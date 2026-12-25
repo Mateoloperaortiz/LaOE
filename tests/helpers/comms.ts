@@ -1,6 +1,7 @@
 import { registerHandler } from "@/jobs/registry";
 import { saveSubscriptionAs, type setPushSenderForTests } from "@/modules/comms";
 import type { MailMessage, MailTransport } from "@/shared/adapters/mail";
+import type { PushPayload } from "@/shared/adapters/pusher";
 import { deferred, queuedForLock } from "./locks";
 
 /** Lo que comparten las pruebas de avisos: un dispositivo, un proveedor de mentira y un vecino que falla. */
@@ -24,15 +25,21 @@ export function subscribeDevice(
   );
 }
 
-/** Un servicio de push que acepta todo y deja en `inbox` el dispositivo de cada envío. */
-export function pushInto(
-  inbox: string[],
+/** Un servicio de push que acepta todo y le pasa a `note` el dispositivo y el aviso de cada envío. */
+export function acceptPushes(
+  note: (endpoint: string, payload: PushPayload) => void,
 ): NonNullable<Parameters<typeof setPushSenderForTests>[0]> {
-  return async (subscription) => {
-    inbox.push(subscription.endpoint);
+  return async (subscription, payload) => {
+    note(subscription.endpoint, payload);
     return { ok: true, statusCode: 201 };
   };
 }
+
+/** Un servicio de push que acepta todo y deja en `inbox` el dispositivo de cada envío. */
+export const pushInto = (inbox: string[]) =>
+  acceptPushes((endpoint) => {
+    inbox.push(endpoint);
+  });
 
 /** Qué hace el proveedor con cada correo, en orden de llegada: devuelve su id, espera o lo rechaza. */
 export type MailAccept = (mail: MailMessage, call: number) => string | Promise<string>;

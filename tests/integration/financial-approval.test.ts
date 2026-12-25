@@ -30,7 +30,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
-import { outboxRows } from "../helpers/records";
+import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const now = new Date("2026-09-13T15:00:00Z");
@@ -206,8 +206,8 @@ describe("avales de la VP Financiera", () => {
       { decision: "REJECTED", note: "Saldo insuficiente" },
       now,
     );
-    const notices = await outboxRows("notification.requested");
-    expect(notices.map((n) => n.payload)).toEqual(
+    const notices = await requestedNotices();
+    expect(notices).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ recipients: [{ personId: f.vp.personId }] }),
         expect.objectContaining({ recipients: [{ personId: f.actor.personId }] }),

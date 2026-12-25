@@ -27,7 +27,7 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
-import { fcmEndpoint, subscribeDevice } from "../helpers/comms";
+import { acceptPushes, fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows, messagesOf } from "../helpers/records";
 import { db, truncateAll } from "./db";
@@ -45,10 +45,11 @@ describe("encuesta tras la ocasión", () => {
   beforeEach(async () => {
     await truncateAll();
     pushed.length = 0;
-    setPushSenderForTests(async (subscription, payload) => {
-      pushed.push({ endpoint: subscription.endpoint, url: payload.url });
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(
+      acceptPushes((endpoint, { url }) => {
+        pushed.push({ endpoint, url });
+      }),
+    );
   });
   afterAll(async () => {
     setPushSenderForTests(undefined);
