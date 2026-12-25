@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { type Actor, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { type Executor, type PersonActor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   belongsToday,
   canParticipate,
@@ -52,7 +52,7 @@ export async function getOrCreateCalendarToken(personId: string): Promise<string
 }
 
 /** Regenera el token del actor: el enlace anterior deja de funcionar. */
-export async function rotateCalendarTokenAs(actor: Actor & { personId: string }): Promise<string> {
+export async function rotateCalendarTokenAs(actor: PersonActor): Promise<string> {
   const { personId } = actor;
   const token = newToken();
   await runCommand(actor, async (ctx) => {

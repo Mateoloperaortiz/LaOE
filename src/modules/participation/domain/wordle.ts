@@ -3,7 +3,13 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { writtenRow } from "@/db/rows";
-import { type CommandContext, type Executor, readSnapshot, runCommand } from "@/db/tx";
+import {
+  type CommandContext,
+  type Executor,
+  type PersonActor,
+  readSnapshot,
+  runCommand,
+} from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { wordleCompleted } from "@/domain-events/participation";
 import { t } from "@/shared/copy";
@@ -15,7 +21,6 @@ import type { TodayWordle, WordleGameView, WordleResult } from "../wordle-types"
 import {
   type DailyGameRules,
   lockDailyGame,
-  type MemberActor,
   readToday,
   refusalToContinue,
   startDailyGame,
@@ -89,7 +94,7 @@ export async function getTodayWordle(personId: string): Promise<TodayWordle> {
   });
 }
 
-export async function startWordleAs(actor: MemberActor): Promise<WordleResult> {
+export async function startWordleAs(actor: PersonActor): Promise<WordleResult> {
   return runCommand(actor, async (ctx) => {
     const start = await startDailyGame(ctx, DAILY_RULES, { personId: actor.personId });
     if (!start.ok) return { ok: false, reason: start.reason };
@@ -219,7 +224,7 @@ async function saveAttempt(
 }
 
 /** Toda regla, comparación y acreditación se decide en servidor bajo la misma transacción. */
-export async function submitWordleGuessAs(actor: MemberActor, raw: unknown): Promise<WordleResult> {
+export async function submitWordleGuessAs(actor: PersonActor, raw: unknown): Promise<WordleResult> {
   const parsed = submitSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, reason: "INVALID_INPUT" };
   const { gameId, requestId, expectedAttempt } = parsed.data;

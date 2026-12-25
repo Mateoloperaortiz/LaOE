@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { writtenRow } from "@/db/rows";
-import { type CommandContext, runCommand } from "@/db/tx";
+import { type CommandContext, type PersonActor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { game2048Completed } from "@/domain-events/participation";
 import { t } from "@/shared/copy";
@@ -28,7 +28,6 @@ import {
   hasCreditedRun,
   lockDailyGame,
   lockOpenRun,
-  type MemberActor,
   readToday,
   refusalToContinue,
   runsOf,
@@ -107,7 +106,7 @@ async function expireRun(ctx: CommandContext, row: RunRow, now: Date): Promise<R
 
 /** Empieza una partida, o devuelve la que quedó abierta hoy. Un GET nunca reparte una semilla. */
 export async function startGame2048As(
-  actor: MemberActor,
+  actor: PersonActor,
   input: unknown,
 ): Promise<Game2048StartResult> {
   const parsed = startSchema.safeParse(input);
@@ -225,7 +224,7 @@ async function saveFinishedRun(
  * puntaje que sale de ahí es el único que vale.
  */
 export async function finishGame2048As(
-  actor: MemberActor,
+  actor: PersonActor,
   input: unknown,
 ): Promise<Game2048Result> {
   const parsed = finishSchema.safeParse(input);

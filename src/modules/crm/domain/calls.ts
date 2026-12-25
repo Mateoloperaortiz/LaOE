@@ -11,7 +11,7 @@ import {
   requireRow,
   writtenRow,
 } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, type PersonActor, runCommand } from "@/db/tx";
 import { callEntryChanged, callOpened } from "@/domain-events/crm";
 import { eventOf } from "@/domain-events/define";
 import {
@@ -327,7 +327,7 @@ type ApplyResult = { status: CallEntryStatus; entryId: string };
  * manual queda pendiente.
  */
 export async function applyToCallAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   callId: string,
   rawAnswers: Record<string, unknown>,
   now = new Date(),

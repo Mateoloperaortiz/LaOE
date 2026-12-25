@@ -1,4 +1,4 @@
-import { type Actor, asCommand, runCommand } from "@/db/tx";
+import { type Actor, asCommand, type PersonActor, runCommand } from "@/db/tx";
 import { admitPerson } from "./admission";
 import { addAppointment, removeAppointment } from "./appointments";
 import { addCommitteeMember, requestCommitteeRemoval, setMemberRoles } from "./committee-direction";
@@ -64,22 +64,16 @@ export function recordConsentAs(
 
 export const revokeConsentAs = asCommand(revokeConsent);
 
-export function updateOwnContactAs(
-  actor: Actor & { personId: string },
-  input: OwnContactInput,
-): Promise<void> {
+export function updateOwnContactAs(actor: PersonActor, input: OwnContactInput): Promise<void> {
   return runCommand(actor, (ctx) => updateOwnContact(ctx, actor.personId, input));
 }
 
-export function setOwnPhotoAs(
-  actor: Actor & { personId: string },
-  assetId: string | null,
-): Promise<void> {
+export function setOwnPhotoAs(actor: PersonActor, assetId: string | null): Promise<void> {
   return runCommand(actor, (ctx) => setOwnPhoto(ctx, actor.personId, assetId));
 }
 
 export function requestDeletionAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
 ): Promise<{ created: boolean; requestedAt: Date }> {
   return runCommand(actor, (ctx) => requestDeletion(ctx, actor.personId));
 }

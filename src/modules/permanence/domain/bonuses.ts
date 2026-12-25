@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { requireRow } from "@/db/rows";
-import { type Actor, type CommandContext, readSnapshot, runCommand } from "@/db/tx";
+import { type CommandContext, type PersonActor, readSnapshot, runCommand } from "@/db/tx";
 import { lockMembershipCycle, lockPersonAnonymization } from "@/modules/people";
 import { lockTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -92,10 +92,7 @@ async function wasGranted({ tx, actor }: CommandContext, input: BonusInput): Pro
   return true;
 }
 
-export async function grantPermanenceBonusAs(
-  actor: Actor & { personId: string },
-  input: BonusInput,
-): Promise<void> {
+export async function grantPermanenceBonusAs(actor: PersonActor, input: BonusInput): Promise<void> {
   const parsed = permanenceBonusInputSchema.safeParse(input);
   if (!parsed.success) throw new DomainError(t("T-4867"));
   // La foto de Repeatable Read puede empezar antes de que termine una espera. Si el cierre u otro

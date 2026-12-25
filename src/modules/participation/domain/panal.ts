@@ -2,7 +2,13 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { writtenRow } from "@/db/rows";
-import { type CommandContext, type Executor, readSnapshot, runCommand } from "@/db/tx";
+import {
+  type CommandContext,
+  type Executor,
+  type PersonActor,
+  readSnapshot,
+  runCommand,
+} from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { panalCheckpointReached, panalCompleted } from "@/domain-events/participation";
 import { t } from "@/shared/copy";
@@ -23,7 +29,6 @@ import { panalGame, panalWord, pointEntry } from "../schema";
 import {
   type DailyGameRules,
   lockDailyGame,
-  type MemberActor,
   readToday,
   refusalToContinue,
   startDailyGame,
@@ -207,7 +212,7 @@ async function grantRewards(
   };
 }
 
-export async function startPanalAs(actor: MemberActor, expectedDay: string): Promise<PanalResult> {
+export async function startPanalAs(actor: PersonActor, expectedDay: string): Promise<PanalResult> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(expectedDay)) return { ok: false, reason: "INVALID_INPUT" };
   return runCommand(actor, async (ctx): Promise<PanalResult> => {
     const start = await startDailyGame(ctx, DAILY_RULES, {
@@ -255,7 +260,7 @@ export async function startPanalAs(actor: MemberActor, expectedDay: string): Pro
   });
 }
 
-export async function submitPanalWordAs(actor: MemberActor, raw: unknown): Promise<PanalResult> {
+export async function submitPanalWordAs(actor: PersonActor, raw: unknown): Promise<PanalResult> {
   const parsed = submitSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, reason: "INVALID_INPUT" };
   const { gameId } = parsed.data;

@@ -3,7 +3,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { writtenRow } from "@/db/rows";
-import { type CommandContext, runCommand } from "@/db/tx";
+import { type CommandContext, type PersonActor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { sudokuCompleted } from "@/domain-events/participation";
 import { t, tLabels } from "@/shared/copy";
@@ -31,7 +31,6 @@ import {
   lockDailyGame,
   lockDailyGamePerson,
   lockOpenRun,
-  type MemberActor,
   readToday,
   refusalToContinue,
   runsOf,
@@ -156,7 +155,7 @@ async function closeRun(
  * si no, se rechaza: devolver en silencio un Fácil a quien pidió Difícil confunde.
  */
 export async function startSudokuAs(
-  actor: MemberActor,
+  actor: PersonActor,
   input: unknown,
 ): Promise<SudokuStartResult> {
   const parsed = startSchema.safeParse(input);
@@ -309,7 +308,7 @@ async function saveSolvedRun(
  * Cierra la partida con la cuadrícula completa. Si no coincide con la solución guardada, la partida
  * sigue abierta y no se escribe nada.
  */
-export async function finishSudokuAs(actor: MemberActor, input: unknown): Promise<SudokuResult> {
+export async function finishSudokuAs(actor: PersonActor, input: unknown): Promise<SudokuResult> {
   const parsed = finishSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, reason: "INVALID_INPUT" };
@@ -370,7 +369,7 @@ export async function finishSudokuAs(actor: MemberActor, input: unknown): Promis
  * sin esto quien eligió Difícil quedaría atrapado hasta la medianoche. Es idempotente, sin
  * `requestId`.
  */
-export async function abandonSudokuAs(actor: MemberActor, input: unknown): Promise<SudokuResult> {
+export async function abandonSudokuAs(actor: PersonActor, input: unknown): Promise<SudokuResult> {
   const parsed = abandonSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, reason: "INVALID_INPUT" };

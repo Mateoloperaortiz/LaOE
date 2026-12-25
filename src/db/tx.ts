@@ -20,6 +20,9 @@ export interface Actor {
   ip: string | null;
 }
 
+/** Un actor que es una persona: el sistema no puede correr ese comando. */
+export type PersonActor = Actor & { personId: string };
+
 export const SYSTEM_ACTOR: Actor = { personId: null, ip: null };
 
 /** El id de quien ejecuta un comando que el sistema no puede correr. */

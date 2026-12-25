@@ -1,6 +1,6 @@
 import { and, count, eq, inArray, isNotNull, type SQL } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { type Actor, type Executor, SYSTEM_ACTOR } from "@/db/tx";
+import { type Actor, type Executor, type PersonActor, SYSTEM_ACTOR } from "@/db/tx";
 import { getEnv } from "@/env";
 import { getConfig, readConfigNow, resetConfig, reviseConfig, setConfigAs } from "@/modules/system";
 import type { QuotaReason } from "@/shared/adapters/mail-values";
@@ -259,7 +259,7 @@ export async function getCampaignBacklog(
 
 /** Un margen igual o mayor que el cupo es válido: no deja salir ninguna campaña. */
 export async function setTransactionalReserveAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   scope: QuotaScope,
   value: number,
 ): Promise<void> {
@@ -272,7 +272,7 @@ export async function setTransactionalReserveAs(
 
 /** Vuelve al margen por defecto y responde si había uno fijado. */
 export async function resetTransactionalReserveAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   scope: QuotaScope,
 ): Promise<boolean> {
   assertQuotaScope(actor, scope);
@@ -285,7 +285,7 @@ export async function resetTransactionalReserveAs(
  * dos decide después del otro.
  */
 export async function liftCampaignQuotaCutAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   scope: QuotaScope,
   now = new Date(),
 ): Promise<boolean> {
